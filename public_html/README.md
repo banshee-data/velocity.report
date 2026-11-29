@@ -103,11 +103,19 @@ browser-key configuration, registration provenance and five-site validation proc
   `src/_layouts/scene.njk` and `src/_includes/survey/provenance.njk` say so on each site page, and
   the listing and home page say it once each. Keep that wording consistent with
   [geometry priors: data purpose](../docs/geometry-priors-data-purpose.md).
+- **Lens layout.** On a site with 3D playback the replay fills the first screen
+  (`src/_layouts/scene.njk`, `.sv-lens` in `src/css/survey.css`). The header, the P98 headline
+  with P85, median, share at or above the limit and track count, a speed card with a bins CSV,
+  the layer and camera tools, and the timeline sit over it. A plain wheel scrolls the page;
+  Ctrl or ⌘ with the wheel zooms, except in full screen. On phones the figures and timeline
+  sit in a bottom sheet that folds to the timeline. Below the scene the speed and data-and-methods
+  cards share two columns, and very wide displays get a third column for the DRAC card and the
+  3D view's notes. Without a scene (a radar recording, or comparing recordings) the header
+  returns to the page flow.
 - **Speed bands (off).** `vehicle_speed.track_peaks` in `timeline.json` lets the player dim every
   track outside one histogram band (`session.highlight`, `connectSpeedBands`). The page does not
   offer it while the tracker still splits tracks; older exports get the list from
-  `tools/s2-archive/backfill-track-peaks.py`. The [Survey 3D design record](../docs/ui/survey-3d-lens.md)
-  covers the rest of the planned 3D-first page.
+  `tools/s2-archive/backfill-track-peaks.py`.
 - **Comparing recordings.** A site with two or more recordings gets a recording menu and a
   compare view (`?recording=<id>`, `?compare=<id>,<id>&base=<id>`). Speed compares across radar
   and LiDAR; other measurements are LiDAR only.

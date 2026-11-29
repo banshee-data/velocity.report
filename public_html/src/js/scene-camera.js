@@ -169,6 +169,13 @@ export function normaliseVantages(list) {
  * @param {() => void} [opts.onChange] fired whenever the camera moves. The
  *   player draws on demand rather than every frame, so without this a drag on
  *   a paused scene would change the camera and never be seen.
+ * @param {() => boolean} [opts.wheelZoomNeedsModifier] when it returns true,
+ *   a plain wheel is left to scroll the page and only Ctrl/⌘ + wheel zooms.
+ *   Trackpad pinches arrive as wheel events with ctrlKey set, so they still
+ *   zoom. For a viewport tall enough that a page could not otherwise be
+ *   scrolled past it.
+ * @param {() => void} [opts.onWheelPassed] fired when a plain wheel was left
+ *   to the page, so a host can say how to zoom.
  * @param {() => void} [opts.onUserInput] fired when a person moves the camera,
  *   as opposed to the drone flight doing it. Something has to give way, and it
  *   is not going to be the person: a drag overwritten 16 ms later reads as a
@@ -180,6 +187,8 @@ export function createSceneCamera({
   THREE,
   onChange,
   onUserInput,
+  wheelZoomNeedsModifier,
+  onWheelPassed,
 }) {
   const target = new THREE.Vector3(0, 0, 0);
 
@@ -444,6 +453,10 @@ export function createSceneCamera({
   }
 
   function onWheel(e) {
+    if (wheelZoomNeedsModifier?.() && !e.ctrlKey && !e.metaKey) {
+      onWheelPassed?.();
+      return;
+    }
     onUserInput?.();
     zoom(e.deltaY > 0 ? 1.1 : 0.9);
     e.preventDefault();

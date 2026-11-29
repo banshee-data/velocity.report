@@ -54,6 +54,22 @@ export function surveyView(site, rawLimit) {
               limit,
               scale,
             }),
+            // The Lens card over the 3D scene: one fixed size, since the card
+            // is a fixed width on desktop and full width in the mobile sheet.
+            lens: histogramSvg(speed, {
+              width: 308,
+              height: 176,
+              limit,
+              scale,
+            }),
+            // A small chart beside the headline figure in the phone sheet.
+            lensMini: histogramSvg(speed, {
+              width: 168,
+              height: 76,
+              compact: true,
+              limit,
+              scale,
+            }),
             strip: percentileStripSvg(speed, { width: 360, limit }),
             stripNarrow: percentileStripSvg(speed, { width: 311, limit }),
             spark: sparklineSvg(speed, { width: 90, height: 22, limit }),

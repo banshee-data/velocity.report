@@ -5,12 +5,15 @@ import { recordingWhen, summariseSpeed } from "../survey-model.js";
 import {
   bandLabel,
   bandNote,
+  binsCSV,
   compareCSV,
   connectSpeedBands,
   compareSearch,
   filterRows,
+  lensWheelHint,
   readSurveyState,
   renderCompare,
+  setSheetCollapsed,
   sortRows,
 } from "../survey-page.js";
 
@@ -215,4 +218,52 @@ test("speed bands stay off when the player cannot name the tracks", () => {
   assert.equal(connectSpeedBands(null, null, recording, 25), null);
   const unavailable = { highlight: { available: () => false } };
   assert.equal(connectSpeedBands(null, unavailable, recording, 25), null);
+});
+
+test("the Lens card's CSV lists one row per speed bin", () => {
+  const recording = {
+    id: "2026-09",
+    speed: {
+      bins: [
+        { from: 5, to: 10, count: 3, share: 0.3 },
+        { from: 10, to: 15, count: 7, share: 0.7 },
+      ],
+    },
+  };
+  assert.equal(
+    binsCSV({ id: "1st-mission" }, recording),
+    "site,recording,from_mph,to_mph,tracks,share_pct\n" +
+      "1st-mission,2026-09,5,10,3,30.00\n" +
+      "1st-mission,2026-09,10,15,7,70.00\n",
+  );
+  assert.equal(binsCSV({ id: "x" }, { id: "r" }), "");
+});
+
+test("the Lens sheet collapses to the timeline and says so", () => {
+  const attrs = new Map();
+  const panel = {
+    flags: new Set(),
+    toggleAttribute(name, on) {
+      if (on) this.flags.add(name);
+      else this.flags.delete(name);
+    },
+  };
+  const button = { setAttribute: (k, v) => attrs.set(k, v) };
+  assert.equal(setSheetCollapsed(panel, button, true), true);
+  assert.ok(panel.flags.has("data-collapsed"));
+  assert.equal(attrs.get("aria-expanded"), "false");
+  assert.match(attrs.get("aria-label"), /Expand/);
+  setSheetCollapsed(panel, button, false);
+  assert.ok(!panel.flags.has("data-collapsed"));
+  assert.equal(attrs.get("aria-expanded"), "true");
+});
+
+test("the zoom hint shows briefly, and is harmless without a page", async () => {
+  const hint = { hidden: true };
+  const show = lensWheelHint({ querySelector: () => hint }, 5);
+  show();
+  assert.equal(hint.hidden, false);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(hint.hidden, true);
+  lensWheelHint(null)();
 });
