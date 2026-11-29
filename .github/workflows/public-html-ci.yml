@@ -75,6 +75,7 @@ jobs:
         env:
           VELOCITY_EXPERIMENTAL_GOOGLE_3D: "1"
           VELOCITY_GOOGLE_MAPS_BROWSER_KEY: mock-browser-key
+          DEBUG: pw:api
         run: |
           make build-public-html
           node --test --test-timeout=90000 tools/scene-capture/google-scenery-browser.mjs

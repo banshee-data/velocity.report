@@ -99,7 +99,7 @@ async function testBrowser(t) {
   browser = await chromium.launch({
     channel: "chromium",
     executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
-    args: ["--enable-unsafe-swiftshader"],
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   return { server, browser };
 }
