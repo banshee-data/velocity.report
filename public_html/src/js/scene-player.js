@@ -872,6 +872,8 @@ export async function mountScenePlayer({
     // Touching the camera lands the drone. Anything else means a drag is
     // undone by the next animation frame.
     onUserInput: () => setFlying(false),
+    wheelZoomNeedsModifier: ui.wheelZoomNeedsModifier,
+    onWheelPassed: ui.onWheelPassed,
   });
   teardown.onDispose(() => sceneCamera.dispose());
 

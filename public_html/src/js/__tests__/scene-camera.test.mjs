@@ -340,6 +340,48 @@ describe("scene camera", () => {
     assert.ok(far < 5000, `zooming out should stop, got ${far.toFixed(0)}`);
   });
 
+  test("a gated wheel scrolls the page unless Ctrl or Cmd is held", () => {
+    const camera = fakeCamera();
+    const element = fakeElement();
+    let gated = true;
+    let passed = 0;
+    const cam = createSceneCamera({
+      camera,
+      element,
+      THREE: { Vector3 },
+      wheelZoomNeedsModifier: () => gated,
+      onWheelPassed: () => passed++,
+    });
+    cam.frame({ centerX: 0, centerZ: 0, groundY: 0, span: 100 });
+    const distance = () =>
+      Math.hypot(camera.position.x, camera.position.y, camera.position.z);
+    let prevented = 0;
+    const wheel = (extra = {}) =>
+      element.fire("wheel", {
+        deltaY: -1,
+        preventDefault: () => prevented++,
+        ...extra,
+      });
+
+    const start = distance();
+    wheel();
+    assert.equal(distance(), start, "a plain wheel must not zoom");
+    assert.equal(prevented, 0, "a plain wheel must reach the page");
+    assert.equal(passed, 1);
+
+    wheel({ ctrlKey: true });
+    assert.ok(distance() < start, "Ctrl + wheel (or a pinch) zooms");
+    const afterCtrl = distance();
+    wheel({ metaKey: true });
+    assert.ok(distance() < afterCtrl, "Cmd + wheel zooms");
+    assert.equal(prevented, 2);
+
+    gated = false;
+    const ungated = distance();
+    wheel();
+    assert.ok(distance() < ungated, "ungated, a plain wheel zooms");
+  });
+
   test("touch gestures are claimed so the page does not scroll instead", () => {
     const { element } = setup();
     assert.equal(element.style.touchAction, "none");

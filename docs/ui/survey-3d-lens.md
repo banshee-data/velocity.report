@@ -1,6 +1,6 @@
 # Survey 3D: the Lens site page and picker
 
-Status: in progress. Speed-band highlighting is built but not offered on the page, while the tracker still splits tracks; the Lens layout and the picker are not built.
+Status: in progress. The Lens layout is built. Speed-band highlighting is built but not offered on the page. The picker is not built.
 
 This records the 3D-first survey design chosen in a design review of the `/surveys/` pages. It
 describes what each element shows and where the data comes from, so the implementation can be
@@ -64,12 +64,34 @@ export without the list shows no band buttons.
 The band buttons are the accessible control, and clicking a bar presses the same button. A
 selected band outlines its bar and fades the others. A label dims with its box.
 
+## As built
+
+- **Desktop.**
+  - The replay fills the viewport below the site header (`100svh` less the header, between 600
+    and 1100 px).
+  - A plain wheel scrolls the page; Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms. A
+    short hint says so. In full screen the wheel zooms.
+  - The tools are Layers (the former Controls panel), Fly, the camera picker from the Google 3D
+    scenery work and full screen.
+- **Phones.**
+  - The bottom sheet holds the P98 figure with a small histogram beside it, the other figures
+    in one row, and the timeline.
+  - The sheet folds to the timeline. The histogram is not interactive.
+- **Below the scene.**
+  - The cards share a grid that follows the width it is given. The speed card sits beside data
+    and methods, with the DRAC card and the 3D view's notes under speed.
+  - From 2000 px of content width those get a third column.
+  - The side index is dropped on these pages because every section is already in view.
+- **Speed bands.** They are not offered while the tracker still splits tracks, because a
+  highlight would present fragments as whole vehicles. `connectSpeedBands` and the player's
+  `session.highlight` stay, with their tests, for when they are switched on.
+- **Not checked in a browser.** Compare mode and a recording without playback restore the
+  ordinary header flow through CSS. No published site has a second recording or a radar-only
+  recording, so neither path has been seen in a browser.
+
 ## Remaining work
 
-1. Lens layout, desktop and mobile, in `src/_layouts/scene.njk` and `src/css/survey.css`.
-   - The existing sections stay below the first screen.
-   - Google's attribution must stay visible beside the card and gradient.
-2. Picker: a three.js overview in the city frame of the
+1. Picker: a three.js overview in the city frame of the
    [Google 3D scenery work](google-3d-scenery.md) (origin 37.76° N, 122.44° W).
    - Each site's data goes in a new `/surveys/<id>/survey.json`.
    - Use `pushState` and `popstate` for the address.

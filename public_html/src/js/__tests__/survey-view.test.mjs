@@ -99,3 +99,12 @@ test("the client payload leaves the rendered parts behind", () => {
   ]);
   assert.throws(() => surveyView(undefined, null), /not in scenes.json/);
 });
+
+test("each recording gets a Lens card histogram on the shared scale", () => {
+  const v = surveyView(site, 25);
+  const lens = v.latest.charts.lens;
+  assert.match(lens, /viewBox="0 0 308 176"/);
+  assert.match(lens, /LIMIT 25/);
+  assert.match(lens, /data-band="20"/);
+  assert.equal(v.client.recordings.at(-1).charts, undefined);
+});

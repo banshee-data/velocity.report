@@ -1401,3 +1401,720 @@ body:has(.sv-shell) {
   font-size: 11px;
   color: var(--mute);
 }
+
+/* --- location page: Lens ------------------------------------------------- */
+/* The 3D replay fills the first screen. The header, the headline figures,
+   the speed card, the scene tools and the timeline sit over it. Without a
+   scene (a radar recording, or the compare view) the header falls back to
+   the ordinary page flow. On phones the figures and timeline move into a
+   bottom sheet that collapses to the timeline. */
+.sv-lens {
+  position: relative;
+}
+.sv-lens__head {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px 48px 0;
+  box-sizing: border-box;
+}
+.sv-lens__head .sv-preview {
+  display: block;
+}
+.sv-lens__head .sv-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.sv-lens__head .sv-preview summary::-webkit-details-marker {
+  display: none;
+}
+.sv-lens__head .sv-preview p {
+  margin: 6px 0 0;
+}
+.sv-lens__below {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 48px 0;
+  box-sizing: border-box;
+}
+.sv-lens__shade,
+.sv-lens__hint,
+.sv-lens__collapse,
+.sv-lens__panel {
+  display: none;
+}
+
+.sv-lens--scene:not(:has(> #evidence[hidden])) {
+  --lens-transport: 136px;
+  --lens-hud: rgba(8, 11, 15, 0.82);
+}
+.sv-lens--scene:not(:has(> #evidence[hidden])) .sv-lens__head {
+  position: absolute;
+  z-index: 4;
+  top: 24px;
+  left: 36px;
+  width: min(480px, 42%);
+  padding: 0;
+  gap: 10px;
+}
+.sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-title {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.sv-lens--scene:not(:has(> #evidence[hidden])) .sv-preview {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 7px;
+}
+.sv-lens--scene:not(:has(> #evidence[hidden])) .sv-preview[open] {
+  width: auto;
+  max-width: 46ch;
+  background: rgba(40, 26, 6, 0.92);
+}
+.sv-lens--scene .sv-lens__evidence {
+  display: block;
+}
+.sv-lens--scene .scene-stage {
+  aspect-ratio: auto;
+  height: calc(100svh - 57px);
+  min-height: 600px;
+  max-height: 1100px;
+  border-radius: 0;
+}
+.sv-lens--scene .scene-stage:fullscreen {
+  height: 100vh;
+  max-height: none;
+}
+.sv-lens--scene .scene-stage__labels {
+  z-index: 1;
+}
+.sv-lens--scene .sv-lens__shade {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(5, 7, 10, 0.9) 0%,
+      rgba(5, 7, 10, 0.5) 26%,
+      rgba(5, 7, 10, 0) 44%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(5, 7, 10, 0.92) 0,
+      rgba(5, 7, 10, 0) calc(var(--lens-transport) + 60px)
+    );
+}
+.sv-lens--scene .sv-lens__panel {
+  display: contents;
+}
+.sv-lens--scene .sv-lens__headline {
+  position: absolute;
+  z-index: 2;
+  left: 36px;
+  bottom: calc(var(--lens-transport) + 8px);
+  display: grid;
+  gap: 14px;
+}
+.sv-lens__headline[hidden],
+.sv-lens__card[hidden] {
+  display: none !important;
+}
+.sv-lens__eyebrow {
+  margin: 0;
+  color: var(--mute);
+}
+.sv-lens__p98,
+.sv-lens__over {
+  color: var(--red);
+}
+.sv-lens__p85 {
+  color: var(--amber-fg);
+}
+.sv-lens__big {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 120px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.sv-lens__big span {
+  font-size: 22px;
+  letter-spacing: 0;
+  color: var(--mute);
+}
+.sv-lens__stats {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+.sv-lens__stats div {
+  display: grid;
+}
+.sv-lens__stats dt {
+  color: var(--mute);
+}
+.sv-lens__stats dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.sv-lens__stats dd.sv-lens__over {
+  color: var(--red);
+}
+.sv-lens__stats dd.sv-lens__p85 {
+  color: var(--amber-fg);
+}
+.sv-lens--scene .sv-lens__side {
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  right: 20px;
+  width: 340px;
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+}
+.sv-lens__card {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--lens-hud);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.sv-lens__card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv-lens__card-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sv-lens__chart {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.sv-lens__chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sv-lens__chart-narrow {
+  display: none;
+}
+.sv-lens__chart figcaption {
+  color: var(--mute);
+  font-size: 10px;
+}
+.sv-lens__chart .sv-bands {
+  gap: 4px;
+  margin-top: 4px;
+}
+.sv-lens__chart .sv-bands__band {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.sv-lens__links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.sv-shell .sv-lens__links a,
+.sv-lens__csv {
+  color: var(--em-2);
+  text-decoration: none;
+}
+.sv-lens__csv {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.sv-shell .sv-lens__links a:hover,
+.sv-lens__csv:hover {
+  color: var(--em-fg);
+}
+.sv-lens--scene .scene-stage__tools {
+  position: static;
+  align-items: flex-end;
+}
+.sv-lens--scene .scene-stage__tool-row {
+  gap: 6px;
+}
+.sv-lens--scene .scene-stage__controls {
+  position: relative;
+  top: auto;
+  left: auto;
+}
+.sv-lens--scene .scene-stage__controls summary {
+  border-radius: 8px;
+  padding: 0.32rem 0.62rem;
+  font-size: 0.78rem;
+}
+.sv-lens--scene .scene-stage__controls[open] summary {
+  border-radius: 8px;
+}
+.sv-lens--scene .scene-stage__switches {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  min-width: 200px;
+  border-top: 1px solid rgba(207, 227, 232, 0.24);
+  border-radius: 8px;
+}
+.sv-lens__fullscreen[hidden] {
+  display: none;
+}
+.sv-lens--scene .scene-compass {
+  right: 20px;
+  bottom: calc(var(--lens-transport) + 8px);
+  width: 52px;
+  height: 52px;
+}
+.sv-lens--scene .scene-stage__notes {
+  left: auto;
+  right: 84px;
+  bottom: calc(var(--lens-transport) + 52px);
+  align-items: flex-end;
+}
+.sv-lens--scene .scene-scenery-credits {
+  left: auto;
+  right: 84px;
+  bottom: calc(var(--lens-transport) + 8px);
+  max-width: 46%;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.sv-lens--scene .sv-lens__transport {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 4px 36px 10px;
+}
+.sv-lens--scene .sv-lens__transport .scene-transport {
+  margin-top: 0;
+}
+.sv-lens--scene .sv-lens__transport .scene-transport__stats {
+  margin-top: 2px;
+}
+.sv-lens--scene .sv-lens__hint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(7, 9, 12, 0.88);
+  color: var(--text);
+  font-size: 13px;
+  pointer-events: none;
+}
+.sv-lens--scene .sv-lens__hint:not([hidden]) {
+  display: block;
+}
+
+@media (max-width: 1080px) {
+  .sv-lens--scene .sv-lens__big {
+    font-size: 88px;
+  }
+  .sv-lens--scene .sv-lens__stats {
+    gap: 18px;
+  }
+  .sv-lens--scene .sv-lens__stats dd {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .sv-lens__head,
+  .sv-lens__below {
+    padding: 18px 16px 0;
+  }
+  .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-lens__head {
+    top: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    padding: 10px 14px 22px;
+    gap: 6px;
+    background: linear-gradient(
+      180deg,
+      rgba(5, 7, 10, 0.88),
+      rgba(5, 7, 10, 0)
+    );
+  }
+  .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-title {
+    font-size: 20px;
+  }
+  .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-controls > * {
+    flex: 0 0 auto;
+  }
+  .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-meta {
+    flex-basis: auto;
+  }
+  .sv-lens--scene .scene-stage {
+    height: calc(100svh - 57px);
+    min-height: 620px;
+  }
+  .sv-lens--scene .sv-lens__shade {
+    background: none;
+  }
+  .sv-lens--scene .sv-lens__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: absolute;
+    z-index: 2;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 18px;
+    background: rgba(8, 11, 15, 0.62);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .sv-lens--scene .sv-lens__collapse {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line-2);
+    border-radius: 9px;
+    background: none;
+    color: var(--soft);
+    cursor: pointer;
+  }
+  .sv-lens--scene .sv-lens__collapse svg {
+    transition: transform 0.35s;
+  }
+  .sv-lens--scene [data-collapsed] .sv-lens__collapse svg {
+    transform: rotate(180deg);
+  }
+  .sv-lens--scene [data-collapsed] .sv-lens__collapse {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .sv-lens--scene [data-collapsed] .sv-lens__headline,
+  .sv-lens--scene [data-collapsed] .sv-lens__card {
+    display: none;
+  }
+  .sv-lens--scene [data-collapsed] .sv-lens__transport {
+    padding-right: 44px;
+  }
+  .sv-lens--scene .sv-lens__headline {
+    position: static;
+  }
+  .sv-lens--scene .sv-lens__big span {
+    font-size: 15px;
+  }
+  .sv-lens--scene .sv-lens__stats {
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .sv-lens--scene .sv-lens__stats dd {
+    font-size: 19px;
+  }
+  .sv-lens--scene .sv-lens__side {
+    position: static;
+    width: auto;
+    display: block;
+  }
+  .sv-lens--scene .sv-lens__card {
+    padding: 0;
+    border: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .sv-lens--scene .sv-lens__card-head {
+    display: none;
+  }
+  .sv-lens--scene .scene-stage__tools {
+    position: absolute;
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+  }
+  .sv-lens--scene .sv-lens__chart-wide,
+  .sv-lens--scene .sv-lens__links,
+  .sv-lens--scene .sv-bands__note,
+  .sv-lens--scene .sv-loc-meta,
+  .sv-lens--scene .sv-crumb span,
+  .sv-lens--scene .scene-transport__rate,
+  .sv-lens--scene #scene-duration {
+    display: none;
+  }
+  .sv-lens--scene .sv-lens__chart-narrow {
+    display: block;
+  }
+  .sv-lens--scene .sv-lens__chart .sv-bands {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sv-lens--scene .sv-lens__chart .sv-bands__band {
+    flex: 0 0 auto;
+  }
+  .sv-lens--scene .sv-lens__head .sv-preview {
+    padding: 2px 8px;
+    font-size: 11.5px;
+  }
+  .sv-lens--scene .scene-transport {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .sv-lens--scene .scene-transport__button {
+    min-width: 0;
+    padding: 0.4rem 0.7rem;
+  }
+  .sv-lens--scene .sv-lens__transport .scene-timeline__canvas {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 36px;
+  }
+  .sv-lens--scene .sv-lens__headline {
+    gap: 8px;
+  }
+  .sv-lens--scene .sv-lens__big {
+    font-size: 56px;
+  }
+  .sv-lens--scene .scene-stage__tool-row {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .sv-lens--scene .scene-stage__tip {
+    display: none;
+  }
+  .sv-lens--scene .scene-stage__switches {
+    top: 0;
+    right: calc(100% + 6px);
+  }
+  .sv-lens--scene .sv-lens__transport {
+    position: static;
+    padding: 0;
+  }
+  .sv-lens--scene .sv-lens__transport .scene-timeline__key,
+  .sv-lens--scene .sv-lens__transport .scene-transport__stats {
+    display: none;
+  }
+  .sv-lens--scene .scene-compass {
+    top: 150px;
+    right: 14px;
+    bottom: auto;
+    width: 36px;
+    height: 36px;
+  }
+  .sv-lens--scene .scene-stage__notes {
+    top: 150px;
+    left: 14px;
+    right: auto;
+    bottom: auto;
+    align-items: flex-start;
+  }
+  .sv-lens--scene .scene-scenery-credits {
+    top: 194px;
+    left: 8px;
+    right: 8px;
+    bottom: auto;
+    max-width: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-lens--scene .sv-lens__collapse svg {
+    transition: none;
+  }
+}
+
+/* --- location page: measurement board ------------------------------------ */
+/* The cards below the scene sit side by side, so the page holds them in
+   about one screen: speed beside data and methods, with the experimental
+   DRAC card and the 3D view's notes under speed. Very wide displays give
+   those a column of their own. The columns follow the width the cards
+   actually have, not the window. */
+.sv-ledger__main {
+  container-type: inline-size;
+}
+.sv-board,
+.sv-board__speed,
+.sv-board__extra,
+.sv-board__methods {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-width: 0;
+}
+.sv-board__extra:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.sv-scene-notes {
+  display: grid;
+  gap: 10px;
+}
+.sv-scene-notes[hidden] {
+  display: none;
+}
+@container (min-width: 960px) {
+  .sv-board {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas:
+      "speed methods"
+      "extra methods";
+    grid-template-rows: auto 1fr;
+    gap: 24px 32px;
+  }
+  .sv-board__speed {
+    grid-area: speed;
+  }
+  .sv-board__extra {
+    grid-area: extra;
+  }
+  .sv-board__methods {
+    grid-area: methods;
+  }
+  /* The narrow chart and stacked rows suit a half-width column. */
+  .sv-board .sv-prov__rows > div {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+}
+@container (min-width: 2000px) {
+  .sv-board {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "speed extra methods";
+    grid-template-rows: auto;
+  }
+}
+/* On a page with the 3D scene the board replaces the side index: every
+   section is already in view. */
+.scene-page:has(.sv-lens--scene) .sv-ledger {
+  grid-template-columns: minmax(0, 1fr);
+}
+.scene-page:has(.sv-lens--scene) .sv-ledger__side {
+  display: none;
+}
+@media (min-width: 2200px) {
+  .scene-page .sv-wrap {
+    max-width: 3400px;
+    padding-left: 64px;
+    padding-right: 64px;
+  }
+}
+
+/* Phone sheet, compact: the headline figure with a small chart beside it,
+   the other figures in one row, and the timeline. The collapse button sits
+   at the end of the timeline row, so it stays put when the sheet folds. */
+@media (max-width: 767px) {
+  .sv-lens--scene .sv-lens__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "eyebrow chart"
+      "big chart"
+      "stats stats"
+      "transport transport";
+    align-items: end;
+    gap: 6px 12px;
+    padding: 10px 12px 12px;
+    border-radius: 14px;
+  }
+  .sv-lens--scene .sv-lens__headline,
+  .sv-lens--scene .sv-lens__side,
+  .sv-lens--scene .sv-lens__card {
+    display: contents;
+  }
+  .sv-lens--scene .sv-lens__eyebrow {
+    grid-area: eyebrow;
+    font-size: 10px;
+  }
+  .sv-lens--scene .sv-lens__big {
+    grid-area: big;
+    font-size: 44px;
+  }
+  .sv-lens--scene .sv-lens__big span {
+    font-size: 13px;
+  }
+  .sv-lens--scene .sv-lens__stats {
+    grid-area: stats;
+    gap: 8px;
+  }
+  .sv-lens--scene .sv-lens__stats dt {
+    font-size: 10px;
+  }
+  .sv-lens--scene .sv-lens__stats dd {
+    font-size: 16px;
+  }
+  .sv-lens--scene .sv-lens__chart {
+    grid-area: chart;
+    align-self: center;
+  }
+  .sv-lens--scene .sv-lens__chart svg {
+    width: 168px;
+  }
+  .sv-lens--scene .sv-lens__chart figcaption,
+  .sv-lens--scene .sv-lens__card-head {
+    display: none;
+  }
+  .sv-lens--scene .sv-lens__transport {
+    grid-area: transport;
+    padding-right: 42px;
+  }
+  .sv-lens--scene .sv-lens__collapse,
+  .sv-lens--scene [data-collapsed] .sv-lens__collapse {
+    z-index: 3;
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    transform: none;
+  }
+  .sv-lens--scene [data-collapsed] .sv-lens__eyebrow,
+  .sv-lens--scene [data-collapsed] .sv-lens__big,
+  .sv-lens--scene [data-collapsed] .sv-lens__stats,
+  .sv-lens--scene [data-collapsed] .sv-lens__chart {
+    display: none;
+  }
+  .sv-lens--scene .scene-transport__button {
+    padding: 0.3rem 0.6rem;
+  }
+  .sv-lens--scene .sv-lens__transport .scene-timeline__canvas {
+    height: 30px;
+  }
+}

@@ -61,8 +61,15 @@ export function connectSpeedBands(root, session, recording, limit) {
   const highlight = session?.highlight;
   const bins = recording?.speed?.bins ?? [];
   if (!highlight?.available() || bins.length === 0) return null;
-  const card = root.querySelector(`#family-speed-${CSS.escape(recording.id)}`);
-  const figure = card?.querySelector(".sv-speed__chart");
+  // The Lens card over the scene, or the speed card below it on a page
+  // built without one.
+  const figure =
+    root.querySelector(
+      `[data-speed-bands-for="${CSS.escape(recording.id)}"]`,
+    ) ??
+    root
+      .querySelector(`#family-speed-${CSS.escape(recording.id)}`)
+      ?.querySelector(".sv-speed__chart");
   if (!figure) return null;
 
   const group = document.createElement("div");
@@ -337,6 +344,91 @@ export function renderCompare(data, selection) {
   ${others}`;
 }
 
+/** CSV of one recording's speed histogram, one row per 5 mph bin. */
+export function binsCSV(data, recording) {
+  const speed = recording?.speed;
+  if (!speed) return "";
+  const rows = [
+    ["site", "recording", "from_mph", "to_mph", "tracks", "share_pct"],
+    ...speed.bins.map((b) => [
+      data?.id ?? "",
+      recording.id,
+      b.from,
+      b.to,
+      b.count,
+      (b.share * 100).toFixed(2),
+    ]),
+  ];
+  return rows.map((r) => r.join(",")).join("\n") + "\n";
+}
+
+/**
+ * Collapse or expand the Lens bottom sheet (phones). Collapsed, it keeps only
+ * the timeline. Returns the new collapsed state.
+ */
+export function setSheetCollapsed(panel, button, collapsed) {
+  panel.toggleAttribute("data-collapsed", collapsed);
+  button.setAttribute("aria-expanded", String(!collapsed));
+  button.setAttribute(
+    "aria-label",
+    collapsed ? "Expand the speed summary" : "Collapse to the timeline",
+  );
+  return collapsed;
+}
+
+/**
+ * A function the 3D player calls when a plain wheel was left to scroll the
+ * page: it shows how to zoom for a moment.
+ */
+export function lensWheelHint(root, ms = 1400) {
+  const hint = root?.querySelector?.("[data-wheel-hint]");
+  let timer = null;
+  return () => {
+    if (!hint) return;
+    hint.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      hint.hidden = true;
+    }, ms);
+  };
+}
+
+function initLens(root, data) {
+  const panel = root.querySelector("[data-lens-panel]");
+  const collapse = root.querySelector("[data-lens-collapse]");
+  if (panel && collapse)
+    collapse.addEventListener("click", () =>
+      setSheetCollapsed(panel, collapse, !panel.hasAttribute("data-collapsed")),
+    );
+
+  const stage = root.querySelector(".sv-lens .scene-stage");
+  const full = root.querySelector("[data-lens-fullscreen]");
+  if (stage && full && document.fullscreenEnabled && stage.requestFullscreen) {
+    full.hidden = false;
+    full.addEventListener("click", () => {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void stage.requestFullscreen();
+    });
+    document.addEventListener("fullscreenchange", () =>
+      full.setAttribute(
+        "aria-pressed",
+        String(document.fullscreenElement === stage),
+      ),
+    );
+  }
+
+  for (const button of root.querySelectorAll("[data-bins-csv]")) {
+    button.addEventListener("click", () => {
+      const rec = data.recordings.find((r) => r.id === button.dataset.binsCsv);
+      if (!rec) return;
+      download(
+        `${data.id}-${rec.id}-speed-bins.csv`,
+        new Blob([binsCSV(data, rec)], { type: "text/csv" }),
+      );
+    });
+  }
+}
+
 /** CSV of the compare table. */
 export function compareCSV(data, selection) {
   const rows = compareRows(selection, data.limit ?? null);
@@ -487,6 +579,7 @@ function initLocation(root) {
   if (!dataEl) return;
   const state = readSurveyState(dataEl, location.search);
   const { data, recording, compare } = state;
+  initLens(root, data);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {
