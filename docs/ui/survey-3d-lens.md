@@ -1,6 +1,6 @@
 # Survey 3D: the Lens site page and picker
 
-Status: in progress. Speed-band highlighting is built; the Lens layout and the picker are not.
+Status: in progress. Speed-band highlighting is built but not offered on the page, while the tracker still splits tracks; the Lens layout and the picker are not built.
 
 This records the 3D-first survey design chosen in a design review of the `/surveys/` pages. It
 describes what each element shows and where the data comes from, so the implementation can be
