@@ -257,10 +257,24 @@ const TRAIL_STYLES = {
   unknown: 0x94a3b8,
 };
 
+/** Projects the centre of the box's roof to the label anchor in NDC. */
+export function projectTrackLabel(projected, box, camera) {
+  projected.copy(box.position);
+  projected.y += box.scale.y / 2;
+  projected.project(camera);
+  return (
+    Math.abs(projected.x) <= 1 &&
+    Math.abs(projected.y) <= 1 &&
+    Math.abs(projected.z) <= 1
+  );
+}
+
 /** One rendered track: a box, its edges, and a trail line. */
 export class TrackVisual {
   constructor(scene, colour) {
     this.colour = colour;
+    this.opacity = 1;
+    this.sceneryOutline = null;
     const geometry = createTrackBoxGeometry();
     const materials = createTrackBoxMaterials(colour);
     this.edges = new THREE.LineSegments(
@@ -304,6 +318,7 @@ export class TrackVisual {
     if (colour === this.colour) return;
     this.colour = colour;
     this.edges.material.color.setHex(colour);
+    this.sceneryOutline?.setColour(colour);
     this.fill.material.color.setHex(colour);
     this.trail.material.color.setHex(colour);
     this.segmentLines.get("observed")?.material.color.setHex(colour);
@@ -378,6 +393,7 @@ export class TrackVisual {
           new THREE.BufferGeometry(),
           sceneFade(material),
         );
+        this._styleTrail(line);
         this.segmentLines.set(style, line);
         this.trail.parent?.add(line);
       }
@@ -406,12 +422,39 @@ export class TrackVisual {
     for (const line of this.segmentLines.values()) line.visible = false;
   }
 
+  /** A stronger annotation pass while photo scenery is visible. */
+  setSceneryOutline(createOutline) {
+    if (Boolean(createOutline) === Boolean(this.sceneryOutline)) return;
+    this.sceneryOutline?.dispose();
+    this.sceneryOutline =
+      createOutline?.(this.edges.geometry, this.colour) ?? null;
+    if (this.sceneryOutline) this.edges.add(this.sceneryOutline.group);
+    this.edges.material.visible = !this.sceneryOutline;
+    this.fill.renderOrder = this.sceneryOutline ? 2 : 0;
+    this._styleTrail(this.trail);
+    for (const line of this.segmentLines.values()) this._styleTrail(line);
+    this.setOpacity(this.opacity);
+  }
+
+  _styleTrail(line) {
+    line.material.depthTest = !this.sceneryOutline;
+    line.material.depthWrite = !this.sceneryOutline;
+    line.renderOrder = this.sceneryOutline ? 3 : 0;
+    line.material.opacity = (this.sceneryOutline ? 0.95 : 0.7) * this.opacity;
+  }
+
   setOpacity(opacity) {
+    this.opacity = opacity;
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
-    this.fill.material.opacity = TRACK_FILL_OPACITY * opacity;
-    this.trail.material.opacity = 0.7 * opacity;
+    this.fill.material.opacity =
+      (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
+    this.sceneryOutline?.setOpacity(
+      opacity * sceneRangeOpacity(this.edges.position.length()),
+    );
+    const trailOpacity = (this.sceneryOutline ? 0.95 : 0.7) * opacity;
+    this.trail.material.opacity = trailOpacity;
     for (const line of this.segmentLines.values())
-      line.material.opacity = 0.7 * opacity;
+      line.material.opacity = trailOpacity;
   }
 
   /** Boxes off hides the trail too, without discarding the trails preference. */
@@ -444,6 +487,7 @@ export class TrackVisual {
   }
 
   dispose(scene) {
+    this.sceneryOutline?.dispose();
     for (const o of [
       this.edges,
       this.fill,
@@ -954,10 +998,16 @@ export async function mountScenePlayer({
   let strip = null;
   teardown.onDispose(() => strip?.dispose());
 
+  let hadSceneryOutline = false;
+
   function render() {
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
     renderedCamera = sceneryCamera?.current() ?? camera;
-    scenery?.update(renderedCamera);
+    const createOutline = scenery?.update(renderedCamera);
+    if (createOutline || hadSceneryOutline)
+      for (const visual of visuals.values())
+        visual.setSceneryOutline(createOutline);
+    hadSceneryOutline = Boolean(createOutline);
     renderer.render(scene, renderedCamera);
     positionLabels(renderedCamera);
   }
@@ -971,6 +1021,7 @@ export async function mountScenePlayer({
     if (!el) {
       el = document.createElement("span");
       el.className = "scene-label";
+      el.style.visibility = "hidden";
       ui.labelLayer.appendChild(el);
       labels.set(id, el);
     }
@@ -979,75 +1030,24 @@ export async function mountScenePlayer({
 
   const projected = new THREE.Vector3();
 
-  /** Vertical gap to keep between two labels before one is nudged. */
-  const LABEL_ROW_PX = 15;
-
   function positionLabels(camera) {
     if (!ui.labelLayer) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-
-    const placed = [];
     for (const [id, el] of labels) {
-      const v = visuals.get(id);
-      if (!v || !v.edges.visible || !el.textContent) {
-        el.style.display = "none";
+      const box = visuals.get(id)?.edges;
+      const opacity =
+        box?.visible && el.textContent
+          ? sceneRangeOpacity(box.position.length())
+          : 0;
+      if (opacity === 0 || !projectTrackLabel(projected, box, camera)) {
+        el.style.visibility = "hidden";
         continue;
       }
-      const opacity = sceneRangeOpacity(v.edges.position.length());
+      el.style.visibility = "visible";
       el.style.opacity = String(opacity);
-      if (opacity === 0) {
-        el.style.display = "none";
-        continue;
-      }
-      projected.copy(v.edges.position);
-      projected.y += (v.edges.scale.y ?? 1) / 2 + 0.6;
-      projected.project(camera);
-
-      // Behind the camera, or off screen: nothing useful to place.
-      if (
-        projected.z > 1 ||
-        Math.abs(projected.x) > 1.1 ||
-        Math.abs(projected.y) > 1.1
-      ) {
-        el.style.display = "none";
-        continue;
-      }
-      placed.push({
-        el,
-        x: ((projected.x + 1) / 2) * w,
-        y: ((1 - projected.y) / 2) * h,
-        // Depth decides who keeps the true position when two labels collide.
-        depth: projected.z,
-      });
-    }
-
-    // Vehicles queued at a junction project to nearly the same point, so their
-    // labels land on top of each other and none can be read. Nearest first,
-    // then push any later label that would overlap up into a free row.
-    placed.sort((a, b) => a.depth - b.depth);
-    const taken = [];
-    for (const p of placed) {
-      p.el.style.display = "block";
-      const width = p.el.offsetWidth || 46;
-      const height = p.el.offsetHeight || LABEL_ROW_PX;
-      let y = p.y;
-      let guard = 0;
-      while (
-        guard++ < 12 &&
-        taken.some(
-          (t) =>
-            y > t.y - t.height - 3 &&
-            y - height < t.y + 3 &&
-            Math.abs(t.x - p.x) < (t.width + width) / 2 + 4,
-        )
-      ) {
-        y -= height + 4;
-      }
-      taken.push({ x: p.x, y, width, height });
-      p.el.style.display = y - height < 0 ? "none" : "block";
-      p.el.style.left = `${p.x}px`;
-      p.el.style.top = `${y}px`;
+      el.style.left = `${((projected.x + 1) / 2) * w}px`;
+      el.style.top = `${((1 - projected.y) / 2) * h - 2}px`;
     }
   }
 
@@ -1147,7 +1147,10 @@ export async function mountScenePlayer({
           : `${t.id} · excluded review period`;
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
-          label.textContent = text;
+          if (label.textContent !== text) label.textContent = text;
+          // These labels share a stacking context. Keep their true anchors and
+          // paint the highest speed above any slower label it overlaps.
+          label.style.zIndex = String(Math.round(mph * 1000));
           label.style.color = band?.colour ?? "";
           label.title = !contextAvailable
             ? "Outside catalogued stationary review coverage"
@@ -1594,6 +1597,10 @@ export async function mountScenePlayer({
     if (next === flying) return;
     flying = next && canFly;
     if (flying) {
+      if (sceneryCamera && ui.scenery?.cameraSelect) {
+        sceneryCamera.setMode("aerial");
+        ui.scenery.cameraSelect.value = "aerial";
+      }
       takeoff = sceneCamera.currentVantage({ precise: true });
       takeoffSeconds = 0;
       flightSeconds = flight.phaseFor(takeoff.azimuth_deg);
@@ -1963,6 +1970,7 @@ export async function mountScenePlayer({
       placementURL,
       axesToggle,
       controlPointsToggle,
+      cameraSelect: selector,
     } = ui.scenery;
     const placement = vectorsPlacement
       ? fetch(placementURL, { signal })
@@ -1993,7 +2001,7 @@ export async function mountScenePlayer({
           signal,
         });
         sceneryCamera = cameras.createSceneryCamera(camera, sceneCamera);
-        const selector = panel.querySelector("[data-scenery-camera]");
+        if (selector) selector.disabled = false;
         on(selector, "change", () => {
           setFlying(false);
           sceneryCamera.setMode(selector.value);

@@ -41,6 +41,7 @@ export function mountSceneScenery({
   let acknowledged = storedAcknowledgment();
   let request = 0;
   let layer = null;
+  let createOutline = null;
   let firstTileMs;
   let enabledAt;
   let lastStatsAt = -Infinity;
@@ -82,6 +83,7 @@ export function mountSceneScenery({
     request++;
     layer?.dispose();
     layer = null;
+    createOutline = null;
     toggle.checked = false;
     creditBar.hidden = true;
     credits.textContent = "";
@@ -99,7 +101,8 @@ export function mountSceneScenery({
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
     try {
-      const { createSceneryLayer } = await import("../scenery/google-tiles.js");
+      const { createSceneryLayer, createTrackOutline } =
+        await import("../scenery/google-tiles.js");
       if (current !== request || signal.aborted) return;
       layer = createSceneryLayer({
         key,
@@ -110,6 +113,7 @@ export function mountSceneScenery({
           if (current === request) stop(message);
         },
       });
+      createOutline = createTrackOutline;
       onChange();
     } catch {
       if (current === request)
@@ -159,7 +163,7 @@ export function mountSceneScenery({
       return layer !== null;
     },
     update(camera) {
-      if (!layer) return;
+      if (!layer) return null;
       layer.update(camera);
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
@@ -172,7 +176,8 @@ export function mountSceneScenery({
           ? "Google 3D imagery is visible."
           : "Loading Google 3D imagery…";
       if (status.textContent !== message) status.textContent = message;
-      if (now - lastStatsAt < 250) return;
+      const outline = d.visible ? createOutline : null;
+      if (now - lastStatsAt < 250) return outline;
       lastStatsAt = now;
       const { render, memory } = renderer.info;
       stats.textContent = [
@@ -185,6 +190,7 @@ export function mountSceneScenery({
         `Last draw ${render.calls} calls · ${render.triangles} triangles`,
         `Renderer resources ${memory.geometries} geometries · ${memory.textures} textures`,
       ].join("\n");
+      return outline;
     },
   };
 }

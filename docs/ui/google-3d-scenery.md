@@ -211,7 +211,7 @@ After authorisation, run the following at each site on a desktop browser and a p
 browser. Keep the machine, browser, cache condition, DPR, viewport and network profile with the
 results.
 
-1. Open the published survey under the approved build. Select **Pause for comparison**, record the
+1. Open the published survey under the approved build. Under **Scenery settings**, select **Pause for comparison**, record the
    clip and playback time, and record diagnostics for the accepted pose, origin, matrix and datum.
    Check the source record matches the frozen recording. With Google off, time navigation to the
    first complete independent draw.

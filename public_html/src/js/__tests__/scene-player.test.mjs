@@ -13,6 +13,7 @@ import {
   createTeardown,
   buildTrailHistories,
   pointerToNDC,
+  projectTrackLabel,
   sceneGroundToENU,
   sceneTrailPoint,
 } from "../scene-player.js";
@@ -44,6 +45,33 @@ describe("sceneTrailPoint", () => {
     const p = sceneTrailPoint({ x: 0, y: 0, z: 1 });
     assert.equal(p[1], 1 + 0.05);
   });
+});
+
+test("zooming out keeps crowded labels at their boxes' roof anchors", () => {
+  const camera = new THREE.OrthographicCamera(-100, 100, 100, -100, 1, 200);
+  camera.position.z = 50;
+  camera.updateMatrixWorld();
+
+  const scene = new THREE.Scene();
+  const left = new TrackVisual(scene, 0xff6622);
+  const right = new TrackVisual(scene, 0xff6622);
+  const box = { x: 0, y: 0, z: 0, h: 2, l: 3, w: 1 };
+  left.update(box);
+  right.update({ ...box, x: 0.25 });
+
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  assert.ok(projectTrackLabel(a, left.edges, camera));
+  assert.ok(projectTrackLabel(b, right.edges, camera));
+  assert.equal(a.x, 0);
+  assert.equal(a.y, 0.02);
+  assert.equal(b.x, 0.0025);
+  assert.equal(b.y, a.y, "both labels keep the same height");
+  assert.equal(projectTrackLabel(b, right.edges, camera), true);
+  right.edges.position.x = 200;
+  assert.equal(projectTrackLabel(b, right.edges, camera), false);
+  left.dispose(scene);
+  right.dispose(scene);
 });
 
 describe("buildTrailHistories", () => {

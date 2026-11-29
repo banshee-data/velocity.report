@@ -135,6 +135,13 @@ async function openScene(page, url) {
   );
 }
 
+async function openScenerySettings(page) {
+  const settings = page.locator("[data-scenery-details]");
+  if (!(await settings.evaluate((element) => element.open))) {
+    await settings.locator(":scope > summary").press("Enter");
+  }
+}
+
 async function waitStatus(page, pattern) {
   await page.waitForFunction(
     ([selector, source]) =>
@@ -216,6 +223,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.getByText("Google 3D imagery", { exact: true }).click();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(imagery).isChecked(), false);
+  await openScenerySettings(page);
   await page.getByRole("button", { name: "Pause for comparison" }).click();
   const clock = await page.locator("#scene-clock").textContent();
   const speedCard = await page
@@ -234,9 +242,26 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     /Mock Aerial Survey; Mock Geodata/,
   );
   assert.equal(trace.modules.length, 1);
-  const camera = page.locator("[data-scenery-camera]");
-  for (const mode of ["ortho", "street", "chase", "aerial"])
+  const camera = page.getByRole("combobox", { name: "Camera", exact: true });
+  const stage = page.locator(".scene-stage");
+  const timeline = page.locator(".scene-transport");
+  assert.equal(await stage.locator("[data-scenery-camera]").count(), 1);
+  assert.ok(
+    (await stage.boundingBox()).y <
+      (await page.locator("[data-family=speed]").first().boundingBox()).y,
+  );
+  assert.equal(
+    await stage.evaluate((node) => node.nextElementSibling.className),
+    "scene-transport",
+  );
+  assert.ok(await timeline.isVisible());
+  for (const mode of ["ortho", "chase", "street"])
     await camera.selectOption(mode);
+  const fly = stage.getByRole("switch", { name: "Fly", exact: true });
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
+  await fly.click();
+  assert.equal(await camera.inputValue(), "aerial");
+  await fly.click();
   assert.equal(
     trace.requests.filter((url) => url.pathname.endsWith("root.json")).length,
     1,
@@ -272,6 +297,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.getByLabel("Remember my preference on this device").check();
   await page.getByRole("button", { name: "Enable Google 3D imagery" }).click();
   await waitStatus(page, /imagery is visible/);
+  await openScenerySettings(page);
   await page
     .getByRole("button", { name: "Forget Google acknowledgment" })
     .click();
@@ -416,6 +442,7 @@ test(
         bytes = 0;
         trace.requests.length = 0;
         await openScene(page, `${server.url}/surveys/${siteId}/`);
+        await openScenerySettings(page);
         await page
           .getByRole("button", { name: "Pause for comparison" })
           .press("Enter");

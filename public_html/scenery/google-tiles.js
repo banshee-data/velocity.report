@@ -5,6 +5,46 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { Group } from "three";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+
+export function createTrackOutline(edges, colour) {
+  const geometry = new LineSegmentsGeometry().fromEdgesGeometry(edges);
+  const group = new Group();
+  const stroke = (color, linewidth, order) => {
+    const material = new LineMaterial({
+      color,
+      linewidth,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const line = new LineSegments2(geometry, material);
+    line.renderOrder = order;
+    group.add(line);
+    return material;
+  };
+  // Width is in screen pixels, so a distant box keeps its contrast.
+  const casing = stroke(0x11181f, 5, 8);
+  const front = stroke(colour, 2.5, 9);
+  return {
+    group,
+    setColour: (color) => front.color.setHex(color),
+    setOpacity(opacity) {
+      casing.opacity = opacity;
+      front.opacity = opacity;
+    },
+    dispose() {
+      group.removeFromParent();
+      casing.dispose();
+      front.dispose();
+      geometry.dispose();
+    },
+  };
+}
 
 const googleOrigin = "https://tile.googleapis.com";
 const rootPath = "/v1/3dtiles/root.json";
