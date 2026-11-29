@@ -119,6 +119,22 @@ layout: survey.njk
     position: absolute; z-index: 2; bottom: 0.65rem; left: 0.65rem;
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem;
   }
+  {% if googleSceneryEnabled %}
+  .scene-scenery-credits {
+    position: absolute; z-index: 2; bottom: 0; left: 0; right: 86px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem;
+    margin: 0; padding: 10px 10px 5px; background: #151c22; color: white;
+    font-size: 0.72rem; line-height: 1.25;
+  }
+  .scene-scenery-credits[hidden], .scene-switch[hidden] { display: none; }
+  .scene-scenery-credits img { height: 18px; width: auto; }
+  .scene-scenery-credits small { font-size: inherit; }
+  .scene-scenery { margin-top: 0.8rem; }
+  .scene-scenery pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; }
+  .scene-scenery__controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+  .scene-switch input:disabled ~ span { opacity: 0.55; cursor: default; }
+  @media (max-width: 767px) { .scene-scenery-credits { right: 46px; } }
+  {% endif %}
   .scene-stage__build {
     margin: 0;
     padding: 0.18rem 0.34rem; border: 1px solid rgba(207, 227, 232, 0.16); border-radius: 3px;
@@ -411,6 +427,13 @@ layout: survey.njk
         <span class="scene-switch__track" aria-hidden="true"></span>
         <span>Street geometry</span>
       </label>
+      {% if googleSceneryEnabled %}
+      <label class="scene-switch scene-switch--sub" hidden>
+        <input type="checkbox" id="scene-lanes" role="switch" checked>
+        <span class="scene-switch__track" aria-hidden="true"></span>
+        <span>Lane geometry</span>
+      </label>
+      {% endif %}
       {% endif %}
       {% if view.hasPointCloud %}
       <label class="scene-switch">
@@ -424,6 +447,23 @@ layout: survey.njk
         <span>Loop opening</span>
       </label>
       <span class="sr-only" id="scene-loop-opening-help">Turn on to loop the opening LiDAR segment; turn off for the full recording.</span>
+      {% endif %}
+      {% if googleSceneryEnabled %}
+      <label class="scene-switch">
+        <input type="checkbox" id="scene-axes" role="switch">
+        <span class="scene-switch__track" aria-hidden="true"></span>
+        <span>Sensor axes</span>
+      </label>
+      <label class="scene-switch" hidden>
+        <input type="checkbox" id="scene-control-points" role="switch">
+        <span class="scene-switch__track" aria-hidden="true"></span>
+        <span>Independent control points</span>
+      </label>
+      <label class="scene-switch">
+        <input type="checkbox" id="scene-google-imagery" role="switch" aria-describedby="scene-scenery-status" autocomplete="off" disabled>
+        <span class="scene-switch__track" aria-hidden="true"></span>
+        <span>Google 3D imagery</span>
+      </label>
       {% endif %}
       </fieldset>
     </details>
@@ -468,8 +508,58 @@ layout: survey.njk
     </div>
 
     <p id="scene-loading" class="scene-stage__overlay">Loading scene…</p>
+    {% if googleSceneryEnabled %}
+    <div class="scene-scenery-credits" id="scene-scenery-credits" hidden>
+      <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
+      <small data-scenery-credits></small>
+    </div>
+    {% endif %}
     <p id="scene-status" class="scene-stage__overlay scene-stage__overlay--error" hidden></p>
   </div>
+
+  {% if googleSceneryEnabled %}
+  <div class="scene-scenery" id="scene-scenery" data-key="{{ mapsBrowserKey | escape }}">
+    <p id="scene-scenery-status" class="sv-note" role="status" data-scenery-status>Google 3D imagery is off.</p>
+    <div class="scene-scenery__controls">
+      <label for="scene-scenery-camera">Camera</label>
+        <select id="scene-scenery-camera" data-scenery-camera>
+          <option value="aerial">Oblique aerial</option>
+          <option value="ortho">Top-down orthographic</option>
+          <option value="street">Street level</option>
+          <option value="chase">Recorded vehicle chase</option>
+        </select>
+      <button type="button" class="sv-btn sv-btn--small" data-scenery-freeze>Pause for comparison</button>
+      <button type="button" class="sv-btn sv-btn--small" data-scenery-revoke disabled>Forget Google acknowledgment</button>
+    </div>
+    <details>
+      <summary>Scenery diagnostics</summary>
+      <p class="sv-note">Google Maps supplies scenery. Survey geometry, returns and traffic come from independent sources.</p>
+      <pre data-scenery-registration></pre>
+      <pre data-scenery-stats></pre>
+    </details>
+    <details>
+      <summary>Alignment evaluation sites</summary>
+      <ul>
+        {% for id in ["columbus-broadway", "lombard-broderick", "ashbury-downey", "embarcadero-bryant", "bush-powell"] %}
+          {% if surveys.byId[id] %}<li><a href="{{ ('/surveys/' + id + '/') | url }}#evidence"{% if id == sceneId %} aria-current="page"{% endif %}>{{ surveys.byId[id].title }}</a></li>{% endif %}
+        {% endfor %}
+      </ul>
+    </details>
+    <dialog class="sv-dialog" aria-labelledby="scene-scenery-consent-title">
+      <form method="dialog" class="sv-picker">
+        <h2 id="scene-scenery-consent-title">Enable Google Photorealistic 3D Tiles?</h2>{# geometry-wording: ignore (official product name) #}
+        <p>This optional layer streams city imagery directly from Google Maps. Enabling it may disclose your IP address and the area you are viewing to Google and consume Google Maps API quota.</p>
+        <p>Google imagery is used for visualisation only. Traffic measurements and physical road geometry remain independently sourced by velocity.report.</p>
+        <p><a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Google Maps terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy policy</a></p>
+        <label><input type="checkbox"> Remember my preference on this device</label>
+        <div class="sv-picker__foot">
+          <button type="submit" class="sv-btn sv-btn--small" autofocus>Cancel</button>
+          <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-scenery-allow>Enable Google 3D imagery</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+  {% endif %}
 
   <output class="scene-vantage__output" id="scene-capture-out" hidden></output>
 
@@ -635,6 +725,17 @@ layout: survey.njk
       // switch again if the file cannot be read.
       vectorsURL: survey.recording.hasVectors ? `${base}/vectors/vectors.geojson.gz` : null,
       vectorsToggle: document.getElementById("scene-vectors"),
+      {% if googleSceneryEnabled %}
+      scenery: captureView ? null : {
+        placementURL: `${base}/placement.json`,
+        panel: document.getElementById("scene-scenery"),
+        toggle: document.getElementById("scene-google-imagery"),
+        creditBar: document.getElementById("scene-scenery-credits"),
+        lanesToggle: document.getElementById("scene-lanes"),
+        axesToggle: document.getElementById("scene-axes"),
+        controlPointsToggle: document.getElementById("scene-control-points"),
+      },
+      {% endif %}
       openingLoopToggle: hasClip ? document.getElementById("scene-loop-opening") : null,
       flyToggle: document.getElementById("scene-fly"),
       flyTip: document.getElementById("scene-fly-tip"),

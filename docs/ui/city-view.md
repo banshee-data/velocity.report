@@ -52,12 +52,14 @@ Everything is static, and there are no city-view endpoints:
 - for the visualiser's live and replay data, the existing velocity.report calls.
 
 The plan gives the frames, the level-of-detail rules and the open questions.
+The public survey viewer's [Google 3D scenery spike](google-3d-scenery.md) uses the same
+recording placement to draw an optional external visual layer in sensor-local coordinates.
 
 ## Placement files
 
-Two static files place the sites. Both are written by scene tooling and read as they are by the
-web view and the visualiser, which do no geodesy. Built: plan Item 1. The clients that read them
-are not built yet.
+Two static files place the sites. Scene tooling writes the geographic placement and the
+sensor-to-city matrices for the city view and visualiser. The experimental survey scenery
+viewer reads the per-recording placement to bridge the city frame to an external ECEF tileset.
 
 ### Frames and matrices
 

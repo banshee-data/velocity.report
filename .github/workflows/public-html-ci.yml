@@ -11,6 +11,7 @@ on:
     types: [opened, reopened, synchronize]
     paths:
       - "public_html/**"
+      - "tools/scene-capture/google-scenery-browser.mjs"
       - "docs/lidar/operations/survey-experimental-drac.md"
       - "Makefile"
       - ".github/workflows/public-html-ci.yml"
@@ -64,6 +65,18 @@ jobs:
 
       - name: Run scene-viewer tests
         run: make test-public-html
+
+      - name: Install the existing scene capture tools
+        working-directory: tools/scene-capture
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+
+      - name: Test the Google 3D acknowledgment boundary with intercepted requests
+        env:
+          VELOCITY_EXPERIMENTAL_GOOGLE_3D: "1"
+          VELOCITY_GOOGLE_MAPS_BROWSER_KEY: mock-browser-key
+        run: |
+          make build-public-html
+          node --test --test-timeout=90000 tools/scene-capture/google-scenery-browser.mjs
 
   build:
     name: "🔨 Build"

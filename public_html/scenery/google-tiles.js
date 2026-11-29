@@ -1,0 +1,198 @@
+// Bundled separately by Eleventy and imported only after acknowledgment.
+import { TilesRenderer } from "3d-tiles-renderer/three";
+import { LRUCache } from "3d-tiles-renderer/core";
+import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+
+const googleOrigin = "https://tile.googleapis.com";
+const rootPath = "/v1/3dtiles/root.json";
+const rootURL = googleOrigin + rootPath;
+
+function sessionFrom(tile) {
+  const uri = tile?.content?.uri;
+  if (uri) {
+    const session = new URL(uri, rootURL).searchParams.get("session");
+    if (session) return session;
+  }
+  for (const child of tile?.children ?? []) {
+    const session = sessionFrom(child);
+    if (session) return session;
+  }
+  return null;
+}
+
+// Keep the upstream visible-tile attribution collector. Own the transport so
+// the layer can cancel the root as well as individual tiles, reject external
+// URLs and report HTTP status without automatic paid retries.
+class GoogleTransport extends GoogleCloudAuthPlugin {
+  constructor(key, signal, reportError) {
+    super({ apiToken: key });
+    this.signal = signal;
+    this.reportError = reportError;
+    this.requestCount = 0;
+    this.sessionActive = false;
+  }
+
+  #session;
+
+  async fetchData(rawURL, options = {}) {
+    this.signal.throwIfAborted();
+    const url = new URL(rawURL, rootURL);
+    if (
+      url.origin !== googleOrigin ||
+      !url.pathname.startsWith("/v1/3dtiles/")
+    ) {
+      throw new Error("Unexpected 3D Tiles content URL");
+    }
+    const root = url.pathname === rootPath;
+    url.searchParams.set("key", this.apiToken);
+    if (!root && !url.searchParams.has("session") && this.#session) {
+      url.searchParams.set("session", this.#session);
+    }
+    const signal = options.signal
+      ? AbortSignal.any([this.signal, options.signal])
+      : this.signal;
+    signal.throwIfAborted();
+    this.requestCount++;
+    const response = await fetch(url, {
+      signal,
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "strict-origin",
+    });
+    if (!response.ok) {
+      this.reportError(response.status, root);
+      throw new Error(`Google 3D Tiles HTTP ${response.status}`);
+    }
+    if (!root) return response;
+    const json = await response.json();
+    signal.throwIfAborted();
+    this.#session = sessionFrom(json.root);
+    this.sessionActive = Boolean(this.#session);
+    if (!this.sessionActive)
+      throw new Error("Google 3D Tiles returned no session");
+    return json;
+  }
+}
+
+/** Display-only layer interface used by the survey player. */
+export function createSceneryLayer({
+  key,
+  scene,
+  renderer,
+  ecefToScene,
+  onFatal,
+}) {
+  const lifetime = new AbortController();
+  const tiles = new TilesRenderer(rootURL);
+  const decoderBase = new URL("./decoders/", import.meta.url);
+  const draco = new DRACOLoader().setDecoderPath(
+    new URL("draco/", decoderBase).href,
+  );
+  draco.setWorkerLimit(2);
+  const ktx2 = new KTX2Loader().setTranscoderPath(
+    new URL("basis/", decoderBase).href,
+  );
+  ktx2.setWorkerLimit(2).detectSupport(renderer);
+  // The Google content is self-contained GLB. Never let glTF subresources
+  // bypass the request gate or escape onto an unexpected origin.
+  tiles.manager.setURLModifier((uri) => {
+    lifetime.signal.throwIfAborted();
+    if (/^(blob:|data:)/.test(uri)) return uri;
+    throw new Error("External glTF resources are unavailable in this layer");
+  });
+  const gltf = new GLTFLoader(tiles.manager)
+    .setDRACOLoader(draco)
+    .setKTX2Loader(ktx2);
+  tiles.manager.addHandler(/\.(?:glb|gltf)$/i, gltf);
+
+  let fatalMessage;
+  let tileFailure = false;
+  const fatal = (message) => {
+    if (lifetime.signal.aborted || fatalMessage) return;
+    fatalMessage = message;
+    // Stop queued and active fetches now. Dispose outside renderer callbacks.
+    lifetime.abort();
+    queueMicrotask(() => onFatal(message));
+  };
+  const transport = new GoogleTransport(
+    key,
+    lifetime.signal,
+    (status, root) => {
+      if (status === 429)
+        fatal("Google Maps quota or rate limit reached. Try again later.");
+      else if (status === 401 || status === 403) {
+        fatal(
+          "Google Maps denied this request. Check the key and website restrictions.",
+        );
+      } else if (root) fatal("Google Maps could not start an imagery session.");
+    },
+  );
+  tiles.registerPlugin(transport);
+  tiles.addEventListener("load-error", ({ tile }) => {
+    if (lifetime.signal.aborted) return;
+    if (tile) tileFailure = true;
+    else
+      fatal(
+        "Google Maps could not load imagery. Check the connection and try again.",
+      );
+  });
+
+  tiles.errorTarget = 20;
+  // Give this renderer its own in-memory working set. The library defaults
+  // are shared between renderer instances and budgeted for larger scenes.
+  tiles.lruCache = Object.assign(new LRUCache(), {
+    unloadPriorityCallback: tiles.lruCache.unloadPriorityCallback,
+    minBytesSize: 48 * 1024 ** 2,
+    maxBytesSize: 96 * 1024 ** 2,
+  });
+  tiles.group.matrixAutoUpdate = false;
+  tiles.group.matrix.copy(ecefToScene);
+  scene.add(tiles.group);
+  let previousCamera;
+
+  return {
+    update(camera) {
+      if (lifetime.signal.aborted) return;
+      if (previousCamera !== camera) {
+        if (previousCamera) tiles.deleteCamera(previousCamera);
+        tiles.setCamera(camera);
+        previousCamera = camera;
+      }
+      camera.updateMatrixWorld();
+      tiles.group.updateMatrixWorld(true);
+      tiles.setResolutionFromRenderer(camera, renderer);
+      try {
+        tiles.update();
+      } catch {
+        fatal(
+          "The Google 3D renderer stopped. Survey playback is still available.",
+        );
+      }
+    },
+    get diagnostics() {
+      return {
+        sessionActive: transport.sessionActive,
+        requests: transport.requestCount,
+        visible: tiles.visibleTiles.size,
+        queued:
+          tiles.stats.queued + tiles.stats.downloading + tiles.stats.parsing,
+        failed: tiles.stats.failed,
+        cacheBytes: tiles.lruCache.cachedBytes,
+        tileFailure,
+        credits:
+          tiles.getAttributions().find((entry) => entry.type === "string")
+            ?.value ?? "",
+      };
+    },
+    dispose() {
+      lifetime.abort();
+      tiles.group.removeFromParent();
+      tiles.dispose();
+      draco.dispose();
+      ktx2.dispose();
+    },
+  };
+}

@@ -767,6 +767,9 @@ export async function mountScenePlayer({
   // main one: without this a drag on a paused scene would move the camera and
   // never be seen.
   let viewDirty = false;
+  let scenery = null;
+  let sceneryCamera = null;
+  let renderedCamera = camera;
   const markDirty = () => {
     viewDirty = true;
   };
@@ -875,6 +878,7 @@ export async function mountScenePlayer({
   // scene without the file, or with one that cannot be read, plays as it did,
   // and its switch stays hidden.
   let vectorGroup = null;
+  let vectorsPlacement = null;
   if (ui.vectorsURL) {
     const collection = await loadVectors(ui.vectorsURL).catch((err) => {
       console.warn(
@@ -884,6 +888,7 @@ export async function mountScenePlayer({
       return null;
     });
     if (collection) {
+      vectorsPlacement = collection.placement;
       sceneCamera.setGeometry(collection);
       buildingMask = createBuildingMask(collection);
       groundGroup = createGroundGroup(collection);
@@ -908,6 +913,16 @@ export async function mountScenePlayer({
   if (groundLabel) groundLabel.hidden = groundGroup.children.length === 0;
   const vectorsLabel = ui.vectorsToggle?.closest("label");
   if (vectorsLabel) vectorsLabel.hidden = !vectorGroup;
+  const lanesToggle = ui.scenery?.lanesToggle;
+  const lanes = lanesToggle
+    ? (vectorGroup?.children.filter((object) =>
+        /^(?:street_use|lane_proposals):/.test(object.name),
+      ) ?? [])
+    : [];
+  for (const lane of lanes) scene.add(lane);
+  if (lanesToggle) lanesToggle.closest("label").hidden = !lanes.length;
+  if (vectorsLabel && lanes.length)
+    vectorsLabel.lastElementChild.textContent = "Buildings and streets";
 
   let bounds;
   try {
@@ -941,8 +956,10 @@ export async function mountScenePlayer({
 
   function render() {
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
-    renderer.render(scene, camera);
-    positionLabels();
+    renderedCamera = sceneryCamera?.current() ?? camera;
+    scenery?.update(renderedCamera);
+    renderer.render(scene, renderedCamera);
+    positionLabels(renderedCamera);
   }
 
   // Speed labels are HTML positioned over the canvas rather than sprites: text
@@ -965,7 +982,7 @@ export async function mountScenePlayer({
   /** Vertical gap to keep between two labels before one is nudged. */
   const LABEL_ROW_PX = 15;
 
-  function positionLabels() {
+  function positionLabels(camera) {
     if (!ui.labelLayer) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
@@ -1067,6 +1084,9 @@ export async function mountScenePlayer({
       backgroundCloud.visible = state.backgroundVisible && contextAvailable;
     if (vectorGroup)
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
+    for (const lane of lanes)
+      lane.visible = lanesToggle.checked && contextAvailable;
+    sceneryCamera?.observe(frame.tr ?? [], partIndex);
     if (ui.followingScopeStatus) {
       const text = coverage.scoped
         ? contextAvailable
@@ -1457,7 +1477,7 @@ export async function mountScenePlayer({
     // Redraw for anything that changed the view without changing the frame:
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
-    if (viewDirty) {
+    if (viewDirty || scenery?.active) {
       viewDirty = false;
       render();
     }
@@ -1527,6 +1547,11 @@ export async function mountScenePlayer({
       render();
     });
   }
+  on(lanesToggle, "change", () => {
+    for (const lane of lanes)
+      lane.visible = lanesToggle.checked && contextAvailable;
+    markDirty();
+  });
   if (ui.openingLoopToggle) {
     on(ui.openingLoopToggle, "change", () => {
       state.loopOpening = ui.openingLoopToggle.checked;
@@ -1878,7 +1903,7 @@ export async function mountScenePlayer({
    * its whole length, not only near its centre point.
    */
   function trackAt(clientX, clientY) {
-    raycaster.setFromCamera(pointerNDC(clientX, clientY), camera);
+    raycaster.setFromCamera(pointerNDC(clientX, clientY), renderedCamera);
     const meshes = [];
     const idByMesh = new Map();
     for (const [id, v] of visuals) {
@@ -1895,7 +1920,7 @@ export async function mountScenePlayer({
    * ray runs parallel to it or points at the sky.
    */
   function groundAt(clientX, clientY) {
-    raycaster.setFromCamera(pointerNDC(clientX, clientY), camera);
+    raycaster.setFromCamera(pointerNDC(clientX, clientY), renderedCamera);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -groundY);
     const hit = new THREE.Vector3();
     if (!raycaster.ray.intersectPlane(plane, hit)) return null;
@@ -1928,6 +1953,98 @@ export async function mountScenePlayer({
   syncUI();
   if (ui.status) ui.status.hidden = true;
   if (ui.loading) ui.loading.hidden = true;
+
+  if (!capture && ui.scenery) {
+    // The independent scene completes its first draw before scenery setup.
+    const {
+      panel,
+      toggle,
+      creditBar,
+      placementURL,
+      axesToggle,
+      controlPointsToggle,
+    } = ui.scenery;
+    const placement = vectorsPlacement
+      ? fetch(placementURL, { signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : null;
+    void Promise.all([
+      import("./scene-geography.js"),
+      import("./scene-scenery.js"),
+      import("./scene-scenery-camera.js"),
+      placement,
+    ])
+      .then(([geo, controller, cameras, sidecar]) => {
+        if (signal.aborted) return;
+        const geography = geo.sceneGeography(
+          sidecar,
+          vectorsPlacement,
+          ui.siteId,
+        );
+        scenery = controller.mountSceneScenery({
+          panel,
+          toggle,
+          creditBar,
+          scene,
+          renderer,
+          geography,
+          onChange: markDirty,
+          signal,
+        });
+        sceneryCamera = cameras.createSceneryCamera(camera, sceneCamera);
+        const selector = panel.querySelector("[data-scenery-camera]");
+        on(selector, "change", () => {
+          setFlying(false);
+          sceneryCamera.setMode(selector.value);
+          if (selector.value === "aerial") {
+            sceneCamera.applyVantage({
+              ...sceneCamera.currentVantage(),
+              polar_deg: 48,
+              zoom: 1,
+            });
+          }
+          void show(state.seconds);
+          markDirty();
+        });
+        on(panel.querySelector("[data-scenery-freeze]"), "click", () => {
+          setFlying(false);
+          state.playing = false;
+          syncUI();
+        });
+        const axes = new THREE.AxesHelper(8);
+        axes.rotateX(-Math.PI / 2);
+        axes.visible = axesToggle.checked;
+        scene.add(axes);
+        on(axesToggle, "change", () => {
+          axes.visible = axesToggle.checked;
+          markDirty();
+        });
+        if (geography?.controlPoints.length) {
+          const points = new THREE.Points(
+            new THREE.BufferGeometry().setFromPoints(
+              geography.controlPoints.map(({ position }) => position),
+            ),
+            new THREE.PointsMaterial({
+              color: 0xffd067,
+              size: 8,
+              sizeAttenuation: false,
+            }),
+          );
+          points.visible = controlPointsToggle.checked;
+          scene.add(points);
+          controlPointsToggle.closest("label").hidden = false;
+          on(controlPointsToggle, "change", () => {
+            points.visible = controlPointsToggle.checked;
+            markDirty();
+          });
+        }
+      })
+      .catch(() => {
+        panel.querySelector("[data-scenery-status]").textContent =
+          "The experimental scenery controls could not be loaded.";
+      });
+  }
 
   // Disposal clears what the player drew and frees its GPU buffers; the
   // canvas and its WebGL context stay for whichever player mounts next.

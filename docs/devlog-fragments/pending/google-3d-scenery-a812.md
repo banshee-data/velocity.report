@@ -1,0 +1,1 @@
+- Added opt-in Google 3D scenery to the survey player and documented the [five-site spike](../../ui/google-3d-scenery.md). Checked the browser request boundary using synthetic tiles and reused the recording's accepted Gerardus pose. Live imagery and independent absolute accuracy remain open.

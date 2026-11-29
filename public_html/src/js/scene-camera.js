@@ -494,6 +494,9 @@ export function createSceneCamera({
     get groundPoint() {
       return [home.x, home.y, home.z];
     },
+    get target() {
+      return target.clone();
+    },
     get upSensor() {
       return [basis.up[0], -basis.up[2], basis.up[1]];
     },

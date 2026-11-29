@@ -68,6 +68,9 @@ describes the replay, survey placement and speed-card data.
 `/surveys/` (`src/scenes/index.njk`) lists every survey site; each site page uses
 `src/_layouts/scene.njk`. Both use the dark `survey.njk` layout and `src/css/survey.css`.
 
+The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
+browser-key configuration, registration provenance and five-site validation procedure.
+
 - **Data.** `src/_data/surveys.js` reads each site's recordings at build time, so the speed
   figures do not wait for the 3D player. The original recording is `src/scenes/<site>/assets/`;
   further recordings go in `src/scenes/<site>/recordings/<name>/`. A recording directory holds
