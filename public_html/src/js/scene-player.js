@@ -62,6 +62,37 @@ import { createBuildingMask } from "./scene-buildings.js";
 
 const MPS_TO_MPH = 2.236936;
 
+// Opacity of boxes outside a highlighted speed band. Low enough that the band
+// reads at a glance, high enough that the rest of the traffic stays legible
+// as context rather than vanishing.
+export const SPEED_BAND_DIM_OPACITY = 0.18;
+
+/**
+ * Track ids per histogram bucket start, from timeline.json's
+ * `vehicle_speed.track_peaks`. Each counted car track appears once, in the
+ * bucket of its whole-track peak, so a bucket's set is exactly the tracks the
+ * histogram counts there. Null when the export predates `track_peaks`: frames
+ * carry only the peak so far, which would place a track in a lower bucket
+ * until it reached its peak, so there is no honest fallback.
+ */
+export function speedBandTracks(summary) {
+  const peaks = summary?.vehicle_speed?.track_peaks;
+  if (!Array.isArray(peaks) || peaks.length === 0) return null;
+  const bands = new Map();
+  for (const p of peaks) {
+    if (typeof p?.id !== "string" || !Number.isFinite(p.start_mph)) continue;
+    if (!bands.has(p.start_mph)) bands.set(p.start_mph, new Set());
+    bands.get(p.start_mph).add(p.id);
+  }
+  return bands.size ? bands : null;
+}
+
+/** Box opacity for one track under the current band selection. */
+export function speedBandOpacity(id, members) {
+  if (!members) return 1;
+  return members.has(id) ? 1 : SPEED_BAND_DIM_OPACITY;
+}
+
 // A safety bound on trail buffer growth, not a normal operating size. Five
 // seconds of history at typical rotation rates is far under this; it exists
 // only so a very long recipe-supplied history window cannot grow a buffer
@@ -1009,6 +1040,10 @@ export async function mountScenePlayer({
   let contextAvailable = true;
   let strip = null;
   teardown.onDispose(() => strip?.dispose());
+  // Speed-band highlight: bucket start (mph) → track ids, once timeline.json
+  // has loaded, and the bucket the page has selected.
+  let bandTracks = null;
+  let selectedBand = null;
 
   let hadSceneryOutline = false;
 
@@ -1047,10 +1082,13 @@ export async function mountScenePlayer({
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     for (const [id, el] of labels) {
-      const box = visuals.get(id)?.edges;
+      const visual = visuals.get(id);
+      const box = visual?.edges;
+      // Range fade, times the box's own opacity so a label dims with a box
+      // outside a highlighted speed band.
       const opacity =
         box?.visible && el.textContent
-          ? sceneRangeOpacity(box.position.length())
+          ? sceneRangeOpacity(box.position.length()) * (visual.opacity ?? 1)
           : 0;
       if (opacity === 0 || !projectTrackLabel(projected, box, camera)) {
         el.style.visibility = "hidden";
@@ -1142,7 +1180,10 @@ export async function mountScenePlayer({
             : sceneTrackColour(t.c),
       );
       v.update(t);
-      v.setOpacity(1);
+      const bandMembers =
+        selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
+      const opacity = speedBandOpacity(t.id, bandMembers);
+      v.setOpacity(opacity);
       v.setVisible(state.boxesVisible);
       v.setTrailVisible(state.trailsVisible);
       v.setTrailSegments(trailsByTrack?.get(t.id) ?? []);
@@ -1744,6 +1785,7 @@ export async function mountScenePlayer({
       const res = await fetch(ui.timelineURL);
       if (res.ok) {
         const summary = await res.json();
+        bandTracks = speedBandTracks(summary);
         renderSceneSpeedStats(ui.speedStats, summary);
         strip = createTimelineStrip({
           canvas: ui.timelineCanvas,
@@ -1965,6 +2007,31 @@ export async function mountScenePlayer({
   }
 
   session.interaction = { trackAt, groundAt, setRegions };
+
+  // Highlighting the tracks behind one histogram bucket, for the survey page.
+  // Dimming rather than recolouring keeps each box in its class colour.
+  session.highlight = {
+    /** True once timeline.json has loaded with per-track peaks. */
+    available: () => bandTracks !== null,
+    /** Bucket starts (mph) that have at least one track. */
+    bands: () =>
+      bandTracks ? [...bandTracks.keys()].sort((a, b) => a - b) : [],
+    /** Tracks in the bucket starting at `startMph`, or 0 when unknown. */
+    count: (startMph) => bandTracks?.get(startMph)?.size ?? 0,
+    selected: () => selectedBand,
+    /**
+     * Select the bucket starting at `startMph`, or clear with null. Returns
+     * false, and changes nothing, when that bucket has no tracks.
+     */
+    setSpeedBand(startMph) {
+      const next =
+        startMph === null || startMph === undefined ? null : Number(startMph);
+      if (next !== null && !bandTracks?.has(next)) return false;
+      selectedBand = next;
+      void show(state.seconds);
+      return true;
+    },
+  };
 
   if (capture) session.capture = { applyView, resolveFrame };
   if (ui.orbitPreview) {

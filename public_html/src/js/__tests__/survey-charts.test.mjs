@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { summariseSpeed } from "../survey-model.js";
 import {
+  bandBarStyle,
   histogramSvg,
   percentileRowsSvg,
   recordingColour,
@@ -60,4 +61,36 @@ test("the latest recording always takes the latest colour", () => {
   assert.equal(recordingColour(2, 3), "#6ee7b7");
   assert.equal(recordingColour(0, 1), "#6ee7b7");
   assert.notEqual(recordingColour(0, 3), "#6ee7b7");
+});
+
+test("histogram bars carry their band and fade around a selection", () => {
+  const speed = summariseSpeed({
+    bucket_size: 5,
+    track_count: 4,
+    p50: 18,
+    p85: 24,
+    p98: 27,
+    max: 27,
+    histogram: [
+      { start_mph: 15, count: 2 },
+      { start_mph: 20, count: 1 },
+      { start_mph: 25, count: 1 },
+    ],
+  });
+  const svg = histogramSvg(speed, { limit: 25 });
+  for (const from of [15, 20, 25])
+    assert.match(svg, new RegExp(`data-band="${from}"`));
+
+  const [under, , over] = speed.bins;
+  assert.deepEqual(bandBarStyle(under, null, 25), {
+    opacity: 0.7,
+    stroke: null,
+  });
+  assert.deepEqual(bandBarStyle(over, null, 25), {
+    opacity: 0.85,
+    stroke: null,
+  });
+  assert.equal(bandBarStyle(under, 15, 25).opacity, 0.95);
+  assert.ok(bandBarStyle(under, 15, 25).stroke);
+  assert.deepEqual(bandBarStyle(over, 15, 25), { opacity: 0.25, stroke: null });
 });

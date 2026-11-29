@@ -1382,3 +1382,22 @@ body:has(.sv-shell) {
     text-overflow: ellipsis;
   }
 }
+
+/* Speed bands: highlight one histogram band's tracks in the 3D view. Added by
+   survey-page.js only when the export names each track's peak. */
+.sv-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.sv-bands__band[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--panel-3);
+  color: var(--text);
+}
+.sv-bands__note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--mute);
+}
