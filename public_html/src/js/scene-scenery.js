@@ -1,3 +1,9 @@
+// The scenery bundle exists only in the public site's Eleventy build, beside
+// the modules. The operator app bundles the shared player too, so a literal
+// specifier would make its bundler try, and fail, to resolve the file; the
+// browser resolves this relative to this module at run time either way.
+const SCENERY_BUNDLE = "../scenery/google-tiles.js";
+
 export const GOOGLE_ACK_KEY = "velocity.scene.google-3d-tiles.acknowledgment";
 export const GOOGLE_ACK_VERSION = "1";
 
@@ -185,8 +191,9 @@ export function mountSceneScenery({
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
     try {
-      const { createSceneryLayer, createTrackOutline } =
-        await import("../scenery/google-tiles.js");
+      const { createSceneryLayer, createTrackOutline } = await import(
+        /* @vite-ignore */ SCENERY_BUNDLE
+      );
       if (current !== request || signal.aborted) return;
       layer = createSceneryLayer({
         key,
