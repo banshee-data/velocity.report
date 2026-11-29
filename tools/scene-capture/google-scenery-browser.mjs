@@ -267,10 +267,8 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     (await stage.boundingBox()).y <
       (await page.locator("[data-family=speed]").first().boundingBox()).y,
   );
-  assert.equal(
-    await stage.evaluate((node) => node.nextElementSibling.className),
-    "scene-transport",
-  );
+  // The Lens layout puts the timeline over the bottom of the scene.
+  assert.equal(await stage.locator(".scene-transport").count(), 1);
   assert.ok(await timeline.isVisible());
   for (const mode of ["ortho", "chase", "street"])
     await camera.selectOption(mode);
