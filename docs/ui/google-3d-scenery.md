@@ -2,8 +2,8 @@
 
 This spike adds an optional streamed backdrop to the public survey playback page. It checks
 whether the existing Three.js scene and Gerardus placement can support qualitative visual
-comparison across five San Francisco sites. Live imagery and absolute field accuracy remain
-outstanding.
+comparison across five San Francisco sites. The live desktop check covers street-level and
+vehicle chase views. Absolute field accuracy and live performance measurements remain open.
 
 ## Implementation and alternatives
 
@@ -106,7 +106,6 @@ voxels. The local-fit sigmas in the Columbus and Ashbury sidecars are 3 mm horiz
 placements in this matrix carry no sigma. Spatially distributed control coordinates with known
 horizontal and vertical datums, independent of the fit, were unavailable for these five
 recordings. Horizontal, vertical, heading and grade error medians, p95 and maxima are unknown.
-Google coverage and appearance at all five sites are unverified.
 
 Numerical scene → ECEF → scene closure for the same ground vertices is below, rounded in
 nanometres. This checks the implemented transform and its inverse using independently sourced
@@ -129,6 +128,30 @@ found no matching published sensor replay or accepted placement for it. Cohort c
 were preserved. [Kirkham capture inventory](visualiser/weekend-focus-recording-inventory.md#gerardus-disposition),
 [Kirkham local city index](visualiser/mesh-and-following-readiness-2026-11.md),
 [Harrison–Beale road evidence](https://github.com/banshee-data/gerardus/blob/b6126e07f45bb1804e9924ded948bd36dac901cb/docs/roads/SF-CITY-ROAD-LAYERS.md#beale-street-beneath-harrison-street)
+
+## Live desktop comparison
+
+On 29 November 2026, the public viewer reported build `0.5.1-pre52` during a desktop in-app
+browser pass at 915 × 1673 CSS pixels and DPR 1. Each comparison used the default September 2026
+recording. Playback and Fly were paused at the clock shown, then the street-level and vehicle
+chase poses were paired with imagery off and on. Ground, street geometry, boxes and trails were on
+for the paired views. The moving LiDAR layer at Columbus was disabled to expose the ground.
+Google Maps and visible-provider credits appeared at each site. Imagery was enabled once per
+site and turned off between visits.
+
+| Survey and replay clock                                                          | Street level                                                                                                                                                                                                                                                           | Vehicle chase                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Columbus–Broadway](https://velocity.report/surveys/columbus-broadway/), 02:23   | The broad roadway and building edges read consistently with the survey view. Vehicle boxes sit over the carriageway, with some kerbside boxes drawn across blurred building and pavement edges.                                                                        | The 25 mph lead box sits within the textured roadway, beside a painted line. Hiding Ground removed the survey grid while the box stayed in place. Blurred markings and irregular kerbside shapes limit close inspection.                                             |
+| [Lombard–Broderick](https://velocity.report/surveys/lombard-broderick/), 01:00   | Boxes and trails follow the broad paved approaches, including the bend towards the junction. The independent grid remains visible against the pavement.                                                                                                                | The lead and neighbouring boxes appear in separate traffic lanes. A large dark mesh overhang masks the right verge at 01:00. Advancing the chase to 01:04 clears most of the obstruction and exposes the crossing beneath the tracks.                                |
+| [Ashbury–Downey](https://velocity.report/surveys/ashbury-downey/), 01:01         | A raised, broken sheet of streamed street surface crosses the view above the independent lane guides, with a dark gap below. Hiding Ground leaves the raised edge and gap visible. From the separate aerial view the junction and surrounding blocks are recognisable. | The 13 mph box projects over the paved area by the crossing. The live pavement hides most of the coloured lane guides that were visible in the independent view, which makes the road-to-track relationship hard to read at this height.                             |
+| [Embarcadero–Bryant](https://velocity.report/surveys/embarcadero-bryant/), 01:08 | The traffic boxes group on the paved roadway, alongside the green strip and promenade. The cyclist and walking overlays are close to those edges in this view. Irregular kerbside mesh shapes obscure parts of the foreground.                                         | The 23 mph lead box follows the roadway beside the green strip, with another line of traffic boxes to the left. The ground grid is legible across parts of the pavement. Coarse trees and roadside shapes intrude at the edges while the carriageway stays readable. |
+| [Bush–Powell](https://velocity.report/surveys/bush-powell/), 01:00               | The street corridor and grade are recognisable, with the grid visible across blurred crossing markings. The foreground box remains easy to see against the pavement.                                                                                                   | The 10 mph box and its trail project onto the sloping roadway. A large wedge of streamed geometry occupies the upper right of the low view. It persists with Ground hidden and obscures part of the roadside context.                                                |
+
+The waterfront and Lombard samples were the easiest to read for traffic placement. Ashbury had
+the clearest street-level depth conflict. In the chase views at Lombard and Bush, nearby
+streamed geometry can obstruct the view even while the track outlines remain visible. The
+comparisons are qualitative observations at selected frames. Lane offsets, wheel contact and
+vertical error still need independent control data.
 
 ## Configuration and quotas
 
@@ -184,9 +207,10 @@ terms if the project's billing address is in the EEA. [Google Maps Platform term
 [Map Tiles API policies and attribution kit](https://developers.google.com/maps/documentation/tile/policies),
 [Renderer attribution protocol](https://developers.google.com/maps/documentation/tile/create-renderer)
 
-The imagery and survey overlays share a depth buffer. Inspect street-level occlusion, z-fighting,
-and cases where independent ground is hidden. The camera and track overlays keep their existing
-coordinates. Use the separate ground, building, lanes, settled background, moving LiDAR, boxes,
+The imagery, survey ground and street geometry share a depth buffer. With imagery enabled,
+high-contrast track outlines and trails draw in the foreground for legibility. Inspect
+street-level occlusion, z-fighting and cases where independent ground is hidden. The camera and
+track overlays keep their existing coordinates. Use the separate ground, building, lanes, settled background, moving LiDAR, boxes,
 trails and axes switches to isolate a conflict where those layers are supplied. **Pause for
 comparison** freezes both the recording and the drone. Alternate imagery at that pose with the
 layer switch. An off/on comparison ends and restarts the imagery session.
@@ -259,19 +283,18 @@ The optional bundle is about 186 kB minified, 63 kB gzip or 54 kB Brotli. It shi
 Three.js and is fetched after an affirmative activation only. Draco WASM and its wrapper total
 about 251 kB uncompressed. The Basis transcoder and wrapper total about 585 kB. The decoder
 files are loaded on demand by their respective codecs. Budget real-device performance against
-actual viewport sizes, movement, texture uploads and asset sizes once live evaluation is approved.
+actual viewport sizes, movement, texture uploads and asset sizes during repeatable live replay.
 
 ## Remaining work
 
 - Commission independent, datum- and epoch-tagged site controls and street profiles, then add an
   authoritative per-site GEOID18 conversion and control-point overlay. Resolve accuracy before
   using the resulting transforms in other providers.
-- Run the authorised visual and performance pass on physical desktop and mobile devices. Check
-  live asset decoding, credits on small displays, WebGL context loss and session expiry. The
-  current scope is public visual replay. Street and chase camera motion should be evaluated on
-  actual replay views, across both low road-level cameras and higher viewpoints.
+- Run the live performance pass on desktop and physical mobile devices, including sustained chase
+  replay, cache behaviour, credits on small displays, WebGL context loss and session expiry.
 - Evaluate same-document survey switching for one active root across sites, with cancellation on
-  real navigation. Consider a view-only depth comparison mode after observing real conflicts.
+  real navigation. Use Ashbury's raised pavement and the Lombard and Bush chase obstructions to
+  evaluate a view-only depth comparison or a higher camera preset.
 - Evaluate adding privately staged Kirkham, independently sourced control points, a separate
   occupancy layer and provider-independent simulated actors after deciding which data belong in a
   public viewer. Keep driving contact and the GBA assets on the existing independent pipeline.

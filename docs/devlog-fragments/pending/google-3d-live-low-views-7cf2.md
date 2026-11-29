@@ -1,0 +1,1 @@
+- Recorded [live street-level and chase comparisons](../../ui/google-3d-scenery.md#live-desktop-visual-comparison) at five survey sites, including the raised pavement at Ashbury and close chase obstructions at Lombard and Bush. Independent accuracy and live performance measurements remain open.
