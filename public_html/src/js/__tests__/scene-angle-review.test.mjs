@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createScenerySession } from "../scene-scenery.js";
 import {
   reviewedOrbitStarts,
   snapOpeningBearing,
@@ -26,4 +27,24 @@ test("exports only a fully reviewed corpus with canonical bearings", () => {
   rows[1].bearing = 356;
   assert.equal(reviewedOrbitStarts(rows), null);
   assert.equal(reviewedOrbitStarts([]), null);
+});
+
+test("an enabled angle review shares the root request and clears it when disabled", async (t) => {
+  const url = new URL("https://tile.example.test/v1/3dtiles/root.json");
+  const calls = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ root: {} }),
+  );
+  const session = createScenerySession();
+  assert.equal(calls.mock.callCount(), 0);
+  const [a, b] = await Promise.all([
+    session.loadRoot(url),
+    session.loadRoot(url),
+  ]);
+  assert.equal(calls.mock.callCount(), 1);
+  assert.deepEqual(a.json(), b.json());
+  assert.notEqual(a.json().root, b.json().root);
+  const { signal } = calls.mock.calls[0].arguments[1];
+  session.dispose();
+  assert.equal(signal.aborted, true);
+  await assert.rejects(session.loadRoot(url), { name: "AbortError" });
 });

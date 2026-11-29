@@ -67,10 +67,11 @@ function sessionFrom(tile) {
 // the layer can cancel the root as well as individual tiles, reject external
 // URLs and report HTTP status without automatic paid retries.
 class GoogleTransport extends GoogleCloudAuthPlugin {
-  constructor(key, signal, reportError) {
+  constructor(key, signal, reportError, session) {
     super({ apiToken: key });
     this.signal = signal;
     this.reportError = reportError;
+    this.sharedSession = session;
     this.requestCount = 0;
     this.sessionActive = false;
   }
@@ -96,12 +97,16 @@ class GoogleTransport extends GoogleCloudAuthPlugin {
       : this.signal;
     signal.throwIfAborted();
     this.requestCount++;
-    const response = await fetch(url, {
-      signal,
-      credentials: "omit",
-      redirect: "error",
-      referrerPolicy: "strict-origin",
-    });
+    const response =
+      root && this.sharedSession
+        ? await this.sharedSession.loadRoot(url)
+        : await fetch(url, {
+            signal,
+            credentials: "omit",
+            redirect: "error",
+            referrerPolicy: "strict-origin",
+          });
+    signal.throwIfAborted();
     if (!response.ok) {
       this.reportError(response.status, root);
       throw new Error(`Google 3D Tiles HTTP ${response.status}`);
@@ -120,6 +125,7 @@ class GoogleTransport extends GoogleCloudAuthPlugin {
 /** Display-only layer interface used by the survey player. */
 export function createSceneryLayer({
   key,
+  session,
   scene,
   renderer,
   ecefToScene,
@@ -169,6 +175,7 @@ export function createSceneryLayer({
         );
       } else if (root) fatal("Google Maps could not start an imagery session.");
     },
+    session,
   );
   tiles.registerPlugin(transport);
   tiles.addEventListener("load-error", ({ tile }) => {

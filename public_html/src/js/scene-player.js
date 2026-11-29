@@ -813,6 +813,7 @@ export async function mountScenePlayer({
   let viewDirty = false;
   let scenery = null;
   let sceneryCamera = null;
+  let previewScenerySession = null;
   let renderedCamera = camera;
   const markDirty = () => {
     viewDirty = true;
@@ -984,7 +985,12 @@ export async function mountScenePlayer({
   // eligible vantages gets a still view and no switch: one point does not
   // describe a circuit anybody asked for.
   flight = createSceneFlight({ vantages, startAzimuthDeg: ui.orbitStartDeg });
-  const canFly = flight.path.length > 1;
+  if (ui.orbitPreview && !flight.path.length)
+    flight = createSceneFlight({
+      vantages: [{ ...vantages[0], fly: true }],
+      startAzimuthDeg: ui.orbitStartDeg,
+    });
+  const canFly = flight.path.length > 1 || Boolean(ui.orbitPreview);
 
   // Open on the orbit when there is one, rather than on the first vantage.
   // Placing the camera at a named viewpoint and then handing it to the drone
@@ -1643,7 +1649,7 @@ export async function mountScenePlayer({
   // The drone is on by default: a still three-quarter view of a junction says
   // less than a slow circle of it, and nobody has to find a control to get
   // it. Capture needs the opposite: a camera that never moves on its own.
-  if (canFly && !capture) {
+  if (canFly && (!capture || ui.orbitPreview)) {
     flying = true;
     flightSeconds = 0;
     ui.flyToggle?.setAttribute("aria-checked", "true");
@@ -1963,8 +1969,14 @@ export async function mountScenePlayer({
       resolveFrame,
       openingAzimuth: openingView.azimuth_deg,
       setOpeningAzimuth(azimuthDeg) {
+        flightSeconds = flight.phaseFor(azimuthDeg);
         sceneCamera.applyVantage({ ...openingView, azimuth_deg: azimuthDeg });
         render();
+      },
+      setScenerySession(session) {
+        if (!ui.orbitPreview) return;
+        previewScenerySession = session;
+        scenery?.setSession(session);
       },
     };
   }
@@ -1974,7 +1986,7 @@ export async function mountScenePlayer({
   if (ui.status) ui.status.hidden = true;
   if (ui.loading) ui.loading.hidden = true;
 
-  if (!capture && ui.scenery) {
+  if ((!capture || ui.orbitPreview) && ui.scenery) {
     // The independent scene completes its first draw before scenery setup.
     const {
       panel,
@@ -2012,7 +2024,12 @@ export async function mountScenePlayer({
           geography,
           onChange: markDirty,
           signal,
+          embedded: ui.orbitPreview,
         });
+        if (ui.orbitPreview) {
+          if (previewScenerySession) scenery.setSession(previewScenerySession);
+          return;
+        }
         sceneryCamera = cameras.createSceneryCamera(camera, sceneCamera);
         if (selector) selector.disabled = false;
         on(selector, "change", () => {

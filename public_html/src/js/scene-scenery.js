@@ -19,6 +19,95 @@ function writeAcknowledgment(remember) {
   }
 }
 
+/** Shared opt-in for the survey player and the review page. */
+export function mountGoogleConsent({
+  panel,
+  toggle,
+  available,
+  setEnabled,
+  signal,
+}) {
+  const revoke = panel.querySelector("[data-scenery-revoke]");
+  const dialog = panel.querySelector("dialog");
+  const remember = dialog.querySelector("input");
+  const allow = dialog.querySelector("[data-scenery-allow]");
+  let acknowledged = storedAcknowledgment();
+  toggle.disabled = !available;
+  toggle.checked = false;
+  revoke.disabled = !acknowledged;
+  const on = (target, event, handler) =>
+    target.addEventListener(event, handler, { signal });
+
+  function off(message) {
+    toggle.checked = false;
+    setEnabled(false, message);
+  }
+
+  on(toggle, "change", () => {
+    if (!toggle.checked) off();
+    else if (acknowledged) setEnabled(true);
+    else {
+      toggle.checked = false;
+      remember.checked = false;
+      dialog.showModal();
+    }
+  });
+  on(allow, "click", () => {
+    acknowledged = true;
+    if (remember.checked) writeAcknowledgment(true);
+    revoke.disabled = false;
+    dialog.close();
+    toggle.checked = true;
+    setEnabled(true);
+  });
+  on(dialog, "close", () => toggle.focus());
+  on(revoke, "click", () => {
+    acknowledged = false;
+    writeAcknowledgment(false);
+    revoke.disabled = true;
+    off("Google 3D imagery acknowledgment removed.");
+    if (available) toggle.focus();
+  });
+  on(window, "storage", (event) => {
+    if (
+      (event.key === null || event.key === GOOGLE_ACK_KEY) &&
+      !storedAcknowledgment()
+    ) {
+      acknowledged = false;
+      revoke.disabled = true;
+      off();
+    }
+  });
+  on(window, "pagehide", () => off());
+}
+
+/** One in-memory root response for the review page's approved visible frames. */
+export function createScenerySession() {
+  const lifetime = new AbortController();
+  let root;
+  return {
+    async loadRoot(url) {
+      lifetime.signal.throwIfAborted();
+      root ??= fetch(url.href, {
+        signal: lifetime.signal,
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "strict-origin",
+      }).then(async (response) => ({
+        ok: response.ok,
+        status: response.status,
+        tileset: response.ok ? await response.json() : null,
+      }));
+      const { ok, status, tileset } = await root;
+      return { ok, status, json: () => structuredClone(tileset) };
+    },
+    dispose() {
+      lifetime.abort();
+      root = null;
+    },
+  };
+}
+
 export function mountSceneScenery({
   panel,
   toggle,
@@ -28,17 +117,13 @@ export function mountSceneScenery({
   geography,
   onChange,
   signal,
+  embedded = false,
 }) {
-  const revoke = panel.querySelector("[data-scenery-revoke]");
   const status = panel.querySelector("[data-scenery-status]");
   const registration = panel.querySelector("[data-scenery-registration]");
   const stats = panel.querySelector("[data-scenery-stats]");
-  const dialog = panel.querySelector("dialog");
-  const remember = dialog.querySelector("input");
-  const allow = dialog.querySelector("[data-scenery-allow]");
   const credits = creditBar.querySelector("[data-scenery-credits]");
   const { key } = panel.dataset;
-  let acknowledged = storedAcknowledgment();
   let request = 0;
   let layer = null;
   let createOutline = null;
@@ -48,7 +133,6 @@ export function mountSceneScenery({
 
   toggle.disabled = !key || !geography;
   toggle.checked = false;
-  revoke.disabled = !acknowledged;
   status.textContent = !key
     ? "Google 3D imagery has no browser key configured."
     : !geography
@@ -92,8 +176,8 @@ export function mountSceneScenery({
     onChange();
   }
 
-  async function start() {
-    if (toggle.disabled || !acknowledged || signal.aborted) return;
+  async function start(session) {
+    if (toggle.disabled || signal.aborted) return;
     const current = ++request;
     toggle.checked = true;
     status.textContent = "Starting Google 3D imagery…";
@@ -106,6 +190,7 @@ export function mountSceneScenery({
       if (current !== request || signal.aborted) return;
       layer = createSceneryLayer({
         key,
+        session,
         scene,
         renderer,
         ecefToScene: geography.ecefToScene,
@@ -121,44 +206,25 @@ export function mountSceneScenery({
     }
   }
 
-  on(toggle, "change", () => {
-    if (!toggle.checked) stop();
-    else if (acknowledged) void start();
-    else {
-      toggle.checked = false;
-      remember.checked = false;
-      dialog.showModal();
-    }
-  });
-  on(allow, "click", () => {
-    acknowledged = true;
-    if (remember.checked) writeAcknowledgment(true);
-    revoke.disabled = false;
-    dialog.close();
-    void start();
-  });
-  on(dialog, "close", () => toggle.focus());
-  on(revoke, "click", () => {
-    acknowledged = false;
-    writeAcknowledgment(false);
-    revoke.disabled = true;
-    stop("Google 3D imagery acknowledgment removed.");
-    if (!toggle.disabled) toggle.focus();
-  });
-  on(window, "storage", (event) => {
-    if (
-      (event.key === null || event.key === GOOGLE_ACK_KEY) &&
-      !storedAcknowledgment()
-    ) {
-      acknowledged = false;
-      revoke.disabled = true;
-      stop();
-    }
-  });
-  on(window, "pagehide", () => stop());
+  if (embedded) on(window, "pagehide", () => stop());
+  else {
+    mountGoogleConsent({
+      panel,
+      toggle,
+      signal,
+      available: Boolean(key && geography),
+      setEnabled: (enabled, message) =>
+        enabled ? void start() : stop(message),
+    });
+  }
   signal.addEventListener("abort", () => stop(), { once: true });
 
   return {
+    setSession(session) {
+      if (!embedded) return;
+      if (session) void start(session);
+      else stop();
+    },
     get active() {
       return layer !== null;
     },

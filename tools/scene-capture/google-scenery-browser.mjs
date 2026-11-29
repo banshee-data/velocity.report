@@ -99,7 +99,10 @@ async function testBrowser(t) {
   browser = await chromium.launch({
     channel: "chromium",
     executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    args: [
+      "--enable-unsafe-swiftshader",
+      ...(process.platform === "linux" ? ["--use-angle=swiftshader"] : []),
+    ],
   });
   return { server, browser };
 }
@@ -406,6 +409,95 @@ test("disable aborts a pending root and service failures leave playback availabl
   );
   assert.equal(await page.locator(imagery).isChecked(), false);
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
+});
+
+test("the angle review shares one opted-in imagery session across visible previews", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1280, height: 900 },
+  });
+  const ids = ["1st-mission", "3rd-folsom"];
+  const fixtures = new Map(
+    await Promise.all(ids.map(async (id) => [id, await mockTiles(id)])),
+  );
+  const firstRoot = fixtures.get(ids[0]).root.root;
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("/root.json")) {
+      return route.fulfill({
+        json: {
+          asset: { version: "1.1" },
+          geometricError: 1000,
+          root: {
+            boundingVolume: {
+              sphere: [...firstRoot.boundingVolume.sphere.slice(0, 3), 15000],
+            },
+            geometricError: 1000,
+            refine: "ADD",
+            children: ids.map((id) => ({
+              ...fixtures.get(id).root.root,
+              content: {
+                uri: `/v1/3dtiles/datasets/mock/${id}/site.json?session=mock-session`,
+              },
+            })),
+          },
+        },
+      });
+    }
+    const [id, file] = url.pathname.split("/").slice(-2);
+    const fixture = fixtures.get(id);
+    assert.ok(fixture);
+    return file === "site.json"
+      ? route.fulfill({ json: fixture.site })
+      : route.fulfill({ body: fixture.glb, contentType: "model/gltf-binary" });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  consoleError(page);
+  await page.goto(server.url + "/surveys/camera-angles/", {
+    waitUntil: "domcontentloaded",
+  });
+  const frames = ids.map((id) => page.locator(`[data-angle-site="${id}"]`));
+  for (const card of frames)
+    await card
+      .locator("[data-angle-verified]:enabled")
+      .waitFor({ state: "visible" });
+  const toggle = page.locator("#angle-google-imagery");
+  assert.equal(trace.requests.length, 0);
+  await toggle.press("Space");
+  await page
+    .getByRole("button", { name: "Cancel", exact: true })
+    .press("Enter");
+  assert.equal(trace.requests.length, 0);
+  await toggle.press("Space");
+  await page.locator("[data-scenery-allow]").press("Enter");
+  for (const card of frames) {
+    const credits = card
+      .locator("iframe")
+      .contentFrame()
+      .locator("#scene-scenery-credits");
+    await credits.waitFor({ state: "visible" });
+    assert.match(await credits.textContent(), /Mock Aerial Survey/);
+  }
+  assert.equal(
+    trace.requests.filter((url) => url.pathname.endsWith("/root.json")).length,
+    1,
+  );
+  const slider = frames[0].getByRole("slider");
+  await slider.press("Home");
+  await slider.press("ArrowUp");
+  assert.equal(await slider.inputValue(), "5");
+  assert.equal(
+    await page.getByRole("button", { name: "Download JSON" }).isEnabled(),
+    false,
+  );
+  await toggle.press("Space");
+  for (const card of frames)
+    await card
+      .locator("iframe")
+      .contentFrame()
+      .locator("#scene-scenery-credits")
+      .waitFor({ state: "hidden" });
 });
 
 test(

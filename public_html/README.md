@@ -147,8 +147,8 @@ See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-
 ### Reviewing the opening camera angles
 
 Open `/surveys/camera-angles/` in a local public-site build. The page uses the newest
-published LiDAR playback at each site and loads the previews as they come into view.
-The controls change the opening bearing in 5° steps. Tick **Include in preset** for
+published LiDAR playback at each site and loads the rotating previews as they come into view.
+Each preview has a vertical slider that moves the orbit to the opening bearing in 5° steps. Tick **Include in preset** for
 each site to change together, choose the bearing at the top, and apply it.
 
 Inspect the updated scene and tick **Reviewed**. Changing a bearing clears that site's
@@ -156,6 +156,11 @@ review. When every site has been reviewed, download `sceneOrbitStarts.json` and 
 `src/_data/sceneOrbitStarts.json` with it. The file sets the opening bearing in each
 scene's camera frame. The named viewpoints, fitted flight and measured grid and north
 angles keep their existing sources.
+
+When the experimental feature and browser key are configured, the page offers one
+Google 3D imagery toggle. Opting in applies the layer to visible previews with accepted
+placement and shares a single root session across those previews. The original Soma
+recording has no accepted placement and uses the independent preview.
 
 ## San Francisco driving game
 

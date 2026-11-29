@@ -53,7 +53,13 @@ layout: survey.njk
     position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%;
     visibility: visible; border: 0; border-radius: 0;
   }
-  .scene-angle-preview .scene-stage > :not(canvas, .scene-stage__overlay) { display: none; }
+  .scene-angle-preview .scene-stage > :not(canvas, .scene-stage__overlay, .scene-scenery-credits) { display: none; }
+  .scene-angle-preview .scene-scenery-credits { right: 0; }
+  .scene-angle-imagery:not(:has(.scene-scenery-credits:not([hidden]))) #scene-scenery-status {
+    position: fixed; z-index: 11; left: 8px; right: 8px; bottom: 8px; margin: 0;
+    visibility: visible; padding: 4px 7px; background: #151c22; color: #fff;
+    border-radius: 4px; font-size: 0.72rem;
+  }
   .scene-angle-preview .scene-stage__canvas { cursor: default; pointer-events: none; }
   .scene-stage__canvas:focus-visible { outline: 2px solid var(--scene-primary); outline-offset: -2px; }
   .scene-stage__controls {
@@ -567,19 +573,7 @@ layout: survey.njk
             </ul>
           </details>
         </details>
-        <dialog class="sv-dialog" aria-labelledby="scene-scenery-consent-title">
-          <form method="dialog" class="sv-picker">
-            <h2 id="scene-scenery-consent-title">Enable Google Photorealistic 3D Tiles?</h2>{# geometry-wording: ignore (official product name) #}
-            <p>This optional layer streams city imagery directly from Google Maps. Enabling it may disclose your IP address and the area you are viewing to Google and consume Google Maps API quota.</p>
-            <p>Google imagery is used for visualisation only. Traffic measurements and physical road geometry remain independently sourced by velocity.report.</p>
-            <p><a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Google Maps terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy policy</a></p>
-            <label><input type="checkbox"> Remember my preference on this device</label>
-            <div class="sv-picker__foot">
-              <button type="submit" class="sv-btn sv-btn--small" autofocus>Cancel</button>
-              <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-scenery-allow>Enable Google 3D imagery</button>
-            </div>
-          </form>
-        </dialog>
+        {% include "survey/google-scenery-consent.njk" %}
       </div>
       {% endif %}
 
@@ -725,6 +719,7 @@ layout: survey.njk
     pointCloudManifestURL: survey.recording.hasPointCloud ? `${base}/clip/manifest.json` : null,
     ui: {
       siteId: "{{ sceneId }}",
+      orbitPreview: anglePreview,
       compass: document.getElementById("scene-compass"),
       devPanel: document.getElementById("scene-dev"),
       backgroundURL: `${base}/background/background.json.gz`,
@@ -753,7 +748,7 @@ layout: survey.njk
       vectorsURL: survey.recording.hasVectors ? `${base}/vectors/vectors.geojson.gz` : null,
       vectorsToggle: document.getElementById("scene-vectors"),
       {% if googleSceneryEnabled %}
-      scenery: captureView || anglePreview ? null : {
+      scenery: captureView ? null : {
         placementURL: `${base}/placement.json`,
         panel: document.getElementById("scene-scenery"),
         cameraSelect: document.getElementById("scene-scenery-camera"),
@@ -783,7 +778,14 @@ layout: survey.njk
     capture: captureView != null || anglePreview,
   }).then(async (session) => {
     if (anglePreview) {
-      window.sceneAnglePreview = session.capture;
+      window.sceneAnglePreview = {
+        openingAzimuth: session.capture.openingAzimuth,
+        setOpeningAzimuth: session.capture.setOpeningAzimuth,
+        setScenerySession(scenerySession) {
+          document.documentElement.classList.toggle("scene-angle-imagery", Boolean(scenerySession));
+          session.capture.setScenerySession(scenerySession);
+        },
+      };
       window.parent.postMessage("scene-angle-ready", location.origin);
     } else if (captureView) await session.capture.applyView(captureView);
   }).catch((err) => {

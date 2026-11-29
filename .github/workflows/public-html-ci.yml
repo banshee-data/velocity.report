@@ -12,6 +12,9 @@ on:
     paths:
       - "public_html/**"
       - "tools/scene-capture/google-scenery-browser.mjs"
+      - "tools/scene-capture/server.mjs"
+      - "tools/scene-capture/package.json"
+      - "tools/scene-capture/pnpm-lock.yaml"
       - "docs/lidar/operations/survey-experimental-drac.md"
       - "Makefile"
       - ".github/workflows/public-html-ci.yml"
@@ -75,10 +78,9 @@ jobs:
         env:
           VELOCITY_EXPERIMENTAL_GOOGLE_3D: "1"
           VELOCITY_GOOGLE_MAPS_BROWSER_KEY: mock-browser-key
-          DEBUG: pw:api
         run: |
           make build-public-html
-          node --test --test-timeout=90000 tools/scene-capture/google-scenery-browser.mjs
+          node --test --test-timeout=120000 tools/scene-capture/google-scenery-browser.mjs
 
   build:
     name: "🔨 Build"

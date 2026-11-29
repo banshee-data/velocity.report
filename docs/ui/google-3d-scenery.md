@@ -203,7 +203,7 @@ make install-public-html
 pnpm --dir tools/scene-capture install --frozen-lockfile
 pnpm --dir tools/scene-capture exec playwright install chromium
 VELOCITY_EXPERIMENTAL_GOOGLE_3D=1 VELOCITY_GOOGLE_MAPS_BROWSER_KEY=mock-browser-key make build-public-html
-node --test --test-timeout=90000 tools/scene-capture/google-scenery-browser.mjs
+node --test --test-timeout=120000 tools/scene-capture/google-scenery-browser.mjs
 SCENERY_TEST_MEASURE=1 node --test --test-timeout=120000 tools/scene-capture/google-scenery-browser.mjs
 ```
 
