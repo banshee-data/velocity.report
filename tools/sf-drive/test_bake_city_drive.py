@@ -14,16 +14,18 @@ smooth_ramp_join = runpy.run_path(Path(__file__).with_name("bake-city-drive.py")
 road_layers = runpy.run_path(Path(__file__).with_name("embed-road-layers.py"))
 tree_bake = runpy.run_path(Path(__file__).with_name("apply-tree-classification.py"))
 building_bake = runpy.run_path(Path(__file__).with_name("apply-building-clearance.py"))
-update_drive_contacts = runpy.run_path(Path(__file__).with_name("apply_road_contact_update.py"))[
-    "update_drive_contacts"
-]
+update_drive_contacts = runpy.run_path(
+    Path(__file__).with_name("apply_road_contact_update.py")
+)["update_drive_contacts"]
 
 
 def test_named_drive_contact_uses_revised_width_in_all_measured_routes(tmp_path):
     original = [[0, 3, 3]]
     revised = [[0, 3, 3], [15, 3, 4]]
     drive = {
-        "sections": [{"id": "ramp", "road_contact": {"widthSections": original, "seams": {}}}],
+        "sections": [
+            {"id": "ramp", "road_contact": {"widthSections": original, "seams": {}}}
+        ],
         "approaches": [
             {"sections": [{"id": "ramp", "road_contact": {"widthSections": original}}]},
             {"sections": [{"id": "ramp", "width_m": 6}]},
@@ -37,8 +39,14 @@ def test_named_drive_contact_uses_revised_width_in_all_measured_routes(tmp_path)
         tree_bake["encode"],
     )
     (updated,) = json.loads(raw)["drives"]
-    assert updated["sections"][0]["road_contact"] == {"widthSections": revised, "seams": {}}
-    assert updated["approaches"][0]["sections"][0]["road_contact"]["widthSections"] == revised
+    assert updated["sections"][0]["road_contact"] == {
+        "widthSections": revised,
+        "seams": {},
+    }
+    assert (
+        updated["approaches"][0]["sections"][0]["road_contact"]["widthSections"]
+        == revised
+    )
     assert updated["approaches"][1] == drive["approaches"][1]
 
 
@@ -574,20 +582,26 @@ def test_road_tree_clearance_on_an_independent_tile_keeps_the_prior_review(
 
     patch = tmp_path / "road-clearance.json"
     patch.write_bytes(
-        encode({
-            "format": "sf-road-tree-clearance/v1",
-            "tile_manifest_sha256": digest(path.read_bytes()),
-            "base_tile_sha256": {token: digest(raw)},
-            "ept_sha256": "survey-index",
-            "ept_nodes_sha256": {},
-            "survey_receipt_sha256": "survey-receipt",
-            "tree_inventory_sha256": None,
-            "inferred_tree_patches": {
-                token: [
-                    {"index": 1, "sha256": digest(encode(tile["tr"][1])), "parts": []}
-                ],
-            },
-        })
+        encode(
+            {
+                "format": "sf-road-tree-clearance/v1",
+                "tile_manifest_sha256": digest(path.read_bytes()),
+                "base_tile_sha256": {token: digest(raw)},
+                "ept_sha256": "survey-index",
+                "ept_nodes_sha256": {},
+                "survey_receipt_sha256": "survey-receipt",
+                "tree_inventory_sha256": None,
+                "inferred_tree_patches": {
+                    token: [
+                        {
+                            "index": 1,
+                            "sha256": digest(encode(tile["tr"][1])),
+                            "parts": [],
+                        }
+                    ],
+                },
+            }
+        )
     )
     result = tmp_path / "road-clearance"
     tree_bake["bake"](reviewed, patch, result)
@@ -595,7 +609,9 @@ def test_road_tree_clearance_on_an_independent_tile_keeps_the_prior_review(
     road_bake = json.loads(result_manifest)["roadBake"]
     assert road_bake["treeClassification"] == prior
     assert road_bake["roadTreeClearanceReviews"][0]["tiles"][token]["removed"] == 1
-    assert json.loads((result / "quest-route.json").read_bytes())["manifestSha256"] == digest(result_manifest)
+    assert json.loads((result / "quest-route.json").read_bytes())[
+        "manifestSha256"
+    ] == digest(result_manifest)
     result_rows = json.loads(gzip.decompress((result / name).read_bytes()))["tr"]
     assert result_rows == [tile["tr"][0], *tile["tr"][2:]]
 
@@ -620,7 +636,9 @@ def test_road_tree_clearance_on_an_independent_tile_keeps_the_prior_review(
     carried_tile = json.loads(gzip.decompress(carried_payload))
     assert carried_tile["tr"] == result_rows
     assert carried_tile["g"] == {"detail": "rebaked terrain"}
-    carried_bake = json.loads((carried / "tiles/manifest.json").read_bytes())["roadBake"]
+    carried_bake = json.loads((carried / "tiles/manifest.json").read_bytes())[
+        "roadBake"
+    ]
     carried_review = carried_bake["roadTreeClearanceReviews"][0]["tiles"][token]
     assert carried_review["reviewedSha256"] == digest((result / name).read_bytes())
     assert carried_review["sha256"] == digest(carried_payload)
@@ -637,7 +655,9 @@ def test_road_tree_clearance_on_an_independent_tile_keeps_the_prior_review(
     assert not blocked.exists()
 
 
-def test_road_clearance_carries_with_an_earlier_tree_classification(tmp_path, reviewed_trees):
+def test_road_clearance_carries_with_an_earlier_tree_classification(
+    tmp_path, reviewed_trees
+):
     original, reviewed, tile = reviewed_trees
     encode, digest = tree_bake["encode"], tree_bake["digest"]
     manifest = reviewed / "tiles/manifest.json"
@@ -646,21 +666,30 @@ def test_road_clearance_carries_with_an_earlier_tree_classification(tmp_path, re
     name = f"tiles/{token}.json.gz"
     row_hash = digest(encode(tile["tr"][1]))
     patch = tmp_path / "road-clearance.json"
-    patch.write_bytes(encode({
-        "format": "sf-road-tree-clearance/v1",
-        "tile_manifest_sha256": digest(manifest.read_bytes()),
-        "base_tile_sha256": {token: digest((reviewed / name).read_bytes())},
-        "ept_sha256": "survey-index",
-        "ept_nodes_sha256": {},
-        "survey_receipt_sha256": "survey-receipt",
-        "tree_inventory_sha256": None,
-        "inferred_tree_patches": {token: [{"index": 0, "sha256": row_hash, "parts": []}]},
-    }))
+    patch.write_bytes(
+        encode(
+            {
+                "format": "sf-road-tree-clearance/v1",
+                "tile_manifest_sha256": digest(manifest.read_bytes()),
+                "base_tile_sha256": {token: digest((reviewed / name).read_bytes())},
+                "ept_sha256": "survey-index",
+                "ept_nodes_sha256": {},
+                "survey_receipt_sha256": "survey-receipt",
+                "tree_inventory_sha256": None,
+                "inferred_tree_patches": {
+                    token: [{"index": 0, "sha256": row_hash, "parts": []}]
+                },
+            }
+        )
+    )
     approved = tmp_path / "approved-clearance"
     tree_bake["bake"](reviewed, patch, approved)
     road_bake = json.loads((approved / "tiles/manifest.json").read_bytes())["roadBake"]
     assert road_bake["treeClassification"] == prior
-    assert json.loads(gzip.decompress((approved / name).read_bytes()))["tr"] == tile["tr"][2:]
+    assert (
+        json.loads(gzip.decompress((approved / name).read_bytes()))["tr"]
+        == tile["tr"][2:]
+    )
 
     carried = tmp_path / "carried-clearance"
     tree_bake["carry_forward"](original, approved, original / "tiles", carried)

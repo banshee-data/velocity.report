@@ -18,10 +18,9 @@ def bake(source, review, output):
     manifest = json.loads(manifest_raw)
     review_raw = review.read_bytes()
     patch = json.loads(review_raw)
-    if (
-        patch["format"] != "sf-game-terrain-detail/v1"
-        or patch["tile_manifest_sha256"] != digest(manifest_raw)
-    ):
+    if patch["format"] != "sf-game-terrain-detail/v1" or patch[
+        "tile_manifest_sha256"
+    ] != digest(manifest_raw):
         raise ValueError("Terrain detail needs its pinned game release")
     token = patch["tile"]
     entry = next((entry for entry in manifest["tiles"] if entry["t"] == token), None)

@@ -25,7 +25,11 @@ def bake(parent, contact, output):
     ):
         raise ValueError("The Alemany update requires the reviewed parent contact")
     by_tile, _, receipts = embed["playable_product"](
-        contact, digest(contact_raw), product["base_sha256"], product["road_revision"], manifest
+        contact,
+        digest(contact_raw),
+        product["base_sha256"],
+        product["road_revision"],
+        manifest,
     )
     for key in ("playableSha256", "playableReplaces", "playableTransitions"):
         manifest["roadBake"][key] = receipts[key]
@@ -53,7 +57,9 @@ def bake(parent, contact, output):
         if patches:
             receipt["treeRowSha256"] = [patch["sha256"] for patch in patches]
         survey["tiles"][token] = receipt
-    return release["write_release"](parent, output, manifest, parent_raw, changed, contact_raw, carry=True)
+    return release["write_release"](
+        parent, output, manifest, parent_raw, changed, contact_raw, carry=True
+    )
 
 
 def main():

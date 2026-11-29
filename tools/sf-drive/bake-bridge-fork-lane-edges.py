@@ -16,19 +16,28 @@ def main():
     with TemporaryDirectory(dir=args.output.parent) as directory:
         soma = Path(directory) / "soma"
         bake_contact_update(
-            args.parent, args.soma_contact, soma,
+            args.parent,
+            args.soma_contact,
+            soma,
             road_ids=["fremont-exit", "sf-contact/i80-eastbound-lower-climb"],
             token="8085807c",
             source_key="soma_fork_pavement_survey",
             receipt_key="somaForkPavementSurvey",
         )
-        print(bake_contact_update(
-            soma, args.alexander_contact, args.output,
-            road_ids=["sf-contact/us101-south-alexander-exit", "sf-contact/us101-north-alexander-exit"],
-            token="8085842c",
-            source_key="alexander_exit_pavement_survey",
-            receipt_key="alexanderExitPavementSurvey",
-        ))
+        print(
+            bake_contact_update(
+                soma,
+                args.alexander_contact,
+                args.output,
+                road_ids=[
+                    "sf-contact/us101-south-alexander-exit",
+                    "sf-contact/us101-north-alexander-exit",
+                ],
+                token="8085842c",
+                source_key="alexander_exit_pavement_survey",
+                receipt_key="alexanderExitPavementSurvey",
+            )
+        )
 
 
 if __name__ == "__main__":
