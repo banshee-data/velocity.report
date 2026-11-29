@@ -69,7 +69,7 @@ jobs:
 
       - name: Install the existing scene capture tools
         working-directory: tools/scene-capture
-        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps --no-shell chromium
 
       - name: Test the Google 3D acknowledgment boundary with intercepted requests
         env:

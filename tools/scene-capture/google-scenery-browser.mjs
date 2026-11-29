@@ -88,12 +88,19 @@ async function mockTiles(siteId = site) {
 
 async function testBrowser(t) {
   const server = await startServer([{ prefix: "/", root }]);
-  t.after(() => server.close());
-  const browser = await chromium.launch({
+  let browser;
+  t.after(async () => {
+    try {
+      await browser?.close();
+    } finally {
+      await server.close();
+    }
+  });
+  browser = await chromium.launch({
+    channel: "chromium",
     executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
     args: ["--enable-unsafe-swiftshader"],
   });
-  t.after(() => browser.close());
   return { server, browser };
 }
 
@@ -124,7 +131,7 @@ async function intercept(context, server, handleGoogle) {
 
 async function openScene(page, url) {
   page.setDefaultTimeout(12_000);
-  await page.goto(`${url}#evidence`);
+  await page.goto(`${url}#evidence`, { waitUntil: "domcontentloaded" });
   const controls = page.locator(".scene-stage__controls");
   if (!(await controls.evaluate((element) => element.open))) {
     await controls.locator("summary").press("Enter");
@@ -147,6 +154,7 @@ async function waitStatus(page, pattern) {
     ([selector, source]) =>
       new RegExp(source).test(document.querySelector(selector)?.textContent),
     [status, pattern.source],
+    { polling: 100 },
   );
 }
 
@@ -213,26 +221,32 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await openScene(page, server.url + first);
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
-  await page.getByText("Google 3D imagery", { exact: true }).click();
+  await page.locator(imagery).press("Space");
   assert.ok(
     await page.getByRole("dialog", { name: /enable google/i }).isVisible(),
   );
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Cancel", exact: true })
+    .press("Enter");
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
-  await page.getByText("Google 3D imagery", { exact: true }).click();
+  await page.locator(imagery).press("Space");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(imagery).isChecked(), false);
   await openScenerySettings(page);
-  await page.getByRole("button", { name: "Pause for comparison" }).click();
+  await page
+    .getByRole("button", { name: "Pause for comparison" })
+    .press("Enter");
   const clock = await page.locator("#scene-clock").textContent();
   const speedCard = await page
     .locator("[data-family=speed]")
     .first()
     .textContent();
-  await page.getByText("Google 3D imagery", { exact: true }).click();
-  await page.getByLabel("Remember my preference on this device").check();
-  await page.getByRole("button", { name: "Enable Google 3D imagery" }).click();
+  await page.locator(imagery).press("Space");
+  await page.getByLabel("Remember my preference on this device").press("Space");
+  await page
+    .getByRole("button", { name: "Enable Google 3D imagery" })
+    .press("Enter");
   await waitStatus(page, /imagery is visible/);
   assert.ok(
     await page.getByAltText("Google Maps", { exact: true }).isVisible(),
@@ -259,14 +273,14 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     await camera.selectOption(mode);
   const fly = stage.getByRole("switch", { name: "Fly", exact: true });
   assert.equal(await fly.getAttribute("aria-checked"), "false");
-  await fly.click();
+  await fly.press("Enter");
   assert.equal(await camera.inputValue(), "aerial");
-  await fly.click();
+  await fly.press("Enter");
   assert.equal(
     trace.requests.filter((url) => url.pathname.endsWith("root.json")).length,
     1,
   );
-  await page.getByText("Google 3D imagery", { exact: true }).click();
+  await page.locator(imagery).press("Space");
   assert.equal(await page.locator("#scene-scenery-credits").isVisible(), false);
   assert.equal(await page.locator("#scene-clock").textContent(), clock);
   assert.equal(
@@ -282,25 +296,38 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     GOOGLE_ACK_VERSION,
   );
-  await page.getByText("Google 3D imagery", { exact: true }).click();
+  await page.locator(imagery).press("Space");
   await waitStatus(page, /imagery is visible/);
   // A recorded settings change in another tab revokes the running layer too.
   const settingsTab = await context.newPage();
-  await settingsTab.goto(server.url + first);
+  const settingsURL = server.url + "/test-settings";
+  // The storage event only needs a second same-origin document. Loading a
+  // second survey would also start another WebGL player on this worker.
+  await settingsTab.route(settingsURL, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Test settings</title>",
+    }),
+  );
+  await settingsTab.goto(settingsURL);
   await settingsTab.evaluate(
     (key) => localStorage.removeItem(key),
     GOOGLE_ACK_KEY,
   );
+  await settingsTab.close();
+  await page.bringToFront();
   await waitStatus(page, /imagery is off/);
   assert.equal(await page.locator(imagery).isChecked(), false);
-  await page.getByText("Google 3D imagery", { exact: true }).click();
-  await page.getByLabel("Remember my preference on this device").check();
-  await page.getByRole("button", { name: "Enable Google 3D imagery" }).click();
+  await page.locator(imagery).press("Space");
+  await page.getByLabel("Remember my preference on this device").press("Space");
+  await page
+    .getByRole("button", { name: "Enable Google 3D imagery" })
+    .press("Enter");
   await waitStatus(page, /imagery is visible/);
   await openScenerySettings(page);
   await page
     .getByRole("button", { name: "Forget Google acknowledgment" })
-    .click();
+    .press("Enter");
   await waitStatus(page, /acknowledgment removed/);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
@@ -311,14 +338,14 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     GOOGLE_ACK_KEY,
   );
   const beforeReload = trace.requests.length;
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     (selector) => document.querySelector(selector)?.disabled === false,
     imagery,
   );
   await page.locator(".scene-stage__controls summary").press("Enter");
   assert.equal(trace.requests.length, beforeReload);
-  await page.getByText("Google 3D imagery", { exact: true }).click();
+  await page.locator(imagery).press("Space");
   assert.ok(
     await page.getByRole("dialog", { name: /enable google/i }).isVisible(),
   );
