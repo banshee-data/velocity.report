@@ -73,17 +73,20 @@ export function orbitFrom(path) {
  *
  * @param {object} opts
  * @param {Array} opts.vantages the scene's full list; those opted out are skipped
+ * @param {number} [opts.startAzimuthDeg] opening bearing in the scene camera frame
  * @param {number} [opts.circuitSeconds] seconds for one revolution
  */
 export function createSceneFlight({
   vantages,
+  startAzimuthDeg,
   circuitSeconds = DEFAULT_CIRCUIT_SEC,
 } = {}) {
   const path = flightPath(vantages);
   const orbit = orbitFrom(path);
-  // Start where the first vantage stands, so a lap begins on a named view
-  // rather than at an arbitrary bearing.
-  const start = path[0]?.azimuth_deg ?? 0;
+  // Keep the first vantage as the default for scenes without a reviewed start.
+  const start = Number.isFinite(startAzimuthDeg)
+    ? startAzimuthDeg
+    : (path[0]?.azimuth_deg ?? 0);
   const cycle = circuitSeconds > 0 ? circuitSeconds : DEFAULT_CIRCUIT_SEC;
   /** Degrees per second, and constant: that is the whole point. */
   const rate = 360 / cycle;

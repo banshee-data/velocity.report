@@ -983,13 +983,16 @@ export async function mountScenePlayer({
   // so it keeps turning while playback is paused. A scene with fewer than two
   // eligible vantages gets a still view and no switch: one point does not
   // describe a circuit anybody asked for.
-  flight = createSceneFlight({ vantages });
+  flight = createSceneFlight({ vantages, startAzimuthDeg: ui.orbitStartDeg });
   const canFly = flight.path.length > 1;
 
   // Open on the orbit when there is one, rather than on the first vantage.
   // Placing the camera at a named viewpoint and then handing it to the drone
   // shows a jump on the first frame, which is a poor thing to open with.
-  sceneCamera.applyVantage(canFly ? flight.sample(0) : vantages[0]);
+  const openingView = canFly ? flight.sample(0) : { ...vantages[0] };
+  if (Number.isFinite(ui.orbitStartDeg))
+    openingView.azimuth_deg = ui.orbitStartDeg;
+  sceneCamera.applyVantage(openingView);
 
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
@@ -1954,7 +1957,17 @@ export async function mountScenePlayer({
 
   session.interaction = { trackAt, groundAt, setRegions };
 
-  if (capture) session.capture = { applyView, resolveFrame };
+  if (capture) {
+    session.capture = {
+      applyView,
+      resolveFrame,
+      openingAzimuth: openingView.azimuth_deg,
+      setOpeningAzimuth(azimuthDeg) {
+        sceneCamera.applyVantage({ ...openingView, azimuth_deg: azimuthDeg });
+        render();
+      },
+    };
+  }
 
   await show(0);
   syncUI();

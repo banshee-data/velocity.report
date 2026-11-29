@@ -48,6 +48,13 @@ layout: survey.njk
   @media (min-width: 768px) { .scene-stage { aspect-ratio: 16 / 9; } }
   .scene-stage__canvas { display: block; width: 100%; height: 100%; cursor: grab; }
   .scene-stage__canvas:active { cursor: grabbing; }
+  .scene-angle-preview body { visibility: hidden; overflow: hidden; }
+  .scene-angle-preview .scene-stage {
+    position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%;
+    visibility: visible; border: 0; border-radius: 0;
+  }
+  .scene-angle-preview .scene-stage > :not(canvas, .scene-stage__overlay) { display: none; }
+  .scene-angle-preview .scene-stage__canvas { cursor: default; pointer-events: none; }
   .scene-stage__canvas:focus-visible { outline: 2px solid var(--scene-primary); outline-offset: -2px; }
   .scene-stage__controls {
     position: absolute; z-index: 2; top: 0.65rem; left: 0.65rem;
@@ -700,7 +707,10 @@ layout: survey.njk
   const prefix = "{{ '/' | url }}";
   const base = `${prefix}${survey.recording.assetsUrl.replace(/^\//, "")}`;
   const status = document.getElementById("scene-status");
-  const captureView = parseCaptureParams(new URLSearchParams(location.search));
+  const params = new URLSearchParams(location.search);
+  const captureView = parseCaptureParams(params);
+  const anglePreview = params.get("angle-preview") === "1" && window.parent !== window;
+  if (anglePreview) document.documentElement.classList.add("scene-angle-preview");
 
   // The point-cloud switches belong to recordings that have a clip.
   const hasClip = Boolean(survey.recording.hasPointCloud);
@@ -718,8 +728,9 @@ layout: survey.njk
       compass: document.getElementById("scene-compass"),
       devPanel: document.getElementById("scene-dev"),
       backgroundURL: `${base}/background/background.json.gz`,
-      // The one place this scene's viewpoints live. Edit the file, reload.
+      // The scene's named viewpoints and the optional reviewed opening bearing.
       vantagesURL: `${base}/vantages.json`,
+      orbitStartDeg: {{ sceneOrbitStarts[sceneId] if sceneOrbitStarts[sceneId] is number else "null" }},
       // Two angles the operator measured, either of which may be absent.
       // gridAzimuthDeg turns the ground grid onto this junction's street
       // grid; northAzimuthDeg says where true north lies. They are separate
@@ -727,8 +738,8 @@ layout: survey.njk
       // tripod was set down, and neither follows from the other.
       gridAzimuthDeg: {{ gridAzimuthDeg if gridAzimuthDeg is number else "null" }},
       northAzimuthDeg: {{ northAzimuthDeg if northAzimuthDeg is number else "null" }},
-      labelLayer: document.getElementById("scene-labels"),
-      timelineURL: `${base}/part-000/timeline.json`,
+      labelLayer: anglePreview ? null : document.getElementById("scene-labels"),
+      timelineURL: anglePreview ? null : `${base}/part-000/timeline.json`,
       timelineCanvas: document.getElementById("scene-timeline"),
       timelineKey: document.getElementById("scene-timeline-key"),
       followingStats: document.getElementById("scene-following-metrics"),
@@ -742,7 +753,7 @@ layout: survey.njk
       vectorsURL: survey.recording.hasVectors ? `${base}/vectors/vectors.geojson.gz` : null,
       vectorsToggle: document.getElementById("scene-vectors"),
       {% if googleSceneryEnabled %}
-      scenery: captureView ? null : {
+      scenery: captureView || anglePreview ? null : {
         placementURL: `${base}/placement.json`,
         panel: document.getElementById("scene-scenery"),
         cameraSelect: document.getElementById("scene-scenery-camera"),
@@ -754,7 +765,7 @@ layout: survey.njk
       },
       {% endif %}
       openingLoopToggle: hasClip ? document.getElementById("scene-loop-opening") : null,
-      flyToggle: document.getElementById("scene-fly"),
+      flyToggle: anglePreview ? null : document.getElementById("scene-fly"),
       flyTip: document.getElementById("scene-fly-tip"),
       captureView: document.getElementById("scene-capture"),
       captureOutput: document.getElementById("scene-capture-out"),
@@ -769,9 +780,12 @@ layout: survey.njk
       status,
       loading: document.getElementById("scene-loading"),
     },
-    capture: captureView != null,
+    capture: captureView != null || anglePreview,
   }).then(async (session) => {
-    if (captureView) await session.capture.applyView(captureView);
+    if (anglePreview) {
+      window.sceneAnglePreview = session.capture;
+      window.parent.postMessage("scene-angle-ready", location.origin);
+    } else if (captureView) await session.capture.applyView(captureView);
   }).catch((err) => {
     document.getElementById("scene-loading").hidden = true;
     status.textContent = err?.message ?? "The survey could not be loaded.";

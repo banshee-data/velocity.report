@@ -328,11 +328,24 @@ async function loadSurveys({
     (a, b) => b[1] - a[1],
   )[0] ?? [null, 0];
 
+  const sceneSites = sites.filter(
+    (site) =>
+      site.published &&
+      site.recordings.some((r) => r.assetsUrl.endsWith("/assets")),
+  );
+
   return {
     families: model.FAMILIES,
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),
     sensors: model.SENSORS,
     sites,
+    sceneSites,
+    playbackSites: sceneSites.flatMap((site) => {
+      const recording = site.recordings.findLast((r) => r.hasPlayback);
+      return recording
+        ? [{ id: site.id, title: site.title, recordingId: recording.id }]
+        : [];
+    }),
     byId: Object.fromEntries(sites.map((s) => [s.id, s])),
     totals: {
       sites: sites.length,

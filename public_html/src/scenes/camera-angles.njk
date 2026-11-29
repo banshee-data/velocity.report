@@ -1,0 +1,64 @@
+---
+layout: survey.njk
+title: "Survey camera angles — velocity.report"
+permalink: /surveys/camera-angles/index.html
+eleventyExcludeFromCollections: true
+noindex: true
+---
+<style>
+  .angle-review { display: grid; gap: 1.25rem; }
+  .angle-review__bar, .angle-review__controls { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem 1rem; }
+  .angle-review__bar { padding: 0.85rem; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+  .angle-review__bar .sv-note { margin: 0; }
+  .angle-review__field { display: grid; gap: 0.2rem; font-size: 0.85rem; }
+  .angle-review__field :is(input, select) { max-width: 100%; color: inherit; background: var(--bg); border: 1px solid var(--line-2); border-radius: 5px; padding: 0.3rem 0.45rem; }
+  .angle-review__field input { width: 5.5rem; }
+  .angle-review__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; }
+  .angle-review__card { display: grid; align-content: start; gap: 0.65rem; padding: 0.8rem; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+  .angle-review__card h2 { margin: 0; }
+  .angle-review__preview { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--scene-canvas); }
+  .angle-review__preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .angle-review__preview p { margin: 0; padding: 0.5rem; }
+  .angle-review__controls label { font-size: 0.85rem; }
+</style>
+
+<div class="sv-wrap angle-review" data-angle-review>
+  <header class="sv-loc-head">
+    <nav class="sv-crumb" aria-label="Breadcrumb"><a href="{{ '/surveys/' | url }}">← All street surveys</a></nav>
+    <h1 class="sv-loc-title">Survey camera angles</h1>
+    <p class="sv-note">Set the bearing where Fly starts for each site. Angles use each scene’s camera frame and snap to 5°. Check <b>Include in preset</b> to change several sites at once. Review every preview before downloading the config.</p>
+  </header>
+
+  <form class="angle-review__bar" data-angle-preset>
+    <label class="angle-review__field">
+      Opening bearing preset
+      <select name="bearing">
+        {% for bearing in [0, 45, 90, 135, 180, 225, 270, 315] %}
+          <option value="{{ bearing }}">{{ bearing }}°</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="sv-btn sv-btn--small" data-angle-apply disabled>Apply to checked sites</button>
+    <label><input type="checkbox" data-angle-all> Check all</label>
+    <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-angle-export disabled>Download JSON</button>
+    <p class="sv-note" data-angle-progress role="status"></p>
+  </form>
+
+  <div class="angle-review__grid">
+    {% for site in surveys.playbackSites %}
+      <article class="angle-review__card" data-angle-site="{{ site.id }}">
+        <h2 class="sv-section__title"><a href="{{ ('/surveys/' + site.id + '/') | url }}?recording={{ site.recordingId | urlencode }}#evidence">{{ site.title }}</a></h2>
+        <div class="angle-review__preview" data-angle-preview><p class="sv-note">Loading preview…</p></div>
+        <div class="angle-review__controls">
+          <label class="angle-review__field">
+            Opening bearing (°)
+            <input type="number" min="0" max="355" step="5" data-angle-input value="{{ sceneOrbitStarts[site.id] if sceneOrbitStarts[site.id] is number else '' }}">
+          </label>
+          <label><input type="checkbox" data-angle-checked> Include in preset</label>
+          <label><input type="checkbox" data-angle-verified disabled> Reviewed</label>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+<script type="module" src="{{ (modulesBase + '/js/scene-angle-review.js') | url }}"></script>

@@ -144,6 +144,19 @@ this presentation filter leaves the survey's aggregate statistics unchanged. Its
 coverage is limited by the available footprints and their accepted registration.
 See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-gerardus).
 
+### Reviewing the opening camera angles
+
+Open `/surveys/camera-angles/` in a local public-site build. The page uses the newest
+published LiDAR playback at each site and loads the previews as they come into view.
+The controls change the opening bearing in 5° steps. Tick **Include in preset** for
+each site to change together, choose the bearing at the top, and apply it.
+
+Inspect the updated scene and tick **Reviewed**. Changing a bearing clears that site's
+review. When every site has been reviewed, download `sceneOrbitStarts.json` and replace
+`src/_data/sceneOrbitStarts.json` with it. The file sets the opening bearing in each
+scene's camera frame. The named viewpoints, fitted flight and measured grid and north
+angles keep their existing sources.
+
 ## San Francisco driving game
 
 `/sf/` streams the existing S2 L13 city tiles. The default self-driving delivery route

@@ -150,6 +150,14 @@ describe("flying the circuit", () => {
     assert.equal(setup().sample(0).azimuth_deg, 30);
   });
 
+  test("a reviewed bearing changes the launch phase while retaining the orbit", () => {
+    const vantages = sceneVantages();
+    const flight = createSceneFlight({ vantages, startAzimuthDeg: 355 });
+    assert.deepEqual(flight.sample(0), { ...setup().orbit, azimuth_deg: 355 });
+    assert.equal(flight.sample(flight.phaseFor(45)).azimuth_deg, 45);
+    assert.deepEqual(flight.path, setup().path);
+  });
+
   // The reason for the rewrite: stopping at each vantage meant accelerating
   // and braking four times a lap. Every step must now be the same size.
   test("the bearing advances at a constant rate", () => {
