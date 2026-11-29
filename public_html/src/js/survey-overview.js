@@ -88,6 +88,7 @@ export async function mountSurveyPicker(root, options) {
   const listing = document.querySelector("[data-survey-list]");
   const pageTitle = document.title;
   const byId = new Map(sites.map((s) => [s.id, s]));
+  const listingURL = pageURL(prefix, "/surveys/");
 
   root.hidden = false;
   document.documentElement.classList.add("sv-picker-on");
@@ -375,16 +376,21 @@ export async function mountSurveyPicker(root, options) {
     main.prepend(container);
     document.title = doc.title || pageTitle;
     window.scrollTo(0, 0);
-    // The breadcrumb flies back out instead of loading the listing again.
+    // The breadcrumb flies back out instead of loading the listing again. It
+    // goes to the listing's address rather than back one step: in-page links
+    // (Distribution, Data & methods) add history entries of their own.
     container.querySelector(".sv-crumb a")?.addEventListener("click", (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
       e.preventDefault();
-      history.back();
+      history.pushState({ surveySite: null }, "", listingURL);
+      follow();
     });
-    initSurveyPage(container.querySelector("[data-survey-page]"));
+    const teardownPage = initSurveyPage(
+      container.querySelector("[data-survey-page]"),
+    );
     const { mountSurveySite } = await import("./survey-site.js");
     const handle = await mountSurveySite(document, undefined, "");
-    current = { site, container, handle };
+    current = { site, container, handle, teardownPage };
     view = "site";
     container.querySelector("h1")?.focus?.({ preventScroll: true });
   }
@@ -392,9 +398,10 @@ export async function mountSurveyPicker(root, options) {
   async function close() {
     if (view !== "site" || !current) return;
     view = "flying";
-    const { site, container, handle } = current;
+    const { site, container, handle, teardownPage } = current;
     current = null;
     handle?.dispose?.();
+    teardownPage?.();
     container.remove();
     if (listing) listing.hidden = false;
     root.hidden = false;

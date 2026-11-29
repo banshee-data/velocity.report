@@ -52,6 +52,15 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
     viewport: { width: 1440, height: 900 },
   });
   await offline(context, server);
+  // Record document listeners, to check a closed site leaves none behind.
+  await context.addInitScript(() => {
+    window.__docListeners = [];
+    const add = Document.prototype.addEventListener;
+    Document.prototype.addEventListener = function (type, fn, opts) {
+      window.__docListeners.push({ type, signal: opts?.signal ?? null });
+      return add.call(this, type, fn, opts);
+    };
+  });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error));
@@ -60,6 +69,7 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
 
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
   await page.waitForSelector("[data-survey-picker]:not([hidden])");
+  const before = await page.evaluate(() => window.__docListeners.length);
   const row = page.locator(`[data-picker-site="${site}"] a`);
   assert.equal(await row.getAttribute("href"), `/surveys/${site}/`);
 
@@ -70,17 +80,30 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   assert.equal(await page.locator("[data-survey-picker]").isHidden(), true);
   assert.equal(await page.locator(".sv-lens #scene-canvas").count(), 1);
 
+  // An in-page link adds a history entry; the breadcrumb must still go to
+  // the listing in one click.
+  await page.getByRole("link", { name: "Data & methods ↓" }).first().click();
+  assert.equal(new URL(page.url()).hash, "#methods");
   await page.locator(".sv-crumb a").click();
   await page.waitForFunction(
     () => !document.querySelector("[data-picker-site-view]"),
   );
   assert.equal(new URL(page.url()).pathname, "/surveys/");
   assert.equal(await page.locator("[data-survey-picker]").isVisible(), true);
+  const leftover = await page.evaluate(
+    (from) =>
+      window.__docListeners
+        .slice(from)
+        .filter((l) => !l.signal?.aborted)
+        .map((l) => l.type),
+    before,
+  );
+  assert.deepEqual(leftover, [], "a closed site must not leave listeners");
 
-  await page.goForward();
+  await page.goBack();
   await page.waitForSelector(loaded, { state: "attached", timeout: 60000 });
   assert.equal(new URL(page.url()).pathname, `/surveys/${site}/`);
-  await page.goBack();
+  await page.goForward();
   await page.waitForFunction(
     () => !document.querySelector("[data-picker-site-view]"),
   );
