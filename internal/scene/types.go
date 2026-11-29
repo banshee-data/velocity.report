@@ -370,6 +370,20 @@ type VehicleSpeedSummary struct {
 	// opposed modes of car headings. A direction under five tracks is
 	// folded into the figures above and not listed; they are unchanged.
 	Directions []VehicleDirectionSummary `json:"directions"`
+	// TrackPeaks lists every track counted above with the peak speed it
+	// contributed and the histogram bucket that peak falls in, so a viewer can
+	// pick out the tracks behind one bucket. Frames carry only the peak so
+	// far, which would place a track in a lower bucket until it reached its
+	// peak. StartMPH is taken from the unrounded peak, so counting the entries
+	// per StartMPH reproduces Histogram exactly. Sorted by ID.
+	TrackPeaks []VehicleTrackPeak `json:"track_peaks,omitempty"`
+}
+
+// VehicleTrackPeak is one counted car track's peak speed and its bucket.
+type VehicleTrackPeak struct {
+	ID       string  `json:"id"`
+	MPH      float64 `json:"mph"`
+	StartMPH int     `json:"start_mph"`
 }
 
 // VehicleSpeedBucket is one 5 mph interval, starting at StartMPH.

@@ -788,6 +788,9 @@ layout: survey.njk
       };
       window.parent.postMessage("scene-angle-ready", location.origin);
     } else if (captureView) await session.capture.applyView(captureView);
+    // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
+    // until the tracker splits fewer tracks: a highlight would single out
+    // fragments as if they were whole vehicles.
   }).catch((err) => {
     document.getElementById("scene-loading").hidden = true;
     status.textContent = err?.message ?? "The survey could not be loaded.";

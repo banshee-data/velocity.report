@@ -16,16 +16,18 @@ def main():
     for argument in ("parent", "contact", "output"):
         parser.add_argument(argument, type=Path)
     args = parser.parse_args()
-    print(bake_contact_update(
-        args.parent,
-        args.contact,
-        args.output,
-        road_ids={EXIT, WEST, MAPPED},
-        token="80858024",
-        source_key="macalla_mapped_landing_survey",
-        receipt_key="macallaMappedLandingSurvey",
-        new_connections=[(EXIT, WEST), (EXIT, MAPPED)],
-    ))
+    print(
+        bake_contact_update(
+            args.parent,
+            args.contact,
+            args.output,
+            road_ids={EXIT, WEST, MAPPED},
+            token="80858024",
+            source_key="macalla_mapped_landing_survey",
+            receipt_key="macallaMappedLandingSurvey",
+            new_connections=[(EXIT, WEST), (EXIT, MAPPED)],
+        )
+    )
 
 
 if __name__ == "__main__":

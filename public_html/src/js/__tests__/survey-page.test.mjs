@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 
 import { recordingWhen, summariseSpeed } from "../survey-model.js";
 import {
+  bandLabel,
+  bandNote,
   compareCSV,
+  connectSpeedBands,
   compareSearch,
   filterRows,
   readSurveyState,
@@ -191,4 +194,25 @@ test("listing filters match name or cell and sort missing values last", () => {
     sortRows(rows, "name", 1).map((r) => r.site),
     ["c", "b", "a"],
   );
+});
+
+test("speed band labels and note describe the selected band", () => {
+  const bins = [
+    { from: 20, to: 25, count: 3, share: 0.156 },
+    { from: 25, to: 30, count: 1, share: 0.016 },
+  ];
+  assert.equal(bandLabel(bins[0]), "20–25 mph");
+  assert.equal(
+    bandNote(bins, 20),
+    "Highlighting 20–25 mph · 15.6% of vehicles · 3 tracks",
+  );
+  assert.match(bandNote(bins, null), /Select a speed band/);
+  assert.match(bandNote(bins, 40), /Select a speed band/);
+});
+
+test("speed bands stay off when the player cannot name the tracks", () => {
+  const recording = { id: "r", speed: { bins: [{ from: 5, to: 10 }] } };
+  assert.equal(connectSpeedBands(null, null, recording, 25), null);
+  const unavailable = { highlight: { available: () => false } };
+  assert.equal(connectSpeedBands(null, unavailable, recording, 25), null);
 });

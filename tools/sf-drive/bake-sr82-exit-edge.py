@@ -12,15 +12,17 @@ def main():
     for name in ("parent", "contact", "output"):
         cli.add_argument(name, type=Path)
     args = cli.parse_args()
-    print(bake_contact_update(
-        args.parent,
-        args.contact,
-        args.output,
-        road_ids=["sf-contact/i280-south-sr82-exit"],
-        token="808f7c24",
-        source_key="sr82_exit_edge_survey",
-        receipt_key="sr82ExitEdgeSurvey",
-    ))
+    print(
+        bake_contact_update(
+            args.parent,
+            args.contact,
+            args.output,
+            road_ids=["sf-contact/i280-south-sr82-exit"],
+            token="808f7c24",
+            source_key="sr82_exit_edge_survey",
+            receipt_key="sr82ExitEdgeSurvey",
+        )
+    )
 
 
 if __name__ == "__main__":

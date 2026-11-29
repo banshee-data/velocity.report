@@ -64,8 +64,15 @@ def extend_oakland_coast(tiles, coast, available):
         for row in range(size - 1):
             for column in range(size - 1):
                 i = row * size + column
-                if min(heights[i], heights[i + 1], heights[i + size],
-                       heights[i + size + 1]) > -32768:
+                if (
+                    min(
+                        heights[i],
+                        heights[i + 1],
+                        heights[i + size],
+                        heights[i + size + 1],
+                    )
+                    > -32768
+                ):
                     x, y = east + column * step, north + row * step
                     patches.append(box(x, y, x + step, y + step))
     if not patches:
@@ -83,8 +90,10 @@ def extend_oakland_coast(tiles, coast, available):
     return [
         *preserved,
         *[
-            [[[round(x), round(y)] for x, y in ring.coords]
-             for ring in [part.exterior, *part.interiors]]
+            [
+                [[round(x), round(y)] for x, y in ring.coords]
+                for ring in [part.exterior, *part.interiors]
+            ]
             for part in get_parts(shoreline)
             if part.geom_type == "Polygon" and part.area >= 3000
         ],

@@ -19,6 +19,7 @@ import {
   pct,
 } from "./survey-model.js";
 import {
+  bandBarStyle,
   histogramSvg,
   percentileRowsSvg,
   recordingColour,
@@ -34,6 +35,92 @@ const esc = (s) =>
         c
       ],
   );
+
+/** Label for one speed band, e.g. "20–25 mph". */
+export function bandLabel(bin) {
+  return `${bin.from}–${bin.to} mph`;
+}
+
+/** The note under the band buttons for the current selection. */
+export function bandNote(bins, selected) {
+  const bin = bins.find((b) => b.from === selected);
+  if (!bin)
+    return "Select a speed band to highlight its tracks in the 3D view.";
+  return `Highlighting ${bandLabel(bin)} · ${pct(bin.share)} of vehicles · ${bin.count} tracks`;
+}
+
+/**
+ * Connect a recording's speed histogram to the 3D player, so selecting a band
+ * highlights the tracks whose peak speed falls in it. Does nothing when the
+ * player cannot tell which tracks those are (exports without track_peaks).
+ *
+ * The band buttons are the accessible control; clicking a bar is a pointer
+ * shortcut to the same button.
+ */
+export function connectSpeedBands(root, session, recording, limit) {
+  const highlight = session?.highlight;
+  const bins = recording?.speed?.bins ?? [];
+  if (!highlight?.available() || bins.length === 0) return null;
+  const card = root.querySelector(`#family-speed-${CSS.escape(recording.id)}`);
+  const figure = card?.querySelector(".sv-speed__chart");
+  if (!figure) return null;
+
+  const group = document.createElement("div");
+  group.className = "sv-bands";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Highlight a speed band in the 3D view");
+  const note = document.createElement("p");
+  note.className = "sv-bands__note sv-mono";
+  note.setAttribute("aria-live", "polite");
+
+  const buttons = new Map();
+  for (const bin of bins) {
+    if (highlight.count(bin.from) === 0) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sv-btn sv-btn--small sv-bands__band";
+    button.dataset.band = String(bin.from);
+    button.textContent = bandLabel(bin);
+    button.setAttribute("aria-pressed", "false");
+    button.setAttribute(
+      "aria-label",
+      `${bandLabel(bin)}, ${pct(bin.share)} of vehicles`,
+    );
+    button.addEventListener("click", () =>
+      select(highlight.selected() === bin.from ? null : bin.from),
+    );
+    buttons.set(bin.from, button);
+    group.append(button);
+  }
+  if (buttons.size === 0) return null;
+
+  function select(from) {
+    if (!highlight.setSpeedBand(from)) return;
+    const selected = highlight.selected();
+    for (const [start, button] of buttons)
+      button.setAttribute("aria-pressed", String(start === selected));
+    for (const rect of figure.querySelectorAll("rect[data-band]")) {
+      const bin = bins.find((b) => b.from === Number(rect.dataset.band));
+      if (!bin) continue;
+      const style = bandBarStyle(bin, selected, limit);
+      rect.setAttribute("opacity", String(style.opacity));
+      if (style.stroke) rect.setAttribute("stroke", style.stroke);
+      else rect.removeAttribute("stroke");
+    }
+    note.textContent = bandNote(bins, selected);
+  }
+
+  figure.addEventListener("click", (event) => {
+    const rect = event.target.closest?.("rect[data-band]");
+    buttons.get(Number(rect?.dataset.band))?.click();
+  });
+  for (const rect of figure.querySelectorAll("rect[data-band]"))
+    if (buttons.has(Number(rect.dataset.band))) rect.style.cursor = "pointer";
+
+  note.textContent = bandNote(bins, null);
+  figure.append(group, note);
+  return { select };
+}
 
 /**
  * Read the survey JSON and the query string into the page state:

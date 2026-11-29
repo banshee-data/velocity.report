@@ -12,15 +12,17 @@ def main():
     for argument in ("parent", "contact", "output"):
         parser.add_argument(argument, type=Path)
     args = parser.parse_args()
-    print(bake_contact_update(
-        args.parent,
-        args.contact,
-        args.output,
-        road_ids={"sf-contact/i80-westbound-harrison-loop"},
-        token="8085807c",
-        source_key="i80_harrison_loop_pavement_survey",
-        receipt_key="i80HarrisonLoopPavementSurvey",
-    ))
+    print(
+        bake_contact_update(
+            args.parent,
+            args.contact,
+            args.output,
+            road_ids={"sf-contact/i80-westbound-harrison-loop"},
+            token="8085807c",
+            source_key="i80_harrison_loop_pavement_survey",
+            receipt_key="i80HarrisonLoopPavementSurvey",
+        )
+    )
 
 
 if __name__ == "__main__":

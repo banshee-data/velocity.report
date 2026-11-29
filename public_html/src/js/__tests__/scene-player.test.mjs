@@ -16,6 +16,9 @@ import {
   projectTrackLabel,
   sceneGroundToENU,
   sceneTrailPoint,
+  SPEED_BAND_DIM_OPACITY,
+  speedBandOpacity,
+  speedBandTracks,
 } from "../scene-player.js";
 import { toSceneY } from "../scene-coords.js";
 
@@ -623,5 +626,48 @@ describe("capture-time trail segments", () => {
     assert.equal(predicted.visible, false);
     visual.dispose(scene);
     assert.equal(scene.children.length, 0);
+  });
+});
+
+describe("speed-band highlight", () => {
+  const summary = {
+    vehicle_speed: {
+      histogram: [
+        { start_mph: 5, count: 1 },
+        { start_mph: 10, count: 0 },
+        { start_mph: 20, count: 2 },
+      ],
+      track_peaks: [
+        { id: "a", mph: 10, start_mph: 5 },
+        { id: "b", mph: 21.4, start_mph: 20 },
+        { id: "c", mph: 24.99, start_mph: 20 },
+      ],
+    },
+  };
+
+  test("groups tracks by the bucket of their whole-track peak", () => {
+    const bands = speedBandTracks(summary);
+    assert.deepEqual([...bands.keys()], [5, 20]);
+    assert.deepEqual([...bands.get(20)], ["b", "c"]);
+    // A peak shown as 10.00 mph still belongs to the 5 mph bucket.
+    assert.ok(bands.get(5).has("a"));
+    for (const bucket of summary.vehicle_speed.histogram)
+      assert.equal(bands.get(bucket.start_mph)?.size ?? 0, bucket.count);
+  });
+
+  test("is unavailable for exports without track_peaks", () => {
+    assert.equal(speedBandTracks({ vehicle_speed: { histogram: [] } }), null);
+    assert.equal(speedBandTracks(null), null);
+    assert.equal(
+      speedBandTracks({ vehicle_speed: { track_peaks: [{ id: 3 }] } }),
+      null,
+    );
+  });
+
+  test("dims tracks outside the band and leaves all alone with none", () => {
+    const members = new Set(["b"]);
+    assert.equal(speedBandOpacity("b", members), 1);
+    assert.equal(speedBandOpacity("a", members), SPEED_BAND_DIM_OPACITY);
+    assert.equal(speedBandOpacity("a", null), 1);
   });
 });

@@ -2051,7 +2051,2874 @@
         "count": 25
       }
     ],
-    "directions": []
+    "directions": [],
+    "track_peaks": [
+      {
+        "id": "102",
+        "mph": 18.12,
+        "start_mph": 15
+      },
+      {
+        "id": "103",
+        "mph": 13.71,
+        "start_mph": 10
+      },
+      {
+        "id": "104",
+        "mph": 20.04,
+        "start_mph": 20
+      },
+      {
+        "id": "107",
+        "mph": 16.78,
+        "start_mph": 15
+      },
+      {
+        "id": "108",
+        "mph": 24.87,
+        "start_mph": 20
+      },
+      {
+        "id": "109",
+        "mph": 23.58,
+        "start_mph": 20
+      },
+      {
+        "id": "10b",
+        "mph": 23.0,
+        "start_mph": 20
+      },
+      {
+        "id": "10g",
+        "mph": 23.91,
+        "start_mph": 20
+      },
+      {
+        "id": "10h",
+        "mph": 20.78,
+        "start_mph": 20
+      },
+      {
+        "id": "10k",
+        "mph": 11.21,
+        "start_mph": 10
+      },
+      {
+        "id": "10m",
+        "mph": 20.89,
+        "start_mph": 20
+      },
+      {
+        "id": "10n",
+        "mph": 26.08,
+        "start_mph": 25
+      },
+      {
+        "id": "10p",
+        "mph": 21.47,
+        "start_mph": 20
+      },
+      {
+        "id": "10r",
+        "mph": 20.69,
+        "start_mph": 20
+      },
+      {
+        "id": "10t",
+        "mph": 21.47,
+        "start_mph": 20
+      },
+      {
+        "id": "10v",
+        "mph": 28.81,
+        "start_mph": 25
+      },
+      {
+        "id": "11",
+        "mph": 13.62,
+        "start_mph": 10
+      },
+      {
+        "id": "110",
+        "mph": 19.98,
+        "start_mph": 15
+      },
+      {
+        "id": "111",
+        "mph": 22.32,
+        "start_mph": 20
+      },
+      {
+        "id": "112",
+        "mph": 24.92,
+        "start_mph": 20
+      },
+      {
+        "id": "113",
+        "mph": 23.87,
+        "start_mph": 20
+      },
+      {
+        "id": "114",
+        "mph": 26.24,
+        "start_mph": 25
+      },
+      {
+        "id": "116",
+        "mph": 25.14,
+        "start_mph": 25
+      },
+      {
+        "id": "117",
+        "mph": 25.08,
+        "start_mph": 25
+      },
+      {
+        "id": "11b",
+        "mph": 27.47,
+        "start_mph": 25
+      },
+      {
+        "id": "11g",
+        "mph": 18.41,
+        "start_mph": 15
+      },
+      {
+        "id": "11j",
+        "mph": 12.35,
+        "start_mph": 10
+      },
+      {
+        "id": "11o",
+        "mph": 26.75,
+        "start_mph": 25
+      },
+      {
+        "id": "11s",
+        "mph": 22.21,
+        "start_mph": 20
+      },
+      {
+        "id": "11t",
+        "mph": 11.7,
+        "start_mph": 10
+      },
+      {
+        "id": "121",
+        "mph": 25.66,
+        "start_mph": 25
+      },
+      {
+        "id": "122",
+        "mph": 22.17,
+        "start_mph": 20
+      },
+      {
+        "id": "124",
+        "mph": 14.72,
+        "start_mph": 10
+      },
+      {
+        "id": "126",
+        "mph": 16.82,
+        "start_mph": 15
+      },
+      {
+        "id": "127",
+        "mph": 21.74,
+        "start_mph": 20
+      },
+      {
+        "id": "12h",
+        "mph": 23.35,
+        "start_mph": 20
+      },
+      {
+        "id": "12k",
+        "mph": 15.82,
+        "start_mph": 15
+      },
+      {
+        "id": "12p",
+        "mph": 11.03,
+        "start_mph": 10
+      },
+      {
+        "id": "12q",
+        "mph": 20.78,
+        "start_mph": 20
+      },
+      {
+        "id": "12x",
+        "mph": 7.18,
+        "start_mph": 5
+      },
+      {
+        "id": "130",
+        "mph": 19.37,
+        "start_mph": 15
+      },
+      {
+        "id": "135",
+        "mph": 20.13,
+        "start_mph": 20
+      },
+      {
+        "id": "137",
+        "mph": 21.65,
+        "start_mph": 20
+      },
+      {
+        "id": "13b",
+        "mph": 22.06,
+        "start_mph": 20
+      },
+      {
+        "id": "13d",
+        "mph": 18.1,
+        "start_mph": 15
+      },
+      {
+        "id": "13f",
+        "mph": 18.5,
+        "start_mph": 15
+      },
+      {
+        "id": "13h",
+        "mph": 22.82,
+        "start_mph": 20
+      },
+      {
+        "id": "13j",
+        "mph": 22.35,
+        "start_mph": 20
+      },
+      {
+        "id": "13k",
+        "mph": 20.96,
+        "start_mph": 20
+      },
+      {
+        "id": "13l",
+        "mph": 22.3,
+        "start_mph": 20
+      },
+      {
+        "id": "13o",
+        "mph": 22.93,
+        "start_mph": 20
+      },
+      {
+        "id": "13p",
+        "mph": 21.39,
+        "start_mph": 20
+      },
+      {
+        "id": "13t",
+        "mph": 19.06,
+        "start_mph": 15
+      },
+      {
+        "id": "13u",
+        "mph": 20.69,
+        "start_mph": 20
+      },
+      {
+        "id": "13w",
+        "mph": 16.58,
+        "start_mph": 15
+      },
+      {
+        "id": "13x",
+        "mph": 19.37,
+        "start_mph": 15
+      },
+      {
+        "id": "13z",
+        "mph": 20.24,
+        "start_mph": 20
+      },
+      {
+        "id": "141",
+        "mph": 18.75,
+        "start_mph": 15
+      },
+      {
+        "id": "144",
+        "mph": 19.86,
+        "start_mph": 15
+      },
+      {
+        "id": "146",
+        "mph": 20.78,
+        "start_mph": 20
+      },
+      {
+        "id": "147",
+        "mph": 16.62,
+        "start_mph": 15
+      },
+      {
+        "id": "149",
+        "mph": 13.67,
+        "start_mph": 10
+      },
+      {
+        "id": "14a",
+        "mph": 18.21,
+        "start_mph": 15
+      },
+      {
+        "id": "14c",
+        "mph": 18.43,
+        "start_mph": 15
+      },
+      {
+        "id": "14d",
+        "mph": 16.78,
+        "start_mph": 15
+      },
+      {
+        "id": "14e",
+        "mph": 20.02,
+        "start_mph": 20
+      },
+      {
+        "id": "14h",
+        "mph": 14.65,
+        "start_mph": 10
+      },
+      {
+        "id": "14i",
+        "mph": 18.05,
+        "start_mph": 15
+      },
+      {
+        "id": "14k",
+        "mph": 19.73,
+        "start_mph": 15
+      },
+      {
+        "id": "14o",
+        "mph": 16.11,
+        "start_mph": 15
+      },
+      {
+        "id": "14p",
+        "mph": 18.01,
+        "start_mph": 15
+      },
+      {
+        "id": "14y",
+        "mph": 19.3,
+        "start_mph": 15
+      },
+      {
+        "id": "15",
+        "mph": 15.7,
+        "start_mph": 15
+      },
+      {
+        "id": "152",
+        "mph": 17.54,
+        "start_mph": 15
+      },
+      {
+        "id": "155",
+        "mph": 21.59,
+        "start_mph": 20
+      },
+      {
+        "id": "15a",
+        "mph": 10.76,
+        "start_mph": 10
+      },
+      {
+        "id": "15b",
+        "mph": 20.87,
+        "start_mph": 20
+      },
+      {
+        "id": "15e",
+        "mph": 21.27,
+        "start_mph": 20
+      },
+      {
+        "id": "15j",
+        "mph": 21.41,
+        "start_mph": 20
+      },
+      {
+        "id": "15l",
+        "mph": 19.46,
+        "start_mph": 15
+      },
+      {
+        "id": "15o",
+        "mph": 20.22,
+        "start_mph": 20
+      },
+      {
+        "id": "15r",
+        "mph": 19.06,
+        "start_mph": 15
+      },
+      {
+        "id": "15t",
+        "mph": 17.83,
+        "start_mph": 15
+      },
+      {
+        "id": "15x",
+        "mph": 23.82,
+        "start_mph": 20
+      },
+      {
+        "id": "15y",
+        "mph": 14.79,
+        "start_mph": 10
+      },
+      {
+        "id": "16",
+        "mph": 12.48,
+        "start_mph": 10
+      },
+      {
+        "id": "160",
+        "mph": 18.01,
+        "start_mph": 15
+      },
+      {
+        "id": "162",
+        "mph": 22.91,
+        "start_mph": 20
+      },
+      {
+        "id": "163",
+        "mph": 21.56,
+        "start_mph": 20
+      },
+      {
+        "id": "165",
+        "mph": 20.0,
+        "start_mph": 15
+      },
+      {
+        "id": "166",
+        "mph": 22.01,
+        "start_mph": 20
+      },
+      {
+        "id": "168",
+        "mph": 17.92,
+        "start_mph": 15
+      },
+      {
+        "id": "16c",
+        "mph": 19.73,
+        "start_mph": 15
+      },
+      {
+        "id": "16i",
+        "mph": 19.55,
+        "start_mph": 15
+      },
+      {
+        "id": "16m",
+        "mph": 16.96,
+        "start_mph": 15
+      },
+      {
+        "id": "16w",
+        "mph": 19.1,
+        "start_mph": 15
+      },
+      {
+        "id": "175",
+        "mph": 17.05,
+        "start_mph": 15
+      },
+      {
+        "id": "177",
+        "mph": 17.27,
+        "start_mph": 15
+      },
+      {
+        "id": "178",
+        "mph": 18.1,
+        "start_mph": 15
+      },
+      {
+        "id": "17b",
+        "mph": 18.39,
+        "start_mph": 15
+      },
+      {
+        "id": "17f",
+        "mph": 21.32,
+        "start_mph": 20
+      },
+      {
+        "id": "17j",
+        "mph": 21.81,
+        "start_mph": 20
+      },
+      {
+        "id": "17m",
+        "mph": 22.17,
+        "start_mph": 20
+      },
+      {
+        "id": "17n",
+        "mph": 20.0,
+        "start_mph": 15
+      },
+      {
+        "id": "17o",
+        "mph": 19.64,
+        "start_mph": 15
+      },
+      {
+        "id": "17q",
+        "mph": 20.2,
+        "start_mph": 20
+      },
+      {
+        "id": "17s",
+        "mph": 23.67,
+        "start_mph": 20
+      },
+      {
+        "id": "17v",
+        "mph": 21.9,
+        "start_mph": 20
+      },
+      {
+        "id": "17x",
+        "mph": 20.58,
+        "start_mph": 20
+      },
+      {
+        "id": "180",
+        "mph": 20.27,
+        "start_mph": 20
+      },
+      {
+        "id": "187",
+        "mph": 24.2,
+        "start_mph": 20
+      },
+      {
+        "id": "18b",
+        "mph": 18.86,
+        "start_mph": 15
+      },
+      {
+        "id": "18d",
+        "mph": 18.14,
+        "start_mph": 15
+      },
+      {
+        "id": "18e",
+        "mph": 21.43,
+        "start_mph": 20
+      },
+      {
+        "id": "18h",
+        "mph": 21.41,
+        "start_mph": 20
+      },
+      {
+        "id": "18i",
+        "mph": 18.34,
+        "start_mph": 15
+      },
+      {
+        "id": "18j",
+        "mph": 15.46,
+        "start_mph": 15
+      },
+      {
+        "id": "18l",
+        "mph": 24.79,
+        "start_mph": 20
+      },
+      {
+        "id": "18m",
+        "mph": 22.55,
+        "start_mph": 20
+      },
+      {
+        "id": "18o",
+        "mph": 21.94,
+        "start_mph": 20
+      },
+      {
+        "id": "18q",
+        "mph": 19.01,
+        "start_mph": 15
+      },
+      {
+        "id": "18s",
+        "mph": 20.83,
+        "start_mph": 20
+      },
+      {
+        "id": "18t",
+        "mph": 18.54,
+        "start_mph": 15
+      },
+      {
+        "id": "18w",
+        "mph": 13.0,
+        "start_mph": 10
+      },
+      {
+        "id": "18y",
+        "mph": 23.4,
+        "start_mph": 20
+      },
+      {
+        "id": "18z",
+        "mph": 19.35,
+        "start_mph": 15
+      },
+      {
+        "id": "191",
+        "mph": 18.81,
+        "start_mph": 15
+      },
+      {
+        "id": "192",
+        "mph": 24.0,
+        "start_mph": 20
+      },
+      {
+        "id": "198",
+        "mph": 12.26,
+        "start_mph": 10
+      },
+      {
+        "id": "199",
+        "mph": 20.11,
+        "start_mph": 20
+      },
+      {
+        "id": "19c",
+        "mph": 11.88,
+        "start_mph": 10
+      },
+      {
+        "id": "19d",
+        "mph": 23.33,
+        "start_mph": 20
+      },
+      {
+        "id": "19g",
+        "mph": 21.85,
+        "start_mph": 20
+      },
+      {
+        "id": "19i",
+        "mph": 27.92,
+        "start_mph": 25
+      },
+      {
+        "id": "19j",
+        "mph": 6.44,
+        "start_mph": 5
+      },
+      {
+        "id": "19l",
+        "mph": 11.3,
+        "start_mph": 10
+      },
+      {
+        "id": "19t",
+        "mph": 12.35,
+        "start_mph": 10
+      },
+      {
+        "id": "19v",
+        "mph": 23.82,
+        "start_mph": 20
+      },
+      {
+        "id": "19w",
+        "mph": 15.93,
+        "start_mph": 15
+      },
+      {
+        "id": "19x",
+        "mph": 20.13,
+        "start_mph": 20
+      },
+      {
+        "id": "19y",
+        "mph": 25.46,
+        "start_mph": 25
+      },
+      {
+        "id": "1a3",
+        "mph": 20.51,
+        "start_mph": 20
+      },
+      {
+        "id": "1aa",
+        "mph": 19.1,
+        "start_mph": 15
+      },
+      {
+        "id": "1ap",
+        "mph": 19.64,
+        "start_mph": 15
+      },
+      {
+        "id": "1at",
+        "mph": 8.34,
+        "start_mph": 5
+      },
+      {
+        "id": "1bc",
+        "mph": 8.63,
+        "start_mph": 5
+      },
+      {
+        "id": "1be",
+        "mph": 5.84,
+        "start_mph": 5
+      },
+      {
+        "id": "1bw",
+        "mph": 5.77,
+        "start_mph": 5
+      },
+      {
+        "id": "1c",
+        "mph": 20.76,
+        "start_mph": 20
+      },
+      {
+        "id": "1cg",
+        "mph": 6.38,
+        "start_mph": 5
+      },
+      {
+        "id": "1h",
+        "mph": 9.66,
+        "start_mph": 5
+      },
+      {
+        "id": "1k",
+        "mph": 25.23,
+        "start_mph": 25
+      },
+      {
+        "id": "1r",
+        "mph": 13.6,
+        "start_mph": 10
+      },
+      {
+        "id": "1t",
+        "mph": 22.06,
+        "start_mph": 20
+      },
+      {
+        "id": "1w",
+        "mph": 12.71,
+        "start_mph": 10
+      },
+      {
+        "id": "23",
+        "mph": 19.71,
+        "start_mph": 15
+      },
+      {
+        "id": "25",
+        "mph": 25.48,
+        "start_mph": 25
+      },
+      {
+        "id": "27",
+        "mph": 23.4,
+        "start_mph": 20
+      },
+      {
+        "id": "2h",
+        "mph": 14.0,
+        "start_mph": 10
+      },
+      {
+        "id": "2i",
+        "mph": 19.82,
+        "start_mph": 15
+      },
+      {
+        "id": "2q",
+        "mph": 24.61,
+        "start_mph": 20
+      },
+      {
+        "id": "2r",
+        "mph": 21.81,
+        "start_mph": 20
+      },
+      {
+        "id": "2w",
+        "mph": 21.43,
+        "start_mph": 20
+      },
+      {
+        "id": "3",
+        "mph": 18.77,
+        "start_mph": 15
+      },
+      {
+        "id": "30",
+        "mph": 20.49,
+        "start_mph": 20
+      },
+      {
+        "id": "35",
+        "mph": 14.27,
+        "start_mph": 10
+      },
+      {
+        "id": "39",
+        "mph": 20.36,
+        "start_mph": 20
+      },
+      {
+        "id": "3c",
+        "mph": 14.5,
+        "start_mph": 10
+      },
+      {
+        "id": "3e",
+        "mph": 20.11,
+        "start_mph": 20
+      },
+      {
+        "id": "3j",
+        "mph": 12.95,
+        "start_mph": 10
+      },
+      {
+        "id": "3n",
+        "mph": 20.85,
+        "start_mph": 20
+      },
+      {
+        "id": "3p",
+        "mph": 27.02,
+        "start_mph": 25
+      },
+      {
+        "id": "3t",
+        "mph": 17.74,
+        "start_mph": 15
+      },
+      {
+        "id": "3v",
+        "mph": 17.54,
+        "start_mph": 15
+      },
+      {
+        "id": "3x",
+        "mph": 23.47,
+        "start_mph": 20
+      },
+      {
+        "id": "3y",
+        "mph": 18.95,
+        "start_mph": 15
+      },
+      {
+        "id": "41",
+        "mph": 10.63,
+        "start_mph": 10
+      },
+      {
+        "id": "42",
+        "mph": 19.04,
+        "start_mph": 15
+      },
+      {
+        "id": "47",
+        "mph": 18.54,
+        "start_mph": 15
+      },
+      {
+        "id": "4a",
+        "mph": 16.55,
+        "start_mph": 15
+      },
+      {
+        "id": "4e",
+        "mph": 18.61,
+        "start_mph": 15
+      },
+      {
+        "id": "4g",
+        "mph": 15.93,
+        "start_mph": 15
+      },
+      {
+        "id": "4i",
+        "mph": 19.19,
+        "start_mph": 15
+      },
+      {
+        "id": "4o",
+        "mph": 22.41,
+        "start_mph": 20
+      },
+      {
+        "id": "4q",
+        "mph": 21.97,
+        "start_mph": 20
+      },
+      {
+        "id": "4x",
+        "mph": 18.12,
+        "start_mph": 15
+      },
+      {
+        "id": "58",
+        "mph": 24.56,
+        "start_mph": 20
+      },
+      {
+        "id": "5a",
+        "mph": 24.79,
+        "start_mph": 20
+      },
+      {
+        "id": "5b",
+        "mph": 22.86,
+        "start_mph": 20
+      },
+      {
+        "id": "5d",
+        "mph": 20.29,
+        "start_mph": 20
+      },
+      {
+        "id": "5e",
+        "mph": 8.34,
+        "start_mph": 5
+      },
+      {
+        "id": "5j",
+        "mph": 21.23,
+        "start_mph": 20
+      },
+      {
+        "id": "5p",
+        "mph": 20.54,
+        "start_mph": 20
+      },
+      {
+        "id": "5s",
+        "mph": 19.84,
+        "start_mph": 15
+      },
+      {
+        "id": "5z",
+        "mph": 19.48,
+        "start_mph": 15
+      },
+      {
+        "id": "62",
+        "mph": 18.75,
+        "start_mph": 15
+      },
+      {
+        "id": "63",
+        "mph": 20.51,
+        "start_mph": 20
+      },
+      {
+        "id": "67",
+        "mph": 21.21,
+        "start_mph": 20
+      },
+      {
+        "id": "69",
+        "mph": 18.79,
+        "start_mph": 15
+      },
+      {
+        "id": "6b",
+        "mph": 19.3,
+        "start_mph": 15
+      },
+      {
+        "id": "6c",
+        "mph": 20.67,
+        "start_mph": 20
+      },
+      {
+        "id": "6d",
+        "mph": 23.6,
+        "start_mph": 20
+      },
+      {
+        "id": "6f",
+        "mph": 20.62,
+        "start_mph": 20
+      },
+      {
+        "id": "6g",
+        "mph": 20.6,
+        "start_mph": 20
+      },
+      {
+        "id": "6l",
+        "mph": 24.29,
+        "start_mph": 20
+      },
+      {
+        "id": "6m",
+        "mph": 21.27,
+        "start_mph": 20
+      },
+      {
+        "id": "6p",
+        "mph": 15.84,
+        "start_mph": 15
+      },
+      {
+        "id": "6t",
+        "mph": 20.51,
+        "start_mph": 20
+      },
+      {
+        "id": "73",
+        "mph": 20.13,
+        "start_mph": 20
+      },
+      {
+        "id": "75",
+        "mph": 20.76,
+        "start_mph": 20
+      },
+      {
+        "id": "78",
+        "mph": 21.09,
+        "start_mph": 20
+      },
+      {
+        "id": "79",
+        "mph": 19.62,
+        "start_mph": 15
+      },
+      {
+        "id": "7c",
+        "mph": 24.76,
+        "start_mph": 20
+      },
+      {
+        "id": "7d",
+        "mph": 20.54,
+        "start_mph": 20
+      },
+      {
+        "id": "7i",
+        "mph": 20.38,
+        "start_mph": 20
+      },
+      {
+        "id": "7j",
+        "mph": 23.47,
+        "start_mph": 20
+      },
+      {
+        "id": "7k",
+        "mph": 20.38,
+        "start_mph": 20
+      },
+      {
+        "id": "7l",
+        "mph": 13.67,
+        "start_mph": 10
+      },
+      {
+        "id": "7m",
+        "mph": 25.66,
+        "start_mph": 25
+      },
+      {
+        "id": "7n",
+        "mph": 18.88,
+        "start_mph": 15
+      },
+      {
+        "id": "7p",
+        "mph": 17.78,
+        "start_mph": 15
+      },
+      {
+        "id": "7t",
+        "mph": 21.21,
+        "start_mph": 20
+      },
+      {
+        "id": "7u",
+        "mph": 20.15,
+        "start_mph": 20
+      },
+      {
+        "id": "7w",
+        "mph": 21.63,
+        "start_mph": 20
+      },
+      {
+        "id": "8",
+        "mph": 22.46,
+        "start_mph": 20
+      },
+      {
+        "id": "8c",
+        "mph": 22.24,
+        "start_mph": 20
+      },
+      {
+        "id": "8e",
+        "mph": 14.83,
+        "start_mph": 10
+      },
+      {
+        "id": "8j",
+        "mph": 17.56,
+        "start_mph": 15
+      },
+      {
+        "id": "8k",
+        "mph": 10.07,
+        "start_mph": 10
+      },
+      {
+        "id": "8l",
+        "mph": 14.99,
+        "start_mph": 10
+      },
+      {
+        "id": "8r",
+        "mph": 15.05,
+        "start_mph": 15
+      },
+      {
+        "id": "90",
+        "mph": 19.17,
+        "start_mph": 15
+      },
+      {
+        "id": "91",
+        "mph": 21.43,
+        "start_mph": 20
+      },
+      {
+        "id": "92",
+        "mph": 19.98,
+        "start_mph": 15
+      },
+      {
+        "id": "93",
+        "mph": 19.3,
+        "start_mph": 15
+      },
+      {
+        "id": "94",
+        "mph": 19.39,
+        "start_mph": 15
+      },
+      {
+        "id": "95",
+        "mph": 22.75,
+        "start_mph": 20
+      },
+      {
+        "id": "97",
+        "mph": 15.46,
+        "start_mph": 15
+      },
+      {
+        "id": "99",
+        "mph": 20.67,
+        "start_mph": 20
+      },
+      {
+        "id": "9a",
+        "mph": 20.58,
+        "start_mph": 20
+      },
+      {
+        "id": "9b",
+        "mph": 18.7,
+        "start_mph": 15
+      },
+      {
+        "id": "9c",
+        "mph": 21.12,
+        "start_mph": 20
+      },
+      {
+        "id": "9d",
+        "mph": 16.93,
+        "start_mph": 15
+      },
+      {
+        "id": "9f",
+        "mph": 21.88,
+        "start_mph": 20
+      },
+      {
+        "id": "9h",
+        "mph": 18.45,
+        "start_mph": 15
+      },
+      {
+        "id": "9i",
+        "mph": 21.83,
+        "start_mph": 20
+      },
+      {
+        "id": "9m",
+        "mph": 23.76,
+        "start_mph": 20
+      },
+      {
+        "id": "9p",
+        "mph": 18.66,
+        "start_mph": 15
+      },
+      {
+        "id": "9r",
+        "mph": 13.51,
+        "start_mph": 10
+      },
+      {
+        "id": "9u",
+        "mph": 18.16,
+        "start_mph": 15
+      },
+      {
+        "id": "9w",
+        "mph": 20.76,
+        "start_mph": 20
+      },
+      {
+        "id": "9x",
+        "mph": 17.4,
+        "start_mph": 15
+      },
+      {
+        "id": "a1",
+        "mph": 17.47,
+        "start_mph": 15
+      },
+      {
+        "id": "a2",
+        "mph": 16.44,
+        "start_mph": 15
+      },
+      {
+        "id": "a3",
+        "mph": 19.91,
+        "start_mph": 15
+      },
+      {
+        "id": "a5",
+        "mph": 16.73,
+        "start_mph": 15
+      },
+      {
+        "id": "a8",
+        "mph": 19.04,
+        "start_mph": 15
+      },
+      {
+        "id": "a9",
+        "mph": 23.17,
+        "start_mph": 20
+      },
+      {
+        "id": "ab",
+        "mph": 14.2,
+        "start_mph": 10
+      },
+      {
+        "id": "ae",
+        "mph": 22.59,
+        "start_mph": 20
+      },
+      {
+        "id": "af",
+        "mph": 22.08,
+        "start_mph": 20
+      },
+      {
+        "id": "ai",
+        "mph": 20.94,
+        "start_mph": 20
+      },
+      {
+        "id": "am",
+        "mph": 21.16,
+        "start_mph": 20
+      },
+      {
+        "id": "ao",
+        "mph": 21.9,
+        "start_mph": 20
+      },
+      {
+        "id": "ap",
+        "mph": 13.56,
+        "start_mph": 10
+      },
+      {
+        "id": "ar",
+        "mph": 20.49,
+        "start_mph": 20
+      },
+      {
+        "id": "at",
+        "mph": 22.28,
+        "start_mph": 20
+      },
+      {
+        "id": "av",
+        "mph": 20.49,
+        "start_mph": 20
+      },
+      {
+        "id": "ax",
+        "mph": 26.64,
+        "start_mph": 25
+      },
+      {
+        "id": "az",
+        "mph": 17.31,
+        "start_mph": 15
+      },
+      {
+        "id": "b2",
+        "mph": 10.33,
+        "start_mph": 10
+      },
+      {
+        "id": "b4",
+        "mph": 15.48,
+        "start_mph": 15
+      },
+      {
+        "id": "bb",
+        "mph": 23.78,
+        "start_mph": 20
+      },
+      {
+        "id": "be",
+        "mph": 15.39,
+        "start_mph": 15
+      },
+      {
+        "id": "bf",
+        "mph": 16.96,
+        "start_mph": 15
+      },
+      {
+        "id": "bj",
+        "mph": 8.48,
+        "start_mph": 5
+      },
+      {
+        "id": "bm",
+        "mph": 8.52,
+        "start_mph": 5
+      },
+      {
+        "id": "bq",
+        "mph": 13.51,
+        "start_mph": 10
+      },
+      {
+        "id": "bt",
+        "mph": 21.97,
+        "start_mph": 20
+      },
+      {
+        "id": "bv",
+        "mph": 12.73,
+        "start_mph": 10
+      },
+      {
+        "id": "by",
+        "mph": 21.16,
+        "start_mph": 20
+      },
+      {
+        "id": "bz",
+        "mph": 21.05,
+        "start_mph": 20
+      },
+      {
+        "id": "c",
+        "mph": 17.69,
+        "start_mph": 15
+      },
+      {
+        "id": "c6",
+        "mph": 18.97,
+        "start_mph": 15
+      },
+      {
+        "id": "cb",
+        "mph": 18.12,
+        "start_mph": 15
+      },
+      {
+        "id": "ce",
+        "mph": 18.68,
+        "start_mph": 15
+      },
+      {
+        "id": "ci",
+        "mph": 21.07,
+        "start_mph": 20
+      },
+      {
+        "id": "cj",
+        "mph": 19.39,
+        "start_mph": 15
+      },
+      {
+        "id": "cs",
+        "mph": 18.95,
+        "start_mph": 15
+      },
+      {
+        "id": "cx",
+        "mph": 16.98,
+        "start_mph": 15
+      },
+      {
+        "id": "d0",
+        "mph": 20.92,
+        "start_mph": 20
+      },
+      {
+        "id": "d5",
+        "mph": 18.68,
+        "start_mph": 15
+      },
+      {
+        "id": "d6",
+        "mph": 18.43,
+        "start_mph": 15
+      },
+      {
+        "id": "da",
+        "mph": 16.89,
+        "start_mph": 15
+      },
+      {
+        "id": "dd",
+        "mph": 18.75,
+        "start_mph": 15
+      },
+      {
+        "id": "dj",
+        "mph": 17.52,
+        "start_mph": 15
+      },
+      {
+        "id": "dp",
+        "mph": 17.94,
+        "start_mph": 15
+      },
+      {
+        "id": "ds",
+        "mph": 17.16,
+        "start_mph": 15
+      },
+      {
+        "id": "dw",
+        "mph": 16.26,
+        "start_mph": 15
+      },
+      {
+        "id": "dx",
+        "mph": 19.19,
+        "start_mph": 15
+      },
+      {
+        "id": "dz",
+        "mph": 13.24,
+        "start_mph": 10
+      },
+      {
+        "id": "e",
+        "mph": 18.45,
+        "start_mph": 15
+      },
+      {
+        "id": "e2",
+        "mph": 21.61,
+        "start_mph": 20
+      },
+      {
+        "id": "e3",
+        "mph": 15.61,
+        "start_mph": 15
+      },
+      {
+        "id": "e5",
+        "mph": 19.69,
+        "start_mph": 15
+      },
+      {
+        "id": "e9",
+        "mph": 16.31,
+        "start_mph": 15
+      },
+      {
+        "id": "eb",
+        "mph": 23.55,
+        "start_mph": 20
+      },
+      {
+        "id": "ee",
+        "mph": 15.37,
+        "start_mph": 15
+      },
+      {
+        "id": "ef",
+        "mph": 9.28,
+        "start_mph": 5
+      },
+      {
+        "id": "eg",
+        "mph": 22.88,
+        "start_mph": 20
+      },
+      {
+        "id": "ei",
+        "mph": 17.0,
+        "start_mph": 15
+      },
+      {
+        "id": "ex",
+        "mph": 22.82,
+        "start_mph": 20
+      },
+      {
+        "id": "ez",
+        "mph": 8.12,
+        "start_mph": 5
+      },
+      {
+        "id": "f9",
+        "mph": 24.56,
+        "start_mph": 20
+      },
+      {
+        "id": "fa",
+        "mph": 15.23,
+        "start_mph": 15
+      },
+      {
+        "id": "ff",
+        "mph": 19.28,
+        "start_mph": 15
+      },
+      {
+        "id": "fl",
+        "mph": 20.49,
+        "start_mph": 20
+      },
+      {
+        "id": "fn",
+        "mph": 19.6,
+        "start_mph": 15
+      },
+      {
+        "id": "fo",
+        "mph": 18.5,
+        "start_mph": 15
+      },
+      {
+        "id": "fq",
+        "mph": 22.32,
+        "start_mph": 20
+      },
+      {
+        "id": "fr",
+        "mph": 20.47,
+        "start_mph": 20
+      },
+      {
+        "id": "fs",
+        "mph": 20.42,
+        "start_mph": 20
+      },
+      {
+        "id": "fv",
+        "mph": 20.92,
+        "start_mph": 20
+      },
+      {
+        "id": "fx",
+        "mph": 19.86,
+        "start_mph": 15
+      },
+      {
+        "id": "fy",
+        "mph": 19.57,
+        "start_mph": 15
+      },
+      {
+        "id": "g0",
+        "mph": 22.01,
+        "start_mph": 20
+      },
+      {
+        "id": "g5",
+        "mph": 19.62,
+        "start_mph": 15
+      },
+      {
+        "id": "g9",
+        "mph": 17.54,
+        "start_mph": 15
+      },
+      {
+        "id": "ga",
+        "mph": 18.63,
+        "start_mph": 15
+      },
+      {
+        "id": "gc",
+        "mph": 19.22,
+        "start_mph": 15
+      },
+      {
+        "id": "gf",
+        "mph": 18.84,
+        "start_mph": 15
+      },
+      {
+        "id": "gi",
+        "mph": 22.66,
+        "start_mph": 20
+      },
+      {
+        "id": "gj",
+        "mph": 18.77,
+        "start_mph": 15
+      },
+      {
+        "id": "gm",
+        "mph": 16.58,
+        "start_mph": 15
+      },
+      {
+        "id": "go",
+        "mph": 21.97,
+        "start_mph": 20
+      },
+      {
+        "id": "gp",
+        "mph": 18.12,
+        "start_mph": 15
+      },
+      {
+        "id": "gq",
+        "mph": 16.22,
+        "start_mph": 15
+      },
+      {
+        "id": "gr",
+        "mph": 23.58,
+        "start_mph": 20
+      },
+      {
+        "id": "gs",
+        "mph": 22.53,
+        "start_mph": 20
+      },
+      {
+        "id": "gt",
+        "mph": 18.66,
+        "start_mph": 15
+      },
+      {
+        "id": "gx",
+        "mph": 20.11,
+        "start_mph": 20
+      },
+      {
+        "id": "gy",
+        "mph": 20.27,
+        "start_mph": 20
+      },
+      {
+        "id": "h0",
+        "mph": 20.74,
+        "start_mph": 20
+      },
+      {
+        "id": "h2",
+        "mph": 20.96,
+        "start_mph": 20
+      },
+      {
+        "id": "h3",
+        "mph": 20.89,
+        "start_mph": 20
+      },
+      {
+        "id": "h4",
+        "mph": 21.39,
+        "start_mph": 20
+      },
+      {
+        "id": "h5",
+        "mph": 16.69,
+        "start_mph": 15
+      },
+      {
+        "id": "h6",
+        "mph": 20.02,
+        "start_mph": 20
+      },
+      {
+        "id": "hd",
+        "mph": 15.35,
+        "start_mph": 15
+      },
+      {
+        "id": "he",
+        "mph": 22.64,
+        "start_mph": 20
+      },
+      {
+        "id": "hf",
+        "mph": 22.64,
+        "start_mph": 20
+      },
+      {
+        "id": "hg",
+        "mph": 19.22,
+        "start_mph": 15
+      },
+      {
+        "id": "hh",
+        "mph": 25.97,
+        "start_mph": 25
+      },
+      {
+        "id": "hk",
+        "mph": 18.92,
+        "start_mph": 15
+      },
+      {
+        "id": "hl",
+        "mph": 23.13,
+        "start_mph": 20
+      },
+      {
+        "id": "hm",
+        "mph": 21.92,
+        "start_mph": 20
+      },
+      {
+        "id": "hs",
+        "mph": 20.45,
+        "start_mph": 20
+      },
+      {
+        "id": "hu",
+        "mph": 21.45,
+        "start_mph": 20
+      },
+      {
+        "id": "i0",
+        "mph": 15.26,
+        "start_mph": 15
+      },
+      {
+        "id": "i1",
+        "mph": 16.24,
+        "start_mph": 15
+      },
+      {
+        "id": "i6",
+        "mph": 12.64,
+        "start_mph": 10
+      },
+      {
+        "id": "i7",
+        "mph": 17.31,
+        "start_mph": 15
+      },
+      {
+        "id": "ic",
+        "mph": 22.93,
+        "start_mph": 20
+      },
+      {
+        "id": "ii",
+        "mph": 21.52,
+        "start_mph": 20
+      },
+      {
+        "id": "ik",
+        "mph": 19.13,
+        "start_mph": 15
+      },
+      {
+        "id": "iq",
+        "mph": 15.57,
+        "start_mph": 15
+      },
+      {
+        "id": "is",
+        "mph": 19.44,
+        "start_mph": 15
+      },
+      {
+        "id": "it",
+        "mph": 15.93,
+        "start_mph": 15
+      },
+      {
+        "id": "iu",
+        "mph": 14.5,
+        "start_mph": 10
+      },
+      {
+        "id": "iw",
+        "mph": 20.96,
+        "start_mph": 20
+      },
+      {
+        "id": "j3",
+        "mph": 21.05,
+        "start_mph": 20
+      },
+      {
+        "id": "j4",
+        "mph": 16.98,
+        "start_mph": 15
+      },
+      {
+        "id": "j8",
+        "mph": 20.18,
+        "start_mph": 20
+      },
+      {
+        "id": "j9",
+        "mph": 25.5,
+        "start_mph": 25
+      },
+      {
+        "id": "jc",
+        "mph": 10.36,
+        "start_mph": 10
+      },
+      {
+        "id": "je",
+        "mph": 16.31,
+        "start_mph": 15
+      },
+      {
+        "id": "jh",
+        "mph": 17.49,
+        "start_mph": 15
+      },
+      {
+        "id": "jm",
+        "mph": 19.04,
+        "start_mph": 15
+      },
+      {
+        "id": "jn",
+        "mph": 25.9,
+        "start_mph": 25
+      },
+      {
+        "id": "jo",
+        "mph": 13.4,
+        "start_mph": 10
+      },
+      {
+        "id": "jp",
+        "mph": 19.82,
+        "start_mph": 15
+      },
+      {
+        "id": "jq",
+        "mph": 15.55,
+        "start_mph": 15
+      },
+      {
+        "id": "jr",
+        "mph": 25.46,
+        "start_mph": 25
+      },
+      {
+        "id": "js",
+        "mph": 19.39,
+        "start_mph": 15
+      },
+      {
+        "id": "ju",
+        "mph": 12.28,
+        "start_mph": 10
+      },
+      {
+        "id": "jz",
+        "mph": 22.5,
+        "start_mph": 20
+      },
+      {
+        "id": "k",
+        "mph": 15.41,
+        "start_mph": 15
+      },
+      {
+        "id": "k2",
+        "mph": 18.16,
+        "start_mph": 15
+      },
+      {
+        "id": "k4",
+        "mph": 19.82,
+        "start_mph": 15
+      },
+      {
+        "id": "k5",
+        "mph": 21.59,
+        "start_mph": 20
+      },
+      {
+        "id": "k7",
+        "mph": 21.92,
+        "start_mph": 20
+      },
+      {
+        "id": "k9",
+        "mph": 11.41,
+        "start_mph": 10
+      },
+      {
+        "id": "kb",
+        "mph": 20.09,
+        "start_mph": 20
+      },
+      {
+        "id": "kd",
+        "mph": 18.28,
+        "start_mph": 15
+      },
+      {
+        "id": "kf",
+        "mph": 19.17,
+        "start_mph": 15
+      },
+      {
+        "id": "kg",
+        "mph": 24.38,
+        "start_mph": 20
+      },
+      {
+        "id": "kh",
+        "mph": 19.86,
+        "start_mph": 15
+      },
+      {
+        "id": "kk",
+        "mph": 22.28,
+        "start_mph": 20
+      },
+      {
+        "id": "kn",
+        "mph": 18.9,
+        "start_mph": 15
+      },
+      {
+        "id": "kp",
+        "mph": 20.31,
+        "start_mph": 20
+      },
+      {
+        "id": "kr",
+        "mph": 22.17,
+        "start_mph": 20
+      },
+      {
+        "id": "kv",
+        "mph": 19.48,
+        "start_mph": 15
+      },
+      {
+        "id": "kx",
+        "mph": 24.58,
+        "start_mph": 20
+      },
+      {
+        "id": "kz",
+        "mph": 19.15,
+        "start_mph": 15
+      },
+      {
+        "id": "l0",
+        "mph": 20.54,
+        "start_mph": 20
+      },
+      {
+        "id": "l1",
+        "mph": 18.63,
+        "start_mph": 15
+      },
+      {
+        "id": "l2",
+        "mph": 22.59,
+        "start_mph": 20
+      },
+      {
+        "id": "l5",
+        "mph": 9.13,
+        "start_mph": 5
+      },
+      {
+        "id": "l6",
+        "mph": 25.19,
+        "start_mph": 25
+      },
+      {
+        "id": "l9",
+        "mph": 11.05,
+        "start_mph": 10
+      },
+      {
+        "id": "la",
+        "mph": 17.07,
+        "start_mph": 15
+      },
+      {
+        "id": "lo",
+        "mph": 10.31,
+        "start_mph": 10
+      },
+      {
+        "id": "lp",
+        "mph": 20.33,
+        "start_mph": 20
+      },
+      {
+        "id": "ma",
+        "mph": 21.23,
+        "start_mph": 20
+      },
+      {
+        "id": "md",
+        "mph": 14.54,
+        "start_mph": 10
+      },
+      {
+        "id": "mj",
+        "mph": 19.42,
+        "start_mph": 15
+      },
+      {
+        "id": "ml",
+        "mph": 13.24,
+        "start_mph": 10
+      },
+      {
+        "id": "mu",
+        "mph": 5.75,
+        "start_mph": 5
+      },
+      {
+        "id": "mw",
+        "mph": 11.92,
+        "start_mph": 10
+      },
+      {
+        "id": "mx",
+        "mph": 18.9,
+        "start_mph": 15
+      },
+      {
+        "id": "my",
+        "mph": 19.73,
+        "start_mph": 15
+      },
+      {
+        "id": "n0",
+        "mph": 12.8,
+        "start_mph": 10
+      },
+      {
+        "id": "n2",
+        "mph": 22.5,
+        "start_mph": 20
+      },
+      {
+        "id": "na",
+        "mph": 23.35,
+        "start_mph": 20
+      },
+      {
+        "id": "nb",
+        "mph": 16.91,
+        "start_mph": 15
+      },
+      {
+        "id": "nc",
+        "mph": 14.72,
+        "start_mph": 10
+      },
+      {
+        "id": "nf",
+        "mph": 21.32,
+        "start_mph": 20
+      },
+      {
+        "id": "nh",
+        "mph": 20.65,
+        "start_mph": 20
+      },
+      {
+        "id": "nm",
+        "mph": 24.16,
+        "start_mph": 20
+      },
+      {
+        "id": "nn",
+        "mph": 19.13,
+        "start_mph": 15
+      },
+      {
+        "id": "nq",
+        "mph": 19.15,
+        "start_mph": 15
+      },
+      {
+        "id": "nt",
+        "mph": 19.69,
+        "start_mph": 15
+      },
+      {
+        "id": "nu",
+        "mph": 21.56,
+        "start_mph": 20
+      },
+      {
+        "id": "nx",
+        "mph": 17.96,
+        "start_mph": 15
+      },
+      {
+        "id": "o3",
+        "mph": 21.05,
+        "start_mph": 20
+      },
+      {
+        "id": "o5",
+        "mph": 17.29,
+        "start_mph": 15
+      },
+      {
+        "id": "o6",
+        "mph": 17.74,
+        "start_mph": 15
+      },
+      {
+        "id": "o8",
+        "mph": 26.22,
+        "start_mph": 25
+      },
+      {
+        "id": "oa",
+        "mph": 17.05,
+        "start_mph": 15
+      },
+      {
+        "id": "ob",
+        "mph": 19.57,
+        "start_mph": 15
+      },
+      {
+        "id": "oc",
+        "mph": 14.94,
+        "start_mph": 10
+      },
+      {
+        "id": "og",
+        "mph": 20.33,
+        "start_mph": 20
+      },
+      {
+        "id": "oi",
+        "mph": 20.38,
+        "start_mph": 20
+      },
+      {
+        "id": "os",
+        "mph": 14.88,
+        "start_mph": 10
+      },
+      {
+        "id": "ow",
+        "mph": 16.75,
+        "start_mph": 15
+      },
+      {
+        "id": "oy",
+        "mph": 17.43,
+        "start_mph": 15
+      },
+      {
+        "id": "p0",
+        "mph": 15.97,
+        "start_mph": 15
+      },
+      {
+        "id": "p2",
+        "mph": 18.9,
+        "start_mph": 15
+      },
+      {
+        "id": "p5",
+        "mph": 18.92,
+        "start_mph": 15
+      },
+      {
+        "id": "p7",
+        "mph": 21.0,
+        "start_mph": 20
+      },
+      {
+        "id": "pf",
+        "mph": 19.15,
+        "start_mph": 15
+      },
+      {
+        "id": "pi",
+        "mph": 26.35,
+        "start_mph": 25
+      },
+      {
+        "id": "pm",
+        "mph": 20.27,
+        "start_mph": 20
+      },
+      {
+        "id": "pn",
+        "mph": 19.71,
+        "start_mph": 15
+      },
+      {
+        "id": "po",
+        "mph": 15.61,
+        "start_mph": 15
+      },
+      {
+        "id": "pq",
+        "mph": 21.97,
+        "start_mph": 20
+      },
+      {
+        "id": "pr",
+        "mph": 20.02,
+        "start_mph": 20
+      },
+      {
+        "id": "pt",
+        "mph": 14.2,
+        "start_mph": 10
+      },
+      {
+        "id": "pu",
+        "mph": 23.96,
+        "start_mph": 20
+      },
+      {
+        "id": "pw",
+        "mph": 14.07,
+        "start_mph": 10
+      },
+      {
+        "id": "q3",
+        "mph": 27.69,
+        "start_mph": 25
+      },
+      {
+        "id": "q5",
+        "mph": 24.74,
+        "start_mph": 20
+      },
+      {
+        "id": "qe",
+        "mph": 20.58,
+        "start_mph": 20
+      },
+      {
+        "id": "qr",
+        "mph": 20.58,
+        "start_mph": 20
+      },
+      {
+        "id": "qs",
+        "mph": 17.29,
+        "start_mph": 15
+      },
+      {
+        "id": "qu",
+        "mph": 18.9,
+        "start_mph": 15
+      },
+      {
+        "id": "qv",
+        "mph": 15.26,
+        "start_mph": 15
+      },
+      {
+        "id": "qw",
+        "mph": 13.02,
+        "start_mph": 10
+      },
+      {
+        "id": "qz",
+        "mph": 19.51,
+        "start_mph": 15
+      },
+      {
+        "id": "r1",
+        "mph": 19.08,
+        "start_mph": 15
+      },
+      {
+        "id": "r3",
+        "mph": 16.51,
+        "start_mph": 15
+      },
+      {
+        "id": "r6",
+        "mph": 20.29,
+        "start_mph": 20
+      },
+      {
+        "id": "r7",
+        "mph": 21.74,
+        "start_mph": 20
+      },
+      {
+        "id": "rf",
+        "mph": 20.27,
+        "start_mph": 20
+      },
+      {
+        "id": "rj",
+        "mph": 21.16,
+        "start_mph": 20
+      },
+      {
+        "id": "rm",
+        "mph": 21.77,
+        "start_mph": 20
+      },
+      {
+        "id": "rs",
+        "mph": 16.6,
+        "start_mph": 15
+      },
+      {
+        "id": "rt",
+        "mph": 18.37,
+        "start_mph": 15
+      },
+      {
+        "id": "rv",
+        "mph": 21.21,
+        "start_mph": 20
+      },
+      {
+        "id": "rw",
+        "mph": 19.1,
+        "start_mph": 15
+      },
+      {
+        "id": "rz",
+        "mph": 15.5,
+        "start_mph": 15
+      },
+      {
+        "id": "s1",
+        "mph": 20.67,
+        "start_mph": 20
+      },
+      {
+        "id": "s2",
+        "mph": 16.49,
+        "start_mph": 15
+      },
+      {
+        "id": "s4",
+        "mph": 21.03,
+        "start_mph": 20
+      },
+      {
+        "id": "s7",
+        "mph": 21.79,
+        "start_mph": 20
+      },
+      {
+        "id": "sg",
+        "mph": 19.73,
+        "start_mph": 15
+      },
+      {
+        "id": "sj",
+        "mph": 21.59,
+        "start_mph": 20
+      },
+      {
+        "id": "ss",
+        "mph": 20.13,
+        "start_mph": 20
+      },
+      {
+        "id": "su",
+        "mph": 18.39,
+        "start_mph": 15
+      },
+      {
+        "id": "sz",
+        "mph": 19.44,
+        "start_mph": 15
+      },
+      {
+        "id": "t1",
+        "mph": 19.89,
+        "start_mph": 15
+      },
+      {
+        "id": "t2",
+        "mph": 15.88,
+        "start_mph": 15
+      },
+      {
+        "id": "t5",
+        "mph": 20.71,
+        "start_mph": 20
+      },
+      {
+        "id": "t6",
+        "mph": 21.9,
+        "start_mph": 20
+      },
+      {
+        "id": "tb",
+        "mph": 20.71,
+        "start_mph": 20
+      },
+      {
+        "id": "tc",
+        "mph": 21.79,
+        "start_mph": 20
+      },
+      {
+        "id": "ti",
+        "mph": 20.0,
+        "start_mph": 15
+      },
+      {
+        "id": "tq",
+        "mph": 19.84,
+        "start_mph": 15
+      },
+      {
+        "id": "ts",
+        "mph": 14.47,
+        "start_mph": 10
+      },
+      {
+        "id": "tu",
+        "mph": 8.55,
+        "start_mph": 5
+      },
+      {
+        "id": "tv",
+        "mph": 10.29,
+        "start_mph": 10
+      },
+      {
+        "id": "u",
+        "mph": 16.84,
+        "start_mph": 15
+      },
+      {
+        "id": "u6",
+        "mph": 18.32,
+        "start_mph": 15
+      },
+      {
+        "id": "u7",
+        "mph": 6.22,
+        "start_mph": 5
+      },
+      {
+        "id": "u8",
+        "mph": 14.54,
+        "start_mph": 10
+      },
+      {
+        "id": "uc",
+        "mph": 17.02,
+        "start_mph": 15
+      },
+      {
+        "id": "ud",
+        "mph": 9.91,
+        "start_mph": 5
+      },
+      {
+        "id": "uk",
+        "mph": 19.55,
+        "start_mph": 15
+      },
+      {
+        "id": "un",
+        "mph": 15.59,
+        "start_mph": 15
+      },
+      {
+        "id": "uz",
+        "mph": 14.72,
+        "start_mph": 10
+      },
+      {
+        "id": "v0",
+        "mph": 18.03,
+        "start_mph": 15
+      },
+      {
+        "id": "v2",
+        "mph": 13.06,
+        "start_mph": 10
+      },
+      {
+        "id": "v7",
+        "mph": 17.27,
+        "start_mph": 15
+      },
+      {
+        "id": "v8",
+        "mph": 15.1,
+        "start_mph": 15
+      },
+      {
+        "id": "va",
+        "mph": 13.82,
+        "start_mph": 10
+      },
+      {
+        "id": "vc",
+        "mph": 21.77,
+        "start_mph": 20
+      },
+      {
+        "id": "vg",
+        "mph": 14.54,
+        "start_mph": 10
+      },
+      {
+        "id": "vh",
+        "mph": 17.34,
+        "start_mph": 15
+      },
+      {
+        "id": "vj",
+        "mph": 17.72,
+        "start_mph": 15
+      },
+      {
+        "id": "vl",
+        "mph": 15.52,
+        "start_mph": 15
+      },
+      {
+        "id": "vr",
+        "mph": 15.43,
+        "start_mph": 15
+      },
+      {
+        "id": "vv",
+        "mph": 22.41,
+        "start_mph": 20
+      },
+      {
+        "id": "vy",
+        "mph": 16.64,
+        "start_mph": 15
+      },
+      {
+        "id": "w",
+        "mph": 23.58,
+        "start_mph": 20
+      },
+      {
+        "id": "w0",
+        "mph": 13.2,
+        "start_mph": 10
+      },
+      {
+        "id": "w1",
+        "mph": 18.75,
+        "start_mph": 15
+      },
+      {
+        "id": "w2",
+        "mph": 15.59,
+        "start_mph": 15
+      },
+      {
+        "id": "w4",
+        "mph": 19.6,
+        "start_mph": 15
+      },
+      {
+        "id": "w7",
+        "mph": 14.94,
+        "start_mph": 10
+      },
+      {
+        "id": "wa",
+        "mph": 20.42,
+        "start_mph": 20
+      },
+      {
+        "id": "wd",
+        "mph": 18.43,
+        "start_mph": 15
+      },
+      {
+        "id": "wf",
+        "mph": 14.74,
+        "start_mph": 10
+      },
+      {
+        "id": "wk",
+        "mph": 16.33,
+        "start_mph": 15
+      },
+      {
+        "id": "wp",
+        "mph": 21.39,
+        "start_mph": 20
+      },
+      {
+        "id": "wq",
+        "mph": 9.04,
+        "start_mph": 5
+      },
+      {
+        "id": "ws",
+        "mph": 23.31,
+        "start_mph": 20
+      },
+      {
+        "id": "wt",
+        "mph": 23.26,
+        "start_mph": 20
+      },
+      {
+        "id": "wu",
+        "mph": 19.1,
+        "start_mph": 15
+      },
+      {
+        "id": "x",
+        "mph": 14.47,
+        "start_mph": 10
+      },
+      {
+        "id": "x1",
+        "mph": 17.58,
+        "start_mph": 15
+      },
+      {
+        "id": "x3",
+        "mph": 19.6,
+        "start_mph": 15
+      },
+      {
+        "id": "x5",
+        "mph": 14.56,
+        "start_mph": 10
+      },
+      {
+        "id": "x7",
+        "mph": 15.28,
+        "start_mph": 15
+      },
+      {
+        "id": "xc",
+        "mph": 23.0,
+        "start_mph": 20
+      },
+      {
+        "id": "xd",
+        "mph": 17.6,
+        "start_mph": 15
+      },
+      {
+        "id": "xg",
+        "mph": 23.2,
+        "start_mph": 20
+      },
+      {
+        "id": "xj",
+        "mph": 18.52,
+        "start_mph": 15
+      },
+      {
+        "id": "xl",
+        "mph": 17.72,
+        "start_mph": 15
+      },
+      {
+        "id": "xx",
+        "mph": 13.33,
+        "start_mph": 10
+      },
+      {
+        "id": "y1",
+        "mph": 23.29,
+        "start_mph": 20
+      },
+      {
+        "id": "y3",
+        "mph": 22.26,
+        "start_mph": 20
+      },
+      {
+        "id": "yb",
+        "mph": 21.94,
+        "start_mph": 20
+      },
+      {
+        "id": "yf",
+        "mph": 24.47,
+        "start_mph": 20
+      },
+      {
+        "id": "yj",
+        "mph": 22.59,
+        "start_mph": 20
+      },
+      {
+        "id": "yl",
+        "mph": 16.15,
+        "start_mph": 15
+      },
+      {
+        "id": "yo",
+        "mph": 19.39,
+        "start_mph": 15
+      },
+      {
+        "id": "yv",
+        "mph": 17.09,
+        "start_mph": 15
+      },
+      {
+        "id": "yw",
+        "mph": 24.05,
+        "start_mph": 20
+      },
+      {
+        "id": "yy",
+        "mph": 8.16,
+        "start_mph": 5
+      },
+      {
+        "id": "z2",
+        "mph": 25.97,
+        "start_mph": 25
+      },
+      {
+        "id": "z3",
+        "mph": 22.08,
+        "start_mph": 20
+      },
+      {
+        "id": "z6",
+        "mph": 22.17,
+        "start_mph": 20
+      },
+      {
+        "id": "z7",
+        "mph": 26.53,
+        "start_mph": 25
+      },
+      {
+        "id": "z8",
+        "mph": 19.77,
+        "start_mph": 15
+      },
+      {
+        "id": "z9",
+        "mph": 21.25,
+        "start_mph": 20
+      },
+      {
+        "id": "zb",
+        "mph": 21.61,
+        "start_mph": 20
+      },
+      {
+        "id": "zk",
+        "mph": 20.85,
+        "start_mph": 20
+      },
+      {
+        "id": "zo",
+        "mph": 18.88,
+        "start_mph": 15
+      },
+      {
+        "id": "zr",
+        "mph": 21.34,
+        "start_mph": 20
+      },
+      {
+        "id": "zs",
+        "mph": 21.36,
+        "start_mph": 20
+      },
+      {
+        "id": "zv",
+        "mph": 19.35,
+        "start_mph": 15
+      },
+      {
+        "id": "zx",
+        "mph": 17.09,
+        "start_mph": 15
+      },
+      {
+        "id": "zz",
+        "mph": 21.61,
+        "start_mph": 20
+      }
+    ]
   },
   "max_total": 30.76,
   "max_speed": 12.88

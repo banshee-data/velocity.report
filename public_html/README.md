@@ -103,6 +103,11 @@ browser-key configuration, registration provenance and five-site validation proc
   `src/_layouts/scene.njk` and `src/_includes/survey/provenance.njk` say so on each site page, and
   the listing and home page say it once each. Keep that wording consistent with
   [geometry priors: data purpose](../docs/geometry-priors-data-purpose.md).
+- **Speed bands (off).** `vehicle_speed.track_peaks` in `timeline.json` lets the player dim every
+  track outside one histogram band (`session.highlight`, `connectSpeedBands`). The page does not
+  offer it while the tracker still splits tracks; older exports get the list from
+  `tools/s2-archive/backfill-track-peaks.py`. The [Survey 3D design record](../docs/ui/survey-3d-lens.md)
+  covers the rest of the planned 3D-first page.
 - **Comparing recordings.** A site with two or more recordings gets a recording menu and a
   compare view (`?recording=<id>`, `?compare=<id>,<id>&base=<id>`). Speed compares across radar
   and LiDAR; other measurements are LiDAR only.

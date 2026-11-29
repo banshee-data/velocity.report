@@ -11,7 +11,9 @@ def update_drive_contacts(parent, roads, previous, encode):
     updates = {}
     for road in roads:
         old = previous.get(road["id"], {})
-        changes = {key: road.get(key) for key in fields if road.get(key) != old.get(key)}
+        changes = {
+            key: road.get(key) for key in fields if road.get(key) != old.get(key)
+        }
         if changes:
             updates[road["id"]] = changes
     if not updates:
@@ -23,7 +25,9 @@ def update_drive_contacts(parent, roads, previous, encode):
         for route in [drive, *drive.get("approaches", [])]:
             for span in route["sections"]:
                 for key, value in updates.get(span["id"], {}).items():
-                    target = span.get("road_contact") if key == "widthSections" else span
+                    target = (
+                        span.get("road_contact") if key == "widthSections" else span
+                    )
                     if target is None or target.get(key) == value:
                         continue
                     if value is None:
@@ -35,7 +39,15 @@ def update_drive_contacts(parent, roads, previous, encode):
 
 
 def bake_contact_update(
-    parent, contact, output, *, road_ids, token, source_key, receipt_key, new_connections=()
+    parent,
+    contact,
+    output,
+    *,
+    road_ids,
+    token,
+    source_key,
+    receipt_key,
+    new_connections=(),
 ):
     directory = Path(__file__).parent
     embed = run_path(str(directory / "embed-road-layers.py"))
@@ -65,10 +77,15 @@ def bake_contact_update(
     ):
         raise ValueError("The road update changed another road or join")
     by_tile, _, receipts = embed["playable_product"](
-        contact, digest(contact_raw), product["base_sha256"], product["road_revision"], manifest
+        contact,
+        digest(contact_raw),
+        product["base_sha256"],
+        product["road_revision"],
+        manifest,
     )
     owners = {
-        key for key, roads in by_tile.items()
+        key
+        for key, roads in by_tile.items()
         if any(road["id"] in road_ids for road in roads)
     }
     if owners != {token}:
@@ -90,6 +107,12 @@ def bake_contact_update(
         encode,
     )
     return release["write_release"](
-        parent, output, manifest, parent_raw, {token: packed}, contact_raw,
-        carry=True, drive_export=drive_export
+        parent,
+        output,
+        manifest,
+        parent_raw,
+        {token: packed},
+        contact_raw,
+        carry=True,
+        drive_export=drive_export,
     )

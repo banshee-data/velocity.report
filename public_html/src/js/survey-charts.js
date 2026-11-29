@@ -112,7 +112,7 @@ export function histogramSvg(speed, opts = {}) {
     const isOver = limit !== null && b.from >= limit;
     const top = y(b.share);
     out.push(
-      `<rect x="${n(x(b.from) + 1)}" y="${n(top)}" width="${n(Math.max(1, x(b.to) - x(b.from) - 2))}" height="${n(pt + ih - top)}" rx="1.5" fill="${isOver ? C.over : C.under}" opacity="${isOver ? 0.85 : 0.7}"><title>${esc(
+      `<rect data-band="${b.from}" x="${n(x(b.from) + 1)}" y="${n(top)}" width="${n(Math.max(1, x(b.to) - x(b.from) - 2))}" height="${n(pt + ih - top)}" rx="1.5" fill="${isOver ? C.over : C.under}" opacity="${isOver ? 0.85 : 0.7}"><title>${esc(
         `${b.from}–${b.to} mph: ${b.count} tracks (${(b.share * 100).toFixed(1)}%)`,
       )}</title></rect>`,
     );
@@ -338,4 +338,20 @@ export function sparklineSvg(speed, opts = {}) {
     );
   out.push("</svg>");
   return out.join("");
+}
+
+/**
+ * Bar styles while one speed band is highlighted in the 3D scene: the chosen
+ * bar keeps its colour and gains an outline, the others fade. With no band
+ * selected every bar returns to the static chart's opacity, so the PNG export
+ * of a cleared chart matches the build-time one.
+ */
+export function bandBarStyle(bin, selected, limit) {
+  const isOver = validLimit(limit) !== null && bin.from >= validLimit(limit);
+  const base = isOver ? 0.85 : 0.7;
+  if (selected === null || selected === undefined)
+    return { opacity: base, stroke: null };
+  return bin.from === selected
+    ? { opacity: 0.95, stroke: C.text }
+    : { opacity: 0.25, stroke: null };
 }

@@ -27,8 +27,15 @@ def record_tile(manifest, tile, payload):
 
 
 def write_release(
-    release, output, manifest, input_manifest, changed, playable=None, *,
-    carry=False, drive_export=None
+    release,
+    output,
+    manifest,
+    input_manifest,
+    changed,
+    playable=None,
+    *,
+    carry=False,
+    drive_export=None,
 ):
     route_raw = (release / "quest-route.json").read_bytes()
     prior_hash = digest(input_manifest)
@@ -180,7 +187,11 @@ def bake(release, patch, output):
         road_bake["treeClassification"] = {**classification, "tiles": release_receipts}
     print(
         write_release(
-            release, output, manifest, parent_raw, changed,
+            release,
+            output,
+            manifest,
+            parent_raw,
+            changed,
             carry=road_clearance or bool(previous),
         ),
         {token: release_receipts[token] for token in changed},
@@ -205,9 +216,14 @@ def missing_rows(original, remaining, token):
     return missing
 
 
-def carry_tile(token, candidate, before, after, receipt, source_removals, road_receipts=()):
+def carry_tile(
+    token, candidate, before, after, receipt, source_removals, road_receipts=()
+):
     final_receipt = road_receipts[-1] if road_receipts else receipt
-    if digest(before) != receipt["parentSha256"] or digest(after) != final_receipt["sha256"]:
+    if (
+        digest(before) != receipt["parentSha256"]
+        or digest(after) != final_receipt["sha256"]
+    ):
         raise ValueError(f"Tree review tile hash differs in {token}")
     original, reviewed, rebaked = [
         json.loads(gzip.decompress(raw)) for raw in (before, after, candidate)
@@ -335,9 +351,7 @@ def carry_forward(release, reviewed_release, review_input, output, playable=None
         candidate = (release / "tiles" / name).read_bytes()
         reviewed = (reviewed_release / "tiles" / name).read_bytes()
         source_removals = {
-            patch["sha256"]
-            for patch in patches.get(token, [])
-            if patch["parts"] == []
+            patch["sha256"] for patch in patches.get(token, []) if patch["parts"] == []
         }
         if token in receipts:
             payload, receipts[token] = carry_tile(
