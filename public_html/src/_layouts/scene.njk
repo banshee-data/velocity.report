@@ -723,9 +723,9 @@ layout: survey.njk
       compass: document.getElementById("scene-compass"),
       devPanel: document.getElementById("scene-dev"),
       backgroundURL: `${base}/background/background.json.gz`,
-      // The scene's named viewpoints and the optional reviewed opening bearing.
+      // The scene's named viewpoints and its reviewed flight elevation.
       vantagesURL: `${base}/vantages.json`,
-      orbitStartDeg: {{ sceneOrbitStarts[sceneId] if sceneOrbitStarts[sceneId] is number else "null" }},
+      orbitElevationDeg: {{ sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else "null" }},
       // Two angles the operator measured, either of which may be absent.
       // gridAzimuthDeg turns the ground grid onto this junction's street
       // grid; northAzimuthDeg says where true north lies. They are separate
@@ -779,11 +779,11 @@ layout: survey.njk
   }).then(async (session) => {
     if (anglePreview) {
       window.sceneAnglePreview = {
-        openingAzimuth: session.capture.openingAzimuth,
-        setOpeningAzimuth: session.capture.setOpeningAzimuth,
+        elevationDeg: session.orbitPreview.elevationDeg,
+        setElevation: session.orbitPreview.setElevation,
         setScenerySession(scenerySession) {
           document.documentElement.classList.toggle("scene-angle-imagery", Boolean(scenerySession));
-          session.capture.setScenerySession(scenerySession);
+          session.orbitPreview.setScenerySession(scenerySession);
         },
       };
       window.parent.postMessage("scene-angle-ready", location.origin);

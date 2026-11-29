@@ -188,6 +188,7 @@ export function createSceneCamera({
     polar: deg(55),
     distance: 60,
     baseDistance: 60,
+    levelOrbit: false,
     /** 'orbit' | 'pan' — what a one-finger drag does. */
     mode: "orbit",
   };
@@ -206,7 +207,8 @@ export function createSceneCamera({
   let orbitKey = "";
 
   function apply() {
-    state.polar = Math.min(MAX_POLAR, Math.max(MIN_POLAR, state.polar));
+    const maxPolar = state.levelOrbit ? Math.PI / 2 : MAX_POLAR;
+    state.polar = Math.min(maxPolar, Math.max(MIN_POLAR, state.polar));
     state.distance = Math.min(
       maxDistance,
       Math.max(minDistance, state.distance),
@@ -215,17 +217,20 @@ export function createSceneCamera({
     const sinP = Math.sin(state.polar);
     const radius = state.distance * sinP;
     const centre = basis.toLevel([target.x, target.y, target.z]);
-    const key = [radius, centre[0], centre[2], centre[1]].join(",");
-    if (key !== orbitKey) {
-      orbitProfile = groundOrbit(surface, {
-        radius,
-        centerX: centre[0],
-        centerZ: centre[2],
-        fallbackHeight: centre[1],
-      });
-      orbitKey = key;
+    let ground = centre[1];
+    if (surface && !state.levelOrbit) {
+      const key = [radius, centre[0], centre[2], centre[1]].join(",");
+      if (key !== orbitKey) {
+        orbitProfile = groundOrbit(surface, {
+          radius,
+          centerX: centre[0],
+          centerZ: centre[2],
+          fallbackHeight: centre[1],
+        });
+        orbitKey = key;
+      }
+      ground = orbitProfile.heightAt(state.azimuth);
     }
-    const ground = surface ? orbitProfile.heightAt(state.azimuth) : centre[1];
     const eye = basis.fromLevel([
       centre[0] + radius * Math.sin(state.azimuth),
       ground + state.distance * Math.cos(state.polar),
@@ -295,6 +300,7 @@ export function createSceneCamera({
     if (!v) return null;
     state.azimuth = deg(v.azimuth_deg ?? 0);
     state.polar = deg(v.polar_deg ?? 55);
+    state.levelOrbit = v.level_orbit === true;
     state.distance = state.baseDistance * (v.zoom || 1);
     // Offsets shift the look-at point across the ground, so a vantage can
     // centre on one approach rather than the middle of the junction.
@@ -333,6 +339,7 @@ export function createSceneCamera({
       zoom: round(state.distance / (state.baseDistance || 1), 2),
       offset_x: round(target.x - home.x),
       offset_y: round(target.z - home.z),
+      ...(state.levelOrbit ? { level_orbit: true } : {}),
     };
   }
 

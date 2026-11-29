@@ -2,25 +2,25 @@ import { createScenerySession, mountGoogleConsent } from "./scene-scenery.js";
 
 const step = 5;
 
-export function snapOpeningBearing(degrees) {
-  return (((Math.round(degrees / step) * step) % 360) + 360) % 360;
+export function snapOrbitElevation(degrees) {
+  return Math.max(0, Math.min(90, Math.round(degrees / step) * step));
 }
 
-export function reviewedOrbitStarts(rows) {
+export function reviewedOrbitElevations(rows) {
   if (
     !rows.length ||
     rows.some(
-      ({ verified, bearing }) =>
+      ({ verified, elevation }) =>
         !verified ||
-        !Number.isFinite(bearing) ||
-        snapOpeningBearing(bearing) !== bearing,
+        !Number.isFinite(elevation) ||
+        snapOrbitElevation(elevation) !== elevation,
     )
   )
     return null;
   return Object.fromEntries(
     rows
       .toSorted((a, b) => a.id.localeCompare(b.id))
-      .map(({ id, bearing }) => [id, bearing]),
+      .map(({ id, elevation }) => [id, elevation]),
   );
 }
 
@@ -42,7 +42,7 @@ function mountAngleReview(root) {
       preview: card.querySelector("[data-angle-preview]"),
       checked: card.querySelector("[data-angle-checked]"),
       review: card.querySelector("[data-angle-verified]"),
-      bearing: input.hasAttribute("data-configured")
+      elevation: input.hasAttribute("data-configured")
         ? input.valueAsNumber
         : null,
       verified: false,
@@ -63,23 +63,23 @@ function mountAngleReview(root) {
     download.disabled = rows.length === 0 || verified !== rows.length;
   }
 
-  function showBearing(row) {
-    if (row.bearing !== null) row.input.value = row.bearing;
-    row.input.disabled = row.bearing === null;
-    row.output.textContent = row.bearing === null ? "—" : `${row.bearing}°`;
+  function showElevation(row) {
+    if (row.elevation !== null) row.input.value = row.elevation;
+    row.input.disabled = row.elevation === null;
+    row.output.textContent = row.elevation === null ? "—" : `${row.elevation}°`;
     row.review.checked = row.verified;
     row.review.disabled = !row.player;
-    if (row.player && row.bearing !== null)
-      row.player.setOpeningAzimuth(row.bearing);
+    if (row.player && row.elevation !== null)
+      row.player.setElevation(row.elevation);
   }
 
-  function setBearing(row, bearing) {
-    if (Number.isFinite(bearing)) {
-      const snapped = snapOpeningBearing(bearing);
-      if (snapped !== row.bearing) row.verified = false;
-      row.bearing = snapped;
+  function setElevation(row, elevation) {
+    if (Number.isFinite(elevation)) {
+      const snapped = snapOrbitElevation(elevation);
+      if (snapped !== row.elevation) row.verified = false;
+      row.elevation = snapped;
     }
-    showBearing(row);
+    showElevation(row);
   }
 
   const visible = new IntersectionObserver(
@@ -98,7 +98,7 @@ function mountAngleReview(root) {
           url.searchParams.set("angle-preview", "1");
           url.hash = "";
           const frame = document.createElement("iframe");
-          frame.title = `${link.textContent} opening angle preview`;
+          frame.title = `${link.textContent} orbit preview`;
           frame.src = url.href;
           row.frame = frame;
           row.preview.append(frame);
@@ -114,16 +114,16 @@ function mountAngleReview(root) {
     const row = rows.find(({ frame }) => frame?.contentWindow === event.source);
     if (!row) return;
     const player = event.source.sceneAnglePreview;
-    if (!player || !Number.isFinite(player.openingAzimuth)) return;
+    if (!player || !Number.isFinite(player.elevationDeg)) return;
     row.player = player;
-    row.bearing ??= snapOpeningBearing(player.openingAzimuth);
-    showBearing(row);
+    row.elevation ??= snapOrbitElevation(player.elevationDeg);
+    showElevation(row);
     if (scenerySession) player.setScenerySession(scenerySession);
   });
 
   for (const row of rows) {
     row.input.addEventListener("input", () => {
-      setBearing(row, row.input.valueAsNumber);
+      setElevation(row, row.input.valueAsNumber);
       sync();
     });
     row.checked.addEventListener("change", sync);
@@ -131,7 +131,7 @@ function mountAngleReview(root) {
       row.verified = row.review.checked;
       sync();
     });
-    showBearing(row);
+    showElevation(row);
     visible.observe(row.card);
   }
 
@@ -166,12 +166,12 @@ function mountAngleReview(root) {
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const preset = Number(form.elements.bearing.value);
-    for (const row of rows) if (row.checked.checked) setBearing(row, preset);
+    const preset = Number(form.elements.elevation.value);
+    for (const row of rows) if (row.checked.checked) setElevation(row, preset);
     sync();
   });
   download.addEventListener("click", () => {
-    const angles = reviewedOrbitStarts(rows);
+    const angles = reviewedOrbitElevations(rows);
     if (!angles) return;
     const file = new Blob([JSON.stringify(angles, null, 2) + "\n"], {
       type: "application/json",
@@ -179,7 +179,7 @@ function mountAngleReview(root) {
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "sceneOrbitStarts.json";
+    link.download = "sceneOrbitElevations.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });

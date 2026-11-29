@@ -1,3 +1,3 @@
 - Added opt-in Google 3D scenery to the survey player and documented the [five-site spike](../../ui/google-3d-scenery.md). Checked the browser request boundary using synthetic tiles and reused the recording's accepted Gerardus pose. Live imagery and independent absolute accuracy remain open.
 - Moved survey playback above the measurements, placed the camera picker alongside Fly, and strengthened track outlines over the streamed scenery. Speed labels stay by their vehicles, with the fastest label on top where they overlap.
-- Added a survey camera-angle review page with rotating previews, 5° sliders, opt-in scenery, checked-site presets and a JSON download once every published playback site has been reviewed.
+- Added a survey camera-angle review page with rotating previews, 5° elevation sliders, opt-in scenery, checked-site presets and a JSON download once every published playback site has been reviewed.

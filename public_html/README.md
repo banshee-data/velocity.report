@@ -124,7 +124,7 @@ browser-key configuration, registration provenance and five-site validation proc
 
 The 3D playback uses Gerardus's registered ground mesh in place of a flat grid.
 The accepted pose supplies true vertical for the camera, tree trunks, and foliage.
-Flight fits one plane to the observed ground around its circuit: one uphill direction,
+The default flight fits one plane to the observed ground around its circuit: one uphill direction,
 one inclination, a horizontal co-axis, and an elliptical path in 3D. This approximates
 clearance at the vertices without following individual mesh bumps. Sparse coverage
 falls back to a level path; local clearance can vary where the ground is not planar.
@@ -144,18 +144,19 @@ this presentation filter leaves the survey's aggregate statistics unchanged. Its
 coverage is limited by the available footprints and their accepted registration.
 See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-gerardus).
 
-### Reviewing the opening camera angles
+### Reviewing steady orbit elevations
 
 Open `/surveys/camera-angles/` in a local public-site build. The page uses the newest
 published LiDAR playback at each site and loads the rotating previews as they come into view.
-Each preview has a vertical slider that moves the orbit to the opening bearing in 5° steps. Tick **Include in preset** for
-each site to change together, choose the bearing at the top, and apply it.
+The vertical slider sets the elevation above the horizon in 5° steps, from level at 0°
+to overhead at 90°. The orbit keeps turning as the slider moves. Tick **Include in preset**
+for each site to change together, choose an elevation at the top, and apply it.
 
-Inspect the updated scene and tick **Reviewed**. Changing a bearing clears that site's
-review. When every site has been reviewed, download `sceneOrbitStarts.json` and replace
-`src/_data/sceneOrbitStarts.json` with it. The file sets the opening bearing in each
-scene's camera frame. The named viewpoints, fitted flight and measured grid and north
-angles keep their existing sources.
+Inspect the updated scene and tick **Reviewed**. Changing an elevation clears that site's
+review. After every site has been reviewed, download `sceneOrbitElevations.json` and replace
+`src/_data/sceneOrbitElevations.json` with it. The file sets the elevation for the steady
+Fly orbit relative to the site's true horizontal where registration supplies it. Survey playback
+uses the published vertical axis where that placement is unavailable.
 
 When the experimental feature and browser key are configured, the page offers one
 Google 3D imagery toggle. Opting in applies the layer to visible previews with accepted

@@ -25,7 +25,7 @@ import {
 import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
 import { createTimelineStrip } from "./scene-timeline.js";
-import { createSceneFlight } from "./scene-flight.js";
+import { createSceneFlight, isOrbitElevation } from "./scene-flight.js";
 import {
   advanceSceneClock,
   autoplayScene,
@@ -984,21 +984,24 @@ export async function mountScenePlayer({
   // so it keeps turning while playback is paused. A scene with fewer than two
   // eligible vantages gets a still view and no switch: one point does not
   // describe a circuit anybody asked for.
-  flight = createSceneFlight({ vantages, startAzimuthDeg: ui.orbitStartDeg });
-  if (ui.orbitPreview && !flight.path.length)
-    flight = createSceneFlight({
-      vantages: [{ ...vantages[0], fly: true }],
-      startAzimuthDeg: ui.orbitStartDeg,
-    });
-  const canFly = flight.path.length > 1 || Boolean(ui.orbitPreview);
+  const hasReviewedElevation = isOrbitElevation(ui.orbitElevationDeg);
+  const useLevelOrbit = hasReviewedElevation || ui.orbitPreview;
+  flight = createSceneFlight({ vantages });
+  if (useLevelOrbit && !flight.path.length)
+    flight = createSceneFlight({ vantages: [{ ...vantages[0], fly: true }] });
+  const canFly = flight.path.length > 1 || useLevelOrbit;
+  let orbitElevationDeg = hasReviewedElevation
+    ? ui.orbitElevationDeg
+    : undefined;
+  if (ui.orbitPreview && orbitElevationDeg === undefined) {
+    // Start the review with an elevation suggested by the existing orbit.
+    orbitElevationDeg = Math.max(0, Math.min(90, 90 - flight.orbit.polar_deg));
+  }
 
-  // Open on the orbit when there is one, rather than on the first vantage.
-  // Placing the camera at a named viewpoint and then handing it to the drone
-  // shows a jump on the first frame, which is a poor thing to open with.
-  const openingView = canFly ? flight.sample(0) : { ...vantages[0] };
-  if (Number.isFinite(ui.orbitStartDeg))
-    openingView.azimuth_deg = ui.orbitStartDeg;
-  sceneCamera.applyVantage(openingView);
+  // Open directly on the flight path so the first frame matches the orbit.
+  sceneCamera.applyVantage(
+    canFly ? flight.sample(0, orbitElevationDeg) : vantages[0],
+  );
 
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
@@ -1451,7 +1454,7 @@ export async function mountScenePlayer({
     // recording does.
     if (flying && flight) {
       flightSeconds += wallDt;
-      let view = flight.sample(flightSeconds);
+      const view = flight.sample(flightSeconds, orbitElevationDeg);
       if (takeoff) {
         takeoffSeconds += wallDt;
         const t = Math.min(1, takeoffSeconds / 1.2),
@@ -1963,18 +1966,19 @@ export async function mountScenePlayer({
 
   session.interaction = { trackAt, groundAt, setRegions };
 
-  if (capture) {
-    session.capture = {
-      applyView,
-      resolveFrame,
-      openingAzimuth: openingView.azimuth_deg,
-      setOpeningAzimuth(azimuthDeg) {
-        flightSeconds = flight.phaseFor(azimuthDeg);
-        sceneCamera.applyVantage({ ...openingView, azimuth_deg: azimuthDeg });
+  if (capture) session.capture = { applyView, resolveFrame };
+  if (ui.orbitPreview) {
+    session.orbitPreview = {
+      elevationDeg: orbitElevationDeg,
+      setElevation(elevationDeg) {
+        if (!isOrbitElevation(elevationDeg)) return;
+        orbitElevationDeg = elevationDeg;
+        sceneCamera.applyVantage(
+          flight.sample(flightSeconds, orbitElevationDeg),
+        );
         render();
       },
       setScenerySession(session) {
-        if (!ui.orbitPreview) return;
         previewScenerySession = session;
         scenery?.setSession(session);
       },

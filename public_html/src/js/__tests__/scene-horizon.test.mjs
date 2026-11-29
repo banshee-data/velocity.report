@@ -135,6 +135,28 @@ test("flight resumption can retain the exact camera pose rather than rounded edi
   controller.dispose();
 });
 
+test("a reviewed orbit holds its elevation above the true horizon on sloped terrain", () => {
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 2000);
+  const controller = createSceneCamera({ camera, element: element(), THREE });
+  controller.setGeometry({ placement: { up_sensor: upSensor }, ground });
+  controller.frame({ centerX: 0, centerZ: 0, groundY: -2, span: 100 });
+  const up = new THREE.Vector3(...basis.up);
+  for (const elevation of [0, 25, 60, 90]) {
+    for (const bearing of [0, 90, 180, 270]) {
+      controller.applyVantage({
+        azimuth_deg: bearing,
+        polar_deg: 90 - elevation,
+        zoom: 0.25,
+        level_orbit: true,
+      });
+      const direction = camera.getWorldDirection(new THREE.Vector3());
+      near(-direction.dot(up), Math.sin((elevation * Math.PI) / 180));
+      assert.equal(controller.currentVantage().level_orbit, true);
+    }
+  }
+  controller.dispose();
+});
+
 test("rough terrain produces one planar ellipse with only one inclination", () => {
   const radius = 40;
   const profile = groundOrbit(

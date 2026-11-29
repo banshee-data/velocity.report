@@ -150,12 +150,19 @@ describe("flying the circuit", () => {
     assert.equal(setup().sample(0).azimuth_deg, 30);
   });
 
-  test("a reviewed bearing changes the launch phase while retaining the orbit", () => {
-    const vantages = sceneVantages();
-    const flight = createSceneFlight({ vantages, startAzimuthDeg: 355 });
-    assert.deepEqual(flight.sample(0), { ...setup().orbit, azimuth_deg: 355 });
-    assert.equal(flight.sample(flight.phaseFor(45)).azimuth_deg, 45);
-    assert.deepEqual(flight.path, setup().path);
+  test("a reviewed elevation applies around the full orbit and preserves its phase", () => {
+    const flight = setup();
+    for (const seconds of [0, 4, 10, 20, 30, 40]) {
+      const normal = flight.sample(seconds);
+      assert.deepEqual(flight.sample(seconds, 35), {
+        ...normal,
+        polar_deg: 55,
+        level_orbit: true,
+      });
+      assert.equal(flight.sample(seconds, 0).polar_deg, 90);
+      assert.equal(flight.sample(seconds, 90).polar_deg, 0);
+      assert.deepEqual(flight.sample(seconds, 135), normal);
+    }
   });
 
   // The reason for the rewrite: stopping at each vantage meant accelerating

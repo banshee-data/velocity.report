@@ -483,7 +483,10 @@ test("the angle review shares one opted-in imagery session across visible previe
     trace.requests.filter((url) => url.pathname.endsWith("/root.json")).length,
     1,
   );
-  const slider = frames[0].getByRole("slider");
+  const slider = frames[0].getByRole("slider", {
+    name: "Orbit elevation for 1st at Mission",
+  });
+  assert.equal(await slider.getAttribute("max"), "90");
   await slider.press("Home");
   await slider.press("ArrowUp");
   assert.equal(await slider.inputValue(), "5");

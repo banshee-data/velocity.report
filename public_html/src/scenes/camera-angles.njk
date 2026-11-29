@@ -1,6 +1,6 @@
 ---
 layout: survey.njk
-title: "Survey camera angles — velocity.report"
+title: "Survey orbit elevations — velocity.report"
 permalink: /surveys/camera-angles/index.html
 eleventyExcludeFromCollections: true
 noindex: true
@@ -31,16 +31,16 @@ noindex: true
 <div class="sv-wrap angle-review" data-angle-review>
   <header class="sv-loc-head">
     <nav class="sv-crumb" aria-label="Breadcrumb"><a href="{{ '/surveys/' | url }}">← All street surveys</a></nav>
-    <h1 class="sv-loc-title">Survey camera angles</h1>
-    <p class="sv-note">Move the slider beside each rotating preview to set where Fly starts. Bearings use each scene’s camera frame and snap to 5°. Check <b>Include in preset</b> to change several sites at once. Review every preview before downloading the config.</p>
+    <h1 class="sv-loc-title">Survey orbit elevations</h1>
+    <p class="sv-note">Move the slider beside each rotating preview to set its steady orbit elevation above the horizon. The slider snaps to 5°, from level at 0° to overhead at 90°. Check <b>Include in preset</b> to change several sites at once. Review every preview before downloading the config.</p>
   </header>
 
   <form class="angle-review__bar" data-angle-preset>
     <label class="angle-review__field">
-      Opening bearing preset
-      <select name="bearing">
-        {% for bearing in [0, 45, 90, 135, 180, 225, 270, 315] %}
-          <option value="{{ bearing }}">{{ bearing }}°</option>
+      Orbit elevation preset
+      <select name="elevation">
+        {% for elevation in range(0, 95, 5) %}
+          <option value="{{ elevation }}"{% if elevation == 30 %} selected{% endif %}>{{ elevation }}°</option>
         {% endfor %}
       </select>
     </label>
@@ -66,8 +66,8 @@ noindex: true
         <div class="angle-review__frame">
           <div class="angle-review__preview" data-angle-preview><p class="sv-note">Loading preview…</p></div>
           <label class="angle-review__slider">
-            {% set start = sceneOrbitStarts[site.id] %}
-            <input type="range" min="0" max="355" step="5" data-angle-input aria-label="Opening bearing for {{ site.title | escape }}" value="{{ start if start is number else 0 }}"{% if start is number %} data-configured{% endif %} disabled>
+            {% set elevation = sceneOrbitElevations[site.id] %}
+            <input type="range" min="0" max="90" step="5" data-angle-input aria-label="Orbit elevation for {{ site.title | escape }}" value="{{ elevation if elevation is number else 0 }}"{% if elevation is number %} data-configured{% endif %} disabled>
             <output class="sv-mono" data-angle-value aria-hidden="true">—</output>
           </label>
         </div>

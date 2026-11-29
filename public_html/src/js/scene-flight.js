@@ -20,6 +20,10 @@
 /** Seconds for one full revolution. 40 s is about 9 degrees a second. */
 export const DEFAULT_CIRCUIT_SEC = 40;
 
+export function isOrbitElevation(degrees) {
+  return Number.isFinite(degrees) && degrees >= 0 && degrees <= 90;
+}
+
 const mod360 = (d) => ((d % 360) + 360) % 360;
 
 /**
@@ -73,28 +77,28 @@ export function orbitFrom(path) {
  *
  * @param {object} opts
  * @param {Array} opts.vantages the scene's full list; those opted out are skipped
- * @param {number} [opts.startAzimuthDeg] opening bearing in the scene camera frame
  * @param {number} [opts.circuitSeconds] seconds for one revolution
  */
 export function createSceneFlight({
   vantages,
-  startAzimuthDeg,
   circuitSeconds = DEFAULT_CIRCUIT_SEC,
 } = {}) {
   const path = flightPath(vantages);
   const orbit = orbitFrom(path);
-  // Keep the first vantage as the default for scenes without a reviewed start.
-  const start = Number.isFinite(startAzimuthDeg)
-    ? startAzimuthDeg
-    : (path[0]?.azimuth_deg ?? 0);
+  const start = path[0]?.azimuth_deg ?? 0;
   const cycle = circuitSeconds > 0 ? circuitSeconds : DEFAULT_CIRCUIT_SEC;
   /** Degrees per second, and constant: that is the whole point. */
   const rate = 360 / cycle;
 
-  /** The viewpoint to be at `seconds` into the flight. */
-  function sample(seconds) {
+  /** Samples the flight, with an optional elevation in degrees above the horizon. */
+  function sample(seconds, elevationDeg) {
     if (!orbit) return null;
-    return { ...orbit, azimuth_deg: mod360(start + seconds * rate) };
+    const view = { ...orbit, azimuth_deg: mod360(start + seconds * rate) };
+    if (isOrbitElevation(elevationDeg)) {
+      view.polar_deg = 90 - elevationDeg;
+      view.level_orbit = true;
+    }
+    return view;
   }
 
   /**
