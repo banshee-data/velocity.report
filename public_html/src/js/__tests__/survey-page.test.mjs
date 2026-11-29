@@ -10,6 +10,7 @@ import {
   connectSpeedBands,
   compareSearch,
   filterRows,
+  initSurveyPage,
   lensWheelHint,
   readSurveyState,
   renderCompare,
@@ -266,4 +267,11 @@ test("the zoom hint shows briefly, and is harmless without a page", async () => 
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(hint.hidden, true);
   lensWheelHint(null)();
+});
+
+test("a swapped-in site page returns a teardown for its listeners", () => {
+  const teardown = initSurveyPage(null, null);
+  assert.equal(typeof teardown, "function");
+  teardown();
+  teardown();
 });

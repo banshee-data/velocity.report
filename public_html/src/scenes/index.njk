@@ -73,6 +73,61 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
 
 </style>
 
+{#
+  The 3D picker: shown only where survey-overview.js can run it (WebGL, and
+  no request for reduced motion). Every row is a real link, so the list works
+  without it; the 2D map below stays for everyone else.
+#}
+<section class="sv-picker3d" data-survey-picker aria-labelledby="picker-title" hidden>
+  <canvas class="sv-picker3d__canvas" aria-hidden="true"></canvas>
+  <div class="sv-picker3d__label" data-picker-labels hidden aria-hidden="true">
+    <b data-label-title></b>
+    <span class="sv-mono" data-label-meta></span>
+  </div>
+  <nav class="sv-picker3d__list" aria-labelledby="picker-title">
+    <div class="sv-picker3d__head">
+      <h2 id="picker-title">Street surveys</h2>
+      <p class="sv-mono">{{ surveys.picker.length }} sites · San Francisco</p>
+      <label class="sv-search">
+        <span class="sv-sr">Find a site</span>
+        <span aria-hidden="true">⌕</span>
+        <input type="search" placeholder="Street or intersection" autocomplete="off" data-picker-search>
+      </label>
+    </div>
+    <ol class="sv-picker3d__rows" data-picker-list>
+      {% for p in surveys.picker %}
+        <li data-picker-site="{{ p.id }}">
+          {% if p.opens %}<a href="{{ p.page | url }}">{% else %}<span class="sv-picker3d__closed">{% endif %}
+            <i class="sv-picker3d__dot sv-picker3d__dot--{{ p.tone }}" aria-hidden="true"></i>
+            <span class="sv-picker3d__name"><span>{{ p.title }}</span><span class="sv-mono">{{ p.date or "No published recording" }}</span></span>
+            <span class="sv-mono sv-picker3d__p85">{% if p.p85 !== null %}<span class="sv-sr">P85 </span>{{ p.p85 | fixed1 }}{% endif %}</span>
+          {% if p.opens %}</a>{% else %}</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </nav>
+  <div class="sv-picker3d__legend" aria-hidden="true">
+    <span><i class="sv-picker3d__dot sv-picker3d__dot--under"></i>P85 under limit</span>
+    <span><i class="sv-picker3d__dot sv-picker3d__dot--over"></i>at or over</span>
+    <span class="sv-mono">stem height = P85 · drag to turn</span>
+  </div>
+</section>
+<script type="application/json" id="survey-picker-data">{{ surveys.picker | dump | replace("<", "\\u003c") | safe }}</script>
+<script type="module">
+  import { mountSurveyPicker, pickerSupported } from "{{ (modulesBase + '/js/survey-overview.js') | url }}";
+  const root = document.querySelector("[data-survey-picker]");
+  if (root && pickerSupported()) {
+    mountSurveyPicker(root, {
+      sites: JSON.parse(document.getElementById("survey-picker-data").textContent),
+      prefix: "{{ '/' | url }}",
+      coastlineURL: "{{ '/img/maps/sf-coastline.geojson.gz' | url }}",
+    }).catch(() => {
+      root.hidden = true;
+      document.documentElement.classList.remove("sv-picker-on");
+    });
+  }
+</script>
+
 <div class="sv-wrap sv-list" data-survey-list>
   <header class="sv-list__head">
     <div class="sv-stack">

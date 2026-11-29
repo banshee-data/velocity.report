@@ -297,6 +297,13 @@ async function loadSurveys({
         summary: site.summary,
         published: site.published,
         located: site.located,
+        // The field-map reading, neighbourhood-level; the survey picker
+        // places its pin here.
+        position:
+          Number.isFinite(site.position?.lat) &&
+          Number.isFinite(site.position?.lon)
+            ? { lat: site.position.lat, lon: site.position.lon }
+            : null,
         cell: site.cells?.neighbourhood?.display ?? null,
         area: site.cells?.area?.display ?? null,
         // The posted limit, from the site's field mark via scenes.json; null
@@ -334,8 +341,11 @@ async function loadSurveys({
       site.recordings.some((r) => r.assetsUrl.endsWith("/assets")),
   );
 
+  const pickerModel = await import("../js/survey-picker-model.js");
   return {
     families: model.FAMILIES,
+    // Pins and rows for the 3D survey picker on /surveys/.
+    picker: pickerModel.pickerSites(sites),
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),
     sensors: model.SENSORS,
     sites,

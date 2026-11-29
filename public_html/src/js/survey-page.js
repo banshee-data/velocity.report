@@ -393,7 +393,7 @@ export function lensWheelHint(root, ms = 1400) {
   };
 }
 
-function initLens(root, data) {
+function initLens(root, data, signal) {
   const panel = root.querySelector("[data-lens-panel]");
   const collapse = root.querySelector("[data-lens-collapse]");
   if (panel && collapse)
@@ -409,11 +409,14 @@ function initLens(root, data) {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void stage.requestFullscreen();
     });
-    document.addEventListener("fullscreenchange", () =>
-      full.setAttribute(
-        "aria-pressed",
-        String(document.fullscreenElement === stage),
-      ),
+    document.addEventListener(
+      "fullscreenchange",
+      () =>
+        full.setAttribute(
+          "aria-pressed",
+          String(document.fullscreenElement === stage),
+        ),
+      { signal },
     );
   }
 
@@ -574,12 +577,16 @@ async function saveChartPNG(svg, name, caption) {
   }
 }
 
-function initLocation(root) {
+/**
+ * `signal` removes the listeners this adds to the document, for a page the
+ * survey picker swaps in and later takes out again.
+ */
+function initLocation(root, signal) {
   const dataEl = document.getElementById("survey-data");
   if (!dataEl) return;
   const state = readSurveyState(dataEl, location.search);
   const { data, recording, compare } = state;
-  initLens(root, data);
+  initLens(root, data, signal);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {
@@ -622,15 +629,23 @@ function initLocation(root) {
       menu.hidden = !menu.hidden;
       button.setAttribute("aria-expanded", String(!menu.hidden));
     });
-    document.addEventListener("click", (e) => {
-      if (!menu.hidden && !e.target.closest("[data-recselect]")) close();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !menu.hidden) {
-        close();
-        button.focus();
-      }
-    });
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (!menu.hidden && !e.target.closest("[data-recselect]")) close();
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Escape" && !menu.hidden) {
+          close();
+          button.focus();
+        }
+      },
+      { signal },
+    );
   }
 
   // Expand / collapse the full distribution.
@@ -815,6 +830,18 @@ function initListing(root) {
     });
   }
   apply(false);
+}
+
+/**
+ * The location page's interactive parts, for a site page the survey picker
+ * swapped in without a reload. Returns a teardown that removes the
+ * listeners it added to the document, so a page taken out again is not kept
+ * alive by them.
+ */
+export function initSurveyPage(root, doc = document) {
+  const controller = new AbortController();
+  if (doc) initLocation(root, controller.signal);
+  return () => controller.abort();
 }
 
 if (typeof document !== "undefined") {

@@ -1,0 +1,151 @@
+/**
+ * The survey picker's model: where each site sits in the city overview, what
+ * its pin shows, and which site an address names. No DOM and no three.js, so
+ * the Eleventy build and the tests use it as the browser does.
+ */
+
+/**
+ * The overview's origin, the city frame of the Google 3D scenery work: 37.76° N,
+ * 122.44° W. Positions are neighbourhood-level field-map readings, so a local
+ * equirectangular projection is ample for placing pins.
+ */
+export const CITY_ORIGIN = Object.freeze({ lat: 37.76, lon: -122.44 });
+const M_PER_DEG_LAT = 110_574;
+const M_PER_DEG_LON_EQ = 111_320;
+
+/** East and north metres from the city origin. */
+export function cityXY(lat, lon, origin = CITY_ORIGIN) {
+  const k = Math.cos((origin.lat * Math.PI) / 180);
+  return {
+    x: (lon - origin.lon) * M_PER_DEG_LON_EQ * k,
+    y: (lat - origin.lat) * M_PER_DEG_LAT,
+  };
+}
+
+/** Pin stem height in metres: P85 above 15 mph, so differences read. */
+export function pinHeight(p85) {
+  if (!Number.isFinite(p85)) return 0;
+  return 120 + Math.max(0, p85 - 15) * 60;
+}
+
+/** Pin tone: at or over the posted limit, under it, or not measured. */
+export function pinTone(p85, limit) {
+  if (!Number.isFinite(p85)) return "none";
+  if (!Number.isFinite(limit)) return "under";
+  return p85 >= limit ? "over" : "under";
+}
+
+/**
+ * One entry per listed site, from surveys.js's sites: its overview position,
+ * the latest recording's P85 and label, and whether it can be opened. A site
+ * with no position is left out of the overview (it stays in the table).
+ */
+export function pickerSites(sites, origin = CITY_ORIGIN) {
+  return (sites ?? [])
+    .filter(
+      (s) =>
+        Number.isFinite(s?.position?.lat) && Number.isFinite(s?.position?.lon),
+    )
+    .map((s) => {
+      const latest = s.latest ?? s.recordings?.at(-1) ?? null;
+      const p85 = latest?.speed?.p85 ?? null;
+      const { x, y } = cityXY(s.position.lat, s.position.lon, origin);
+      const opens = Boolean(
+        s.published && s.page && latest?.hasPlayback === true,
+      );
+      return {
+        id: s.id,
+        title: s.title,
+        page: s.page ?? null,
+        cell: s.cell ?? null,
+        x: Math.round(x),
+        y: Math.round(y),
+        p85,
+        limit: s.speedLimitMph ?? null,
+        date: latest?.label ?? null,
+        opens,
+        tone: pinTone(p85, s.speedLimitMph),
+        height: Math.round(pinHeight(p85)),
+      };
+    });
+}
+
+/**
+ * The site id an address names under the surveys prefix, or null for the
+ * listing itself or anything else. `/surveys/1st-mission/` → "1st-mission".
+ */
+export function siteIdFromPath(pathname, prefix = "/") {
+  const base = `${prefix.replace(/\/$/, "")}/surveys/`;
+  if (!pathname.startsWith(base)) return null;
+  const rest = pathname.slice(base.length).replace(/\/(index\.html)?$/, "");
+  return /^[a-z0-9-]+$/.test(rest) ? rest : null;
+}
+
+/** Ease in and out, for the camera flight. */
+export function easeInOut(t) {
+  const c = Math.min(1, Math.max(0, t));
+  return c < 0.5 ? 4 * c * c * c : 1 - (-2 * c + 2) ** 3 / 2;
+}
+
+/** A camera pose part way between two: target, distance, azimuth, tilt. */
+export function lerpPose(a, b, t) {
+  const k = easeInOut(t);
+  const mix = (p, q) => p + (q - p) * k;
+  return {
+    x: mix(a.x, b.x),
+    y: mix(a.y, b.y),
+    distance: Math.exp(mix(Math.log(a.distance), Math.log(b.distance))),
+    azimuthDeg: mix(a.azimuthDeg, b.azimuthDeg),
+    tiltDeg: mix(a.tiltDeg, b.tiltDeg),
+    shift: mix(a.shift ?? 0, b.shift ?? 0),
+  };
+}
+
+/**
+ * The overview pose that frames every pin, looking north-west. `shift` is how
+ * far to move the view centre right, as a share of half the list width.
+ */
+export function overviewPose(sites) {
+  if (!sites.length)
+    return {
+      x: 0,
+      y: 0,
+      distance: 9000,
+      azimuthDeg: -16,
+      tiltDeg: 50,
+      shift: 1,
+    };
+  const xs = sites.map((s) => s.x);
+  const ys = sites.map((s) => s.y);
+  const span = Math.max(
+    Math.max(...xs) - Math.min(...xs),
+    Math.max(...ys) - Math.min(...ys),
+    1000,
+  );
+  return {
+    x: (Math.max(...xs) + Math.min(...xs)) / 2,
+    y: (Math.max(...ys) + Math.min(...ys)) / 2,
+    distance: span * 1.15,
+    azimuthDeg: -16,
+    tiltDeg: 50,
+    // Centre the view right of the list panel, which covers the left edge.
+    shift: 1,
+  };
+}
+
+/** The close pose over one site, as the site page takes over. */
+export function sitePose(site) {
+  return {
+    x: site.x,
+    y: site.y,
+    distance: 420,
+    azimuthDeg: -38,
+    tiltDeg: 66,
+    shift: 0,
+  };
+}
+
+/** A site page's address under the site prefix (`/public_html/` in images). */
+export function pageURL(prefix, page) {
+  return `${(prefix ?? "/").replace(/\/$/, "")}/${String(page ?? "").replace(/^\//, "")}`;
+}

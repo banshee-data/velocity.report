@@ -754,115 +754,20 @@ layout: survey.njk
 <script type="module" src="{{ modulesBase }}/js/survey-page.js"></script>
 
 {% if view.hasPlayback %}
+{# Everything survey-site.js needs that is not in #survey-data. The survey
+   picker reads the same block when it swaps this page in without a reload. #}
+{% set sitePrefix = '/' | url %}
+{% set playerConfig = {
+  siteId: sceneId,
+  prefix: sitePrefix,
+  orbitElevationDeg: sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else null,
+  gridAzimuthDeg: gridAzimuthDeg if gridAzimuthDeg is number else null,
+  northAzimuthDeg: northAzimuthDeg if northAzimuthDeg is number else null,
+  googleScenery: true if googleSceneryEnabled else false
+} %}
+<script type="application/json" id="survey-player-config">{{ playerConfig | dump | replace("<", "\\u003c") | safe }}</script>
 <script type="module">
-  import { mountScenePlayer } from "{{ (modulesBase + '/js/scene-player.js') | url }}";
-  import { parseCaptureParams } from "{{ (modulesBase + '/js/scene-capture.js') | url }}";
-  import { lensWheelHint, readSurveyState } from "{{ (modulesBase + '/js/survey-page.js') | url }}";
-
-  // The player shows the selected recording, and stays unloaded while
-  // recordings are being compared (the evidence section is hidden then).
-  const survey = readSurveyState(document.getElementById("survey-data"), location.search);
-  const prefix = "{{ '/' | url }}";
-  const base = `${prefix}${survey.recording.assetsUrl.replace(/^\//, "")}`;
-  const status = document.getElementById("scene-status");
-  const params = new URLSearchParams(location.search);
-  const captureView = parseCaptureParams(params);
-  const anglePreview = params.get("angle-preview") === "1" && window.parent !== window;
-  if (anglePreview) document.documentElement.classList.add("scene-angle-preview");
-
-  // The point-cloud switches belong to recordings that have a clip.
-  const hasClip = Boolean(survey.recording.hasPointCloud);
-  for (const id of ["scene-lidar", "scene-loop-opening"]) {
-    const label = document.getElementById(id)?.closest("label");
-    if (label && !hasClip) label.hidden = true;
-  }
-
-  if (!survey.compare && survey.recording.hasPlayback) mountScenePlayer({
-    canvas: document.getElementById("scene-canvas"),
-    manifestURL: `${base}/manifest.json`,
-    pointCloudManifestURL: survey.recording.hasPointCloud ? `${base}/clip/manifest.json` : null,
-    ui: {
-      siteId: "{{ sceneId }}",
-      orbitPreview: anglePreview,
-      compass: document.getElementById("scene-compass"),
-      devPanel: document.getElementById("scene-dev"),
-      backgroundURL: `${base}/background/background.json.gz`,
-      // The scene's named viewpoints and its reviewed flight elevation.
-      vantagesURL: `${base}/vantages.json`,
-      orbitElevationDeg: {{ sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else "null" }},
-      // Two angles the operator measured, either of which may be absent.
-      // gridAzimuthDeg turns the ground grid onto this junction's street
-      // grid; northAzimuthDeg says where true north lies. They are separate
-      // measurements: one is a property of the street, the other of how the
-      // tripod was set down, and neither follows from the other.
-      gridAzimuthDeg: {{ gridAzimuthDeg if gridAzimuthDeg is number else "null" }},
-      northAzimuthDeg: {{ northAzimuthDeg if northAzimuthDeg is number else "null" }},
-      labelLayer: anglePreview ? null : document.getElementById("scene-labels"),
-      // The scene fills the first screen, so a plain wheel scrolls the page
-      // and Ctrl/⌘ + wheel zooms, except in full screen.
-      wheelZoomNeedsModifier: () => !document.fullscreenElement,
-      onWheelPassed: lensWheelHint(document),
-      timelineURL: anglePreview ? null : `${base}/part-000/timeline.json`,
-      timelineCanvas: document.getElementById("scene-timeline"),
-      timelineKey: document.getElementById("scene-timeline-key"),
-      followingStats: document.getElementById("scene-following-metrics"),
-      lidarToggle: hasClip ? document.getElementById("scene-lidar") : null,
-      boxesToggle: document.getElementById("scene-boxes"),
-      trailsToggle: document.getElementById("scene-trails"),
-      backgroundToggle: document.getElementById("scene-background"),
-      gridToggle: document.getElementById("scene-grid"),
-      // Present only where the site's pose is accepted; the player hides the
-      // switch again if the file cannot be read.
-      vectorsURL: survey.recording.hasVectors ? `${base}/vectors/vectors.geojson.gz` : null,
-      vectorsToggle: document.getElementById("scene-vectors"),
-      {% if googleSceneryEnabled %}
-      scenery: captureView ? null : {
-        placementURL: `${base}/placement.json`,
-        panel: document.getElementById("scene-scenery"),
-        cameraSelect: document.getElementById("scene-scenery-camera"),
-        toggle: document.getElementById("scene-google-imagery"),
-        creditBar: document.getElementById("scene-scenery-credits"),
-        lanesToggle: document.getElementById("scene-lanes"),
-        axesToggle: document.getElementById("scene-axes"),
-        controlPointsToggle: document.getElementById("scene-control-points"),
-      },
-      {% endif %}
-      openingLoopToggle: hasClip ? document.getElementById("scene-loop-opening") : null,
-      flyToggle: anglePreview ? null : document.getElementById("scene-fly"),
-      flyTip: document.getElementById("scene-fly-tip"),
-      captureView: document.getElementById("scene-capture"),
-      captureOutput: document.getElementById("scene-capture-out"),
-      playToggle: document.getElementById("scene-play"),
-      clock: document.getElementById("scene-clock"),
-      duration: document.getElementById("scene-duration"),
-      rate: document.getElementById("scene-rate"),
-      stats: document.getElementById("scene-stats"),
-      speedStats: document.getElementById("scene-speed"),
-      generatorVersions: document.querySelectorAll("[data-scene-generator-version]"),
-      gapWarning: document.getElementById("scene-gap-warning"),
-      status,
-      loading: document.getElementById("scene-loading"),
-    },
-    capture: captureView != null || anglePreview,
-  }).then(async (session) => {
-    if (anglePreview) {
-      window.sceneAnglePreview = {
-        elevationDeg: session.orbitPreview.elevationDeg,
-        setElevation: session.orbitPreview.setElevation,
-        setScenerySession(scenerySession) {
-          document.documentElement.classList.toggle("scene-angle-imagery", Boolean(scenerySession));
-          session.orbitPreview.setScenerySession(scenerySession);
-        },
-      };
-      window.parent.postMessage("scene-angle-ready", location.origin);
-    } else if (captureView) await session.capture.applyView(captureView);
-    // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
-    // until the tracker splits fewer tracks: a highlight would single out
-    // fragments as if they were whole vehicles.
-  }).catch((err) => {
-    document.getElementById("scene-loading").hidden = true;
-    status.textContent = err?.message ?? "The survey could not be loaded.";
-    status.hidden = false;
-  });
+  import { mountSurveySite } from "{{ (modulesBase + '/js/survey-site.js') | url }}";
+  mountSurveySite();
 </script>
 {% endif %}
