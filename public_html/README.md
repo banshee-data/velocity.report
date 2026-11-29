@@ -105,7 +105,7 @@ browser-key configuration, registration provenance and five-site validation proc
   [geometry priors: data purpose](../docs/geometry-priors-data-purpose.md).
 - **Speed bands in 3D.** Selecting a band under the speed histogram dims every track whose
   whole-track peak lies outside it, so the boxes behind one bar can be watched in the replay.
-  The player reads the list from `vehicle_speed.track_peaks` in `timeline.json`; counting it per
+  The player reads the list from `vehicle_speed.track_peaks` in `timeline.json` (older exports get it from `tools/s2-archive/backfill-track-peaks.py`); counting it per
   `start_mph` reproduces the histogram. Exports without the list show no band buttons, because a
   frame's `mspd` is only the peak so far. The [Survey 3D design record](../docs/ui/survey-3d-lens.md)
   covers the rest of the planned 3D-first page.

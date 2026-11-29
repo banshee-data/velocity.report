@@ -1,6 +1,6 @@
 # Survey 3D: the Lens site page and picker
 
-Status: in progress. Speed-band highlighting has landed; the Lens layout and the picker have not.
+Status: in progress. Speed-band highlighting is built; the Lens layout and the picker are not.
 
 This records the 3D-first survey design chosen in a design review of the `/surveys/` pages. It
 describes what each element shows and where the data comes from, so the implementation can be
@@ -55,22 +55,21 @@ the same per-track maxima. Each entry's bucket comes from the unrounded peak, so
 per bucket reproduces the histogram exactly. The Go test `TestTimelineTrackPeaksReproduceHistogram`
 checks this.
 
-Published assets predate the field and need re-exporting from their VRLOGs (export only, no
-replay). Until then a site shows no band buttons. On 1st at Mission, peaks derived from the
-published frames under the exporter's rule matched the exported histogram in every bucket (741
-tracks). A build-time derivation could therefore stand in if a re-export is delayed. That has not
-been checked at other sites.
+Assets exported before the field existed were backfilled by
+`tools/s2-archive/backfill-track-peaks.py`. It recovers the list from the published frames by the
+exporter's rule and writes it only where the result reproduces the timeline's histogram and track
+count exactly. All 25 published sites matched, and nothing else in their timelines changed. An
+export without the list shows no band buttons.
 
 The band buttons are the accessible control, and clicking a bar presses the same button. A
 selected band outlines its bar and fades the others. A label dims with its box.
 
 ## Remaining work
 
-1. Re-export the published sites so `timeline.json` carries `track_peaks`.
-2. Lens layout, desktop and mobile, in `src/_layouts/scene.njk` and `src/css/survey.css`.
+1. Lens layout, desktop and mobile, in `src/_layouts/scene.njk` and `src/css/survey.css`.
    - The existing sections stay below the first screen.
    - Google's attribution must stay visible beside the card and gradient.
-3. Picker: a three.js overview in the city frame of the
+2. Picker: a three.js overview in the city frame of the
    [Google 3D scenery work](google-3d-scenery.md) (origin 37.76° N, 122.44° W).
    - Each site's data goes in a new `/surveys/<id>/survey.json`.
    - Use `pushState` and `popstate` for the address.
