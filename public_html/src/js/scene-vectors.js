@@ -16,6 +16,11 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 
 import * as THREE from "../vendor/three/three.module.js";
 import { horizonBasis } from "./scene-horizon.js";
+import {
+  ashburyLaneStrokes,
+  ashburyLaneStyleEnabled,
+  isAshburyLane,
+} from "./scene-lane-markings.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 
 /**
@@ -224,11 +229,13 @@ function linesOf(geometry) {
  */
 export function vectorLayers(collection) {
   const layers = new Map();
+  const ashburyLanes = ashburyLaneStyleEnabled(collection);
   const basis = horizonBasis(collection?.placement?.up_sensor);
   for (const f of collection?.features ?? []) {
     const props = f.properties ?? {};
     const style = VECTOR_STYLE[props.layer];
     if (!style || !f.geometry) continue;
+    if (ashburyLanes && isAshburyLane(f)) continue;
     if (props.layer === "observed" && props.kind === "facade") continue;
     if (
       props.layer === "footprints" &&
@@ -347,6 +354,25 @@ export function createVectorGroup(collection) {
       lines.renderOrder = -1;
       group.add(lines);
     }
+  }
+  for (const { kind, colour, positions } of ashburyLaneStrokes(collection)) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const marks = new THREE.Mesh(
+      geo,
+      sceneFade(
+        new THREE.MeshBasicMaterial({
+          color: colour,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      ),
+    );
+    marks.name = `street_use:${kind}`;
+    marks.renderOrder = kind === "chevrons" ? -0.25 : -0.5;
+    group.add(marks);
   }
   return group;
 }
