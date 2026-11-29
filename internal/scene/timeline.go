@@ -176,15 +176,22 @@ func (a *timelineAccumulator) vehicleSpeedSummary() *VehicleSpeedSummary {
 		return nil
 	}
 	speeds := make([]float64, 0, len(a.carTrackMax))
-	for _, speedMPS := range a.carTrackMax {
+	peaks := make([]VehicleTrackPeak, 0, len(a.carTrackMax))
+	for id, speedMPS := range a.carTrackMax {
 		if speedMPH := speedMPS * mphPerMPS; speedMPH > vehicleMinimumSpeedMPH {
 			speeds = append(speeds, speedMPH)
+			peaks = append(peaks, VehicleTrackPeak{
+				ID:       id,
+				MPH:      math.Round(speedMPH*100) / 100,
+				StartMPH: int(math.Floor(speedMPH/vehicleSpeedBucketMPH)) * vehicleSpeedBucketMPH,
+			})
 		}
 	}
 	if len(speeds) == 0 {
 		return nil
 	}
 	sort.Float64s(speeds)
+	sort.Slice(peaks, func(i, j int) bool { return peaks[i].ID < peaks[j].ID })
 	percentile := func(p float64) *float64 {
 		v := math.Round(stats.NearestRank(speeds, p)*100) / 100
 		return &v
@@ -210,6 +217,7 @@ func (a *timelineAccumulator) vehicleSpeedSummary() *VehicleSpeedSummary {
 		TrackCount:   len(speeds),
 		Max:          math.Round(maxMPH*100) / 100,
 		Histogram:    histogram,
+		TrackPeaks:   peaks,
 	}
 	out.P50 = percentile(0.50)
 	out.P85 = percentile(0.85)

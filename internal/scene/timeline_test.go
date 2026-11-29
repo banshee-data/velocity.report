@@ -2,6 +2,7 @@ package scene
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -139,6 +140,47 @@ func TestTimelineVehicleSpeedsUseEachCarTrackOnce(t *testing.T) {
 	}
 	if got := stats.Histogram[1]; got.StartMPH != 10 || got.Count != 5 {
 		t.Errorf("10-15 mph bucket = %+v, want 5 tracks", got)
+	}
+}
+
+// A viewer highlights the tracks behind one histogram bucket from
+// track_peaks, so the list must name exactly the counted tracks and
+// reproduce every bucket count.
+func TestTimelineTrackPeaksReproduceHistogram(t *testing.T) {
+	acc := newTimelineAccumulator(5)
+	// 9.999 mph rounds to 10.00 for display but belongs to the 5-10 bucket.
+	mphs := []float64{4, 9.999, 10, 12.5, 24.99, 25, 31, 31}
+	for i, mph := range mphs {
+		id := fmt.Sprintf("t%02d", i)
+		acc.observe(Frame{TimeUs: int64(i) * 100_000, Tracks: []TrackJSON{{
+			ID: id, Class: "car", Speed: mph / mphPerMPS / 2, MaxSpeed: mph / mphPerMPS,
+		}}})
+	}
+	acc.observe(Frame{Tracks: []TrackJSON{{ID: "walker", Class: "pedestrian", MaxSpeed: 3}}})
+
+	stats := acc.summary().VehicleSpeed
+	if len(stats.TrackPeaks) != stats.TrackCount {
+		t.Fatalf("track_peaks has %d entries, want track_count %d", len(stats.TrackPeaks), stats.TrackCount)
+	}
+	counts := map[int]int{}
+	for i, p := range stats.TrackPeaks {
+		if p.ID == "t00" || p.ID == "walker" {
+			t.Errorf("track %s is not counted in the histogram but is listed", p.ID)
+		}
+		if i > 0 && stats.TrackPeaks[i-1].ID >= p.ID {
+			t.Errorf("track_peaks not sorted by id at %d", i)
+		}
+		counts[p.StartMPH]++
+	}
+	for _, b := range stats.Histogram {
+		if counts[b.StartMPH] != b.Count {
+			t.Errorf("bucket %d: track_peaks count %d, histogram %d", b.StartMPH, counts[b.StartMPH], b.Count)
+		}
+	}
+	for _, p := range stats.TrackPeaks {
+		if p.ID == "t01" && (p.StartMPH != 5 || p.MPH != 10) {
+			t.Errorf("t01 = %+v, want 10 mph shown in the 5 mph bucket", p)
+		}
 	}
 }
 
