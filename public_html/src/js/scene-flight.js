@@ -20,6 +20,10 @@
 /** Seconds for one full revolution. 40 s is about 9 degrees a second. */
 export const DEFAULT_CIRCUIT_SEC = 40;
 
+export function isOrbitElevation(degrees) {
+  return Number.isFinite(degrees) && degrees >= 0 && degrees <= 90;
+}
+
 const mod360 = (d) => ((d % 360) + 360) % 360;
 
 /**
@@ -81,17 +85,20 @@ export function createSceneFlight({
 } = {}) {
   const path = flightPath(vantages);
   const orbit = orbitFrom(path);
-  // Start where the first vantage stands, so a lap begins on a named view
-  // rather than at an arbitrary bearing.
   const start = path[0]?.azimuth_deg ?? 0;
   const cycle = circuitSeconds > 0 ? circuitSeconds : DEFAULT_CIRCUIT_SEC;
   /** Degrees per second, and constant: that is the whole point. */
   const rate = 360 / cycle;
 
-  /** The viewpoint to be at `seconds` into the flight. */
-  function sample(seconds) {
+  /** Samples the flight, with an optional elevation in degrees above the horizon. */
+  function sample(seconds, elevationDeg) {
     if (!orbit) return null;
-    return { ...orbit, azimuth_deg: mod360(start + seconds * rate) };
+    const view = { ...orbit, azimuth_deg: mod360(start + seconds * rate) };
+    if (isOrbitElevation(elevationDeg)) {
+      view.polar_deg = 90 - elevationDeg;
+      view.level_orbit = true;
+    }
+    return view;
   }
 
   /**

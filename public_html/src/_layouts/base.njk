@@ -12,6 +12,7 @@
     <meta name="color-scheme" content="light dark">
     <title>{{ pageTitle }}</title>
     <meta name="description" content="{{ pageDescription }}">
+    {% if noindex %}<meta name="robots" content="noindex">{% endif %}
     <link rel="canonical" href="{{ pageUrl }}">
 
     {# OpenGraph #}

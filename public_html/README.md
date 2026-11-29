@@ -68,6 +68,9 @@ describes the replay, survey placement and speed-card data.
 `/surveys/` (`src/scenes/index.njk`) lists every survey site; each site page uses
 `src/_layouts/scene.njk`. Both use the dark `survey.njk` layout and `src/css/survey.css`.
 
+The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
+browser-key configuration, registration provenance and five-site validation procedure.
+
 - **Data.** `src/_data/surveys.js` reads each site's recordings at build time, so the speed
   figures do not wait for the 3D player. The original recording is `src/scenes/<site>/assets/`;
   further recordings go in `src/scenes/<site>/recordings/<name>/`. A recording directory holds
@@ -121,7 +124,7 @@ describes the replay, survey placement and speed-card data.
 
 The 3D playback uses Gerardus's registered ground mesh in place of a flat grid.
 The accepted pose supplies true vertical for the camera, tree trunks, and foliage.
-Flight fits one plane to the observed ground around its circuit: one uphill direction,
+The default flight fits one plane to the observed ground around its circuit: one uphill direction,
 one inclination, a horizontal co-axis, and an elliptical path in 3D. This approximates
 clearance at the vertices without following individual mesh bumps. Sparse coverage
 falls back to a level path; local clearance can vary where the ground is not planar.
@@ -140,6 +143,25 @@ building footprints mask boxes inside buildings and break trails at their bounda
 this presentation filter leaves the survey's aggregate statistics unchanged. Its
 coverage is limited by the available footprints and their accepted registration.
 See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-gerardus).
+
+### Reviewing steady orbit elevations
+
+Open `/surveys/camera-angles/` in a local public-site build. The page uses the newest
+published LiDAR playback at each site and loads the rotating previews as they come into view.
+The vertical slider sets the elevation above the horizon in 5° steps, from level at 0°
+to overhead at 90°. The orbit keeps turning as the slider moves. Tick **Include in preset**
+for each site to change together, choose an elevation at the top, and apply it.
+
+Inspect the updated scene and tick **Reviewed**. Changing an elevation clears that site's
+review. After every site has been reviewed, download `sceneOrbitElevations.json` and replace
+`src/_data/sceneOrbitElevations.json` with it. The file sets the elevation for the steady
+Fly orbit relative to the site's true horizontal where registration supplies it. Survey playback
+uses the published vertical axis where that placement is unavailable.
+
+When the experimental feature and browser key are configured, the page offers one
+Google 3D imagery toggle. Opting in applies the layer to visible previews with accepted
+placement and shares a single root session across those previews. The original Soma
+recording has no accepted placement and uses the independent preview.
 
 ## San Francisco driving game
 

@@ -18,6 +18,11 @@ function normalisePathPrefix(value) {
 const pathPrefix = normalisePathPrefix(
   process.env.VELOCITY_PUBLIC_HTML_PATH_PREFIX,
 );
+const googleSceneryEnabled =
+  process.env.VELOCITY_EXPERIMENTAL_GOOGLE_3D === "1";
+const mapsBrowserKey = (
+  process.env.VELOCITY_GOOGLE_MAPS_BROWSER_KEY ?? ""
+).trim();
 const OFFLINE_DOCS_REPO_PATH = /^(?:docs|data)\/.+/;
 const OFFLINE_DOCS_ROOT_MARKDOWN = /^[^/]+\.md$/i;
 
@@ -143,9 +148,71 @@ module.exports = async function (eleventyConfig) {
   const threeVersion = JSON.parse(
     fs.readFileSync("node_modules/three/package.json", "utf8"),
   ).version;
-  const modulesDir = `modules/${moduleVersion("src/js", threeVersion)}`;
+  let sceneryBundle;
+  if (googleSceneryEnabled) {
+    const { outputFiles } = await require("esbuild").build({
+      entryPoints: ["scenery/google-tiles.js"],
+      bundle: true,
+      minify: true,
+      format: "esm",
+      target: ["chrome120", "firefox124", "safari17.4"],
+      write: false,
+      plugins: [
+        {
+          name: "shared-three",
+          setup(build) {
+            build.onResolve({ filter: /^three$/ }, () => ({
+              path: "../vendor/three/three.module.js",
+              external: true,
+            }));
+          },
+        },
+      ],
+    });
+    sceneryBundle = outputFiles[0].contents;
+  }
+  const versionInput = sceneryBundle
+    ? threeVersion + createHash("sha256").update(sceneryBundle).digest("hex")
+    : threeVersion;
+  const modulesDir = `modules/${moduleVersion("src/js", versionInput)}`;
   eleventyConfig.addGlobalData("modulesBase", `/${modulesDir}`);
   eleventyConfig.addPassthroughCopy({ "src/js": `${modulesDir}/js` });
+  eleventyConfig.addGlobalData("googleSceneryEnabled", googleSceneryEnabled);
+  eleventyConfig.addGlobalData(
+    "mapsBrowserKey",
+    /^[\w-]+$/.test(mapsBrowserKey) ? mapsBrowserKey : "",
+  );
+  if (sceneryBundle) {
+    const libs = "node_modules/three/examples/jsm/libs";
+    const scenery = `${modulesDir}/scenery`;
+    for (const file of [
+      "draco_decoder.wasm",
+      "draco_wasm_wrapper.js",
+      "draco_decoder.js",
+    ]) {
+      eleventyConfig.addPassthroughCopy({
+        [`${libs}/draco/gltf/${file}`]: `${scenery}/decoders/draco/${file}`,
+      });
+    }
+    for (const file of ["basis_transcoder.js", "basis_transcoder.wasm"]) {
+      eleventyConfig.addPassthroughCopy({
+        [`${libs}/basis/${file}`]: `${scenery}/decoders/basis/${file}`,
+      });
+    }
+    eleventyConfig.addPassthroughCopy({
+      "scenery/google-maps-attribution.png": `${scenery}/google-maps-attribution.png`,
+      "node_modules/3d-tiles-renderer/LICENSE": `${scenery}/3d-tiles-renderer-LICENSE.txt`,
+      "node_modules/three/LICENSE": `${scenery}/three-LICENSE.txt`,
+    });
+    eleventyConfig.on("eleventy.after", ({ directories, outputMode }) => {
+      if (outputMode !== "fs") return;
+      fs.mkdirSync(`${directories.output}/${scenery}`, { recursive: true });
+      fs.writeFileSync(
+        `${directories.output}/${scenery}/google-tiles.js`,
+        sceneryBundle,
+      );
+    });
+  }
   // Scene assets are exported binaries (gzipped NDJSON frames plus their
   // index), not templates, so they are copied verbatim.
   // Published under /surveys/; the source directory keeps its internal name.

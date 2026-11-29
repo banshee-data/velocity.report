@@ -1,0 +1,82 @@
+---
+layout: survey.njk
+title: "Survey orbit elevations — velocity.report"
+permalink: /surveys/camera-angles/index.html
+eleventyExcludeFromCollections: true
+noindex: true
+---
+<style>
+  .angle-review { display: grid; gap: 1.25rem; }
+  .angle-review__bar, .angle-review__controls { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem 1rem; }
+  .angle-review__bar { padding: 0.85rem; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+  .angle-review__bar .sv-note { margin: 0; }
+  .angle-review__bar button:disabled { opacity: 0.45; cursor: default; }
+  .angle-review__field { display: grid; gap: 0.2rem; font-size: 0.85rem; }
+  .angle-review__field :is(input, select) { max-width: 100%; color: inherit; background: var(--bg); border: 1px solid var(--line-2); border-radius: 5px; padding: 0.3rem 0.45rem; }
+  .angle-review__frame { display: grid; grid-template-columns: minmax(0, 1fr) 3.25rem; align-items: stretch; gap: 0.55rem; }
+  .angle-review__slider { display: grid; justify-items: center; grid-template-rows: minmax(0, 1fr) auto; gap: 0.2rem; min-height: 0; padding-block: 0.2rem; }
+  .angle-review__slider input { writing-mode: vertical-lr; direction: rtl; width: 1.25rem; height: 100%; margin: 0; accent-color: var(--scene-primary); }
+  .angle-review__slider output { font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .angle-review__imagery { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
+  .angle-review__imagery > p { flex-basis: 100%; margin: 0; }
+  .angle-review__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; }
+  .angle-review__card { display: grid; align-content: start; gap: 0.65rem; padding: 0.8rem; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+  .angle-review__card h2 { margin: 0; }
+  .angle-review__preview { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--scene-canvas); }
+  .angle-review__preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .angle-review__preview p { margin: 0; padding: 0.5rem; }
+  .angle-review__controls label { font-size: 0.85rem; }
+</style>
+
+<div class="sv-wrap angle-review" data-angle-review>
+  <header class="sv-loc-head">
+    <nav class="sv-crumb" aria-label="Breadcrumb"><a href="{{ '/surveys/' | url }}">← All street surveys</a></nav>
+    <h1 class="sv-loc-title">Survey orbit elevations</h1>
+    <p class="sv-note">Move the slider beside each rotating preview to set its steady orbit elevation above the horizon. The slider snaps to 5°, from level at 0° to overhead at 90°. Check <b>Include in preset</b> to change several sites at once. Review every preview before downloading the config.</p>
+  </header>
+
+  <form class="angle-review__bar" data-angle-preset>
+    <label class="angle-review__field">
+      Orbit elevation preset
+      <select name="elevation">
+        {% for elevation in range(0, 95, 5) %}
+          <option value="{{ elevation }}"{% if elevation == 30 %} selected{% endif %}>{{ elevation }}°</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="sv-btn sv-btn--small" data-angle-apply disabled>Apply to checked sites</button>
+    <label><input type="checkbox" data-angle-all> Check all</label>
+    <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-angle-export disabled>Download JSON</button>
+    <p class="sv-note" data-angle-progress role="status"></p>
+  </form>
+
+  {% if googleSceneryEnabled %}
+  <div class="angle-review__imagery" data-angle-scenery data-configured="{{ 'true' if mapsBrowserKey else 'false' }}">
+    <label><input id="angle-google-imagery" type="checkbox" role="switch" autocomplete="off" disabled> Google 3D imagery</label>
+    <button type="button" class="sv-btn sv-btn--small" data-scenery-revoke disabled>Forget Google acknowledgment</button>
+    <p class="sv-note" role="status" data-angle-scenery-status>Google 3D imagery is off.</p>
+    {% include "survey/google-scenery-consent.njk" %}
+  </div>
+  {% endif %}
+
+  <div class="angle-review__grid">
+    {% for site in surveys.playbackSites %}
+      <article class="angle-review__card" data-angle-site="{{ site.id }}">
+        <h2 class="sv-section__title"><a href="{{ ('/surveys/' + site.id + '/') | url }}?recording={{ site.recordingId | urlencode }}#evidence">{{ site.title }}</a></h2>
+        <div class="angle-review__frame">
+          <div class="angle-review__preview" data-angle-preview><p class="sv-note">Loading preview…</p></div>
+          <label class="angle-review__slider">
+            {% set elevation = sceneOrbitElevations[site.id] %}
+            <input type="range" min="0" max="90" step="5" data-angle-input aria-label="Orbit elevation for {{ site.title | escape }}" value="{{ elevation if elevation is number else 0 }}"{% if elevation is number %} data-configured{% endif %} disabled>
+            <output class="sv-mono" data-angle-value aria-hidden="true">—</output>
+          </label>
+        </div>
+        <div class="angle-review__controls">
+          <label><input type="checkbox" data-angle-checked> Include in preset</label>
+          <label><input type="checkbox" data-angle-verified disabled> Reviewed</label>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+<script type="module" src="{{ (modulesBase + '/js/scene-angle-review.js') | url }}"></script>

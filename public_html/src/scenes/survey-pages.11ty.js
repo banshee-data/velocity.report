@@ -16,11 +16,9 @@ class SurveyPages {
     return {
       layout: "scene.njk",
       pagination: {
-        data: "surveys.sites",
+        data: "surveys.sceneSites",
         size: 1,
         alias: "survey",
-        before: (sites) =>
-          sites.filter((site) => site.published && exportOf(site)),
         addAllPagesToCollections: true,
       },
       permalink: (data) => `/surveys/${data.survey.id}/index.html`,

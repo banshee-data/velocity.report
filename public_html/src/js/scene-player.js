@@ -25,7 +25,7 @@ import {
 import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
 import { createTimelineStrip } from "./scene-timeline.js";
-import { createSceneFlight } from "./scene-flight.js";
+import { createSceneFlight, isOrbitElevation } from "./scene-flight.js";
 import {
   advanceSceneClock,
   autoplayScene,
@@ -257,10 +257,24 @@ const TRAIL_STYLES = {
   unknown: 0x94a3b8,
 };
 
+/** Projects the centre of the box's roof to the label anchor in NDC. */
+export function projectTrackLabel(projected, box, camera) {
+  projected.copy(box.position);
+  projected.y += box.scale.y / 2;
+  projected.project(camera);
+  return (
+    Math.abs(projected.x) <= 1 &&
+    Math.abs(projected.y) <= 1 &&
+    Math.abs(projected.z) <= 1
+  );
+}
+
 /** One rendered track: a box, its edges, and a trail line. */
 export class TrackVisual {
   constructor(scene, colour) {
     this.colour = colour;
+    this.opacity = 1;
+    this.sceneryOutline = null;
     const geometry = createTrackBoxGeometry();
     const materials = createTrackBoxMaterials(colour);
     this.edges = new THREE.LineSegments(
@@ -304,6 +318,7 @@ export class TrackVisual {
     if (colour === this.colour) return;
     this.colour = colour;
     this.edges.material.color.setHex(colour);
+    this.sceneryOutline?.setColour(colour);
     this.fill.material.color.setHex(colour);
     this.trail.material.color.setHex(colour);
     this.segmentLines.get("observed")?.material.color.setHex(colour);
@@ -378,6 +393,7 @@ export class TrackVisual {
           new THREE.BufferGeometry(),
           sceneFade(material),
         );
+        this._styleTrail(line);
         this.segmentLines.set(style, line);
         this.trail.parent?.add(line);
       }
@@ -406,12 +422,39 @@ export class TrackVisual {
     for (const line of this.segmentLines.values()) line.visible = false;
   }
 
+  /** A stronger annotation pass while photo scenery is visible. */
+  setSceneryOutline(createOutline) {
+    if (Boolean(createOutline) === Boolean(this.sceneryOutline)) return;
+    this.sceneryOutline?.dispose();
+    this.sceneryOutline =
+      createOutline?.(this.edges.geometry, this.colour) ?? null;
+    if (this.sceneryOutline) this.edges.add(this.sceneryOutline.group);
+    this.edges.material.visible = !this.sceneryOutline;
+    this.fill.renderOrder = this.sceneryOutline ? 2 : 0;
+    this._styleTrail(this.trail);
+    for (const line of this.segmentLines.values()) this._styleTrail(line);
+    this.setOpacity(this.opacity);
+  }
+
+  _styleTrail(line) {
+    line.material.depthTest = !this.sceneryOutline;
+    line.material.depthWrite = !this.sceneryOutline;
+    line.renderOrder = this.sceneryOutline ? 3 : 0;
+    line.material.opacity = (this.sceneryOutline ? 0.95 : 0.7) * this.opacity;
+  }
+
   setOpacity(opacity) {
+    this.opacity = opacity;
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
-    this.fill.material.opacity = TRACK_FILL_OPACITY * opacity;
-    this.trail.material.opacity = 0.7 * opacity;
+    this.fill.material.opacity =
+      (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
+    this.sceneryOutline?.setOpacity(
+      opacity * sceneRangeOpacity(this.edges.position.length()),
+    );
+    const trailOpacity = (this.sceneryOutline ? 0.95 : 0.7) * opacity;
+    this.trail.material.opacity = trailOpacity;
     for (const line of this.segmentLines.values())
-      line.material.opacity = 0.7 * opacity;
+      line.material.opacity = trailOpacity;
   }
 
   /** Boxes off hides the trail too, without discarding the trails preference. */
@@ -444,6 +487,7 @@ export class TrackVisual {
   }
 
   dispose(scene) {
+    this.sceneryOutline?.dispose();
     for (const o of [
       this.edges,
       this.fill,
@@ -767,6 +811,10 @@ export async function mountScenePlayer({
   // main one: without this a drag on a paused scene would move the camera and
   // never be seen.
   let viewDirty = false;
+  let scenery = null;
+  let sceneryCamera = null;
+  let previewScenerySession = null;
+  let renderedCamera = camera;
   const markDirty = () => {
     viewDirty = true;
   };
@@ -875,6 +923,7 @@ export async function mountScenePlayer({
   // scene without the file, or with one that cannot be read, plays as it did,
   // and its switch stays hidden.
   let vectorGroup = null;
+  let vectorsPlacement = null;
   if (ui.vectorsURL) {
     const collection = await loadVectors(ui.vectorsURL).catch((err) => {
       console.warn(
@@ -884,6 +933,7 @@ export async function mountScenePlayer({
       return null;
     });
     if (collection) {
+      vectorsPlacement = collection.placement;
       sceneCamera.setGeometry(collection);
       buildingMask = createBuildingMask(collection);
       groundGroup = createGroundGroup(collection);
@@ -908,6 +958,16 @@ export async function mountScenePlayer({
   if (groundLabel) groundLabel.hidden = groundGroup.children.length === 0;
   const vectorsLabel = ui.vectorsToggle?.closest("label");
   if (vectorsLabel) vectorsLabel.hidden = !vectorGroup;
+  const lanesToggle = ui.scenery?.lanesToggle;
+  const lanes = lanesToggle
+    ? (vectorGroup?.children.filter((object) =>
+        /^(?:street_use|lane_proposals):/.test(object.name),
+      ) ?? [])
+    : [];
+  for (const lane of lanes) scene.add(lane);
+  if (lanesToggle) lanesToggle.closest("label").hidden = !lanes.length;
+  if (vectorsLabel && lanes.length)
+    vectorsLabel.lastElementChild.textContent = "Buildings and streets";
 
   let bounds;
   try {
@@ -924,13 +984,24 @@ export async function mountScenePlayer({
   // so it keeps turning while playback is paused. A scene with fewer than two
   // eligible vantages gets a still view and no switch: one point does not
   // describe a circuit anybody asked for.
+  const hasReviewedElevation = isOrbitElevation(ui.orbitElevationDeg);
+  const useLevelOrbit = hasReviewedElevation || ui.orbitPreview;
   flight = createSceneFlight({ vantages });
-  const canFly = flight.path.length > 1;
+  if (useLevelOrbit && !flight.path.length)
+    flight = createSceneFlight({ vantages: [{ ...vantages[0], fly: true }] });
+  const canFly = flight.path.length > 1 || useLevelOrbit;
+  let orbitElevationDeg = hasReviewedElevation
+    ? ui.orbitElevationDeg
+    : undefined;
+  if (ui.orbitPreview && orbitElevationDeg === undefined) {
+    // Start the review with an elevation suggested by the existing orbit.
+    orbitElevationDeg = Math.max(0, Math.min(90, 90 - flight.orbit.polar_deg));
+  }
 
-  // Open on the orbit when there is one, rather than on the first vantage.
-  // Placing the camera at a named viewpoint and then handing it to the drone
-  // shows a jump on the first frame, which is a poor thing to open with.
-  sceneCamera.applyVantage(canFly ? flight.sample(0) : vantages[0]);
+  // Open directly on the flight path so the first frame matches the orbit.
+  sceneCamera.applyVantage(
+    canFly ? flight.sample(0, orbitElevationDeg) : vantages[0],
+  );
 
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
@@ -939,10 +1010,18 @@ export async function mountScenePlayer({
   let strip = null;
   teardown.onDispose(() => strip?.dispose());
 
+  let hadSceneryOutline = false;
+
   function render() {
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
-    renderer.render(scene, camera);
-    positionLabels();
+    renderedCamera = sceneryCamera?.current() ?? camera;
+    const createOutline = scenery?.update(renderedCamera);
+    if (createOutline || hadSceneryOutline)
+      for (const visual of visuals.values())
+        visual.setSceneryOutline(createOutline);
+    hadSceneryOutline = Boolean(createOutline);
+    renderer.render(scene, renderedCamera);
+    positionLabels(renderedCamera);
   }
 
   // Speed labels are HTML positioned over the canvas rather than sprites: text
@@ -954,6 +1033,7 @@ export async function mountScenePlayer({
     if (!el) {
       el = document.createElement("span");
       el.className = "scene-label";
+      el.style.visibility = "hidden";
       ui.labelLayer.appendChild(el);
       labels.set(id, el);
     }
@@ -962,75 +1042,24 @@ export async function mountScenePlayer({
 
   const projected = new THREE.Vector3();
 
-  /** Vertical gap to keep between two labels before one is nudged. */
-  const LABEL_ROW_PX = 15;
-
-  function positionLabels() {
+  function positionLabels(camera) {
     if (!ui.labelLayer) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-
-    const placed = [];
     for (const [id, el] of labels) {
-      const v = visuals.get(id);
-      if (!v || !v.edges.visible || !el.textContent) {
-        el.style.display = "none";
+      const box = visuals.get(id)?.edges;
+      const opacity =
+        box?.visible && el.textContent
+          ? sceneRangeOpacity(box.position.length())
+          : 0;
+      if (opacity === 0 || !projectTrackLabel(projected, box, camera)) {
+        el.style.visibility = "hidden";
         continue;
       }
-      const opacity = sceneRangeOpacity(v.edges.position.length());
+      el.style.visibility = "visible";
       el.style.opacity = String(opacity);
-      if (opacity === 0) {
-        el.style.display = "none";
-        continue;
-      }
-      projected.copy(v.edges.position);
-      projected.y += (v.edges.scale.y ?? 1) / 2 + 0.6;
-      projected.project(camera);
-
-      // Behind the camera, or off screen: nothing useful to place.
-      if (
-        projected.z > 1 ||
-        Math.abs(projected.x) > 1.1 ||
-        Math.abs(projected.y) > 1.1
-      ) {
-        el.style.display = "none";
-        continue;
-      }
-      placed.push({
-        el,
-        x: ((projected.x + 1) / 2) * w,
-        y: ((1 - projected.y) / 2) * h,
-        // Depth decides who keeps the true position when two labels collide.
-        depth: projected.z,
-      });
-    }
-
-    // Vehicles queued at a junction project to nearly the same point, so their
-    // labels land on top of each other and none can be read. Nearest first,
-    // then push any later label that would overlap up into a free row.
-    placed.sort((a, b) => a.depth - b.depth);
-    const taken = [];
-    for (const p of placed) {
-      p.el.style.display = "block";
-      const width = p.el.offsetWidth || 46;
-      const height = p.el.offsetHeight || LABEL_ROW_PX;
-      let y = p.y;
-      let guard = 0;
-      while (
-        guard++ < 12 &&
-        taken.some(
-          (t) =>
-            y > t.y - t.height - 3 &&
-            y - height < t.y + 3 &&
-            Math.abs(t.x - p.x) < (t.width + width) / 2 + 4,
-        )
-      ) {
-        y -= height + 4;
-      }
-      taken.push({ x: p.x, y, width, height });
-      p.el.style.display = y - height < 0 ? "none" : "block";
-      p.el.style.left = `${p.x}px`;
-      p.el.style.top = `${y}px`;
+      el.style.left = `${((projected.x + 1) / 2) * w}px`;
+      el.style.top = `${((1 - projected.y) / 2) * h - 2}px`;
     }
   }
 
@@ -1067,6 +1096,9 @@ export async function mountScenePlayer({
       backgroundCloud.visible = state.backgroundVisible && contextAvailable;
     if (vectorGroup)
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
+    for (const lane of lanes)
+      lane.visible = lanesToggle.checked && contextAvailable;
+    sceneryCamera?.observe(frame.tr ?? [], partIndex);
     if (ui.followingScopeStatus) {
       const text = coverage.scoped
         ? contextAvailable
@@ -1127,7 +1159,10 @@ export async function mountScenePlayer({
           : `${t.id} · excluded review period`;
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
-          label.textContent = text;
+          if (label.textContent !== text) label.textContent = text;
+          // These labels share a stacking context. Keep their true anchors and
+          // paint the highest speed above any slower label it overlaps.
+          label.style.zIndex = String(Math.round(mph * 1000));
           label.style.color = band?.colour ?? "";
           label.title = !contextAvailable
             ? "Outside catalogued stationary review coverage"
@@ -1419,7 +1454,7 @@ export async function mountScenePlayer({
     // recording does.
     if (flying && flight) {
       flightSeconds += wallDt;
-      let view = flight.sample(flightSeconds);
+      const view = flight.sample(flightSeconds, orbitElevationDeg);
       if (takeoff) {
         takeoffSeconds += wallDt;
         const t = Math.min(1, takeoffSeconds / 1.2),
@@ -1457,7 +1492,7 @@ export async function mountScenePlayer({
     // Redraw for anything that changed the view without changing the frame:
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
-    if (viewDirty) {
+    if (viewDirty || scenery?.active) {
       viewDirty = false;
       render();
     }
@@ -1527,6 +1562,11 @@ export async function mountScenePlayer({
       render();
     });
   }
+  on(lanesToggle, "change", () => {
+    for (const lane of lanes)
+      lane.visible = lanesToggle.checked && contextAvailable;
+    markDirty();
+  });
   if (ui.openingLoopToggle) {
     on(ui.openingLoopToggle, "change", () => {
       state.loopOpening = ui.openingLoopToggle.checked;
@@ -1569,6 +1609,10 @@ export async function mountScenePlayer({
     if (next === flying) return;
     flying = next && canFly;
     if (flying) {
+      if (sceneryCamera && ui.scenery?.cameraSelect) {
+        sceneryCamera.setMode("aerial");
+        ui.scenery.cameraSelect.value = "aerial";
+      }
       takeoff = sceneCamera.currentVantage({ precise: true });
       takeoffSeconds = 0;
       flightSeconds = flight.phaseFor(takeoff.azimuth_deg);
@@ -1608,7 +1652,7 @@ export async function mountScenePlayer({
   // The drone is on by default: a still three-quarter view of a junction says
   // less than a slow circle of it, and nobody has to find a control to get
   // it. Capture needs the opposite: a camera that never moves on its own.
-  if (canFly && !capture) {
+  if (canFly && (!capture || ui.orbitPreview)) {
     flying = true;
     flightSeconds = 0;
     ui.flyToggle?.setAttribute("aria-checked", "true");
@@ -1878,7 +1922,7 @@ export async function mountScenePlayer({
    * its whole length, not only near its centre point.
    */
   function trackAt(clientX, clientY) {
-    raycaster.setFromCamera(pointerNDC(clientX, clientY), camera);
+    raycaster.setFromCamera(pointerNDC(clientX, clientY), renderedCamera);
     const meshes = [];
     const idByMesh = new Map();
     for (const [id, v] of visuals) {
@@ -1895,7 +1939,7 @@ export async function mountScenePlayer({
    * ray runs parallel to it or points at the sky.
    */
   function groundAt(clientX, clientY) {
-    raycaster.setFromCamera(pointerNDC(clientX, clientY), camera);
+    raycaster.setFromCamera(pointerNDC(clientX, clientY), renderedCamera);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -groundY);
     const hit = new THREE.Vector3();
     if (!raycaster.ray.intersectPlane(plane, hit)) return null;
@@ -1923,11 +1967,126 @@ export async function mountScenePlayer({
   session.interaction = { trackAt, groundAt, setRegions };
 
   if (capture) session.capture = { applyView, resolveFrame };
+  if (ui.orbitPreview) {
+    session.orbitPreview = {
+      elevationDeg: orbitElevationDeg,
+      setElevation(elevationDeg) {
+        if (!isOrbitElevation(elevationDeg)) return;
+        orbitElevationDeg = elevationDeg;
+        sceneCamera.applyVantage(
+          flight.sample(flightSeconds, orbitElevationDeg),
+        );
+        render();
+      },
+      setScenerySession(session) {
+        previewScenerySession = session;
+        scenery?.setSession(session);
+      },
+    };
+  }
 
   await show(0);
   syncUI();
   if (ui.status) ui.status.hidden = true;
   if (ui.loading) ui.loading.hidden = true;
+
+  if ((!capture || ui.orbitPreview) && ui.scenery) {
+    // The independent scene completes its first draw before scenery setup.
+    const {
+      panel,
+      toggle,
+      creditBar,
+      placementURL,
+      axesToggle,
+      controlPointsToggle,
+      cameraSelect: selector,
+    } = ui.scenery;
+    const placement = vectorsPlacement
+      ? fetch(placementURL, { signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : null;
+    void Promise.all([
+      import("./scene-geography.js"),
+      import("./scene-scenery.js"),
+      import("./scene-scenery-camera.js"),
+      placement,
+    ])
+      .then(([geo, controller, cameras, sidecar]) => {
+        if (signal.aborted) return;
+        const geography = geo.sceneGeography(
+          sidecar,
+          vectorsPlacement,
+          ui.siteId,
+        );
+        scenery = controller.mountSceneScenery({
+          panel,
+          toggle,
+          creditBar,
+          scene,
+          renderer,
+          geography,
+          onChange: markDirty,
+          signal,
+          embedded: ui.orbitPreview,
+        });
+        if (ui.orbitPreview) {
+          if (previewScenerySession) scenery.setSession(previewScenerySession);
+          return;
+        }
+        sceneryCamera = cameras.createSceneryCamera(camera, sceneCamera);
+        if (selector) selector.disabled = false;
+        on(selector, "change", () => {
+          setFlying(false);
+          sceneryCamera.setMode(selector.value);
+          if (selector.value === "aerial") {
+            sceneCamera.applyVantage({
+              ...sceneCamera.currentVantage(),
+              polar_deg: 48,
+              zoom: 1,
+            });
+          }
+          void show(state.seconds);
+          markDirty();
+        });
+        on(panel.querySelector("[data-scenery-freeze]"), "click", () => {
+          setFlying(false);
+          state.playing = false;
+          syncUI();
+        });
+        const axes = new THREE.AxesHelper(8);
+        axes.rotateX(-Math.PI / 2);
+        axes.visible = axesToggle.checked;
+        scene.add(axes);
+        on(axesToggle, "change", () => {
+          axes.visible = axesToggle.checked;
+          markDirty();
+        });
+        if (geography?.controlPoints.length) {
+          const points = new THREE.Points(
+            new THREE.BufferGeometry().setFromPoints(
+              geography.controlPoints.map(({ position }) => position),
+            ),
+            new THREE.PointsMaterial({
+              color: 0xffd067,
+              size: 8,
+              sizeAttenuation: false,
+            }),
+          );
+          points.visible = controlPointsToggle.checked;
+          scene.add(points);
+          controlPointsToggle.closest("label").hidden = false;
+          on(controlPointsToggle, "change", () => {
+            points.visible = controlPointsToggle.checked;
+            markDirty();
+          });
+        }
+      })
+      .catch(() => {
+        panel.querySelector("[data-scenery-status]").textContent =
+          "The experimental scenery controls could not be loaded.";
+      });
+  }
 
   // Disposal clears what the player drew and frees its GPU buffers; the
   // canvas and its WebGL context stay for whichever player mounts next.

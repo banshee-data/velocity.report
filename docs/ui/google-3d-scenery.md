@@ -1,0 +1,277 @@
+# Google 3D imagery in the survey viewer
+
+This spike adds an optional streamed backdrop to the public survey playback page. It checks
+whether the existing Three.js scene and Gerardus placement can support qualitative visual
+comparison across five San Francisco sites. Live imagery and absolute field accuracy remain
+outstanding.
+
+## Implementation and alternatives
+
+- The public `/surveys/` pages are built by Eleventy. `scene-player.js` owns one Three.js canvas,
+  the scene camera, layer controls and the replay clock. The separate SvelteKit operator app
+  also has a Three.js Gerardus view (`SiteScene3D.svelte`) and Leaflet map tools. This spike uses
+  the public player, where the published captures, registration sidecars and vectors already
+  travel together. The SF driving game and the operator app keep their existing renderer paths.
+- The public `/surveys/` catalogue's CyclOSM prompt (`scene-map-mode.js`) and the operator
+  locator (`osmConsent.ts`) establish the local acknowledgment pattern. The survey prompt uses a
+  native dialog and its own versioned storage key. A remembered acknowledgment allows another
+  deliberate enable. Reload, navigation and back/forward restore start with imagery off.
+- NASA-AMMOS 3DTilesRendererJS v0.5.4 is Apache-2.0 and accepts Three.js ≥0.167. The public
+  player already uses Three.js 0.186.1. Tile traversal uses the current Three camera and screen
+  resolution, with a 20-pixel screen-space error target and a 96 MiB in-memory tile cache target.
+  The library's Google plugin supplies dynamic credits from visible tiles. The spike owns the
+  abortable, origin-checked transport and packages Draco and Basis decoders locally. Browser
+  targets are WebGL 2 with Chrome 120, Firefox 124 or Safari 17.4 or later. The mock run covers
+  Chromium only. [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS)
+- CesiumJS is Apache-2.0 and supports 3D Tiles, level of detail, credits and high-precision WGS84.
+  Its engine package at 26.5.0 is 27.3 MB unpacked, compared with 3.75 MB for the selected npm
+  package. These are installation sizes. Cesium would add a second scene, camera and render loop
+  for the public viewer. The existing Three.js renderer has no native streamed tileset traversal
+  or credits collector. [CesiumJS](https://cesium.com/platform/cesiumjs/),
+  [Cesium's Google 3D Tiles guide](https://cesium.com/learn/cesiumjs-learn/cesiumjs-photorealistic-3d-tiles/)
+- A display provider supplies `update(camera)`, diagnostics and `dispose()`. The only geometry it
+  adds is a separate Three.js render group. The replay clock, measured road and background,
+  physics, lane data, traffic metrics and scoring use their existing sources. The shared game
+  engine and GBA renderer remain independent of visual providers.
+
+## Registration and elevation
+
+The recording's raw Cartesian frame is right-handed, in metres, with +Y at the sensor's zero
+azimuth, +X at 90° clockwise from +Y, and +Z up. This local `ENU` label denotes the axis convention
+of the encoding. Geographic north comes from the accepted pose. The player maps sensor XYZ to
+Three.js `(x, z, -y)`. The inverse mapping is applied first when taking a render-space position
+to ECEF. The site pose is `R p + t` with a unit quaternion and translation in metres. Geographic
+heading is clockwise from true north about Up. It describes the sensor's +Y and differs from
+recorded track yaw, which is in radians from sensor +X towards +Y. The old camera hint
+`180° − north_azimuth_deg` is an initial search hint. The viewer uses the 3D rotation from the
+placement, including pitch and roll. Mounting height is already represented in the translation.
+
+The per-recording `placement.json` must be an accepted, checked sidecar and match its vectors'
+record ID. The sequence is Three.js XYZ → sensor XYZ → Gerardus site ENU → Gerardus city ENU →
+NAD83(2011) ECEF → ITRF2014 ECEF as the WGS84 approximation. The first two Gerardus transforms
+are published as the row-major `sensor_to_city = site_to_city × sensor_to_site`. The site frame
+origin is the centre of its S2 level-16 cell, at NAVD88 zero. The city origin is 37.76° N,
+122.44° W, also at NAVD88 zero. The S2 token locates the site frame. Translation and rotation
+come from the registration. [City placement contract](city-view.md#placement-files),
+[Gerardus alignment interface](https://github.com/banshee-data/gerardus/blob/b6126e07f45bb1804e9924ded948bd36dac901cb/docs/INTERFACE-VISUALISER.md),
+[PROJ topocentric conversion](https://proj.org/en/stable/operations/conversions/topocentric.html)
+
+Gerardus's San Francisco road exports use NAD83(2011) / CS13 (EPSG:7131) horizontally and NAVD88
+(EPSG:5703) for heights. For rendering this spike reuses the city export's approximate −32.2 m
+ellipsoidal offset for NAVD88 zero, then applies the inverse time-dependent NAD83(2011) Helmert
+transform at the pose-review epoch. The city-wide offset comes from the existing 3DEP-derived city
+frame, where the root uses the local GEOID18 approximation. The city frame also includes Earth's
+curvature. A per-site geoid evaluation with the correct USGS source geoid, control epoch and
+horizontal datum is needed for a measured vertical claim. Orthometric heights require the geoid
+undulation in `h = H + N`, including its sign. Directly substituting NAVD88 for ellipsoidal height
+would give a vertical error of roughly 32 m at the city origin. The time-dependent horizontal
+datum step matters at metre scale. [Gerardus city frame](https://github.com/banshee-data/gerardus/blob/b6126e07f45bb1804e9924ded948bd36dac901cb/docs/plans/CITY-VIEW-TILES.md),
+[Gerardus road surface specification](https://github.com/banshee-data/gerardus/blob/b6126e07f45bb1804e9924ded948bd36dac901cb/docs/SPEC-ROAD-SURFACE.md)
+
+The matrix inverse rebases the tiles' ECEF onto the existing sensor-local scene. JavaScript
+composes tile and group transforms in double precision before Three.js sends local matrices to
+the GPU. The camera and all survey features stay near the origin. This also avoids positioning
+the existing data at million-metre magnitudes in Float32 buffer attributes. The unit suite checks
+the transform against a Gerardus reference value, rejects a reflected or malformed placement, and
+checks local round trips to within 0.1 µm. That last figure is numerical closure.
+
+## Five-site evidence
+
+The checked-in public assets were inspected on velocity.report base `ef365c5c9` and the current
+Gerardus contract on `b6126e07f`. Every row has a matching placed recording, tracked vehicles,
+settled LiDAR background, ground triangles, streets and building geometry. Columbus also ships a
+moving point-cloud clip in this export. Ashbury carries saved inferred travel lanes. The survey
+background presents settled occupancy as sampled points. A volumetric occupancy grid,
+independent control observations and simulated traffic are absent from these public recording
+exports. When independently sourced controls are available, the viewer can display optional
+placement `control_points` entries with `id`, `source` and `site_enu_m` fields. The entries use the
+same site frame as the sensor pose and enable a dedicated switch. Keep those observations
+separate from the accepted fit.
+
+| Survey             | L16         | Placement       | Focus                                      | Ground NAVD88 within 50 m, min / median / max | Accepted-pose voxel agreement / best perturbation |
+| ------------------ | ----------- | --------------- | ------------------------------------------ | --------------------------------------------- | ------------------------------------------------- |
+| Columbus–Broadway  | `808580f47` | Registered      | Dense building edges and curved approaches | 16.1 / 21.7 / 27.9 m                          | 5.2% / 2.9%                                       |
+| Lombard–Broderick  | `808580d49` | Manually placed | Turns, replay and street-level camera      | 7.3 / 10.0 / 13.3 m                           | 5.4% / 3.9%                                       |
+| Ashbury–Downey     | `808580aab` | Registered      | Residential slopes and lane overlays       | 119.1 / 132.7 / 151.1 m                       | 4.2% / 2.1%                                       |
+| Embarcadero–Bryant | `80858070d` | Manually placed | Wide, relatively flat waterfront road      | 3.0 / 3.4 / 4.0 m                             | 8.3% / 3.7%                                       |
+| Bush–Powell        | `8085808c3` | Manually placed | Steep street and depth ordering            | 34.1 / 44.8 / 50.4 m                          | 2.2% / 1.4%                                       |
+
+The ground column uses the published ground mesh vertices within 50 m horizontally in the
+sensor frame and applies the sidecar's site transform before taking the statistics. It describes
+terrain relief across the patch. Road grade requires distances down a named road profile.
+Voxel agreement uses the publisher's independent 3DEP/DataSF street context against the settled
+sensor background. It compares the accepted pose with six ±2 m / ±5° perturbations on 0.25 m
+voxels. The local-fit sigmas in the Columbus and Ashbury sidecars are 3 mm horizontally and
+0.005°/0.004° in heading. Those sigmas represent model-conditioned fit uncertainty. Manual
+placements in this matrix carry no sigma. Spatially distributed control coordinates with known
+horizontal and vertical datums, independent of the fit, were unavailable for these five
+recordings. Horizontal, vertical, heading and grade error medians, p95 and maxima are unknown.
+Google coverage and appearance at all five sites are unverified.
+
+Numerical scene → ECEF → scene closure for the same ground vertices is below, rounded in
+nanometres. This checks the implemented transform and its inverse using independently sourced
+geometry. Absolute accuracy needs the separate control measurements above.
+
+| Survey             | Vertices | Median / p95 / maximum |
+| ------------------ | -------: | ---------------------- |
+| Columbus–Broadway  |    7,845 | 1.3 / 2.0 / 2.8 nm     |
+| Lombard–Broderick  |    7,850 | 0.9 / 1.5 / 2.3 nm     |
+| Ashbury–Downey     |    7,914 | 0.7 / 1.3 / 2.0 nm     |
+| Embarcadero–Bryant |    7,857 | 0.6 / 1.1 / 1.7 nm     |
+| Bush–Powell        |    7,847 | 0.8 / 1.5 / 2.1 nm     |
+
+Kirkham–9th (`8085875ef`, `kirk0`) has independently registered scans and locally restored
+reference geometry. The exact focus capture has a private city index entry and lacks the
+matching public survey page and placement in this checkout. Bush–Powell gives the public spike a
+steep case without publishing a private recording. Harrison–Beale has independent lower/upper
+road-level evidence and remains a candidate for a separate stacked-road visual check. The spike
+found no matching published sensor replay or accepted placement for it. Cohort classifications
+were preserved. [Kirkham capture inventory](visualiser/weekend-focus-recording-inventory.md#gerardus-disposition),
+[Kirkham local city index](visualiser/mesh-and-following-readiness-2026-11.md),
+[Harrison–Beale road evidence](https://github.com/banshee-data/gerardus/blob/b6126e07f45bb1804e9924ded948bd36dac901cb/docs/roads/SF-CITY-ROAD-LAYERS.md#beale-street-beneath-harrison-street)
+
+## Configuration and quotas
+
+After human approval for live API use, have the project owner enable billing and Map Tiles API
+in a dedicated Google Cloud project. Use distinct development and production browser keys,
+restricted to Map Tiles API and the exact authorised website referrers, such as
+`http://localhost:8090/*` for an approved development server. The key is public browser
+configuration and appears in the generated page. Set it through local environment or CI secret
+injection. Keep server credentials, generated pages carrying a live key, and session URLs out of
+commits and diagnostic attachments. A missing key leaves the scenery switch unavailable.
+[Google key restrictions](https://developers.google.com/maps/api-security-best-practices)
+
+```sh
+export VELOCITY_EXPERIMENTAL_GOOGLE_3D=1
+# Supply VELOCITY_GOOGLE_MAPS_BROWSER_KEY through the approved environment.
+make dev-public-html
+```
+
+Clean output before building a package with the flag unset. The flag defaults off and the
+standard build does not emit the provider bundle or decoder files. The browser requests the root
+from `tile.googleapis.com` after a deliberate activation, then forwards the provider's session
+parameter with content requests. The active renderer carries one root across camera changes.
+Site links use the existing survey pages and therefore end the page's session. Each new page
+needs its own activation and starts a new root. Disabling or revoking aborts pending requests,
+removes the imagery group and disposes of the tile and decoder resources. Quota and authorisation
+errors stop the layer and leave native playback available. Expiry or other failures can be
+retried explicitly. Requests omit credentials such as cookies and send an origin-only referrer.
+
+The billable unit is a successful root tileset request. Google currently lists 1,000 free root
+events per month and USD 6 per 1,000 in the first paid global tier. It lists 10,000 roots per
+project per day and a renderer limit of 12,000 queries/minute. Tile requests within an active
+root session of about three hours use renderer quota. Start the approved trial at 20 roots per
+project per day where the console allows and set a billing alert. A daily limit of 20 implies up
+to 620 roots in a 31-day month. For illustration, 250 five-site passes consume 1,250 roots at one
+root per site and cost USD 1.50 for the 250 paid events, assuming the entire free allocation is
+available and ignoring taxes. Track successful roots and paid usage separately from tile request
+counts. [SKU and billing trigger](https://developers.google.com/maps/billing-and-pricing/sku-details/maps),
+[Global pricing](https://developers.google.com/maps/billing-and-pricing/pricing#maps-3d-tiles),
+[Quota and limits](https://developers.google.com/maps/documentation/tile/usage-and-billing)
+
+## Visual and data boundaries
+
+The official Google Maps logo is served locally from Google's attribution kit. The renderer
+collects and sorts the visible tiles' provider credits, which appear in the same footer as its
+logo. The diagnostics identify the independent survey overlays. Responses use the browser's HTTP
+cache semantics and the renderer's working memory. The app adds no persistent imagery cache or
+service-worker intercept and retains only the chosen acknowledgment version in localStorage.
+Google tiles are used for visualisation. Export, extraction, tracing, model training or validation,
+collisions and metric calculations remain outside this integration. Keep live imagery and tile
+content out of test fixtures, the NAS and datasets. Check the applicable agreement and any
+distribution permissions before recording or retaining screenshots. Review the applicable EEA
+terms if the project's billing address is in the EEA. [Google Maps Platform terms](https://cloud.google.com/maps-platform/terms),
+[Map Tiles API policies and attribution kit](https://developers.google.com/maps/documentation/tile/policies),
+[Renderer attribution protocol](https://developers.google.com/maps/documentation/tile/create-renderer)
+
+The imagery and survey overlays share a depth buffer. Inspect street-level occlusion, z-fighting,
+and cases where independent ground is hidden. The camera and track overlays keep their existing
+coordinates. Use the separate ground, building, lanes, settled background, moving LiDAR, boxes,
+trails and axes switches to isolate a conflict where those layers are supplied. **Pause for
+comparison** freezes both the recording and the drone. Alternate imagery at that pose with the
+layer switch. An off/on comparison ends and restarts the imagery session.
+
+## Reproducible verification
+
+Mock tests run without a Google account. From the repository root, install the public site and
+existing scene capture tool dependencies, install Playwright Chromium, then build with a fake key.
+All non-local page requests are intercepted. The only rendered test tile is a generated triangle
+with fictitious credits.
+
+```sh
+make install-public-html
+pnpm --dir tools/scene-capture install --frozen-lockfile
+pnpm --dir tools/scene-capture exec playwright install chromium
+VELOCITY_EXPERIMENTAL_GOOGLE_3D=1 VELOCITY_GOOGLE_MAPS_BROWSER_KEY=mock-browser-key make build-public-html
+node --test --test-timeout=120000 tools/scene-capture/google-scenery-browser.mjs
+SCENERY_TEST_MEASURE=1 node --test --test-timeout=120000 tools/scene-capture/google-scenery-browser.mjs
+```
+
+After authorisation, run the following at each site on a desktop browser and a physical mobile
+browser. Keep the machine, browser, cache condition, DPR, viewport and network profile with the
+results.
+
+1. Open the published survey under the approved build. Under **Scenery settings**, select **Pause for comparison**, record the
+   clip and playback time, and record diagnostics for the accepted pose, origin, matrix and datum.
+   Check the source record matches the frozen recording. With Google off, time navigation to the
+   first complete independent draw.
+2. Gather independent horizontal and vertical check points and directional controls in a declared
+   CRS, height datum and epoch. Include a spread of azimuths, distances and a named road centreline.
+   Keep control points separate from the pose fit. For each, compute horizontal Euclidean and
+   signed vertical residuals, then report median, p95, maximum absolute error and sample count.
+   Compare bearings by the shortest signed angular difference. Sample road elevations at matching
+   chainages and compare grades as elevation change divided by horizontal distance. Report numerical
+   round trips independently and keep the Google layer off for these checks.
+3. Enable scenery once and confirm the logo and credits. Record time from enable to the first useful
+   tile and time to a stable view. At the same frozen frame inspect orthographic, oblique, street
+   and recorded-vehicle chase views. Drive the recorded chase through a turn. Describe apparent
+   alignment, track appearance, camera motion, road visibility, occlusion and texture quality in
+   words. Check that toggling the scenery with a static pose preserves the survey overlays and
+   reported traffic values. Leave any mismatch as an observation for independent follow-up.
+4. Use browser performance tools for a 30-second repeatable camera and replay pass per arm. Report
+   FPS, p50/p95/max frame time, transferred bytes, root and tile request counts and GPU memory when
+   observable. The Three.js geometry and texture counts and tile cache estimate are proxies.
+   Retain aggregate numbers and observations without saving responses, live tile URLs or imagery.
+5. Repeat from a fresh tab, cancel the first prompt, test a remembered reload, switch surveys, then
+   revoke. Confirm there are zero provider requests while disabled. Check project quota telemetry
+   against successful roots and keep any shortfalls in the five-site record.
+
+## Performance findings
+
+The public-site suite passed 728 tests. The headless Chromium run on arm64 macOS passed all
+four browser checks, including the five sites in desktop and mobile-emulated viewports. The timing
+arm used stationary cameras and 45 animation-frame intervals per site. Ranges below span the
+five sites. The mobile Lombard run had one 460 ms start. The other four mobile starts were
+68–71 ms.
+
+| Viewport                           | First independent draw | Enable to first synthetic tile | FPS     | Frame p50 / p95 / maximum |
+| ---------------------------------- | ---------------------- | ------------------------------ | ------- | ------------------------- |
+| Desktop, 1280 × 800                | 649–876 ms             | 67–72 ms                       | 119–120 | 8.3 / 10.2–10.3 / 10.4 ms |
+| Mobile emulation, 390 × 844, DPR 2 | 682–873 ms             | 68–460 ms                      | 120–121 | 8.3 / 9.0–10.3 / 10.4 ms  |
+
+Each fixture used one root, one nested tileset and one small GLB, totalling 1,129–1,137
+response bytes per site before headers. The renderer reported 17–153 geometries and one texture
+across the views, with the triangle fixture's tile cache use rounding to 0.0 MiB. GPU memory
+in bytes, live tile bandwidth and production decode times remain unmeasured. The mobile run
+used the same Mac as the desktop run.
+
+The optional bundle is about 186 kB minified, 63 kB gzip or 54 kB Brotli. It ships separately from
+Three.js and is fetched after an affirmative activation only. Draco WASM and its wrapper total
+about 251 kB uncompressed. The Basis transcoder and wrapper total about 585 kB. The decoder
+files are loaded on demand by their respective codecs. Budget real-device performance against
+actual viewport sizes, movement, texture uploads and asset sizes once live evaluation is approved.
+
+## Remaining work
+
+- Commission independent, datum- and epoch-tagged site controls and street profiles, then add an
+  authoritative per-site GEOID18 conversion and control-point overlay. Resolve accuracy before
+  using the resulting transforms in other providers.
+- Run the authorised visual and performance pass on physical desktop and mobile devices. Check
+  live asset decoding, credits on small displays, WebGL context loss and session expiry. The
+  current scope is public visual replay. Street and chase camera motion should be evaluated on
+  actual replay views, across both low road-level cameras and higher viewpoints.
+- Evaluate same-document survey switching for one active root across sites, with cancellation on
+  real navigation. Consider a view-only depth comparison mode after observing real conflicts.
+- Evaluate adding privately staged Kirkham, independently sourced control points, a separate
+  occupancy layer and provider-independent simulated actors after deciding which data belong in a
+  public viewer. Keep driving contact and the GBA assets on the existing independent pipeline.
