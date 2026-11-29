@@ -112,6 +112,10 @@ browser-key configuration, registration provenance and five-site validation proc
   cards share two columns, and very wide displays get a third column for the DRAC card and the
   3D view's notes. Without a scene (a radar recording, or comparing recordings) the header
   returns to the page flow.
+- **3D picker.** `/surveys/` opens on a city overview with a pin per site
+  (`src/js/survey-overview.js`, data from `surveys.picker`). Choosing a site flies in and swaps
+  the site page in without a reload; `src/js/survey-site.js` mounts its player, as it does on a
+  directly loaded site page. Without WebGL, or with reduced motion, the 2D map stays.
 - **Speed bands (off).** `vehicle_speed.track_peaks` in `timeline.json` lets the player dim every
   track outside one histogram band (`session.highlight`, `connectSpeedBands`). The page does not
   offer it while the tracker still splits tracks; older exports get the list from

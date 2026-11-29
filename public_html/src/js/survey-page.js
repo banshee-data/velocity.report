@@ -817,6 +817,14 @@ function initListing(root) {
   apply(false);
 }
 
+/**
+ * The location page's interactive parts, for a site page the survey picker
+ * swapped in without a reload.
+ */
+export function initSurveyPage(root) {
+  initLocation(root);
+}
+
 if (typeof document !== "undefined") {
   const page = document.querySelector("[data-survey-page]");
   if (page) initLocation(page);
