@@ -30,7 +30,7 @@ function length(a, b) {
   return Math.hypot(b[0] - a[0], b[2] - a[2]);
 }
 
-// Extrude a stroke in the local level plane. Unlike WebGL line widths, this
+// Draw a stroke in the local level plane. Unlike WebGL line widths, this
 // keeps a real width as the camera moves; it adds no textures or raster layer.
 function stroke(out, a, b, width) {
   const d = length(a, b);
