@@ -122,6 +122,7 @@ export async function mountSurveySite(
                 panel: byId("scene-scenery"),
                 cameraSelect: byId("scene-scenery-camera"),
                 toggle: byId("scene-google-imagery"),
+                cutawayToggle: byId("scene-google-cutaway"),
                 revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
                 lanesToggle: byId("scene-lanes"),

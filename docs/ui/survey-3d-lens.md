@@ -59,6 +59,11 @@ When Google scenery is enabled, the flight streams through the active renderer a
 the next survey when both recordings have checked placement. Attribution follows the visible
 tiles during the flight. A full page load needs separate activation.
 
+Under **Layers → Google 3D imagery**, **Aerial cutaway** starts off at every site, including
+Ashbury–Downey. Enable it to open a sightline through foreground building faces in the aerial
+view, whether Fly is running or paused. The opening narrows towards the survey origin and ends
+there. Façades beside that opening and across the street beyond the origin stay visible.
+
 The flight uses the survey picker’s coastline and mapped positions. Both Next site and Repeat all
 bring a stationary or non-aerial camera onto the aerial orbit before departure. Fly continues
 orbiting after landing. With reduced motion, an active aerial orbit still carries through the

@@ -123,6 +123,7 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  cutawayToggle,
   revoke,
   creditBar,
   diagnosticsPanel,
@@ -180,10 +181,19 @@ export function mountSceneScenery({
 
   const on = (target, event, handler) =>
     target.addEventListener(event, handler, { signal });
+  function resetCutaway() {
+    if (!cutawayToggle) return;
+    cutawayToggle.checked = false;
+    cutawayToggle.disabled = !layer || !cutaway?.footprints?.length;
+  }
+  resetCutaway();
+  if (cutawayToggle) on(cutawayToggle, "change", onChange);
+
   function stop(message = "Google 3D imagery is off.") {
     request++;
     layer?.dispose();
     layer = null;
+    resetCutaway();
     createOutline = null;
     toggle.checked = false;
     creditBar.hidden = true;
@@ -221,6 +231,7 @@ export function mountSceneScenery({
         session,
         ...layerTarget(current),
       });
+      resetCutaway();
       createOutline = createTrackOutline;
       onChange();
     } catch {
@@ -258,6 +269,7 @@ export function mountSceneScenery({
       active.layer.moveTo(layerTarget(++request));
       layer?.dispose();
       ({ layer, createOutline, enabledAt } = active);
+      resetCutaway();
       consent.inheritAcknowledgment();
       toggle.checked = true;
       onChange();
@@ -271,9 +283,14 @@ export function mountSceneScenery({
     get active() {
       return layer !== null;
     },
-    update(camera, foregroundFocusDepth, foregroundFrame, renderTarget) {
+    update(camera, foregroundOrigin, foregroundFrame, renderTarget) {
       if (!layer) return null;
-      layer.update(camera, foregroundFocusDepth, foregroundFrame, renderTarget);
+      layer.update(
+        camera,
+        cutawayToggle?.checked ? foregroundOrigin : null,
+        foregroundFrame,
+        renderTarget,
+      );
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;

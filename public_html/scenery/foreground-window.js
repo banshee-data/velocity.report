@@ -10,7 +10,6 @@ import {
 } from "three";
 
 const FOOTPRINT_EDGE_ALLOWANCE_M = 1.5;
-const WALL_DEPTH_BEYOND_FOCUS_M = 18;
 const FLOOR_CLEARANCE_M = 1.1;
 
 // Rasterise the independent vector footprints once for a per-fragment lookup.
@@ -108,7 +107,9 @@ export function createForegroundWindow(cutaway) {
   const coverage = footprintCoverage(footprints, basis, groundHeightAt);
   if (!coverage) return null;
   const viewport = { value: null };
-  const focusDepth = { value: 0 };
+  // Projected origin in pixels, view-space depth, and perspective flag.
+  const focus = { value: new Vector4() };
+  const viewOrigin = new Vector3();
   const frame = { value: new Vector3() };
   const east = { value: new Vector3(...basis.east) };
   const up = { value: new Vector3(...basis.up) };
@@ -139,7 +140,7 @@ export function createForegroundWindow(cutaway) {
       material.onBeforeCompile = (shader, renderer) => {
         compile.call(material, shader, renderer);
         shader.uniforms.foregroundViewport = viewport;
-        shader.uniforms.foregroundFocusDepth = focusDepth;
+        shader.uniforms.foregroundFocus = focus;
         shader.uniforms.foregroundFrame = frame;
         shader.uniforms.foregroundEast = east;
         shader.uniforms.foregroundUp = up;
@@ -173,7 +174,7 @@ export function createForegroundWindow(cutaway) {
               varying float foregroundViewDepth;
               varying vec3 foregroundLevel;
               uniform vec2 foregroundViewport;
-              uniform float foregroundFocusDepth;
+              uniform vec4 foregroundFocus;
               uniform vec3 foregroundFrame;
               uniform vec4 foregroundFootprintBounds;
               uniform sampler2D foregroundFootprints;`,
@@ -185,7 +186,7 @@ export function createForegroundWindow(cutaway) {
                 isFloor
                   ? ""
                   : `bool facesUp = false;
-              if (foregroundFocusDepth > 0.0) {
+              if (foregroundFocus.z > 0.0) {
                 // Preserve floor and ramp surfaces seen from above, even high
                 // above the terrain. Walls and undersides can still be cut.
                 vec3 facing = cross(dFdx(foregroundLevel), dFdy(foregroundLevel));
@@ -195,12 +196,18 @@ export function createForegroundWindow(cutaway) {
               }
               vec2 coverage = vec2(0.0);
               float edge = 1.0;
-              if (foregroundFocusDepth > 0.0 &&
-                  foregroundViewDepth < foregroundFocusDepth) {
+              float aperture = 0.0;
+              if (foregroundViewDepth > 0.0 &&
+                  foregroundViewDepth < foregroundFocus.z) {
+                // Bound the cut by the window's sightlines. From halfway to
+                // the origin, the cross-section tapers linearly in view space.
+                float projectionDepth = foregroundFocus.w > 0.0
+                  ? foregroundViewDepth : foregroundFocus.z * 0.5;
+                aperture = min(1.0, (foregroundFocus.z - foregroundViewDepth) / projectionDepth);
                 float halfWidth = max(foregroundViewport.x * 0.5 - foregroundFrame.x, 0.0);
-                vec2 extent = vec2(halfWidth, min(halfWidth * 9.0 / 16.0, foregroundViewport.y * 0.38));
-                float radius = min(foregroundFrame.y, extent.y);
-                vec2 p = abs(gl_FragCoord.xy - foregroundViewport * 0.5) - extent + radius;
+                vec2 extent = aperture * vec2(halfWidth, min(halfWidth * 9.0 / 16.0, foregroundViewport.y * 0.38));
+                float radius = min(aperture * foregroundFrame.y, extent.y);
+                vec2 p = abs(gl_FragCoord.xy - foregroundFocus.xy) - extent + radius;
                 edge = length(max(p, 0.0)) + min(max(p.x, p.y), 0.0) - radius;
                 if (edge < 0.0) {
                   vec2 uv = (foregroundLevel.xz - foregroundFootprintBounds.xy) *
@@ -215,7 +222,7 @@ export function createForegroundWindow(cutaway) {
                 isFloor
                   ? "if (coverage.y < 0.5) discard;"
                   : `bool cutsScenery = coverage.y > 0.5 && foregroundLevel.y > coverage.x && !facesUp;
-                   if (cutsScenery && edge < -foregroundFrame.z) discard;`
+                   if (cutsScenery && edge < -foregroundFrame.z * aperture) discard;`
               }`,
           )
           .replace(
@@ -261,12 +268,25 @@ export function createForegroundWindow(cutaway) {
         installed.delete(material);
       });
     },
-    update(size, depth, sideInset, radius, stroke) {
+    update(size, camera, origin, sideInset, radius, stroke) {
       viewport.value = size;
-      // The orbit target is a point, while the traffic and the buildings
-      // around it occupy depth. Cut through near layers past that point too.
-      focusDepth.value = depth > 0 ? depth + WALL_DEPTH_BEYOND_FOCUS_M : 0;
+      focus.value.z = 0;
+      if (origin) {
+        viewOrigin.copy(origin).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -viewOrigin.z;
+        if (depth > camera.near) {
+          viewOrigin.applyMatrix4(camera.projectionMatrix);
+          if (Math.max(Math.abs(viewOrigin.x), Math.abs(viewOrigin.y)) <= 1)
+            focus.value.set(
+              (viewOrigin.x * 0.5 + 0.5) * size.x,
+              (viewOrigin.y * 0.5 + 0.5) * size.y,
+              depth,
+              Number(camera.isPerspectiveCamera === true),
+            );
+        }
+      }
       frame.value.set(sideInset, radius, stroke);
+      return focus.value.z > 0;
     },
     dispose() {
       floor?.removeFromParent();

@@ -1287,13 +1287,11 @@ export async function mountScenePlayer({
     if (transitOwnsDrawing) return;
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
     renderedCamera = sceneryCamera?.current() ?? camera;
-    const foregroundFocusDepth =
-      scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
-        ? renderedCamera.position.distanceTo(sceneCamera.target)
-        : 0;
+    const foregroundOrigin =
+      !capture && sceneryCamera?.mode === "aerial" ? origin.position : null;
     const createOutline = scenery?.update(
       renderedCamera,
-      foregroundFocusDepth,
+      foregroundOrigin,
       sceneryFrame,
     );
     if (createOutline || hadSceneryOutline)
@@ -2536,6 +2534,7 @@ export async function mountScenePlayer({
     const {
       panel,
       toggle,
+      cutawayToggle,
       revoke,
       creditBar,
       placementURL,
@@ -2564,6 +2563,7 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
+          cutawayToggle,
           revoke,
           creditBar,
           diagnosticsPanel: ui.devPanel,
@@ -2740,7 +2740,7 @@ export async function mountScenePlayer({
         // Stream along the actual flight view using the existing renderer,
         // tile cache and consent. Cutaways belong to the local orbit.
         if (!arriving)
-          scenery?.update(transferCamera, 0, sceneryFrame, flightRenderer);
+          scenery?.update(transferCamera, null, sceneryFrame, flightRenderer);
         // Both passes use the city camera's projection, so their depth
         // buffers agree even though each scene retains its own coordinates.
         flightRenderer.render(scene, transferCamera);

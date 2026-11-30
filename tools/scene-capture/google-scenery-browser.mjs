@@ -15,6 +15,7 @@ const site = "columbus-broadway";
 const first = `/surveys/${site}/`;
 const second = "/surveys/ashbury-downey/";
 const imagery = "#scene-google-imagery";
+const cutaway = "#scene-google-cutaway";
 const status = "[data-scenery-status]";
 const consoleError = (page) =>
   page.on("pageerror", (error) => {
@@ -327,6 +328,8 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await pauseViewer(page);
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
+  assert.equal(await page.locator(cutaway).isEnabled(), false);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   await page.locator(imagery).press("Space");
   assert.ok(
     await page.getByRole("dialog", { name: /enable google/i }).isVisible(),
@@ -350,6 +353,10 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
   await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(cutaway).isEnabled(), true);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
+  await page.locator(cutaway).press("Space");
+  assert.equal(await page.locator(cutaway).isChecked(), true);
   assert.ok(
     await page.getByAltText("Google Maps", { exact: true }).isVisible(),
   );
@@ -403,6 +410,8 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     1,
   );
   await page.locator(imagery).press("Space");
+  assert.equal(await page.locator(cutaway).isEnabled(), false);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   assert.equal(await page.locator("#scene-scenery-credits").isVisible(), false);
   assert.equal(await page.locator("#scene-clock").textContent(), clock);
   assert.equal(
@@ -411,6 +420,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   );
   const afterDisable = trace.requests.length;
   await openScene(page, server.url + second);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   await openScene(page, server.url + first);
   await pauseViewer(page);
   assert.equal(trace.requests.length, afterDisable);
@@ -421,6 +431,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   );
   await page.locator(imagery).press("Space");
   await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   // A recorded settings change in another tab revokes the running layer too.
   const settingsTab = await context.newPage();
   const settingsURL = server.url + "/test-settings";
@@ -530,7 +541,7 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
-test("Aerial Fly opens layered foreground walls and preserves their ground", async (t) => {
+test("the aerial cutaway tapers to the origin and preserves surrounding geometry", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext();
   await intercept(context, server);
@@ -578,6 +589,7 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       addPlane(40, 0xff6600),
       addPlane(47, 0xff00ff),
     ];
+    for (const wall of walls.slice(2)) wall.scale.setScalar(0.02);
     const street = addPlane(51, 0x00ff00);
     const distantWall = addPlane(54, 0x0000ff);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -619,13 +631,21 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       return rgba;
     };
     const pixel = (x, y) => [...read(x, y).slice(0, 3)];
-    const render = (depth, inset = 8) => {
-      foreground.update(size, depth, inset, 14, 1);
-      renderer.render(scene, camera);
+    const render = (depth, inset = 8, activeCamera = camera, origin) => {
+      activeCamera.updateMatrixWorld();
+      const focus = depth
+        ? (origin ??
+          activeCamera
+            .getWorldDirection(new THREE.Vector3())
+            .multiplyScalar(depth)
+            .add(activeCamera.position))
+        : null;
+      foreground.update(size, activeCamera, focus, inset, 14, 1);
+      renderer.render(scene, activeCamera);
     };
     render(0);
     const disabled = pixel(200, 250);
-    render(32);
+    render(50);
     const enabled = {
       centre: pixel(200, 250),
       insideSide: pixel(12, 250),
@@ -638,12 +658,22 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       wallBase: pixel(200, 165),
       unsurveyedGround: pixel(355, 250),
     };
-    render(32, size.x * 0.1);
+    render(50, size.x * 0.1);
     const desktop = { inside: pixel(44, 250), outside: pixel(35, 250) };
     render(0);
     const restored = pixel(200, 250);
 
     for (const wall of walls) wall.visible = false;
+    const nearOrigin = walls.at(-1);
+    nearOrigin.visible = true;
+    nearOrigin.scale.setScalar(1);
+    render(50);
+    const taperedSide = pixel(250, 250);
+    const taperedCentre = pixel(200, 250);
+    render(50, 8, camera, new THREE.Vector3(-0.3, 0, -50));
+    const pannedOrigin = pixel(140, 250);
+    const pannedCentre = pixel(200, 250);
+    nearOrigin.visible = false;
     street.position.z = -18;
     street.rotation.x = -Math.PI / 3;
     render(0);
@@ -655,8 +685,14 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
     );
 
     street.visible = false;
-    render(32);
+    // This wall is across the street, just four metres past the origin.
+    render(50);
     const distantBuilding = pixel(200, 250);
+    const perspective = new THREE.PerspectiveCamera(50, 0.8, 0.1, 100);
+    nearOrigin.visible = true;
+    render(50, 8, perspective);
+    const perspectiveCentre = pixel(200, 250);
+    nearOrigin.visible = false;
     distantWall.visible = false;
     slab.visible = true;
     camera.position.set(0, 5, -8);
@@ -691,8 +727,13 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       enabled,
       desktop,
       restored,
+      taperedSide,
+      taperedCentre,
+      pannedOrigin,
+      pannedCentre,
       streetUnchanged,
       distantBuilding,
+      perspectiveCentre,
       originalFloor,
       interiorFloor,
       ramp,
@@ -719,8 +760,13 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
   assert.deepEqual(result.desktop.inside, result.enabled.centre);
   assert.deepEqual(result.desktop.outside, result.disabled);
   assert.deepEqual(result.restored, result.disabled);
+  assert.deepEqual(result.taperedSide, [255, 0, 255]);
+  assert.deepEqual(result.taperedCentre, [0, 255, 0]);
+  assert.deepEqual(result.pannedOrigin, result.taperedCentre);
+  assert.deepEqual(result.pannedCentre, result.taperedSide);
   assert.equal(result.streetUnchanged, true);
   assert.deepEqual(result.distantBuilding, [0, 0, 255]);
+  assert.deepEqual(result.perspectiveCentre, result.distantBuilding);
   assert.deepEqual(result.originalFloor, [255, 204, 0]);
   assert.deepEqual(result.interiorFloor, result.originalFloor);
   assert.deepEqual(result.ramp, result.originalFloor);

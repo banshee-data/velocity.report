@@ -135,7 +135,7 @@ export function createSceneryLayer({
 }) {
   const lifetime = new AbortController();
   const tiles = new TilesRenderer(rootURL);
-  let foreground = createForegroundWindow(cutaway);
+  let foreground;
   const viewport = new Vector2();
   tiles.addEventListener("load-model", ({ scene: model }) =>
     foreground?.apply(model),
@@ -204,31 +204,37 @@ export function createSceneryLayer({
   });
   tiles.group.matrixAutoUpdate = false;
   tiles.group.matrix.copy(ecefToScene);
-  if (foreground?.floor) scene.add(foreground.floor);
   scene.add(tiles.group);
   let previousCamera;
 
   return {
     moveTo(target) {
-      const nextForeground = createForegroundWindow(target.cutaway);
-      tiles.forEachLoadedModel((model) => {
-        foreground?.restore(model);
-        nextForeground?.apply(model);
-      });
+      if (foreground)
+        tiles.forEachLoadedModel((model) => foreground.restore(model));
       foreground?.dispose();
-      foreground = nextForeground;
+      foreground = undefined;
+      cutaway = target.cutaway;
+      scene = target.scene;
       renderer = target.renderer;
       onFatal = target.onFatal;
       tiles.group.matrix.copy(target.ecefToScene);
-      if (foreground?.floor) target.scene.add(foreground.floor);
-      target.scene.add(tiles.group);
+      scene.add(tiles.group);
     },
-    update(camera, foregroundFocusDepth, frame, renderTarget = renderer) {
+    update(camera, foregroundOrigin, frame, renderTarget = renderer) {
       if (lifetime.signal.aborted) return;
+      if (foregroundOrigin && foreground === undefined) {
+        foreground = createForegroundWindow(cutaway);
+        if (foreground) {
+          tiles.forEachLoadedModel((model) => foreground.apply(model));
+          if (foreground.floor) scene.add(foreground.floor);
+        }
+      }
+      camera.updateMatrixWorld();
       const pixelRatio = renderTarget.getPixelRatio();
-      foreground?.update(
+      const windowVisible = foreground?.update(
         renderTarget.getDrawingBufferSize(viewport),
-        foregroundFocusDepth,
+        camera,
+        foregroundOrigin,
         frame.inset * pixelRatio,
         frame.radius * pixelRatio,
         pixelRatio,
@@ -238,14 +244,13 @@ export function createSceneryLayer({
         tiles.setCamera(camera);
         previousCamera = camera;
       }
-      camera.updateMatrixWorld();
       tiles.group.updateMatrixWorld(true);
       tiles.setResolutionFromRenderer(camera, renderTarget);
       try {
         tiles.update();
         if (foreground?.floor)
           foreground.floor.visible =
-            foregroundFocusDepth > 0 && tiles.visibleTiles.size > 0;
+            windowVisible && tiles.visibleTiles.size > 0;
       } catch {
         fatal(
           "The Google 3D renderer stopped. Survey playback is still available.",
