@@ -8,14 +8,18 @@ import {
 
 function animate(duration, alive, update) {
   return new Promise((resolve, reject) => {
-    let start;
+    let previous;
+    let elapsed = 0;
     function frame(now) {
       if (!alive()) {
         resolve(false);
         return;
       }
-      start ??= now;
-      const t = Math.min(1, (now - start) / duration);
+      // A stalled renderer or background tab must not skip the climb or
+      // jump past the point where the city view covers the route change.
+      if (previous !== undefined) elapsed += Math.min(now - previous, 125);
+      previous = now;
+      const t = Math.min(1, elapsed / duration);
       try {
         update(t);
       } catch (error) {
@@ -156,10 +160,14 @@ export async function flyBetweenSurveys({
     return await animate(SURVEY_TRANSIT_MS, alive, (t) => {
       const pose = surveyTransitPose(route, from, to, t);
       if (t >= 0.5 && !arrived) {
+        // Move the already opaque city view into the staged route before
+        // revealing that route and disposing of the outgoing renderer.
+        city.draw(pose);
+        targetStage.append(city.canvas);
         arrival.deferDraw();
         arrive();
         arrived = true;
-        targetStage.append(city.canvas);
+        return;
       }
       if (t < 0.22) {
         departure.draw(pose.along + from.radius, pose.height, pose.lookAhead);

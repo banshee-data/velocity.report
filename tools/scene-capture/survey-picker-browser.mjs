@@ -165,6 +165,19 @@ test("the playlist warms the incoming recording before routing inside full scree
     viewport: { width: 1100, height: 750 },
   });
   await offline(context, server);
+  await context.addInitScript(() => {
+    const push = history.pushState;
+    history.pushState = function (...args) {
+      const canvas = document.querySelector(".sv-survey-transit");
+      if (canvas) {
+        window.__surveyFlightSwap = {
+          canvas,
+          opacity: Number(getComputedStyle(canvas).opacity),
+        };
+      }
+      return push.apply(this, args);
+    };
+  });
   const page = await context.newPage();
   const errors = [];
   const googleRequests = [];
@@ -243,12 +256,13 @@ test("the playlist warms the incoming recording before routing inside full scree
 
   await page.waitForURL(firstNext, { timeout: 25000 });
   assert.equal(await fullscreen.getAttribute("aria-pressed"), "true");
-  assert.ok(
-    await flight.evaluate(
-      (canvas) =>
-        canvas === window.__surveyFlightCanvas &&
-        Number(getComputedStyle(canvas).opacity) >= 0.99,
-    ),
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      sameCanvas:
+        window.__surveyFlightSwap?.canvas === window.__surveyFlightCanvas,
+      opacity: window.__surveyFlightSwap?.opacity,
+    })),
+    { sameCanvas: true, opacity: 1 },
   );
   await flight.waitFor({ state: "detached" });
   assert.ok(
