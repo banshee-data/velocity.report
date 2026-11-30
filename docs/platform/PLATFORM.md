@@ -13,6 +13,9 @@ The [experiment harness runbook](operations/experiment-harness.md) covers offlin
 execution on arrow-worker, restart recovery, checked-in provenance and connected
 run-note publication.
 
+The [GitHub Actions operations guide](operations/github-actions-configuration.md) covers
+CI capture policy setup, repository secrets and credential rotation.
+
 The [local evidence storage policy](operations/local-evidence-storage.md) keeps required
 evidence and large working files on the attached lidar volume, independently of NAS archives.
 

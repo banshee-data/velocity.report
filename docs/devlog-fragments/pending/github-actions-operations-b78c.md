@@ -1,0 +1,1 @@
+- Documented how to populate the capture policy variables, maintain the frozen-split snapshot and rotate the repository's CI credentials in the [GitHub Actions operations guide](../../platform/operations/github-actions-configuration.md).

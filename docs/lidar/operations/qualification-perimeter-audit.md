@@ -95,11 +95,8 @@ provenance and persistent ledger assertions. No eligibility rule or coverage thr
 
 ### Hosted runner setup
 
-Set the repository Actions variables `VELOCITY_POLICY_REPOSITORY` (owner/name) and
-`VELOCITY_POLICY_COMMIT` (full commit SHA) to the custody-approved, CI-readable snapshot.
-The snapshot must contain the approved `config/cohorts/cohort-manifest.json` and the complete
-`annotations/splits/` registry at that revision. Supply only material approved for PR runners.
-The policy owner must advance the pin when the registry or assignments change.
+Use the [GitHub Actions operations guide](../../platform/operations/github-actions-configuration.md#set-up-the-capture-policy-snapshot)
+to provision the approved snapshot, set the repository variables and diagnose setup failures.
 
 Perf A/B, baseline capture, nightly performance regression and amd64 static validation read
 the snapshot by absolute path. Each job migrates a fresh SQLite ledger and uploads it as
