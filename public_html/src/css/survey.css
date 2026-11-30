@@ -459,30 +459,26 @@ body:has(.sv-shell) {
   position: relative;
   font-size: 0.85em;
 }
-.sv-survey-countdown > [data-survey-go] {
+[data-survey-next] > [data-survey-go],
+[data-survey-next][data-can-go]:is(:hover, :focus-visible)
+  > [data-survey-arrow],
+.sv-flight-map-slot {
   display: none;
 }
-[data-survey-host]:fullscreen
-  [data-survey-next][data-can-go]:is(:hover, :focus-visible)
-  [data-survey-countdown]:not([hidden])
-  > :first-child {
-  display: none;
-}
-[data-survey-host]:fullscreen
-  [data-survey-next][data-can-go]:is(:hover, :focus-visible)
-  [data-survey-countdown]:not([hidden])
-  > [data-survey-go] {
+[data-survey-next][data-can-go]:is(:hover, :focus-visible) > [data-survey-go] {
   display: inline;
 }
-.sv-flight-map {
-  display: none;
-}
-[data-survey-host]:fullscreen > .sv-flight-map {
+[data-survey-host]:fullscreen .sv-flight-map-slot:not(:empty) {
   display: block;
-  position: absolute;
-  z-index: 5;
-  inset: 0.8rem 0.8rem auto auto;
-  width: clamp(170px, 23vw, 270px);
+}
+@media (min-width: 1100px) {
+  .sv-flight-map-slot:not(:empty) {
+    display: block;
+  }
+}
+.sv-flight-map {
+  position: relative;
+  width: min(100%, 260px);
   background: var(--panel);
   border: 1px solid var(--line-2);
   border-radius: 10px;
@@ -565,8 +561,7 @@ body:has(.sv-shell) {
   }
 }
 @media (max-width: 600px) {
-  [data-survey-host]:fullscreen > .sv-flight-map {
-    inset: 7rem 0.5rem auto auto;
+  .sv-flight-map {
     width: min(45vw, 185px);
   }
 }

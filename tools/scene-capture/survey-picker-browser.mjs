@@ -231,6 +231,22 @@ test("the playlist warms the incoming recording before routing inside full scree
   assert.notEqual(new URL(firstNext).pathname, new URL(original).pathname);
   const nextId = new URL(firstNext).pathname.split("/").at(-2);
 
+  const map = page.getByRole("complementary", { name: "Survey map, north up" });
+  await map.waitFor();
+  assert.equal(
+    await map.evaluate((node) =>
+      Boolean(
+        node
+          .closest("[data-flight-map-slot]")
+          ?.previousElementSibling.matches(".sv-loc-controls"),
+      ),
+    ),
+    true,
+  );
+  assert.equal(
+    await page.evaluate(() => document.fullscreenElement === null),
+    true,
+  );
   await fullscreen.press("Enter");
   await page.waitForFunction(() =>
     document.fullscreenElement?.hasAttribute("data-survey-host"),
@@ -238,7 +254,6 @@ test("the playlist warms the incoming recording before routing inside full scree
   await page.evaluate(() => {
     window.__playlistFullscreenHost = document.fullscreenElement;
   });
-  const map = page.getByRole("complementary", { name: "Survey map, north up" });
   await map.waitFor();
   const currentPin = map.locator('[aria-current="location"]');
   assert.equal(
@@ -287,6 +302,7 @@ test("the playlist warms the incoming recording before routing inside full scree
     await route.fallback();
   });
 
+  const countdown = active.locator("[data-survey-countdown]");
   try {
     await next.click();
     await Promise.race([
@@ -296,13 +312,29 @@ test("the playlist warms the incoming recording before routing inside full scree
       }),
     ]);
     assert.equal(page.url(), original);
+    await countdown.waitFor({ timeout: 5000 });
+    const preview = Number(
+      await countdown.locator(":scope > :first-child").textContent(),
+    );
+    assert.ok(
+      preview >= 1 && preview <= 41,
+      "the timer appears while the first chunk is still blocked",
+    );
+    assert.equal(
+      await countdown.locator(":scope > :first-child").isVisible(),
+      true,
+    );
     assert.equal(await page.locator("[data-staged]").isHidden(), true);
     assert.equal(await page.locator("#scene-canvas").count(), 1);
   } finally {
     unblock();
   }
 
-  const countdown = active.locator("[data-survey-countdown]");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("[data-survey-playlist-status]")
+      ?.textContent.startsWith("Waiting for Fly"),
+  );
   await countdown.waitFor({ timeout: 25000 });
   const remaining = Number(
     await countdown.locator(":scope > :first-child").textContent(),

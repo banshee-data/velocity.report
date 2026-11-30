@@ -2642,6 +2642,20 @@ export async function mountScenePlayer({
     return { ...view, zoom: view.zoom * aerialDistanceScale };
   };
 
+  function surveyDepartureDelay(radialBearing) {
+    const phase = flight.phaseFor(radialBearing - (northAzimuthDeg ?? 0));
+    const inAerialOrbit =
+      flying && (sceneryCamera?.mode ?? "aerial") === "aerial";
+    const current = inAerialOrbit
+      ? flightSeconds
+      : flight.phaseFor(
+          sceneCamera.currentVantage({ precise: true }).azimuth_deg,
+        );
+    const until = orbitTimeToPhase(current, phase, flight.cycle);
+    const settling = inAerialOrbit ? (takeoff ? 1.2 - takeoffSeconds : 0) : 1.2;
+    return until <= settling ? until + flight.cycle : until;
+  }
+
   function waitForSurveyTangent(
     radialBearing,
     alive,
@@ -2668,6 +2682,7 @@ export async function mountScenePlayer({
     });
   }
 
+  let arrivalPhase;
   function prepareSurveyOrbit(radialBearing, arriving, immediate = false) {
     const azimuth = radialBearing - (northAzimuthDeg ?? 0);
     const nominal = surveyOrbitView(azimuth);
@@ -2735,6 +2750,14 @@ export async function mountScenePlayer({
         transferCamera.lookAt(look);
         return transferCamera;
       },
+      followArrivalOrbit(transfer, { blend, angle }) {
+        if (!blend) return;
+        const bearing = azimuth + THREE.MathUtils.radToDeg(angle);
+        sceneCamera.applyVantage(surveyOrbitView(bearing));
+        transfer.position.lerp(camera.position, blend);
+        transfer.quaternion.slerp(camera.quaternion, blend);
+        if (blend >= 1) arrivalPhase = flight.phaseFor(bearing);
+      },
       draw(flightRenderer, transferCamera) {
         transferCamera.updateMatrixWorld();
         // Stream along the actual flight view using the existing renderer,
@@ -2773,13 +2796,19 @@ export async function mountScenePlayer({
       const view = surveyOrbitView(0);
       return view ? sceneCamera.orbitRadius(view) : 0;
     },
+    surveyDepartureDelay,
     waitForSurveyTangent,
     sceneryReady,
     transferSceneryTo(target) {
       return scenery?.transferTo(target);
     },
     activateStagedView(orbit) {
-      if (orbit) setFlying(true);
+      if (!orbit) return;
+      setFlying(true);
+      if (arrivalPhase !== undefined) {
+        flightSeconds = arrivalPhase;
+        takeoff = null;
+      }
     },
     seek(seconds) {
       // A jump is not continuous motion: trails before it describe nothing

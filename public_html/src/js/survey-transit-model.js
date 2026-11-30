@@ -8,6 +8,7 @@ const degrees = (angle) => (angle * 180) / Math.PI;
 const TRANSIT_TURN_RATE = radians(42);
 const APPROACH_TURN_RATE = 2 * TRANSIT_TURN_RATE;
 const TURN_RAMP = 0.18;
+const SPEED_RAMP = 0.36;
 
 export function surveyBearingOffset(actual, desired) {
   return radians(((((actual - desired + 180) % 360) + 360) % 360) - 180);
@@ -50,9 +51,21 @@ export function orbitTimeToPhase(time, phase, cycle) {
   return offset < 0 ? offset + cycle : Math.abs(offset);
 }
 
-function hermiteTravel(p, startSlope, endSlope) {
-  const u = 1 - p;
-  return smoothstep(p) + p * u * (u * startSlope - p * endSlope);
+function easedTravel(p, startSpeed, endSpeed) {
+  // Integrate two smooth speed ramps and a constant-speed cruise. Normalise
+  // the cruise speed so the whole profile covers exactly one leg.
+  const cruise =
+    (1 - (SPEED_RAMP * (startSpeed + endSpeed)) / 2) / (1 - SPEED_RAMP);
+  const rampDistance = (t, endpointSpeed) => {
+    const u = t / SPEED_RAMP;
+    return (
+      endpointSpeed * t +
+      (cruise - endpointSpeed) * SPEED_RAMP * (u ** 3 - u ** 4 / 2)
+    );
+  };
+  if (p <= SPEED_RAMP) return rampDistance(p, startSpeed);
+  if (p >= 1 - SPEED_RAMP) return 1 - rampDistance(1 - p, endSpeed);
+  return rampDistance(SPEED_RAMP, startSpeed) + (p - SPEED_RAMP) * cruise;
 }
 
 // Integral of a smooth ramp up, constant yaw rate and smooth ramp down.
@@ -91,27 +104,28 @@ export function surveyTransitPose(
     (departure.speed * duration) / route.distance,
   );
   const arrivalSlope = Math.min(1, (arrival.speed * duration) / route.distance);
-  let travel = hermiteTravel(p, departureSlope, arrivalSlope);
+  let travel = easedTravel(p, departureSlope, arrivalSlope);
   let alongOffset = 0;
   let crossOffset = 0;
   let yaw = 0;
   if (departure.immediate) {
     const half = duration / 2;
     const phase = Math.min(1, p * 2);
-    // Remove the unequal orbit speeds' midpoint bias without changing the
-    // endpoint speeds or introducing a speed change partway through the leg.
-    travel -= 2 * (departureSlope - arrivalSlope) * (p * (1 - p)) ** 2;
-    const δ = departure.bearingOffset;
+    // Remove midpoint bias while preserving speed and acceleration at both ends.
+    travel -=
+      16 * SPEED_RAMP * (departureSlope - arrivalSlope) * (p * (1 - p)) ** 3;
+    const bearingOffset = departure.bearingOffset;
     const fade = 1 - phase ** 3 * (10 - 15 * phase + 6 * phase ** 2);
     const velocityBlend = half * phase * (1 - phase) ** 3;
     alongOffset =
-      departure.radius * Math.sin(δ) * fade +
-      departure.speed * (Math.cos(δ) - 1) * velocityBlend;
+      departure.radius * Math.sin(bearingOffset) * fade +
+      departure.speed * (Math.cos(bearingOffset) - 1) * velocityBlend;
     crossOffset =
-      (departure.radius * Math.cos(δ) - departure.routeRadius) * fade -
-      departure.speed * Math.sin(δ) * velocityBlend;
+      (departure.radius * Math.cos(bearingOffset) - departure.routeRadius) *
+        fade -
+      departure.speed * Math.sin(bearingOffset) * velocityBlend;
     yaw =
-      δ * (1 - turnFraction(phase)) +
+      bearingOffset * (1 - turnFraction(phase)) +
       departure.turnRate * half * phase * (1 - phase) ** 3;
   } else {
     // Ease out of the native clockwise orbit's yaw even at a normal tangent.
@@ -140,6 +154,36 @@ export function surveyTransitPose(
     pitch,
     x: route.x + radial * route.radialEast + along * route.east,
     y: route.y + radial * route.radialNorth + along * route.north,
+  };
+}
+
+/** Blend into a native clockwise orbit around the leg's common tangent. */
+export function surveyOrbitJoin(progress, durationMs, turnRate) {
+  const duration = durationMs / 1000;
+  const window = Math.min(1.2, duration / 4);
+  const remaining = (1 - clamp01(progress)) * duration;
+  const phase = clamp01(1 - remaining / window);
+  return {
+    blend: phase ** 3 * (10 - 15 * phase + 6 * phase ** 2),
+    // Follow the native arc just before contact. The tangent minimises the
+    // change in travel direction and does not require advancing or braking
+    // to reach a preselected phase of that orbit.
+    angle: -turnRate * remaining,
+  };
+}
+
+export function surveyArrivalApproach(route, arrival, pose, { blend, angle }) {
+  if (!blend) return pose;
+  return {
+    along: mix(
+      pose.along,
+      route.distance + arrival.radius * Math.sin(angle),
+      blend,
+    ),
+    cross: mix(pose.cross, arrival.radius * (Math.cos(angle) - 1), blend),
+    yaw: mix(pose.yaw, angle, blend),
+    height: mix(pose.height, arrival.height, blend),
+    pitch: mix(pose.pitch, arrival.pitch, blend),
   };
 }
 

@@ -2,7 +2,9 @@ import * as THREE from "../vendor/three/three.module.js";
 import { createSurveyCity } from "./survey-city-scene.js";
 import {
   smoothstep,
+  surveyArrivalApproach,
   surveyFlightDuration,
+  surveyOrbitJoin,
   surveyTransitPose,
 } from "./survey-transit-model.js";
 
@@ -102,7 +104,7 @@ function mapFlight(route, sites, coastlineURL) {
   return {
     canvas,
     ready,
-    draw(pose, departure, arrival, connectCameras, progress) {
+    draw(pose, join, departure, arrival, connectCameras, progress) {
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
         width = Math.max(1, canvas.clientWidth);
         height = Math.max(1, canvas.clientHeight);
@@ -110,17 +112,25 @@ function mapFlight(route, sites, coastlineURL) {
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
       }
-      const horizontal = Math.cos(pose.pitch);
-      const bearing = THREE.MathUtils.degToRad(route.radialBearing) + pose.yaw;
-      camera.position.set(pose.x, pose.height, -pose.y);
+      const approach = surveyArrivalApproach(route, arrival, pose, join);
+      const horizontal = Math.cos(approach.pitch);
+      const bearing =
+        THREE.MathUtils.degToRad(route.radialBearing) + approach.yaw;
+      const radial = departure.routeRadius + approach.cross;
+      const x =
+        route.x + radial * route.radialEast + approach.along * route.east;
+      const y =
+        route.y + radial * route.radialNorth + approach.along * route.north;
+      camera.position.set(x, approach.height, -y);
       camera.lookAt(
-        pose.x - Math.sin(bearing) * horizontal,
-        pose.height - Math.sin(pose.pitch),
-        -pose.y + Math.cos(bearing) * horizontal,
+        x - Math.sin(bearing) * horizontal,
+        approach.height - Math.sin(approach.pitch),
+        -y + Math.cos(bearing) * horizontal,
       );
       renderer.render(scene, camera);
-      const from = departure.cameraAt(camera, pose.along, pose);
+      const from = departure.cameraAt(camera, approach.along, approach);
       const to = arrival.cameraAt(camera, pose.along - route.distance, pose);
+      arrival.followArrivalOrbit(to, join);
       connectCameras(from, to, progress);
       departure.draw(renderer, from);
       arrival.draw(renderer, to);
@@ -150,6 +160,7 @@ export async function flyBetweenSurveys({
   coastlineURL,
   alive,
   departNow,
+  onAlignmentReady,
   startIncoming,
   transferScenery,
   arrive,
@@ -172,6 +183,7 @@ export async function flyBetweenSurveys({
       true,
       `Waiting for Fly to line up with ${destinationTitle}`,
     );
+    onAlignmentReady?.();
     const linedUp = await outgoing.playback.waitForSurveyTangent(
       route.radialBearing,
       alive,
@@ -194,6 +206,7 @@ export async function flyBetweenSurveys({
     const landed = await animate(duration, alive, (t) => {
       city.draw(
         surveyTransitPose(route, departure, arrival, t, duration),
+        surveyOrbitJoin(t, duration, arrival.turnRate),
         departure,
         arrival,
         connectCameras,

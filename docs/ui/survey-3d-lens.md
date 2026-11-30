@@ -70,10 +70,11 @@ orbiting after landing. With reduced motion, an active aerial orbit still carrie
 flight, while a stationary or non-aerial view uses a direct handoff. Sites without a mapped tangent
 also use a direct handoff.
 
-Fullscreen adds a fixed north-up map of the survey sites. The height bars show median speed and
-the current site's coin pulses every five seconds. Choose a map pin or hover or focus the Next
-site countdown and activate Go to skip the wait. The aircraft joins the usual route by midpoint
-under the [Fly motion constraints](../plans/ui-survey-flight-motion-plan.md).
+Wide desktop and fullscreen place a fixed north-up survey map below the recording metadata. The
+height bars show median speed and the current site's coin pulses every five seconds. Next site
+shows the departure countdown while the destination loads. Choose a pin or activate Go on the
+countdown to skip the wait. The camera eases onto the destination's orbit before the handoff.
+See the [Fly motion constraints](../plans/ui-survey-flight-motion-plan.md).
 
 ## Speed bands
 

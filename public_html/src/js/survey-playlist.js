@@ -49,6 +49,9 @@ export async function mountSurveyPlaylist(
   let queued;
   let activeRequest;
   let flightMap;
+  const wideDesktop = matchMedia("(min-width: 1100px)");
+  const showMap = () =>
+    wideDesktop.matches || document.fullscreenElement === host;
   let disposed = false;
   // A new page starts by repeating its own recording. Keep the choice across
   // in-place site changes, including Back and Forward within the playlist.
@@ -196,7 +199,7 @@ export async function mountSurveyPlaylist(
     let lastSecond = null;
     let pendingMessage;
     const syncNext = () => {
-      const canGo = document.fullscreenElement === host && !countdown.hidden;
+      const canGo = showMap() && !countdown.hidden;
       link.toggleAttribute("data-can-go", canGo);
       link.setAttribute(
         "aria-disabled",
@@ -214,7 +217,7 @@ export async function mountSurveyPlaylist(
         syncNext();
         return;
       }
-      const whole = Math.ceil(seconds);
+      const whole = Math.max(1, Math.ceil(seconds));
       if (whole === lastSecond) return;
       lastSecond = whole;
       countdownStart = Math.max(countdownStart, whole, 1);
@@ -316,6 +319,31 @@ export async function mountSurveyPlaylist(
     if (beforeEnd) outgoing.passedEnd = false;
     const address = location.href;
     outgoing.setPending?.(true, `Loading ${site.title}`);
+    const radius = outgoing.playback?.surveyOrbitRadius();
+    const from = sitesById.get(outgoing.id);
+    const to = sitesById.get(site.id);
+    const loadingRoute = surveyTransitRoute(from, to, radius, radius);
+    let loadingCountdown =
+      !beforeEnd &&
+      !immediate &&
+      loadingRoute &&
+      outgoing.playback.allowsSurveyFlight();
+    function forecastDeparture() {
+      if (
+        !loadingCountdown ||
+        disposed ||
+        request.cancelled ||
+        request.immediate ||
+        activeRequest !== request ||
+        location.href !== address
+      )
+        return;
+      outgoing.setCountdown?.(
+        outgoing.playback.surveyDepartureDelay(loadingRoute.radialBearing),
+      );
+      requestAnimationFrame(forecastDeparture);
+    }
+    forecastDeparture();
     let incoming = await prepare(url);
     // A speculative warm-up can fail while the reader still has time left.
     // Give an actual navigation one fresh attempt after a failed warm-up.
@@ -364,7 +392,7 @@ export async function mountSurveyPlaylist(
       if (push) history.pushState({ surveySite: site.id }, "", url.href);
       document.title = incoming.title;
       bind(incoming);
-      flightMap?.markCurrent(incoming.id);
+      syncViewport();
       const heading = incoming.node.querySelector("h1");
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({ preventScroll: true });
@@ -375,9 +403,9 @@ export async function mountSurveyPlaylist(
     const orbit = outgoing.playback?.allowsSurveyFlight();
     if (incoming && canDepart()) {
       const route = surveyTransitRoute(
-        sitesById.get(outgoing.id),
-        sitesById.get(site.id),
-        outgoing.playback?.surveyOrbitRadius(),
+        from,
+        to,
+        radius,
         incoming.playback.surveyOrbitRadius(),
       );
       if (route && orbit) {
@@ -393,6 +421,9 @@ export async function mountSurveyPlaylist(
               coastlineURL: config.coastlineURL,
               alive: () => (current === incoming ? !disposed : canDepart()),
               departNow: () => request.immediate,
+              onAlignmentReady() {
+                loadingCountdown = false;
+              },
               startIncoming,
               transferScenery,
               arrive,
@@ -410,6 +441,7 @@ export async function mountSurveyPlaylist(
       )
         arrive();
     }
+    loadingCountdown = false;
     if (current === incoming) {
       incoming.playback.activateStagedView(orbit);
     } else {
@@ -446,11 +478,18 @@ export async function mountSurveyPlaylist(
   }
 
   const controller = new AbortController();
-  const syncFullscreen = () => {
+  const syncViewport = () => {
     current.syncNext?.();
-    if (document.fullscreenElement !== host || flightMap || !citySites.length)
+    const slot = current.node.querySelector("[data-flight-map-slot]");
+    if (
+      !showMap() ||
+      !slot ||
+      !current.playback ||
+      !citySites.length ||
+      current.url.searchParams.has("angle-preview")
+    )
       return;
-    flightMap = mountSurveyFlightMap(host, {
+    flightMap ??= mountSurveyFlightMap(slot, {
       sites: citySites,
       coastlineURL: config.coastlineURL,
       linkFor: ({ id }) => {
@@ -464,12 +503,16 @@ export async function mountSurveyPlaylist(
       },
       signal: controller.signal,
     });
+    flightMap.moveTo(slot);
     flightMap.markCurrent(current.id);
   };
-  document.addEventListener("fullscreenchange", syncFullscreen, {
+  document.addEventListener("fullscreenchange", syncViewport, {
     signal: controller.signal,
   });
-  syncFullscreen();
+  wideDesktop.addEventListener("change", syncViewport, {
+    signal: controller.signal,
+  });
+  syncViewport();
   if (!onBack && playlist.length > 1)
     window.addEventListener(
       "popstate",

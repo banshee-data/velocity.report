@@ -118,6 +118,12 @@ export function mountSurveyFlightMap(
   host.append(root);
   signal.addEventListener("abort", () => root.remove(), { once: true });
   return {
+    moveTo(slot) {
+      if (root.parentElement !== slot) {
+        label.hidden = true;
+        slot.append(root);
+      }
+    },
     markCurrent(id) {
       for (const [site, pin] of pins) {
         if (site === id) pin.setAttribute("aria-current", "location");

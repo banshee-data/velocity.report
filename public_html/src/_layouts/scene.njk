@@ -272,7 +272,7 @@ layout: survey.njk
       <nav class="sv-crumb" aria-label="Breadcrumb">
         <a href="{{ '/surveys/' | url }}" data-survey-back><span aria-hidden="true">&larr;</span> Surveys</a>
         {% if view.hasPlayback %}
-        <a data-survey-next hidden>Next site <span aria-hidden="true">&rarr;</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span><span data-survey-go>Go</span></span></a>
+        <a data-survey-next hidden>Next site <span aria-hidden="true" data-survey-arrow>&rarr;</span><span aria-hidden="true" data-survey-go>Go</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span></span></a>
         <button type="button" data-survey-repeat aria-pressed="false" aria-label="Repeat all surveys" hidden>Repeat site</button>
         <span data-survey-playlist-status role="status" class="sr-only"></span>
         {% endif %}
@@ -317,6 +317,7 @@ layout: survey.njk
           <span class="sv-mono sv-loc-meta" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>{{ rec.when.date }} · {{ rec.when.minutes }} min{% if rec.build %} · pipeline <code>{{ rec.build }}</code>{% endif %}</span>
         {% endfor %}
       </div>
+      {% if view.hasPlayback %}<div class="sv-flight-map-slot" data-flight-map-slot></div>{% endif %}
       {# A chip over the 3D scene; open in full where there is no scene to cover. #}
       <details class="sv-preview"{% if not view.hasPlayback %} open{% endif %}>
         <summary><span class="sv-preview__glyph" aria-hidden="true">◐</span> Research preview</summary>

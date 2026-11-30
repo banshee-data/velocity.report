@@ -4,7 +4,9 @@ import {
   orbitSpeed,
   orbitTimeToPhase,
   surveyBearingOffset,
+  surveyArrivalApproach,
   surveyFlightDuration,
+  surveyOrbitJoin,
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
   surveyTransitRoute,
@@ -149,6 +151,60 @@ test("Go joins the tangent by halfway within the turn budget", () => {
       );
     }
   }
+});
+
+test("cruise has a steady speed and the destination takes over with orbit velocity and curvature", () => {
+  const route = surveyTransitRoute({ x: 0, y: 0 }, { x: 800, y: 300 }, 60, 50);
+  const turnRate = orbitSpeed(1, 9);
+  const departure = {
+    radius: 60,
+    height: 20,
+    speed: 60 * turnRate,
+    pitch: 0.3,
+    turnRate,
+  };
+  const arrival = {
+    radius: 50,
+    height: 25,
+    speed: 50 * turnRate,
+    pitch: 0.4,
+    turnRate,
+  };
+  const duration = SURVEY_TRANSIT_MS / 1000;
+  const sample = (t) =>
+    surveyArrivalApproach(
+      route,
+      arrival,
+      surveyTransitPose(route, departure, arrival, t),
+      surveyOrbitJoin(t, SURVEY_TRANSIT_MS, turnRate),
+    );
+  near(
+    sample(0.48).along - sample(0.4).along,
+    sample(0.59).along - sample(0.51).along,
+  );
+  const step = 0.00001;
+  const dt = step * duration;
+  const start = sample(0);
+  const nearStart = sample(step);
+  const nextStart = sample(2 * step);
+  near((nearStart.along - start.along) / dt, departure.speed, 0.01);
+  near(
+    (nextStart.along - 2 * nearStart.along + start.along) / dt ** 2,
+    0,
+    0.11,
+  );
+  const end = sample(1);
+  const before = sample(1 - step);
+  const earlier = sample(1 - 2 * step);
+  near(end.along, route.distance);
+  near((end.along - before.along) / dt, arrival.speed, 0.01);
+  near((end.along - 2 * before.along + earlier.along) / dt ** 2, 0, 0.01);
+  near(
+    (end.cross - 2 * before.cross + earlier.cross) / dt ** 2,
+    -arrival.radius * turnRate ** 2,
+    0.01,
+  );
+  near((end.yaw - before.yaw) / dt, turnRate, 0.001);
 });
 
 test("the climbing grade stays gentle and the apex scales with distance", () => {
