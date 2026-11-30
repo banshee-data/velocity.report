@@ -73,9 +73,9 @@
 					<tr class="border-surface-content/5 border-b">
 						<td class="px-2 py-1">{label}</td>
 						<td class="px-2 py-1 text-right font-mono">{fixed(parsed[key], 4)}</td>
-						<td class="text-surface-content/60 px-2 py-1 text-right font-mono"
-							>{fixed(weights[key], 2)}</td
-						>
+						<td class="text-surface-content/60 px-2 py-1 text-right font-mono">
+							{fixed(weights[key], 2)}
+						</td>
 						{#if changes}<td class="px-2 py-1 text-right font-mono">{signed(changes[key])}</td>{/if}
 					</tr>
 				{/each}
