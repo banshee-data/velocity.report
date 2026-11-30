@@ -9,7 +9,7 @@ import {
   Vector4,
 } from "three";
 
-const FOOTPRINT_EDGE_ALLOWANCE_M = 0.8;
+const FOOTPRINT_EDGE_ALLOWANCE_M = 1.5;
 const FLOOR_CLEARANCE_M = 1.1;
 
 // Rasterise the independent vector footprints once for a per-fragment lookup.
@@ -107,78 +107,86 @@ export function createForegroundWindow(cutaway) {
   const coverage = footprintCoverage(footprints, basis, groundHeightAt);
   if (!coverage) return null;
   const viewport = { value: null };
-  const focusDepth = { value: 0 };
+  // Projected origin in pixels, view-space depth, and perspective flag.
+  const focus = { value: new Vector4() };
+  const viewOrigin = new Vector3();
   const frame = { value: new Vector3() };
   const east = { value: new Vector3(...basis.east) };
   const up = { value: new Vector3(...basis.up) };
   const south = { value: new Vector3(...basis.south) };
   const footprintBounds = { value: coverage.bounds };
   const footprintMask = { value: coverage.texture };
-  const installed = new WeakSet();
+  const installed = new WeakMap();
 
-  function apply(model, isFloor = false) {
+  function forEachMaterial(model, visit) {
     model.traverse((object) => {
       if (!object.isMesh) return;
       const materials = Array.isArray(object.material)
         ? object.material
         : [object.material];
-      for (const material of materials) {
-        if (installed.has(material)) continue;
-        installed.add(material);
-        const compile = material.onBeforeCompile;
-        const originalKey = material.customProgramCacheKey();
-        material.customProgramCacheKey = () =>
-          originalKey + (isFloor ? ":foreground-floor" : ":foreground");
-        material.onBeforeCompile = (shader, renderer) => {
-          compile.call(material, shader, renderer);
-          shader.uniforms.foregroundViewport = viewport;
-          shader.uniforms.foregroundFocusDepth = focusDepth;
-          shader.uniforms.foregroundFrame = frame;
-          shader.uniforms.foregroundEast = east;
-          shader.uniforms.foregroundUp = up;
-          shader.uniforms.foregroundSouth = south;
-          shader.uniforms.foregroundFootprintBounds = footprintBounds;
-          shader.uniforms.foregroundFootprints = footprintMask;
-          shader.vertexShader = shader.vertexShader
-            .replace(
-              "#include <common>",
-              `#include <common>
+      for (const material of materials) visit(material);
+    });
+  }
+
+  function apply(model, isFloor = false) {
+    forEachMaterial(model, (material) => {
+      if (installed.has(material)) return;
+      const compile = material.onBeforeCompile;
+      const cacheKey = material.customProgramCacheKey;
+      const originalKey = cacheKey.call(material);
+      installed.set(material, { compile, cacheKey });
+      material.customProgramCacheKey = () =>
+        originalKey + (isFloor ? ":foreground-floor" : ":foreground");
+      material.onBeforeCompile = (shader, renderer) => {
+        compile.call(material, shader, renderer);
+        shader.uniforms.foregroundViewport = viewport;
+        shader.uniforms.foregroundFocus = focus;
+        shader.uniforms.foregroundFrame = frame;
+        shader.uniforms.foregroundEast = east;
+        shader.uniforms.foregroundUp = up;
+        shader.uniforms.foregroundSouth = south;
+        shader.uniforms.foregroundFootprintBounds = footprintBounds;
+        shader.uniforms.foregroundFootprints = footprintMask;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            `#include <common>
                 varying float foregroundViewDepth;
                 varying vec3 foregroundLevel;
                 uniform vec3 foregroundEast;
                 uniform vec3 foregroundUp;
                 uniform vec3 foregroundSouth;`,
-            )
-            .replace(
-              "#include <project_vertex>",
-              `#include <project_vertex>
+          )
+          .replace(
+            "#include <project_vertex>",
+            `#include <project_vertex>
                 foregroundViewDepth = -mvPosition.z;
                 vec3 sceneryPosition = cameraPosition +
                   transpose(mat3(viewMatrix)) * mvPosition.xyz;
                 foregroundLevel = vec3(dot(sceneryPosition, foregroundEast),
                   dot(sceneryPosition, foregroundUp),
                   dot(sceneryPosition, foregroundSouth));`,
-            );
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              "#include <common>",
-              `#include <common>
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
               varying float foregroundViewDepth;
               varying vec3 foregroundLevel;
               uniform vec2 foregroundViewport;
-              uniform float foregroundFocusDepth;
+              uniform vec4 foregroundFocus;
               uniform vec3 foregroundFrame;
               uniform vec4 foregroundFootprintBounds;
               uniform sampler2D foregroundFootprints;`,
-            )
-            .replace(
-              "#include <clipping_planes_fragment>",
-              `#include <clipping_planes_fragment>
+          )
+          .replace(
+            "#include <clipping_planes_fragment>",
+            `#include <clipping_planes_fragment>
               ${
                 isFloor
                   ? ""
                   : `bool facesUp = false;
-              if (foregroundFocusDepth > 0.0) {
+              if (foregroundFocus.z > 0.0) {
                 // Preserve floor and ramp surfaces seen from above, even high
                 // above the terrain. Walls and undersides can still be cut.
                 vec3 facing = cross(dFdx(foregroundLevel), dFdy(foregroundLevel));
@@ -188,12 +196,18 @@ export function createForegroundWindow(cutaway) {
               }
               vec2 coverage = vec2(0.0);
               float edge = 1.0;
-              if (foregroundFocusDepth > 0.0 &&
-                  foregroundViewDepth < foregroundFocusDepth) {
+              float aperture = 0.0;
+              if (foregroundViewDepth > 0.0 &&
+                  foregroundViewDepth < foregroundFocus.z) {
+                // Bound the cut by the window's sightlines. From halfway to
+                // the origin, the cross-section tapers linearly in view space.
+                float projectionDepth = foregroundFocus.w > 0.0
+                  ? foregroundViewDepth : foregroundFocus.z * 0.5;
+                aperture = min(1.0, (foregroundFocus.z - foregroundViewDepth) / projectionDepth);
                 float halfWidth = max(foregroundViewport.x * 0.5 - foregroundFrame.x, 0.0);
-                vec2 extent = vec2(halfWidth, min(halfWidth * 9.0 / 16.0, foregroundViewport.y * 0.38));
-                float radius = min(foregroundFrame.y, extent.y);
-                vec2 p = abs(gl_FragCoord.xy - foregroundViewport * 0.5) - extent + radius;
+                vec2 extent = aperture * vec2(halfWidth, min(halfWidth * 9.0 / 16.0, foregroundViewport.y * 0.38));
+                float radius = min(aperture * foregroundFrame.y, extent.y);
+                vec2 p = abs(gl_FragCoord.xy - foregroundFocus.xy) - extent + radius;
                 edge = length(max(p, 0.0)) + min(max(p.x, p.y), 0.0) - radius;
                 if (edge < 0.0) {
                   vec2 uv = (foregroundLevel.xz - foregroundFootprintBounds.xy) *
@@ -208,19 +222,18 @@ export function createForegroundWindow(cutaway) {
                 isFloor
                   ? "if (coverage.y < 0.5) discard;"
                   : `bool cutsScenery = coverage.y > 0.5 && foregroundLevel.y > coverage.x && !facesUp;
-                   if (cutsScenery && edge < -foregroundFrame.z) discard;`
+                   if (cutsScenery && edge < -foregroundFrame.z * aperture) discard;`
               }`,
-            )
-            .replace(
-              "#include <opaque_fragment>",
-              isFloor
-                ? "#include <opaque_fragment>"
-                : `if (cutsScenery) outgoingLight = mix(outgoingLight, vec3(0.16, 0.23, 0.27), 0.65);
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            isFloor
+              ? "#include <opaque_fragment>"
+              : `if (cutsScenery) outgoingLight = mix(outgoingLight, vec3(0.16, 0.23, 0.27), 0.65);
                      #include <opaque_fragment>`,
-            );
-        };
-        material.needsUpdate = true;
-      }
+          );
+      };
+      material.needsUpdate = true;
     });
   }
 
@@ -245,10 +258,35 @@ export function createForegroundWindow(cutaway) {
   return {
     floor,
     apply,
-    update(size, depth, sideInset, radius, stroke) {
+    restore(model) {
+      forEachMaterial(model, (material) => {
+        const original = installed.get(material);
+        if (!original) return;
+        material.onBeforeCompile = original.compile;
+        material.customProgramCacheKey = original.cacheKey;
+        material.needsUpdate = true;
+        installed.delete(material);
+      });
+    },
+    update(size, camera, origin, sideInset, radius, stroke) {
       viewport.value = size;
-      focusDepth.value = depth;
+      focus.value.z = 0;
+      if (origin) {
+        viewOrigin.copy(origin).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -viewOrigin.z;
+        if (depth > camera.near) {
+          viewOrigin.applyMatrix4(camera.projectionMatrix);
+          if (Math.max(Math.abs(viewOrigin.x), Math.abs(viewOrigin.y)) <= 1)
+            focus.value.set(
+              (viewOrigin.x * 0.5 + 0.5) * size.x,
+              (viewOrigin.y * 0.5 + 0.5) * size.y,
+              depth,
+              Number(camera.isPerspectiveCamera === true),
+            );
+        }
+      }
       frame.value.set(sideInset, radius, stroke);
+      return focus.value.z > 0;
     },
     dispose() {
       floor?.removeFromParent();

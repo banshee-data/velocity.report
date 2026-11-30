@@ -4,11 +4,14 @@ import {
   pageURL,
   siteIdFromPath,
 } from "./survey-picker-model.js";
-import { surveyTransitRoute } from "./survey-transit-model.js";
+import {
+  SURVEY_DEPARTURE_WINDOW_SECONDS,
+  surveyTransitRoute,
+  surveyWallTimeRemaining,
+} from "./survey-transit-model.js";
 import { initSurveyPage } from "./survey-page.js";
+import { mountSurveyFlightMap } from "./survey-flight-map.js";
 import { mountSurveySite, readPlayerConfig } from "./survey-site.js";
-
-const WARMUP_SECONDS = 8;
 
 export function readSurveyRoute(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -37,12 +40,18 @@ export async function mountSurveyPlaylist(
   const node = host.querySelector("[data-survey-route]");
   const config = readPlayerConfig(node);
   const playlist = orderedSurveyPlaylist(config?.playlist ?? []);
+  const playlistById = new Map(playlist.map((site) => [site.id, site]));
   const citySites = config?.citySites ?? [];
   const sitesById = new Map(citySites.map((site) => [site.id, site]));
   let current;
   let warming;
   let switching = false;
   let queued;
+  let activeRequest;
+  let flightMap;
+  const wideDesktop = matchMedia("(min-width: 1100px)");
+  const showMap = () =>
+    wideDesktop.matches || document.fullscreenElement === host;
   let disposed = false;
   // A new page starts by repeating its own recording. Keep the choice across
   // in-place site changes, including Back and Forward within the playlist.
@@ -53,6 +62,27 @@ export async function mountSurveyPlaylist(
     if (site.recordingId) url.searchParams.set("recording", site.recordingId);
     return url;
   };
+
+  function requestFlight(site, immediate) {
+    const url = urlFor(site);
+    if (!immediate || !activeRequest) {
+      void go(site, url, { immediate });
+    } else if (activeRequest.site === site.id && !activeRequest.departed) {
+      activeRequest.immediate = true;
+    } else if (site.id !== current.id) {
+      queued = {
+        site,
+        url,
+        immediate,
+        address: location.href,
+        afterArrival: activeRequest.departed,
+      };
+      if (!activeRequest.departed) {
+        activeRequest.cancelled = true;
+        discardWarmup();
+      }
+    }
+  }
 
   function release(view) {
     if (!view) return;
@@ -83,7 +113,8 @@ export async function mountSurveyPlaylist(
         if (!repeatAll || view !== current || disposed) return false;
         const next = nextSurvey(playlist, view.id);
         if (!next) return false;
-        void go(next, urlFor(next), { autoplay: true });
+        view.passedEnd = true;
+        if (!switching) void go(next, urlFor(next), { autoplay: true });
         return true;
       },
     });
@@ -162,6 +193,42 @@ export async function mountSurveyPlaylist(
     const link = node.querySelector("[data-survey-next]");
     const repeat = node.querySelector("[data-survey-repeat]");
     const status = node.querySelector("[data-survey-playlist-status]");
+    const countdown = link.querySelector("[data-survey-countdown]");
+    const countdownNumber = countdown.firstElementChild;
+    let countdownStart = 0;
+    let lastSecond = null;
+    let pendingMessage;
+    const syncNext = () => {
+      const canGo = showMap() && !countdown.hidden;
+      link.toggleAttribute("data-can-go", canGo);
+      link.setAttribute(
+        "aria-disabled",
+        String(Boolean(pendingMessage) && !canGo),
+      );
+      link.title = canGo ? "Go now" : pendingMessage || next.title;
+    };
+    view.syncNext = syncNext;
+    view.setCountdown = (seconds) => {
+      if (seconds === null) {
+        if (lastSecond === null && countdown.hidden) return;
+        countdown.hidden = true;
+        countdownStart = 0;
+        lastSecond = null;
+        syncNext();
+        return;
+      }
+      const whole = Math.max(1, Math.ceil(seconds));
+      if (whole === lastSecond) return;
+      lastSecond = whole;
+      countdownStart = Math.max(countdownStart, whole, 1);
+      countdownNumber.textContent = whole;
+      countdown.style.setProperty(
+        "--survey-countdown",
+        `${(whole / countdownStart) * 100}%`,
+      );
+      countdown.hidden = false;
+      syncNext();
+    };
     const url = urlFor(next);
     link.href = url.href;
     link.hidden = false;
@@ -175,56 +242,142 @@ export async function mountSurveyPlaylist(
     link.addEventListener("click", (e) => {
       if (!isPlainClick(e)) return;
       e.preventDefault();
-      void go(next, url);
+      const immediate = link.hasAttribute("data-can-go");
+      const pendingSite = immediate && playlistById.get(activeRequest?.site);
+      requestFlight(pendingSite || next, immediate);
     });
     repeat.addEventListener("click", () => {
       repeatAll = !repeatAll;
       syncRepeat();
       if (repeatAll) warmIfUpcoming(playback.snapshot());
-      else if (!switching) discardWarmup();
+      else if (!switching) {
+        view.setCountdown(null);
+        discardWarmup();
+      }
     });
     function warmIfUpcoming(clock) {
+      if (switching) return;
+      const remaining = surveyWallTimeRemaining(clock);
       if (
-        !switching &&
-        !warming &&
-        repeatAll &&
-        clock.playing &&
-        clock.duration > 0 &&
-        clock.duration - clock.seconds <= WARMUP_SECONDS * clock.rate
+        !repeatAll ||
+        !clock.playing ||
+        clock.loopOpening ||
+        clock.duration <= 0 ||
+        remaining > SURVEY_DEPARTURE_WINDOW_SECONDS
+      ) {
+        view.setCountdown(null);
+        return;
+      }
+      view.setCountdown(remaining);
+      if (
+        !view.skipEarlyFlight &&
+        sitesById.has(view.id) &&
+        sitesById.has(next.id) &&
+        playback.allowsSurveyFlight()
       )
-        void prepare(url);
+        void go(next, url, { autoplay: true, beforeEnd: true });
+      else if (!warming) void prepare(url);
     }
     view.stopClock = playback.onChange(warmIfUpcoming);
     view.setPending = (pending, message) => {
-      link.setAttribute("aria-disabled", String(pending));
+      pendingMessage = pending ? message : null;
+      syncNext();
       status.textContent = message;
     };
   }
 
-  async function go(site, url, { push = true, autoplay } = {}) {
+  async function go(
+    site,
+    url,
+    { push = true, autoplay, beforeEnd, immediate = false } = {},
+  ) {
     if (disposed || site.id === current.id) return;
     if (switching) {
       // History can move while a frame loads, or a seek can finish the
       // incoming recording before its camera has finished zooming in.
       if (!push || autoplay)
-        queued = { site, url, push, autoplay, address: location.href };
+        queued = {
+          site,
+          url,
+          push,
+          autoplay,
+          beforeEnd,
+          immediate,
+          address: location.href,
+        };
       return;
     }
     switching = true;
+    const request = {
+      site: site.id,
+      immediate,
+      departed: false,
+      cancelled: false,
+    };
+    activeRequest = request;
     const outgoing = current;
+    if (beforeEnd) outgoing.passedEnd = false;
     const address = location.href;
     outgoing.setPending?.(true, `Loading ${site.title}`);
+    const radius = outgoing.playback?.surveyOrbitRadius();
+    const from = sitesById.get(outgoing.id);
+    const to = sitesById.get(site.id);
+    const loadingRoute = surveyTransitRoute(from, to, radius, radius);
+    let loadingCountdown =
+      !beforeEnd &&
+      !immediate &&
+      loadingRoute &&
+      outgoing.playback.allowsSurveyFlight();
+    function forecastDeparture() {
+      if (
+        !loadingCountdown ||
+        disposed ||
+        request.cancelled ||
+        request.immediate ||
+        activeRequest !== request ||
+        location.href !== address
+      )
+        return;
+      outgoing.setCountdown?.(
+        outgoing.playback.surveyDepartureDelay(loadingRoute.radialBearing),
+      );
+      requestAnimationFrame(forecastDeparture);
+    }
+    forecastDeparture();
     let incoming = await prepare(url);
     // A speculative warm-up can fail while the reader still has time left.
     // Give an actual navigation one fresh attempt after a failed warm-up.
-    if (!incoming && !disposed && location.href === address) {
+    if (
+      !incoming &&
+      !disposed &&
+      !request.cancelled &&
+      location.href === address
+    ) {
       discardWarmup();
       incoming = await prepare(url);
     }
     if (disposed) return;
-    const isCurrentRequest = () => !disposed && location.href === address;
-    function arrive() {
+    const isCurrentRequest = () =>
+      !disposed && !request.cancelled && location.href === address;
+    const canDepart = () => {
+      if (!isCurrentRequest()) return false;
+      if (!autoplay || request.immediate || request.departed) return true;
+      const clock = outgoing.playback.snapshot();
+      return repeatAll && clock.playing && !clock.loopOpening;
+    };
+    function startIncoming() {
+      request.departed = true;
       const clock = outgoing.playback?.snapshot();
+      if (clock) incoming.playback.setRate(clock.rate);
+      incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
+    }
+    let targetScenery;
+    function transferScenery() {
+      outgoing.playback?.transferSceneryTo(targetScenery);
+    }
+    function arrive() {
+      startIncoming();
+      transferScenery();
       warming = null;
       release(outgoing);
       current = incoming;
@@ -239,35 +392,40 @@ export async function mountSurveyPlaylist(
       if (push) history.pushState({ surveySite: site.id }, "", url.href);
       document.title = incoming.title;
       bind(incoming);
+      syncViewport();
       const heading = incoming.node.querySelector("h1");
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({ preventScroll: true });
       onChange?.(site.id);
-      if (clock) incoming.playback.setRate(clock.rate);
-      incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
     }
 
-    if (incoming && isCurrentRequest()) {
+    if (incoming) targetScenery = await incoming.playback.sceneryReady;
+    const orbit = outgoing.playback?.allowsSurveyFlight();
+    if (incoming && canDepart()) {
       const route = surveyTransitRoute(
-        sitesById.get(outgoing.id),
-        sitesById.get(site.id),
+        from,
+        to,
+        radius,
+        incoming.playback.surveyOrbitRadius(),
       );
-      if (
-        route &&
-        outgoing.playback &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
+      if (route && orbit) {
         try {
           const { flyBetweenSurveys } = await import("./survey-transit.js");
-          if (isCurrentRequest()) {
+          if (canDepart()) {
             await flyBetweenSurveys({
               outgoing,
               incoming,
               route,
+              destinationTitle: site.title,
               citySites,
               coastlineURL: config.coastlineURL,
-              alive: () =>
-                current === incoming ? !disposed : isCurrentRequest(),
+              alive: () => (current === incoming ? !disposed : canDepart()),
+              departNow: () => request.immediate,
+              onAlignmentReady() {
+                loadingCountdown = false;
+              },
+              startIncoming,
+              transferScenery,
               arrive,
             });
           }
@@ -276,12 +434,21 @@ export async function mountSurveyPlaylist(
         }
       }
       if (disposed) return;
-      if (current !== incoming && isCurrentRequest()) arrive();
+      if (
+        current !== incoming &&
+        canDepart() &&
+        (!beforeEnd || request.immediate || outgoing.passedEnd)
+      )
+        arrive();
     }
+    loadingCountdown = false;
     if (current === incoming) {
-      incoming.playback.activateStagedView();
+      incoming.playback.activateStagedView(orbit);
     } else {
-      discardWarmup();
+      const deferUntilEnd = beforeEnd && canDepart();
+      if (deferUntilEnd) outgoing.skipEarlyFlight = true;
+      if (!deferUntilEnd || !incoming) discardWarmup();
+      outgoing.setCountdown?.(null);
       outgoing.setPending?.(
         false,
         incoming ? "" : `Could not load ${site.title}`,
@@ -291,9 +458,10 @@ export async function mountSurveyPlaylist(
       }
     }
     switching = false;
+    activeRequest = null;
     const pending = queued;
     queued = null;
-    if (pending?.address === location.href)
+    if (pending && (pending.afterArrival || pending.address === location.href))
       void go(pending.site, pending.url, pending);
   }
 
@@ -310,6 +478,41 @@ export async function mountSurveyPlaylist(
   }
 
   const controller = new AbortController();
+  const syncViewport = () => {
+    current.syncNext?.();
+    const slot = current.node.querySelector("[data-flight-map-slot]");
+    if (
+      !showMap() ||
+      !slot ||
+      !current.playback ||
+      !citySites.length ||
+      current.url.searchParams.has("angle-preview")
+    )
+      return;
+    flightMap ??= mountSurveyFlightMap(slot, {
+      sites: citySites,
+      coastlineURL: config.coastlineURL,
+      linkFor: ({ id }) => {
+        const site = playlistById.get(id);
+        return site ? urlFor(site).href : null;
+      },
+      select: (id, event) => {
+        if (!isPlainClick(event)) return;
+        event.preventDefault();
+        if (id !== current.id) requestFlight(playlistById.get(id), true);
+      },
+      signal: controller.signal,
+    });
+    flightMap.moveTo(slot);
+    flightMap.markCurrent(current.id);
+  };
+  document.addEventListener("fullscreenchange", syncViewport, {
+    signal: controller.signal,
+  });
+  wideDesktop.addEventListener("change", syncViewport, {
+    signal: controller.signal,
+  });
+  syncViewport();
   if (!onBack && playlist.length > 1)
     window.addEventListener(
       "popstate",

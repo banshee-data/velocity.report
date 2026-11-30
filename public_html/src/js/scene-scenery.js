@@ -6,6 +6,7 @@ const SCENERY_BUNDLE = "../scenery/google-tiles.js";
 
 export const GOOGLE_ACK_KEY = "velocity.scene.google-3d-tiles.acknowledgment";
 export const GOOGLE_ACK_VERSION = "1";
+const GOOGLE_ACK_REVOKED = "velocity:google-3d-acknowledgment-revoked";
 
 function storedAcknowledgment() {
   try {
@@ -49,6 +50,12 @@ export function mountGoogleConsent({
     setEnabled(false, message);
   }
 
+  function forget(message) {
+    acknowledged = false;
+    revoke.disabled = true;
+    off(message);
+  }
+
   on(toggle, "change", () => {
     if (!toggle.checked) off();
     else if (acknowledged) setEnabled(true);
@@ -68,23 +75,29 @@ export function mountGoogleConsent({
   });
   on(dialog, "close", () => toggle.focus());
   on(revoke, "click", () => {
-    acknowledged = false;
     writeAcknowledgment(false);
-    revoke.disabled = true;
-    off("Google 3D imagery acknowledgment removed.");
+    // The storage event reaches other tabs. Staged viewers share this window.
+    window.dispatchEvent(new Event(GOOGLE_ACK_REVOKED));
     if (available) toggle.focus();
+  });
+  on(window, GOOGLE_ACK_REVOKED, () => {
+    forget("Google 3D imagery acknowledgment removed.");
   });
   on(window, "storage", (event) => {
     if (
       (event.key === null || event.key === GOOGLE_ACK_KEY) &&
       !storedAcknowledgment()
     ) {
-      acknowledged = false;
-      revoke.disabled = true;
-      off();
+      forget();
     }
   });
   on(window, "pagehide", () => off());
+  return {
+    inheritAcknowledgment() {
+      acknowledged = true;
+      revoke.disabled = false;
+    },
+  };
 }
 
 /** One in-memory root response for the review page's approved visible frames. */
@@ -117,8 +130,10 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  cutawayToggle,
   revoke,
   creditBar,
+  status,
   diagnosticsPanel,
   scene,
   renderer,
@@ -128,7 +143,6 @@ export function mountSceneScenery({
   signal,
   embedded = false,
 }) {
-  const status = panel.querySelector("[data-scenery-status]");
   const registration = diagnosticsPanel?.querySelector(
     "[data-scenery-registration]",
   );
@@ -142,13 +156,20 @@ export function mountSceneScenery({
   let enabledAt;
   let lastStatsAt = -Infinity;
 
+  function showStatus(message, visible = false) {
+    if (status.textContent !== message) status.textContent = message;
+    if (status.hidden === visible) status.hidden = !visible;
+  }
+
   toggle.disabled = !key || !geography;
   toggle.checked = false;
-  status.textContent = !key
-    ? "Google 3D imagery has no browser key configured."
-    : !geography
-      ? "This recording has no checked geographic placement."
-      : "Google 3D imagery is off.";
+  showStatus(
+    !key
+      ? "Google 3D imagery has no browser key configured."
+      : !geography
+        ? "This recording has no checked geographic placement."
+        : "Google 3D imagery is off.",
+  );
   if (geography && registration) {
     const { sensor, cityOrigin, epoch, record, sceneToCity } = geography;
     const matrix = Array.from({ length: 4 }, (_, row) =>
@@ -174,24 +195,44 @@ export function mountSceneScenery({
 
   const on = (target, event, handler) =>
     target.addEventListener(event, handler, { signal });
-  function stop(message = "Google 3D imagery is off.") {
+  function resetCutaway() {
+    if (!cutawayToggle) return;
+    cutawayToggle.checked = false;
+    cutawayToggle.disabled = !layer || !cutaway?.footprints?.length;
+  }
+  resetCutaway();
+  if (cutawayToggle) on(cutawayToggle, "change", onChange);
+
+  function stop(message = "Google 3D imagery is off.", showError = false) {
     request++;
     layer?.dispose();
     layer = null;
+    resetCutaway();
     createOutline = null;
     toggle.checked = false;
     creditBar.hidden = true;
     credits.textContent = "";
     if (stats) stats.textContent = "";
-    if (!toggle.disabled) status.textContent = message;
+    if (toggle.disabled) status.hidden = true;
+    else showStatus(message, showError);
     onChange();
   }
+
+  const layerTarget = (current) => ({
+    scene,
+    renderer,
+    ecefToScene: geography.ecefToScene,
+    cutaway,
+    onFatal(message) {
+      if (current === request) stop(message, true);
+    },
+  });
 
   async function start(session) {
     if (toggle.disabled || signal.aborted) return;
     const current = ++request;
     toggle.checked = true;
-    status.textContent = "Starting Google 3D imagery…";
+    showStatus("Starting Google 3D imagery…", true);
     enabledAt = performance.now();
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
@@ -203,25 +244,21 @@ export function mountSceneScenery({
       layer = createSceneryLayer({
         key,
         session,
-        scene,
-        renderer,
-        ecefToScene: geography.ecefToScene,
-        cutaway,
-        onFatal: (message) => {
-          if (current === request) stop(message);
-        },
+        ...layerTarget(current),
       });
+      resetCutaway();
       createOutline = createTrackOutline;
       onChange();
     } catch {
       if (current === request)
-        stop("The Google 3D renderer could not start on this browser.");
+        stop("The Google 3D renderer could not start on this browser.", true);
     }
   }
 
+  let consent;
   if (embedded) on(window, "pagehide", () => stop());
   else {
-    mountGoogleConsent({
+    consent = mountGoogleConsent({
       panel,
       toggle,
       revoke,
@@ -234,17 +271,42 @@ export function mountSceneScenery({
   signal.addEventListener("abort", () => stop(), { once: true });
 
   return {
+    transferTo(target) {
+      if (!layer || !target?.adopt({ key, layer, createOutline, enabledAt }))
+        return false;
+      layer = null;
+      stop();
+      return true;
+    },
+    adopt(active) {
+      if (embedded || toggle.disabled || signal.aborted || active.key !== key)
+        return false;
+      active.layer.moveTo(layerTarget(++request));
+      layer?.dispose();
+      ({ layer, createOutline, enabledAt } = active);
+      resetCutaway();
+      consent.inheritAcknowledgment();
+      toggle.checked = true;
+      onChange();
+      return true;
+    },
     setSession(session) {
       if (!embedded) return;
-      if (session) void start(session);
+      if (session && toggle.disabled) status.hidden = false;
+      else if (session) void start(session);
       else stop();
     },
     get active() {
       return layer !== null;
     },
-    update(camera, foregroundFocusDepth, foregroundFrame) {
+    update(camera, foregroundOrigin, foregroundFrame, renderTarget) {
       if (!layer) return null;
-      layer.update(camera, foregroundFocusDepth, foregroundFrame);
+      layer.update(
+        camera,
+        cutawayToggle?.checked ? foregroundOrigin : null,
+        foregroundFrame,
+        renderTarget,
+      );
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;
@@ -253,7 +315,7 @@ export function mountSceneScenery({
         : d.visible
           ? "Google 3D imagery is visible."
           : "Loading Google 3D imagery…";
-      if (status.textContent !== message) status.textContent = message;
+      showStatus(message, d.tileFailure || !d.visible);
       const outline = d.visible ? createOutline : null;
       if (!stats || diagnosticsPanel.hidden) return outline;
       const now = performance.now();

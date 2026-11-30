@@ -3,7 +3,7 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 import { readGeoJSONResponse } from "./scene-map.js";
 import { cityXY } from "./survey-picker-model.js";
 
-async function loadCoastline(url, signal) {
+export async function loadCoastline(url, signal) {
   if (!url) return [];
   try {
     const geo = await readGeoJSONResponse(await fetch(url, { signal }));

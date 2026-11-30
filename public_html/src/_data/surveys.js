@@ -283,6 +283,7 @@ function loadRecording(
       ? vehicleTimelineBands(dir, timeline, model)
       : null,
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
+    hasVantages: fs.existsSync(path.join(dir, "vantages.json")),
     // Gerardus's street geometry, written only where the site's pose is
     // accepted (tools/s2-archive/scene-vectors.py).
     hasVectors: fs.existsSync(path.join(dir, "vectors", "vectors.geojson.gz")),

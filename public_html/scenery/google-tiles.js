@@ -135,7 +135,7 @@ export function createSceneryLayer({
 }) {
   const lifetime = new AbortController();
   const tiles = new TilesRenderer(rootURL);
-  const foreground = createForegroundWindow(cutaway);
+  let foreground;
   const viewport = new Vector2();
   tiles.addEventListener("load-model", ({ scene: model }) =>
     foreground?.apply(model),
@@ -178,7 +178,7 @@ export function createSceneryLayer({
         fatal("Google Maps quota or rate limit reached. Try again later.");
       else if (status === 401 || status === 403) {
         fatal(
-          "Google Maps denied this request. Check the key and website restrictions.",
+          `Google Maps denied this request (HTTP ${status}). Check Map Tiles API access and the website restriction for ${location.origin}.`,
         );
       } else if (root) fatal("Google Maps could not start an imagery session.");
     },
@@ -204,17 +204,37 @@ export function createSceneryLayer({
   });
   tiles.group.matrixAutoUpdate = false;
   tiles.group.matrix.copy(ecefToScene);
-  if (foreground?.floor) scene.add(foreground.floor);
   scene.add(tiles.group);
   let previousCamera;
 
   return {
-    update(camera, foregroundFocusDepth, frame) {
+    moveTo(target) {
+      if (foreground)
+        tiles.forEachLoadedModel((model) => foreground.restore(model));
+      foreground?.dispose();
+      foreground = undefined;
+      cutaway = target.cutaway;
+      scene = target.scene;
+      renderer = target.renderer;
+      onFatal = target.onFatal;
+      tiles.group.matrix.copy(target.ecefToScene);
+      scene.add(tiles.group);
+    },
+    update(camera, foregroundOrigin, frame, renderTarget = renderer) {
       if (lifetime.signal.aborted) return;
-      const pixelRatio = renderer.getPixelRatio();
-      foreground?.update(
-        renderer.getDrawingBufferSize(viewport),
-        foregroundFocusDepth,
+      if (foregroundOrigin && foreground === undefined) {
+        foreground = createForegroundWindow(cutaway);
+        if (foreground) {
+          tiles.forEachLoadedModel((model) => foreground.apply(model));
+          if (foreground.floor) scene.add(foreground.floor);
+        }
+      }
+      camera.updateMatrixWorld();
+      const pixelRatio = renderTarget.getPixelRatio();
+      const windowVisible = foreground?.update(
+        renderTarget.getDrawingBufferSize(viewport),
+        camera,
+        foregroundOrigin,
         frame.inset * pixelRatio,
         frame.radius * pixelRatio,
         pixelRatio,
@@ -224,14 +244,13 @@ export function createSceneryLayer({
         tiles.setCamera(camera);
         previousCamera = camera;
       }
-      camera.updateMatrixWorld();
       tiles.group.updateMatrixWorld(true);
-      tiles.setResolutionFromRenderer(camera, renderer);
+      tiles.setResolutionFromRenderer(camera, renderTarget);
       try {
         tiles.update();
         if (foreground?.floor)
           foreground.floor.visible =
-            foregroundFocusDepth > 0 && tiles.visibleTiles.size > 0;
+            windowVisible && tiles.visibleTiles.size > 0;
       } catch {
         fatal(
           "The Google 3D renderer stopped. Survey playback is still available.",

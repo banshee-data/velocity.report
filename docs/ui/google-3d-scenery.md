@@ -174,20 +174,22 @@ Clean output before building a package with the flag unset. The flag defaults of
 standard build does not emit the provider bundle or decoder files. The browser requests the root
 from `tile.googleapis.com` after a deliberate activation, then forwards the provider's session
 parameter with content requests. The active renderer carries one root across camera changes.
-Site links use the existing survey pages and therefore end the page's session. Each new page
-needs its own activation and starts a new root. Disabling or revoking aborts pending requests,
-removes the imagery group and disposes of the tile and decoder resources. Quota and authorisation
-errors stop the layer and leave native playback available. Expiry or other failures can be
-retried explicitly. Requests omit credentials such as cookies and send an origin-only referrer.
+In-page playlist flights between recordings with checked placement keep the active renderer and
+root session. A full page load needs its own activation and starts a new root. Disabling or revoking
+aborts pending requests, removes the imagery group and disposes of the tile and decoder resources.
+Quota and authorisation errors stop the layer and leave native playback available. Expiry or other
+failures can be retried explicitly. Requests omit credentials such as cookies and send an origin-only
+referrer.
 
 The billable unit is a successful root tileset request. Google currently lists 1,000 free root
 events per month and USD 6 per 1,000 in the first paid global tier. It lists 10,000 roots per
 project per day and a renderer limit of 12,000 queries/minute. Tile requests within an active
 root session of about three hours use renderer quota. Start the approved trial at 20 roots per
 project per day where the console allows and set a billing alert. A daily limit of 20 implies up
-to 620 roots in a 31-day month. For illustration, 250 five-site passes consume 1,250 roots at one
-root per site and cost USD 1.50 for the 250 paid events, assuming the entire free allocation is
-available and ignoring taxes. Track successful roots and paid usage separately from tile request
+to 620 roots in a 31-day month. For illustration, 250 five-site playlist passes use 250 roots if
+each pass retains its initial session. Opening each site in a separate session uses 1,250 roots
+and costs USD 1.50 for the 250 paid events, assuming the entire free allocation is available and
+ignoring taxes. Track successful roots and paid usage separately from tile request
 counts. [SKU and billing trigger](https://developers.google.com/maps/billing-and-pricing/sku-details/maps),
 [Global pricing](https://developers.google.com/maps/billing-and-pricing/pricing#maps-3d-tiles),
 [Quota and limits](https://developers.google.com/maps/documentation/tile/usage-and-billing)

@@ -35,6 +35,12 @@ export function pinTone(p50) {
   return surveySpeedTier(p50) ?? "none";
 }
 
+export function pickerSiteLabel(site) {
+  return site.p50 == null
+    ? "Median speed unavailable"
+    : `P50 ${site.p50.toFixed(1)} mph${site.date ? ` · ${site.date}` : ""}`;
+}
+
 /**
  * One entry per listed site, from surveys.js's sites: its overview position,
  * the latest recording's P50 and label, and whether it can be opened. A site

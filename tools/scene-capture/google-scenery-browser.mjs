@@ -15,6 +15,7 @@ const site = "columbus-broadway";
 const first = `/surveys/${site}/`;
 const second = "/surveys/ashbury-downey/";
 const imagery = "#scene-google-imagery";
+const cutaway = "#scene-google-cutaway";
 const status = "[data-scenery-status]";
 const consoleError = (page) =>
   page.on("pageerror", (error) => {
@@ -173,6 +174,93 @@ async function waitStatus(page, pattern) {
   );
 }
 
+test("the survey flight keeps the active imagery and one Google root", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 640, height: 650 },
+    serviceWorkers: "block",
+  });
+  const tiles = await mockTiles("hyde-ofarrell");
+  // A synthetic coarse tile spans the entire leg, including both orbits.
+  tiles.root.root.boundingVolume.sphere[3] = 2500;
+  tiles.site.root.boundingVolume.sphere[3] = 2500;
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    assert.equal(url.searchParams.get("session"), "mock-session");
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  // Keep the checked placement while making this a renderer handoff test on
+  // software WebGL. The other checks exercise the full surveyed geometry.
+  await context.route("**/vectors/vectors.geojson.gz", async (route) => {
+    const url = route
+      .request()
+      .url()
+      .replace(/\/vectors\/vectors\.geojson\.gz$/, "/placement.json");
+    const { record } = await (await route.fetch({ url })).json();
+    await route.fulfill({
+      json: {
+        type: "FeatureCollection",
+        placement: record,
+        features: [
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [0, 0, 0] },
+            properties: {},
+          },
+        ],
+      },
+    });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  await context.route("**/sf-coastline.geojson.gz", (route) =>
+    route.fulfill({ json: { type: "FeatureCollection", features: [] } }),
+  );
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
+    const frame = window.requestAnimationFrame.bind(window);
+    const start = performance.now();
+    window.requestAnimationFrame = (callback) =>
+      frame((now) => callback(start + (now - start) * 3));
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await openScene(page, `${server.url}/surveys/hyde-ofarrell/`);
+  const play = page.locator("#scene-play");
+  if ((await play.getAttribute("aria-label")) === "Pause")
+    await play.press("Enter");
+  assert.equal(trace.requests.length, 0);
+  await page.locator(imagery).press("Space");
+  await page.locator("[data-scenery-allow]").press("Enter");
+  await waitStatus(page, /imagery is visible/);
+  const next = page.getByRole("link", { name: "Next site" });
+  const destination = await next.getAttribute("href");
+  await next.click();
+  const flight = page.locator(".sv-survey-transit");
+  await flight.waitFor({ timeout: 45000 });
+  assert.match(
+    await page.locator("#scene-scenery-credits").textContent(),
+    /Mock Aerial Survey/,
+  );
+  assert.equal(await page.locator("#scene-scenery-credits").isVisible(), true);
+  await page.waitForURL(destination, { timeout: 25000 });
+  await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(imagery).isChecked(), true);
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    null,
+  );
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    1,
+  );
+});
+
 test("static survey response has no speculative Google resource hints", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
@@ -240,6 +328,8 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await pauseViewer(page);
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
+  assert.equal(await page.locator(cutaway).isEnabled(), false);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   await page.locator(imagery).press("Space");
   assert.ok(
     await page.getByRole("dialog", { name: /enable google/i }).isVisible(),
@@ -263,6 +353,10 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
   await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(cutaway).isEnabled(), true);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
+  await page.locator(cutaway).press("Space");
+  assert.equal(await page.locator(cutaway).isChecked(), true);
   assert.ok(
     await page.getByAltText("Google Maps", { exact: true }).isVisible(),
   );
@@ -270,6 +364,32 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     await page.locator("[data-scenery-credits]").textContent(),
     /Mock Aerial Survey; Mock Geodata/,
   );
+  const desktopHud = await page.evaluate(() => {
+    const box = (selector) =>
+      document.querySelector(selector).getBoundingClientRect();
+    const card = box(".sv-lens__card");
+    const credit = box("#scene-scenery-credits");
+    const labels = box(".scene-stage__notes");
+    const research = box(".scene-stage__notes .sv-preview");
+    const pipeline = box(".scene-stage__notes [data-scene-generator]");
+    return {
+      aligned:
+        Math.abs(card.left - credit.left) < 1 &&
+        Math.abs(card.right - credit.right) < 1,
+      creditFirst: credit.bottom <= labels.top,
+      sharedRow:
+        Math.abs(
+          research.top + research.bottom - pipeline.top - pipeline.bottom,
+        ) < 2,
+      duplicateDate: Boolean(document.querySelector(".sv-loc-meta")),
+    };
+  });
+  assert.deepEqual(desktopHud, {
+    aligned: true,
+    creditFirst: true,
+    sharedRow: true,
+    duplicateDate: false,
+  });
   assert.equal(trace.modules.length, 1);
   const camera = page.getByRole("combobox", { name: "Camera", exact: true });
   const stage = page.locator(".scene-stage");
@@ -316,6 +436,8 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     1,
   );
   await page.locator(imagery).press("Space");
+  assert.equal(await page.locator(cutaway).isEnabled(), false);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   assert.equal(await page.locator("#scene-scenery-credits").isVisible(), false);
   assert.equal(await page.locator("#scene-clock").textContent(), clock);
   assert.equal(
@@ -324,6 +446,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   );
   const afterDisable = trace.requests.length;
   await openScene(page, server.url + second);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   await openScene(page, server.url + first);
   await pauseViewer(page);
   assert.equal(trace.requests.length, afterDisable);
@@ -334,6 +457,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   );
   await page.locator(imagery).press("Space");
   await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(cutaway).isChecked(), false);
   // A recorded settings change in another tab revokes the running layer too.
   const settingsTab = await context.newPage();
   const settingsURL = server.url + "/test-settings";
@@ -409,7 +533,13 @@ test("disable aborts a pending root and service failures leave playback availabl
   });
   const page = await context.newPage();
   consoleError(page);
-  await openScene(page, server.url + first);
+  const vantageRequests = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/vantages.json"))
+      vantageRequests.push(request.url());
+  });
+  await openScene(page, server.url + "/surveys/1st-mission/");
+  assert.deepEqual(vantageRequests, []);
   const layerSwitch = page.locator(imagery);
   await layerSwitch.press("Space");
   const rootRequest = page.waitForRequest((request) =>
@@ -427,12 +557,13 @@ test("disable aborts a pending root and service failures leave playback availabl
   resume();
   for (const [response, message] of [
     [429, /quota or rate limit/],
-    [403, /denied/],
+    [403, /denied.*HTTP 403/],
     ["offline", /could not load imagery/],
   ]) {
     failure = response;
     await layerSwitch.press("Space");
     await waitStatus(page, message);
+    assert.equal(await page.locator(status).isVisible(), true);
   }
   assert.equal(trace.requests.length, 4);
   assert.equal(
@@ -443,7 +574,7 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
-test("Aerial Fly opens layered foreground walls and preserves their ground", async (t) => {
+test("the aerial cutaway tapers to the origin and preserves surrounding geometry", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext();
   await intercept(context, server);
@@ -487,10 +618,13 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
     const walls = [
       addPlane(12, 0xffffff),
       addPlane(23, 0xff0000),
-      addPlane(30.5, 0xff00ff),
+      addPlane(31.25, 0xff00ff),
+      addPlane(40, 0xff6600),
+      addPlane(47, 0xff00ff),
     ];
-    const street = addPlane(31.4, 0x00ff00);
-    const distantWall = addPlane(36, 0x0000ff);
+    for (const wall of walls.slice(2)) wall.scale.setScalar(0.02);
+    const street = addPlane(51, 0x00ff00);
+    const distantWall = addPlane(54, 0x0000ff);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     const rectangle = (minX, minY, maxX, maxY) => [
       [minX, minY],
@@ -514,7 +648,9 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
         [rectangle(-1.1, 11, 1.1, 13), rectangle(0.35, 11.3, 0.65, 12.7)],
         [rectangle(-1.1, 22, 1.1, 24), rectangle(0.35, 22.3, 0.65, 23.7)],
         [rectangle(-1.1, 28, 1.1, 30)],
-        [rectangle(-1.1, 35, 1.1, 37)],
+        [rectangle(-1.1, 39, 1.1, 41)],
+        [rectangle(-1.1, 46, 1.1, 48)],
+        [rectangle(-1.1, 53, 1.1, 55)],
       ],
       groundHeightAt: (east) => (east > 0.63 && east < 0.92 ? null : -1.4),
       groundGeometry,
@@ -528,13 +664,21 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       return rgba;
     };
     const pixel = (x, y) => [...read(x, y).slice(0, 3)];
-    const render = (depth, inset = 8) => {
-      foreground.update(size, depth, inset, 14, 1);
-      renderer.render(scene, camera);
+    const render = (depth, inset = 8, activeCamera = camera, origin) => {
+      activeCamera.updateMatrixWorld();
+      const focus = depth
+        ? (origin ??
+          activeCamera
+            .getWorldDirection(new THREE.Vector3())
+            .multiplyScalar(depth)
+            .add(activeCamera.position))
+        : null;
+      foreground.update(size, activeCamera, focus, inset, 14, 1);
+      renderer.render(scene, activeCamera);
     };
     render(0);
     const disabled = pixel(200, 250);
-    render(32);
+    render(50);
     const enabled = {
       centre: pixel(200, 250),
       insideSide: pixel(12, 250),
@@ -547,12 +691,22 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       wallBase: pixel(200, 165),
       unsurveyedGround: pixel(355, 250),
     };
-    render(32, size.x * 0.1);
+    render(50, size.x * 0.1);
     const desktop = { inside: pixel(44, 250), outside: pixel(35, 250) };
     render(0);
     const restored = pixel(200, 250);
 
     for (const wall of walls) wall.visible = false;
+    const nearOrigin = walls.at(-1);
+    nearOrigin.visible = true;
+    nearOrigin.scale.setScalar(1);
+    render(50);
+    const taperedSide = pixel(250, 250);
+    const taperedCentre = pixel(200, 250);
+    render(50, 8, camera, new THREE.Vector3(-0.3, 0, -50));
+    const pannedOrigin = pixel(140, 250);
+    const pannedCentre = pixel(200, 250);
+    nearOrigin.visible = false;
     street.position.z = -18;
     street.rotation.x = -Math.PI / 3;
     render(0);
@@ -564,8 +718,14 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
     );
 
     street.visible = false;
-    render(32);
+    // This wall is across the street, just four metres past the origin.
+    render(50);
     const distantBuilding = pixel(200, 250);
+    const perspective = new THREE.PerspectiveCamera(50, 0.8, 0.1, 100);
+    nearOrigin.visible = true;
+    render(50, 8, perspective);
+    const perspectiveCentre = pixel(200, 250);
+    nearOrigin.visible = false;
     distantWall.visible = false;
     slab.visible = true;
     camera.position.set(0, 5, -8);
@@ -600,8 +760,13 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       enabled,
       desktop,
       restored,
+      taperedSide,
+      taperedCentre,
+      pannedOrigin,
+      pannedCentre,
       streetUnchanged,
       distantBuilding,
+      perspectiveCentre,
       originalFloor,
       interiorFloor,
       ramp,
@@ -628,8 +793,13 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
   assert.deepEqual(result.desktop.inside, result.enabled.centre);
   assert.deepEqual(result.desktop.outside, result.disabled);
   assert.deepEqual(result.restored, result.disabled);
+  assert.deepEqual(result.taperedSide, [255, 0, 255]);
+  assert.deepEqual(result.taperedCentre, [0, 255, 0]);
+  assert.deepEqual(result.pannedOrigin, result.taperedCentre);
+  assert.deepEqual(result.pannedCentre, result.taperedSide);
   assert.equal(result.streetUnchanged, true);
   assert.deepEqual(result.distantBuilding, [0, 0, 255]);
+  assert.deepEqual(result.perspectiveCentre, result.distantBuilding);
   assert.deepEqual(result.originalFloor, [255, 204, 0]);
   assert.deepEqual(result.interiorFloor, result.originalFloor);
   assert.deepEqual(result.ramp, result.originalFloor);

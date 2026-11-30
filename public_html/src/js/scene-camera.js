@@ -525,6 +525,17 @@ export function createSceneCamera({
     },
     frame,
     applyPreset,
+    orbitRadius(view) {
+      const polar = Math.min(
+        view.level_orbit ? Math.PI / 2 : MAX_POLAR,
+        Math.max(MIN_POLAR, deg(view.polar_deg)),
+      );
+      const distance = Math.min(
+        maxDistance,
+        Math.max(minDistance, state.baseDistance * (view.zoom || 1)),
+      );
+      return distance * Math.sin(polar);
+    },
     applyVantage,
     currentVantage,
     turnAzimuth(radians) {
