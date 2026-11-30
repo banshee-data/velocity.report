@@ -77,10 +77,6 @@ function mapFlight(route, sites, coastlineURL) {
     color: 0x668496,
     side: THREE.DoubleSide,
   });
-  const endpoint = new THREE.MeshBasicMaterial({
-    color: 0x38d9a4,
-    side: THREE.DoubleSide,
-  });
   for (const site of sites) {
     const point = new THREE.Mesh(geometry, marker);
     point.rotation.x = -Math.PI / 2;
@@ -91,13 +87,6 @@ function mapFlight(route, sites, coastlineURL) {
     new THREE.Vector3(route.x, 4, -route.y),
     new THREE.Vector3(route.endX, 4, -route.endY),
   ];
-  for (const position of ends) {
-    const point = new THREE.Mesh(geometry, endpoint);
-    point.scale.setScalar(1.8);
-    point.rotation.x = -Math.PI / 2;
-    point.position.copy(position);
-    scene.add(point);
-  }
   scene.add(
     new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(ends),

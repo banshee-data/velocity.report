@@ -191,6 +191,34 @@ test("the survey flight keeps the active imagery and one Google root", async (t)
     assert.equal(url.searchParams.get("session"), "mock-session");
     return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
   });
+  // Keep the checked placement while making this a renderer handoff test on
+  // software WebGL. The other checks exercise the full surveyed geometry.
+  await context.route("**/vectors/vectors.geojson.gz", async (route) => {
+    const url = route
+      .request()
+      .url()
+      .replace(/\/vectors\/vectors\.geojson\.gz$/, "/placement.json");
+    const { record } = await (await route.fetch({ url })).json();
+    await route.fulfill({
+      json: {
+        type: "FeatureCollection",
+        placement: record,
+        features: [
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [0, 0, 0] },
+            properties: {},
+          },
+        ],
+      },
+    });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  await context.route("**/sf-coastline.geojson.gz", (route) =>
+    route.fulfill({ json: { type: "FeatureCollection", features: [] } }),
+  );
   await context.addInitScript(() => {
     Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
     const frame = window.requestAnimationFrame.bind(window);
@@ -201,6 +229,9 @@ test("the survey flight keeps the active imagery and one Google root", async (t)
   const page = await context.newPage();
   consoleError(page);
   await openScene(page, `${server.url}/surveys/hyde-ofarrell/`);
+  const play = page.locator("#scene-play");
+  if ((await play.getAttribute("aria-label")) === "Pause")
+    await play.press("Enter");
   assert.equal(trace.requests.length, 0);
   await page.locator(imagery).press("Space");
   await page.locator("[data-scenery-allow]").press("Enter");
