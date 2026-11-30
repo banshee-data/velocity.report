@@ -22,6 +22,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { gunzipSync } = require("node:zlib");
 
 const DEFAULT_SCENES = path.join(__dirname, "..", "scenes");
 const DRAC_REPORT = path.resolve(
@@ -173,10 +174,43 @@ function startTime(dir, summary, header) {
  * One recording. `raw` is the dataset path of its raw file: the site's capture
  * for the original export, or `raw_path` in a later recording's summary.json.
  */
+// The exported timeline's spd field includes every class. Derive one compact
+// car-only series from the same published frames as the viewer.
+function carTimelinePeaks(dir, timeline, mphPerMps) {
+  const bucketSeconds = timeline?.bucket_seconds;
+  if (!(bucketSeconds > 0) || !timeline.buckets?.length) return null;
+  const part = path.join(dir, "part-000");
+  const index = readJSON(path.join(part, "index.json"));
+  if (!index?.chunks?.length) return null;
+  const peaks = Array(timeline.buckets.length).fill(null);
+  for (const { c } of index.chunks) {
+    const file = path.join(
+      part,
+      "frames",
+      `chunk_${String(c).padStart(4, "0")}.ndjson.gz`,
+    );
+    if (!fs.existsSync(file)) continue;
+    for (const line of gunzipSync(fs.readFileSync(file))
+      .toString("utf8")
+      .split("\n")) {
+      if (!line.trim()) continue;
+      const frame = JSON.parse(line);
+      const bucket = Math.floor(frame.t / (bucketSeconds * 1e6));
+      if (!(bucket >= 0 && bucket < peaks.length)) continue;
+      for (const track of frame.tr ?? []) {
+        if (track.c !== "car" || !Number.isFinite(track.spd)) continue;
+        const mph = track.spd * mphPerMps;
+        if (peaks[bucket] === null || mph > peaks[bucket]) peaks[bucket] = mph;
+      }
+    }
+  }
+  return peaks;
+}
+
 function loadRecording(
   model,
   { dir, url },
-  { rawPath = null, dataset = null },
+  { rawPath = null, dataset = null, speedLimit = null },
 ) {
   const summary = readJSON(path.join(dir, "summary.json"));
   const header = readJSON(path.join(dir, "part-000", "header.json"));
@@ -188,8 +222,12 @@ function loadRecording(
   const durationSec = source.duration_sec ?? timeline?.duration_sec ?? 0;
   const speed = model.summariseSpeed(
     summary ? summary.vehicle_speed : timeline?.vehicle_speed,
+    speedLimit,
   );
   const sensor = model.sensorKind(source.sensor_id);
+  const hasPlayback = Boolean(
+    header && fs.existsSync(path.join(dir, "manifest.json")),
+  );
   const when = model.recordingWhen(startMs, durationSec);
   return {
     id: model.recordingId(startMs),
@@ -217,9 +255,10 @@ function loadRecording(
     summaryKind: summary
       ? "speed summary"
       : "speed summary and traffic timeline",
-    hasPlayback: Boolean(
-      header && fs.existsSync(path.join(dir, "manifest.json")),
-    ),
+    hasPlayback,
+    carTimelinePeaks: hasPlayback
+      ? carTimelinePeaks(dir, timeline, model.MPS_TO_MPH)
+      : null,
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
     // Gerardus's street geometry, written only where the site's pose is
     // accepted (tools/s2-archive/scene-vectors.py).
@@ -265,6 +304,7 @@ async function loadSurveys({
 
   const sites = index.sites
     .map((site) => {
+      const speedLimit = model.validLimit(site.speed_limit_mph);
       const recordings = recordingDirs(scenesDir, site.id)
         .map((d) =>
           loadRecording(model, d, {
@@ -273,6 +313,7 @@ async function loadSurveys({
               ? (site.capture?.raw_path ?? null)
               : null,
             dataset,
+            speedLimit,
           }),
         )
         .filter(Boolean)
@@ -308,7 +349,7 @@ async function loadSurveys({
         area: site.cells?.area?.display ?? null,
         // The posted limit, from the site's field mark via scenes.json; null
         // until it is known, and the page then draws no limit line.
-        speedLimitMph: model.validLimit(site.speed_limit_mph),
+        speedLimitMph: speedLimit,
         // Operator-measured angles from the field mark, either of which may be
         // null; the 3D viewer turns its grid and compass by them.
         gridAzimuthDeg: site.grid_azimuth_deg ?? null,
@@ -344,6 +385,7 @@ async function loadSurveys({
   const pickerModel = await import("../js/survey-picker-model.js");
   return {
     families: model.FAMILIES,
+    speedThresholdMph: model.SURVEY_SPEED_THRESHOLD_MPH,
     // Pins and rows for the 3D survey picker on /surveys/.
     picker: pickerModel.pickerSites(sites),
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),

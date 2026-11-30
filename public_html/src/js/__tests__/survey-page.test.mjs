@@ -216,9 +216,9 @@ test("speed band labels and note describe the selected band", () => {
 
 test("speed bands stay off when the player cannot name the tracks", () => {
   const recording = { id: "r", speed: { bins: [{ from: 5, to: 10 }] } };
-  assert.equal(connectSpeedBands(null, null, recording, 25), null);
+  assert.equal(connectSpeedBands(null, null, recording), null);
   const unavailable = { highlight: { available: () => false } };
-  assert.equal(connectSpeedBands(null, unavailable, recording, 25), null);
+  assert.equal(connectSpeedBands(null, unavailable, recording), null);
 });
 
 test("the Lens card's CSV lists one row per speed bin", () => {

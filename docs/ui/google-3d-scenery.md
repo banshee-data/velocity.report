@@ -235,10 +235,10 @@ After authorisation, run the following at each site on a desktop browser and a p
 browser. Keep the machine, browser, cache condition, DPR, viewport and network profile with the
 results.
 
-1. Open the published survey under the approved build. Under **Scenery settings**, select **Pause for comparison**, record the
-   clip and playback time, and record diagnostics for the accepted pose, origin, matrix and datum.
-   Check the source record matches the frozen recording. With Google off, time navigation to the
-   first complete independent draw.
+1. Open the published survey under the approved build with `?dev=true`. Pause the timeline and turn off **Fly**.
+   Record the clip and playback time. Read the accepted pose, origin, matrix and datum in **Developer alignment**.
+   Check the source record matches the paused recording. With Google off, time navigation to the first complete
+   independent draw.
 2. Gather independent horizontal and vertical check points and directional controls in a declared
    CRS, height datum and epoch. Include a spread of azimuths, distances and a named road centreline.
    Keep control points separate from the pose fit. For each, compute horizontal Euclidean and
@@ -257,7 +257,7 @@ results.
    observable. The Three.js geometry and texture counts and tile cache estimate are proxies.
    Retain aggregate numbers and observations without saving responses, live tile URLs or imagery.
 5. Repeat from a fresh tab, cancel the first prompt, test a remembered reload, switch surveys, then
-   revoke. Confirm there are zero provider requests while disabled. Check project quota telemetry
+   select **Reset imagery permission** in **Layers**. Confirm there are zero provider requests while disabled. Check project quota telemetry
    against successful roots and keep any shortfalls in the five-site record.
 
 ## Performance findings

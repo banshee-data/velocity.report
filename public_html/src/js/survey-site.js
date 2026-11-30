@@ -68,6 +68,12 @@ export async function mountSurveySite(
       ui: {
         siteId: config.siteId,
         orbitPreview: anglePreview,
+        aerialDistanceScale:
+          !captureView &&
+          !anglePreview &&
+          matchMedia("(max-width: 767px)").matches
+            ? 1.5
+            : 1,
         compass: byId("scene-compass"),
         devPanel: byId("scene-dev"),
         backgroundURL: `${base}/background/background.json.gz`,
@@ -88,6 +94,10 @@ export async function mountSurveySite(
         onWheelPassed: lensWheelHint(doc),
         timelineURL: anglePreview ? null : `${base}/part-000/timeline.json`,
         timelineCanvas: byId("scene-timeline"),
+        timelineDarkTheme: true,
+        surveyTraffic: true,
+        surveyP98: survey.recording.speed?.recordedP98,
+        carTimelinePeaks: survey.recording.carTimelinePeaks,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
         lidarToggle: hasClip ? byId("scene-lidar") : null,
@@ -108,9 +118,9 @@ export async function mountSurveySite(
                 panel: byId("scene-scenery"),
                 cameraSelect: byId("scene-scenery-camera"),
                 toggle: byId("scene-google-imagery"),
+                revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
                 lanesToggle: byId("scene-lanes"),
-                axesToggle: byId("scene-axes"),
                 controlPointsToggle: byId("scene-control-points"),
               }
             : undefined,
@@ -120,6 +130,7 @@ export async function mountSurveySite(
         captureView: byId("scene-capture"),
         captureOutput: byId("scene-capture-out"),
         playToggle: byId("scene-play"),
+        chaseLimitNotice: byId("scene-chase-limit"),
         clock: byId("scene-clock"),
         duration: byId("scene-duration"),
         rate: byId("scene-rate"),

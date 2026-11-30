@@ -1,0 +1,2 @@
+- Refined the survey replay controls and mobile speed summary, capped automatic chase playback at two runs, and used the recorded median to distinguish sites on the survey map.
+- Coloured vehicle outlines, two-second ribbons and timeline buckets from recorded speeds, reserved red for the recording’s P98, and separated the fixed 20 mph comparison from the share exceeding the posted limit. Checked the presentation and Google consent flow in Chromium with mock tiles.

@@ -524,6 +524,10 @@ export function createSceneCamera({
     applyPreset,
     applyVantage,
     currentVantage,
+    turnAzimuth(radians) {
+      state.azimuth += radians;
+      apply();
+    },
     /**
      * @param list a scene's own vantages, or null
      * @param northAzimuthDeg the sensor's zero measured from true north, if

@@ -4,18 +4,21 @@
 // parts of a recording instead of scrubbing blindly through eleven minutes of
 // mostly-quiet street.
 //
-// Traffic diverges from a zero line: vehicles and speed above it, people and
-// bikes below.
+// Traffic diverges from a zero line: vehicles above it, people and bikes below.
 // A road busy with people reads nothing like one busy with cars, and stacking
-// them into one total hides exactly that. Peak speed is overlaid as a line,
-// since the busiest moment and the fastest one are rarely the same one.
+// them into one total hides exactly that.
 //
 // Unclassified returns are deliberately not drawn. They outnumber everything
 // else at some sites, and plotting them would bury the modes the strip exists
 // to compare.
 
 import { gapBand } from "./scene-following.js";
-import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+import {
+  SCENE_COLOURS,
+  SCENE_CSS_COLOURS,
+  SURVEY_CAR_COLOURS,
+} from "./scene-colours.js";
+import { surveySpeedTier } from "./survey-model.js";
 
 /** Matches the class colours used for the boxes, so the strip reads as the same scene. */
 export const MODE_COLOURS = {
@@ -25,24 +28,6 @@ export const MODE_COLOURS = {
   other: "#3d4a52",
 };
 
-const SPEED_COLOUR = "#f2a65a";
-
-/** Maximum recorded bucket speed in each recording-relative five-minute interval. */
-export function fiveMinuteSpeeds(buckets, bucketSeconds, duration) {
-  const result = Array.from({ length: Math.ceil(duration / 300) }, (_, i) => ({
-    start: i * 300,
-    end: Math.min(duration, (i + 1) * 300),
-    speed: 0,
-  }));
-  buckets.forEach((b, i) => {
-    const time = Number.isFinite(b.t) ? b.t : i * bucketSeconds;
-    const bin = result[Math.floor(time / 300)];
-    if (bin && time < duration && Number.isFinite(b.spd))
-      bin.speed = Math.max(bin.speed, b.spd);
-  });
-  return result;
-}
-
 /**
  * Renders a timeline summary into a canvas and reports scrub positions.
  *
@@ -51,6 +36,7 @@ export function fiveMinuteSpeeds(buckets, bucketSeconds, duration) {
  * @param {object} opts.summary timeline.json contents
  * @param {number} opts.duration scene length in seconds
  * @param {(seconds:number)=>void} opts.onSeek
+ * @param {boolean} [opts.darkTheme] The canvas theme, when it differs from the OS preference.
  */
 export function createTimelineStrip({
   canvas,
@@ -58,6 +44,10 @@ export function createTimelineStrip({
   duration,
   onSeek,
   mode = "traffic",
+  darkTheme,
+  cycleColour = MODE_COLOURS.cycle,
+  carTimelinePeaks,
+  p98,
   reviewPeriods,
 }) {
   const lifecycle = new AbortController();
@@ -69,6 +59,11 @@ export function createTimelineStrip({
     );
   const buckets = summary?.buckets ?? [];
   const bucketSeconds = summary?.bucket_seconds ?? 5;
+  const carBarColours = carTimelinePeaks?.map((mph) => {
+    const colour =
+      SURVEY_CAR_COLOURS[surveySpeedTier(mph, p98)] ?? SCENE_COLOURS.dynamic;
+    return `#${colour.toString(16).padStart(6, "0")}`;
+  });
   // A near-empty scene would otherwise scale its noise to full height.
   // The taller of the two directions sets the scale, so neither half clips and
   // a bar means the same count whichever way it points.
@@ -134,9 +129,7 @@ export function createTimelineStrip({
           Math.max((b.ped ?? 0) + (b.cyc ?? 0), b.veh ?? 0),
         ),
       );
-      const speeds = fiveMinuteSpeeds(buckets, bucketSeconds, span);
-      const maxSpeed = Math.max(1, ...speeds.map((b) => b.speed));
-      const barW = Math.max(1, w / Math.max(visibleBuckets.length, 1));
+      const barW = w / Math.max(visibleBuckets.length, 1);
       // Zero sits in the middle. Vehicles grow upwards; people and bikes grow
       // downwards, so the two halves of a street's traffic can be compared
       // against each other rather than stacked into one indistinct total.
@@ -148,13 +141,20 @@ export function createTimelineStrip({
 
       visibleBuckets.forEach((b, i) => {
         const x = i * barW;
-        const barWidth = Math.max(barW - 0.5, 0.5);
+        const barWidth = barW - Math.min(0.5, barW * 0.12);
 
         // Upward: vehicles.
         const veh = b.veh ?? 0;
         if (veh > 0) {
-          ctx.fillStyle = MODE_COLOURS.vehicle;
-          ctx.fillRect(x, mid - veh * scale, barWidth, veh * scale);
+          const colour = carBarColours
+            ? (carBarColours[i] ?? SCENE_CSS_COLOURS.dynamic)
+            : MODE_COLOURS.vehicle;
+          ctx.fillStyle = colour;
+          const height =
+            colour === SCENE_CSS_COLOURS.speedP98
+              ? Math.max(veh * scale, 1)
+              : veh * scale;
+          ctx.fillRect(x, mid - height, barWidth, height);
         }
 
         // Downward: people, then bikes stacked below them.
@@ -166,25 +166,11 @@ export function createTimelineStrip({
           const v = b[key] ?? 0;
           if (v <= 0) continue;
           const barH = v * scale;
-          ctx.fillStyle = MODE_COLOURS[mode];
+          ctx.fillStyle = mode === "cycle" ? cycleColour : MODE_COLOURS[mode];
           ctx.fillRect(x, down, barWidth, barH);
           down += barH;
         }
       });
-
-      // Hold each five-minute maximum through its interval; only vertical steps
-      // join bins, with the final partial interval ending at the recording edge.
-      ctx.beginPath();
-      ctx.strokeStyle = SPEED_COLOUR;
-      ctx.lineWidth = 1.5;
-      speeds.forEach((b, i) => {
-        const x = (b.start / span) * w;
-        const y = mid - 3 - (b.speed / maxSpeed) * (halfH - 4);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-        ctx.lineTo((b.end / span) * w, y);
-      });
-      ctx.stroke();
 
       // The zero line last, so it reads on top of everything.
       ctx.strokeStyle = "rgba(207, 227, 232, 0.45)";
@@ -223,7 +209,9 @@ export function createTimelineStrip({
     // throws where there is none, and draw() runs on construction, so the
     // strip could not be built outside a browser. No scheme to ask means dark.
     const isDarkMode =
-      globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+      darkTheme ??
+      globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ??
+      true;
     ctx.strokeStyle = isDarkMode ? "#ffffff" : "#111827";
     ctx.lineWidth = 2;
     ctx.beginPath();

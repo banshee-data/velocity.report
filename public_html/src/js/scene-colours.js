@@ -1,3 +1,5 @@
+import { surveySpeedTier } from "./survey-model.js";
+
 // Shared colour roles for the game, the homepage illustration and the surveys.
 // The site stylesheet exposes these same values to the DOM.
 export const SCENE_COLOURS = Object.freeze({
@@ -9,6 +11,11 @@ export const SCENE_COLOURS = Object.freeze({
   vehicle: 0xf2504b,
   vehicleShade: 0x7f2a33,
   cycle: 0x6aa9ff,
+  surveyCarSlow: 0x38bdf8,
+  surveyCarFast: 0xdc7840,
+  surveyCycle: 0xbc98f2,
+  surveyBird: 0x9d9ba3,
+  speedP98: 0xf25f5c,
   walking: 0x10b981,
   primary: 0x10b981,
   primaryInk: 0x07090c,
@@ -58,4 +65,21 @@ export function sceneTrackColour(className) {
   if (className === "bird" || className === "noise")
     return SCENE_COLOURS[className];
   return SCENE_COLOURS.dynamic;
+}
+
+export const SURVEY_CAR_COLOURS = Object.freeze({
+  under: SCENE_COLOURS.surveyCarSlow,
+  over: SCENE_COLOURS.surveyCarFast,
+  p98: SCENE_COLOURS.speedP98,
+});
+
+export function surveyTrackColour(className, mph, p98) {
+  if (className === "car")
+    return (
+      SURVEY_CAR_COLOURS[surveySpeedTier(mph, p98)] ?? SCENE_COLOURS.dynamic
+    );
+  if (roadUserKind(className) === "cycle") return SCENE_COLOURS.surveyCycle;
+  if (className === "bird") return SCENE_COLOURS.surveyBird;
+  if (roadUserKind(className) === "vehicle") return SCENE_COLOURS.dynamic;
+  return sceneTrackColour(className);
 }

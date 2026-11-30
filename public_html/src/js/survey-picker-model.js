@@ -4,6 +4,8 @@
  * the Eleventy build and the tests use it as the browser does.
  */
 
+import { surveySpeedTier } from "./survey-model.js";
+
 /**
  * The overview's origin, the city frame of the Google 3D scenery work: 37.76° N,
  * 122.44° W. Positions are neighbourhood-level field-map readings, so a local
@@ -22,22 +24,20 @@ export function cityXY(lat, lon, origin = CITY_ORIGIN) {
   };
 }
 
-/** Pin stem height in metres: P85 above 15 mph, so differences read. */
-export function pinHeight(p85) {
-  if (!Number.isFinite(p85)) return 0;
-  return 120 + Math.max(0, p85 - 15) * 60;
+/** Pin stem height in metres: P50 above 15 mph, so differences read. */
+export function pinHeight(p50) {
+  if (!Number.isFinite(p50)) return 0;
+  return 120 + Math.max(0, p50 - 15) * 60;
 }
 
-/** Pin tone: at or over the posted limit, under it, or not measured. */
-export function pinTone(p85, limit) {
-  if (!Number.isFinite(p85)) return "none";
-  if (!Number.isFinite(limit)) return "under";
-  return p85 >= limit ? "over" : "under";
+/** Pin tone uses the common 20 mph cutoff for the latest median. */
+export function pinTone(p50) {
+  return surveySpeedTier(p50) ?? "none";
 }
 
 /**
  * One entry per listed site, from surveys.js's sites: its overview position,
- * the latest recording's P85 and label, and whether it can be opened. A site
+ * the latest recording's P50 and label, and whether it can be opened. A site
  * with no position is left out of the overview (it stays in the table).
  */
 export function pickerSites(sites, origin = CITY_ORIGIN) {
@@ -48,7 +48,7 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
     )
     .map((s) => {
       const latest = s.latest ?? s.recordings?.at(-1) ?? null;
-      const p85 = latest?.speed?.p85 ?? null;
+      const p50 = latest?.speed?.p50 ?? null;
       const { x, y } = cityXY(s.position.lat, s.position.lon, origin);
       const opens = Boolean(
         s.published && s.page && latest?.hasPlayback === true,
@@ -60,12 +60,11 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
         cell: s.cell ?? null,
         x: Math.round(x),
         y: Math.round(y),
-        p85,
-        limit: s.speedLimitMph ?? null,
+        p50,
         date: latest?.label ?? null,
         opens,
-        tone: pinTone(p85, s.speedLimitMph),
-        height: Math.round(pinHeight(p85)),
+        tone: pinTone(p50),
+        height: Math.round(pinHeight(p50)),
       };
     });
 }

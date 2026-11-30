@@ -159,10 +159,12 @@ export function renderFollowingStats(host, following) {
   host.append(key);
 }
 
-export function sceneTrackLabel(track, mph, review = false) {
+export function sceneTrackLabel(track, mph, review = false, speedText) {
   const vehicle = ["car", "bus", "truck"].includes(track?.c);
   const speed =
-    vehicle && Number.isFinite(mph) && mph >= 1 ? `${Math.round(mph)} mph` : "";
+    vehicle && Number.isFinite(mph) && mph >= 1
+      ? (speedText ?? `${Math.round(mph)} mph`)
+      : "";
   if (review) {
     const f = track?.following;
     const minimum = gapBand(f?.track_minimum_time_gap_s)

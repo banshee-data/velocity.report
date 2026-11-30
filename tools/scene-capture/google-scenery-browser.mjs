@@ -145,11 +145,23 @@ async function openScene(page, url) {
   );
 }
 
-async function openScenerySettings(page) {
-  const settings = page.locator("[data-scenery-details]");
-  if (!(await settings.evaluate((element) => element.open))) {
-    await settings.locator(":scope > summary").press("Enter");
-  }
+async function pauseViewer(page) {
+  const fly = page.locator("#scene-fly");
+  if ((await fly.getAttribute("aria-checked")) === "true")
+    await fly.press("Enter");
+  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  if (await pause.count()) await pause.press("Enter");
+}
+
+async function copyCameraView(page) {
+  const output = page.locator("#scene-capture-out");
+  await output.evaluate((node) => {
+    node.hidden = true;
+    node.textContent = "";
+  });
+  await page.locator("#scene-capture").evaluate((button) => button.click());
+  await output.waitFor({ state: "visible" });
+  return JSON.parse(await output.textContent());
 }
 
 async function waitStatus(page, pattern) {
@@ -236,10 +248,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.locator(imagery).press("Space");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(imagery).isChecked(), false);
-  await openScenerySettings(page);
-  await page
-    .getByRole("button", { name: "Pause for comparison" })
-    .press("Enter");
+  await pauseViewer(page);
   const clock = await page.locator("#scene-clock").textContent();
   const speedCard = await page
     .locator("[data-family=speed]")
@@ -272,8 +281,30 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   assert.ok(await timeline.isVisible());
   for (const mode of ["ortho", "chase", "street"])
     await camera.selectOption(mode);
+  const spin = stage.getByRole("switch", { name: "Spin", exact: true });
+  assert.equal(await spin.getAttribute("aria-checked"), "false");
+  const initial = await copyCameraView(page);
+  await spin.press("Enter");
+  assert.equal(await spin.getAttribute("aria-checked"), "true");
+  assert.equal(
+    await spin.evaluate(
+      (button) => getComputedStyle(button, "::before").content,
+    ),
+    "none",
+  );
+  await page.evaluate(async () => {
+    for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+  });
+  const rotated = await copyCameraView(page);
+  assert.notEqual(rotated.azimuth_deg, initial.azimuth_deg);
+  for (const key of ["polar_deg", "zoom", "offset_x", "offset_y"])
+    assert.equal(rotated[key], initial[key]);
+  assert.equal(await camera.inputValue(), "street");
+  await spin.press("Enter");
+  assert.equal(await spin.getAttribute("aria-checked"), "false");
+
+  await camera.selectOption("ortho");
   const fly = stage.getByRole("switch", { name: "Fly", exact: true });
-  assert.equal(await fly.getAttribute("aria-checked"), "false");
   await fly.press("Enter");
   assert.equal(await camera.inputValue(), "aerial");
   await fly.press("Enter");
@@ -325,9 +356,8 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
   await waitStatus(page, /imagery is visible/);
-  await openScenerySettings(page);
   await page
-    .getByRole("button", { name: "Forget Google acknowledgment" })
+    .getByRole("button", { name: "Reset imagery permission" })
     .press("Enter");
   await waitStatus(page, /acknowledgment removed/);
   assert.equal(
@@ -407,6 +437,365 @@ test("disable aborts a pending root and service failures leave playback availabl
   );
   assert.equal(await page.locator(imagery).isChecked(), false);
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
+});
+
+test("phone controls and attribution stay in place when Vehicle chase pauses", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: "light",
+  });
+  const tiles = await mockTiles();
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await openScene(page, server.url + first);
+  await pauseViewer(page);
+  await page.locator(imagery).press("Space");
+  await page
+    .getByRole("button", { name: "Enable Google 3D imagery" })
+    .press("Enter");
+  await waitStatus(page, /imagery is visible/);
+  assert.equal(
+    await page.getByRole("switch", { name: "Sensor axes" }).count(),
+    0,
+  );
+  assert.doesNotMatch(
+    await page.locator("#scene-timeline-key").textContent(),
+    /Max speed/,
+  );
+
+  const measure = () =>
+    page.evaluate(() => {
+      const box = (selector) =>
+        document.querySelector(selector).getBoundingClientRect().toJSON();
+      return {
+        research: box(".sv-preview"),
+        layers: box(".scene-stage__controls summary"),
+        fly: box("#scene-fly"),
+        camera: box("#scene-scenery-camera"),
+        switches: box(".scene-stage__switches"),
+        transport: box(".scene-transport"),
+        play: box("#scene-play"),
+        chevron: box("[data-lens-collapse]"),
+        clock: box("#scene-clock"),
+        timeline: box("#scene-timeline"),
+        panel: box("[data-lens-panel]"),
+        rate: box("#scene-rate"),
+        summary: box("#lens-summary"),
+        recording: box("[data-lens-recording]"),
+        backArrow: box(".sv-crumb a span"),
+        share: box("[data-share]"),
+        pipeline: box("[data-scene-generator]"),
+        credits: box("#scene-scenery-credits"),
+        compass: box("#scene-compass"),
+        frame: box(".scene-stage"),
+      };
+    });
+  const verticalCentre = (box) => (box.top + box.bottom) / 2;
+  const collapse = page.locator("[data-lens-collapse]");
+  const layers = page.locator(".scene-stage__controls summary");
+  assert.match(await layers.textContent(), /Layers\s*$/);
+  const fly = page.getByRole("switch", { name: "Fly", exact: true });
+  const radius = (button) =>
+    button.evaluate((element) => getComputedStyle(element).borderRadius);
+  assert.equal(await radius(layers), await radius(fly));
+  assert.equal(
+    await fly.evaluate(
+      (button) => getComputedStyle(button, "::before").content,
+    ),
+    "none",
+  );
+  assert.match(
+    await page
+      .getByRole("button", { name: "Share", exact: true })
+      .textContent(),
+    /^Share ↗$/,
+  );
+
+  const miniChart = page.locator(".sv-lens__chart-narrow svg:visible");
+  for (const label of ["P50", "P85", "P98"])
+    assert.ok(await miniChart.getByText(label, { exact: true }).isVisible());
+  assert.ok(await miniChart.getByText(/^LIMIT: \d+$/).isVisible());
+  assert.equal(
+    await miniChart.getByText("P98", { exact: true }).getAttribute("fill"),
+    "#f25f5c",
+  );
+  assert.ok(await page.locator(".sv-finding__max:visible").isVisible());
+  assert.ok(
+    await page
+      .locator(".sv-lens__stats .sv-lens__over:visible")
+      .evaluate((node) => getComputedStyle(node).color === "rgb(220, 120, 64)"),
+  );
+  assert.equal(
+    await page.locator(".sv-lens__eyebrow:visible").textContent(),
+    "Median · P50",
+  );
+  const medianPoint = page.locator(".sv-lens__big:visible [data-median-tone]");
+  assert.equal(await medianPoint.textContent(), ".");
+  assert.equal(
+    await medianPoint.evaluate((node) => getComputedStyle(node).color),
+    "rgb(56, 189, 248)",
+  );
+  for (const role of ["over", "p85", "p98"]) {
+    const stat = page.locator(`.sv-lens__stats .sv-lens__${role}:visible`);
+    assert.ok(
+      await stat.evaluate(
+        (node) =>
+          getComputedStyle(node.querySelector("dt")).color ===
+          getComputedStyle(node.querySelector("dd")).color,
+      ),
+    );
+  }
+  assert.deepEqual(
+    await page
+      .locator(".sv-keynums__cell--max:visible")
+      .evaluate((node) => [
+        getComputedStyle(node).backgroundColor,
+        getComputedStyle(node.querySelector("dd")).color,
+      ]),
+    ["rgb(255, 255, 255)", "rgb(0, 0, 0)"],
+  );
+  assert.ok(
+    await page
+      .locator(".sv-lens__stats:visible")
+      .getByText("> 20 mph", { exact: true })
+      .isVisible(),
+  );
+  assert.equal(
+    await page
+      .locator('#scene-scenery-camera option[value="chase"]')
+      .textContent(),
+    "Chase",
+  );
+  assert.doesNotMatch(
+    await miniChart.getAttribute("aria-label"),
+    /vehicle tracks/,
+  );
+  const wideChart = page.locator(".sv-lens__chart-wide svg").last();
+  const cutoff = wideChart.getByText("20", { exact: true });
+  assert.equal(await cutoff.getAttribute("font-weight"), "700");
+  assert.equal(await cutoff.getAttribute("fill"), "#fff");
+  assert.equal(await miniChart.getByText("20", { exact: true }).count(), 0);
+  assert.equal(await wideChart.getByText(/^\d+%$/).count(), 0);
+  assert.doesNotMatch(
+    await page
+      .locator("[data-family=speed] .sv-card__head:visible")
+      .textContent(),
+    /% exceeded/,
+  );
+
+  const rate = page.getByRole("combobox", { name: "Playback speed" });
+  assert.ok(await rate.isVisible());
+  assert.deepEqual(await rate.locator("option").allTextContents(), [
+    "1×",
+    "2×",
+    "4×",
+    "8×",
+    "16×",
+  ]);
+  await rate.selectOption("2");
+  assert.equal(await rate.inputValue(), "2");
+  await rate.selectOption("8");
+  const timelineCanvas = page.locator("#scene-timeline");
+  await timelineCanvas.press("Home");
+  assert.deepEqual(
+    await timelineCanvas.evaluate((canvas) => [
+      ...canvas.getContext("2d").getImageData(0, 2, 1, 1).data,
+    ]),
+    [255, 255, 255, 255],
+  );
+  assert.equal(
+    await timelineCanvas.evaluate(
+      (canvas) => getComputedStyle(canvas).backgroundColor,
+    ),
+    "rgba(0, 0, 0, 0)",
+  );
+  for (const button of [page.locator("#scene-play"), collapse]) {
+    assert.equal((await button.textContent()).trim(), "");
+    assert.equal(
+      await button.evaluate((node) => getComputedStyle(node).borderRadius),
+      "50%",
+    );
+  }
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const expanded = await measure();
+    assert.equal(
+      await page
+        .locator("#lens-summary")
+        .evaluate((node) => getComputedStyle(node).borderBottomWidth),
+      "1px",
+    );
+    assert.ok(expanded.summary.height > 0);
+    const mphUnit = await page
+      .locator(".sv-lens__big:visible .sv-lens__unit")
+      .boundingBox();
+    const chart = await miniChart.boundingBox();
+    assert.ok(mphUnit && chart && mphUnit.x + mphUnit.width <= chart.x);
+    const lead = await page.locator(".sv-lens__lead:visible").boundingBox();
+    const chartSection = page.locator(".sv-lens__chart:visible");
+    const chartBounds = await chartSection.boundingBox();
+    assert.ok(lead && chartBounds);
+    assert.ok(Math.abs(lead.width - chartBounds.width) < 1);
+    assert.ok(
+      Math.abs(
+        lead.x +
+          lead.width -
+          (expanded.summary.left + expanded.summary.right) / 2,
+      ) < 1,
+    );
+    assert.equal(
+      await chartSection.evaluate(
+        (node) => getComputedStyle(node).borderInlineStartWidth,
+      ),
+      "1px",
+    );
+    for (const key of ["research", "pipeline", "credits", "compass"])
+      assert.ok(expanded[key].bottom <= expanded.panel.top);
+    await collapse.press("Enter");
+    const layout = await measure();
+    assert.equal(layout.summary.height, 0);
+    for (const key of ["play", "clock", "timeline", "rate", "chevron"]) {
+      assert.deepEqual(
+        layout[key],
+        expanded[key],
+        `${key} stays fixed at ${width}px`,
+      );
+    }
+    assert.equal(layout.play.width, layout.play.height);
+    assert.equal(layout.chevron.width, layout.chevron.height);
+    assert.ok(layout.clock.right <= layout.timeline.left);
+    assert.ok(layout.timeline.left - layout.clock.right <= 6);
+    assert.ok(layout.rate.left > layout.timeline.right);
+    assert.ok(layout.chevron.left > layout.rate.right);
+    assert.ok(layout.chevron.right < layout.frame.right);
+    assert.ok(
+      Math.abs(
+        verticalCentre(layout.recording) - verticalCentre(layout.share),
+      ) < 2,
+    );
+    assert.ok(layout.recording.right <= layout.share.left);
+    assert.ok(layout.backArrow.width > 0);
+    assert.ok(layout.layers.top >= layout.share.bottom);
+    assert.ok(
+      layout.layers.right < layout.fly.left &&
+        layout.fly.right < layout.camera.left,
+    );
+    for (const control of [layout.fly, layout.camera]) {
+      assert.ok(
+        Math.abs(verticalCentre(control) - verticalCentre(layout.layers)) < 2,
+      );
+      assert.ok(control.height > 0 && control.right < layout.frame.right);
+    }
+    assert.ok(
+      layout.switches.height > 0 && layout.switches.top >= layout.camera.bottom,
+    );
+    assert.ok(layout.switches.right <= layout.frame.right);
+    for (const item of [layout.research, layout.pipeline]) {
+      assert.ok(item.height > 0 && layout.credits.bottom <= item.top);
+    }
+    const labelGap = layout.research.left - layout.pipeline.right;
+    assert.equal(labelGap, 4);
+    assert.equal(
+      layout.panel.top -
+        Math.max(layout.research.bottom, layout.pipeline.bottom),
+      labelGap,
+    );
+    assert.ok(
+      Math.abs(
+        verticalCentre(layout.pipeline) - verticalCentre(layout.research),
+      ) < 2,
+    );
+    assert.ok(
+      layout.credits.height > 0 && layout.credits.bottom <= layout.panel.top,
+    );
+    assert.ok(layout.compass.left > layout.credits.right);
+    assert.ok(layout.compass.right >= layout.frame.right - 16);
+    assert.ok(layout.compass.bottom <= layout.panel.top);
+    assert.ok(layout.compass.bottom >= layout.panel.top - 14);
+    assert.ok(layout.panel.bottom >= layout.frame.bottom - 16);
+    assert.ok(layout.panel.height <= layout.transport.height + 16);
+    assert.ok(
+      Math.abs(verticalCentre(layout.timeline) - verticalCentre(layout.panel)) <
+        2,
+    );
+    await collapse.press("Enter");
+  }
+  await collapse.press("Enter");
+  await page.locator(".scene-stage__controls summary").press("Enter");
+
+  const research = page.locator(".sv-preview summary");
+  await research.press("Enter");
+  const note = await page.locator(".sv-preview p").boundingBox();
+  assert.ok(note && note.x >= 0 && note.x + note.width <= 320);
+  await research.press("Enter");
+
+  const compass = page.locator("#scene-compass");
+  await compass.scrollIntoViewIfNeeded();
+  assert.ok(
+    await compass.evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(
+        document.elementFromPoint(x + width / 2, y + height / 2),
+      );
+    }),
+  );
+
+  const camera = page.getByRole("combobox", { name: "Camera", exact: true });
+  const play = page.locator("#scene-play");
+  const timeline = page.locator("#scene-timeline");
+  const notice = page.locator("#scene-chase-limit");
+  const startNearEnd = async () => {
+    await timeline.press("End");
+    await timeline.press("ArrowLeft");
+    const end = Number(await timeline.getAttribute("aria-valuemax"));
+    assert.equal(Number(await timeline.getAttribute("aria-valuenow")), end - 1);
+    await play.press("Enter");
+  };
+
+  await camera.selectOption("street");
+  await camera.selectOption("aerial");
+  assert.equal((await copyCameraView(page)).zoom, 1.5);
+
+  await camera.selectOption("chase");
+  await startNearEnd();
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("#scene-timeline").getAttribute("aria-valuenow"),
+      ) < 8,
+    undefined,
+    { polling: 100 },
+  );
+  assert.equal(await play.getAttribute("aria-label"), "Pause");
+  assert.equal(await notice.isVisible(), false);
+  await play.press("Enter");
+  await startNearEnd();
+  await notice.waitFor({ state: "visible" });
+  assert.match(await notice.textContent(), /two playthroughs/);
+  assert.equal(await play.getAttribute("aria-label"), "Play");
+  assert.equal(
+    await timeline.getAttribute("aria-valuenow"),
+    await timeline.getAttribute("aria-valuemax"),
+  );
+  await play.press("Enter");
+  assert.equal(await notice.isVisible(), false);
+  assert.equal(await play.getAttribute("aria-label"), "Pause");
+  assert.equal(
+    trace.requests.filter((url) => url.pathname.endsWith("/root.json")).length,
+    1,
+  );
 });
 
 test("the angle review shares one opted-in imagery session across visible previews", async (t) => {
@@ -561,11 +950,8 @@ test(
         tiles = await mockTiles(siteId);
         bytes = 0;
         trace.requests.length = 0;
-        await openScene(page, `${server.url}/surveys/${siteId}/`);
-        await openScenerySettings(page);
-        await page
-          .getByRole("button", { name: "Pause for comparison" })
-          .press("Enter");
+        await openScene(page, `${server.url}/surveys/${siteId}/?dev=true`);
+        await pauseViewer(page);
         await page.locator(imagery).press("Space");
         await page
           .getByRole("button", { name: "Enable Google 3D imagery" })

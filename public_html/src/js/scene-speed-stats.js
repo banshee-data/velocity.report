@@ -1,8 +1,10 @@
+import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const METRICS = [
   ["max", "Maximum", "#2d1e2f"],
-  ["p98", "p98", "#f25f5c"],
+  ["p98", "p98", SCENE_CSS_COLOURS.speedP98],
   ["p85", "p85", "#f7b32b"],
   ["p50", "p50", "#fbd92f"],
 ];

@@ -9,7 +9,9 @@
     <h2 class="sv-card__title" id="speed-title-{{ rec.id }}">{{ family.name }}</h2>
     {{ sv.status("measured") }}
     <span class="sv-spacer"></span>
-    {% if view.limit %}<span class="sv-reftag" title="Compared with the posted legal limit">LAW</span>{% endif %}
+    {% if view.limit %}
+      <span class="sv-reftag" title="Compared with the posted legal limit">LAW</span>
+    {% endif %}
     <span class="sv-mono sv-hide-narrow">{{ family.definition }}</span>
   </div>
 
@@ -17,8 +19,10 @@
     <figure class="sv-speed__chart">
       {{ sv.chart(rec.charts.wide, rec.charts.narrow, "sv-chart--histogram") }}
       <figcaption class="sv-legend">
-        <span><i class="sv-swatch sv-swatch--under"></i>{% if view.limit %}below limit{% else %}vehicles{% endif %}</span>
-        {% if view.limit %}<span><i class="sv-swatch sv-swatch--over"></i>at or above limit</span>{% endif %}
+        <span><i class="sv-swatch sv-swatch--under"></i>Below {{ view.speedThresholdMph }} mph</span>
+        <span><i class="sv-swatch sv-swatch--over"></i>{{ view.speedThresholdMph }} mph{% if rec.speed.p98 !== null %} to below P98{% else %} and above{% endif %}</span>
+        {% if rec.speed.p98 !== null %}<span><i class="sv-swatch sv-swatch--p98"></i>P98 and above</span>{% endif %}
+        <span>{{ rec.aboveThresholdText }} above {{ view.speedThresholdMph }} mph</span>
         <span>share of vehicles · {{ rec.speed.bucketSize }} mph bins</span>
       </figcaption>
     </figure>
@@ -30,7 +34,7 @@
       </div>
       {% if view.limit and rec.bands.length %}
         <div class="sv-stack">
-          <h3 class="sv-eyebrow">At or above the limit</h3>
+          <h3 class="sv-eyebrow">Exceeded the limit</h3>
           {% set peak = (rec.bands | sort(true, false, "share") | first).share %}
           <ul class="sv-bands">
             {% for b in rec.bands %}

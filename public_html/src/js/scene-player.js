@@ -35,7 +35,21 @@ import {
   sceneSkipTarget,
   sceneSourcesAlign,
 } from "./scene-playback.js";
-import { SCENE_COLOURS, sceneTrackColour } from "./scene-colours.js";
+import {
+  SCENE_COLOURS,
+  SCENE_CSS_COLOURS,
+  sceneTrackColour,
+  surveyTrackColour,
+} from "./scene-colours.js";
+import {
+  MPS_TO_MPH,
+  surveySpeedText,
+  surveySpeedTier,
+} from "./survey-model.js";
+import {
+  updateVehicleRibbon,
+  vehicleRearSection,
+} from "./scene-vehicle-ribbon.js";
 import {
   createTrackBoxGeometry,
   createTrackBoxMaterials,
@@ -60,7 +74,7 @@ import {
 
 import { createBuildingMask } from "./scene-buildings.js";
 
-const MPS_TO_MPH = 2.236936;
+const VERTICAL = new THREE.Vector3(0, 1, 0);
 
 // Opacity of boxes outside a highlighted speed band. Low enough that the band
 // reads at a glance, high enough that the rest of the traffic stays legible
@@ -218,6 +232,7 @@ export function buildTrailSegments(
   trackIds,
   buildingMask = null,
   maxGapUs = 500000,
+  carRibbons = false,
 ) {
   const histories = new Map(trackIds.map((id) => [id, []]));
   const previous = new Map();
@@ -255,6 +270,8 @@ export function buildTrailSegments(
         t.estimate_revision ?? "",
         anchor,
       ]);
+      const rear =
+        carRibbons && t.c === "car" ? vehicleRearSection(t, frame.t) : null;
       const prior = previous.get(t.id);
       if (prior && (prior.key !== key || frame.t <= prior.time))
         segments.length = 0;
@@ -266,15 +283,20 @@ export function buildTrailSegments(
         frame.t - prior.time <= maxGapUs &&
         !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t))
       ) {
+        const style = trailStyle(prior.track, t);
         segments.push({
-          style: trailStyle(prior.track, t),
+          style,
           points: [prior.point, point],
+          rear:
+            rear && prior.rear && style !== "predicted"
+              ? [prior.rear, rear]
+              : null,
         });
       }
       // Bound memory even for imported histories with unreasonable sample rates.
       if (segments.length > TRAIL_MAX_POINTS)
         segments.splice(0, segments.length - TRAIL_MAX_POINTS);
-      previous.set(t.id, { track: t, point, time: frame.t, index, key });
+      previous.set(t.id, { track: t, point, rear, time: frame.t, index, key });
     }
   }
   return histories;
@@ -317,10 +339,14 @@ export class TrackVisual {
     scene.add(this.fill);
 
     this.segmentLines = new Map();
+    this.ribbon = null;
+    this.speedBeam = null;
+    this.speedBeamActive = false;
     this.segmentMode = false;
     this.trailPoints = [];
     this.trailCapacity = 0;
     this.boxesVisible = true;
+    this.outlineOnly = false;
     this.trailsVisible = true;
     this.trailGeo = new THREE.BufferGeometry();
     this.trailGeo.setDrawRange(0, 0);
@@ -387,6 +413,7 @@ export class TrackVisual {
    */
   setTrail(points) {
     this.segmentMode = false;
+    this.ribbon?.geometry.setDrawRange(0, 0);
     const capped =
       points.length > TRAIL_MAX_POINTS
         ? points.slice(points.length - TRAIL_MAX_POINTS)
@@ -407,6 +434,7 @@ export class TrackVisual {
   /** Batch disconnected edges by support; line pairs cannot bridge a gap. */
   setTrailSegments(segments) {
     this.segmentMode = true;
+    this.ribbon?.geometry.setDrawRange(0, 0);
     for (const [style, colour] of Object.entries(TRAIL_STYLES)) {
       const points = segments
         .filter((s) => s.style === style)
@@ -446,10 +474,70 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
+  setVehicleRibbon(segments, now, colourForSpeed) {
+    this.setTrailSegments([]);
+    if (!segments.at(-1)?.rear) return;
+    if (!this.ribbon) {
+      this.ribbon = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        sceneFade(
+          new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            vertexColors: true,
+          }),
+        ),
+      );
+      this.ribbon.frustumCulled = false;
+      this.trail.parent?.add(this.ribbon);
+      this._styleRibbon();
+      this.setOpacity(this.opacity);
+    }
+    updateVehicleRibbon(this.ribbon.geometry, segments, now, colourForSpeed);
+    this._syncTrailVisibility();
+  }
+
+  setSpeedBeam(active, up, length) {
+    this.speedBeamActive = active;
+    if (active) {
+      if (!this.speedBeam) {
+        const geometry = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(),
+          new THREE.Vector3(0, length, 0),
+        ]);
+        const material = new THREE.LineBasicMaterial({
+          color: SCENE_COLOURS.speedP98,
+          transparent: true,
+          opacity: this.opacity,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        this.speedBeam = new THREE.Line(geometry, material);
+        this.speedBeam.renderOrder = 5;
+        this.speedBeam.frustumCulled = false;
+        this.edges.parent?.add(this.speedBeam);
+      }
+      this.speedBeam.position.copy(this.fill.position);
+      this.speedBeam.position.addScaledVector(up, this.fill.scale.y / 2);
+      this.speedBeam.quaternion.setFromUnitVectors(VERTICAL, up);
+    }
+    this._syncBeamVisibility();
+  }
+
+  _syncBeamVisibility() {
+    if (this.speedBeam)
+      this.speedBeam.visible =
+        this.speedBeamActive && this.boxesVisible && this.opacity > 0;
+  }
+
   hide() {
     this.edges.visible = false;
     this.fill.visible = false;
     this.trail.visible = false;
+    if (this.ribbon) this.ribbon.visible = false;
+    if (this.speedBeam) this.speedBeam.visible = false;
     for (const line of this.segmentLines.values()) line.visible = false;
   }
 
@@ -464,6 +552,7 @@ export class TrackVisual {
     this.fill.renderOrder = this.sceneryOutline ? 2 : 0;
     this._styleTrail(this.trail);
     for (const line of this.segmentLines.values()) this._styleTrail(line);
+    this._styleRibbon();
     this.setOpacity(this.opacity);
   }
 
@@ -474,11 +563,20 @@ export class TrackVisual {
     line.material.opacity = (this.sceneryOutline ? 0.95 : 0.7) * this.opacity;
   }
 
+  _styleRibbon() {
+    if (!this.ribbon) return;
+    this.ribbon.material.depthTest = !this.sceneryOutline;
+    this.ribbon.renderOrder = this.sceneryOutline ? 1 : 0;
+  }
+
   setOpacity(opacity) {
     this.opacity = opacity;
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
+    if (this.speedBeam) this.speedBeam.material.opacity = opacity;
+    this._syncBeamVisibility();
     this.fill.material.opacity =
       (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
+    if (this.ribbon) this.ribbon.material.opacity = this.fill.material.opacity;
     this.sceneryOutline?.setOpacity(
       opacity * sceneRangeOpacity(this.edges.position.length()),
     );
@@ -489,10 +587,12 @@ export class TrackVisual {
   }
 
   /** Boxes off hides the trail too, without discarding the trails preference. */
-  setVisible(visible) {
+  setVisible(visible, outlineOnly = this.outlineOnly) {
+    this.outlineOnly = outlineOnly;
     this.edges.visible = visible;
-    this.fill.visible = visible;
+    this.fill.visible = visible && !outlineOnly;
     this.boxesVisible = visible;
+    this._syncBeamVisibility();
     this._syncTrailVisibility();
   }
 
@@ -508,6 +608,11 @@ export class TrackVisual {
       this.boxesVisible &&
       this.trailsVisible &&
       this.trailPoints.length > 1;
+    if (this.ribbon)
+      this.ribbon.visible =
+        this.boxesVisible &&
+        this.trailsVisible &&
+        this.ribbon.geometry.drawRange.count > 0;
     for (const line of this.segmentLines.values()) {
       line.visible =
         this.segmentMode &&
@@ -524,6 +629,8 @@ export class TrackVisual {
       this.fill,
       this.trail,
       ...this.segmentLines.values(),
+      ...(this.ribbon ? [this.ribbon] : []),
+      ...(this.speedBeam ? [this.speedBeam] : []),
     ]) {
       scene.remove(o);
       o.geometry.dispose();
@@ -881,6 +988,9 @@ export async function mountScenePlayer({
     injectedSession ?? (await new SceneSession(manifestURL).open());
   const generatorVersions = sceneGeneratorVersions(session.parts);
   const followingReview = Boolean(session.parts[0]?.header?.following?.summary);
+  const surveyTraffic = ui.surveyTraffic && !followingReview;
+  const surveyP98 = ui.surveyP98;
+  const colourForCarSpeed = (mph) => surveyTrackColour("car", mph, surveyP98);
   renderFollowingStats(ui.followingStats, session.parts[0]?.header?.following);
   if (ui.timelineKey) ui.timelineKey.hidden = followingReview;
   if (ui.generatorVersions && generatorVersions.length) {
@@ -1031,11 +1141,24 @@ export async function mountScenePlayer({
     orbitElevationDeg = Math.max(0, Math.min(90, 90 - flight.orbit.polar_deg));
   }
 
+  const aerialDistanceScale = ui.aerialDistanceScale ?? 1;
   // Open directly on the flight path so the first frame matches the orbit.
-  sceneCamera.applyVantage(
-    canFly ? flight.sample(0, orbitElevationDeg) : vantages[0],
-  );
+  const openingView = canFly
+    ? flight.sample(0, orbitElevationDeg)
+    : vantages[0];
+  if (openingView) {
+    sceneCamera.applyVantage({
+      ...openingView,
+      zoom: (openingView.zoom || 1) * aerialDistanceScale,
+    });
+  }
 
+  const [upX, upY, upZ] = sceneCamera.upSensor;
+  const beamUp = new THREE.Vector3(
+    toSceneX(upX),
+    toSceneY(upZ),
+    toSceneZ(upY),
+  ).normalize();
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
   let currentPart = -1;
@@ -1164,41 +1287,55 @@ export async function mountScenePlayer({
     for (const t of reviewFrame.tr ?? []) {
       if (contextAvailable && buildingMask.hides(t)) continue;
       seen.add(t.id);
-      let v = visuals.get(t.id);
-      if (!v) {
-        v = new TrackVisual(scene, sceneTrackColour(t.c));
-        visuals.set(t.id, v);
-      }
-      // Re-applied every frame: a track's class can change under it.
+      const currentMph = t.spd * MPS_TO_MPH;
+      const speedCodedCar = surveyTraffic && t.c === "car";
+      const carTier = speedCodedCar
+        ? surveySpeedTier(currentMph, surveyP98)
+        : null;
       const band =
-        followingReview || followingLabel(t)
+        followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      v.setColour(
-        band
+      const colour = surveyTraffic
+        ? surveyTrackColour(t.c, currentMph, surveyP98)
+        : band
           ? Number.parseInt(band.colour.slice(1), 16)
           : followingReview
             ? 0x6b7c88
-            : sceneTrackColour(t.c),
-      );
+            : sceneTrackColour(t.c);
+      let v = visuals.get(t.id);
+      if (!v) {
+        v = new TrackVisual(scene, colour);
+        visuals.set(t.id, v);
+      }
+      // Class and speed can change while the same track stays visible.
+      v.setColour(colour);
       v.update(t);
       const bandMembers =
         selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
       const opacity = speedBandOpacity(t.id, bandMembers);
       v.setOpacity(opacity);
-      v.setVisible(state.boxesVisible);
+      v.setVisible(state.boxesVisible, speedCodedCar);
       v.setTrailVisible(state.trailsVisible);
-      v.setTrailSegments(trailsByTrack?.get(t.id) ?? []);
+      const trail = trailsByTrack?.get(t.id) ?? [];
+      if (speedCodedCar) v.setVehicleRibbon(trail, frame.t, colourForCarSpeed);
+      else v.setTrailSegments(trail);
+      if (speedCodedCar || v.speedBeam) {
+        v.setSpeedBeam(carTier === "p98", beamUp, camera.far * 2);
+      }
 
       // Speed labels remain vehicle-only. Exact following estimates are
       // visible even when the recording's per-frame class differs; displaying
       // that evidence never changes the recorded class.
       if (ui.labelLayer) {
-        // The track's peak so far, not this instant's, which may already have
-        // passed by the time the box is on screen.
-        const mph = (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
+        const mph = surveyTraffic
+          ? currentMph
+          : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
+        const speedText = surveyTraffic
+          ? surveySpeedText(mph, speedCodedCar ? surveyP98 : undefined)
+          : undefined;
         const text = contextAvailable
-          ? sceneTrackLabel(t, mph, followingReview)
+          ? sceneTrackLabel(t, mph, followingReview, speedText)
           : `${t.id} · excluded review period`;
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
@@ -1207,6 +1344,9 @@ export async function mountScenePlayer({
           // paint the highest speed above any slower label it overlaps.
           label.style.zIndex = String(Math.round(mph * 1000));
           label.style.color = band?.colour ?? "";
+          label.style.borderColor = surveyTraffic
+            ? `#${colour.toString(16).padStart(6, "0")}`
+            : "";
           label.title = !contextAvailable
             ? "Outside catalogued stationary review coverage"
             : t.following
@@ -1359,6 +1499,8 @@ export async function mountScenePlayer({
           history.frames,
           trackIds,
           buildingMask,
+          undefined,
+          surveyTraffic,
         );
         state.effectiveTrailHistorySec = (history.toUs - history.fromUs) / 1e6;
       }
@@ -1429,17 +1571,69 @@ export async function mountScenePlayer({
       );
     }
     if (ui.clock) ui.clock.textContent = formatClock(state.seconds);
-    if (ui.playToggle) {
-      ui.playToggle.textContent = state.playing ? "Pause" : "Play";
-      ui.playToggle.setAttribute(
-        "aria-label",
-        state.playing ? "Pause" : "Play",
-      );
+    const playAction = state.playing ? "Pause" : "Play";
+    if (
+      ui.playToggle &&
+      ui.playToggle.getAttribute("aria-label") !== playAction
+    ) {
+      if (!ui.playToggle.hasAttribute("data-icon-only"))
+        ui.playToggle.textContent = playAction;
+      ui.playToggle.setAttribute("aria-label", playAction);
     }
     if (clockListeners.size) {
       const snapshot = clockSnapshot();
       for (const listener of clockListeners) listener(snapshot);
     }
+  }
+
+  const chasePlaythroughLimit = 2;
+  let chasePlaythroughs = 0;
+
+  function clearChaseLimit() {
+    chasePlaythroughs = 0;
+    if (ui.chaseLimitNotice) ui.chaseLimitNotice.hidden = true;
+  }
+
+  function setSceneryCameraMode(mode) {
+    if (sceneryCamera.mode !== mode) clearChaseLimit();
+    sceneryCamera.setMode(mode);
+    syncFlyToggle();
+  }
+
+  function syncFlyToggle() {
+    const toggle = ui.flyToggle;
+    if (!toggle) return;
+    const street = sceneryCamera?.mode === "street";
+    const label = street ? "Spin" : "Fly";
+    toggle.hidden = !street && !canFly;
+    toggle.textContent = label;
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("aria-checked", String(flying));
+  }
+
+  function stopAtChaseLimit() {
+    if (!state.playing || sceneryCamera?.mode !== "chase") return false;
+    chasePlaythroughs++;
+    if (chasePlaythroughs < chasePlaythroughLimit) return false;
+    state.playing = false;
+    state.seconds = playbackDuration();
+    state.refreshRequested = false;
+    if (ui.chaseLimitNotice) ui.chaseLimitNotice.hidden = false;
+    return true;
+  }
+
+  function setPlaybackPlaying(playing) {
+    if (playing && !state.playing) {
+      if (chasePlaythroughs >= chasePlaythroughLimit) clearChaseLimit();
+      const duration = playbackDuration();
+      if (duration > 0 && state.seconds >= duration) {
+        resetVisuals();
+        state.seconds = 0;
+        state.pointCloudLoopingIn = state.lidarVisible;
+      }
+    }
+    state.playing = playing;
+    syncUI();
   }
 
   // Playback must not stop on a frame it cannot follow. It moves on to the next
@@ -1450,6 +1644,10 @@ export async function mountScenePlayer({
     const target = sceneSkipTarget(session, state.seconds);
     if (!target) {
       reportError(new SceneError("No frames of this survey could be loaded."));
+      return;
+    }
+    if (target.wrapped && stopAtChaseLimit()) {
+      syncUI();
       return;
     }
     // A skip is a jump, as a wrap is: no trail should draw a line across it.
@@ -1495,9 +1693,13 @@ export async function mountScenePlayer({
     // The drone runs on wall time, not scene time, so it keeps circling while
     // playback is paused and does not fly at sixteen times the speed when the
     // recording does.
-    if (flying && flight) {
+    if (flying && sceneryCamera?.mode === "street") {
+      // Street level uses the ground anchor at eye height for the whole turn.
+      sceneCamera.turnAzimuth((Math.PI / 15) * wallDt);
+    } else if (flying && flight) {
       flightSeconds += wallDt;
       const view = flight.sample(flightSeconds, orbitElevationDeg);
+      view.zoom *= aerialDistanceScale;
       if (takeoff) {
         takeoffSeconds += wallDt;
         const t = Math.min(1, takeoffSeconds / 1.2),
@@ -1517,19 +1719,16 @@ export async function mountScenePlayer({
         state.rate,
         playbackDuration(),
       );
-      state.seconds = next.seconds;
-      // Wrap rather than stop. A scene is a loop of street, not a film with an
-      // ending, and eleven minutes in, whoever is still watching wants the
-      // next pass rather than a dead playhead and a button to press.
-      if (next.wrapped) {
-        // A wrap is a jump, not continuous motion, so a trail should not
-        // draw a line across it; resetting clears the display immediately
-        // rather than holding the recording's last frame while the next one
-        // loads.
-        resetVisuals();
-        state.pointCloudLoopingIn = state.lidarVisible;
+      // At the chase limit, keep the last drawn frame until Play is pressed.
+      if (!next.wrapped || !stopAtChaseLimit()) {
+        state.seconds = next.seconds;
+        // A wrap is a jump, so no trail should draw across it.
+        if (next.wrapped) {
+          resetVisuals();
+          state.pointCloudLoopingIn = state.lidarVisible;
+        }
+        void show(state.seconds);
       }
-      void show(state.seconds);
       syncUI();
     }
     // Redraw for anything that changed the view without changing the frame:
@@ -1543,10 +1742,7 @@ export async function mountScenePlayer({
   }
 
   if (ui.playToggle) {
-    on(ui.playToggle, "click", () => {
-      state.playing = !state.playing;
-      syncUI();
-    });
+    on(ui.playToggle, "click", () => setPlaybackPlaying(!state.playing));
   }
   if (ui.rate) {
     on(ui.rate, "change", () => {
@@ -1572,8 +1768,9 @@ export async function mountScenePlayer({
     });
   }
   if (ui.trailsToggle) {
-    ui.trailsToggle.title =
-      "Trails: solid = observed; amber dashes = predicted; grey dashes = unrecorded support; cyan = provisional; purple = final";
+    ui.trailsToggle.title = surveyTraffic
+      ? "Car ribbons fade over the last two seconds of recorded motion."
+      : "Trails: solid = observed; amber dashes = predicted; grey dashes = unrecorded support; cyan = provisional; purple = final";
     on(ui.trailsToggle, "change", () => {
       state.trailsVisible = ui.trailsToggle.checked;
       for (const visual of visuals.values()) {
@@ -1650,18 +1847,19 @@ export async function mountScenePlayer({
    */
   setFlying = (next) => {
     if (next === flying) return;
-    flying = next && canFly;
-    if (flying) {
+    const street = sceneryCamera?.mode === "street";
+    flying = next && (street || canFly);
+    if (flying && !street) {
       if (sceneryCamera && ui.scenery?.cameraSelect) {
-        sceneryCamera.setMode("aerial");
+        setSceneryCameraMode("aerial");
         ui.scenery.cameraSelect.value = "aerial";
       }
       takeoff = sceneCamera.currentVantage({ precise: true });
       takeoffSeconds = 0;
       flightSeconds = flight.phaseFor(takeoff.azimuth_deg);
-      markPreset(null);
     }
-    if (ui.flyToggle) ui.flyToggle.setAttribute("aria-checked", String(flying));
+    if (flying) markPreset(null);
+    syncFlyToggle();
   };
 
   if (ui.presets) {
@@ -1685,9 +1883,6 @@ export async function mountScenePlayer({
   }
 
   if (ui.flyToggle) {
-    // A scene with fewer than two eligible vantages has nowhere to fly, and a
-    // switch that cannot do anything is worse than no switch.
-    ui.flyToggle.hidden = !canFly;
     if (ui.flyTip) ui.flyTip.hidden = !canFly;
     on(ui.flyToggle, "click", () => setFlying(!flying));
   }
@@ -1698,10 +1893,10 @@ export async function mountScenePlayer({
   if (canFly && (!capture || ui.orbitPreview)) {
     flying = true;
     flightSeconds = 0;
-    ui.flyToggle?.setAttribute("aria-checked", "true");
   } else {
     markPreset(vantages[0]?.id);
   }
+  syncFlyToggle();
 
   // Framing a useful angle is easy; describing it to whoever edits the scene
   // is not. This hands over the exact numbers a vantage is stored in.
@@ -1794,6 +1989,14 @@ export async function mountScenePlayer({
           summary,
           duration: session.duration,
           mode: followingReview ? "following" : "traffic",
+          darkTheme: ui.timelineDarkTheme,
+          cycleColour: surveyTraffic
+            ? SCENE_CSS_COLOURS.surveyCycle
+            : undefined,
+          carTimelinePeaks: surveyTraffic
+            ? (ui.carTimelinePeaks ?? [])
+            : undefined,
+          p98: surveyP98,
           reviewPeriods: followingScopePeriods(session.parts[0]?.header)?.map(
             (p) => ({
               start:
@@ -1864,6 +2067,8 @@ export async function mountScenePlayer({
         history.frames,
         trackIds,
         buildingMask,
+        undefined,
+        surveyTraffic,
       );
       effectiveTrailHistorySec = (history.toUs - history.fromUs) / 1e6;
     }
@@ -2064,9 +2269,9 @@ export async function mountScenePlayer({
     const {
       panel,
       toggle,
+      revoke,
       creditBar,
       placementURL,
-      axesToggle,
       controlPointsToggle,
       cameraSelect: selector,
     } = ui.scenery;
@@ -2091,7 +2296,9 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
+          revoke,
           creditBar,
+          diagnosticsPanel: ui.devPanel,
           scene,
           renderer,
           geography,
@@ -2107,28 +2314,15 @@ export async function mountScenePlayer({
         if (selector) selector.disabled = false;
         on(selector, "change", () => {
           setFlying(false);
-          sceneryCamera.setMode(selector.value);
+          setSceneryCameraMode(selector.value);
           if (selector.value === "aerial") {
             sceneCamera.applyVantage({
               ...sceneCamera.currentVantage(),
               polar_deg: 48,
-              zoom: 1,
+              zoom: aerialDistanceScale,
             });
           }
           void show(state.seconds);
-          markDirty();
-        });
-        on(panel.querySelector("[data-scenery-freeze]"), "click", () => {
-          setFlying(false);
-          state.playing = false;
-          syncUI();
-        });
-        const axes = new THREE.AxesHelper(8);
-        axes.rotateX(-Math.PI / 2);
-        axes.visible = axesToggle.checked;
-        scene.add(axes);
-        on(axesToggle, "change", () => {
-          axes.visible = axesToggle.checked;
           markDirty();
         });
         if (geography?.controlPoints.length) {
@@ -2188,8 +2382,7 @@ export async function mountScenePlayer({
       syncUI();
     },
     setPlaying(playing) {
-      state.playing = Boolean(playing);
-      syncUI();
+      setPlaybackPlaying(Boolean(playing));
     },
     setRate(rate) {
       state.rate = Number(rate) > 0 ? Number(rate) : 1;

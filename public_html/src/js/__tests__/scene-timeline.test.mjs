@@ -4,7 +4,7 @@
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { createTimelineStrip, fiveMinuteSpeeds } from "../scene-timeline.js";
+import { createTimelineStrip } from "../scene-timeline.js";
 
 /** A canvas stand-in that lets tests fire events and read attributes. */
 function fakeCanvas({ width = 600 } = {}) {
@@ -60,7 +60,7 @@ function fakeCanvas({ width = 600 } = {}) {
   };
 }
 
-function setup({ duration = 600, width = 600 } = {}) {
+function setup({ duration = 600, width = 600, darkTheme } = {}) {
   const canvas = fakeCanvas({ width });
   const seeks = [];
   const strip = createTimelineStrip({
@@ -77,6 +77,7 @@ function setup({ duration = 600, width = 600 } = {}) {
     },
     duration,
     onSeek: (s) => seeks.push(s),
+    darkTheme,
   });
   return { canvas, strip, seeks };
 }
@@ -137,7 +138,7 @@ test("following mode preserves missing DRAC and supports exact seek", () => {
 });
 
 describe("timeline strip", () => {
-  test("vehicles and speed rise above the line while walking and cycling fall below", () => {
+  test("vehicles rise above the line while walking and cycling fall below", () => {
     const canvas = fakeCanvas({ width: 100 });
     createTimelineStrip({
       canvas,
@@ -158,13 +159,9 @@ describe("timeline strip", () => {
     const cycling = canvas.paint.fills.find(
       (fill) => fill.colour === "#6aa9ff",
     );
-    const speed = canvas.paint.strokes.find(
-      (stroke) => stroke.colour === "#f2a65a",
-    );
     assert.ok(vehicle.y < middle && vehicle.y + vehicle.height <= middle);
     assert.ok(walking.y >= middle);
     assert.ok(cycling.y >= walking.y + walking.height);
-    assert.ok(speed.path.every(([, y]) => y < middle));
   });
 
   test("a click seeks to the fraction of the recording under it", () => {
@@ -258,6 +255,13 @@ describe("timeline strip", () => {
       );
     }
 
+    test("a dark survey canvas keeps a white playhead under a light OS preference", () => {
+      globalThis.matchMedia = () => ({ matches: false });
+      const { canvas, strip } = setup({ darkTheme: true });
+      strip.setPlayhead(300);
+      assert.equal(playheadAt(canvas, 300)?.colour, "#ffffff");
+    });
+
     const cases = [
       [
         "with no colour scheme to ask, it is drawn for a dark page",
@@ -288,55 +292,32 @@ describe("timeline strip", () => {
   });
 });
 
-test("five-minute speed maxima use time boundaries and retain the last partial interval", () => {
-  assert.deepEqual(
-    fiveMinuteSpeeds(
-      [
-        { t: 0, spd: 12 },
-        { t: 295, spd: 23 },
-        { t: 300, spd: 15 },
-        { t: 595, spd: 19 },
-        { t: 600, spd: 8 },
-        { t: 605, spd: 99 },
-      ],
-      5,
-      605,
-    ),
-    [
-      { start: 0, end: 300, speed: 23 },
-      { start: 300, end: 600, speed: 19 },
-      { start: 600, end: 605, speed: 8 },
-    ],
-  );
-  assert.deepEqual(
-    fiveMinuteSpeeds([{ spd: 3 }, { spd: 10 }, { spd: 5 }], 300, 601).map(
-      (b) => b.speed,
-    ),
-    [3, 10, 5],
-  );
-  assert.deepEqual(fiveMinuteSpeeds([], 5, 0), []);
+test("traffic timelines draw counts and the playhead without a maximum-speed line", () => {
+  const { canvas } = setup();
+  assert.equal(canvas.paint.strokes.length, 2);
+  assert.ok(canvas.paint.fills.length > 0);
 });
-test("speed line holds maxima horizontally and steps vertically at five-minute boundaries", () => {
-  const canvas = fakeCanvas({ width: 650 });
-  createTimelineStrip({
+
+test("the timeline colours each bucket by the fastest recorded car", () => {
+  const canvas = fakeCanvas({ width: 200 });
+  const strip = createTimelineStrip({
     canvas,
+    duration: 20,
     summary: {
       bucket_seconds: 5,
-      buckets: [
-        { t: 0, spd: 10 },
-        { t: 300, spd: 20 },
-        { t: 600, spd: 5 },
-      ],
+      buckets: Array.from({ length: 4 }, () => ({ veh: 1, spd: 70 })),
     },
-    duration: 650,
+    carTimelinePeaks: [19, 20, 28.21, null],
+    p98: 28.21,
   });
-  const path = canvas.paint.strokes.find((s) => s.colour === "#f2a65a").path;
-  assert.equal(path.length, 6);
   assert.deepEqual(
-    path.map((p) => p[0]),
-    [0, 300, 300, 600, 600, 650],
+    canvas.paint.fills.map(({ colour, x }) => [colour, x]),
+    [
+      ["#38bdf8", 0],
+      ["#dc7840", 50],
+      ["#f25f5c", 100],
+      ["#8899a6", 150],
+    ],
   );
-  for (let i = 0; i < path.length; i += 2)
-    assert.equal(path[i][1], path[i + 1][1]);
-  assert.ok(path[2][1] < path[0][1]);
+  strip.dispose();
 });

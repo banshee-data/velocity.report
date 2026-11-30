@@ -1,6 +1,7 @@
 /** Every recorded site, with a private local fallback and an opt-in cycle map. */
 import { mountCycleMapConsent } from "./scene-map-mode.js";
 import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+import { pinTone } from "./survey-picker-model.js";
 
 const SF = [37.7749, -122.4194];
 const MIN_ZOOM = 12;
@@ -176,7 +177,11 @@ function addSiteLayers(L, map, located) {
       pane: "markers",
       radius: 7,
       stroke: false,
-      fillColor: SCENE_CSS_COLOURS.primary,
+      fillColor: {
+        under: SCENE_CSS_COLOURS.surveyCarSlow,
+        over: SCENE_CSS_COLOURS.surveyCarFast,
+        none: SCENE_CSS_COLOURS.dynamic,
+      }[pinTone(site.p50)],
       fillOpacity: site.published ? 0.9 : 0.65,
       interactive: false,
     }).addTo(map);
@@ -253,7 +258,12 @@ export function addVoronoiLinks(L, map, located, cells, markers, markerRings) {
       }).addTo(map);
       region.on("mouseover", () => highlight(point.site));
       region.on("mouseout", () => reset(point.site));
-      region.bindTooltip(point.site.title, { sticky: true, direction: "top" });
+      const { title, p50 } = point.site;
+      const tooltip = document.createElement("span");
+      tooltip.textContent = Number.isFinite(p50)
+        ? `${title} · P50 ${p50.toFixed(1)} mph`
+        : title;
+      region.bindTooltip(tooltip, { sticky: true, direction: "top" });
       wrapPathInLink(
         region,
         point.site.page || `#site-${point.site.id}`,
@@ -347,6 +357,18 @@ export function initSceneMap(container, sites) {
 if (typeof document !== "undefined") {
   const container = document.getElementById("scene-map");
   const payload = document.getElementById("scene-map-data");
-  if (container && payload)
-    initSceneMap(container, JSON.parse(payload.textContent));
+  if (container && payload) {
+    const picker = document.getElementById("survey-picker-data");
+    const medians = new Map(
+      JSON.parse(picker?.textContent ?? "[]").map((site) => [
+        site.id,
+        site.p50,
+      ]),
+    );
+    const sites = JSON.parse(payload.textContent).map((site) => ({
+      ...site,
+      p50: medians.get(site.id) ?? null,
+    }));
+    initSceneMap(container, sites);
+  }
 }

@@ -25,18 +25,47 @@ const speed = summariseSpeed({
   ],
 });
 
-test("the histogram draws a limit line and red bars only when a limit is set", () => {
-  const plain = histogramSvg(speed, { width: 400, height: 200 });
-  assert.doesNotMatch(plain, /LIMIT/);
-  assert.doesNotMatch(plain, /rx="1.5" fill="#f87171"/, "no red bars");
-  const limited = histogramSvg(speed, { width: 400, height: 200, limit: 25 });
-  assert.match(limited, /LIMIT 25/);
-  assert.equal(
-    (limited.match(/fill="#f87171" opacity="0.85"/g) ?? []).length,
-    1,
-    "one bar at or above 25",
-  );
-  assert.match(limited, /aria-label="[^"]*posted limit 25 mph"/);
+test("histograms colour bins at 20 mph and show the actual limit independently", () => {
+  for (const limit of [null, 20, 25]) {
+    const svg = histogramSvg(speed, { width: 400, height: 200, limit });
+    assert.match(svg, /data-band="15"[^>]*fill="#38bdf8"/);
+    assert.doesNotMatch(svg, /<text[^>]*>[0-9]+%<\/text>/);
+    for (const bin of [20, 25])
+      assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#dc7840"`));
+    assert.match(
+      svg,
+      /data-band="25"[^>]*fill="#f25f5c"/,
+      "the crossing bin contains both colours",
+    );
+    assert.match(svg, /font-weight="700" fill="#fff"[^>]*>20<\/text>/);
+    if (limit === null) {
+      assert.doesNotMatch(svg, /LIMIT/);
+    } else {
+      assert.match(svg, /<line[^>]*stroke="#fff" stroke-width="1.5"/);
+      assert.match(svg, new RegExp(`>LIMIT: ${limit}<`));
+      assert.match(
+        svg,
+        new RegExp(`aria-label="[^"]*posted limit ${limit} mph"`),
+      );
+    }
+  }
+});
+
+test("mobile hero labels mark the limit and three percentiles without showing a count or 20 mph axis tick", () => {
+  const svg = histogramSvg(speed, {
+    width: 168,
+    height: 86,
+    compact: true,
+    showPercentileLabels: true,
+    showTrackCount: false,
+    limit: 20,
+  });
+  for (const label of ["LIMIT: 20", "P50", "P85", "P98"])
+    assert.match(svg, new RegExp(`>${label}<`));
+  assert.doesNotMatch(svg, />20<|vehicle tracks|\d tracks|P95/);
+  const labelX = (label) =>
+    Number(svg.match(new RegExp(`<text x="([0-9.]+)"[^>]*>${label}<`))?.[1]);
+  assert.ok(labelX("P98") - labelX("P85") >= 25);
 });
 
 test("the shared scale and ceiling cover every recording", () => {
@@ -81,16 +110,16 @@ test("histogram bars carry their band and fade around a selection", () => {
   for (const from of [15, 20, 25])
     assert.match(svg, new RegExp(`data-band="${from}"`));
 
-  const [under, , over] = speed.bins;
-  assert.deepEqual(bandBarStyle(under, null, 25), {
+  const [under, over] = speed.bins;
+  assert.deepEqual(bandBarStyle(under, null), {
     opacity: 0.7,
     stroke: null,
   });
-  assert.deepEqual(bandBarStyle(over, null, 25), {
+  assert.deepEqual(bandBarStyle(over, null), {
     opacity: 0.85,
     stroke: null,
   });
-  assert.equal(bandBarStyle(under, 15, 25).opacity, 0.95);
-  assert.ok(bandBarStyle(under, 15, 25).stroke);
-  assert.deepEqual(bandBarStyle(over, 15, 25), { opacity: 0.25, stroke: null });
+  assert.equal(bandBarStyle(under, 15).opacity, 0.95);
+  assert.ok(bandBarStyle(under, 15).stroke);
+  assert.deepEqual(bandBarStyle(over, 15), { opacity: 0.25, stroke: null });
 });

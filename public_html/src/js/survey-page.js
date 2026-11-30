@@ -17,6 +17,8 @@ import {
   familyAvailability,
   mph,
   pct,
+  shareAbove,
+  SURVEY_SPEED_THRESHOLD_MPH,
 } from "./survey-model.js";
 import {
   bandBarStyle,
@@ -57,7 +59,7 @@ export function bandNote(bins, selected) {
  * The band buttons are the accessible control; clicking a bar is a pointer
  * shortcut to the same button.
  */
-export function connectSpeedBands(root, session, recording, limit) {
+export function connectSpeedBands(root, session, recording) {
   const highlight = session?.highlight;
   const bins = recording?.speed?.bins ?? [];
   if (!highlight?.available() || bins.length === 0) return null;
@@ -109,7 +111,7 @@ export function connectSpeedBands(root, session, recording, limit) {
     for (const rect of figure.querySelectorAll("rect[data-band]")) {
       const bin = bins.find((b) => b.from === Number(rect.dataset.band));
       if (!bin) continue;
-      const style = bandBarStyle(bin, selected, limit);
+      const style = bandBarStyle(bin, selected, rect.dataset.speedTier);
       rect.setAttribute("opacity", String(style.opacity));
       if (style.stroke) rect.setAttribute("stroke", style.stroke);
       else rect.removeAttribute("stroke");
@@ -172,7 +174,9 @@ const findingHTML = (segments) =>
         ? `<b>${esc(s.text)}</b>`
         : s.tone === "over"
           ? `<span class="sv-over">${esc(s.text)}</span>`
-          : esc(s.text),
+          : s.tone === "max"
+            ? `<span class="sv-finding__max">${esc(s.text)}</span>`
+            : esc(s.text),
     )
     .join("");
 
@@ -258,7 +262,7 @@ export function renderCompare(data, selection) {
       (r) => `<figure class="sv-multiple${r.id === base.id ? " is-base" : ""}">
         <figcaption><span class="sv-mono" style="color:${colourOf(r)}">${esc(r.label.toUpperCase())}</span><span class="sv-mono sv-small">${esc(r.when.time)} · ${r.when.minutes} min</span></figcaption>
         ${histogramSvg(r.speed, { width: 320, height: 160, limit, scale, ymax, label: `${r.label} speed distribution` })}
-        <p class="sv-mono sv-small">P85 <span class="sv-amber">${mph(r.speed.p85)}</span>${limit ? ` · at or above limit <span class="sv-over">${pct(r.over)}</span>` : ""} · n ${r.speed.count}</p>
+        <p class="sv-mono sv-small">P85 <span class="sv-amber">${mph(r.speed.p85)}</span> · &gt; ${SURVEY_SPEED_THRESHOLD_MPH} mph <span class="sv-over">${pct(shareAbove(r.speed, SURVEY_SPEED_THRESHOLD_MPH))}</span>${limit ? ` · exceeded limit <span class="sv-over">${pct(shareAbove(r.speed, limit))}</span>` : ""} · n ${r.speed.count}</p>
       </figure>`,
     )
     .join("");
@@ -336,7 +340,7 @@ export function renderCompare(data, selection) {
     <div class="sv-card__foot">
       <button type="button" class="sv-btn sv-btn--small" data-open-compare>Baseline: ${esc(base.label)} ▾</button>
       <button type="button" class="sv-btn sv-btn--small" data-compare-csv>⤓ Comparison CSV</button>
-      <button type="button" class="sv-btn sv-btn--small" data-share>↗ Share comparison</button>
+      <button type="button" class="sv-btn sv-btn--small" data-share>Share comparison <span aria-hidden="true">↗</span></button>
       <span class="sv-spacer"></span>
       <span class="sv-mono sv-small">n = ${recs.map((r) => r.speed.count).join(" / ")} vehicle tracks</span>
     </div>
@@ -393,7 +397,7 @@ export function lensWheelHint(root, ms = 1400) {
   };
 }
 
-function initLens(root, data, signal) {
+function initLens(root, data, signal, showScene) {
   const panel = root.querySelector("[data-lens-panel]");
   const collapse = root.querySelector("[data-lens-collapse]");
   if (panel && collapse)
@@ -401,20 +405,39 @@ function initLens(root, data, signal) {
       setSheetCollapsed(panel, collapse, !panel.hasAttribute("data-collapsed")),
     );
 
-  const stage = root.querySelector(".sv-lens .scene-stage");
-  const full = root.querySelector("[data-lens-fullscreen]");
-  if (stage && full && document.fullscreenEnabled && stage.requestFullscreen) {
+  const lens = root.querySelector("[data-lens]");
+  if (showScene) {
+    const phone = matchMedia("(max-width: 767px)");
+    const tools = lens.querySelector(".scene-stage__tools");
+    const research = lens.querySelector(".sv-preview");
+    const desktopTools = tools.parentElement;
+    const phoneTools = lens.querySelector("[data-lens-mobile-tools]");
+    const phoneResearch = lens.querySelector("[data-lens-mobile-research]");
+    const placeControls = () => {
+      if (phone.matches) {
+        phoneTools.append(tools);
+        phoneResearch.append(research);
+      } else {
+        desktopTools.append(tools);
+        phoneTools.before(research);
+      }
+    };
+    placeControls();
+    phone.addEventListener("change", placeControls, { signal });
+  }
+  const full = lens?.querySelector("[data-lens-fullscreen]");
+  if (full && document.fullscreenEnabled && lens.requestFullscreen) {
     full.hidden = false;
     full.addEventListener("click", () => {
       if (document.fullscreenElement) void document.exitFullscreen();
-      else void stage.requestFullscreen();
+      else void lens.requestFullscreen();
     });
     document.addEventListener(
       "fullscreenchange",
       () =>
         full.setAttribute(
           "aria-pressed",
-          String(document.fullscreenElement === stage),
+          String(document.fullscreenElement === lens),
         ),
       { signal },
     );
@@ -586,7 +609,7 @@ function initLocation(root, signal) {
   if (!dataEl) return;
   const state = readSurveyState(dataEl, location.search);
   const { data, recording, compare } = state;
-  initLens(root, data, signal);
+  initLens(root, data, signal, recording?.hasPlayback && !compare);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {
