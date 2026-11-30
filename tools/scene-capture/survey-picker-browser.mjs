@@ -185,6 +185,9 @@ test("the playlist warms the incoming recording before routing inside full scree
   });
   await offline(context, server);
   await context.addInitScript(() => {
+    // The full flight draws the city and two recordings. The test checks
+    // routing and timing, so use fewer pixels on software WebGL runners.
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
     const push = history.pushState;
     history.pushState = function (...args) {
       const canvas = document.querySelector(".sv-survey-transit");
