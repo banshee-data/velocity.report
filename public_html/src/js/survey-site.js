@@ -8,9 +8,13 @@ import { mountScenePlayer } from "./scene-player.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
 
+function surveyElement(root, id) {
+  return root.querySelector(`#${id}, [data-survey-staged-id="${id}"]`);
+}
+
 /** The player config embedded by scene.njk, or null. */
 export function readPlayerConfig(doc = document) {
-  const el = doc.querySelector("#survey-player-config");
+  const el = surveyElement(doc, "survey-player-config");
   if (!el) return null;
   try {
     return JSON.parse(el.textContent || "null");
@@ -39,7 +43,7 @@ export async function mountSurveySite(
   { staged = false, onEnd } = {},
 ) {
   if (!config) return null;
-  const byId = (id) => doc.querySelector(`#${id}`);
+  const byId = (id) => surveyElement(doc, id);
   // The player shows the selected recording, and stays unloaded while
   // recordings are being compared (the evidence section is hidden then).
   const survey = readSurveyState(byId("survey-data"), search);

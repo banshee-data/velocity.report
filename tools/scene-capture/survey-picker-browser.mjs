@@ -229,6 +229,7 @@ test("the playlist warms the incoming recording before routing inside full scree
     ]);
     assert.equal(page.url(), original);
     assert.equal(await page.locator("[data-staged]").isHidden(), true);
+    assert.equal(await page.locator("#scene-canvas").count(), 1);
   } finally {
     unblock();
   }

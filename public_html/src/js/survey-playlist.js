@@ -121,6 +121,11 @@ export async function mountSurveyPlaylist(
         stagedNode = document.adoptNode(route.node);
         stagedNode.dataset.staged = "";
         stagedNode.inert = true;
+        // Keep anchor and control IDs unique while both routes are mounted.
+        for (const element of stagedNode.querySelectorAll("[id]")) {
+          element.dataset.surveyStagedId = element.id;
+          element.removeAttribute("id");
+        }
         host.append(stagedNode);
         controller.signal.addEventListener("abort", () => stagedNode.remove(), {
           once: true,
@@ -243,6 +248,12 @@ export async function mountSurveyPlaylist(
       warming = null;
       release(outgoing);
       current = incoming;
+      for (const element of incoming.node.querySelectorAll(
+        "[data-survey-staged-id]",
+      )) {
+        element.id = element.dataset.surveyStagedId;
+        delete element.dataset.surveyStagedId;
+      }
       delete incoming.node.dataset.staged;
       incoming.node.inert = false;
       if (push) history.pushState({ surveySite: site.id }, "", url.href);

@@ -1251,13 +1251,27 @@ export async function mountScenePlayer({
     if (transitionScale !== 1) {
       if (transitionCamera?.type !== view.type) transitionCamera = view.clone();
       transitionCamera.copy(view, false);
-      transitionCamera.zoom = view.zoom / transitionScale;
-      transitionCamera.updateProjectionMatrix();
+      if (
+        view === camera &&
+        (!sceneryCamera || sceneryCamera.mode === "aerial")
+      ) {
+        // Climb and pull back along the orbit radius while keeping its
+        // target. Street, overhead and Chase keep their own camera poses.
+        transitionCamera.position.lerpVectors(
+          sceneCamera.target,
+          view.position,
+          transitionScale,
+        );
+      } else {
+        transitionCamera.zoom = view.zoom / transitionScale;
+        transitionCamera.updateProjectionMatrix();
+      }
+      transitionCamera.updateMatrixWorld();
       renderedCamera = transitionCamera;
     }
     const foregroundFocusDepth =
       scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
-        ? camera.position.distanceTo(sceneCamera.target)
+        ? renderedCamera.position.distanceTo(sceneCamera.target)
         : 0;
     const createOutline = scenery?.update(
       renderedCamera,
