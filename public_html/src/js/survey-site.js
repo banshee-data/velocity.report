@@ -101,7 +101,6 @@ export async function mountSurveySite(
         timelineCanvas: byId("scene-timeline"),
         timelineDarkTheme: true,
         surveyTraffic: true,
-        surveyP98: survey.recording.speed?.recordedP98,
         vehicleTimelineBands: survey.recording.vehicleTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),

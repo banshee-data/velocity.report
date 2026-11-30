@@ -175,8 +175,7 @@ function startTime(dir, summary, header) {
 function vehicleTimelineBands(
   dir,
   timeline,
-  { MPS_TO_MPH, surveySpeedTier },
-  p98,
+  { MPS_TO_MPH, SURVEY_SPEED_BANDS, surveySpeedTier },
 ) {
   const bucketSeconds = timeline?.bucket_seconds;
   if (!(bucketSeconds > 0) || !timeline.buckets?.length) return null;
@@ -186,9 +185,7 @@ function vehicleTimelineBands(
   const counts = timeline.buckets.map(() => ({
     frames: 0,
     missingSpeed: false,
-    under: 0,
-    over: 0,
-    p98: 0,
+    ...Object.fromEntries(SURVEY_SPEED_BANDS.map(({ key }) => [key, 0])),
   }));
   for (const { c } of index.chunks) {
     const file = path.join(
@@ -209,13 +206,13 @@ function vehicleTimelineBands(
       for (const track of frame.tr ?? []) {
         if (track.c !== "car" && track.c !== "bus" && track.c !== "truck")
           continue;
-        const tier = surveySpeedTier(track.spd, p98, MPS_TO_MPH);
+        const tier = surveySpeedTier(track.spd, MPS_TO_MPH);
         if (tier) count[tier]++;
         else count.missingSpeed = true;
       }
     }
   }
-  return counts.map(({ frames, missingSpeed, under, over, p98 }, i) => {
+  return counts.map(({ frames, missingSpeed, ...bands }, i) => {
     const expected = timeline.buckets[i].n;
     if (
       !frames ||
@@ -223,7 +220,9 @@ function vehicleTimelineBands(
       (Number.isFinite(expected) && frames !== expected)
     )
       return null;
-    return { under: under / frames, over: over / frames, p98: p98 / frames };
+    return Object.fromEntries(
+      Object.entries(bands).map(([tier, value]) => [tier, value / frames]),
+    );
   });
 }
 
@@ -281,7 +280,7 @@ function loadRecording(
       : "speed summary and traffic timeline",
     hasPlayback,
     vehicleTimelineBands: hasPlayback
-      ? vehicleTimelineBands(dir, timeline, model, speed?.recordedP98)
+      ? vehicleTimelineBands(dir, timeline, model)
       : null,
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
     // Gerardus's street geometry, written only where the site's pose is
@@ -411,6 +410,7 @@ async function loadSurveys({
   return {
     families: model.FAMILIES,
     speedThresholdMph: model.SURVEY_SPEED_THRESHOLD_MPH,
+    speedBands: model.SURVEY_SPEED_BANDS,
     // Pins and rows for the 3D survey picker on /surveys/.
     picker: pickerModel.pickerSites(sites),
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),

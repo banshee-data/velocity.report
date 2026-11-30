@@ -3,10 +3,9 @@
 {# A finding is a list of { text, tone } segments built by survey-model.js. #}
 {% macro finding(segments) -%}
 {%- for s in segments -%}
-{%- if s.tone == "strong" %}<b>{{ s.text }}</b>
-{%- elif s.tone == "over" %}<span class="sv-over">{{ s.text }}</span>
-{%- elif s.tone == "max" %}<span class="sv-finding__max">{{ s.text }}</span>
-{%- else %}{{ s.text }}{% endif -%}
+{%- if s.tone == "strong" %}<b>{% elif s.tone == "over" %}<span class="sv-over">{% endif -%}
+{%- if s.speedTone %}<span class="sv-speed-ink" data-speed-tone="{{ s.speedTone }}">{{ s.text }}</span>{% else %}{{ s.text }}{% endif -%}
+{%- if s.tone == "strong" %}</b>{% elif s.tone == "over" %}</span>{% endif -%}
 {%- endfor -%}
 {%- endmacro %}
 

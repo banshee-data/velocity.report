@@ -129,7 +129,10 @@ test("the compare view names the baseline, the change and the sensor mix", () =>
   const html = renderCompare(data, compare);
   assert.match(html, /COMPARING 2/);
   assert.match(html, /BASELINE/);
-  assert.match(html, /P85 fell <b>1\.2 mph<\/b> to 22\.6 mph/);
+  assert.match(
+    html,
+    /P85 fell <b>1\.2 mph<\/b> to <span[^>]+data-speed-tone="over">22\.6 mph<\/span>/,
+  );
   assert.match(html, /Radar \+ LiDAR/);
   assert.match(html, /was a radar survey/);
   assert.doesNotMatch(

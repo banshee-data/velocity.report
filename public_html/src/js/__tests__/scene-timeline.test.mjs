@@ -298,7 +298,7 @@ test("traffic timelines draw counts and the playhead without a maximum-speed lin
   assert.ok(canvas.paint.fills.length > 0);
 });
 
-test("the timeline stacks vehicle counts red, orange, blue and uses grey for missing data", () => {
+test("the timeline stacks vehicle counts white, red, orange, blue and uses grey for missing data", () => {
   const canvas = fakeCanvas({ width: 150 });
   const strip = createTimelineStrip({
     canvas,
@@ -308,9 +308,9 @@ test("the timeline stacks vehicle counts red, orange, blue and uses grey for mis
       buckets: [{ veh: 4, ped: 1 }, { veh: 2, spd: 70 }, { veh: 0 }],
     },
     vehicleTimelineBands: [
-      { p98: 0.5, over: 1.5, under: 2 },
+      { extreme: 0.5, high: 0.5, over: 1, under: 2 },
       null,
-      { p98: 0, over: 0, under: 0 },
+      { extreme: 0, high: 0, over: 0, under: 0 },
     ],
   });
   assert.deepEqual(
@@ -321,8 +321,9 @@ test("the timeline stacks vehicle counts red, orange, blue and uses grey for mis
       height,
     ]),
     [
-      ["#f25f5c", 0, 33.75, 4.25],
-      ["#dc7840", 0, 21, 12.75],
+      ["#ffffff", 0, 33.75, 4.25],
+      ["#f25f5c", 0, 29.5, 4.25],
+      ["#dc7840", 0, 21, 8.5],
       ["#38bdf8", 0, 4, 17],
       ["#10b981", 0, 38, 8.5],
       ["#8899a6", 50, 21, 17],

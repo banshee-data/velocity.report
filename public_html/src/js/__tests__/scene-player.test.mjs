@@ -24,7 +24,11 @@ import { toSceneY } from "../scene-coords.js";
 import { SCENE_COLOURS, surveyTrackColour } from "../scene-colours.js";
 import { horizonBasis } from "../scene-horizon.js";
 import { createTrackGrounding } from "../scene-track-box.js";
-import { vehicleRearSection } from "../scene-vehicle-ribbon.js";
+import {
+  EXTREME_SPEED_PULSE_SECONDS,
+  extremeSpeedPulse,
+  vehicleRearSection,
+} from "../scene-vehicle-ribbon.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 
 describe("sceneTrailPoint", () => {
@@ -710,21 +714,16 @@ describe("speed-band highlight", () => {
   });
 });
 
-test("survey cars change colour at the current 20 mph threshold", () => {
+test("survey vehicle colours use the four fixed bands and preserve other road-user colours", () => {
   assert.equal(surveyTrackColour("car", 19.99), SCENE_COLOURS.surveyCarSlow);
-  assert.equal(
-    surveyTrackColour("car", 20, 28.21),
-    SCENE_COLOURS.surveyCarFast,
-  );
-  assert.equal(
-    surveyTrackColour("car", 28.2, 28.21),
-    SCENE_COLOURS.surveyCarFast,
-  );
-  assert.equal(surveyTrackColour("car", 28.21, 28.21), SCENE_COLOURS.speedP98);
+  assert.equal(surveyTrackColour("car", 20), SCENE_COLOURS.surveyCarFast);
+  assert.equal(surveyTrackColour("car", 29.99), SCENE_COLOURS.surveyCarFast);
+  assert.equal(surveyTrackColour("truck", 30), SCENE_COLOURS.surveyCarHigh);
+  assert.equal(surveyTrackColour("car", 39.99), SCENE_COLOURS.surveyCarHigh);
+  assert.equal(surveyTrackColour("bus", 40), SCENE_COLOURS.surveyCarExtreme);
   assert.equal(surveyTrackColour("car", undefined), SCENE_COLOURS.dynamic);
   assert.equal(surveyTrackColour("cyclist", 15), SCENE_COLOURS.surveyCycle);
   assert.equal(surveyTrackColour("bird", 20), SCENE_COLOURS.surveyBird);
-  assert.equal(surveyTrackColour("bus", 14, 28.21), SCENE_COLOURS.dynamic);
   assert.equal(surveyTrackColour("pedestrian", 20), SCENE_COLOURS.walking);
 });
 
@@ -742,7 +741,7 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
         w: 2,
         bh: 0,
         hdg: 0,
-        spd: t < 1500000 ? 8 : t < 2500000 ? 10 : 15,
+        spd: t < 1500000 ? 8 : t < 2250000 ? 10 : t < 2500000 ? 15 : 20,
         ...extras,
       },
     ],
@@ -755,8 +754,12 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarSlow);
   const build = (samples) =>
     buildTrailSegments(samples, ["test"], null, 500000, true).get("test");
-  const colourForSpeed = (mph) => surveyTrackColour("car", mph, 30);
-  visual.setVehicleRibbon(build(frames), 2500000, colourForSpeed);
+  const colourForSpeed = (mph) => surveyTrackColour("car", mph);
+  const pulse = { value: 1 };
+  assert.equal(
+    visual.setVehicleRibbon(build(frames), 2500000, colourForSpeed, pulse),
+    true,
+  );
   const { geometry, material } = visual.ribbon;
   assert.ok(visual.ribbon.visible);
   assert.equal(geometry.drawRange.count, 8 * 6);
@@ -786,7 +789,16 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   };
   verifyColour(0, SCENE_COLOURS.surveyCarSlow);
   verifyColour(4 * 6, SCENE_COLOURS.surveyCarFast);
-  verifyColour(geometry.drawRange.count - 1, SCENE_COLOURS.speedP98);
+  verifyColour(6 * 6, SCENE_COLOURS.surveyCarHigh);
+  verifyColour(geometry.drawRange.count - 1, SCENE_COLOURS.surveyCarExtreme);
+  const shader = {
+    uniforms: {},
+    vertexShader: "#include <common>",
+    fragmentShader: "#include <common>\n#include <color_fragment>",
+  };
+  material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.speedPulse, pulse);
+  assert.match(shader.fragmentShader, /mix\(1.0, speedPulse, whiteSegment\)/);
   visual.setTrailVisible(false);
   assert.equal(visual.ribbon.visible, false);
   visual.setTrailVisible(true);
@@ -864,9 +876,9 @@ test("the upright ribbon joins the rear roof edge over sloping terrain", () => {
   assert.deepEqual(noCoverage.pose(track).base, [track.x, track.z, -track.y]);
 });
 
-test("the opaque P98 pulse rises vertically from the visible car's whole roof", () => {
+test("the opaque 30 mph beacon rises vertically from the visible car's whole roof", () => {
   const scene = new THREE.Scene();
-  const visual = new TrackVisual(scene, SCENE_COLOURS.speedP98);
+  const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarHigh);
   const up = new THREE.Vector3(0, 4, 3).normalize();
   const phase = { value: 0 };
   visual.update({ x: 2, y: 6, z: 1, l: 4, w: 2, h: 2, bh: 0.7 });
@@ -895,7 +907,7 @@ test("the opaque P98 pulse rises vertically from the visible car's whole roof", 
   );
   assert.equal(
     beam.material.uniforms.colour.value.getHex(),
-    SCENE_COLOURS.speedP98,
+    SCENE_COLOURS.surveyCarHigh,
   );
   assert.equal(beam.material.transparent, false);
   assert.equal(beam.material.depthTest, true);
@@ -913,8 +925,24 @@ test("the opaque P98 pulse rises vertically from the visible car's whole roof", 
   assert.equal(visual.fill.visible, false);
   visual.setVisible(true, false);
   assert.equal(visual.fill.visible, true);
+  visual.setSpeedBeam(true, up, 4000, phase, null, "extreme");
+  assert.equal(beam.material.uniforms.extreme.value, 1);
+  assert.equal(
+    beam.material.uniforms.colour.value.getHex(),
+    SCENE_COLOURS.surveyCarExtreme,
+  );
+  assert.match(beam.material.fragmentShader, /phase \* \(1.0 - extreme\)/);
   visual.setSpeedBeam(false, up, 4000, phase);
   assert.equal(beam.visible, false);
   visual.dispose(scene);
   assert.equal(scene.children.length, 0);
+});
+
+test("the 40 mph accent stays visible through a smooth, sub-1 Hz brightness pulse", () => {
+  assert.ok(EXTREME_SPEED_PULSE_SECONDS > 1);
+  assert.equal(extremeSpeedPulse(0), 1);
+  assert.ok(
+    Math.abs(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS / 2) - 0.88) < 1e-12,
+  );
+  assert.equal(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS), 1);
 });

@@ -240,7 +240,8 @@ test("survey timeline bands average the per-frame counts using current vehicle s
       tr: [
         vehicle("car", 19.99),
         vehicle("truck", 20),
-        vehicle("bus", 26),
+        vehicle("bus", 30),
+        vehicle("truck", 40),
         vehicle("pedestrian", 99),
       ],
     },
@@ -265,9 +266,9 @@ test("survey timeline bands average the per-frame counts using current vehicle s
   try {
     const { byId } = await loadSurveys({ scenesDir: root, index: INDEX });
     assert.deepEqual(byId.x.latest.vehicleTimelineBands, [
-      { under: 0.5, over: 1, p98: 1 },
+      { under: 0.5, over: 1.5, high: 0.5, extreme: 0.5 },
       null,
-      { under: 0, over: 0, p98: 0 },
+      { under: 0, over: 0, high: 0, extreme: 0 },
       null,
     ]);
   } finally {

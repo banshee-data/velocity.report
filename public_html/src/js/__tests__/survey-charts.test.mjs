@@ -27,18 +27,14 @@ const speed = summariseSpeed({
   ],
 });
 
-test("histograms colour bins at 20 mph and show the actual limit independently", () => {
+test("histograms keep the posted limit separate from the fixed band colours", () => {
   for (const limit of [null, 20, 25]) {
     const svg = histogramSvg(speed, { width: 400, height: 200, limit });
     assert.match(svg, /data-band="15"[^>]*fill="#38bdf8"/);
     assert.doesNotMatch(svg, /<text[^>]*>[0-9]+%<\/text>/);
     for (const bin of [20, 25])
       assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#dc7840"`));
-    assert.match(
-      svg,
-      /data-band="25"[^>]*fill="#f25f5c"/,
-      "the crossing bin contains both colours",
-    );
+    assert.doesNotMatch(svg, /data-band="25"[^>]*fill="#f25f5c"/);
     assert.match(svg, /font-weight="700" fill="#fff"[^>]*>20<\/text>/);
     if (limit === null) {
       assert.doesNotMatch(svg, /LIMIT/);
@@ -148,4 +144,39 @@ test("histogram bars carry their band and fade around a selection", () => {
   assert.equal(bandBarStyle(under, 15).opacity, 0.95);
   assert.ok(bandBarStyle(under, 15).stroke);
   assert.deepEqual(bandBarStyle(over, 15), { opacity: 0.25, stroke: null });
+});
+
+test("all chart markers follow their own speed and white labels have black ink", () => {
+  const sample = {
+    ...speed,
+    p98: 34.2,
+    max: 42,
+    bins: [
+      ...speed.bins,
+      { from: 30, to: 35, count: 1, share: 0.1 },
+      { from: 40, to: 45, count: 1, share: 0.1 },
+    ],
+  };
+  const histogram = histogramSvg(sample);
+  assert.match(
+    histogram,
+    /data-band="30" data-speed-tier="high"[^>]*fill="#f25f5c"/,
+  );
+  assert.match(
+    histogram,
+    /data-band="40" data-speed-tier="extreme"[^>]*fill="#ffffff"/,
+  );
+  for (const svg of [
+    histogram,
+    percentileStripSvg(sample),
+    percentileRowsSvg([{ label: "First", colour: "#fff", speed: sample }]),
+  ]) {
+    assert.match(svg, /data-speed-tier="under"[^>]*fill="#38bdf8"[^>]*>P50</);
+    assert.match(svg, /data-speed-tier="over"[^>]*fill="#dc7840"[^>]*>P85</);
+    assert.match(svg, /data-speed-tier="high"[^>]*fill="#f25f5c"[^>]*>P98</);
+  }
+  assert.match(
+    percentileStripSvg(sample),
+    /data-speed-tier="extreme"[^>]*fill="#000"[^>]*>MAX</,
+  );
 });

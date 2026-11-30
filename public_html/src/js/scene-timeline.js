@@ -13,13 +13,13 @@
 // to compare.
 
 import { gapBand } from "./scene-following.js";
-import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
+import { SURVEY_SPEED_BANDS } from "./survey-model.js";
 
-const VEHICLE_BANDS = [
-  ["p98", SCENE_CSS_COLOURS.speedP98],
-  ["over", SCENE_CSS_COLOURS.surveyCarFast],
-  ["under", SCENE_CSS_COLOURS.surveyCarSlow],
-];
+const VEHICLE_BANDS = SURVEY_SPEED_BANDS.toReversed().map(({ key }) => [
+  key,
+  SURVEY_CAR_CSS_COLOURS[key],
+]);
 
 /** Matches the class colours used for the boxes, so the strip reads as the same scene. */
 export const MODE_COLOURS = {
@@ -123,7 +123,7 @@ export function createTimelineStrip({
         ...visibleBuckets.map((b, i) => {
           const bands = vehicleTimelineBands?.[i];
           const total = bands
-            ? bands.p98 + bands.over + bands.under
+            ? VEHICLE_BANDS.reduce((sum, [tier]) => sum + (bands[tier] ?? 0), 0)
             : (b.veh ?? 0);
           return Math.max((b.ped ?? 0) + (b.cyc ?? 0), total);
         }),
@@ -147,7 +147,7 @@ export function createTimelineStrip({
         if (bands) {
           let up = mid;
           for (const [tier, colour] of VEHICLE_BANDS) {
-            const height = bands[tier] * scale;
+            const height = (bands[tier] ?? 0) * scale;
             if (height <= 0) continue;
             up -= height;
             ctx.fillStyle = colour;

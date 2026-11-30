@@ -729,9 +729,13 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(await miniChart.getByText(/^LIMIT: \d+$/).isVisible());
   assert.equal(
     await miniChart.getByText("P98", { exact: true }).getAttribute("fill"),
-    "#f25f5c",
+    "#dc7840",
   );
-  assert.ok(await page.locator(".sv-finding__max:visible").isVisible());
+  assert.ok(
+    await page
+      .locator('.sv-finding__text [data-speed-tone="high"]:visible')
+      .isVisible(),
+  );
   assert.ok(
     await page
       .locator(".sv-lens__stats .sv-lens__over:visible")
@@ -741,8 +745,8 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await page.locator(".sv-lens__eyebrow:visible").textContent(),
     "Median · P50",
   );
-  const medianPoint = page.locator(".sv-lens__big:visible [data-median-tone]");
-  assert.equal(await medianPoint.textContent(), ".");
+  const medianPoint = page.locator(".sv-lens__big:visible [data-speed-tone]");
+  assert.match(await medianPoint.textContent(), /^19\.5$/);
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
     "rgb(56, 189, 248)",
@@ -761,10 +765,10 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await page
       .locator(".sv-keynums__cell--max:visible")
       .evaluate((node) => [
-        getComputedStyle(node).backgroundColor,
+        node.dataset.speedTone,
         getComputedStyle(node.querySelector("dd")).color,
       ]),
-    ["rgb(255, 255, 255)", "rgb(0, 0, 0)"],
+    ["high", "rgb(242, 95, 92)"],
   );
   assert.ok(
     await page

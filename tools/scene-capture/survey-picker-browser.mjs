@@ -234,8 +234,28 @@ test("the playlist warms the incoming recording before routing inside full scree
     unblock();
   }
 
+  const flight = page.locator(".sv-survey-transit");
+  await flight.waitFor({ state: "attached", timeout: 25000 });
+  const flightStarted = performance.now();
+  await flight.evaluate((canvas) => {
+    window.__surveyFlightCanvas = canvas;
+  });
+
   await page.waitForURL(firstNext, { timeout: 25000 });
   assert.equal(await fullscreen.getAttribute("aria-pressed"), "true");
+  assert.ok(
+    await flight.evaluate(
+      (canvas) =>
+        canvas === window.__surveyFlightCanvas &&
+        Number(getComputedStyle(canvas).opacity) >= 0.99,
+    ),
+  );
+  await flight.waitFor({ state: "detached" });
+  assert.ok(
+    performance.now() - flightStarted >= 3000,
+    "the city flight must last at least three seconds",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goBack();
   await active.getByRole("heading", { name: "Columbus at Broadway" }).waitFor();
   await page.waitForFunction(
@@ -288,6 +308,11 @@ Playlist state: ${JSON.stringify(state)}`);
     await page.evaluate(
       () => document.fullscreenElement === window.__playlistFullscreenHost,
     ),
+  );
+  assert.equal(
+    await flight.count(),
+    0,
+    "reduced-motion routing skips the city flight",
   );
   assert.equal(loads, 1, "playlist routing should keep the original document");
   assert.deepEqual(errors, []);

@@ -19,6 +19,7 @@ import {
   pct,
   shareAbove,
   SURVEY_SPEED_THRESHOLD_MPH,
+  surveySpeedTier,
 } from "./survey-model.js";
 import {
   bandBarStyle,
@@ -167,17 +168,20 @@ export function compareSearch(ids, baseId) {
 const sensorTag = (kind) =>
   `<span class="sv-sensor sv-sensor--${esc(kind)}">${esc((SENSORS[kind] ?? SENSORS.unknown).tag)}</span>`;
 
+function speedHTML(text, tier) {
+  return tier
+    ? `<span class="sv-speed-ink" data-speed-tone="${tier}">${esc(text)}</span>`
+    : esc(text);
+}
+
 const findingHTML = (segments) =>
   segments
-    .map((s) =>
-      s.tone === "strong"
-        ? `<b>${esc(s.text)}</b>`
-        : s.tone === "over"
-          ? `<span class="sv-over">${esc(s.text)}</span>`
-          : s.tone === "max"
-            ? `<span class="sv-finding__max">${esc(s.text)}</span>`
-            : esc(s.text),
-    )
+    .map((s) => {
+      const body = speedHTML(s.text, s.speedTone);
+      if (s.tone === "strong") return `<b>${body}</b>`;
+      if (s.tone === "over") return `<span class="sv-over">${body}</span>`;
+      return body;
+    })
     .join("");
 
 function signed(value, unit) {
@@ -249,7 +253,7 @@ export function renderCompare(data, selection) {
           `<tr><th scope="row"><span class="sv-mono">${esc(row.label)}</span> <span class="sv-ctable__name">${esc(row.name)}</span></th>${row.values
             .map(
               (v, i) =>
-                `<td class="${recs[i].id === base.id ? "is-base" : ""}${recs[i].id === latest.id ? " is-latest" : ""}">${row.share ? pct(v) : mph(v)}</td>`,
+                `<td class="${recs[i].id === base.id ? "is-base" : ""}${recs[i].id === latest.id ? " is-latest" : ""}">${row.share ? pct(v) : speedHTML(mph(v), surveySpeedTier(v))}</td>`,
             )
             .join(
               "",
@@ -262,7 +266,7 @@ export function renderCompare(data, selection) {
       (r) => `<figure class="sv-multiple${r.id === base.id ? " is-base" : ""}">
         <figcaption><span class="sv-mono" style="color:${colourOf(r)}">${esc(r.label.toUpperCase())}</span><span class="sv-mono sv-small">${esc(r.when.time)} · ${r.when.minutes} min</span></figcaption>
         ${histogramSvg(r.speed, { width: 320, height: 160, limit, scale, ymax, label: `${r.label} speed distribution` })}
-        <p class="sv-mono sv-small">P85 <span class="sv-amber">${mph(r.speed.p85)}</span> · &gt; ${SURVEY_SPEED_THRESHOLD_MPH} mph <span class="sv-over">${pct(shareAbove(r.speed, SURVEY_SPEED_THRESHOLD_MPH))}</span>${limit ? ` · exceeded limit <span class="sv-over">${pct(shareAbove(r.speed, limit))}</span>` : ""} · n ${r.speed.count}</p>
+        <p class="sv-mono sv-small">${speedHTML(`P85 ${mph(r.speed.p85)}`, surveySpeedTier(r.speed.p85))} · &gt; ${SURVEY_SPEED_THRESHOLD_MPH} mph <span class="sv-over">${pct(shareAbove(r.speed, SURVEY_SPEED_THRESHOLD_MPH))}</span>${limit ? ` · exceeded limit <span class="sv-over">${pct(shareAbove(r.speed, limit))}</span>` : ""} · n ${r.speed.count}</p>
       </figure>`,
     )
     .join("");

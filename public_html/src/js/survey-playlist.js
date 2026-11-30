@@ -1,15 +1,14 @@
 import {
-  easeInOut,
   nextSurvey,
   orderedSurveyPlaylist,
   pageURL,
   siteIdFromPath,
 } from "./survey-picker-model.js";
+import { surveyTransitRoute } from "./survey-transit-model.js";
 import { initSurveyPage } from "./survey-page.js";
 import { mountSurveySite, readPlayerConfig } from "./survey-site.js";
 
 const WARMUP_SECONDS = 8;
-const ZOOM_SCALE = 1.55;
 
 export function readSurveyRoute(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -30,23 +29,6 @@ function isPlainClick(event) {
   );
 }
 
-function zoom(playback, from, to) {
-  if (!playback || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    playback?.transitionZoom(1);
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => {
-    const start = performance.now();
-    function step(now) {
-      const progress = Math.min(1, (now - start) / 420);
-      playback.transitionZoom(from + (to - from) * easeInOut(progress));
-      if (progress < 1) requestAnimationFrame(step);
-      else resolve();
-    }
-    requestAnimationFrame(step);
-  });
-}
-
 /** Owns the active and, briefly, the next survey under one fullscreen host. */
 export async function mountSurveyPlaylist(
   host,
@@ -55,6 +37,8 @@ export async function mountSurveyPlaylist(
   const node = host.querySelector("[data-survey-route]");
   const config = readPlayerConfig(node);
   const playlist = orderedSurveyPlaylist(config?.playlist ?? []);
+  const citySites = config?.citySites ?? [];
+  const sitesById = new Map(citySites.map((site) => [site.id, site]));
   let current;
   let warming;
   let switching = false;
@@ -238,12 +222,8 @@ export async function mountSurveyPlaylist(
       incoming = await prepare(url);
     }
     if (disposed) return;
-    const isCurrentRequest = () => location.href === address;
-    if (incoming && isCurrentRequest()) {
-      await zoom(outgoing.playback, 1, ZOOM_SCALE);
-      if (disposed) return;
-    }
-    if (incoming && isCurrentRequest()) {
+    const isCurrentRequest = () => !disposed && location.href === address;
+    function arrive() {
       const clock = outgoing.playback?.snapshot();
       warming = null;
       release(outgoing);
@@ -264,12 +244,44 @@ export async function mountSurveyPlaylist(
       heading?.focus({ preventScroll: true });
       onChange?.(site.id);
       incoming.playback.setRate(clock?.rate ?? 1);
-      incoming.playback.activateStagedView();
       incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
-      await zoom(incoming.playback, ZOOM_SCALE, 1);
+    }
+
+    if (incoming && isCurrentRequest()) {
+      const route = surveyTransitRoute(
+        sitesById.get(outgoing.id),
+        sitesById.get(site.id),
+      );
+      if (
+        route &&
+        outgoing.playback &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        try {
+          const { flyBetweenSurveys } = await import("./survey-transit.js");
+          if (isCurrentRequest()) {
+            await flyBetweenSurveys({
+              outgoing,
+              incoming,
+              route,
+              citySites,
+              coastlineURL: config.coastlineURL,
+              alive: () =>
+                current === incoming ? !disposed : isCurrentRequest(),
+              arrive,
+            });
+          }
+        } catch (error) {
+          console.warn("Could not render the city flight.", error);
+        }
+      }
+      if (disposed) return;
+      if (current !== incoming && isCurrentRequest()) arrive();
+    }
+    if (current === incoming) {
+      incoming.playback.activateStagedView();
     } else {
       discardWarmup();
-      outgoing.playback?.transitionZoom(1);
       outgoing.setPending?.(
         false,
         incoming ? "" : `Could not load ${site.title}`,

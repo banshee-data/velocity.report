@@ -26,6 +26,7 @@ import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
 import { createTimelineStrip } from "./scene-timeline.js";
 import { createSceneFlight, isOrbitElevation } from "./scene-flight.js";
+import { shortestTurn } from "./survey-transit-model.js";
 import {
   advanceSceneClock,
   autoplayScene,
@@ -38,8 +39,10 @@ import {
 import {
   SCENE_COLOURS,
   SCENE_CSS_COLOURS,
+  roadUserKind,
   sceneTrackColour,
   surveyTrackColour,
+  SURVEY_CAR_COLOURS,
 } from "./scene-colours.js";
 import {
   MPS_TO_MPH,
@@ -47,7 +50,10 @@ import {
   surveySpeedTier,
 } from "./survey-model.js";
 import {
+  EXTREME_SPEED_PULSE_SECONDS,
+  extremeSpeedPulse,
   updateVehicleRibbon,
+  vehicleRibbonMaterial,
   vehicleRearSection,
 } from "./scene-vehicle-ribbon.js";
 import {
@@ -78,7 +84,8 @@ import { horizonBasis } from "./scene-horizon.js";
 
 const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
-const SPEED_BEAM_PULSE_MPS = 28;
+// Keep the existing downward dash motion to two passes per second.
+const SPEED_BEAM_PULSE_MPS = SPEED_BEAM_DASH_SPACING * 2;
 const VEHICLE_RIBBON_OPACITY = 0.9;
 const MIN_TRAIL_SPEED_MPS = 1 / MPS_TO_MPH;
 
@@ -240,7 +247,7 @@ export function buildTrailSegments(
   trackIds,
   buildingMask = null,
   maxGapUs = 500000,
-  carRibbons = false,
+  vehicleRibbons = false,
   grounding = null,
 ) {
   const histories = new Map(trackIds.map((id) => [id, []]));
@@ -282,7 +289,7 @@ export function buildTrailSegments(
         anchor,
       ]);
       const rear =
-        carRibbons && t.c === "car"
+        vehicleRibbons && roadUserKind(t.c) === "vehicle"
           ? vehicleRearSection(t, frame.t, pose, grounding)
           : null;
       const prior = previous.get(t.id);
@@ -489,39 +496,48 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
-  setVehicleRibbon(segments, now, colourForSpeed) {
+  setVehicleRibbon(segments, now, colourForSpeed, pulse = { value: 1 }) {
     this.setTrailSegments([]);
-    if (!segments.at(-1)?.rear) return;
+    if (!segments.at(-1)?.rear) return false;
     if (!this.ribbon) {
       this.ribbon = new THREE.Mesh(
         new THREE.BufferGeometry(),
-        sceneFade(
-          new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-            vertexColors: true,
-          }),
-        ),
+        vehicleRibbonMaterial(pulse),
       );
       this.ribbon.frustumCulled = false;
       this.trail.parent?.add(this.ribbon);
       this._styleRibbon();
       this.setOpacity(this.opacity);
     }
-    updateVehicleRibbon(this.ribbon.geometry, segments, now, colourForSpeed);
+    const hasExtreme = updateVehicleRibbon(
+      this.ribbon.geometry,
+      segments,
+      now,
+      colourForSpeed,
+    );
     this._syncTrailVisibility();
+    return hasExtreme;
   }
 
-  setSpeedBeam(active, up, length, phase, pose = null) {
+  setSpeedBeam(
+    active,
+    up,
+    length,
+    phase,
+    pose = null,
+    tier = "high",
+    pulse = { value: 1 },
+  ) {
     this.speedBeamActive = active;
     if (active) {
       if (!this.speedBeam) {
-        const colour = new THREE.Color(SCENE_COLOURS.speedP98);
+        const colour = new THREE.Color();
         const material = new THREE.ShaderMaterial({
           uniforms: {
             colour: { value: colour },
-            baseColour: { value: colour.clone().multiplyScalar(0.45) },
+            baseColour: { value: new THREE.Color() },
+            extreme: { value: 0 },
+            speedPulse: pulse,
             length: { value: length },
             phase,
           },
@@ -539,15 +555,17 @@ export class TrackVisual {
             uniform vec3 colour;
             uniform vec3 baseColour;
             uniform float phase;
+            uniform float extreme;
+            uniform float speedPulse;
             varying float heightMetres;
 
             void main() {
               // Adding phase shifts each repeating dash towards the vehicle.
-              float cycle = (heightMetres + phase) / ${SPEED_BEAM_DASH_SPACING.toFixed(1)};
+              float cycle = (heightMetres + phase * (1.0 - extreme)) / ${SPEED_BEAM_DASH_SPACING.toFixed(1)};
               float distanceFromDash = abs(fract(cycle) - 0.5);
               float edge = clamp(fwidth(cycle), 0.01, 0.25);
               float dash = 1.0 - smoothstep(0.18 - edge, 0.18 + edge, distanceFromDash);
-              gl_FragColor = vec4(mix(baseColour, colour, dash), 1.0);
+              gl_FragColor = vec4(mix(baseColour, colour, dash) * mix(1.0, speedPulse, extreme), 1.0);
               #include <colorspace_fragment>
             }
           `,
@@ -558,7 +576,17 @@ export class TrackVisual {
         );
         this.edges.parent?.add(this.speedBeam);
       }
-      this.speedBeam.material.uniforms.length.value = length;
+      const uniforms = this.speedBeam.material.uniforms;
+      if (tier !== this.speedBeamTier) {
+        const extreme = tier === "extreme";
+        uniforms.extreme.value = Number(extreme);
+        uniforms.colour.value.setHex(SURVEY_CAR_COLOURS[tier]);
+        uniforms.baseColour.value
+          .copy(uniforms.colour.value)
+          .multiplyScalar(extreme ? 0.72 : 0.45);
+        this.speedBeamTier = tier;
+      }
+      uniforms.length.value = length;
       this.speedBeam.scale.set(this.fill.scale.x, length, this.fill.scale.z);
       this.speedBeam.position.copy(this.fill.position);
       this.speedBeam.position.addScaledVector(
@@ -1056,8 +1084,7 @@ export async function mountScenePlayer({
   const generatorVersions = sceneGeneratorVersions(session.parts);
   const followingReview = Boolean(session.parts[0]?.header?.following?.summary);
   const surveyTraffic = ui.surveyTraffic && !followingReview;
-  const surveyP98 = ui.surveyP98;
-  const colourForCarSpeed = (mph) => surveyTrackColour("car", mph, surveyP98);
+  const colourForVehicleSpeed = (mph) => surveyTrackColour("car", mph);
   renderFollowingStats(ui.followingStats, session.parts[0]?.header?.following);
   if (ui.timelineKey) ui.timelineKey.hidden = followingReview;
   if (ui.generatorVersions && generatorVersions.length) {
@@ -1227,7 +1254,11 @@ export async function mountScenePlayer({
   const beamUp = new THREE.Vector3(...surveyBasis.up);
   const beamPhase = { value: 0 };
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let hasSpeedBeam = false;
+  const speedPulse = { value: 1 };
+  let speedPulseTime = 0;
+  let hasRedBeam = false;
+  let hasExtremeBeam = false;
+  let hasExtremeRibbon = false;
   let viewRevision = 0;
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
@@ -1241,36 +1272,20 @@ export async function mountScenePlayer({
   let selectedBand = null;
 
   let hadSceneryOutline = false;
-  let transitionScale = staged && !reducedMotion.matches ? 1.55 : 1;
-  let transitionCamera;
+  let transitCamera = null;
+  let transitOwnsDrawing = false;
 
-  function render() {
+  function render(transitFrame = false) {
+    // The city flight controls the two local views during its crossfades.
+    // Keep decoding replay frames while the city view covers their render.
+    if (transitOwnsDrawing && !transitFrame) return;
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
-    const view = sceneryCamera?.current() ?? camera;
-    renderedCamera = view;
-    if (transitionScale !== 1) {
-      if (transitionCamera?.type !== view.type) transitionCamera = view.clone();
-      transitionCamera.copy(view, false);
-      if (
-        view === camera &&
-        (!sceneryCamera || sceneryCamera.mode === "aerial")
-      ) {
-        // Climb and pull back along the orbit radius while keeping its
-        // target. Street, overhead and Chase keep their own camera poses.
-        transitionCamera.position.lerpVectors(
-          sceneCamera.target,
-          view.position,
-          transitionScale,
-        );
-      } else {
-        transitionCamera.zoom = view.zoom / transitionScale;
-        transitionCamera.updateProjectionMatrix();
-      }
-      transitionCamera.updateMatrixWorld();
-      renderedCamera = transitionCamera;
-    }
+    renderedCamera = transitCamera ?? sceneryCamera?.current() ?? camera;
     const foregroundFocusDepth =
-      scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
+      scenery?.active &&
+      (flying || transitCamera) &&
+      !capture &&
+      sceneryCamera?.mode === "aerial"
         ? renderedCamera.position.distanceTo(sceneCamera.target)
         : 0;
     const createOutline = scenery?.update(
@@ -1333,7 +1348,9 @@ export async function mountScenePlayer({
     clearFollowing();
     sceneryCamera?.reset();
     if (invalidatePending) viewRevision++;
-    hasSpeedBeam = false;
+    hasRedBeam = false;
+    hasExtremeBeam = false;
+    hasExtremeRibbon = false;
     for (const v of visuals.values()) v.dispose(scene);
     visuals.clear();
     for (const el of labels.values()) el.remove();
@@ -1395,21 +1412,24 @@ export async function mountScenePlayer({
         };
 
     const seen = new Set();
-    hasSpeedBeam = false;
+    hasRedBeam = false;
+    hasExtremeBeam = false;
+    hasExtremeRibbon = false;
     for (const t of reviewFrame.tr ?? []) {
       if (contextAvailable && buildingMask.hides(t)) continue;
       seen.add(t.id);
       const currentMph = t.spd * MPS_TO_MPH;
-      const speedCodedCar = surveyTraffic && t.c === "car";
-      const carTier = speedCodedCar
-        ? surveySpeedTier(currentMph, surveyP98)
+      const speedCodedVehicle =
+        surveyTraffic && roadUserKind(t.c) === "vehicle";
+      const vehicleTier = speedCodedVehicle
+        ? surveySpeedTier(t.spd, MPS_TO_MPH)
         : null;
       const band =
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
       const colour = surveyTraffic
-        ? surveyTrackColour(t.c, currentMph, surveyP98)
+        ? surveyTrackColour(t.c, t.spd, MPS_TO_MPH)
         : band
           ? Number.parseInt(band.colour.slice(1), 16)
           : followingReview
@@ -1428,20 +1448,31 @@ export async function mountScenePlayer({
         selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
       const opacity = speedBandOpacity(t.id, bandMembers);
       v.setOpacity(opacity);
-      v.setVisible(state.boxesVisible, speedCodedCar);
+      v.setVisible(state.boxesVisible, speedCodedVehicle);
       v.setTrailVisible(state.trailsVisible);
       const trail = belowTrailSpeed(t) ? [] : (trailsByTrack?.get(t.id) ?? []);
-      if (speedCodedCar) v.setVehicleRibbon(trail, frame.t, colourForCarSpeed);
-      else v.setTrailSegments(trail);
-      if (speedCodedCar || v.speedBeam) {
+      if (speedCodedVehicle) {
+        const hasExtreme = v.setVehicleRibbon(
+          trail,
+          frame.t,
+          colourForVehicleSpeed,
+          speedPulse,
+        );
+        hasExtremeRibbon ||= hasExtreme;
+      } else v.setTrailSegments(trail);
+      const showBeam = vehicleTier === "high" || vehicleTier === "extreme";
+      if (showBeam || v.speedBeam) {
         v.setSpeedBeam(
-          carTier === "p98",
+          showBeam,
           beamUp,
           camera.far * 2,
           beamPhase,
           pose,
+          vehicleTier,
+          speedPulse,
         );
-        hasSpeedBeam ||= v.speedBeam?.visible === true;
+        hasRedBeam ||= showBeam && vehicleTier === "high";
+        hasExtremeBeam ||= showBeam && vehicleTier === "extreme";
       }
 
       // Speed labels remain vehicle-only. Exact following estimates are
@@ -1451,9 +1482,7 @@ export async function mountScenePlayer({
         const mph = surveyTraffic
           ? currentMph
           : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
-        const speedText = surveyTraffic
-          ? surveySpeedText(mph, speedCodedCar ? surveyP98 : undefined)
-          : undefined;
+        const speedText = surveyTraffic ? surveySpeedText(mph) : undefined;
         const text = contextAvailable
           ? sceneTrackLabel(t, mph, followingReview, speedText)
           : `${t.id} · excluded review period`;
@@ -1464,6 +1493,8 @@ export async function mountScenePlayer({
           // paint the highest speed above any slower label it overlaps.
           label.style.zIndex = String(Math.round(mph * 1000));
           label.style.color = band?.colour ?? "";
+          if (vehicleTier) label.dataset.speedTone = vehicleTier;
+          else delete label.dataset.speedTone;
           label.style.borderColor = surveyTraffic
             ? `#${colour.toString(16).padStart(6, "0")}`
             : "";
@@ -1840,16 +1871,23 @@ export async function mountScenePlayer({
     const raw = lastWall ? (now - lastWall) / 1000 : 0;
     const wallDt = Math.min(Math.max(raw, 0), MAX_WALL_STEP_SEC);
     lastWall = now;
-    const pulseMoving =
-      state.playing &&
-      state.boxesVisible &&
-      hasSpeedBeam &&
-      !reducedMotion.matches;
-    if (pulseMoving) {
+    const animateSpeed =
+      state.playing && state.boxesVisible && !reducedMotion.matches;
+    const redDashMoving = animateSpeed && hasRedBeam;
+    if (redDashMoving) {
       beamPhase.value =
         (beamPhase.value + wallDt * SPEED_BEAM_PULSE_MPS) %
         SPEED_BEAM_DASH_SPACING;
     }
+    const slowPulseMoving =
+      animateSpeed &&
+      (hasExtremeBeam || (state.trailsVisible && hasExtremeRibbon));
+    speedPulseTime = slowPulseMoving
+      ? (speedPulseTime + wallDt) % EXTREME_SPEED_PULSE_SECONDS
+      : 0;
+    const nextPulse = slowPulseMoving ? extremeSpeedPulse(speedPulseTime) : 1;
+    const pulseChanged = nextPulse !== speedPulse.value;
+    speedPulse.value = nextPulse;
 
     // The drone runs on wall time, not scene time, so it keeps circling while
     // playback is paused and does not fly at sixteen times the speed when the
@@ -1896,7 +1934,13 @@ export async function mountScenePlayer({
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
     const chaseMoving = sceneryCamera?.advance(wallDt);
-    if (viewDirty || scenery?.active || pulseMoving || chaseMoving) {
+    if (
+      viewDirty ||
+      scenery?.active ||
+      redDashMoving ||
+      pulseChanged ||
+      chaseMoving
+    ) {
       viewDirty = false;
       render();
     }
@@ -1931,7 +1975,7 @@ export async function mountScenePlayer({
   }
   if (ui.trailsToggle) {
     ui.trailsToggle.title = surveyTraffic
-      ? "Car ribbons fade over the last two seconds of recorded motion."
+      ? "Vehicle ribbons fade over the last two seconds of recorded motion."
       : "Trails: solid = observed; amber dashes = predicted; grey dashes = unrecorded support; cyan = provisional; purple = final";
     on(ui.trailsToggle, "change", () => {
       state.trailsVisible = ui.trailsToggle.checked;
@@ -2551,15 +2595,100 @@ export async function mountScenePlayer({
 
   if (!staged) mountScenery();
 
+  function prepareSurveyOrbit(bearing, arriving) {
+    const previous = sceneCamera.currentVantage({ precise: true });
+    const wasFlying = flying;
+    const previousMode = sceneryCamera?.mode;
+    const azimuth = bearing + 180 - (northAzimuthDeg ?? 0);
+    const orbit = canFly
+      ? flight.sample(flight.phaseFor(azimuth), orbitElevationDeg)
+      : previous;
+    const endpoint = {
+      ...orbit,
+      azimuth_deg: azimuth,
+      zoom: (orbit.zoom || 1) * (canFly ? aerialDistanceScale : 1),
+      offset_x: 0,
+      offset_y: 0,
+    };
+    setFlying(false);
+    if (sceneryCamera && previousMode !== "aerial")
+      setSceneryCameraMode("aerial");
+    const turn = shortestTurn(previous.azimuth_deg, azimuth);
+    const forward = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    const eye = new THREE.Vector3();
+    const target = new THREE.Vector3();
+    const up = new THREE.Vector3(...surveyBasis.up);
+    const transferCamera = camera.clone();
+    let height;
+    let radius;
+    return {
+      turn,
+      align(progress) {
+        const view = { ...endpoint };
+        if (!arriving && progress < 1) {
+          view.azimuth_deg = previous.azimuth_deg + turn * progress;
+          for (const key of ["polar_deg", "zoom", "offset_x", "offset_y"]) {
+            const start = previous[key] ?? 0;
+            view[key] = start + ((endpoint[key] ?? 0) - start) * progress;
+          }
+          view.level_orbit = previous.level_orbit || endpoint.level_orbit;
+        }
+        sceneCamera.applyVantage(view);
+      },
+      measure() {
+        eye.copy(camera.position);
+        target.copy(sceneCamera.target);
+        forward.subVectors(target, eye).projectOnPlane(up);
+        radius = forward.length();
+        height = Math.max(1, look.subVectors(eye, target).dot(up));
+        forward.normalize();
+        return {
+          radius,
+          height,
+          tilt: (Math.atan2(height, radius) * 180) / Math.PI,
+        };
+      },
+      deferDraw() {
+        transitOwnsDrawing = true;
+      },
+      draw(displacement, elevation, lookAhead) {
+        transitOwnsDrawing = true;
+        transferCamera.copy(camera, false);
+        transferCamera.position
+          .copy(eye)
+          .addScaledVector(forward, displacement)
+          .addScaledVector(up, elevation - height);
+        look
+          .copy(transferCamera.position)
+          .addScaledVector(forward, lookAhead)
+          .addScaledVector(up, -elevation);
+        transferCamera.up.copy(up);
+        transferCamera.lookAt(look);
+        transferCamera.updateMatrixWorld();
+        transitCamera = transferCamera;
+        render(true);
+      },
+      finish(restore) {
+        transitOwnsDrawing = false;
+        transitCamera = null;
+        if (restore) {
+          sceneCamera.applyVantage(previous);
+          if (previousMode && previousMode !== "aerial")
+            setSceneryCameraMode(previousMode);
+          if (wasFlying) setFlying(true);
+        }
+        markDirty();
+      },
+    };
+  }
+
   // The transport for a host page with its own timeline: the operator's
   // Tracks page seeks, plays and sets the rate through this, and follows the
   // clock with onChange, so the scene and the page cannot drift apart.
   session.playback = {
     snapshot: clockSnapshot,
-    transitionZoom(scale) {
-      transitionScale = scale;
-      markDirty();
-    },
+    prepareSurveyOrbit,
     activateStagedView() {
       // Read consent only when the route becomes active. Acknowledgment can
       // be revoked in the outgoing view while the next frame is warming.

@@ -11,20 +11,17 @@
  */
 import * as THREE from "../vendor/three/three.module.js";
 import {
-  cityXY,
   lerpPose,
   overviewPose,
   pageURL,
   siteIdFromPath,
   sitePose,
 } from "./survey-picker-model.js";
-import { SCENE_COLOURS, SCENE_CSS_COLOURS } from "./scene-colours.js";
-// Already loaded by the listing for its 2D map; one module instance.
-import { readGeoJSONResponse } from "./scene-map.js";
+import { SURVEY_CAR_COLOURS } from "./scene-colours.js";
+import { createSurveyCity } from "./survey-city-scene.js";
 
 const TONE = {
-  under: SCENE_COLOURS.surveyCarSlow,
-  over: SCENE_COLOURS.surveyCarFast,
+  ...SURVEY_CAR_COLOURS,
   none: 0x7c8898,
 };
 const FLIGHT_MS = 1100;
@@ -55,32 +52,6 @@ function applyPose(camera, pose) {
   camera.lookAt(tx, 0, tz);
 }
 
-async function loadCoastline(url) {
-  if (!url) return [];
-  try {
-    const geo = await readGeoJSONResponse(await fetch(url));
-    const rings = [];
-    for (const f of geo.features ?? []) {
-      const g = f.geometry;
-      if (!g) continue;
-      const polys =
-        g.type === "Polygon"
-          ? [g.coordinates]
-          : g.type === "MultiPolygon"
-            ? g.coordinates
-            : g.type === "LineString"
-              ? [[g.coordinates]]
-              : g.type === "MultiLineString"
-                ? [g.coordinates]
-                : [];
-      for (const poly of polys) for (const ring of poly) rings.push(ring);
-    }
-    return rings;
-  } catch {
-    return [];
-  }
-}
-
 export async function mountSurveyPicker(root, options) {
   const { sites, prefix = "/", coastlineURL } = options;
   const canvas = root.querySelector("canvas");
@@ -99,29 +70,9 @@ export async function mountSurveyPicker(root, options) {
   // --- scene ---------------------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SCENE_CSS_COLOURS.canvas ?? "#07090c");
-  scene.fog = new THREE.Fog(scene.background, 9000, 24000);
+  const { scene, ready } = createSurveyCity(coastlineURL);
+  void ready.then(() => render());
   const camera = new THREE.PerspectiveCamera(40, 1, 10, 60000);
-
-  const grid = new THREE.GridHelper(24000, 48, 0x1a2f3b, 0x122029);
-  scene.add(grid);
-
-  const coast = new THREE.Group();
-  scene.add(coast);
-  void loadCoastline(coastlineURL).then((rings) => {
-    const material = new THREE.LineBasicMaterial({ color: 0x3a5a6a });
-    for (const ring of rings) {
-      const pts = ring.map(([lon, lat]) => {
-        const { x, y } = cityXY(lat, lon);
-        return new THREE.Vector3(x, 1, -y);
-      });
-      coast.add(
-        new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), material),
-      );
-    }
-    render();
-  });
 
   const pins = new THREE.Group();
   scene.add(pins);
