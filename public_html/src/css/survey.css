@@ -1739,19 +1739,24 @@ body:has(.sv-shell) {
   width: 52px;
   height: 52px;
 }
-.sv-lens--scene .scene-stage__notes {
-  left: auto;
-  right: 84px;
-  bottom: calc(var(--lens-transport) + 52px);
-  align-items: flex-end;
-}
-.sv-lens--scene .scene-scenery-credits {
-  left: auto;
+.sv-lens--scene .scene-stage__credit-band {
+  position: absolute;
+  z-index: 2;
   right: 84px;
   bottom: calc(var(--lens-transport) + 8px);
   max-width: 46%;
-  padding: 6px 10px;
-  border-radius: 6px;
+  display: grid;
+  gap: 4px;
+}
+.sv-lens--scene .scene-stage__notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.sv-lens--scene .scene-stage__notes:not(:has(> :not([hidden], :empty))) {
+  display: none;
 }
 .sv-lens--scene .sv-lens__transport {
   position: absolute;
@@ -1994,13 +1999,17 @@ body:has(.sv-shell) {
     width: 36px;
     height: 36px;
   }
-  .sv-lens--scene .scene-stage__notes {
+  .sv-lens--scene .scene-stage__credit-band {
     position: relative;
     inset: auto;
-    z-index: 3;
-    grid-area: 3 / 1;
-    flex-flow: row wrap;
-    align-items: center;
+    grid-area: 2 / 1;
+    justify-self: start;
+    width: max-content;
+    max-width: 100%;
+    gap: var(--lens-label-gap);
+  }
+  .sv-lens--scene .scene-stage__notes {
+    justify-content: flex-start;
     gap: var(--lens-label-gap);
   }
   .sv-lens--scene:not(:has(> #evidence[hidden]))
@@ -2021,10 +2030,8 @@ body:has(.sv-shell) {
     background: rgba(40, 26, 6, 0.96);
   }
   .sv-lens--scene .scene-scenery-credits {
-    position: static;
-    grid-area: 2 / 1;
-    max-width: none;
-    margin-bottom: var(--lens-label-gap);
+    /* Let the two labels size the band, even when provider credits wrap. */
+    contain: inline-size;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -767,20 +767,47 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   assert.equal(scene.children.length, 0);
 });
 
-test("the P98 beam is a steady vertical line attached to the visible car", () => {
+test("the opaque P98 pulse rises vertically from the visible car's whole roof", () => {
   const scene = new THREE.Scene();
   const visual = new TrackVisual(scene, SCENE_COLOURS.speedP98);
-  const up = new THREE.Vector3(0, 1, 0);
-  visual.update({ x: 2, y: 6, z: 1, l: 4, w: 2, h: 2 });
-  visual.setSpeedBeam(true, up, 4000);
+  const up = new THREE.Vector3(0, 4, 3).normalize();
+  const phase = { value: 0 };
+  visual.update({ x: 2, y: 6, z: 1, l: 4, w: 2, h: 2, bh: 0.7 });
+  visual.setSpeedBeam(true, up, 4000, phase);
   const beam = visual.speedBeam;
-  assert.deepEqual(beam.position.toArray(), [2, 3, -6]);
-  assert.deepEqual(
-    Array.from(beam.geometry.attributes.position.array),
-    [0, 0, 0, 0, 4000, 0],
+  const roof = visual.fill.position.clone().addScaledVector(up, 1);
+  const beamBase = beam.localToWorld(new THREE.Vector3(0, -0.5, 0));
+  const beamTip = beam.localToWorld(new THREE.Vector3(0, 0.5, 0));
+  assert.ok(beamBase.distanceTo(roof) < 1e-9);
+  assert.ok(beamTip.distanceTo(roof.addScaledVector(up, 4000)) < 1e-9);
+  assert.deepEqual(beam.scale.toArray(), [4, 4000, 2]);
+  const alignment = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    up,
   );
-  assert.equal(beam.material.color.getHex(), SCENE_COLOURS.speedP98);
-  assert.equal(beam.material.depthTest, false);
+  const forward = new THREE.Vector3(1, 0, 0);
+  assert.ok(
+    forward
+      .clone()
+      .applyQuaternion(beam.quaternion)
+      .distanceTo(
+        forward
+          .applyQuaternion(visual.fill.quaternion)
+          .applyQuaternion(alignment),
+      ) < 1e-9,
+  );
+  assert.equal(
+    beam.material.uniforms.colour.value.getHex(),
+    SCENE_COLOURS.speedP98,
+  );
+  assert.equal(beam.material.transparent, false);
+  assert.equal(beam.material.depthTest, true);
+  phase.value = 1.5;
+  assert.equal(beam.material.uniforms.phase.value, 1.5);
+  visual.setOpacity(SPEED_BAND_DIM_OPACITY);
+  assert.equal(beam.visible, false);
+  visual.setOpacity(1);
+  assert.equal(beam.visible, true);
   visual.setVisible(false, true);
   assert.equal(beam.visible, false);
   visual.setVisible(true);
@@ -789,7 +816,7 @@ test("the P98 beam is a steady vertical line attached to the visible car", () =>
   assert.equal(visual.fill.visible, false);
   visual.setVisible(true, false);
   assert.equal(visual.fill.visible, true);
-  visual.setSpeedBeam(false, up, 4000);
+  visual.setSpeedBeam(false, up, 4000, phase);
   assert.equal(beam.visible, false);
   visual.dispose(scene);
   assert.equal(scene.children.length, 0);

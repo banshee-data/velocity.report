@@ -75,6 +75,8 @@ import {
 import { createBuildingMask } from "./scene-buildings.js";
 
 const VERTICAL = new THREE.Vector3(0, 1, 0);
+const SPEED_BEAM_DASH_SPACING = 8;
+const SPEED_BEAM_PULSE_MPS = 28;
 
 // Opacity of boxes outside a highlighted speed band. Low enough that the band
 // reads at a glance, high enough that the rest of the traffic stays legible
@@ -498,30 +500,60 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
-  setSpeedBeam(active, up, length) {
+  setSpeedBeam(active, up, length, phase) {
     this.speedBeamActive = active;
     if (active) {
       if (!this.speedBeam) {
-        const geometry = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(),
-          new THREE.Vector3(0, length, 0),
-        ]);
-        const material = new THREE.LineBasicMaterial({
-          color: SCENE_COLOURS.speedP98,
-          transparent: true,
-          opacity: this.opacity,
-          depthTest: false,
-          depthWrite: false,
+        const colour = new THREE.Color(SCENE_COLOURS.speedP98);
+        const material = new THREE.ShaderMaterial({
+          uniforms: {
+            colour: { value: colour },
+            baseColour: { value: colour.clone().multiplyScalar(0.45) },
+            length: { value: length },
+            phase,
+          },
           toneMapped: false,
+          vertexShader: `
+            uniform float length;
+            varying float heightMetres;
+
+            void main() {
+              heightMetres = (position.y + 0.5) * length;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 colour;
+            uniform vec3 baseColour;
+            uniform float phase;
+            varying float heightMetres;
+
+            void main() {
+              // Adding phase shifts each repeating dash towards the vehicle.
+              float cycle = (heightMetres + phase) / ${SPEED_BEAM_DASH_SPACING.toFixed(1)};
+              float distanceFromDash = abs(fract(cycle) - 0.5);
+              float edge = clamp(fwidth(cycle), 0.01, 0.25);
+              float dash = 1.0 - smoothstep(0.18 - edge, 0.18 + edge, distanceFromDash);
+              gl_FragColor = vec4(mix(baseColour, colour, dash), 1.0);
+              #include <colorspace_fragment>
+            }
+          `,
         });
-        this.speedBeam = new THREE.Line(geometry, material);
-        this.speedBeam.renderOrder = 5;
-        this.speedBeam.frustumCulled = false;
+        this.speedBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(1, 1, 1),
+          material,
+        );
         this.edges.parent?.add(this.speedBeam);
       }
+      this.speedBeam.material.uniforms.length.value = length;
+      this.speedBeam.scale.set(this.fill.scale.x, length, this.fill.scale.z);
       this.speedBeam.position.copy(this.fill.position);
-      this.speedBeam.position.addScaledVector(up, this.fill.scale.y / 2);
+      this.speedBeam.position.addScaledVector(
+        up,
+        (this.fill.scale.y + length) / 2,
+      );
       this.speedBeam.quaternion.setFromUnitVectors(VERTICAL, up);
+      this.speedBeam.rotateY(this.fill.rotation.y);
     }
     this._syncBeamVisibility();
   }
@@ -529,7 +561,7 @@ export class TrackVisual {
   _syncBeamVisibility() {
     if (this.speedBeam)
       this.speedBeam.visible =
-        this.speedBeamActive && this.boxesVisible && this.opacity > 0;
+        this.speedBeamActive && this.boxesVisible && this.opacity === 1;
   }
 
   hide() {
@@ -572,7 +604,6 @@ export class TrackVisual {
   setOpacity(opacity) {
     this.opacity = opacity;
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
-    if (this.speedBeam) this.speedBeam.material.opacity = opacity;
     this._syncBeamVisibility();
     this.fill.material.opacity =
       (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
@@ -1159,6 +1190,9 @@ export async function mountScenePlayer({
     toSceneY(upZ),
     toSceneZ(upY),
   ).normalize();
+  const beamPhase = { value: 0 };
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let hasSpeedBeam = false;
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
   let currentPart = -1;
@@ -1175,7 +1209,11 @@ export async function mountScenePlayer({
   function render() {
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
     renderedCamera = sceneryCamera?.current() ?? camera;
-    const createOutline = scenery?.update(renderedCamera);
+    const foregroundFocusDepth =
+      scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
+        ? camera.position.distanceTo(sceneCamera.target)
+        : 0;
+    const createOutline = scenery?.update(renderedCamera, foregroundFocusDepth);
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
         visual.setSceneryOutline(createOutline);
@@ -1229,6 +1267,7 @@ export async function mountScenePlayer({
   /** Drops every box, trail and label. Used at a part change and at a wrap. */
   function resetVisuals() {
     clearFollowing();
+    hasSpeedBeam = false;
     for (const v of visuals.values()) v.dispose(scene);
     visuals.clear();
     for (const el of labels.values()) el.remove();
@@ -1284,6 +1323,7 @@ export async function mountScenePlayer({
         };
 
     const seen = new Set();
+    hasSpeedBeam = false;
     for (const t of reviewFrame.tr ?? []) {
       if (contextAvailable && buildingMask.hides(t)) continue;
       seen.add(t.id);
@@ -1321,7 +1361,8 @@ export async function mountScenePlayer({
       if (speedCodedCar) v.setVehicleRibbon(trail, frame.t, colourForCarSpeed);
       else v.setTrailSegments(trail);
       if (speedCodedCar || v.speedBeam) {
-        v.setSpeedBeam(carTier === "p98", beamUp, camera.far * 2);
+        v.setSpeedBeam(carTier === "p98", beamUp, camera.far * 2, beamPhase);
+        hasSpeedBeam ||= v.speedBeam?.visible === true;
       }
 
       // Speed labels remain vehicle-only. Exact following estimates are
@@ -1689,6 +1730,16 @@ export async function mountScenePlayer({
     const raw = lastWall ? (now - lastWall) / 1000 : 0;
     const wallDt = Math.min(Math.max(raw, 0), MAX_WALL_STEP_SEC);
     lastWall = now;
+    const pulseMoving =
+      state.playing &&
+      state.boxesVisible &&
+      hasSpeedBeam &&
+      !reducedMotion.matches;
+    if (pulseMoving) {
+      beamPhase.value =
+        (beamPhase.value + wallDt * SPEED_BEAM_PULSE_MPS) %
+        SPEED_BEAM_DASH_SPACING;
+    }
 
     // The drone runs on wall time, not scene time, so it keeps circling while
     // playback is paused and does not fly at sixteen times the speed when the
@@ -1734,7 +1785,7 @@ export async function mountScenePlayer({
     // Redraw for anything that changed the view without changing the frame:
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
-    if (viewDirty || scenery?.active) {
+    if (viewDirty || scenery?.active || pulseMoving) {
       viewDirty = false;
       render();
     }

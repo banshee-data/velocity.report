@@ -439,6 +439,84 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
+test("the aerial scenery window feathers the foreground while preserving the focus", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext();
+  await intercept(context, server);
+  const page = await context.newPage();
+  await page.route(server.url + "/window-test", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Scenery window</title>",
+    }),
+  );
+  const source = await readFile(
+    new URL("../../public_html/scenery/foreground-window.js", import.meta.url),
+  );
+  await page.route(server.url + "/foreground-window.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: source,
+    }),
+  );
+  const html = await readFile(path.join(root, first, "index.html"), "utf8");
+  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-page\.js/);
+  await page.goto(server.url + "/window-test");
+  const result = await page.evaluate(async (modulesBase) => {
+    const THREE = await import(modulesBase + "/vendor/three/three.module.js");
+    const { createForegroundWindow } = await import("/foreground-window.js");
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(400, 500);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const scene = new THREE.Scene();
+    const plane = new THREE.PlaneGeometry(10, 10);
+    for (const [depth, color] of [
+      [12, 0xffffff],
+      [32, 0x00ff00],
+    ]) {
+      const mesh = new THREE.Mesh(
+        plane,
+        new THREE.MeshBasicMaterial({ color }),
+      );
+      mesh.position.z = -depth;
+      scene.add(mesh);
+    }
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    const foreground = createForegroundWindow();
+    foreground.apply(scene);
+    const gl = renderer.getContext();
+    const pixel = (x, y) => {
+      const rgba = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      return [...rgba.slice(0, 3)];
+    };
+    const render = (depth) => {
+      foreground.update(size, depth);
+      renderer.render(scene, camera);
+    };
+    render(0);
+    const disabled = pixel(200, 250);
+    render(32);
+    const enabled = {
+      centre: pixel(200, 250),
+      side: pixel(370, 250),
+      top: pixel(200, 365),
+      corner: pixel(358, 336),
+      edge: Array.from({ length: 48 }, (_, i) => pixel(176 + i, 337)[0]),
+    };
+    render(0);
+    return { disabled, enabled, restored: pixel(200, 250) };
+  }, modules);
+  assert.deepEqual(result.disabled, [255, 255, 255]);
+  assert.deepEqual(result.enabled.centre, [0, 255, 0]);
+  for (const key of ["side", "top", "corner"])
+    assert.deepEqual(result.enabled[key], result.disabled);
+  assert.ok(
+    result.enabled.edge.includes(255) && result.enabled.edge.includes(0),
+  );
+  assert.deepEqual(result.restored, result.disabled);
+});
+
 test("phone controls and attribution stay in place when Vehicle chase pauses", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
@@ -496,6 +574,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         backArrow: box(".sv-crumb a span"),
         share: box("[data-share]"),
         pipeline: box("[data-scene-generator]"),
+        creditBand: box(".scene-stage__credit-band"),
         credits: box("#scene-scenery-credits"),
         compass: box("#scene-compass"),
         frame: box(".scene-stage"),
@@ -707,6 +786,38 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     }
     const labelGap = layout.research.left - layout.pipeline.right;
     assert.equal(labelGap, 4);
+    assert.equal(layout.credits.left, layout.pipeline.left);
+    assert.ok(Math.abs(layout.credits.right - layout.research.right) < 1);
+    assert.equal(layout.credits.width, layout.creditBand.width);
+    const wrapped = await page
+      .locator("[data-scenery-credits]")
+      .evaluate((node) => {
+        const original = node.textContent;
+        node.textContent =
+          "Mock Aerial Survey; Mock Coastal Observations; Mock Building Data; Mock Geographic Institute";
+        const lines = document.createRange();
+        lines.selectNodeContents(node);
+        const layout = {
+          lines: lines.getClientRects().length,
+          credits: node.parentElement.getBoundingClientRect().toJSON(),
+          notes: document
+            .querySelector(".scene-stage__notes")
+            .getBoundingClientRect()
+            .toJSON(),
+          panel: document
+            .querySelector("[data-lens-panel]")
+            .getBoundingClientRect()
+            .toJSON(),
+        };
+        node.textContent = original;
+        return layout;
+      });
+    assert.ok(wrapped.lines >= 2);
+    assert.equal(wrapped.credits.width, layout.credits.width);
+    assert.equal(wrapped.credits.bottom, layout.credits.bottom);
+    assert.ok(wrapped.credits.top < layout.credits.top);
+    assert.equal(wrapped.notes.bottom, layout.creditBand.bottom);
+    assert.deepEqual(wrapped.panel, layout.panel);
     assert.equal(
       layout.panel.top -
         Math.max(layout.research.bottom, layout.pipeline.bottom),
