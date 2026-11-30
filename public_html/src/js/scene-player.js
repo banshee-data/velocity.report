@@ -51,6 +51,7 @@ import {
   vehicleRearSection,
 } from "./scene-vehicle-ribbon.js";
 import {
+  createTrackGrounding,
   createTrackBoxGeometry,
   createTrackBoxMaterials,
   placeTrackBox,
@@ -117,14 +118,12 @@ export function speedBandOpacity(id, members) {
 const TRAIL_MAX_POINTS = 2000;
 
 /**
- * One track's position in scene coordinates, lifted just clear of the box's
- * base. The scene format's `z` is that base (the cluster's lowest return,
- * which the OBB carries as its CenterZ), not the box's centre, so the trail
- * sits at z itself and does not move when the box's height changes. Shared
- * by live rendering and trail-history reconstruction so a historical sample
- * and a currently-rendered box use identical placement math.
+ * One track's position in scene coordinates, lifted just clear of the box base.
+ * Survey history and the current box use the same independent ground pose.
+ * In other views the recorded z remains the base.
  */
-export function sceneTrailPoint(t) {
+export function sceneTrailPoint(t, pose = null) {
+  if (pose) return pose.base.map((v, i) => v + pose.up[i] * 0.05);
   const [x, y] = trackBoxAnchor(t);
   return [toSceneX(x), toSceneY(t.z) + 0.05, toSceneZ(y)];
 }
@@ -236,6 +235,7 @@ export function buildTrailSegments(
   buildingMask = null,
   maxGapUs = 500000,
   carRibbons = false,
+  grounding = null,
 ) {
   const histories = new Map(trackIds.map((id) => [id, []]));
   const previous = new Map();
@@ -252,7 +252,8 @@ export function buildTrailSegments(
         continue;
       }
       seen.add(t.id);
-      const point = sceneTrailPoint(t);
+      const pose = grounding?.pose(t);
+      const point = sceneTrailPoint(t, pose);
       if (
         !Number.isFinite(frame.t) ||
         !point.every(Number.isFinite) ||
@@ -274,7 +275,9 @@ export function buildTrailSegments(
         anchor,
       ]);
       const rear =
-        carRibbons && t.c === "car" ? vehicleRearSection(t, frame.t) : null;
+        carRibbons && t.c === "car"
+          ? vehicleRearSection(t, frame.t, pose, grounding)
+          : null;
       const prior = previous.get(t.id);
       if (prior && (prior.key !== key || frame.t <= prior.time))
         segments.length = 0;
@@ -315,8 +318,10 @@ const TRAIL_STYLES = {
 
 /** Projects the centre of the box's roof to the label anchor in NDC. */
 export function projectTrackLabel(projected, box, camera) {
-  projected.copy(box.position);
-  projected.y += box.scale.y / 2;
+  projected
+    .set(0, box.scale.y / 2, 0)
+    .applyQuaternion(box.quaternion)
+    .add(box.position);
   projected.project(camera);
   return (
     Math.abs(projected.x) <= 1 &&
@@ -385,12 +390,12 @@ export class TrackVisual {
   }
 
   /** Positions the box and its edges. Trail placement is separate: see setTrail. */
-  update(t) {
+  update(t, pose = null) {
     const anchor = [...trackBoxAnchor(t), t.z];
     const size = trackBoxSize(t);
     for (const obj of [this.edges, this.fill]) {
       obj.visible = true;
-      placeTrackBox(obj, anchor, size, t.bh ?? t.hdg ?? 0);
+      placeTrackBox(obj, anchor, size, t.bh ?? t.hdg ?? 0, pose);
     }
   }
 
@@ -501,7 +506,7 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
-  setSpeedBeam(active, up, length, phase) {
+  setSpeedBeam(active, up, length, phase, pose = null) {
     this.speedBeamActive = active;
     if (active) {
       if (!this.speedBeam) {
@@ -553,8 +558,12 @@ export class TrackVisual {
         up,
         (this.fill.scale.y + length) / 2,
       );
-      this.speedBeam.quaternion.setFromUnitVectors(VERTICAL, up);
-      this.speedBeam.rotateY(this.fill.rotation.y);
+      if (pose) {
+        this.speedBeam.quaternion.copy(this.fill.quaternion);
+      } else {
+        this.speedBeam.quaternion.setFromUnitVectors(VERTICAL, up);
+        this.speedBeam.rotateY(this.fill.rotation.y);
+      }
     }
     this._syncBeamVisibility();
   }
@@ -1194,12 +1203,11 @@ export async function mountScenePlayer({
     });
   }
 
-  const [upX, upY, upZ] = sceneCamera.upSensor;
-  const beamUp = new THREE.Vector3(
-    toSceneX(upX),
-    toSceneY(upZ),
-    toSceneZ(upY),
-  ).normalize();
+  const surveyBasis = horizonBasis(vectorsPlacement?.up_sensor);
+  const surveyGrounding = surveyTraffic
+    ? createTrackGrounding(surveyBasis, sceneCamera.groundHeightAt)
+    : null;
+  const beamUp = new THREE.Vector3(...surveyBasis.up);
   const beamPhase = { value: 0 };
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let hasSpeedBeam = false;
@@ -1364,7 +1372,8 @@ export async function mountScenePlayer({
       }
       // Class and speed can change while the same track stays visible.
       v.setColour(colour);
-      v.update(t);
+      const pose = surveyGrounding?.pose(t);
+      v.update(t, pose);
       const bandMembers =
         selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
       const opacity = speedBandOpacity(t.id, bandMembers);
@@ -1375,7 +1384,13 @@ export async function mountScenePlayer({
       if (speedCodedCar) v.setVehicleRibbon(trail, frame.t, colourForCarSpeed);
       else v.setTrailSegments(trail);
       if (speedCodedCar || v.speedBeam) {
-        v.setSpeedBeam(carTier === "p98", beamUp, camera.far * 2, beamPhase);
+        v.setSpeedBeam(
+          carTier === "p98",
+          beamUp,
+          camera.far * 2,
+          beamPhase,
+          pose,
+        );
         hasSpeedBeam ||= v.speedBeam?.visible === true;
       }
 
@@ -1556,6 +1571,7 @@ export async function mountScenePlayer({
           buildingMask,
           undefined,
           surveyTraffic,
+          surveyGrounding,
         );
         state.effectiveTrailHistorySec = (history.toUs - history.fromUs) / 1e6;
       }
@@ -2134,6 +2150,7 @@ export async function mountScenePlayer({
         buildingMask,
         undefined,
         surveyTraffic,
+        surveyGrounding,
       );
       effectiveTrailHistorySec = (history.toUs - history.fromUs) / 1e6;
     }
@@ -2371,7 +2388,7 @@ export async function mountScenePlayer({
             ? null
             : {
                 footprints: buildingMask.footprints,
-                basis: horizonBasis(vectorsPlacement?.up_sensor),
+                basis: surveyBasis,
                 groundHeightAt: sceneCamera.groundHeightAt,
                 groundGeometry: groundGroup.children[0]?.geometry,
               },

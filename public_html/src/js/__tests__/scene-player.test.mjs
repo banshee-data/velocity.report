@@ -22,6 +22,8 @@ import {
 } from "../scene-player.js";
 import { toSceneY } from "../scene-coords.js";
 import { SCENE_COLOURS, surveyTrackColour } from "../scene-colours.js";
+import { horizonBasis } from "../scene-horizon.js";
+import { createTrackGrounding } from "../scene-track-box.js";
 import { vehicleRearSection } from "../scene-vehicle-ribbon.js";
 
 describe("sceneTrailPoint", () => {
@@ -712,7 +714,7 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
     ],
   });
   const yaw = vehicleRearSection(frame(0, { bh: Math.PI }).tr[0], 0);
-  assert.ok(yaw.sides.every(([x]) => Math.abs(x + 2) < 1e-9));
+  assert.ok(yaw.ends.every(([x]) => Math.abs(x + 2) < 1e-9));
 
   const frames = Array.from({ length: 11 }, (_, i) => frame(i * 250000));
   const scene = new THREE.Scene();
@@ -765,6 +767,63 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   assert.equal(visual.ribbon.visible, false);
   visual.dispose(scene);
   assert.equal(scene.children.length, 0);
+});
+
+test("the upright ribbon joins the actual rear centre over sloping terrain", () => {
+  const basis = horizonBasis([0.13, 0.2, Math.sqrt(1 - 0.13 ** 2 - 0.2 ** 2)]);
+  const heightAt = (x, z) => 1 + x * 0.14 + z * 0.06;
+  const grounding = createTrackGrounding(basis, heightAt);
+  const track = {
+    x: 8,
+    y: 2,
+    z: 5,
+    l: 4,
+    w: 2,
+    h: 2,
+    bh: 0,
+    hdg: 0,
+    spd: 8,
+    id: "car",
+    c: "car",
+  };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8);
+  const pose = grounding.pose(track);
+  const [x, y, z] = basis.toLevel(pose.base);
+  near(y, heightAt(x, z));
+  const point = basis.toLevel(sceneTrailPoint(track, pose));
+  near(point[1], heightAt(x, z) + 0.05);
+
+  const previous = { ...track, x: track.x - 1 };
+  const segments = buildTrailSegments(
+    [
+      { t: 0, tr: [previous] },
+      { t: 250000, tr: [track] },
+    ],
+    [track.id],
+    null,
+    undefined,
+    true,
+    grounding,
+  ).get(track.id);
+  const [bottom, top] = segments[0].rear[1].ends;
+  const [rearX, rearY, rearZ] = basis.toLevel(bottom);
+  near(rearY, heightAt(rearX, rearZ) + 0.025);
+  const levelTop = basis.toLevel(top);
+  near(levelTop[0], rearX);
+  near(levelTop[2], rearZ);
+  assert.ok(levelTop[1] > rearY);
+
+  const scene = new THREE.Scene();
+  const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarSlow);
+  visual.update(track, pose);
+  const rearCentre = visual.fill.localToWorld(new THREE.Vector3(-0.5, 0, 0));
+  near(rearCentre.distanceTo(new THREE.Vector3(...top)), 0);
+  const boxBase = visual.fill.localToWorld(new THREE.Vector3(0, -0.5, 0));
+  near(boxBase.distanceTo(new THREE.Vector3(...pose.base)), 0);
+  visual.dispose(scene);
+
+  const noCoverage = createTrackGrounding(basis, () => null);
+  assert.deepEqual(noCoverage.pose(track).base, [track.x, track.z, -track.y]);
 });
 
 test("the opaque P98 pulse rises vertically from the visible car's whole roof", () => {
