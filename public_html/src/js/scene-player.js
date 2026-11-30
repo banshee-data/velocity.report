@@ -1219,6 +1219,7 @@ export async function mountScenePlayer({
   const beamPhase = { value: 0 };
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let hasSpeedBeam = false;
+  let viewRevision = 0;
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
   let currentPart = -1;
@@ -1295,8 +1296,10 @@ export async function mountScenePlayer({
   }
 
   /** Drops every box, trail and label. Used at a part change and at a wrap. */
-  function resetVisuals() {
+  function resetVisuals({ invalidatePending = true } = {}) {
     clearFollowing();
+    sceneryCamera?.reset();
+    if (invalidatePending) viewRevision++;
     hasSpeedBeam = false;
     for (const v of visuals.values()) v.dispose(scene);
     visuals.clear();
@@ -1311,11 +1314,12 @@ export async function mountScenePlayer({
     pointFrame = null,
     pointOpacity = 0,
     trailsByTrack = null,
+    chaseHistory = [],
   ) {
     // Track identifiers are export-local, so they carry no meaning across a
     // part boundary. Drop all visuals rather than let a trail jump sites.
     if (partIndex !== currentPart) {
-      resetVisuals();
+      resetVisuals({ invalidatePending: false });
       currentPart = partIndex;
     }
 
@@ -1330,7 +1334,12 @@ export async function mountScenePlayer({
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
     for (const lane of lanes)
       lane.visible = lanesToggle.checked && contextAvailable;
-    sceneryCamera?.observe(frame.tr ?? [], partIndex);
+    sceneryCamera?.observe(
+      frame,
+      partIndex,
+      chaseHistory,
+      contextAvailable ? buildingMask : null,
+    );
     if (ui.followingScopeStatus) {
       const text = coverage.scoped
         ? contextAvailable
@@ -1513,6 +1522,7 @@ export async function mountScenePlayer({
       return;
     }
     state.pending = true;
+    const revision = viewRevision;
     try {
       const { frame, partIndex } = await session.frameAt(seconds);
       if (!frame) return;
@@ -1563,32 +1573,48 @@ export async function mountScenePlayer({
         pointFrame = null;
         pointOpacity = 0;
       }
-      // Trails off needs no history pre-roll at all: skip the lookback
-      // entirely rather than fetch it and then hide it.
+      // Chase also uses the recorded path when visible trails are off.
       let trailsByTrack = null;
-      if (state.trailsVisible) {
-        const trackIds = (frame.tr ?? []).map((t) => t.id);
+      let chaseHistory = [];
+      const trailSeconds = state.trailsVisible
+        ? (state.trailHistorySec ?? 5)
+        : 0;
+      const chaseSeconds = sceneryCamera?.historySeconds ?? 0;
+      if (trailSeconds || chaseSeconds) {
         const history = await session.trailHistory(
           seconds,
-          state.trailHistorySec ?? 5,
+          Math.max(trailSeconds, chaseSeconds),
           { skipUnavailable: true },
         );
-        trailsByTrack = buildTrailSegments(
-          history.frames,
-          trackIds,
-          buildingMask,
-          undefined,
-          surveyTraffic,
-          surveyGrounding,
-        );
-        state.effectiveTrailHistorySec = (history.toUs - history.fromUs) / 1e6;
+        if (chaseSeconds) chaseHistory = history.frames;
+        if (trailSeconds) {
+          const fromUs = Math.max(
+            history.fromUs,
+            history.toUs - trailSeconds * 1e6,
+          );
+          const frames =
+            fromUs > history.fromUs
+              ? history.frames.filter((f) => f.t >= fromUs)
+              : history.frames;
+          trailsByTrack = buildTrailSegments(
+            frames,
+            (frame.tr ?? []).map((t) => t.id),
+            buildingMask,
+            undefined,
+            surveyTraffic,
+            surveyGrounding,
+          );
+          state.effectiveTrailHistorySec = (history.toUs - fromUs) / 1e6;
+        }
       }
+      if (revision !== viewRevision) return;
       const n = renderFrame(
         frame,
         partIndex,
         pointFrame,
         pointOpacity,
         trailsByTrack,
+        chaseHistory,
       );
       if (ui.stats) {
         const tracks = frame.tr ?? [];
@@ -1615,6 +1641,7 @@ export async function mountScenePlayer({
             : "");
       }
     } catch (err) {
+      if (revision !== viewRevision) return;
       if (err instanceof ChunkUnavailableError) skipUnavailableChunk();
       else reportError(err);
     } finally {
@@ -1823,7 +1850,8 @@ export async function mountScenePlayer({
     // Redraw for anything that changed the view without changing the frame:
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
-    if (viewDirty || scenery?.active || pulseMoving) {
+    const chaseMoving = sceneryCamera?.advance(wallDt);
+    if (viewDirty || scenery?.active || pulseMoving || chaseMoving) {
       viewDirty = false;
       render();
     }
@@ -2407,7 +2435,11 @@ export async function mountScenePlayer({
           if (previewScenerySession) scenery.setSession(previewScenerySession);
           return;
         }
-        sceneryCamera = cameras.createSceneryCamera(camera, sceneCamera);
+        sceneryCamera = cameras.createSceneryCamera(
+          camera,
+          sceneCamera,
+          surveyGrounding,
+        );
         if (selector) selector.disabled = false;
         on(selector, "change", () => {
           setFlying(false);
