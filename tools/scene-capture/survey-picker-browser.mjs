@@ -44,6 +44,20 @@ async function offline(context, server) {
   );
 }
 
+async function lightweightTransitAssets(context, server) {
+  await offline(context, server);
+  // These tests exercise routing and the replay frame clock. The scenery
+  // suite covers surveyed geometry and imagery in the flight renderer.
+  await context.route(
+    (url) =>
+      url.origin === server.url &&
+      /\/(?:vectors\/vectors|background\/background|sf-coastline)\.(?:geo)?json\.gz$/.test(
+        url.pathname,
+      ),
+    (route) => route.abort(),
+  );
+}
+
 const loaded = "[data-picker-site-view] #scene-loading[hidden]";
 
 test("the root address serves the product homepage", async (t) => {
@@ -184,7 +198,7 @@ test("the playlist warms the incoming recording before routing inside full scree
   const context = await browser.newContext({
     viewport: { width: 1100, height: 750 },
   });
-  await offline(context, server);
+  await lightweightTransitAssets(context, server);
   await context.addInitScript(() => {
     // The full flight draws the city and two recordings. The test checks
     // routing and timing, so use fewer pixels on software WebGL runners.
@@ -437,7 +451,7 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     viewport: { width: 540, height: 650 },
     reducedMotion: "reduce",
   });
-  await offline(context, server);
+  await lightweightTransitAssets(context, server);
   await context.addInitScript(() => {
     Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
     // The manual test checks real flight duration. Advance the camera clock
