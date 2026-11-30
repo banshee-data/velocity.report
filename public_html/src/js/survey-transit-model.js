@@ -56,16 +56,16 @@ export function surveyTransitPose(route, departure, arrival, progress) {
   const arrivalSlope = Math.min(1, (arrival.speed * duration) / route.distance);
   const travel = blend + p * u * (u * departureSlope - p * arrivalSlope);
   const along = route.distance * travel;
-  const radius = mix(departure.radius, arrival.radius, travel);
   const arc = Math.sin(Math.PI * p) ** 2;
   const lift = Math.min(3200, Math.max(1700, route.distance * 0.62));
   const height = mix(departure.height, arrival.height, blend) + lift * arc;
-  const opacity = smoothstep(p / 0.22) * smoothstep((1 - p) / 0.22);
+  // Interpolate the survey cameras' elevation angles, independently of
+  // height. A view aimed at a fixed point on the ground pitches down as it climbs.
+  const pitch = mix(departure.pitch, arrival.pitch, blend);
   return {
     along,
     height,
-    lookAhead: radius,
-    opacity,
+    pitch,
     x: route.x + departure.radius * route.radialEast + along * route.east,
     y: route.y + departure.radius * route.radialNorth + along * route.north,
   };

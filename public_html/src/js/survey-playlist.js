@@ -162,6 +162,28 @@ export async function mountSurveyPlaylist(
     const link = node.querySelector("[data-survey-next]");
     const repeat = node.querySelector("[data-survey-repeat]");
     const status = node.querySelector("[data-survey-playlist-status]");
+    const countdown = link.querySelector("[data-survey-countdown]");
+    const countdownNumber = countdown.firstElementChild;
+    let countdownStart = 0;
+    let lastSecond = null;
+    view.setCountdown = (seconds) => {
+      if (seconds === null) {
+        countdown.hidden = true;
+        countdownStart = 0;
+        lastSecond = null;
+        return;
+      }
+      const whole = Math.ceil(seconds);
+      if (whole === lastSecond) return;
+      lastSecond = whole;
+      countdownStart = Math.max(countdownStart, whole, 1);
+      countdownNumber.textContent = whole;
+      countdown.style.setProperty(
+        "--survey-countdown",
+        `${(whole / countdownStart) * 100}%`,
+      );
+      countdown.hidden = false;
+    };
     const url = urlFor(next);
     link.href = url.href;
     link.hidden = false;
@@ -224,8 +246,13 @@ export async function mountSurveyPlaylist(
     }
     if (disposed) return;
     const isCurrentRequest = () => !disposed && location.href === address;
-    function arrive() {
+    function startIncoming() {
       const clock = outgoing.playback?.snapshot();
+      if (clock) incoming.playback.setRate(clock.rate);
+      incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
+    }
+    function arrive() {
+      startIncoming();
       warming = null;
       release(outgoing);
       current = incoming;
@@ -244,8 +271,6 @@ export async function mountSurveyPlaylist(
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({ preventScroll: true });
       onChange?.(site.id);
-      if (clock) incoming.playback.setRate(clock.rate);
-      incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
     }
 
     if (incoming && isCurrentRequest()) {
@@ -272,6 +297,7 @@ export async function mountSurveyPlaylist(
               coastlineURL: config.coastlineURL,
               alive: () =>
                 current === incoming ? !disposed : isCurrentRequest(),
+              startIncoming,
               arrive,
             });
           }

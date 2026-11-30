@@ -46,6 +46,25 @@ async function offline(context, server) {
 
 const loaded = "[data-picker-site-view] #scene-loading[hidden]";
 
+test("the root address serves the product homepage", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext();
+  await offline(context, server);
+  const page = await context.newPage();
+  const response = await page.goto(`${server.url}/`, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(response.status(), 200);
+  assert.equal(new URL(page.url()).pathname, "/");
+  assert.ok(
+    await page
+      .getByRole("heading", {
+        name: "Measure traffic speeds. Demand safer streets.",
+      })
+      .isVisible(),
+  );
+});
+
 test("a site opens in place and Back and Forward follow it", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
@@ -265,9 +284,25 @@ test("the playlist warms the incoming recording before routing inside full scree
     unblock();
   }
 
+  const countdown = active.locator("[data-survey-countdown]");
+  await countdown.waitFor({ timeout: 25000 });
+  const remaining = Number(await countdown.textContent());
+  assert.ok(remaining > 0 && remaining <= 41);
+  assert.equal(page.url(), original);
+  await page.waitForFunction((first) => {
+    const clock = document.querySelector(
+      "[data-survey-route]:not([data-staged]) [data-survey-countdown]:not([hidden])",
+    );
+    return clock && Number(clock.textContent) < first;
+  }, remaining);
   const flight = page.locator(".sv-survey-transit");
   await flight.waitFor({ state: "attached", timeout: 65000 });
   const flightStarted = performance.now();
+  assert.equal(await countdown.isVisible(), false);
+  assert.equal(
+    await flight.evaluate((canvas) => getComputedStyle(canvas).opacity),
+    "1",
+  );
   await flight.evaluate((canvas) => {
     window.__surveyFlightCanvas = canvas;
   });

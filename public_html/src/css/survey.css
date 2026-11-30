@@ -429,6 +429,36 @@ body:has(.sv-shell) {
 .sv-crumb [data-survey-repeat][aria-pressed="true"] {
   color: var(--em-2);
 }
+.sv-crumb [data-survey-next]:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sv-survey-countdown:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--em-2) var(--survey-countdown),
+    var(--line-2) 0
+  );
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.sv-survey-countdown::before {
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: var(--panel);
+  content: "";
+}
+.sv-survey-countdown > span {
+  position: relative;
+  font-size: 0.85em;
+}
 .sv-crumb [data-survey-next][aria-disabled="true"] {
   opacity: 0.65;
 }

@@ -1275,20 +1275,16 @@ export async function mountScenePlayer({
   let selectedBand = null;
 
   let hadSceneryOutline = false;
-  let transitCamera = null;
   let transitOwnsDrawing = false;
 
-  function render(transitFrame = false) {
-    // The city flight controls the two local views during its crossfades.
-    // Keep decoding replay frames while the city view covers their render.
-    if (transitOwnsDrawing && !transitFrame) return;
+  function render() {
+    // The shared flight renderer draws both local scenes while playback
+    // continues decoding and applying its recording frames.
+    if (transitOwnsDrawing) return;
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
-    renderedCamera = transitCamera ?? sceneryCamera?.current() ?? camera;
+    renderedCamera = sceneryCamera?.current() ?? camera;
     const foregroundFocusDepth =
-      scenery?.active &&
-      (flying || transitCamera) &&
-      !capture &&
-      sceneryCamera?.mode === "aerial"
+      scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
         ? renderedCamera.position.distanceTo(sceneCamera.target)
         : 0;
     const createOutline = scenery?.update(
@@ -1871,6 +1867,7 @@ export async function mountScenePlayer({
   function settleSurveyDeparture(aligned) {
     const pending = surveyDeparture;
     surveyDeparture = null;
+    pending?.showCountdown?.(null);
     pending?.resolve(aligned);
   }
   teardown.onDispose(() => settleSurveyDeparture(false));
@@ -1916,10 +1913,17 @@ export async function mountScenePlayer({
       // Street level uses the ground anchor at eye height for the whole turn.
       sceneCamera.turnAzimuth((Math.PI / 15) * wallDt);
     } else if (flying && flight) {
-      const untilTangent =
-        surveyDeparture && !takeoff
-          ? orbitTimeToPhase(flightSeconds, surveyDeparture.phase, flight.cycle)
-          : Infinity;
+      let untilTangent = Infinity;
+      if (surveyDeparture) {
+        untilTangent = orbitTimeToPhase(
+          flightSeconds,
+          surveyDeparture.phase,
+          flight.cycle,
+        );
+        if (takeoff && untilTangent <= 1.2 - takeoffSeconds)
+          untilTangent += flight.cycle;
+        surveyDeparture.showCountdown?.(untilTangent);
+      }
       const atTangent = untilTangent <= wallDt;
       flightSeconds += atTangent ? untilTangent : wallDt;
       const view = flight.sample(flightSeconds, orbitElevationDeg);
@@ -2631,7 +2635,7 @@ export async function mountScenePlayer({
     return { ...view, zoom: view.zoom * aerialDistanceScale };
   };
 
-  function waitForSurveyTangent(radialBearing, alive) {
+  function waitForSurveyTangent(radialBearing, alive, showCountdown) {
     if (
       !canFly ||
       !flying ||
@@ -2641,7 +2645,12 @@ export async function mountScenePlayer({
     settleSurveyDeparture(false);
     return new Promise((resolve) => {
       const azimuth = radialBearing - (northAzimuthDeg ?? 0);
-      surveyDeparture = { phase: flight.phaseFor(azimuth), alive, resolve };
+      surveyDeparture = {
+        phase: flight.phaseFor(azimuth),
+        alive,
+        showCountdown,
+        resolve,
+      };
     });
   }
 
@@ -2664,30 +2673,32 @@ export async function mountScenePlayer({
       radius,
       height,
       speed: orbitSpeed(radius, flight.rate),
+      pitch: Math.atan2(height, radius),
       deferDraw() {
         transitOwnsDrawing = true;
       },
-      draw(displacement, elevation, lookAhead) {
-        transitOwnsDrawing = true;
-        transferCamera.copy(camera, false);
+      draw(flightRenderer, flightCamera, displacement, elevation, pitch) {
+        transferCamera.copy(flightCamera, false);
         transferCamera.position
           .copy(eye)
           .addScaledVector(tangent, displacement)
           .addScaledVector(up, elevation - height);
         look
           .copy(transferCamera.position)
-          .addScaledVector(forward, lookAhead)
-          .addScaledVector(up, -elevation);
+          .addScaledVector(forward, Math.cos(pitch))
+          .addScaledVector(up, -Math.sin(pitch));
         transferCamera.up.copy(up);
         transferCamera.lookAt(look);
         transferCamera.updateMatrixWorld();
-        transitCamera = transferCamera;
-        render(true);
+        // Both passes use the city camera's projection, so their depth
+        // buffers agree even though each scene retains its own coordinates.
+        flightRenderer.render(scene, transferCamera);
+        positionLabels(transferCamera);
       },
       finish(restore) {
         transitOwnsDrawing = false;
-        transitCamera = null;
         if (restore) setFlying(true);
+        render();
         markDirty();
       },
     };

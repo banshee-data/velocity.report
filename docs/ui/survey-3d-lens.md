@@ -48,11 +48,12 @@ null P98 shows the existing insufficient-data wording instead of a number.
 
 ## Playlist flight
 
-The viewer warms the next recording and draws its first frame before taking off. Fly continues
-at its normal rate until the outbound orbit reaches the common tangent with the destination
-orbit. The camera follows that tangent for 4.2 seconds and looks inward towards the line
-between the site centres. Altitude follows a squared-sine climb and descent. The player keeps
-the fullscreen container mounted and starts the next recording before it comes into view.
+The viewer warms the next recording and draws its first frame before taking off. The countdown
+beside Next site shows how many seconds remain until Fly reaches the common tangent. The camera
+follows that tangent for 4.2 seconds and keeps its horizontal bearing inward. Pitch interpolates
+between the two survey camera angles independently of the climb and descent. The same flight
+canvas draws the city and both survey scenes with shared depth. The new route appears on landing,
+when the next recording is already playing.
 
 The flight uses the survey picker’s coastline and mapped positions. Reduced motion, a stationary
 or non-aerial camera and sites without a mapped tangent use a direct handoff.

@@ -14,8 +14,18 @@ const near = (actual, expected, tolerance = 1e-8) =>
 test("the transfer is tangent to both clockwise orbits and looks inward at the site centreline", () => {
   const from = { x: -100, y: 300 };
   const to = { x: 2300, y: 2100 };
-  const departure = { radius: 90, height: 22, speed: orbitSpeed(90, 9) };
-  const arrival = { radius: 50, height: 30, speed: orbitSpeed(50, 9) };
+  const departure = {
+    radius: 90,
+    height: 22,
+    speed: orbitSpeed(90, 9),
+    pitch: Math.atan2(22, 90),
+  };
+  const arrival = {
+    radius: 50,
+    height: 30,
+    speed: orbitSpeed(50, 9),
+    pitch: Math.atan2(30, 50),
+  };
   const route = surveyTransitRoute(from, to, departure.radius, arrival.radius);
   assert.ok(SURVEY_TRANSIT_MS >= 3000 && SURVEY_TRANSIT_MS <= 5000);
   const start = surveyTransitPose(route, departure, arrival, 0);
@@ -27,21 +37,28 @@ test("the transfer is tangent to both clockwise orbits and looks inward at the s
   near(end.y, to.y + arrival.radius * route.radialNorth);
   near(route.east * route.radialEast + route.north * route.radialNorth, 0);
   assert.deepEqual(
-    [start.along, start.height, start.lookAhead, start.opacity],
-    [0, 22, 90, 0],
+    [start.along, start.height, start.pitch],
+    [0, 22, departure.pitch],
   );
   assert.deepEqual(
-    [end.along, end.height, end.lookAhead, end.opacity],
-    [route.distance, 30, 50, 0],
+    [end.along, end.height, end.pitch],
+    [route.distance, 30, arrival.pitch],
   );
   assert.ok(apex.height >= 1700);
-  assert.equal(apex.opacity, 1);
+  near(apex.pitch, (departure.pitch + arrival.pitch) / 2);
   let previous = start.along;
   for (let i = 1; i <= 100; i++) {
     const pose = surveyTransitPose(route, departure, arrival, i / 100);
     near((pose.x - start.x) * route.north - (pose.y - start.y) * route.east, 0);
-    const aimX = pose.x - pose.lookAhead * route.radialEast;
-    const aimY = pose.y - pose.lookAhead * route.radialNorth;
+    assert.ok(
+      pose.pitch >= departure.pitch && pose.pitch <= arrival.pitch,
+      "height does not pitch the camera down",
+    );
+    const radius =
+      departure.radius +
+      (arrival.radius - departure.radius) * (pose.along / route.distance);
+    const aimX = pose.x - radius * route.radialEast;
+    const aimY = pose.y - radius * route.radialNorth;
     near(
       (aimX - from.x) * (to.y - from.y) - (aimY - from.y) * (to.x - from.x),
       0,

@@ -37,7 +37,8 @@ function mapFlight(route, sites, coastlineURL) {
   canvas.className = "sv-survey-transit";
   canvas.setAttribute("aria-hidden", "true");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.autoClear = false;
   const controller = new AbortController();
   const { scene, ready } = createSurveyCity(coastlineURL, controller.signal);
   const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 30000);
@@ -82,7 +83,7 @@ function mapFlight(route, sites, coastlineURL) {
   return {
     canvas,
     ready,
-    draw(pose) {
+    draw(pose, departure, arrival) {
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
         width = Math.max(1, canvas.clientWidth);
         height = Math.max(1, canvas.clientHeight);
@@ -90,14 +91,22 @@ function mapFlight(route, sites, coastlineURL) {
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
       }
-      canvas.style.opacity = pose.opacity;
+      const horizontal = Math.cos(pose.pitch);
       camera.position.set(pose.x, pose.height, -pose.y);
       camera.lookAt(
-        pose.x - route.radialEast * pose.lookAhead,
-        0,
-        -pose.y + route.radialNorth * pose.lookAhead,
+        pose.x - route.radialEast * horizontal,
+        pose.height - Math.sin(pose.pitch),
+        -pose.y + route.radialNorth * horizontal,
       );
       renderer.render(scene, camera);
+      departure.draw(renderer, camera, pose.along, pose.height, pose.pitch);
+      arrival.draw(
+        renderer,
+        camera,
+        pose.along - route.distance,
+        pose.height,
+        pose.pitch,
+      );
     },
     dispose() {
       controller.abort();
@@ -123,6 +132,7 @@ export async function flyBetweenSurveys({
   citySites,
   coastlineURL,
   alive,
+  startIncoming,
   arrive,
 }) {
   let city;
@@ -133,8 +143,6 @@ export async function flyBetweenSurveys({
   }
   const sourceStage = outgoing.node.querySelector(".scene-stage");
   const targetStage = incoming.node.querySelector(".scene-stage");
-  const sourceLabels = sourceStage.querySelector(".scene-stage__labels");
-  const targetLabels = targetStage.querySelector(".scene-stage__labels");
   let departure;
   let arrival;
   let arrived = false;
@@ -148,6 +156,7 @@ export async function flyBetweenSurveys({
     const linedUp = await outgoing.playback.waitForSurveyTangent(
       route.radialBearing,
       alive,
+      outgoing.setCountdown,
     );
     if (!linedUp) return false;
     departure = outgoing.playback.prepareSurveyOrbit(
@@ -155,34 +164,30 @@ export async function flyBetweenSurveys({
       false,
     );
     arrival = incoming.playback.prepareSurveyOrbit(route.radialBearing, true);
-    sourceStage.append(city.canvas);
-    return await animate(SURVEY_TRANSIT_MS, alive, (t) => {
-      const pose = surveyTransitPose(route, departure, arrival, t);
-      if (t >= 0.5 && !arrived) {
-        // Move the already opaque city view into the staged route before
-        // revealing that route and disposing of the outgoing renderer.
-        city.draw(pose);
-        targetStage.append(city.canvas);
-        arrival.deferDraw();
-        arrive();
-        arrived = true;
-        return;
-      }
-      if (t < 0.22) {
-        departure.draw(pose.along, pose.height, pose.lookAhead);
-        if (sourceLabels) sourceLabels.style.opacity = 1 - pose.opacity;
-      }
-      if (t > 0.78) {
-        arrival.draw(pose.along - route.distance, pose.height, pose.lookAhead);
-        if (targetLabels) targetLabels.style.opacity = 1 - pose.opacity;
-      }
-      city.draw(pose);
+    arrival.deferDraw();
+    outgoing.setPending?.(true, `Flying to ${destinationTitle}`);
+    sourceStage.querySelector("canvas").after(city.canvas);
+    startIncoming();
+    const landed = await animate(SURVEY_TRANSIT_MS, alive, (t) => {
+      city.draw(
+        surveyTransitPose(route, departure, arrival, t),
+        departure,
+        arrival,
+      );
     });
+    if (!landed) return false;
+    // Draw the same pose in the destination's ordinary viewer before
+    // swapping the route, so the flight canvas can disappear in one paint.
+    arrival.finish(false);
+    targetStage.querySelector("canvas").after(city.canvas);
+    arrive();
+    arrived = true;
+    return true;
   } finally {
-    if (sourceLabels) sourceLabels.style.opacity = "";
-    if (targetLabels) targetLabels.style.opacity = "";
-    if (!arrived) departure?.finish(true);
-    if (arrived) arrival?.finish(false);
+    if (!arrived) {
+      departure?.finish(true);
+      arrival?.finish(false);
+    }
     city.dispose();
   }
 }
