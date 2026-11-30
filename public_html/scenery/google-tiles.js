@@ -130,14 +130,15 @@ export function createSceneryLayer({
   scene,
   renderer,
   ecefToScene,
+  cutaway,
   onFatal,
 }) {
   const lifetime = new AbortController();
   const tiles = new TilesRenderer(rootURL);
-  const foreground = createForegroundWindow();
+  const foreground = createForegroundWindow(cutaway);
   const viewport = new Vector2();
   tiles.addEventListener("load-model", ({ scene: model }) =>
-    foreground.apply(model),
+    foreground?.apply(model),
   );
   const decoderBase = new URL("./decoders/", import.meta.url);
   const draco = new DRACOLoader().setDecoderPath(
@@ -207,11 +208,12 @@ export function createSceneryLayer({
   let previousCamera;
 
   return {
-    update(camera, foregroundFocusDepth) {
+    update(camera, foregroundFocusDepth, foregroundInset) {
       if (lifetime.signal.aborted) return;
-      foreground.update(
+      foreground?.update(
         renderer.getDrawingBufferSize(viewport),
         foregroundFocusDepth,
+        foregroundInset * renderer.getPixelRatio(),
       );
       if (previousCamera !== camera) {
         if (previousCamera) tiles.deleteCamera(previousCamera);
@@ -248,6 +250,7 @@ export function createSceneryLayer({
       lifetime.abort();
       tiles.group.removeFromParent();
       tiles.dispose();
+      foreground?.dispose();
       draco.dispose();
       ktx2.dispose();
     },

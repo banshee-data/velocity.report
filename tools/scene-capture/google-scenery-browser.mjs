@@ -439,15 +439,17 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
-test("the aerial scenery window feathers the foreground while preserving the focus", async (t) => {
+test("Aerial Fly clips only foreground buildings inside the opening", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext();
   await intercept(context, server);
   const page = await context.newPage();
+  const html = await readFile(path.join(root, first, "index.html"), "utf8");
+  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-page\.js/);
   await page.route(server.url + "/window-test", (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: "<title>Scenery window</title>",
+      body: `<title>Scenery window</title><script type="importmap">${JSON.stringify({ imports: { three: modules + "/vendor/three/three.module.js" } })}</script>`,
     }),
   );
   const source = await readFile(
@@ -459,39 +461,53 @@ test("the aerial scenery window feathers the foreground while preserving the foc
       body: source,
     }),
   );
-  const html = await readFile(path.join(root, first, "index.html"), "utf8");
-  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-page\.js/);
   await page.goto(server.url + "/window-test");
   const result = await page.evaluate(async (modulesBase) => {
     const THREE = await import(modulesBase + "/vendor/three/three.module.js");
+    const { horizonBasis } = await import(modulesBase + "/js/scene-horizon.js");
     const { createForegroundWindow } = await import("/foreground-window.js");
     const renderer = new THREE.WebGLRenderer();
     renderer.setSize(400, 500);
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const scene = new THREE.Scene();
     const plane = new THREE.PlaneGeometry(10, 10);
-    for (const [depth, color] of [
-      [12, 0xffffff],
-      [32, 0x00ff00],
-    ]) {
+    const addPlane = (depth, color) => {
       const mesh = new THREE.Mesh(
         plane,
         new THREE.MeshBasicMaterial({ color }),
       );
       mesh.position.z = -depth;
       scene.add(mesh);
-    }
+      return mesh;
+    };
+    const nearWall = addPlane(12, 0xffffff);
+    const nearStreet = addPlane(18, 0x00ff00);
+    nearStreet.rotation.x = -Math.PI / 3;
+    addPlane(32, 0x0000ff);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    const foreground = createForegroundWindow();
+    const rectangle = (minX, minY, maxX, maxY) => [
+      [minX, minY],
+      [maxX, minY],
+      [maxX, maxY],
+      [minX, maxY],
+    ];
+    const foreground = createForegroundWindow({
+      basis: horizonBasis(null),
+      footprints: [
+        [rectangle(-1.1, 11, 1.1, 13), rectangle(0.35, 11.3, 0.65, 12.7)],
+        [rectangle(-1.1, 31, 1.1, 33)],
+      ],
+    });
     foreground.apply(scene);
     const gl = renderer.getContext();
-    const pixel = (x, y) => {
-      const rgba = new Uint8Array(4);
-      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
-      return [...rgba.slice(0, 3)];
+    const read = (x, y, width = 1, height = 1) => {
+      const rgba = new Uint8Array(width * height * 4);
+      gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      return rgba;
     };
+    const pixel = (x, y) => [...read(x, y).slice(0, 3)];
     const render = (depth) => {
-      foreground.update(size, depth);
+      foreground.update(size, depth, 8);
       renderer.render(scene, camera);
     };
     render(0);
@@ -499,22 +515,39 @@ test("the aerial scenery window feathers the foreground while preserving the foc
     render(32);
     const enabled = {
       centre: pixel(200, 250),
-      side: pixel(370, 250),
-      top: pixel(200, 365),
-      corner: pixel(358, 336),
-      edge: Array.from({ length: 48 }, (_, i) => pixel(176 + i, 337)[0]),
+      insideSide: pixel(12, 250),
+      outsideSide: pixel(6, 250),
+      insideTop: pixel(200, 353),
+      outsideTop: pixel(200, 365),
+      roundedCorner: pixel(9, 356),
+      courtyard: pixel(298, 250),
     };
     render(0);
-    return { disabled, enabled, restored: pixel(200, 250) };
+    const restored = pixel(200, 250);
+
+    nearWall.visible = false;
+    render(0);
+    const clearStreet = read(0, 0, 400, 500);
+    render(32);
+    const cutawayStreet = read(0, 0, 400, 500);
+    const streetUnchanged = clearStreet.every(
+      (value, i) => value === cutawayStreet[i],
+    );
+
+    nearStreet.visible = false;
+    render(32);
+    const distantBuilding = pixel(200, 250);
+    foreground.dispose();
+    return { disabled, enabled, restored, streetUnchanged, distantBuilding };
   }, modules);
   assert.deepEqual(result.disabled, [255, 255, 255]);
-  assert.deepEqual(result.enabled.centre, [0, 255, 0]);
-  for (const key of ["side", "top", "corner"])
+  for (const key of ["centre", "insideSide", "insideTop"])
+    assert.deepEqual(result.enabled[key], [0, 255, 0]);
+  for (const key of ["outsideSide", "outsideTop", "roundedCorner", "courtyard"])
     assert.deepEqual(result.enabled[key], result.disabled);
-  assert.ok(
-    result.enabled.edge.includes(255) && result.enabled.edge.includes(0),
-  );
   assert.deepEqual(result.restored, result.disabled);
+  assert.equal(result.streetUnchanged, true);
+  assert.deepEqual(result.distantBuilding, [0, 0, 255]);
 });
 
 test("phone controls and attribution stay in place when Vehicle chase pauses", async (t) => {
@@ -836,6 +869,15 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     assert.ok(layout.compass.bottom <= layout.panel.top);
     assert.ok(layout.compass.bottom >= layout.panel.top - 14);
     assert.ok(layout.panel.bottom >= layout.frame.bottom - 16);
+    const sceneryInset = await page
+      .locator("#scene-canvas")
+      .evaluate((canvas) =>
+        Number.parseFloat(
+          getComputedStyle(canvas).getPropertyValue("--lens-inline-inset"),
+        ),
+      );
+    assert.equal(layout.panel.left - layout.frame.left, sceneryInset);
+    assert.equal(layout.frame.right - layout.panel.right, sceneryInset);
     assert.ok(layout.panel.height <= layout.transport.height + 16);
     assert.ok(
       Math.abs(verticalCentre(layout.timeline) - verticalCentre(layout.panel)) <

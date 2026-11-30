@@ -1,0 +1,1 @@
+- Kept clear streets intact during the aerial survey orbit by limiting the wider, rounded cutaway to foreground building footprints and removing the speckled fade.
