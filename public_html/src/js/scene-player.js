@@ -2636,13 +2636,14 @@ export async function mountScenePlayer({
   };
 
   function waitForSurveyTangent(radialBearing, alive, showCountdown) {
-    if (
-      !canFly ||
-      !flying ||
-      (sceneryCamera && sceneryCamera.mode !== "aerial")
-    )
-      return Promise.resolve(false);
+    if (!canFly || !alive()) return Promise.resolve(false);
     settleSurveyDeparture(false);
+    if (sceneryCamera && sceneryCamera.mode !== "aerial") {
+      setFlying(false);
+      setSceneryCameraMode("aerial");
+      if (ui.scenery.cameraSelect) ui.scenery.cameraSelect.value = "aerial";
+    }
+    setFlying(true);
     return new Promise((resolve) => {
       const azimuth = radialBearing - (northAzimuthDeg ?? 0);
       surveyDeparture = {
@@ -2710,16 +2711,24 @@ export async function mountScenePlayer({
   session.playback = {
     snapshot: clockSnapshot,
     prepareSurveyOrbit,
+    allowsSurveyFlight() {
+      // Preserve an active aerial orbit through the handoff, including when
+      // the browser reports reduced motion. A still view can stay still.
+      return (
+        !reducedMotion.matches ||
+        (flying && (sceneryCamera?.mode ?? "aerial") === "aerial")
+      );
+    },
     surveyOrbitRadius() {
       const view = surveyOrbitView(0);
       return view ? sceneCamera.orbitRadius(view) : 0;
     },
     waitForSurveyTangent,
-    activateStagedView() {
+    activateStagedView(orbit) {
       // Read consent only when the route becomes active. Acknowledgment can
       // be revoked in the outgoing view while the next frame is warming.
       mountScenery();
-      if (!reducedMotion.matches) setFlying(true);
+      if (orbit) setFlying(true);
     },
     seek(seconds) {
       // A jump is not continuous motion: trails before it describe nothing

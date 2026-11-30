@@ -215,8 +215,7 @@ test("the playlist warms the incoming recording before routing inside full scree
   const next = active.getByRole("link", { name: "Next site" });
   const repeat = active.getByRole("button", { name: "Repeat all surveys" });
   const fullscreen = active.getByRole("button", { name: "Full screen" });
-  const timeline = active.locator("#scene-timeline");
-  const play = active.locator("#scene-play");
+  const fly = active.locator("#scene-fly");
   const rate = active.getByRole("combobox", { name: "Playback speed" });
   // This orbit reaches its next site's tangent early in a fresh lap.
   await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
@@ -239,6 +238,10 @@ test("the playlist warms the incoming recording before routing inside full scree
   await page.evaluate(() => {
     window.__playlistFullscreenHost = document.fullscreenElement;
   });
+  // Next site must still depart after a reader has stopped Fly to inspect a frame.
+  assert.equal(await fly.getAttribute("aria-checked"), "true");
+  await fly.click();
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
 
   await active.locator("[data-survey-playlist-status]").evaluate((status) => {
     const observer = new MutationObserver(() => {
@@ -323,11 +326,13 @@ test("the playlist warms the incoming recording before routing inside full scree
     { sameCanvas: true, opacity: 1 },
   );
   await flight.waitFor({ state: "detached" });
+  assert.equal(await fly.getAttribute("aria-checked"), "true");
   assert.ok(
     performance.now() - flightStarted >= 3000,
     "the city flight must last at least three seconds",
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await fly.click();
   await page.goBack();
   await active
     .getByRole("heading", { name: originalTitle, level: 1 })
@@ -350,9 +355,50 @@ test("the playlist warms the incoming recording before routing inside full scree
     [nextId],
   );
 
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
+  assert.equal(await flight.count(), 0, "the still view skips the city flight");
+  assert.equal(loads, 1, "playlist routing should keep the original document");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    googleRequests,
+    [],
+    "playlist warm-up only loads survey assets",
+  );
+});
+
+test("Repeat all flies to the next survey and resumes an active orbit", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 540, height: 650 },
+    reducedMotion: "reduce",
+  });
+  await offline(context, server);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
+    // The manual test checks real flight duration. Advance the camera clock
+    // here so the automatic test can exercise departure even on slow GPUs.
+    const requestFrame = window.requestAnimationFrame.bind(window);
+    const start = performance.now();
+    window.requestAnimationFrame = (callback) =>
+      requestFrame((now) => callback(start + (now - start) * 3));
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error));
+
+  await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
+  const active = page.locator("[data-survey-route]:not([data-staged])");
+  const next = active.getByRole("link", { name: "Next site" });
+  await next.waitFor({ timeout: 45000 });
+  const original = page.url();
+  const destination = await next.getAttribute("href");
+  const repeat = active.getByRole("button", { name: "Repeat all surveys" });
+  const timeline = active.locator("#scene-timeline");
+  const play = active.locator("#scene-play");
+  const fly = active.locator("#scene-fly");
+  assert.equal(await fly.getAttribute("aria-checked"), "true");
   await repeat.click();
-  assert.equal(await repeat.getAttribute("aria-pressed"), "true");
-  const secondNext = await next.getAttribute("href");
   if ((await play.getAttribute("aria-label")) === "Pause")
     await play.press("Enter");
   await timeline.press("End");
@@ -362,37 +408,21 @@ test("the playlist warms the incoming recording before routing inside full scree
     Number(await timeline.getAttribute("aria-valuemax")) - 1,
   );
   await play.press("Enter");
-  await page.waitForURL(secondNext, { timeout: 20000 }).catch(async (error) => {
-    const state = await active.evaluate((route) => ({
-      status: route.querySelector("[data-survey-playlist-status]").textContent,
-      repeating: route
-        .querySelector("[data-survey-repeat]")
-        .getAttribute("aria-pressed"),
-      clock: route
-        .querySelector("#scene-timeline")
-        .getAttribute("aria-valuetext"),
-      transport: route.querySelector("#scene-play").getAttribute("aria-label"),
-      staged: Boolean(document.querySelector("[data-staged]")),
-    }));
-    throw new Error(`${error.message}
-Playlist state: ${JSON.stringify(state)}`);
-  });
+  const flight = page.locator(".sv-survey-transit");
+  await flight.waitFor({ state: "attached", timeout: 65000 });
+  assert.equal(page.url(), original, "the route changes only on landing");
+  await page.waitForURL(destination, { timeout: 25000 });
+  await flight.waitFor({ state: "detached" });
   assert.equal(await repeat.getAttribute("aria-pressed"), "true");
-  assert.ok(
-    await page.evaluate(
-      () => document.fullscreenElement === window.__playlistFullscreenHost,
-    ),
-  );
-  assert.equal(
-    await flight.count(),
-    0,
-    "reduced-motion routing skips the city flight",
-  );
-  assert.equal(loads, 1, "playlist routing should keep the original document");
+  assert.equal(await play.getAttribute("aria-label"), "Pause");
+  assert.equal(await fly.getAttribute("aria-checked"), "true");
+  const needle = active.locator("[data-compass-bearing]");
+  const landedBearing = await needle.getAttribute("transform");
+  await page.waitForFunction((landed) => {
+    const needle = document.querySelector(
+      "#scene-compass [data-compass-bearing]",
+    );
+    return needle && needle.getAttribute("transform") !== landed;
+  }, landedBearing);
   assert.deepEqual(errors, []);
-  assert.deepEqual(
-    googleRequests,
-    [],
-    "playlist warm-up only loads survey assets",
-  );
 });

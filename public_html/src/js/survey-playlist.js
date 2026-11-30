@@ -273,6 +273,7 @@ export async function mountSurveyPlaylist(
       onChange?.(site.id);
     }
 
+    const orbit = outgoing.playback?.allowsSurveyFlight();
     if (incoming && isCurrentRequest()) {
       const route = surveyTransitRoute(
         sitesById.get(outgoing.id),
@@ -280,11 +281,7 @@ export async function mountSurveyPlaylist(
         outgoing.playback?.surveyOrbitRadius(),
         incoming.playback.surveyOrbitRadius(),
       );
-      if (
-        route &&
-        outgoing.playback &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
+      if (route && orbit) {
         try {
           const { flyBetweenSurveys } = await import("./survey-transit.js");
           if (isCurrentRequest()) {
@@ -309,7 +306,7 @@ export async function mountSurveyPlaylist(
       if (current !== incoming && isCurrentRequest()) arrive();
     }
     if (current === incoming) {
-      incoming.playback.activateStagedView();
+      incoming.playback.activateStagedView(orbit);
     } else {
       discardWarmup();
       outgoing.setPending?.(

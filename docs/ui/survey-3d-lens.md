@@ -55,8 +55,11 @@ between the two survey camera angles independently of the climb and descent. The
 canvas draws the city and both survey scenes with shared depth. The new route appears on landing,
 when the next recording is already playing.
 
-The flight uses the survey picker’s coastline and mapped positions. Reduced motion, a stationary
-or non-aerial camera and sites without a mapped tangent use a direct handoff.
+The flight uses the survey picker’s coastline and mapped positions. Both Next site and Repeat all
+bring a stationary or non-aerial camera onto the aerial orbit before departure. Fly continues
+orbiting after landing. With reduced motion, an active aerial orbit still carries through the
+flight, while a stationary or non-aerial view uses a direct handoff. Sites without a mapped tangent
+also use a direct handoff.
 
 ## Speed bands
 
