@@ -115,7 +115,7 @@ function mapFlight(route, sites, coastlineURL) {
       const approach = surveyArrivalApproach(route, arrival, pose, join);
       const horizontal = Math.cos(approach.pitch);
       const bearing =
-        THREE.MathUtils.degToRad(route.radialBearing) + approach.yaw;
+        THREE.MathUtils.degToRad(route.radialBearing) - approach.yaw;
       const radial = departure.routeRadius + approach.cross;
       const x =
         route.x + radial * route.radialEast + approach.along * route.east;

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as THREE from "three";
+import { createSceneCamera } from "../scene-camera.js";
 import {
   orbitSpeed,
   orbitTimeToPhase,
   surveyBearingOffset,
   surveyArrivalApproach,
   surveyFlightDuration,
+  surveyOrbitAzimuth,
   surveyOrbitJoin,
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
@@ -16,7 +19,7 @@ import {
 const near = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≈ ${expected}`);
 
-test("the transfer is tangent to both clockwise orbits and looks inward at the site centreline", () => {
+test("the transfer is tangent to both counterclockwise orbits and looks inward at the site centreline", () => {
   const from = { x: -100, y: 300 };
   const to = { x: 2300, y: 2100 };
   const departure = {
@@ -80,6 +83,49 @@ test("the transfer is tangent to both clockwise orbits and looks inward at the s
   near((end.along - landing.along) / dt, arrival.speed, 0.003);
   near(leaving.height, start.height, 1e-7);
   near(landing.height, end.height, 1e-7);
+});
+
+test("the survey origin and city marker move together on an eastbound transfer", () => {
+  const route = surveyTransitRoute({ x: 0, y: 0 }, { x: 300, y: 0 }, 50, 50);
+  const localNorth = 132;
+  const local = new THREE.PerspectiveCamera(52, 1, 0.1, 1000);
+  const orbit = createSceneCamera({
+    camera: local,
+    element: { style: {}, addEventListener() {}, removeEventListener() {} },
+    THREE,
+  });
+  orbit.frame({ centerX: 0, centerZ: 0, groundY: 0, span: 100 });
+  orbit.applyVantage({
+    azimuth_deg: surveyOrbitAzimuth(route.radialBearing, localNorth),
+    polar_deg: 55,
+    zoom: 50 / orbit.orbitRadius({ polar_deg: 55, zoom: 1 }),
+  });
+  const northCorrection = THREE.MathUtils.degToRad(180 - localNorth);
+  const city = local.clone();
+  city.position.set(
+    50 * route.radialEast,
+    local.position.y,
+    -50 * route.radialNorth,
+  );
+  city.lookAt(0, 0, 0);
+  const forward = local.getWorldDirection(new THREE.Vector3());
+  const tangent = new THREE.Vector3()
+    .crossVectors(forward, local.up)
+    .normalize();
+  const cityTangent = new THREE.Vector3(route.east, 0, -route.north);
+  assert.ok(
+    tangent
+      .clone()
+      .applyAxisAngle(local.up, northCorrection)
+      .distanceTo(cityTangent) < 1e-8,
+  );
+  local.position.addScaledVector(tangent, 10);
+  city.position.addScaledVector(cityTangent, 10);
+  local.updateMatrixWorld();
+  city.updateMatrixWorld();
+  const markerX = new THREE.Vector3().project(city).x;
+  assert.ok(markerX < 0);
+  near(new THREE.Vector3().project(local).x, markerX);
 });
 
 test("Go joins the tangent by halfway within the turn budget", () => {
@@ -258,7 +304,7 @@ test("the clock waits for the next native tangent phase without turning back", (
   const point = { x: 0, y: 0 };
   assert.equal(
     surveyTransitRoute(point, { x: 300, y: 0 }, 50, 50).radialBearing,
-    0,
+    180,
   );
   assert.equal(surveyTransitRoute(null, point, 50, 50), null);
   assert.equal(surveyTransitRoute(point, { x: 5, y: 0 }, 50, 60), null);

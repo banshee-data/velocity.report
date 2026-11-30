@@ -19,7 +19,12 @@ export function smoothstep(progress) {
   return t * t * (3 - 2 * t);
 }
 
-/** The common tangent travelled by two clockwise orbits. */
+/** Convert a compass bearing to the local orbit's counterclockwise azimuth. */
+export function surveyOrbitAzimuth(radialBearing, localNorthAzimuth) {
+  return localNorthAzimuth - radialBearing;
+}
+
+/** The common tangent travelled by two counterclockwise orbits. */
 export function surveyTransitRoute(from, to, fromRadius, toRadius) {
   if (!from || !to || !(fromRadius > 0 && toRadius > 0)) return null;
   const dx = to.x - from.x;
@@ -30,14 +35,14 @@ export function surveyTransitRoute(from, to, fromRadius, toRadius) {
   // The radial direction projects onto the line between the site centres
   // by their radius difference. This keeps both contact points tangent
   // even when the orbits are framed at different distances.
-  const radial = Math.atan2(dx, dy) - Math.acos(radiusChange / distance);
+  const radial = Math.atan2(dx, dy) + Math.acos(radiusChange / distance);
   return {
     x: from.x,
     y: from.y,
     endX: to.x,
     endY: to.y,
-    east: Math.cos(radial),
-    north: -Math.sin(radial),
+    east: -Math.cos(radial),
+    north: Math.sin(radial),
     radialEast: Math.sin(radial),
     radialNorth: Math.cos(radial),
     radialBearing: degrees(radial),
@@ -128,7 +133,7 @@ export function surveyTransitPose(
       bearingOffset * (1 - turnFraction(phase)) +
       departure.turnRate * half * phase * (1 - phase) ** 3;
   } else {
-    // Ease out of the native clockwise orbit's yaw even at a normal tangent.
+    // Ease out of the native counterclockwise orbit's yaw even at a normal tangent.
     const phase = Math.min(1, p * 5);
     yaw =
       (((departure.turnRate ?? 0) * duration) / 5) * phase * (1 - phase) ** 3;
@@ -157,7 +162,7 @@ export function surveyTransitPose(
   };
 }
 
-/** Blend into a native clockwise orbit around the leg's common tangent. */
+/** Blend into a native counterclockwise orbit around the leg's common tangent. */
 export function surveyOrbitJoin(progress, durationMs, turnRate) {
   const duration = durationMs / 1000;
   const window = Math.min(1.2, duration / 4);

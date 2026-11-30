@@ -6,6 +6,7 @@ const SCENERY_BUNDLE = "../scenery/google-tiles.js";
 
 export const GOOGLE_ACK_KEY = "velocity.scene.google-3d-tiles.acknowledgment";
 export const GOOGLE_ACK_VERSION = "1";
+const GOOGLE_ACK_REVOKED = "velocity:google-3d-acknowledgment-revoked";
 
 function storedAcknowledgment() {
   try {
@@ -49,6 +50,12 @@ export function mountGoogleConsent({
     setEnabled(false, message);
   }
 
+  function forget(message) {
+    acknowledged = false;
+    revoke.disabled = true;
+    off(message);
+  }
+
   on(toggle, "change", () => {
     if (!toggle.checked) off();
     else if (acknowledged) setEnabled(true);
@@ -68,20 +75,20 @@ export function mountGoogleConsent({
   });
   on(dialog, "close", () => toggle.focus());
   on(revoke, "click", () => {
-    acknowledged = false;
     writeAcknowledgment(false);
-    revoke.disabled = true;
-    off("Google 3D imagery acknowledgment removed.");
+    // The storage event reaches other tabs. Staged viewers share this window.
+    window.dispatchEvent(new Event(GOOGLE_ACK_REVOKED));
     if (available) toggle.focus();
+  });
+  on(window, GOOGLE_ACK_REVOKED, () => {
+    forget("Google 3D imagery acknowledgment removed.");
   });
   on(window, "storage", (event) => {
     if (
       (event.key === null || event.key === GOOGLE_ACK_KEY) &&
       !storedAcknowledgment()
     ) {
-      acknowledged = false;
-      revoke.disabled = true;
-      off();
+      forget();
     }
   });
   on(window, "pagehide", () => off());

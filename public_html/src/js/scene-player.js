@@ -30,6 +30,7 @@ import {
   orbitSpeed,
   orbitTimeToPhase,
   surveyBearingOffset,
+  surveyOrbitAzimuth,
 } from "./survey-transit-model.js";
 import {
   advanceSceneClock,
@@ -2645,8 +2646,20 @@ export async function mountScenePlayer({
     return { ...view, zoom: view.zoom * aerialDistanceScale };
   };
 
+  function surveyTransitAzimuth(radialBearing) {
+    let localNorthAzimuth = -(northAzimuthDeg ?? 0);
+    if (sceneryGeography) {
+      const north = new THREE.Vector3(0, 1, 0).transformDirection(
+        sceneryGeography.sceneToCity.clone().invert(),
+      );
+      const [x, , z] = surveyBasis.toLevel(north.toArray());
+      localNorthAzimuth = THREE.MathUtils.radToDeg(Math.atan2(x, z));
+    }
+    return surveyOrbitAzimuth(radialBearing, localNorthAzimuth);
+  }
+
   function surveyDepartureDelay(radialBearing) {
-    const phase = flight.phaseFor(radialBearing - (northAzimuthDeg ?? 0));
+    const phase = flight.phaseFor(surveyTransitAzimuth(radialBearing));
     const inAerialOrbit =
       flying && (sceneryCamera?.mode ?? "aerial") === "aerial";
     const current = inAerialOrbit
@@ -2674,7 +2687,7 @@ export async function mountScenePlayer({
     }
     setFlying(true);
     return new Promise((resolve) => {
-      const azimuth = radialBearing - (northAzimuthDeg ?? 0);
+      const azimuth = surveyTransitAzimuth(radialBearing);
       surveyDeparture = {
         phase: flight.phaseFor(azimuth),
         alive,
@@ -2687,7 +2700,7 @@ export async function mountScenePlayer({
 
   let arrivalPhase;
   function prepareSurveyOrbit(radialBearing, arriving, immediate = false) {
-    const azimuth = radialBearing - (northAzimuthDeg ?? 0);
+    const azimuth = surveyTransitAzimuth(radialBearing);
     const nominal = surveyOrbitView(azimuth);
     if (arriving) {
       sceneCamera.applyVantage(nominal);
