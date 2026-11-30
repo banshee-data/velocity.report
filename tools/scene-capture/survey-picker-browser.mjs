@@ -427,6 +427,12 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     assert.ok(
       Number(await timeline.getAttribute("aria-valuenow")) > duration / 2,
     );
+    // Move to the last second after checking early preparation. This keeps
+    // the wrap assertion independent of the software renderer's frame rate.
+    await timeline.evaluate((canvas) => {
+      for (const key of ["End", "ArrowLeft"])
+        canvas.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    });
     await page.waitForFunction((half) => {
       const timeline = document.querySelector("#scene-timeline");
       return Number(timeline.getAttribute("aria-valuenow")) < half;
