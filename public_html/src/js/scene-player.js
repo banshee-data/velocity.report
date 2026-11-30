@@ -73,6 +73,7 @@ import {
 } from "./scene-capture.js";
 
 import { createBuildingMask } from "./scene-buildings.js";
+import { horizonBasis } from "./scene-horizon.js";
 
 const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
@@ -984,6 +985,7 @@ export async function mountScenePlayer({
   let sceneryCamera = null;
   let previewScenerySession = null;
   let renderedCamera = camera;
+  let sceneryInset = 0;
   const markDirty = () => {
     viewDirty = true;
   };
@@ -991,6 +993,10 @@ export async function mountScenePlayer({
   function resize() {
     const w = canvas.clientWidth || 960;
     const h = canvas.clientHeight || 540;
+    sceneryInset =
+      Number.parseFloat(
+        getComputedStyle(canvas).getPropertyValue("--lens-inline-inset"),
+      ) || 0;
     if (canvas.width !== w || canvas.height !== h) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -1213,7 +1219,11 @@ export async function mountScenePlayer({
       scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
         ? camera.position.distanceTo(sceneCamera.target)
         : 0;
-    const createOutline = scenery?.update(renderedCamera, foregroundFocusDepth);
+    const createOutline = scenery?.update(
+      renderedCamera,
+      foregroundFocusDepth,
+      sceneryInset,
+    );
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
         visual.setSceneryOutline(createOutline);
@@ -2353,6 +2363,12 @@ export async function mountScenePlayer({
           scene,
           renderer,
           geography,
+          cutaway: capture
+            ? null
+            : {
+                footprints: buildingMask.footprints,
+                basis: horizonBasis(vectorsPlacement?.up_sensor),
+              },
           onChange: markDirty,
           signal,
           embedded: ui.orbitPreview,

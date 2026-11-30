@@ -1466,6 +1466,7 @@ body:has(.sv-shell) {
 
 .sv-lens--scene:not(:has(> #evidence[hidden])) {
   --lens-transport: 136px;
+  --lens-inline-inset: 36px;
   --lens-hud: rgba(8, 11, 15, 0.82);
 }
 .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-lens__head {
@@ -1764,7 +1765,7 @@ body:has(.sv-shell) {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 4px 36px 10px;
+  padding: 4px var(--lens-inline-inset) 10px;
 }
 .sv-lens--scene .sv-lens__transport .scene-transport {
   margin-top: 0;
@@ -1803,6 +1804,9 @@ body:has(.sv-shell) {
 }
 
 @media (max-width: 767px) {
+  .sv-lens--scene:not(:has(> #evidence[hidden])) {
+    --lens-inline-inset: 8px;
+  }
   .sv-lens__head,
   .sv-lens__below {
     padding: 18px 16px 0;
@@ -1874,7 +1878,7 @@ body:has(.sv-shell) {
     grid-area: 3 / 1;
     position: relative;
     z-index: 2;
-    margin: 0 8px 8px;
+    margin: 0 var(--lens-inline-inset) 8px;
     border: 1px solid var(--line-2);
     border-radius: 14px;
     background: rgba(8, 11, 15, 0.62);

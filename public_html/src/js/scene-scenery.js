@@ -123,6 +123,7 @@ export function mountSceneScenery({
   scene,
   renderer,
   geography,
+  cutaway,
   onChange,
   signal,
   embedded = false,
@@ -205,6 +206,7 @@ export function mountSceneScenery({
         scene,
         renderer,
         ecefToScene: geography.ecefToScene,
+        cutaway,
         onFatal: (message) => {
           if (current === request) stop(message);
         },
@@ -240,9 +242,9 @@ export function mountSceneScenery({
     get active() {
       return layer !== null;
     },
-    update(camera, foregroundFocusDepth = 0) {
+    update(camera, foregroundFocusDepth = 0, foregroundInset = 0) {
       if (!layer) return null;
-      layer.update(camera, foregroundFocusDepth);
+      layer.update(camera, foregroundFocusDepth, foregroundInset);
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;
