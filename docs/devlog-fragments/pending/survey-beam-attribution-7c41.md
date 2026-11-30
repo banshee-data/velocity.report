@@ -1,0 +1,3 @@
+- Made the P98 marker an opaque, vehicle-sized red beam with downward pulses during playback so it stays visible over aerial scenery.
+- Grouped Google Maps credits with the pipeline version and Research Preview label so longer attribution wraps upwards without moving the playback controls.
+- Opened a feathered view through near scenery on the aerial survey orbit so buildings near the camera no longer fill the view of the junction.

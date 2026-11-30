@@ -5,10 +5,11 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { Group } from "three";
+import { Group, Vector2 } from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { createForegroundWindow } from "./foreground-window.js";
 
 export function createTrackOutline(edges, colour) {
   const geometry = new LineSegmentsGeometry().fromEdgesGeometry(edges);
@@ -133,6 +134,11 @@ export function createSceneryLayer({
 }) {
   const lifetime = new AbortController();
   const tiles = new TilesRenderer(rootURL);
+  const foreground = createForegroundWindow();
+  const viewport = new Vector2();
+  tiles.addEventListener("load-model", ({ scene: model }) =>
+    foreground.apply(model),
+  );
   const decoderBase = new URL("./decoders/", import.meta.url);
   const draco = new DRACOLoader().setDecoderPath(
     new URL("draco/", decoderBase).href,
@@ -201,8 +207,12 @@ export function createSceneryLayer({
   let previousCamera;
 
   return {
-    update(camera) {
+    update(camera, foregroundFocusDepth) {
       if (lifetime.signal.aborted) return;
+      foreground.update(
+        renderer.getDrawingBufferSize(viewport),
+        foregroundFocusDepth,
+      );
       if (previousCamera !== camera) {
         if (previousCamera) tiles.deleteCamera(previousCamera);
         tiles.setCamera(camera);

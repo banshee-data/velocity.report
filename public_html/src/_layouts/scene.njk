@@ -54,8 +54,10 @@ layout: survey.njk
     display: block; visibility: visible; border: 0; border-radius: 0;
   }
   .scene-angle-preview .scene-stage > :not(canvas, .scene-stage__overlay, .sv-lens__footer),
-  .scene-angle-preview .sv-lens__footer > :not(.scene-scenery-credits) { display: none; }
-  .scene-angle-preview .sv-lens__footer { display: contents; }
+  .scene-angle-preview .sv-lens__footer > :not(.scene-stage__credit-band),
+  .scene-angle-preview .scene-stage .scene-stage__notes { display: none; }
+  .scene-angle-preview .sv-lens__footer,
+  .scene-angle-preview .scene-stage .scene-stage__credit-band { display: contents; }
   .scene-angle-preview .scene-stage .scene-scenery-credits {
     position: absolute; left: 0; right: 0; bottom: 0; max-width: none;
   }
@@ -142,27 +144,22 @@ layout: survey.njk
   .scene-compass:hover { border-color: var(--scene-primary); }
   .scene-compass:focus-visible { outline: 2px solid var(--scene-primary); outline-offset: 3px; }
   .scene-compass svg { display: block; width: 100%; height: 100%; }
-  .scene-stage__notes {
-    position: absolute; z-index: 2; bottom: 0.65rem; left: 0.65rem;
-    display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem;
-  }
   {% if googleSceneryEnabled %}
   .scene-scenery-credits {
-    position: absolute; z-index: 2; bottom: 0; left: 0; right: 86px;
     display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem;
-    margin: 0; padding: 10px 10px 5px; background: #151c22; color: white;
+    margin: 0; padding: 6px 10px; background: #151c22; color: white;
+    border-radius: 6px;
     font-size: 0.72rem; line-height: 1.25;
   }
   .scene-scenery-credits[hidden], .scene-switch[hidden] { display: none; }
   .scene-scenery-credits img { height: 18px; width: auto; }
-  .scene-scenery-credits small { font-size: inherit; }
+  .scene-scenery-credits small { min-width: 0; overflow-wrap: anywhere; font-size: inherit; }
   .scene-scenery { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
   .scene-scenery > p { margin: 0; }
   .scene-dev pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; }
   .scene-stage__switches [data-scenery-revoke] { justify-self: start; }
   .scene-stage__switches [data-scenery-revoke]:disabled { display: none; }
   .scene-switch input:disabled ~ span { opacity: 0.55; cursor: default; }
-  @media (max-width: 767px) { .scene-scenery-credits { right: 46px; } }
   {% endif %}
   .scene-stage__build {
     margin: 0;
@@ -345,23 +342,24 @@ layout: survey.njk
             Vehicle chase paused after two playthroughs to limit map tile requests. Select Play to continue.
           </p>
           {% endif %}
-          <div class="scene-stage__notes">
-            <p id="scene-gap-warning" class="scene-stage__build scene-stage__build--warning" title="Some of this recording is missing from this copy, so playback skips it." hidden>
-              <span aria-hidden="true">&#9888;&#xFE0E;</span>
-              <span class="sr-only">Some of this recording is missing from this copy, so playback skips it.</span>
-            </p>
-            <p class="scene-stage__build" data-scene-generator hidden>
-              pipeline <span data-scene-generator-version></span>
-            </p>
-            <div data-lens-mobile-research></div>
+          <div class="scene-stage__credit-band">
+            {% if googleSceneryEnabled %}
+            <div class="scene-scenery-credits" id="scene-scenery-credits" hidden>
+              <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
+              <small data-scenery-credits></small>
+            </div>
+            {% endif %}
+            <div class="scene-stage__notes">
+              <p id="scene-gap-warning" class="scene-stage__build scene-stage__build--warning" title="Some of this recording is missing from this copy, so playback skips it." hidden>
+                <span aria-hidden="true">&#9888;&#xFE0E;</span>
+                <span class="sr-only">Some of this recording is missing from this copy, so playback skips it.</span>
+              </p>
+              <p class="scene-stage__build" data-scene-generator hidden>
+                pipeline <span data-scene-generator-version></span>
+              </p>
+              <div data-lens-mobile-research></div>
+            </div>
           </div>
-
-          {% if googleSceneryEnabled %}
-          <div class="scene-scenery-credits" id="scene-scenery-credits" hidden>
-            <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
-            <small data-scenery-credits></small>
-          </div>
-          {% endif %}
 
           <button type="button" id="scene-compass" class="scene-compass" aria-label="Overhead view (north unmeasured; using sensor zero)">
             <svg viewBox="0 0 80 80" aria-hidden="true">
