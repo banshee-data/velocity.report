@@ -738,7 +738,11 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
     23,
     "latest rear point attaches at the box",
   );
-  assert.equal(material.opacity, visual.fill.material.opacity);
+  assert.equal(material.opacity, 0.9);
+  assert.ok(material.opacity > visual.fill.material.opacity);
+  visual.setOpacity(SPEED_BAND_DIM_OPACITY);
+  assert.equal(material.opacity, 0.9 * SPEED_BAND_DIM_OPACITY);
+  visual.setOpacity(1);
   const rgb = geometry.attributes.color;
   const verifyColour = (index, hex) => {
     const colour = new THREE.Color(hex);
@@ -769,7 +773,7 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   assert.equal(scene.children.length, 0);
 });
 
-test("the upright ribbon joins the actual rear centre over sloping terrain", () => {
+test("the upright ribbon joins the rear roof edge over sloping terrain", () => {
   const basis = horizonBasis([0.13, 0.2, Math.sqrt(1 - 0.13 ** 2 - 0.2 ** 2)]);
   const heightAt = (x, z) => 1 + x * 0.14 + z * 0.06;
   const grounding = createTrackGrounding(basis, heightAt);
@@ -816,8 +820,8 @@ test("the upright ribbon joins the actual rear centre over sloping terrain", () 
   const scene = new THREE.Scene();
   const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarSlow);
   visual.update(track, pose);
-  const rearCentre = visual.fill.localToWorld(new THREE.Vector3(-0.5, 0, 0));
-  near(rearCentre.distanceTo(new THREE.Vector3(...top)), 0);
+  const rearRoof = visual.fill.localToWorld(new THREE.Vector3(-0.5, 0.5, 0));
+  near(rearRoof.distanceTo(new THREE.Vector3(...top)), 0);
   const boxBase = visual.fill.localToWorld(new THREE.Vector3(0, -0.5, 0));
   near(boxBase.distanceTo(new THREE.Vector3(...pose.base)), 0);
   visual.dispose(scene);

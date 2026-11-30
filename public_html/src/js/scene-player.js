@@ -79,6 +79,7 @@ import { horizonBasis } from "./scene-horizon.js";
 const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
 const SPEED_BEAM_PULSE_MPS = 28;
+const VEHICLE_RIBBON_OPACITY = 0.9;
 
 // Opacity of boxes outside a highlighted speed band. Low enough that the band
 // reads at a glance, high enough that the rest of the traffic stays legible
@@ -617,7 +618,8 @@ export class TrackVisual {
     this._syncBeamVisibility();
     this.fill.material.opacity =
       (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
-    if (this.ribbon) this.ribbon.material.opacity = this.fill.material.opacity;
+    if (this.ribbon)
+      this.ribbon.material.opacity = VEHICLE_RIBBON_OPACITY * opacity;
     this.sceneryOutline?.setOpacity(
       opacity * sceneRangeOpacity(this.edges.position.length()),
     );

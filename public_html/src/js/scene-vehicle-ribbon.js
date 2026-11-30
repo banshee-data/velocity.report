@@ -6,7 +6,7 @@ import { MPS_TO_MPH } from "./survey-model.js";
 const HISTORY_US = 2_000_000;
 const TRAIL_LIFT_M = 0.025;
 
-// An upright section through the rear centreline, from ground to mid-bumper.
+// An upright section through the rear centreline, from ground to the roof edge.
 // A box heading describes an axis; use travel to find the rear face.
 export function vehicleRearSection(track, time, pose, grounding) {
   const [cx, cy] = trackBoxAnchor(track);
@@ -22,7 +22,7 @@ export function vehicleRearSection(track, time, pose, grounding) {
   const rear = base.map((v, axis) => v - (length / 2) * dir * forward[axis]);
   const ground = grounding?.onGround(rear) ?? rear;
   const bottom = ground.map((v, axis) => v + TRAIL_LIFT_M * up[axis]);
-  const top = rear.map((v, axis) => v + (height / 2) * up[axis]);
+  const top = rear.map((v, axis) => v + height * up[axis]);
   const clearance = top.reduce(
     (sum, v, axis) => sum + (v - bottom[axis]) * up[axis],
     0,
