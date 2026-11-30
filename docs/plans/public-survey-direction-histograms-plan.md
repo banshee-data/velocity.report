@@ -6,6 +6,10 @@ export writes, with one chart form on wide screens (two directions mirrored abou
 axis) and stacked small multiples on narrow ones, and what the page shows when a recording has no
 directions or too few vehicles in one of them.
 
+The [lane-aware tracking and survey plan](lidar-lane-aware-tracking-and-survey-plan.md) applies
+the two-row listing design to supported inbound approaches at junction surveys. It defines when
+differences in speeds or posted limits warrant a split and links each approach to the flow overlay.
+
 - **Status:** Proposed; waits on the scene export's per-direction summaries (the reporting plan's
   Item 4, or its heading fallback first). Not Active (D-32). Supersedes the survey-site half (§6) of
   the [directional speed reporting plan](platform-directional-speed-reporting-plan.md), reconciled
