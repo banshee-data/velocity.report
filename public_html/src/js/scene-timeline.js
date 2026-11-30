@@ -13,12 +13,13 @@
 // to compare.
 
 import { gapBand } from "./scene-following.js";
-import {
-  SCENE_COLOURS,
-  SCENE_CSS_COLOURS,
-  SURVEY_CAR_COLOURS,
-} from "./scene-colours.js";
-import { surveySpeedTier } from "./survey-model.js";
+import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+
+const VEHICLE_BANDS = [
+  ["p98", SCENE_CSS_COLOURS.speedP98],
+  ["over", SCENE_CSS_COLOURS.surveyCarFast],
+  ["under", SCENE_CSS_COLOURS.surveyCarSlow],
+];
 
 /** Matches the class colours used for the boxes, so the strip reads as the same scene. */
 export const MODE_COLOURS = {
@@ -46,8 +47,7 @@ export function createTimelineStrip({
   mode = "traffic",
   darkTheme,
   cycleColour = MODE_COLOURS.cycle,
-  carTimelinePeaks,
-  p98,
+  vehicleTimelineBands,
   reviewPeriods,
 }) {
   const lifecycle = new AbortController();
@@ -59,11 +59,6 @@ export function createTimelineStrip({
     );
   const buckets = summary?.buckets ?? [];
   const bucketSeconds = summary?.bucket_seconds ?? 5;
-  const carBarColours = carTimelinePeaks?.map((mph) => {
-    const colour =
-      SURVEY_CAR_COLOURS[surveySpeedTier(mph, p98)] ?? SCENE_COLOURS.dynamic;
-    return `#${colour.toString(16).padStart(6, "0")}`;
-  });
   // A near-empty scene would otherwise scale its noise to full height.
   // The taller of the two directions sets the scale, so neither half clips and
   // a bar means the same count whichever way it points.
@@ -125,9 +120,13 @@ export function createTimelineStrip({
     } else {
       const peakSide = Math.max(
         1,
-        ...visibleBuckets.map((b) =>
-          Math.max((b.ped ?? 0) + (b.cyc ?? 0), b.veh ?? 0),
-        ),
+        ...visibleBuckets.map((b, i) => {
+          const bands = vehicleTimelineBands?.[i];
+          const total = bands
+            ? bands.p98 + bands.over + bands.under
+            : (b.veh ?? 0);
+          return Math.max((b.ped ?? 0) + (b.cyc ?? 0), total);
+        }),
       );
       const barW = w / Math.max(visibleBuckets.length, 1);
       // Zero sits in the middle. Vehicles grow upwards; people and bikes grow
@@ -143,17 +142,22 @@ export function createTimelineStrip({
         const x = i * barW;
         const barWidth = barW - Math.min(0.5, barW * 0.12);
 
-        // Upward: vehicles.
-        const veh = b.veh ?? 0;
-        if (veh > 0) {
-          const colour = carBarColours
-            ? (carBarColours[i] ?? SCENE_CSS_COLOURS.dynamic)
+        // Upward: stack the mean vehicle counts in descending speed order.
+        const bands = vehicleTimelineBands?.[i];
+        if (bands) {
+          let up = mid;
+          for (const [tier, colour] of VEHICLE_BANDS) {
+            const height = bands[tier] * scale;
+            if (height <= 0) continue;
+            up -= height;
+            ctx.fillStyle = colour;
+            ctx.fillRect(x, up, barWidth, height);
+          }
+        } else if (b.veh > 0) {
+          ctx.fillStyle = vehicleTimelineBands
+            ? SCENE_CSS_COLOURS.dynamic
             : MODE_COLOURS.vehicle;
-          ctx.fillStyle = colour;
-          const height =
-            colour === SCENE_CSS_COLOURS.speedP98
-              ? Math.max(veh * scale, 1)
-              : veh * scale;
+          const height = b.veh * scale;
           ctx.fillRect(x, mid - height, barWidth, height);
         }
 

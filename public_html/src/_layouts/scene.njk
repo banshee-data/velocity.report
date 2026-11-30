@@ -525,7 +525,7 @@ layout: survey.njk
               height="76"
               tabindex="0"
               role="slider"
-              aria-label="Traffic over time. Motor vehicle bar colours show the fastest recorded car. Click or drag to seek; arrow keys step, Home and End jump."
+              aria-label="Traffic over time. Vehicle counts are stacked by speed band. Click or drag to seek; arrow keys step, Home and End jump."
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="0"
@@ -548,9 +548,9 @@ layout: survey.njk
           </div>
           <div class="scene-timeline__key" id="scene-timeline-key">
             <span class="scene-timeline__axis">Above</span>
-            <span><i style="background:var(--scene-survey-car-slow)"></i>Cars below {{ view.speedThresholdMph }} mph</span>
-            <span><i style="background:var(--scene-survey-car-fast)"></i>Cars from {{ view.speedThresholdMph }} mph to P98</span>
-            <span><i style="background:var(--scene-speed-p98)"></i>Cars at P98 or above</span>
+            <span><i style="background:var(--scene-speed-p98)"></i>Vehicles at P98 or above</span>
+            <span><i style="background:var(--scene-survey-car-fast)"></i>Vehicles from {{ view.speedThresholdMph }} mph to below P98</span>
+            <span><i style="background:var(--scene-survey-car-slow)"></i>Vehicles below {{ view.speedThresholdMph }} mph</span>
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
             <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>

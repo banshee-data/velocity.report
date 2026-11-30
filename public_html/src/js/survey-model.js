@@ -95,10 +95,13 @@ export function recordingWhen(startMs, durationSec) {
 export const SURVEY_SPEED_THRESHOLD_MPH = 20;
 export const MPS_TO_MPH = 2.2369362920544;
 
-export function surveySpeedTier(mph, p98) {
-  if (!Number.isFinite(mph)) return null;
-  if (mph < SURVEY_SPEED_THRESHOLD_MPH) return "under";
-  return Number.isFinite(p98) && p98 > SURVEY_SPEED_THRESHOLD_MPH && mph >= p98
+/** Compare with the mph thresholds in the speed's native units. */
+export function surveySpeedTier(speed, p98, mphPerUnit = 1) {
+  if (!Number.isFinite(speed)) return null;
+  if (speed < SURVEY_SPEED_THRESHOLD_MPH / mphPerUnit) return "under";
+  return Number.isFinite(p98) &&
+    p98 > SURVEY_SPEED_THRESHOLD_MPH &&
+    speed >= p98 / mphPerUnit
     ? "p98"
     : "over";
 }

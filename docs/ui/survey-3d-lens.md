@@ -64,6 +64,18 @@ export without the list shows no band buttons.
 The band buttons are the accessible control, and clicking a bar presses the same button. A
 selected band outlines its bar and fades the others. A label dims with its box.
 
+## Traffic timeline
+
+Each playback bucket shows the mean number of vehicles present per retained frame. The stack
+starts at the zero line with red for speeds at or above the recording's P98, then orange from
+20 mph to below P98, then blue below 20 mph. The red band applies when the recording has a
+P98 above 20 mph. Pedestrian and cycle counts use the lower half of the strip.
+
+The public-site build derives the counts from current speeds in the published replay frames,
+using the existing `timeline.json` bucket width and recording P98. A partial frame bucket or a
+bucket missing vehicle speeds shows the exported total in grey. The viewer receives the
+aggregates with the page data through the existing publication pipeline.
+
 ## As built
 
 - **Desktop.**

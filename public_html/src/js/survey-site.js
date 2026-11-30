@@ -97,7 +97,7 @@ export async function mountSurveySite(
         timelineDarkTheme: true,
         surveyTraffic: true,
         surveyP98: survey.recording.speed?.recordedP98,
-        carTimelinePeaks: survey.recording.carTimelinePeaks,
+        vehicleTimelineBands: survey.recording.vehicleTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
         lidarToggle: hasClip ? byId("scene-lidar") : null,

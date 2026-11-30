@@ -80,6 +80,11 @@ const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
 const SPEED_BEAM_PULSE_MPS = 28;
 const VEHICLE_RIBBON_OPACITY = 0.9;
+const MIN_TRAIL_SPEED_MPS = 1 / MPS_TO_MPH;
+
+function belowTrailSpeed(track) {
+  return Number.isFinite(track.spd) && track.spd < MIN_TRAIL_SPEED_MPS;
+}
 
 // Opacity of boxes outside a highlighted speed band. Low enough that the band
 // reads at a glance, high enough that the rest of the traffic stays legible
@@ -258,6 +263,7 @@ export function buildTrailSegments(
       if (
         !Number.isFinite(frame.t) ||
         !point.every(Number.isFinite) ||
+        belowTrailSpeed(t) ||
         buildingMask?.hides(t)
       ) {
         segments.length = 0;
@@ -1382,7 +1388,7 @@ export async function mountScenePlayer({
       v.setOpacity(opacity);
       v.setVisible(state.boxesVisible, speedCodedCar);
       v.setTrailVisible(state.trailsVisible);
-      const trail = trailsByTrack?.get(t.id) ?? [];
+      const trail = belowTrailSpeed(t) ? [] : (trailsByTrack?.get(t.id) ?? []);
       if (speedCodedCar) v.setVehicleRibbon(trail, frame.t, colourForCarSpeed);
       else v.setTrailSegments(trail);
       if (speedCodedCar || v.speedBeam) {
@@ -2076,10 +2082,9 @@ export async function mountScenePlayer({
           cycleColour: surveyTraffic
             ? SCENE_CSS_COLOURS.surveyCycle
             : undefined,
-          carTimelinePeaks: surveyTraffic
-            ? (ui.carTimelinePeaks ?? [])
+          vehicleTimelineBands: surveyTraffic
+            ? (ui.vehicleTimelineBands ?? [])
             : undefined,
-          p98: surveyP98,
           reviewPeriods: followingScopePeriods(session.parts[0]?.header)?.map(
             (p) => ({
               start:

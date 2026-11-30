@@ -298,25 +298,34 @@ test("traffic timelines draw counts and the playhead without a maximum-speed lin
   assert.ok(canvas.paint.fills.length > 0);
 });
 
-test("the timeline colours each bucket by the fastest recorded car", () => {
-  const canvas = fakeCanvas({ width: 200 });
+test("the timeline stacks vehicle counts red, orange, blue and uses grey for missing data", () => {
+  const canvas = fakeCanvas({ width: 150 });
   const strip = createTimelineStrip({
     canvas,
-    duration: 20,
+    duration: 15,
     summary: {
       bucket_seconds: 5,
-      buckets: Array.from({ length: 4 }, () => ({ veh: 1, spd: 70 })),
+      buckets: [{ veh: 4, ped: 1 }, { veh: 2, spd: 70 }, { veh: 0 }],
     },
-    carTimelinePeaks: [19, 20, 28.21, null],
-    p98: 28.21,
+    vehicleTimelineBands: [
+      { p98: 0.5, over: 1.5, under: 2 },
+      null,
+      { p98: 0, over: 0, under: 0 },
+    ],
   });
   assert.deepEqual(
-    canvas.paint.fills.map(({ colour, x }) => [colour, x]),
+    canvas.paint.fills.map(({ colour, x, y, height }) => [
+      colour,
+      x,
+      y,
+      height,
+    ]),
     [
-      ["#38bdf8", 0],
-      ["#dc7840", 50],
-      ["#f25f5c", 100],
-      ["#8899a6", 150],
+      ["#f25f5c", 0, 33.75, 4.25],
+      ["#dc7840", 0, 21, 12.75],
+      ["#38bdf8", 0, 4, 17],
+      ["#10b981", 0, 38, 8.5],
+      ["#8899a6", 50, 21, 17],
     ],
   );
   strip.dispose();

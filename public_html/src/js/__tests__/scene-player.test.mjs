@@ -25,6 +25,7 @@ import { SCENE_COLOURS, surveyTrackColour } from "../scene-colours.js";
 import { horizonBasis } from "../scene-horizon.js";
 import { createTrackGrounding } from "../scene-track-box.js";
 import { vehicleRearSection } from "../scene-vehicle-ribbon.js";
+import { MPS_TO_MPH } from "../survey-model.js";
 
 describe("sceneTrailPoint", () => {
   // The scene format's z is the box's base (the cluster's lowest return),
@@ -505,6 +506,39 @@ describe("capture-time trail segments", () => {
     ]) {
       const frames = [frame(0, [track(1)]), middle, frame(2000000, [track(3)])];
       assert.equal(buildTrailSegments(frames, ["a"]).get("a").length, 0);
+    }
+  });
+  test("hides paths below 1 mph and starts a fresh trail when a track moves", () => {
+    const oneMph = 1 / MPS_TO_MPH;
+    const samples = [
+      frame(0, [track(0, { c: "car", spd: oneMph })]),
+      frame(100000, [track(1, { c: "car", spd: oneMph })]),
+      frame(200000, [track(2, { c: "car", spd: oneMph * 0.99 })]),
+      frame(300000, [track(3, { c: "car", spd: oneMph })]),
+      frame(400000, [track(4, { c: "car", spd: oneMph })]),
+    ];
+    for (const carRibbons of [false, true]) {
+      const build = (length) =>
+        buildTrailSegments(
+          samples.slice(0, length),
+          ["a"],
+          null,
+          undefined,
+          carRibbons,
+        ).get("a");
+      assert.equal(build(2).length, 1);
+      assert.deepEqual(build(3), []);
+      assert.deepEqual(build(4), []);
+      const [edge] = build(5);
+      assert.deepEqual(
+        edge.points.map((point) => point[0]),
+        [3, 4],
+      );
+      if (carRibbons)
+        assert.deepEqual(
+          edge.rear.map((part) => part.time),
+          [300000, 400000],
+        );
     }
   });
   test("replaces older geometry on revision, stage, source and anchor changes", () => {

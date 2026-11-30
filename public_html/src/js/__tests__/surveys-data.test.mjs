@@ -4,6 +4,9 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
+
+import { MPS_TO_MPH } from "../survey-model.js";
 
 const require = createRequire(import.meta.url);
 const { loadSurveys, readSurveyDRAC } = require("../../_data/surveys.js");
@@ -116,7 +119,9 @@ function scratch(files) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
-      typeof body === "string" ? body : JSON.stringify(body),
+      typeof body === "string" || Buffer.isBuffer(body)
+        ? body
+        : JSON.stringify(body),
     );
   }
   return root;
@@ -224,6 +229,49 @@ test("a recording links every frames file, outside the page's script data", asyn
     assert.ok(rec.files.every((f) => !f.split("/").at(-1).startsWith(".")));
     const client = surveyView(site, 25).client.recordings.at(-1);
     assert.equal(client.files, undefined);
+  }
+});
+
+test("survey timeline bands average the per-frame counts using current vehicle speeds", async () => {
+  const vehicle = (c, mph) => ({ c, spd: mph / MPS_TO_MPH, mspd: 40 });
+  const frames = [
+    {
+      t: 0,
+      tr: [
+        vehicle("car", 19.99),
+        vehicle("truck", 20),
+        vehicle("bus", 26),
+        vehicle("pedestrian", 99),
+      ],
+    },
+    { t: 200000, tr: [vehicle("car", 25.99), vehicle("car", 27)] },
+    { t: 5000000, tr: [vehicle("car", 30)] },
+    { t: 10000000, tr: [] },
+    { t: 15000000, tr: [{ c: "car", spd: null }] },
+  ];
+  const root = scratch({
+    "x/assets/manifest.json": { version: 1 },
+    "x/assets/part-000/header.json": header(NS),
+    "x/assets/part-000/index.json": { chunks: [{ c: 0 }, { c: 1 }] },
+    "x/assets/part-000/timeline.json": {
+      bucket_seconds: 5,
+      buckets: [{ n: 2 }, { n: 2 }, { n: 1 }, { n: 1 }],
+      vehicle_speed: SPEED,
+    },
+    "x/assets/part-000/frames/chunk_0000.ndjson.gz": gzipSync(
+      frames.map((frame) => JSON.stringify(frame)).join("\n"),
+    ),
+  });
+  try {
+    const { byId } = await loadSurveys({ scenesDir: root, index: INDEX });
+    assert.deepEqual(byId.x.latest.vehicleTimelineBands, [
+      { under: 0.5, over: 1, p98: 1 },
+      null,
+      { under: 0, over: 0, p98: 0 },
+      null,
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true });
   }
 });
 

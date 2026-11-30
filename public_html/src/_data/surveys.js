@@ -170,19 +170,26 @@ function startTime(dir, summary, header) {
   return ms;
 }
 
-/**
- * One recording. `raw` is the dataset path of its raw file: the site's capture
- * for the original export, or `raw_path` in a later recording's summary.json.
- */
-// The exported timeline's spd field includes every class. Derive one compact
-// car-only series from the same published frames as the viewer.
-function carTimelinePeaks(dir, timeline, mphPerMps) {
+// Mirror the export's mean concurrent vehicle counts, split by each vehicle's
+// speed in the sampled frame. The timeline summary alone has only a total.
+function vehicleTimelineBands(
+  dir,
+  timeline,
+  { MPS_TO_MPH, surveySpeedTier },
+  p98,
+) {
   const bucketSeconds = timeline?.bucket_seconds;
   if (!(bucketSeconds > 0) || !timeline.buckets?.length) return null;
   const part = path.join(dir, "part-000");
   const index = readJSON(path.join(part, "index.json"));
   if (!index?.chunks?.length) return null;
-  const peaks = Array(timeline.buckets.length).fill(null);
+  const counts = timeline.buckets.map(() => ({
+    frames: 0,
+    missingSpeed: false,
+    under: 0,
+    over: 0,
+    p98: 0,
+  }));
   for (const { c } of index.chunks) {
     const file = path.join(
       part,
@@ -195,18 +202,35 @@ function carTimelinePeaks(dir, timeline, mphPerMps) {
       .split("\n")) {
       if (!line.trim()) continue;
       const frame = JSON.parse(line);
-      const bucket = Math.floor(frame.t / (bucketSeconds * 1e6));
-      if (!(bucket >= 0 && bucket < peaks.length)) continue;
+      const bucket = Math.floor(frame.t / 1e6 / bucketSeconds);
+      const count = counts[bucket];
+      if (!count) continue;
+      count.frames++;
       for (const track of frame.tr ?? []) {
-        if (track.c !== "car" || !Number.isFinite(track.spd)) continue;
-        const mph = track.spd * mphPerMps;
-        if (peaks[bucket] === null || mph > peaks[bucket]) peaks[bucket] = mph;
+        if (track.c !== "car" && track.c !== "bus" && track.c !== "truck")
+          continue;
+        const tier = surveySpeedTier(track.spd, p98, MPS_TO_MPH);
+        if (tier) count[tier]++;
+        else count.missingSpeed = true;
       }
     }
   }
-  return peaks;
+  return counts.map(({ frames, missingSpeed, under, over, p98 }, i) => {
+    const expected = timeline.buckets[i].n;
+    if (
+      !frames ||
+      missingSpeed ||
+      (Number.isFinite(expected) && frames !== expected)
+    )
+      return null;
+    return { under: under / frames, over: over / frames, p98: p98 / frames };
+  });
 }
 
+/**
+ * One recording. `raw` is the dataset path of its raw file: the site's capture
+ * for the original export, or `raw_path` in a later recording's summary.json.
+ */
 function loadRecording(
   model,
   { dir, url },
@@ -256,8 +280,8 @@ function loadRecording(
       ? "speed summary"
       : "speed summary and traffic timeline",
     hasPlayback,
-    carTimelinePeaks: hasPlayback
-      ? carTimelinePeaks(dir, timeline, model.MPS_TO_MPH)
+    vehicleTimelineBands: hasPlayback
+      ? vehicleTimelineBands(dir, timeline, model, speed?.recordedP98)
       : null,
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
     // Gerardus's street geometry, written only where the site's pose is
