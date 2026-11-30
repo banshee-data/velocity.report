@@ -92,3 +92,16 @@ checks, or turn development evaluation into production to make the jobs green.
 Package-local tests now exercise the capture helper and fixture environment so their own Go
 coverage profiles include admission, protected/unknown/missing input refusal, whole-capture
 provenance and persistent ledger assertions. No eligibility rule or coverage threshold changed.
+
+### Hosted runner setup
+
+Set the repository Actions variables `VELOCITY_POLICY_REPOSITORY` (owner/name) and
+`VELOCITY_POLICY_COMMIT` (full commit SHA) to the custody-approved, CI-readable snapshot.
+The snapshot must contain the approved `config/cohorts/cohort-manifest.json` and the complete
+`annotations/splits/` registry at that revision. Supply only material approved for PR runners.
+The policy owner must advance the pin when the registry or assignments change.
+
+Perf A/B, baseline capture, nightly performance regression and amd64 static validation read
+the snapshot by absolute path. Each job migrates a fresh SQLite ledger and uploads it as
+`capture-use-ledger` after the evaluation, including on refusal. Perf A/B runs the guarded
+head warm-up before the base binary so a refusal stops the comparison before base replay.
