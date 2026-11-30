@@ -35,7 +35,6 @@ export function mountSurveyFlightMap(
   const map = svgElement("svg", {
     viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
     role: "group",
-    "aria-label": "Survey sites",
   });
   const coast = svgElement("path", {
     class: "sv-flight-map__coast",

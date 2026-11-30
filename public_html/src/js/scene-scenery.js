@@ -126,6 +126,7 @@ export function mountSceneScenery({
   cutawayToggle,
   revoke,
   creditBar,
+  status,
   diagnosticsPanel,
   scene,
   renderer,
@@ -135,7 +136,6 @@ export function mountSceneScenery({
   signal,
   embedded = false,
 }) {
-  const status = panel.querySelector("[data-scenery-status]");
   const registration = diagnosticsPanel?.querySelector(
     "[data-scenery-registration]",
   );
@@ -149,13 +149,20 @@ export function mountSceneScenery({
   let enabledAt;
   let lastStatsAt = -Infinity;
 
+  function showStatus(message, visible = false) {
+    if (status.textContent !== message) status.textContent = message;
+    if (status.hidden === visible) status.hidden = !visible;
+  }
+
   toggle.disabled = !key || !geography;
   toggle.checked = false;
-  status.textContent = !key
-    ? "Google 3D imagery has no browser key configured."
-    : !geography
-      ? "This recording has no checked geographic placement."
-      : "Google 3D imagery is off.";
+  showStatus(
+    !key
+      ? "Google 3D imagery has no browser key configured."
+      : !geography
+        ? "This recording has no checked geographic placement."
+        : "Google 3D imagery is off.",
+  );
   if (geography && registration) {
     const { sensor, cityOrigin, epoch, record, sceneToCity } = geography;
     const matrix = Array.from({ length: 4 }, (_, row) =>
@@ -189,7 +196,7 @@ export function mountSceneScenery({
   resetCutaway();
   if (cutawayToggle) on(cutawayToggle, "change", onChange);
 
-  function stop(message = "Google 3D imagery is off.") {
+  function stop(message = "Google 3D imagery is off.", showError = false) {
     request++;
     layer?.dispose();
     layer = null;
@@ -199,7 +206,8 @@ export function mountSceneScenery({
     creditBar.hidden = true;
     credits.textContent = "";
     if (stats) stats.textContent = "";
-    if (!toggle.disabled) status.textContent = message;
+    if (toggle.disabled) status.hidden = true;
+    else showStatus(message, showError);
     onChange();
   }
 
@@ -209,7 +217,7 @@ export function mountSceneScenery({
     ecefToScene: geography.ecefToScene,
     cutaway,
     onFatal(message) {
-      if (current === request) stop(message);
+      if (current === request) stop(message, true);
     },
   });
 
@@ -217,7 +225,7 @@ export function mountSceneScenery({
     if (toggle.disabled || signal.aborted) return;
     const current = ++request;
     toggle.checked = true;
-    status.textContent = "Starting Google 3D imagery…";
+    showStatus("Starting Google 3D imagery…", true);
     enabledAt = performance.now();
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
@@ -236,7 +244,7 @@ export function mountSceneScenery({
       onChange();
     } catch {
       if (current === request)
-        stop("The Google 3D renderer could not start on this browser.");
+        stop("The Google 3D renderer could not start on this browser.", true);
     }
   }
 
@@ -277,7 +285,8 @@ export function mountSceneScenery({
     },
     setSession(session) {
       if (!embedded) return;
-      if (session) void start(session);
+      if (session && toggle.disabled) status.hidden = false;
+      else if (session) void start(session);
       else stop();
     },
     get active() {
@@ -299,7 +308,7 @@ export function mountSceneScenery({
         : d.visible
           ? "Google 3D imagery is visible."
           : "Loading Google 3D imagery…";
-      if (status.textContent !== message) status.textContent = message;
+      showStatus(message, d.tileFailure || !d.visible);
       const outline = d.visible ? createOutline : null;
       if (!stats || diagnosticsPanel.hidden) return outline;
       const now = performance.now();

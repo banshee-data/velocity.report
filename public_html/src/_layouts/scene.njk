@@ -313,9 +313,6 @@ layout: survey.njk
         <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-share>Share <span aria-hidden="true">↗</span></button>
         {% if view.canCompare and view.recordings.length > 1 %}<button type="button" class="sv-btn sv-btn--small" data-open-compare data-compare-toggle>Compare</button>{% endif %}
         <span class="sv-share-status sv-mono" data-share-status role="status" aria-live="polite"></span>
-        {% for rec in view.recordings %}
-          <span class="sv-mono sv-loc-meta" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>{{ rec.when.date }} · {{ rec.when.minutes }} min{% if rec.build %} · pipeline <code>{{ rec.build }}</code>{% endif %}</span>
-        {% endfor %}
       </div>
       {% if view.hasPlayback %}<div class="sv-flight-map-slot" data-flight-map-slot></div>{% endif %}
       {# A chip over the 3D scene; open in full where there is no scene to cover. #}
@@ -358,6 +355,7 @@ layout: survey.njk
               <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
               <small data-scenery-credits></small>
             </div>
+            <p id="scene-scenery-status" class="scene-scenery-status" role="status" data-scenery-status hidden>Google 3D imagery is off.</p>
             {% endif %}
             <div class="scene-stage__notes">
               <p id="scene-gap-warning" class="scene-stage__build scene-stage__build--warning" title="Some of this recording is missing from this copy, so playback skips it." hidden>
@@ -367,7 +365,7 @@ layout: survey.njk
               <p class="scene-stage__build" data-scene-generator hidden>
                 pipeline <span data-scene-generator-version></span>
               </p>
-              <div data-lens-mobile-research></div>
+              <div data-lens-research></div>
             </div>
           </div>
 
@@ -695,7 +693,6 @@ layout: survey.njk
 
           {% if googleSceneryEnabled %}
           <div class="scene-scenery" id="scene-scenery" data-key="{{ mapsBrowserKey | escape }}">
-            <p id="scene-scenery-status" class="sv-note" role="status" data-scenery-status>Google 3D imagery is off.</p>
             {% include "survey/google-scenery-consent.njk" %}
           </div>
           {% endif %}

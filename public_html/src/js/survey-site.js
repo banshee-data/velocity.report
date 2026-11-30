@@ -83,7 +83,9 @@ export async function mountSurveySite(
         devPanel: byId("scene-dev"),
         backgroundURL: `${base}/background/background.json.gz`,
         // The scene's named viewpoints and its reviewed flight elevation.
-        vantagesURL: `${base}/vantages.json`,
+        vantagesURL: survey.recording.hasVantages
+          ? `${base}/vantages.json`
+          : null,
         orbitElevationDeg: config.orbitElevationDeg ?? null,
         // Two angles the operator measured, either of which may be absent.
         // gridAzimuthDeg turns the ground grid onto this junction's street
@@ -125,6 +127,7 @@ export async function mountSurveySite(
                 cutawayToggle: byId("scene-google-cutaway"),
                 revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
+                status: byId("scene-scenery-status"),
                 lanesToggle: byId("scene-lanes"),
                 controlPointsToggle: byId("scene-control-points"),
               }

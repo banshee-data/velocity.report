@@ -178,7 +178,7 @@ export function createSceneryLayer({
         fatal("Google Maps quota or rate limit reached. Try again later.");
       else if (status === 401 || status === 403) {
         fatal(
-          "Google Maps denied this request. Check the key and website restrictions.",
+          `Google Maps denied this request (HTTP ${status}). Check Map Tiles API access and the website restriction for ${location.origin}.`,
         );
       } else if (root) fatal("Google Maps could not start an imagery session.");
     },

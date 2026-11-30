@@ -602,13 +602,6 @@ body:has(.sv-shell) {
   align-items: center;
   gap: 8px;
 }
-.sv-loc-meta {
-  margin-left: 8px;
-}
-.sv-loc-meta code {
-  color: var(--em-2);
-  font-size: 11px;
-}
 
 .sv-recchip,
 .sv-recselect__button {
@@ -1504,10 +1497,6 @@ body:has(.sv-shell) {
   .sv-loc-title {
     font-size: 28px;
   }
-  .sv-loc-meta {
-    margin-left: 0;
-    flex-basis: 100%;
-  }
   .sv-finding__text {
     font-size: 20px;
   }
@@ -1655,6 +1644,8 @@ body:has(.sv-shell) {
   --lens-card-radius: 14px;
   --lens-cutaway-inset: 10%;
   --lens-hud: rgba(8, 11, 15, 0.82);
+  --lens-sidebar-width: 340px;
+  --lens-sidebar-inset: 20px;
 }
 .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-lens__head {
   position: absolute;
@@ -1729,7 +1720,7 @@ body:has(.sv-shell) {
   display: flex;
 }
 [data-lens-mobile-tools]:empty,
-[data-lens-mobile-research]:empty,
+[data-lens-research]:empty,
 .sv-lens__notice[hidden] {
   display: none;
 }
@@ -1816,8 +1807,8 @@ body:has(.sv-shell) {
   position: absolute;
   z-index: 3;
   top: 20px;
-  right: 20px;
-  width: 340px;
+  right: var(--lens-sidebar-inset);
+  width: var(--lens-sidebar-width);
   display: grid;
   gap: 10px;
   justify-items: end;
@@ -1925,7 +1916,7 @@ body:has(.sv-shell) {
   display: none;
 }
 .sv-lens--scene .scene-compass {
-  right: 20px;
+  right: var(--lens-sidebar-inset);
   bottom: calc(var(--lens-transport) + 8px);
   width: 52px;
   height: 52px;
@@ -1933,21 +1924,55 @@ body:has(.sv-shell) {
 .sv-lens--scene .scene-stage__credit-band {
   position: absolute;
   z-index: 2;
-  right: 84px;
+  right: var(--lens-sidebar-inset);
   bottom: calc(var(--lens-transport) + 8px);
-  max-width: 46%;
+  width: var(--lens-sidebar-width);
+  min-width: 0;
   display: grid;
   gap: 4px;
+  pointer-events: none;
+}
+.scene-stage__credit-band
+  :is(.sv-preview, .scene-scenery-credits, .scene-scenery-status) {
+  pointer-events: auto;
+}
+.scene-scenery-status {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #151c22;
+  color: white;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 .sv-lens--scene .scene-stage__notes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  min-height: 52px;
+  padding-inline-end: 60px;
   gap: 4px;
 }
 .sv-lens--scene .scene-stage__notes:not(:has(> :not([hidden], :empty))) {
   display: none;
+}
+.sv-lens--scene:not(:has(> #evidence[hidden])) .scene-stage__notes .sv-preview {
+  position: static;
+  margin: 0;
+  padding: 1px 6px;
+}
+.sv-lens--scene .scene-stage__notes .sv-preview p {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 1;
+  width: min(290px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(40, 26, 6, 0.96);
 }
 .sv-lens--scene .sv-lens__transport {
   position: absolute;
@@ -2025,9 +2050,6 @@ body:has(.sv-shell) {
   }
   .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-controls > * {
     flex: 0 0 auto;
-  }
-  .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-loc-meta {
-    flex-basis: auto;
   }
   .sv-lens--scene .scene-stage {
     display: grid;
@@ -2123,7 +2145,6 @@ body:has(.sv-shell) {
   .sv-lens--scene .sv-lens__chart-wide,
   .sv-lens--scene .sv-lens__links,
   .sv-lens--scene .sv-bands__note,
-  .sv-lens--scene .sv-loc-meta,
   .sv-lens--scene .sv-crumb > span,
   .sv-lens--scene #scene-duration {
     display: none;
@@ -2204,27 +2225,12 @@ body:has(.sv-shell) {
     gap: var(--lens-label-gap);
   }
   .sv-lens--scene .scene-stage__notes {
-    justify-content: flex-start;
+    min-height: 0;
+    padding: 0;
     gap: var(--lens-label-gap);
   }
-  .sv-lens--scene:not(:has(> #evidence[hidden]))
-    .scene-stage__notes
-    .sv-preview {
-    position: static;
-    margin: 0;
-    padding: 1px 6px;
-  }
-  .sv-lens--scene .scene-stage__notes .sv-preview p {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 0;
-    width: min(290px, calc(100vw - 16px));
-    box-sizing: border-box;
-    padding: 8px 10px;
-    border-radius: 7px;
-    background: rgba(40, 26, 6, 0.96);
-  }
-  .sv-lens--scene .scene-scenery-credits {
+  .sv-lens--scene .scene-scenery-credits,
+  .sv-lens--scene .scene-scenery-status {
     /* Let the two labels size the band, even when provider credits wrap. */
     contain: inline-size;
   }

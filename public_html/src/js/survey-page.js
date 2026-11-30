@@ -416,14 +416,12 @@ function initLens(root, data, signal, showScene) {
     const research = lens.querySelector(".sv-preview");
     const desktopTools = tools.parentElement;
     const phoneTools = lens.querySelector("[data-lens-mobile-tools]");
-    const phoneResearch = lens.querySelector("[data-lens-mobile-research]");
+    lens.querySelector("[data-lens-research]").append(research);
     const placeControls = () => {
       if (phone.matches) {
         phoneTools.append(tools);
-        phoneResearch.append(research);
       } else {
         desktopTools.append(tools);
-        phoneTools.before(research);
       }
     };
     placeControls();
@@ -780,7 +778,7 @@ function initLocation(root, signal, doc = document, search = location.search) {
   }
   if (compare && view) {
     for (const el of root.querySelectorAll(
-      "[data-recording], [data-single-only], .sv-loc-meta",
+      "[data-recording], [data-single-only]",
     ))
       el.hidden = true;
     for (const el of root.querySelectorAll("#methods [data-recording-only]")) {

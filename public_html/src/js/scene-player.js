@@ -2537,6 +2537,7 @@ export async function mountScenePlayer({
       cutawayToggle,
       revoke,
       creditBar,
+      status: sceneryStatus,
       placementURL,
       controlPointsToggle,
       cameraSelect: selector,
@@ -2566,6 +2567,7 @@ export async function mountScenePlayer({
           cutawayToggle,
           revoke,
           creditBar,
+          status: sceneryStatus,
           diagnosticsPanel: ui.devPanel,
           scene,
           renderer,
@@ -2627,8 +2629,9 @@ export async function mountScenePlayer({
         return scenery;
       })
       .catch(() => {
-        panel.querySelector("[data-scenery-status]").textContent =
+        sceneryStatus.textContent =
           "The experimental scenery controls could not be loaded.";
+        sceneryStatus.hidden = false;
       });
   }
 

@@ -364,6 +364,32 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     await page.locator("[data-scenery-credits]").textContent(),
     /Mock Aerial Survey; Mock Geodata/,
   );
+  const desktopHud = await page.evaluate(() => {
+    const box = (selector) =>
+      document.querySelector(selector).getBoundingClientRect();
+    const card = box(".sv-lens__card");
+    const credit = box("#scene-scenery-credits");
+    const labels = box(".scene-stage__notes");
+    const research = box(".scene-stage__notes .sv-preview");
+    const pipeline = box(".scene-stage__notes [data-scene-generator]");
+    return {
+      aligned:
+        Math.abs(card.left - credit.left) < 1 &&
+        Math.abs(card.right - credit.right) < 1,
+      creditFirst: credit.bottom <= labels.top,
+      sharedRow:
+        Math.abs(
+          research.top + research.bottom - pipeline.top - pipeline.bottom,
+        ) < 2,
+      duplicateDate: Boolean(document.querySelector(".sv-loc-meta")),
+    };
+  });
+  assert.deepEqual(desktopHud, {
+    aligned: true,
+    creditFirst: true,
+    sharedRow: true,
+    duplicateDate: false,
+  });
   assert.equal(trace.modules.length, 1);
   const camera = page.getByRole("combobox", { name: "Camera", exact: true });
   const stage = page.locator(".scene-stage");
@@ -507,7 +533,13 @@ test("disable aborts a pending root and service failures leave playback availabl
   });
   const page = await context.newPage();
   consoleError(page);
-  await openScene(page, server.url + first);
+  const vantageRequests = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/vantages.json"))
+      vantageRequests.push(request.url());
+  });
+  await openScene(page, server.url + "/surveys/1st-mission/");
+  assert.deepEqual(vantageRequests, []);
   const layerSwitch = page.locator(imagery);
   await layerSwitch.press("Space");
   const rootRequest = page.waitForRequest((request) =>
@@ -525,12 +557,13 @@ test("disable aborts a pending root and service failures leave playback availabl
   resume();
   for (const [response, message] of [
     [429, /quota or rate limit/],
-    [403, /denied/],
+    [403, /denied.*HTTP 403/],
     ["offline", /could not load imagery/],
   ]) {
     failure = response;
     await layerSwitch.press("Space");
     await waitStatus(page, message);
+    assert.equal(await page.locator(status).isVisible(), true);
   }
   assert.equal(trace.requests.length, 4);
   assert.equal(
