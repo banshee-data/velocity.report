@@ -1772,6 +1772,12 @@ document, that is stated at the point of use.
   Section 8.2, lags that knee by the threshold over the jerk. Nothing adopted. Open: Q1
   (crossing recall per lane before the demand card publishes flows) and Q2 (`braking_onset` as a
   fitted knee, and the onset `response_latency` in Section 8.12 runs to).
+- [November 30, 2026 research briefing](../lidar/operations/brief/research-briefing-2026-11-30.md):
+  a roadside LiDAR placement study (RSLaA) whose detector-free labels give boxes fitted to one
+  window's points a mean IoU of 0.33 to 0.41 and a bottom-centre error of 0.31 to 0.45 m in
+  simulation, which Section 8.3's temporal extent rule already answers, and a spinning LiDAR
+  codec whose 2 cm bound the capture export plan's rule 6 excludes from the raw tier. Nothing
+  adopted. Open: Q1 (a degraded-sensor replay input, plan not yet chosen).
 
 **Roadside LiDAR perception**
 
