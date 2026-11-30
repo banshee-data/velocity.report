@@ -174,6 +174,18 @@ export function createForegroundWindow(cutaway) {
             .replace(
               "#include <clipping_planes_fragment>",
               `#include <clipping_planes_fragment>
+              ${
+                isFloor
+                  ? ""
+                  : `bool facesUp = false;
+              if (foregroundFocusDepth > 0.0) {
+                // Preserve floor and ramp surfaces seen from above, even high
+                // above the terrain. Walls and undersides can still be cut.
+                vec3 facing = cross(dFdx(foregroundLevel), dFdy(foregroundLevel));
+                facesUp = facing.y > 0.0 &&
+                  facing.y * facing.y >= dot(facing, facing) * 0.5;
+              }`
+              }
               vec2 coverage = vec2(0.0);
               float edge = 1.0;
               if (foregroundFocusDepth > 0.0 &&
@@ -195,7 +207,7 @@ export function createForegroundWindow(cutaway) {
               ${
                 isFloor
                   ? "if (coverage.y < 0.5) discard;"
-                  : `bool cutsScenery = coverage.y > 0.5 && foregroundLevel.y > coverage.x;
+                  : `bool cutsScenery = coverage.y > 0.5 && foregroundLevel.y > coverage.x && !facesUp;
                    if (cutsScenery && edge < -foregroundFrame.z) discard;`
               }`,
             )

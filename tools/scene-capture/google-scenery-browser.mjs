@@ -497,6 +497,13 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
     const groundGeometry = new THREE.PlaneGeometry(10, 4)
       .rotateX(-Math.PI / 2)
       .translate(0, -1.4, -12);
+    const slab = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffcc00, side: THREE.DoubleSide }),
+    );
+    scene.add(slab);
+    slab.position.set(0, 2, -12);
+    slab.visible = false;
     const foreground = createForegroundWindow({
       basis: horizonBasis(null),
       footprints: [
@@ -556,6 +563,24 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
     render(32);
     const distantBuilding = pixel(200, 250);
     distantWall.visible = false;
+    slab.visible = true;
+    camera.position.set(0, 5, -8);
+    camera.lookAt(slab.position);
+    render(0);
+    const originalFloor = pixel(200, 250);
+    render(32);
+    const interiorFloor = pixel(200, 250);
+    slab.rotation.x = Math.PI / 6;
+    render(32);
+    const ramp = pixel(200, 250);
+    slab.rotation.x = 0;
+    camera.position.set(0, 0, -8);
+    camera.lookAt(slab.position);
+    render(0);
+    const originalCeiling = pixel(200, 250);
+    render(32);
+    const clippedCeiling = pixel(200, 250);
+    slab.visible = false;
     foreground.floor.visible = true;
     camera.position.set(0, 4, -2);
     camera.lookAt(0, -1.4, -12);
@@ -573,6 +598,11 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
       restored,
       streetUnchanged,
       distantBuilding,
+      originalFloor,
+      interiorFloor,
+      ramp,
+      originalCeiling,
+      clippedCeiling,
       backing,
       voidPixel,
     };
@@ -596,6 +626,11 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
   assert.deepEqual(result.restored, result.disabled);
   assert.equal(result.streetUnchanged, true);
   assert.deepEqual(result.distantBuilding, [0, 0, 255]);
+  assert.deepEqual(result.originalFloor, [255, 204, 0]);
+  assert.deepEqual(result.interiorFloor, result.originalFloor);
+  assert.deepEqual(result.ramp, result.originalFloor);
+  assert.deepEqual(result.originalCeiling, result.originalFloor);
+  assert.deepEqual(result.clippedCeiling, [0, 0, 0]);
   assert.deepEqual(result.backing, [28, 43, 50]);
   assert.deepEqual(result.voidPixel, [0, 0, 0]);
 });

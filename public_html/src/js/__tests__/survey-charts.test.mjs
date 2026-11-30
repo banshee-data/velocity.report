@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 
 import { summariseSpeed } from "../survey-model.js";
 import {
+  C,
   bandBarStyle,
   histogramSvg,
   percentileRowsSvg,
+  percentileStripSvg,
   recordingColour,
   shareCeiling,
   sparklineSvg,
@@ -73,6 +75,30 @@ test("the shared scale and ceiling cover every recording", () => {
   assert.deepEqual(speedScale([speed], 40), { lo: 5, hi: 45 });
   assert.equal(shareCeiling([speed]), 60);
   assert.equal(shareCeiling([]), 5);
+});
+
+test("the percentile strip labels every 5 mph and distinguishes 20 from the posted limit", () => {
+  for (const width of [311, 360]) {
+    const svg = percentileStripSvg(speed, { width, limit: 25 });
+    const ticks = [...svg.matchAll(/<text([^>]*)>(\d+)<\/text>/g)];
+    assert.deepEqual(
+      ticks.map(([, , mph]) => Number(mph)),
+      [10, 15, 20, 25, 30, 35, 40],
+    );
+    for (const [, style, mph] of ticks) {
+      if (mph === "20")
+        assert.match(style, /font-size="14" font-weight="700" fill="#fff"/);
+      else assert.ok(style.includes(`font-size="9" fill="${C.soft}"`));
+    }
+    assert.match(svg, />LIMIT: 25</);
+    assert.match(svg, />P98</);
+  }
+  for (const values of [
+    { p50: 6, p85: 8, p98: 9, max: 10 },
+    { p50: 32, p85: 38, p98: 40, max: 45 },
+  ]) {
+    assert.match(percentileStripSvg({ ...speed, ...values }), />20<\/text>/);
+  }
 });
 
 test("percentile rows and sparklines escape labels and tolerate no limit", () => {

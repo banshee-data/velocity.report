@@ -55,6 +55,15 @@ const esc = (s) =>
 const n = (v) => Math.round(v * 10) / 10;
 const text = (x, y, body, attrs = "") =>
   `<text x="${n(x)}" y="${n(y)}" font-family="${MONO}" ${attrs}>${esc(body)}</text>`;
+const mphTickLabel = (x, y, mph) =>
+  text(
+    x,
+    y,
+    mph,
+    mph === SURVEY_SPEED_THRESHOLD_MPH
+      ? 'font-size="14" font-weight="700" fill="#fff" text-anchor="middle"'
+      : `font-size="9" fill="${C.soft}" text-anchor="middle"`,
+  );
 
 /** A shared mph axis for one or more speed summaries: 5 mph steps, at least 5–40. */
 export function speedScale(speeds, limit) {
@@ -218,21 +227,13 @@ export function histogramSvg(speed, opts = {}) {
   if (!compact) {
     for (let t = lo; t <= hi; t += 5)
       if (t !== SURVEY_SPEED_THRESHOLD_MPH)
-        out.push(
-          text(
-            x(t),
-            height - 3,
-            t,
-            `font-size="9" fill="${C.soft}" text-anchor="middle"`,
-          ),
-        );
+        out.push(mphTickLabel(x(t), height - 3, t));
     if (lo <= SURVEY_SPEED_THRESHOLD_MPH && SURVEY_SPEED_THRESHOLD_MPH <= hi)
       out.push(
-        text(
+        mphTickLabel(
           x(SURVEY_SPEED_THRESHOLD_MPH),
           height - 3,
           SURVEY_SPEED_THRESHOLD_MPH,
-          'font-size="14" font-weight="700" fill="#fff" text-anchor="middle"',
         ),
       );
   } else if (showMph) {
@@ -255,29 +256,46 @@ export function histogramSvg(speed, opts = {}) {
 /** One horizontal mph scale with the percentile markers and the limit. */
 export function percentileStripSvg(speed, opts = {}) {
   if (!speed) return "";
-  const { width = 420, height = 54 } = opts;
+  const { width = 420 } = opts;
+  const height = Math.max(opts.height ?? 0, 74);
   const limit = validLimit(opts.limit);
-  const lo = opts.lo ?? Math.max(0, Math.floor((speed.p50 - 5) / 5) * 5);
+  const lo =
+    opts.lo ??
+    Math.max(
+      0,
+      Math.floor(
+        Math.min(speed.p50 - 5, limit ?? Infinity, SURVEY_SPEED_THRESHOLD_MPH) /
+          5,
+      ) * 5,
+    );
   const hi =
     opts.hi ??
-    Math.max(lo + 15, Math.ceil((Math.max(speed.max, limit ?? 0) + 2) / 5) * 5);
-  const x = (v) => 8 + ((v - lo) / (hi - lo)) * (width - 16);
+    Math.max(
+      SURVEY_SPEED_THRESHOLD_MPH,
+      lo + 15,
+      Math.ceil((Math.max(speed.max, limit ?? 0) + 2) / 5) * 5,
+    );
+  const pl = 12;
+  const pr = width - pl;
+  const x = (v) => pl + ((v - lo) / (hi - lo)) * (pr - pl);
   const out = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(
-      `Percentile speeds on one scale: P50 ${speed.p50}, P85 ${speed.p85}, P98 ${speed.p98}, fastest ${speed.max} mph`,
+      `Percentile speeds on one scale: P50 ${speed.p50}, P85 ${speed.p85}, P98 ${speed.p98}, fastest ${speed.max} mph. Scale ${lo} to ${hi} mph in 5 mph steps.`,
     )}">`,
-    `<line x1="8" x2="${width - 8}" y1="24" y2="24" stroke="${C.line2}" stroke-width="2"/>`,
+    `<line x1="${pl}" x2="${pr}" y1="24" y2="24" stroke="${C.line2}" stroke-width="2"/>`,
   ];
   if (limit !== null) {
+    const limitX = x(limit);
+    const limitLabelX = Math.max(26, Math.min(width - 26, limitX));
     out.push(
-      `<rect x="${n(x(limit))}" y="18" width="${n(x(hi) - x(limit))}" height="12" fill="${C.over}" opacity=".08"/>`,
+      `<rect x="${n(limitX)}" y="18" width="${n(pr - limitX)}" height="12" fill="${C.over}" opacity=".08"/>`,
     );
     out.push(
-      `<line x1="${n(x(limit))}" x2="${n(x(limit))}" y1="10" y2="38" stroke="${C.text}" stroke-width="1.5"/>`,
+      `<line x1="${n(limitX)}" x2="${n(limitX)}" y1="10" y2="38" stroke="${C.text}" stroke-width="1.5"/>`,
     );
     out.push(
       text(
-        x(limit),
+        limitLabelX,
         8,
         `LIMIT: ${limit}`,
         `font-size="9.5" fill="${C.text}" text-anchor="middle"`,
@@ -301,6 +319,18 @@ export function percentileStripSvg(speed, opts = {}) {
         m.label,
         `font-size="9.5" fill="${maxLabel ? "#000" : m.colour}" text-anchor="middle"`,
       ),
+    );
+  }
+  const axisY = height - 19;
+  out.push(
+    `<line x1="${pl}" x2="${pr}" y1="${axisY}" y2="${axisY}" stroke="${C.line2}"/>`,
+  );
+  for (let mph = Math.ceil(lo / 5) * 5; mph <= hi; mph += 5) {
+    const tick = n(x(mph));
+    const threshold = mph === SURVEY_SPEED_THRESHOLD_MPH;
+    out.push(
+      `<line x1="${tick}" x2="${tick}" y1="${axisY}" y2="${axisY + 4}" stroke="${threshold ? "#fff" : C.soft}"/>`,
+      mphTickLabel(tick, height - 3, mph),
     );
   }
   out.push("</svg>");
