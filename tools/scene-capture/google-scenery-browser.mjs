@@ -439,7 +439,7 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
-test("Aerial Fly clips only foreground buildings inside the opening", async (t) => {
+test("Aerial Fly opens layered foreground walls and preserves their ground", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext();
   await intercept(context, server);
@@ -480,10 +480,13 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       scene.add(mesh);
       return mesh;
     };
-    const nearWall = addPlane(12, 0xffffff);
-    const nearStreet = addPlane(18, 0x00ff00);
-    nearStreet.rotation.x = -Math.PI / 3;
-    addPlane(32, 0x0000ff);
+    const walls = [
+      addPlane(12, 0xffffff),
+      addPlane(23, 0xff0000),
+      addPlane(30.5, 0xff00ff),
+    ];
+    const street = addPlane(31.4, 0x00ff00);
+    const distantWall = addPlane(36, 0x0000ff);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     const rectangle = (minX, minY, maxX, maxY) => [
       [minX, minY],
@@ -491,14 +494,22 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       [maxX, maxY],
       [minX, maxY],
     ];
+    const groundGeometry = new THREE.PlaneGeometry(10, 4)
+      .rotateX(-Math.PI / 2)
+      .translate(0, -1.4, -12);
     const foreground = createForegroundWindow({
       basis: horizonBasis(null),
       footprints: [
         [rectangle(-1.1, 11, 1.1, 13), rectangle(0.35, 11.3, 0.65, 12.7)],
-        [rectangle(-1.1, 31, 1.1, 33)],
+        [rectangle(-1.1, 22, 1.1, 24), rectangle(0.35, 22.3, 0.65, 23.7)],
+        [rectangle(-1.1, 28, 1.1, 30)],
+        [rectangle(-1.1, 35, 1.1, 37)],
       ],
+      groundHeightAt: (east) => (east > 0.63 && east < 0.92 ? null : -1.4),
+      groundGeometry,
     });
     foreground.apply(scene);
+    scene.add(foreground.floor);
     const gl = renderer.getContext();
     const read = (x, y, width = 1, height = 1) => {
       const rgba = new Uint8Array(width * height * 4);
@@ -506,8 +517,8 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       return rgba;
     };
     const pixel = (x, y) => [...read(x, y).slice(0, 3)];
-    const render = (depth) => {
-      foreground.update(size, depth, 8);
+    const render = (depth, inset = 8) => {
+      foreground.update(size, depth, inset, 14, 1);
       renderer.render(scene, camera);
     };
     render(0);
@@ -516,16 +527,23 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
     const enabled = {
       centre: pixel(200, 250),
       insideSide: pixel(12, 250),
+      frame: pixel(8, 250),
       outsideSide: pixel(6, 250),
       insideTop: pixel(200, 353),
       outsideTop: pixel(200, 365),
       roundedCorner: pixel(9, 356),
       courtyard: pixel(298, 250),
+      wallBase: pixel(200, 165),
+      unsurveyedGround: pixel(355, 250),
     };
+    render(32, size.x * 0.1);
+    const desktop = { inside: pixel(44, 250), outside: pixel(35, 250) };
     render(0);
     const restored = pixel(200, 250);
 
-    nearWall.visible = false;
+    for (const wall of walls) wall.visible = false;
+    street.position.z = -18;
+    street.rotation.x = -Math.PI / 3;
     render(0);
     const clearStreet = read(0, 0, 400, 500);
     render(32);
@@ -534,20 +552,52 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       (value, i) => value === cutawayStreet[i],
     );
 
-    nearStreet.visible = false;
+    street.visible = false;
     render(32);
     const distantBuilding = pixel(200, 250);
+    distantWall.visible = false;
+    foreground.floor.visible = true;
+    camera.position.set(0, 4, -2);
+    camera.lookAt(0, -1.4, -12);
+    render(32);
+    const backing = pixel(200, 250);
+    foreground.floor.visible = false;
+    render(32);
+    const voidPixel = pixel(200, 250);
     foreground.dispose();
-    return { disabled, enabled, restored, streetUnchanged, distantBuilding };
+    groundGeometry.dispose();
+    return {
+      disabled,
+      enabled,
+      desktop,
+      restored,
+      streetUnchanged,
+      distantBuilding,
+      backing,
+      voidPixel,
+    };
   }, modules);
   assert.deepEqual(result.disabled, [255, 255, 255]);
   for (const key of ["centre", "insideSide", "insideTop"])
     assert.deepEqual(result.enabled[key], [0, 255, 0]);
-  for (const key of ["outsideSide", "outsideTop", "roundedCorner", "courtyard"])
+  for (const key of [
+    "outsideSide",
+    "outsideTop",
+    "roundedCorner",
+    "courtyard",
+    "wallBase",
+    "unsurveyedGround",
+  ])
     assert.deepEqual(result.enabled[key], result.disabled);
+  assert.notDeepEqual(result.enabled.frame, result.disabled);
+  assert.notDeepEqual(result.enabled.frame, result.enabled.centre);
+  assert.deepEqual(result.desktop.inside, result.enabled.centre);
+  assert.deepEqual(result.desktop.outside, result.disabled);
   assert.deepEqual(result.restored, result.disabled);
   assert.equal(result.streetUnchanged, true);
   assert.deepEqual(result.distantBuilding, [0, 0, 255]);
+  assert.deepEqual(result.backing, [28, 43, 50]);
+  assert.deepEqual(result.voidPixel, [0, 0, 0]);
 });
 
 test("phone controls and attribution stay in place when Vehicle chase pauses", async (t) => {
@@ -873,7 +923,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
       .locator("#scene-canvas")
       .evaluate((canvas) =>
         Number.parseFloat(
-          getComputedStyle(canvas).getPropertyValue("--lens-inline-inset"),
+          getComputedStyle(canvas).getPropertyValue("--lens-cutaway-inset"),
         ),
       );
     assert.equal(layout.panel.left - layout.frame.left, sceneryInset);

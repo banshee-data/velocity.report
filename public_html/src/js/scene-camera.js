@@ -514,6 +514,9 @@ export function createSceneCamera({
     get groundPoint() {
       return [home.x, home.y, home.z];
     },
+    groundHeightAt(x, z) {
+      return surface?.heightAt(x, z) ?? null;
+    },
     get target() {
       return target.clone();
     },

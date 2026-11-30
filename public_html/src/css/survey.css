@@ -1467,6 +1467,8 @@ body:has(.sv-shell) {
 .sv-lens--scene:not(:has(> #evidence[hidden])) {
   --lens-transport: 136px;
   --lens-inline-inset: 36px;
+  --lens-card-radius: 14px;
+  --lens-cutaway-inset: 10%;
   --lens-hud: rgba(8, 11, 15, 0.82);
 }
 .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-lens__head {
@@ -1806,6 +1808,7 @@ body:has(.sv-shell) {
 @media (max-width: 767px) {
   .sv-lens--scene:not(:has(> #evidence[hidden])) {
     --lens-inline-inset: 8px;
+    --lens-cutaway-inset: var(--lens-inline-inset);
   }
   .sv-lens__head,
   .sv-lens__below {
@@ -1880,7 +1883,7 @@ body:has(.sv-shell) {
     z-index: 2;
     margin: 0 var(--lens-inline-inset) 8px;
     border: 1px solid var(--line-2);
-    border-radius: 14px;
+    border-radius: var(--lens-card-radius);
     background: rgba(8, 11, 15, 0.62);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);

@@ -985,7 +985,7 @@ export async function mountScenePlayer({
   let sceneryCamera = null;
   let previewScenerySession = null;
   let renderedCamera = camera;
-  let sceneryInset = 0;
+  const sceneryFrame = { inset: 0, radius: 0 };
   const markDirty = () => {
     viewDirty = true;
   };
@@ -993,10 +993,14 @@ export async function mountScenePlayer({
   function resize() {
     const w = canvas.clientWidth || 960;
     const h = canvas.clientHeight || 540;
-    sceneryInset =
-      Number.parseFloat(
-        getComputedStyle(canvas).getPropertyValue("--lens-inline-inset"),
-      ) || 0;
+    const style = getComputedStyle(canvas);
+    const inset = style.getPropertyValue("--lens-cutaway-inset").trim();
+    const insetValue = Number.parseFloat(inset) || 0;
+    sceneryFrame.inset = inset.endsWith("%")
+      ? (w * insetValue) / 100
+      : insetValue;
+    sceneryFrame.radius =
+      Number.parseFloat(style.getPropertyValue("--lens-card-radius")) || 0;
     if (canvas.width !== w || canvas.height !== h) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -1222,7 +1226,7 @@ export async function mountScenePlayer({
     const createOutline = scenery?.update(
       renderedCamera,
       foregroundFocusDepth,
-      sceneryInset,
+      sceneryFrame,
     );
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
@@ -2368,6 +2372,8 @@ export async function mountScenePlayer({
             : {
                 footprints: buildingMask.footprints,
                 basis: horizonBasis(vectorsPlacement?.up_sensor),
+                groundHeightAt: sceneCamera.groundHeightAt,
+                groundGeometry: groundGroup.children[0]?.geometry,
               },
           onChange: markDirty,
           signal,
