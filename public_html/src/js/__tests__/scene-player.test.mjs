@@ -799,6 +799,20 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.speedPulse, pulse);
   assert.match(shader.fragmentShader, /mix\(1.0, speedPulse, whiteSegment\)/);
+  assert.equal(shader.uniforms.sceneryTrailContrast.value, 0);
+  visual.setSceneryOutline(() => ({
+    group: new THREE.Group(),
+    dispose() {},
+    setOpacity() {},
+  }));
+  assert.equal(shader.uniforms.sceneryTrailContrast.value, 1);
+  assert.equal(material.opacity, 1);
+  visual.setOpacity(SPEED_BAND_DIM_OPACITY);
+  assert.equal(material.opacity, SPEED_BAND_DIM_OPACITY);
+  visual.setOpacity(1);
+  visual.setSceneryOutline(null);
+  assert.equal(shader.uniforms.sceneryTrailContrast.value, 0);
+  assert.equal(material.opacity, 0.9);
   visual.setTrailVisible(false);
   assert.equal(visual.ribbon.visible, false);
   visual.setTrailVisible(true);

@@ -48,12 +48,14 @@ null P98 shows the existing insufficient-data wording instead of a number.
 
 ## Playlist flight
 
-The viewer warms the next recording and draws its first frame before taking off. Between mapped
-sites, the camera lines up with the course and follows a straight city-map path in 4.2 seconds.
-The altitude rises and falls on a squared-sine curve. The player keeps the fullscreen container
-mounted and starts the next recording before it comes into view on descent. The flight uses the
-survey picker’s coastline and mapped positions. Sites without a distinct mapped position and
-viewers with reduced motion use a direct handoff.
+The viewer warms the next recording and draws its first frame before taking off. Fly continues
+at its normal rate until the outbound orbit reaches the common tangent with the destination
+orbit. The camera follows that tangent for 4.2 seconds and looks inward towards the line
+between the site centres. Altitude follows a squared-sine climb and descent. The player keeps
+the fullscreen container mounted and starts the next recording before it comes into view.
+
+The flight uses the survey picker’s coastline and mapped positions. Reduced motion, a stationary
+or non-aerial camera and sites without a mapped tangent use a direct handoff.
 
 ## Speed bands
 

@@ -9,7 +9,8 @@ import {
   Vector4,
 } from "three";
 
-const FOOTPRINT_EDGE_ALLOWANCE_M = 0.8;
+const FOOTPRINT_EDGE_ALLOWANCE_M = 1.5;
+const WALL_DEPTH_BEYOND_FOCUS_M = 18;
 const FLOOR_CLEARANCE_M = 1.1;
 
 // Rasterise the independent vector footprints once for a per-fragment lookup.
@@ -247,7 +248,9 @@ export function createForegroundWindow(cutaway) {
     apply,
     update(size, depth, sideInset, radius, stroke) {
       viewport.value = size;
-      focusDepth.value = depth;
+      // The orbit target is a point, while the traffic and the buildings
+      // around it occupy depth. Cut through near layers past that point too.
+      focusDepth.value = depth > 0 ? depth + WALL_DEPTH_BEYOND_FOCUS_M : 0;
       frame.value.set(sideInset, radius, stroke);
     },
     dispose() {

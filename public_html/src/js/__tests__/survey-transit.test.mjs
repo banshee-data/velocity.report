@@ -1,62 +1,74 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  shortestTurn,
+  orbitSpeed,
+  orbitTimeToPhase,
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
   surveyTransitRoute,
 } from "../survey-transit-model.js";
 
-test("the playlist flight follows a straight city route with a smooth climb and descent", () => {
+const near = (actual, expected, tolerance = 1e-8) =>
+  assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≈ ${expected}`);
+
+test("the transfer is tangent to both clockwise orbits and looks inward at the site centreline", () => {
   const from = { x: -100, y: 300 };
   const to = { x: 2300, y: 2100 };
-  const route = surveyTransitRoute(from, to);
-  assert.equal(route.distance, 3000);
+  const departure = { radius: 90, height: 22, speed: orbitSpeed(90, 9) };
+  const arrival = { radius: 50, height: 30, speed: orbitSpeed(50, 9) };
+  const route = surveyTransitRoute(from, to, departure.radius, arrival.radius);
   assert.ok(SURVEY_TRANSIT_MS >= 3000 && SURVEY_TRANSIT_MS <= 5000);
-  const departure = {
-    radius: 60,
-    height: 22,
-    tilt: (Math.atan2(22, 60) * 180) / Math.PI,
-  };
-  const arrival = {
-    radius: 50,
-    height: 30,
-    tilt: (Math.atan2(30, 50) * 180) / Math.PI,
-  };
   const start = surveyTransitPose(route, departure, arrival, 0);
   const apex = surveyTransitPose(route, departure, arrival, 0.5);
   const end = surveyTransitPose(route, departure, arrival, 1);
-  assert.deepEqual([start.along, start.height, start.opacity], [-60, 22, 0]);
-  assert.deepEqual([end.along, end.height, end.opacity], [2950, 30, 0]);
-  assert.ok(Math.abs(start.lookAhead - departure.radius) < 1e-9);
-  assert.ok(Math.abs(end.lookAhead - arrival.radius) < 1e-9);
+  near(start.x, from.x + departure.radius * route.radialEast);
+  near(start.y, from.y + departure.radius * route.radialNorth);
+  near(end.x, to.x + arrival.radius * route.radialEast);
+  near(end.y, to.y + arrival.radius * route.radialNorth);
+  near(route.east * route.radialEast + route.north * route.radialNorth, 0);
+  assert.deepEqual(
+    [start.along, start.height, start.lookAhead, start.opacity],
+    [0, 22, 90, 0],
+  );
+  assert.deepEqual(
+    [end.along, end.height, end.lookAhead, end.opacity],
+    [route.distance, 30, 50, 0],
+  );
   assert.ok(apex.height >= 1700);
   assert.equal(apex.opacity, 1);
   let previous = start.along;
   for (let i = 1; i <= 100; i++) {
     const pose = surveyTransitPose(route, departure, arrival, i / 100);
-    const cross =
-      (pose.x - from.x) * route.north - (pose.y - from.y) * route.east;
-    assert.ok(
-      Math.abs(cross) < 1e-9,
-      "the ground projection stays on the direct line",
+    near((pose.x - start.x) * route.north - (pose.y - start.y) * route.east, 0);
+    const aimX = pose.x - pose.lookAhead * route.radialEast;
+    const aimY = pose.y - pose.lookAhead * route.radialNorth;
+    near(
+      (aimX - from.x) * (to.y - from.y) - (aimY - from.y) * (to.x - from.x),
+      0,
+      1e-6,
     );
-    assert.ok(
-      pose.along > previous,
-      "travel always moves towards the destination",
-    );
+    assert.ok(pose.along > previous);
     previous = pose.along;
   }
-  const justBeforeLanding = surveyTransitPose(route, departure, arrival, 0.999);
-  assert.ok(justBeforeLanding.height - end.height < 0.02);
-  assert.ok(end.along - justBeforeLanding.along < 0.02);
+  const step = 1e-6;
+  const leaving = surveyTransitPose(route, departure, arrival, step);
+  const landing = surveyTransitPose(route, departure, arrival, 1 - step);
+  const dt = (step * SURVEY_TRANSIT_MS) / 1000;
+  near(leaving.along / dt, departure.speed, 0.003);
+  near((end.along - landing.along) / dt, arrival.speed, 0.003);
+  near(leaving.height, start.height, 1e-7);
+  near(landing.height, end.height, 1e-7);
 });
 
-test("route alignment uses shortest bearings and skips sites without a mapped journey", () => {
-  assert.equal(shortestTurn(355, 4), 9);
-  assert.equal(shortestTurn(4, 355), -9);
-  assert.equal(surveyTransitRoute({ x: 0, y: 0 }, { x: 1, y: 0 }).bearing, 90);
-  assert.equal(surveyTransitRoute({ x: 0, y: 0 }, { x: 0, y: 1 }).bearing, 0);
-  assert.equal(surveyTransitRoute(null, { x: 0, y: 0 }), null);
-  assert.equal(surveyTransitRoute({ x: 0, y: 0 }, { x: 0, y: 0 }), null);
+test("the clock waits for the next native tangent phase without turning back", () => {
+  assert.equal(orbitTimeToPhase(39, 2, 40), 3);
+  assert.equal(orbitTimeToPhase(5, 3, 40), 38);
+  assert.equal(orbitTimeToPhase(83, 3, 40), 0);
+  const point = { x: 0, y: 0 };
+  assert.equal(
+    surveyTransitRoute(point, { x: 300, y: 0 }, 50, 50).radialBearing,
+    0,
+  );
+  assert.equal(surveyTransitRoute(null, point, 50, 50), null);
+  assert.equal(surveyTransitRoute(point, { x: 5, y: 0 }, 50, 60), null);
 });

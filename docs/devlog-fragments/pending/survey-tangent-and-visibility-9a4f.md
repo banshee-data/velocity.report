@@ -1,0 +1,1 @@
+- Waited for the running survey orbit to meet the common tangent and kept the camera looking inward during the site flight. Extended the scenery cutaway through more foreground walls and made trails more visible against photo tiles.

@@ -1,7 +1,6 @@
 import * as THREE from "../vendor/three/three.module.js";
 import { createSurveyCity } from "./survey-city-scene.js";
 import {
-  smoothstep,
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
 } from "./survey-transit-model.js";
@@ -59,11 +58,7 @@ function mapFlight(route, sites, coastlineURL) {
   }
   const ends = [
     new THREE.Vector3(route.x, 4, -route.y),
-    new THREE.Vector3(
-      route.x + route.distance * route.east,
-      4,
-      -route.y - route.distance * route.north,
-    ),
+    new THREE.Vector3(route.endX, 4, -route.endY),
   ];
   for (const position of ends) {
     const point = new THREE.Mesh(geometry, endpoint);
@@ -98,9 +93,9 @@ function mapFlight(route, sites, coastlineURL) {
       canvas.style.opacity = pose.opacity;
       camera.position.set(pose.x, pose.height, -pose.y);
       camera.lookAt(
-        pose.x + route.east * pose.lookAhead,
+        pose.x - route.radialEast * pose.lookAhead,
         0,
-        -pose.y - route.north * pose.lookAhead,
+        -pose.y + route.radialNorth * pose.lookAhead,
       );
       renderer.render(scene, camera);
     },
@@ -124,6 +119,7 @@ export async function flyBetweenSurveys({
   outgoing,
   incoming,
   route,
+  destinationTitle,
   citySites,
   coastlineURL,
   alive,
@@ -145,20 +141,23 @@ export async function flyBetweenSurveys({
   try {
     await city.ready;
     if (!alive()) return false;
-    departure = outgoing.playback.prepareSurveyOrbit(route.bearing, false);
-    arrival = incoming.playback.prepareSurveyOrbit(route.bearing, true);
-    arrival.align(1);
-    const linedUp = await animate(
-      340 + Math.abs(departure.turn) * 5,
+    outgoing.setPending?.(
+      true,
+      `Waiting for Fly to line up with ${destinationTitle}`,
+    );
+    const linedUp = await outgoing.playback.waitForSurveyTangent(
+      route.radialBearing,
       alive,
-      (t) => departure.align(smoothstep(t)),
     );
     if (!linedUp) return false;
-    const from = departure.measure();
-    const to = arrival.measure();
+    departure = outgoing.playback.prepareSurveyOrbit(
+      route.radialBearing,
+      false,
+    );
+    arrival = incoming.playback.prepareSurveyOrbit(route.radialBearing, true);
     sourceStage.append(city.canvas);
     return await animate(SURVEY_TRANSIT_MS, alive, (t) => {
-      const pose = surveyTransitPose(route, from, to, t);
+      const pose = surveyTransitPose(route, departure, arrival, t);
       if (t >= 0.5 && !arrived) {
         // Move the already opaque city view into the staged route before
         // revealing that route and disposing of the outgoing renderer.
@@ -170,15 +169,11 @@ export async function flyBetweenSurveys({
         return;
       }
       if (t < 0.22) {
-        departure.draw(pose.along + from.radius, pose.height, pose.lookAhead);
+        departure.draw(pose.along, pose.height, pose.lookAhead);
         if (sourceLabels) sourceLabels.style.opacity = 1 - pose.opacity;
       }
       if (t > 0.78) {
-        arrival.draw(
-          pose.along - route.distance + to.radius,
-          pose.height,
-          pose.lookAhead,
-        );
+        arrival.draw(pose.along - route.distance, pose.height, pose.lookAhead);
         if (targetLabels) targetLabels.style.opacity = 1 - pose.opacity;
       }
       city.draw(pose);

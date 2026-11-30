@@ -197,6 +197,7 @@ export async function mountSurveyPlaylist(
     view.stopClock = playback.onChange(warmIfUpcoming);
     view.setPending = (pending, message) => {
       link.setAttribute("aria-disabled", String(pending));
+      link.title = pending ? message : next.title;
       status.textContent = message;
     };
   }
@@ -251,6 +252,8 @@ export async function mountSurveyPlaylist(
       const route = surveyTransitRoute(
         sitesById.get(outgoing.id),
         sitesById.get(site.id),
+        outgoing.playback?.surveyOrbitRadius(),
+        incoming.playback.surveyOrbitRadius(),
       );
       if (
         route &&
@@ -264,6 +267,7 @@ export async function mountSurveyPlaylist(
               outgoing,
               incoming,
               route,
+              destinationTitle: site.title,
               citySites,
               coastlineURL: config.coastlineURL,
               alive: () =>

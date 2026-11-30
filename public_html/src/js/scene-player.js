@@ -26,7 +26,7 @@ import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
 import { createTimelineStrip } from "./scene-timeline.js";
 import { createSceneFlight, isOrbitElevation } from "./scene-flight.js";
-import { shortestTurn } from "./survey-transit-model.js";
+import { orbitSpeed, orbitTimeToPhase } from "./survey-transit-model.js";
 import {
   advanceSceneClock,
   autoplayScene,
@@ -500,9 +500,10 @@ export class TrackVisual {
     this.setTrailSegments([]);
     if (!segments.at(-1)?.rear) return false;
     if (!this.ribbon) {
+      this.ribbonSceneryContrast = { value: 0 };
       this.ribbon = new THREE.Mesh(
         new THREE.BufferGeometry(),
-        vehicleRibbonMaterial(pulse),
+        vehicleRibbonMaterial(pulse, this.ribbonSceneryContrast),
       );
       this.ribbon.frustumCulled = false;
       this.trail.parent?.add(this.ribbon);
@@ -637,11 +638,12 @@ export class TrackVisual {
     line.material.depthTest = !this.sceneryOutline;
     line.material.depthWrite = !this.sceneryOutline;
     line.renderOrder = this.sceneryOutline ? 3 : 0;
-    line.material.opacity = (this.sceneryOutline ? 0.95 : 0.7) * this.opacity;
+    line.material.opacity = (this.sceneryOutline ? 1 : 0.7) * this.opacity;
   }
 
   _styleRibbon() {
     if (!this.ribbon) return;
+    this.ribbonSceneryContrast.value = this.sceneryOutline ? 1 : 0;
     this.ribbon.material.depthTest = !this.sceneryOutline;
     this.ribbon.renderOrder = this.sceneryOutline ? 1 : 0;
   }
@@ -653,11 +655,12 @@ export class TrackVisual {
     this.fill.material.opacity =
       (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
     if (this.ribbon)
-      this.ribbon.material.opacity = VEHICLE_RIBBON_OPACITY * opacity;
+      this.ribbon.material.opacity =
+        (this.sceneryOutline ? 1 : VEHICLE_RIBBON_OPACITY) * opacity;
     this.sceneryOutline?.setOpacity(
       opacity * sceneRangeOpacity(this.edges.position.length()),
     );
-    const trailOpacity = (this.sceneryOutline ? 0.95 : 0.7) * opacity;
+    const trailOpacity = (this.sceneryOutline ? 1 : 0.7) * opacity;
     this.trail.material.opacity = trailOpacity;
     for (const line of this.segmentLines.values())
       line.material.opacity = trailOpacity;
@@ -1863,6 +1866,15 @@ export async function mountScenePlayer({
   // advances four seconds — bounded, and what 16x means.
   const MAX_WALL_STEP_SEC = 0.25;
 
+  let surveyDeparture = null;
+
+  function settleSurveyDeparture(aligned) {
+    const pending = surveyDeparture;
+    surveyDeparture = null;
+    pending?.resolve(aligned);
+  }
+  teardown.onDispose(() => settleSurveyDeparture(false));
+
   /** Wall clock of the previous animation frame; 0 means "no delta yet". */
   let lastWall = 0;
 
@@ -1889,6 +1901,14 @@ export async function mountScenePlayer({
     const pulseChanged = nextPulse !== speedPulse.value;
     speedPulse.value = nextPulse;
 
+    if (
+      surveyDeparture &&
+      (!surveyDeparture.alive() ||
+        !flying ||
+        (sceneryCamera && sceneryCamera.mode !== "aerial"))
+    )
+      settleSurveyDeparture(false);
+
     // The drone runs on wall time, not scene time, so it keeps circling while
     // playback is paused and does not fly at sixteen times the speed when the
     // recording does.
@@ -1896,7 +1916,12 @@ export async function mountScenePlayer({
       // Street level uses the ground anchor at eye height for the whole turn.
       sceneCamera.turnAzimuth((Math.PI / 15) * wallDt);
     } else if (flying && flight) {
-      flightSeconds += wallDt;
+      const untilTangent =
+        surveyDeparture && !takeoff
+          ? orbitTimeToPhase(flightSeconds, surveyDeparture.phase, flight.cycle)
+          : Infinity;
+      const atTangent = untilTangent <= wallDt;
+      flightSeconds += atTangent ? untilTangent : wallDt;
       const view = flight.sample(flightSeconds, orbitElevationDeg);
       view.zoom *= aerialDistanceScale;
       if (takeoff) {
@@ -1909,6 +1934,11 @@ export async function mountScenePlayer({
         if (t === 1) takeoff = null;
       }
       sceneCamera.applyVantage(view);
+      if (atTangent) {
+        transitOwnsDrawing = true;
+        setFlying(false);
+        settleSurveyDeparture(true);
+      }
     }
 
     if (state.playing) {
@@ -2595,60 +2625,45 @@ export async function mountScenePlayer({
 
   if (!staged) mountScenery();
 
-  function prepareSurveyOrbit(bearing, arriving) {
-    const previous = sceneCamera.currentVantage({ precise: true });
-    const wasFlying = flying;
-    const previousMode = sceneryCamera?.mode;
-    const azimuth = bearing + 180 - (northAzimuthDeg ?? 0);
-    const orbit = canFly
-      ? flight.sample(flight.phaseFor(azimuth), orbitElevationDeg)
-      : previous;
-    const endpoint = {
-      ...orbit,
-      azimuth_deg: azimuth,
-      zoom: (orbit.zoom || 1) * (canFly ? aerialDistanceScale : 1),
-      offset_x: 0,
-      offset_y: 0,
-    };
-    setFlying(false);
-    if (sceneryCamera && previousMode !== "aerial")
-      setSceneryCameraMode("aerial");
-    const turn = shortestTurn(previous.azimuth_deg, azimuth);
-    const forward = new THREE.Vector3();
-    const look = new THREE.Vector3();
-    const eye = new THREE.Vector3();
-    const target = new THREE.Vector3();
+  const surveyOrbitView = (azimuth) => {
+    if (!canFly) return null;
+    const view = flight.sample(flight.phaseFor(azimuth), orbitElevationDeg);
+    return { ...view, zoom: view.zoom * aerialDistanceScale };
+  };
+
+  function waitForSurveyTangent(radialBearing, alive) {
+    if (
+      !canFly ||
+      !flying ||
+      (sceneryCamera && sceneryCamera.mode !== "aerial")
+    )
+      return Promise.resolve(false);
+    settleSurveyDeparture(false);
+    return new Promise((resolve) => {
+      const azimuth = radialBearing - (northAzimuthDeg ?? 0);
+      surveyDeparture = { phase: flight.phaseFor(azimuth), alive, resolve };
+    });
+  }
+
+  function prepareSurveyOrbit(radialBearing, arriving) {
+    if (arriving) {
+      const azimuth = radialBearing - (northAzimuthDeg ?? 0);
+      sceneCamera.applyVantage(surveyOrbitView(azimuth));
+    }
+    const eye = camera.position.clone();
     const up = new THREE.Vector3(...surveyBasis.up);
+    const offset = new THREE.Vector3().subVectors(sceneCamera.target, eye);
+    const height = Math.max(1, -offset.dot(up));
+    const forward = offset.projectOnPlane(up);
+    const radius = forward.length();
+    forward.normalize();
+    const tangent = new THREE.Vector3().crossVectors(forward, up);
+    const look = new THREE.Vector3();
     const transferCamera = camera.clone();
-    let height;
-    let radius;
     return {
-      turn,
-      align(progress) {
-        const view = { ...endpoint };
-        if (!arriving && progress < 1) {
-          view.azimuth_deg = previous.azimuth_deg + turn * progress;
-          for (const key of ["polar_deg", "zoom", "offset_x", "offset_y"]) {
-            const start = previous[key] ?? 0;
-            view[key] = start + ((endpoint[key] ?? 0) - start) * progress;
-          }
-          view.level_orbit = previous.level_orbit || endpoint.level_orbit;
-        }
-        sceneCamera.applyVantage(view);
-      },
-      measure() {
-        eye.copy(camera.position);
-        target.copy(sceneCamera.target);
-        forward.subVectors(target, eye).projectOnPlane(up);
-        radius = forward.length();
-        height = Math.max(1, look.subVectors(eye, target).dot(up));
-        forward.normalize();
-        return {
-          radius,
-          height,
-          tilt: (Math.atan2(height, radius) * 180) / Math.PI,
-        };
-      },
+      radius,
+      height,
+      speed: orbitSpeed(radius, flight.rate),
       deferDraw() {
         transitOwnsDrawing = true;
       },
@@ -2657,7 +2672,7 @@ export async function mountScenePlayer({
         transferCamera.copy(camera, false);
         transferCamera.position
           .copy(eye)
-          .addScaledVector(forward, displacement)
+          .addScaledVector(tangent, displacement)
           .addScaledVector(up, elevation - height);
         look
           .copy(transferCamera.position)
@@ -2672,12 +2687,7 @@ export async function mountScenePlayer({
       finish(restore) {
         transitOwnsDrawing = false;
         transitCamera = null;
-        if (restore) {
-          sceneCamera.applyVantage(previous);
-          if (previousMode && previousMode !== "aerial")
-            setSceneryCameraMode(previousMode);
-          if (wasFlying) setFlying(true);
-        }
+        if (restore) setFlying(true);
         markDirty();
       },
     };
@@ -2689,6 +2699,11 @@ export async function mountScenePlayer({
   session.playback = {
     snapshot: clockSnapshot,
     prepareSurveyOrbit,
+    surveyOrbitRadius() {
+      const view = surveyOrbitView(0);
+      return view ? sceneCamera.orbitRadius(view) : 0;
+    },
+    waitForSurveyTangent,
     activateStagedView() {
       // Read consent only when the route becomes active. Acknowledgment can
       // be revoked in the outgoing view while the next frame is warming.

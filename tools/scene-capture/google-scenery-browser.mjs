@@ -487,10 +487,12 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
     const walls = [
       addPlane(12, 0xffffff),
       addPlane(23, 0xff0000),
-      addPlane(30.5, 0xff00ff),
+      addPlane(31.25, 0xff00ff),
+      addPlane(40, 0xff6600),
+      addPlane(47, 0xff00ff),
     ];
-    const street = addPlane(31.4, 0x00ff00);
-    const distantWall = addPlane(36, 0x0000ff);
+    const street = addPlane(51, 0x00ff00);
+    const distantWall = addPlane(54, 0x0000ff);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     const rectangle = (minX, minY, maxX, maxY) => [
       [minX, minY],
@@ -514,7 +516,9 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
         [rectangle(-1.1, 11, 1.1, 13), rectangle(0.35, 11.3, 0.65, 12.7)],
         [rectangle(-1.1, 22, 1.1, 24), rectangle(0.35, 22.3, 0.65, 23.7)],
         [rectangle(-1.1, 28, 1.1, 30)],
-        [rectangle(-1.1, 35, 1.1, 37)],
+        [rectangle(-1.1, 39, 1.1, 41)],
+        [rectangle(-1.1, 46, 1.1, 48)],
+        [rectangle(-1.1, 53, 1.1, 55)],
       ],
       groundHeightAt: (east) => (east > 0.63 && east < 0.92 ? null : -1.4),
       groundGeometry,

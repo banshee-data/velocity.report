@@ -196,8 +196,12 @@ test("the playlist warms the incoming recording before routing inside full scree
   const timeline = active.locator("#scene-timeline");
   const play = active.locator("#scene-play");
   const rate = active.getByRole("combobox", { name: "Playback speed" });
-  await page.goto(`${server.url}/surveys/${site}/`);
+  // This orbit reaches its next site's tangent early in a fresh lap.
+  await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
   await next.waitFor({ timeout: 45000 });
+  const originalTitle = await active
+    .getByRole("heading", { level: 1 })
+    .textContent();
   assert.equal(await rate.inputValue(), "4");
   await rate.selectOption("2");
   assert.equal(await repeat.getAttribute("aria-pressed"), "false");
@@ -214,6 +218,17 @@ test("the playlist warms the incoming recording before routing inside full scree
     window.__playlistFullscreenHost = document.fullscreenElement;
   });
 
+  await active.locator("[data-survey-playlist-status]").evaluate((status) => {
+    const observer = new MutationObserver(() => {
+      if (status.textContent.startsWith("Waiting for Fly")) {
+        window.__surveyWaitWasFlying = document
+          .querySelector("#scene-fly")
+          ?.getAttribute("aria-checked");
+        observer.disconnect();
+      }
+    });
+    observer.observe(status, { childList: true });
+  });
   let unblock;
   let sawChunk;
   const allowChunk = new Promise((resolve) => {
@@ -251,7 +266,7 @@ test("the playlist warms the incoming recording before routing inside full scree
   }
 
   const flight = page.locator(".sv-survey-transit");
-  await flight.waitFor({ state: "attached", timeout: 25000 });
+  await flight.waitFor({ state: "attached", timeout: 65000 });
   const flightStarted = performance.now();
   await flight.evaluate((canvas) => {
     window.__surveyFlightCanvas = canvas;
@@ -260,6 +275,7 @@ test("the playlist warms the incoming recording before routing inside full scree
   await page.waitForURL(firstNext, { timeout: 25000 });
   assert.equal(await fullscreen.getAttribute("aria-pressed"), "true");
   assert.equal(await rate.inputValue(), "2");
+  assert.equal(await page.evaluate(() => window.__surveyWaitWasFlying), "true");
   assert.deepEqual(
     await page.evaluate(() => ({
       sameCanvas:
@@ -275,7 +291,9 @@ test("the playlist warms the incoming recording before routing inside full scree
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goBack();
-  await active.getByRole("heading", { name: "Columbus at Broadway" }).waitFor();
+  await active
+    .getByRole("heading", { name: originalTitle, level: 1 })
+    .waitFor();
   await page.waitForFunction(
     () => document.fullscreenElement === window.__playlistFullscreenHost,
   );
