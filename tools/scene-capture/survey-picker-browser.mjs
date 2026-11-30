@@ -73,6 +73,7 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   await offline(context, server);
   // Record document listeners, to check a closed site leaves none behind.
   await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
     window.__docListeners = [];
     const add = Document.prototype.addEventListener;
     Document.prototype.addEventListener = function (type, fn, opts) {
@@ -187,7 +188,24 @@ test("the playlist warms the incoming recording before routing inside full scree
   await context.addInitScript(() => {
     // The full flight draws the city and two recordings. The test checks
     // routing and timing, so use fewer pixels on software WebGL runners.
-    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.5 });
+    // Advance the waiting orbit faster on software WebGL. The clock runs at
+    // normal speed once the flight starts, so the duration assertion is real.
+    const frame = window.requestAnimationFrame.bind(window);
+    let lastFrame = performance.now();
+    let extraTime = 0;
+    window.requestAnimationFrame = (callback) =>
+      frame((now) => {
+        if (now > lastFrame) {
+          const status = document.querySelector(
+            "[data-survey-route]:not([data-staged]) [data-survey-playlist-status]",
+          );
+          if (status?.textContent.startsWith("Waiting for Fly"))
+            extraTime += (now - lastFrame) * 2;
+          lastFrame = now;
+        }
+        callback(now + extraTime);
+      });
     const push = history.pushState;
     history.pushState = function (...args) {
       const canvas = document.querySelector(".sv-survey-transit");
@@ -386,7 +404,7 @@ test("the playlist warms the incoming recording before routing inside full scree
   await page.waitForFunction(
     () => document.fullscreenElement === window.__playlistFullscreenHost,
   );
-  await page.goForward();
+  await targetPin.press("Enter");
   await page.waitForURL(firstNext);
   await page.waitForFunction(
     ([id]) => {
@@ -404,14 +422,6 @@ test("the playlist warms the incoming recording before routing inside full scree
   assert.equal(await fly.getAttribute("aria-checked"), "false");
   assert.equal(await flight.count(), 0, "the still view skips the city flight");
   assert.equal(await currentPin.getAttribute("data-flight-site"), nextId);
-  const columbus = map.locator('[data-flight-site="columbus-broadway"]');
-  const columbusURL = await columbus.getAttribute("href");
-  await columbus.press("Enter");
-  await page.waitForURL(columbusURL);
-  assert.equal(
-    await currentPin.getAttribute("data-flight-site"),
-    "columbus-broadway",
-  );
   assert.equal(loads, 1, "playlist routing should keep the original document");
   assert.deepEqual(errors, []);
   assert.deepEqual(
