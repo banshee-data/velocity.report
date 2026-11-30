@@ -243,7 +243,7 @@ export async function mountSurveyPlaylist(
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({ preventScroll: true });
       onChange?.(site.id);
-      incoming.playback.setRate(clock?.rate ?? 1);
+      if (clock) incoming.playback.setRate(clock.rate);
       incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
     }
 

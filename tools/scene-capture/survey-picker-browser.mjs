@@ -195,8 +195,11 @@ test("the playlist warms the incoming recording before routing inside full scree
   const fullscreen = active.getByRole("button", { name: "Full screen" });
   const timeline = active.locator("#scene-timeline");
   const play = active.locator("#scene-play");
+  const rate = active.getByRole("combobox", { name: "Playback speed" });
   await page.goto(`${server.url}/surveys/${site}/`);
   await next.waitFor({ timeout: 45000 });
+  assert.equal(await rate.inputValue(), "4");
+  await rate.selectOption("2");
   assert.equal(await repeat.getAttribute("aria-pressed"), "false");
   const original = page.url();
   const firstNext = await next.getAttribute("href");
@@ -256,6 +259,7 @@ test("the playlist warms the incoming recording before routing inside full scree
 
   await page.waitForURL(firstNext, { timeout: 25000 });
   assert.equal(await fullscreen.getAttribute("aria-pressed"), "true");
+  assert.equal(await rate.inputValue(), "2");
   assert.deepEqual(
     await page.evaluate(() => ({
       sameCanvas:
