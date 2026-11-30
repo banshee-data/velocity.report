@@ -209,7 +209,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     serviceWorkers: "block",
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 1024, height: 720 },
   });
   const tiles = await mockTiles();
   const trace = await intercept(context, server, (route, url) => {
@@ -230,10 +230,14 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const page = await context.newPage();
   consoleError(page);
   await page.addInitScript(() => {
+    // This checks consent and attribution, so a smaller framebuffer is enough
+    // and keeps repeated renders within the software WebGL CI budget.
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
     localStorage.setItem("velocity.scene-map.tile-consent", "accepted");
     localStorage.setItem("velocity.report.osmConsent", "allowed");
   });
   await openScene(page, server.url + first);
+  await pauseViewer(page);
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
   await page.locator(imagery).press("Space");
@@ -248,7 +252,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.locator(imagery).press("Space");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(imagery).isChecked(), false);
-  await pauseViewer(page);
   const clock = await page.locator("#scene-clock").textContent();
   const speedCard = await page
     .locator("[data-family=speed]")
@@ -322,6 +325,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const afterDisable = trace.requests.length;
   await openScene(page, server.url + second);
   await openScene(page, server.url + first);
+  await pauseViewer(page);
   assert.equal(trace.requests.length, afterDisable);
   assert.equal(trace.modules.length, 1);
   assert.equal(
@@ -445,7 +449,7 @@ test("Aerial Fly opens layered foreground walls and preserves their ground", asy
   await intercept(context, server);
   const page = await context.newPage();
   const html = await readFile(path.join(root, first, "index.html"), "utf8");
-  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-page\.js/);
+  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-playlist\.js/);
   await page.route(server.url + "/window-test", (route) =>
     route.fulfill({
       contentType: "text/html",

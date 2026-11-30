@@ -5,6 +5,8 @@ import {
   CITY_ORIGIN,
   cityXY,
   lerpPose,
+  nextSurvey,
+  orderedSurveyPlaylist,
   overviewPose,
   pageURL,
   pickerSites,
@@ -115,4 +117,22 @@ test("site page addresses take the site prefix once", () => {
     pageURL("/public_html/", "/surveys/a/"),
     "/public_html/surveys/a/",
   );
+});
+
+test("playback visits S2 cells first and uses site names for ties and missing cells", () => {
+  const playlist = orderedSurveyPlaylist([
+    { id: "unplaced", title: "A street", cell: null },
+    { id: "same-later", title: "Z street", cell: "80858001" },
+    { id: "later", title: "B street", cell: "808581" },
+    { id: "same-first", title: "A street", cell: "80858001" },
+    { id: "first", title: "C street", cell: "80858" },
+  ]);
+  assert.deepEqual(
+    playlist.map(({ id }) => id),
+    ["first", "same-first", "same-later", "later", "unplaced"],
+  );
+  assert.equal(nextSurvey(playlist, "same-first").id, "same-later");
+  assert.equal(nextSurvey(playlist, "unplaced").id, "first");
+  assert.equal(nextSurvey(playlist, "unknown"), null);
+  assert.equal(nextSurvey(playlist.slice(0, 1), "first"), null);
 });

@@ -795,6 +795,8 @@ export async function mountScenePlayer({
   // drone, and the returned session gains a `capture.applyView` for freezing
   // an exact frame, camera and layer set. Absent for the production page.
   capture = false,
+  staged = false,
+  onEnd,
   // An already-open session, for frames that do not come from a published
   // export directory. The operator tools read live runs from the database
   // and inject a session over them, so playback, seeking and trail
@@ -1042,8 +1044,15 @@ export async function mountScenePlayer({
   });
   teardown.onDispose(() => sceneCamera.dispose());
 
-  const session =
-    injectedSession ?? (await new SceneSession(manifestURL).open());
+  let session;
+  try {
+    session = injectedSession ?? (await new SceneSession(manifestURL).open());
+  } catch (error) {
+    teardown.dispose();
+    if (staged) renderer.forceContextLoss();
+    throw error;
+  }
+
   const generatorVersions = sceneGeneratorVersions(session.parts);
   const followingReview = Boolean(session.parts[0]?.header?.following?.summary);
   const surveyTraffic = ui.surveyTraffic && !followingReview;
@@ -1232,10 +1241,20 @@ export async function mountScenePlayer({
   let selectedBand = null;
 
   let hadSceneryOutline = false;
+  let transitionScale = staged && !reducedMotion.matches ? 1.55 : 1;
+  let transitionCamera;
 
   function render() {
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
-    renderedCamera = sceneryCamera?.current() ?? camera;
+    const view = sceneryCamera?.current() ?? camera;
+    renderedCamera = view;
+    if (transitionScale !== 1) {
+      if (transitionCamera?.type !== view.type) transitionCamera = view.clone();
+      transitionCamera.copy(view, false);
+      transitionCamera.zoom = view.zoom / transitionScale;
+      transitionCamera.updateProjectionMatrix();
+      renderedCamera = transitionCamera;
+    }
     const foregroundFocusDepth =
       scenery?.active && flying && !capture && sceneryCamera?.mode === "aerial"
         ? camera.position.distanceTo(sceneCamera.target)
@@ -1483,7 +1502,7 @@ export async function mountScenePlayer({
   const state = {
     seconds: 0,
     // Capture freezes on one frame; nothing should advance on its own.
-    playing: capture ? false : autoplayScene(),
+    playing: !capture && !staged && autoplayScene(),
     // Read from the markup so the selector is the one place the default lives.
     rate: Number(ui.rate?.value) || 1,
     pending: false,
@@ -1517,6 +1536,7 @@ export async function mountScenePlayer({
   }
 
   async function show(seconds) {
+    if (signal.aborted) return false;
     if (state.pending) {
       state.refreshRequested = true;
       return;
@@ -1525,7 +1545,7 @@ export async function mountScenePlayer({
     const revision = viewRevision;
     try {
       const { frame, partIndex } = await session.frameAt(seconds);
-      if (!frame) return;
+      if (!frame) return false;
       let pointFrame = null;
       let pointOpacity = 0;
       if (
@@ -1640,6 +1660,7 @@ export async function mountScenePlayer({
             ? ` · fastest ${(fastest * MPS_TO_MPH).toFixed(0)} mph`
             : "");
       }
+      return true;
     } catch (err) {
       if (revision !== viewRevision) return;
       if (err instanceof ChunkUnavailableError) skipUnavailableChunk();
@@ -1728,6 +1749,16 @@ export async function mountScenePlayer({
     return true;
   }
 
+  function stopAtPlaybackEnd() {
+    // Repeat all hands off after the first complete run. Repeat site still
+    // uses the chase camera's existing two-run cap.
+    if (state.loopOpening || !onEnd?.()) return stopAtChaseLimit();
+    state.playing = false;
+    state.seconds = playbackDuration();
+    state.refreshRequested = false;
+    return true;
+  }
+
   function setPlaybackPlaying(playing) {
     if (playing && !state.playing) {
       if (chasePlaythroughs >= chasePlaythroughLimit) clearChaseLimit();
@@ -1752,7 +1783,7 @@ export async function mountScenePlayer({
       reportError(new SceneError("No frames of this survey could be loaded."));
       return;
     }
-    if (target.wrapped && stopAtChaseLimit()) {
+    if (target.wrapped && stopAtPlaybackEnd()) {
       syncUI();
       return;
     }
@@ -1836,7 +1867,7 @@ export async function mountScenePlayer({
         playbackDuration(),
       );
       // At the chase limit, keep the last drawn frame until Play is pressed.
-      if (!next.wrapped || !stopAtChaseLimit()) {
+      if (!next.wrapped || !stopAtPlaybackEnd()) {
         state.seconds = next.seconds;
         // A wrap is a jump, so no trail should draw across it.
         if (next.wrapped) {
@@ -2007,7 +2038,7 @@ export async function mountScenePlayer({
   // The drone is on by default: a still three-quarter view of a junction says
   // less than a slow circle of it, and nobody has to find a control to get
   // it. Capture needs the opposite: a camera that never moves on its own.
-  if (canFly && (!capture || ui.orbitPreview)) {
+  if (canFly && !staged && (!capture || ui.orbitPreview)) {
     flying = true;
     flightSeconds = 0;
   } else {
@@ -2376,12 +2407,36 @@ export async function mountScenePlayer({
     };
   }
 
-  await show(0);
+  // Disposal clears what the player drew and frees its GPU buffers; the
+  // canvas and its WebGL context stay for whichever player mounts next.
+  teardown.onDispose(() => {
+    resetVisuals();
+    scene.traverse((object) => {
+      object.geometry?.dispose?.();
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : [object.material];
+      for (const material of materials) material?.dispose?.();
+    });
+  });
+  session.dispose = ({ releaseContext = false } = {}) => {
+    teardown.dispose();
+    if (releaseContext) renderer.forceContextLoss();
+  };
+
+  const firstFrame = await show(0);
+  if (staged && !firstFrame) {
+    session.dispose({ releaseContext: true });
+    throw new SceneError(
+      "The first frame of the next survey could not be loaded.",
+    );
+  }
   syncUI();
   if (ui.status) ui.status.hidden = true;
   if (ui.loading) ui.loading.hidden = true;
 
-  if ((!capture || ui.orbitPreview) && ui.scenery) {
+  function mountScenery() {
+    if ((capture && !ui.orbitPreview) || !ui.scenery) return;
     // The independent scene completes its first draw before scenery setup.
     const {
       panel,
@@ -2480,24 +2535,23 @@ export async function mountScenePlayer({
       });
   }
 
-  // Disposal clears what the player drew and frees its GPU buffers; the
-  // canvas and its WebGL context stay for whichever player mounts next.
-  teardown.onDispose(() => {
-    resetVisuals();
-    scene.traverse((object) => {
-      object.geometry?.dispose?.();
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material];
-      for (const material of materials) material?.dispose?.();
-    });
-  });
-  session.dispose = () => teardown.dispose();
+  if (!staged) mountScenery();
 
   // The transport for a host page with its own timeline: the operator's
   // Tracks page seeks, plays and sets the rate through this, and follows the
   // clock with onChange, so the scene and the page cannot drift apart.
   session.playback = {
+    snapshot: clockSnapshot,
+    transitionZoom(scale) {
+      transitionScale = scale;
+      markDirty();
+    },
+    activateStagedView() {
+      // Read consent only when the route becomes active. Acknowledgment can
+      // be revoked in the outgoing view while the next frame is warming.
+      mountScenery();
+      if (!reducedMotion.matches) setFlying(true);
+    },
     seek(seconds) {
       // A jump is not continuous motion: trails before it describe nothing
       // about where playback lands.

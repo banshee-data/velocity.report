@@ -389,6 +389,10 @@ body:has(.sv-shell) {
   gap: 14px;
 }
 .sv-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -404,6 +408,33 @@ body:has(.sv-shell) {
 }
 .sv-crumb > span {
   color: var(--soft);
+}
+.sv-crumb [data-survey-repeat] {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.sv-crumb [data-survey-repeat][aria-pressed="true"] {
+  color: var(--em-2);
+}
+.sv-crumb [data-survey-next][aria-disabled="true"] {
+  opacity: 0.65;
+}
+[data-survey-host] {
+  position: relative;
+}
+[data-survey-host]:fullscreen {
+  overflow: hidden;
+}
+[data-survey-route][data-staged] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .sv-loc-title {
   margin: 0;
@@ -1506,6 +1537,7 @@ body:has(.sv-shell) {
   max-height: 1100px;
   border-radius: 0;
 }
+[data-survey-host]:fullscreen .scene-stage,
 .sv-lens:fullscreen .scene-stage {
   height: 100vh;
   min-height: 0;

@@ -96,7 +96,7 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   // the listing in one click.
   await page.getByRole("link", { name: "Data & methods ↓" }).first().click();
   assert.equal(new URL(page.url()).hash, "#methods");
-  await page.locator(".sv-crumb a").click();
+  await page.locator("[data-survey-back]").click();
   await page.waitForFunction(
     () => !document.querySelector("[data-picker-site-view]"),
   );
@@ -156,5 +156,143 @@ test("reduced motion keeps the 2D listing", async (t) => {
       .locator(".sv-list__map")
       .evaluate((el) => getComputedStyle(el).display),
     "block",
+  );
+});
+
+test("the playlist warms the incoming recording before routing inside full screen", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1100, height: 750 },
+  });
+  await offline(context, server);
+  const page = await context.newPage();
+  const errors = [];
+  const googleRequests = [];
+  page.on("pageerror", (error) => errors.push(error));
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname === "tile.googleapis.com")
+      googleRequests.push(request.url());
+  });
+  let loads = 0;
+  page.on("load", () => loads++);
+
+  const active = page.locator("[data-survey-route]:not([data-staged])");
+  const next = active.getByRole("link", { name: "Next site" });
+  const repeat = active.getByRole("button", { name: "Repeat all surveys" });
+  const fullscreen = active.getByRole("button", { name: "Full screen" });
+  const timeline = active.locator("#scene-timeline");
+  const play = active.locator("#scene-play");
+  await page.goto(`${server.url}/surveys/${site}/`);
+  await next.waitFor({ timeout: 45000 });
+  assert.equal(await repeat.getAttribute("aria-pressed"), "false");
+  const original = page.url();
+  const firstNext = await next.getAttribute("href");
+  assert.notEqual(new URL(firstNext).pathname, new URL(original).pathname);
+  const nextId = new URL(firstNext).pathname.split("/").at(-2);
+
+  await fullscreen.press("Enter");
+  await page.waitForFunction(() =>
+    document.fullscreenElement?.hasAttribute("data-survey-host"),
+  );
+  await page.evaluate(() => {
+    window.__playlistFullscreenHost = document.fullscreenElement;
+  });
+
+  let unblock;
+  let sawChunk;
+  const allowChunk = new Promise((resolve) => {
+    unblock = resolve;
+  });
+  const chunkRequested = new Promise((resolve) => {
+    sawChunk = resolve;
+  });
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.origin === server.url &&
+      url.pathname.includes(`/${nextId}/`) &&
+      url.pathname.includes("/frames/")
+    ) {
+      sawChunk();
+      await allowChunk;
+    }
+    await route.fallback();
+  });
+
+  try {
+    await next.click();
+    await Promise.race([
+      chunkRequested,
+      page.waitForURL(firstNext, { timeout: 20000 }).then(() => {
+        throw new Error("address changed before the first chunk was requested");
+      }),
+    ]);
+    assert.equal(page.url(), original);
+    assert.equal(await page.locator("[data-staged]").isHidden(), true);
+  } finally {
+    unblock();
+  }
+
+  await page.waitForURL(firstNext, { timeout: 25000 });
+  assert.equal(await fullscreen.getAttribute("aria-pressed"), "true");
+  await page.goBack();
+  await active.getByRole("heading", { name: "Columbus at Broadway" }).waitFor();
+  await page.waitForFunction(
+    () => document.fullscreenElement === window.__playlistFullscreenHost,
+  );
+  await page.goForward();
+  await page.waitForURL(firstNext);
+  await page.waitForFunction(
+    ([id]) => {
+      const route = document.querySelector(
+        "[data-survey-route]:not([data-staged])",
+      );
+      return (
+        JSON.parse(route.querySelector("#survey-player-config").textContent)
+          .siteId === id
+      );
+    },
+    [nextId],
+  );
+
+  await repeat.click();
+  assert.equal(await repeat.getAttribute("aria-pressed"), "true");
+  const secondNext = await next.getAttribute("href");
+  if ((await play.getAttribute("aria-label")) === "Pause")
+    await play.press("Enter");
+  await timeline.press("End");
+  await timeline.press("ArrowLeft");
+  assert.equal(
+    Number(await timeline.getAttribute("aria-valuenow")),
+    Number(await timeline.getAttribute("aria-valuemax")) - 1,
+  );
+  await play.press("Enter");
+  await page.waitForURL(secondNext, { timeout: 20000 }).catch(async (error) => {
+    const state = await active.evaluate((route) => ({
+      status: route.querySelector("[data-survey-playlist-status]").textContent,
+      repeating: route
+        .querySelector("[data-survey-repeat]")
+        .getAttribute("aria-pressed"),
+      clock: route
+        .querySelector("#scene-timeline")
+        .getAttribute("aria-valuetext"),
+      transport: route.querySelector("#scene-play").getAttribute("aria-label"),
+      staged: Boolean(document.querySelector("[data-staged]")),
+    }));
+    throw new Error(`${error.message}
+Playlist state: ${JSON.stringify(state)}`);
+  });
+  assert.equal(await repeat.getAttribute("aria-pressed"), "true");
+  assert.ok(
+    await page.evaluate(
+      () => document.fullscreenElement === window.__playlistFullscreenHost,
+    ),
+  );
+  assert.equal(loads, 1, "playlist routing should keep the original document");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    googleRequests,
+    [],
+    "playlist warm-up only loads survey assets",
   );
 });

@@ -426,21 +426,24 @@ function initLens(root, data, signal, showScene) {
     phone.addEventListener("change", placeControls, { signal });
   }
   const full = lens?.querySelector("[data-lens-fullscreen]");
-  if (full && document.fullscreenEnabled && lens.requestFullscreen) {
+  const fullscreenTarget = root.closest("[data-survey-host]") ?? lens;
+  if (
+    full &&
+    document.fullscreenEnabled &&
+    fullscreenTarget.requestFullscreen
+  ) {
     full.hidden = false;
     full.addEventListener("click", () => {
       if (document.fullscreenElement) void document.exitFullscreen();
-      else void lens.requestFullscreen();
+      else void fullscreenTarget.requestFullscreen();
     });
-    document.addEventListener(
-      "fullscreenchange",
-      () =>
-        full.setAttribute(
-          "aria-pressed",
-          String(document.fullscreenElement === lens),
-        ),
-      { signal },
-    );
+    const syncFullscreen = () =>
+      full.setAttribute(
+        "aria-pressed",
+        String(document.fullscreenElement === fullscreenTarget),
+      );
+    document.addEventListener("fullscreenchange", syncFullscreen, { signal });
+    syncFullscreen();
   }
 
   for (const button of root.querySelectorAll("[data-bins-csv]")) {
@@ -604,10 +607,10 @@ async function saveChartPNG(svg, name, caption) {
  * `signal` removes the listeners this adds to the document, for a page the
  * survey picker swaps in and later takes out again.
  */
-function initLocation(root, signal) {
-  const dataEl = document.getElementById("survey-data");
+function initLocation(root, signal, doc = document, search = location.search) {
+  const dataEl = doc.querySelector("#survey-data");
   if (!dataEl) return;
-  const state = readSurveyState(dataEl, location.search);
+  const state = readSurveyState(dataEl, search);
   const { data, recording, compare } = state;
   initLens(root, data, signal, recording?.hasPlayback && !compare);
 
@@ -675,7 +678,9 @@ function initLocation(root, signal) {
   root.addEventListener("click", (e) => {
     const expand = e.target.closest("[data-expand]");
     if (!expand) return;
-    const panel = document.getElementById(expand.getAttribute("aria-controls"));
+    const panel = root.querySelector(
+      `#${CSS.escape(expand.getAttribute("aria-controls"))}`,
+    );
     const open = expand.getAttribute("aria-expanded") !== "true";
     expand.setAttribute("aria-expanded", String(open));
     panel.hidden = !open;
@@ -861,15 +866,15 @@ function initListing(root) {
  * listeners it added to the document, so a page taken out again is not kept
  * alive by them.
  */
-export function initSurveyPage(root, doc = document) {
+export function initSurveyPage(root, doc = document, search) {
   const controller = new AbortController();
-  if (doc) initLocation(root, controller.signal);
+  if (root) initLocation(root, controller.signal, doc, search);
   return () => controller.abort();
 }
 
 if (typeof document !== "undefined") {
   const page = document.querySelector("[data-survey-page]");
-  if (page) initLocation(page);
+  if (page && !page.closest("[data-survey-host]")) initLocation(page);
   const list = document.querySelector("[data-survey-list]");
   if (list) initListing(list);
 }

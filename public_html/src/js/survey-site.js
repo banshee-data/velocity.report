@@ -10,7 +10,7 @@ import { lensWheelHint, readSurveyState } from "./survey-page.js";
 
 /** The player config embedded by scene.njk, or null. */
 export function readPlayerConfig(doc = document) {
-  const el = doc.getElementById("survey-player-config");
+  const el = doc.querySelector("#survey-player-config");
   if (!el) return null;
   try {
     return JSON.parse(el.textContent || "null");
@@ -36,9 +36,10 @@ export async function mountSurveySite(
   doc = document,
   config = readPlayerConfig(doc),
   search = location.search,
+  { staged = false, onEnd } = {},
 ) {
   if (!config) return null;
-  const byId = (id) => doc.getElementById(id);
+  const byId = (id) => doc.querySelector(`#${id}`);
   // The player shows the selected recording, and stays unloaded while
   // recordings are being compared (the evidence section is hidden then).
   const survey = readSurveyState(byId("survey-data"), search);
@@ -144,6 +145,8 @@ export async function mountSurveySite(
         loading: byId("scene-loading"),
       },
       capture: captureView != null || anglePreview,
+      staged,
+      onEnd,
     });
     if (anglePreview) {
       window.sceneAnglePreview = {
@@ -162,7 +165,10 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
-    return { session, dispose: () => session.dispose?.() };
+    return {
+      session,
+      dispose: () => session.dispose?.({ releaseContext: true }),
+    };
   } catch (err) {
     const loading = byId("scene-loading");
     if (loading) loading.hidden = true;

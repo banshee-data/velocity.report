@@ -370,6 +370,7 @@ async function loadSurveys({
             ? { lat: site.position.lat, lon: site.position.lon }
             : null,
         cell: site.cells?.neighbourhood?.display ?? null,
+        siteCell: site.cells?.site?.token ?? null,
         area: site.cells?.area?.display ?? null,
         // The posted limit, from the site's field mark via scenes.json; null
         // until it is known, and the page then draws no limit line.
@@ -419,7 +420,15 @@ async function loadSurveys({
     playbackSites: sceneSites.flatMap((site) => {
       const recording = site.recordings.findLast((r) => r.hasPlayback);
       return recording
-        ? [{ id: site.id, title: site.title, recordingId: recording.id }]
+        ? [
+            {
+              id: site.id,
+              title: site.title,
+              page: site.page,
+              cell: site.siteCell,
+              recordingId: recording.id,
+            },
+          ]
         : [];
     }),
     byId: Object.fromEntries(sites.map((s) => [s.id, s])),
