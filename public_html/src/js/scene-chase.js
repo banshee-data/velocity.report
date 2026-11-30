@@ -209,14 +209,13 @@ export function createChaseRig(upSensor, grounding) {
       if (behind) {
         rear.copy(behind).sub(goal).projectOnPlane(up).normalize();
         goalYaw = Math.atan2(rear.dot(south), rear.dot(east));
-      } else if (changed || !tracking) {
+      } else if (changed || relocated || !tracking) {
+        // Box yaw describes an axis and can face opposite to travel.
         const heading = next.hdg ?? next.bh ?? 0;
-        const forward = grounding?.pose(next).forward ?? [
-          Math.cos(heading),
-          0,
-          -Math.sin(heading),
-        ];
-        rear.fromArray(forward).projectOnPlane(up).negate();
+        rear
+          .set(Math.cos(heading), 0, -Math.sin(heading))
+          .projectOnPlane(up)
+          .negate();
         goalYaw = Math.atan2(rear.dot(south), rear.dot(east));
       }
       rear

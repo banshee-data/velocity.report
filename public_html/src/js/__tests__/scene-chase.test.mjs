@@ -57,6 +57,15 @@ test("Chase follows the recorded path from fourteen metres back and uses the box
   assert.equal(control.current(), orbit);
 });
 
+test("without history Chase starts behind travel even when the grounded box yaw is reversed", () => {
+  const grounding = createTrackGrounding(horizonBasis(upSensor), () => 7);
+  const rig = createChaseRig(upSensor, grounding);
+  rig.observe(frame(0, track("a", 4, 0, { hdg: 0, bh: Math.PI })), 0);
+  near(rig.view.eye.x, -10);
+  near(rig.view.eye.y, 12);
+  near(rig.view.target.x, 6);
+});
+
 test("a bend is approached smoothly and the camera stays close to its standoff", () => {
   const rig = createChaseRig(upSensor);
   const history = [
