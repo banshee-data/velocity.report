@@ -188,6 +188,8 @@ layout: survey.njk
     background: #11181f; color: #fff1ed;
     border: 1px solid rgba(242, 80, 75, 0.55);
   }
+  .scene-label[data-speed-tone] { color: var(--speed-band); }
+  .scene-label[data-speed-tone="extreme"] { background: var(--speed-band); color: #000; }
   .scene-stage__overlay {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     margin: 0; padding: 1.5rem; text-align: center; color: #cfe3e8;
@@ -263,11 +265,18 @@ layout: survey.njk
   }
 </style>
 
+{% if view.hasPlayback %}<div data-survey-host><div data-survey-route>{% endif %}
 <div class="scene-page" data-survey-page>
   <div class="sv-lens{% if view.hasPlayback %} sv-lens--scene{% endif %}" data-lens>
     <header class="sv-loc-head sv-lens__head">
       <nav class="sv-crumb" aria-label="Breadcrumb">
-        <a href="{{ '/surveys/' | url }}"><span aria-hidden="true">&larr;</span> Surveys</a>{% if site.cell %}<span> · L13 {{ site.cell }}</span>{% endif %}
+        <a href="{{ '/surveys/' | url }}" data-survey-back><span aria-hidden="true">&larr;</span> Surveys</a>
+        {% if view.hasPlayback %}
+        <a data-survey-next hidden>Next site <span aria-hidden="true">&rarr;</span></a>
+        <button type="button" data-survey-repeat aria-pressed="false" aria-label="Repeat all surveys" hidden>Repeat site</button>
+        <span data-survey-playlist-status role="status" class="sr-only"></span>
+        {% endif %}
+        {% if site.cell %}<span> · L13 {{ site.cell }}</span>{% endif %}
       </nav>
       <h1 class="sv-loc-title" id="scene-title">{{ sceneName }}</h1>
       <div class="sv-loc-controls">
@@ -379,15 +388,15 @@ layout: survey.njk
           {% for rec in view.recordings %}{% if rec.speed %}
           <div class="sv-lens__headline" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
             <div class="sv-lens__lead">
-              <p class="sv-lens__eyebrow sv-mono">Median · P50</p>
+              <p class="sv-lens__eyebrow sv-mono"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">Median · P50</span></p>
               {% if rec.speed.p50 !== null %}
-              <p class="sv-lens__big"><span>{{ rec.medianParts[0] }}<span data-median-tone="{{ rec.medianTone }}">.</span>{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
+              <p class="sv-lens__big"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">{{ rec.medianParts[0] }}.{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
               {% endif %}
             </div>
             <dl class="sv-lens__stats">
               <div class="sv-lens__over"><dt class="sv-mono">&gt; {{ view.speedThresholdMph }} mph</dt><dd>{{ rec.aboveThresholdText }}</dd></div>
-              <div class="sv-lens__p85"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 if rec.speed.p85 !== null else "—" }}</dd></div>
-              <div class="sv-lens__p98"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 if rec.speed.p98 !== null else "—" }}</dd></div>
+              <div class="sv-lens__p85" data-speed-tone="{{ rec.speedTones.p85 }}"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 | fixed1 }}</dd></div>
+              <div class="sv-lens__p98" data-speed-tone="{{ rec.speedTones.p98 }}"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 | fixed1 }}</dd></div>
             </dl>
           </div>
           {% endif %}{% endfor %}
@@ -525,7 +534,7 @@ layout: survey.njk
               height="76"
               tabindex="0"
               role="slider"
-              aria-label="Traffic over time. Motor vehicle bar colours show the fastest recorded car. Click or drag to seek; arrow keys step, Home and End jump."
+              aria-label="Traffic over time. Vehicle counts are stacked by speed band. Click or drag to seek; arrow keys step, Home and End jump."
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="0"
@@ -548,9 +557,9 @@ layout: survey.njk
           </div>
           <div class="scene-timeline__key" id="scene-timeline-key">
             <span class="scene-timeline__axis">Above</span>
-            <span><i style="background:var(--scene-survey-car-slow)"></i>Cars below {{ view.speedThresholdMph }} mph</span>
-            <span><i style="background:var(--scene-survey-car-fast)"></i>Cars from {{ view.speedThresholdMph }} mph to P98</span>
-            <span><i style="background:var(--scene-speed-p98)"></i>Cars at P98 or above</span>
+            {% for band in surveys.speedBands | reverse %}
+            <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
+            {% endfor %}
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
             <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>
@@ -752,8 +761,6 @@ layout: survey.njk
 {# The site list travels in a script block, not an attribute, so a title with
    an apostrophe cannot end the attribute early. #}
 <script type="application/json" id="survey-data">{{ view.client | dump | replace("<", "\\u003c") | safe }}</script>
-<script type="module" src="{{ modulesBase }}/js/survey-page.js"></script>
-
 {% if view.hasPlayback %}
 {# Everything survey-site.js needs that is not in #survey-data. The survey
    picker reads the same block when it swaps this page in without a reload. #}
@@ -761,14 +768,20 @@ layout: survey.njk
 {% set playerConfig = {
   siteId: sceneId,
   prefix: sitePrefix,
+  playlist: surveys.playbackSites,
+  citySites: surveys.picker,
+  coastlineURL: '/img/maps/sf-coastline.geojson.gz' | url,
   orbitElevationDeg: sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else null,
   gridAzimuthDeg: gridAzimuthDeg if gridAzimuthDeg is number else null,
   northAzimuthDeg: northAzimuthDeg if northAzimuthDeg is number else null,
   googleScenery: true if googleSceneryEnabled else false
 } %}
 <script type="application/json" id="survey-player-config">{{ playerConfig | dump | replace("<", "\\u003c") | safe }}</script>
+</div></div>
 <script type="module">
-  import { mountSurveySite } from "{{ (modulesBase + '/js/survey-site.js') | url }}";
-  mountSurveySite();
+  import { mountSurveyPlaylist } from "{{ (modulesBase + '/js/survey-playlist.js') | url }}";
+  mountSurveyPlaylist(document.querySelector("[data-survey-host]"));
 </script>
+{% else %}
+<script type="module" src="{{ modulesBase }}/js/survey-page.js"></script>
 {% endif %}

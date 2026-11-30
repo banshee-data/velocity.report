@@ -1,0 +1,1 @@
+- Applied fixed speed colours at 20, 30 and 40 mph across the survey charts, metrics, timeline and recorded vehicles. The 40 mph band uses white with black text and a slow, reduced-motion-aware trail and beacon pulse.

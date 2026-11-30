@@ -209,7 +209,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     serviceWorkers: "block",
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 1024, height: 720 },
   });
   const tiles = await mockTiles();
   const trace = await intercept(context, server, (route, url) => {
@@ -230,10 +230,14 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const page = await context.newPage();
   consoleError(page);
   await page.addInitScript(() => {
+    // This checks consent and attribution, so a smaller framebuffer is enough
+    // and keeps repeated renders within the software WebGL CI budget.
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
     localStorage.setItem("velocity.scene-map.tile-consent", "accepted");
     localStorage.setItem("velocity.report.osmConsent", "allowed");
   });
   await openScene(page, server.url + first);
+  await pauseViewer(page);
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
   await page.locator(imagery).press("Space");
@@ -248,7 +252,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.locator(imagery).press("Space");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(imagery).isChecked(), false);
-  await pauseViewer(page);
   const clock = await page.locator("#scene-clock").textContent();
   const speedCard = await page
     .locator("[data-family=speed]")
@@ -322,6 +325,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const afterDisable = trace.requests.length;
   await openScene(page, server.url + second);
   await openScene(page, server.url + first);
+  await pauseViewer(page);
   assert.equal(trace.requests.length, afterDisable);
   assert.equal(trace.modules.length, 1);
   assert.equal(
@@ -439,13 +443,13 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
-test("Aerial Fly clips only foreground buildings inside the opening", async (t) => {
+test("Aerial Fly opens layered foreground walls and preserves their ground", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext();
   await intercept(context, server);
   const page = await context.newPage();
   const html = await readFile(path.join(root, first, "index.html"), "utf8");
-  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-page\.js/);
+  const [, modules] = html.match(/(\/modules\/[^/]+)\/js\/survey-playlist\.js/);
   await page.route(server.url + "/window-test", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -480,10 +484,13 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       scene.add(mesh);
       return mesh;
     };
-    const nearWall = addPlane(12, 0xffffff);
-    const nearStreet = addPlane(18, 0x00ff00);
-    nearStreet.rotation.x = -Math.PI / 3;
-    addPlane(32, 0x0000ff);
+    const walls = [
+      addPlane(12, 0xffffff),
+      addPlane(23, 0xff0000),
+      addPlane(30.5, 0xff00ff),
+    ];
+    const street = addPlane(31.4, 0x00ff00);
+    const distantWall = addPlane(36, 0x0000ff);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     const rectangle = (minX, minY, maxX, maxY) => [
       [minX, minY],
@@ -491,14 +498,29 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       [maxX, maxY],
       [minX, maxY],
     ];
+    const groundGeometry = new THREE.PlaneGeometry(10, 4)
+      .rotateX(-Math.PI / 2)
+      .translate(0, -1.4, -12);
+    const slab = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffcc00, side: THREE.DoubleSide }),
+    );
+    scene.add(slab);
+    slab.position.set(0, 2, -12);
+    slab.visible = false;
     const foreground = createForegroundWindow({
       basis: horizonBasis(null),
       footprints: [
         [rectangle(-1.1, 11, 1.1, 13), rectangle(0.35, 11.3, 0.65, 12.7)],
-        [rectangle(-1.1, 31, 1.1, 33)],
+        [rectangle(-1.1, 22, 1.1, 24), rectangle(0.35, 22.3, 0.65, 23.7)],
+        [rectangle(-1.1, 28, 1.1, 30)],
+        [rectangle(-1.1, 35, 1.1, 37)],
       ],
+      groundHeightAt: (east) => (east > 0.63 && east < 0.92 ? null : -1.4),
+      groundGeometry,
     });
     foreground.apply(scene);
+    scene.add(foreground.floor);
     const gl = renderer.getContext();
     const read = (x, y, width = 1, height = 1) => {
       const rgba = new Uint8Array(width * height * 4);
@@ -506,8 +528,8 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       return rgba;
     };
     const pixel = (x, y) => [...read(x, y).slice(0, 3)];
-    const render = (depth) => {
-      foreground.update(size, depth, 8);
+    const render = (depth, inset = 8) => {
+      foreground.update(size, depth, inset, 14, 1);
       renderer.render(scene, camera);
     };
     render(0);
@@ -516,16 +538,23 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
     const enabled = {
       centre: pixel(200, 250),
       insideSide: pixel(12, 250),
+      frame: pixel(8, 250),
       outsideSide: pixel(6, 250),
       insideTop: pixel(200, 353),
       outsideTop: pixel(200, 365),
       roundedCorner: pixel(9, 356),
       courtyard: pixel(298, 250),
+      wallBase: pixel(200, 165),
+      unsurveyedGround: pixel(355, 250),
     };
+    render(32, size.x * 0.1);
+    const desktop = { inside: pixel(44, 250), outside: pixel(35, 250) };
     render(0);
     const restored = pixel(200, 250);
 
-    nearWall.visible = false;
+    for (const wall of walls) wall.visible = false;
+    street.position.z = -18;
+    street.rotation.x = -Math.PI / 3;
     render(0);
     const clearStreet = read(0, 0, 400, 500);
     render(32);
@@ -534,20 +563,80 @@ test("Aerial Fly clips only foreground buildings inside the opening", async (t) 
       (value, i) => value === cutawayStreet[i],
     );
 
-    nearStreet.visible = false;
+    street.visible = false;
     render(32);
     const distantBuilding = pixel(200, 250);
+    distantWall.visible = false;
+    slab.visible = true;
+    camera.position.set(0, 5, -8);
+    camera.lookAt(slab.position);
+    render(0);
+    const originalFloor = pixel(200, 250);
+    render(32);
+    const interiorFloor = pixel(200, 250);
+    slab.rotation.x = Math.PI / 6;
+    render(32);
+    const ramp = pixel(200, 250);
+    slab.rotation.x = 0;
+    camera.position.set(0, 0, -8);
+    camera.lookAt(slab.position);
+    render(0);
+    const originalCeiling = pixel(200, 250);
+    render(32);
+    const clippedCeiling = pixel(200, 250);
+    slab.visible = false;
+    foreground.floor.visible = true;
+    camera.position.set(0, 4, -2);
+    camera.lookAt(0, -1.4, -12);
+    render(32);
+    const backing = pixel(200, 250);
+    foreground.floor.visible = false;
+    render(32);
+    const voidPixel = pixel(200, 250);
     foreground.dispose();
-    return { disabled, enabled, restored, streetUnchanged, distantBuilding };
+    groundGeometry.dispose();
+    return {
+      disabled,
+      enabled,
+      desktop,
+      restored,
+      streetUnchanged,
+      distantBuilding,
+      originalFloor,
+      interiorFloor,
+      ramp,
+      originalCeiling,
+      clippedCeiling,
+      backing,
+      voidPixel,
+    };
   }, modules);
   assert.deepEqual(result.disabled, [255, 255, 255]);
   for (const key of ["centre", "insideSide", "insideTop"])
     assert.deepEqual(result.enabled[key], [0, 255, 0]);
-  for (const key of ["outsideSide", "outsideTop", "roundedCorner", "courtyard"])
+  for (const key of [
+    "outsideSide",
+    "outsideTop",
+    "roundedCorner",
+    "courtyard",
+    "wallBase",
+    "unsurveyedGround",
+  ])
     assert.deepEqual(result.enabled[key], result.disabled);
+  assert.notDeepEqual(result.enabled.frame, result.disabled);
+  assert.notDeepEqual(result.enabled.frame, result.enabled.centre);
+  assert.deepEqual(result.desktop.inside, result.enabled.centre);
+  assert.deepEqual(result.desktop.outside, result.disabled);
   assert.deepEqual(result.restored, result.disabled);
   assert.equal(result.streetUnchanged, true);
   assert.deepEqual(result.distantBuilding, [0, 0, 255]);
+  assert.deepEqual(result.originalFloor, [255, 204, 0]);
+  assert.deepEqual(result.interiorFloor, result.originalFloor);
+  assert.deepEqual(result.ramp, result.originalFloor);
+  assert.deepEqual(result.originalCeiling, result.originalFloor);
+  assert.deepEqual(result.clippedCeiling, [0, 0, 0]);
+  assert.deepEqual(result.backing, [28, 43, 50]);
+  assert.deepEqual(result.voidPixel, [0, 0, 0]);
 });
 
 test("phone controls and attribution stay in place when Vehicle chase pauses", async (t) => {
@@ -640,9 +729,13 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(await miniChart.getByText(/^LIMIT: \d+$/).isVisible());
   assert.equal(
     await miniChart.getByText("P98", { exact: true }).getAttribute("fill"),
-    "#f25f5c",
+    "#dc7840",
   );
-  assert.ok(await page.locator(".sv-finding__max:visible").isVisible());
+  assert.ok(
+    await page
+      .locator('.sv-finding__text [data-speed-tone="high"]:visible')
+      .isVisible(),
+  );
   assert.ok(
     await page
       .locator(".sv-lens__stats .sv-lens__over:visible")
@@ -652,8 +745,8 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await page.locator(".sv-lens__eyebrow:visible").textContent(),
     "Median · P50",
   );
-  const medianPoint = page.locator(".sv-lens__big:visible [data-median-tone]");
-  assert.equal(await medianPoint.textContent(), ".");
+  const medianPoint = page.locator(".sv-lens__big:visible [data-speed-tone]");
+  assert.match(await medianPoint.textContent(), /^19\.5$/);
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
     "rgb(56, 189, 248)",
@@ -672,10 +765,10 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await page
       .locator(".sv-keynums__cell--max:visible")
       .evaluate((node) => [
-        getComputedStyle(node).backgroundColor,
+        node.dataset.speedTone,
         getComputedStyle(node.querySelector("dd")).color,
       ]),
-    ["rgb(255, 255, 255)", "rgb(0, 0, 0)"],
+    ["high", "rgb(242, 95, 92)"],
   );
   assert.ok(
     await page
@@ -873,7 +966,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
       .locator("#scene-canvas")
       .evaluate((canvas) =>
         Number.parseFloat(
-          getComputedStyle(canvas).getPropertyValue("--lens-inline-inset"),
+          getComputedStyle(canvas).getPropertyValue("--lens-cutaway-inset"),
         ),
       );
     assert.equal(layout.panel.left - layout.frame.left, sceneryInset);

@@ -204,16 +204,20 @@ export function createSceneryLayer({
   });
   tiles.group.matrixAutoUpdate = false;
   tiles.group.matrix.copy(ecefToScene);
+  if (foreground?.floor) scene.add(foreground.floor);
   scene.add(tiles.group);
   let previousCamera;
 
   return {
-    update(camera, foregroundFocusDepth, foregroundInset) {
+    update(camera, foregroundFocusDepth, frame) {
       if (lifetime.signal.aborted) return;
+      const pixelRatio = renderer.getPixelRatio();
       foreground?.update(
         renderer.getDrawingBufferSize(viewport),
         foregroundFocusDepth,
-        foregroundInset * renderer.getPixelRatio(),
+        frame.inset * pixelRatio,
+        frame.radius * pixelRatio,
+        pixelRatio,
       );
       if (previousCamera !== camera) {
         if (previousCamera) tiles.deleteCamera(previousCamera);
@@ -225,6 +229,9 @@ export function createSceneryLayer({
       tiles.setResolutionFromRenderer(camera, renderer);
       try {
         tiles.update();
+        if (foreground?.floor)
+          foreground.floor.visible =
+            foregroundFocusDepth > 0 && tiles.visibleTiles.size > 0;
       } catch {
         fatal(
           "The Google 3D renderer stopped. Survey playback is still available.",

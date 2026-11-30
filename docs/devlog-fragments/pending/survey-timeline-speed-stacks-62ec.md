@@ -1,0 +1,2 @@
+- Hid trails below 1 mph and started a fresh trail when a stopped track moved again.
+- Stacked timeline counts by current vehicle speed, using the published replay frames and the existing timeline buckets.

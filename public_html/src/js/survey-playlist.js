@@ -1,0 +1,328 @@
+import {
+  nextSurvey,
+  orderedSurveyPlaylist,
+  pageURL,
+  siteIdFromPath,
+} from "./survey-picker-model.js";
+import { surveyTransitRoute } from "./survey-transit-model.js";
+import { initSurveyPage } from "./survey-page.js";
+import { mountSurveySite, readPlayerConfig } from "./survey-site.js";
+
+const WARMUP_SECONDS = 8;
+
+export function readSurveyRoute(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return {
+    node: doc.querySelector("[data-survey-route]"),
+    styles: doc.querySelectorAll("main style"),
+    title: doc.title,
+  };
+}
+
+function isPlainClick(event) {
+  return !(
+    event.button ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  );
+}
+
+/** Owns the active and, briefly, the next survey under one fullscreen host. */
+export async function mountSurveyPlaylist(
+  host,
+  { onBack, onChange, search = location.search } = {},
+) {
+  const node = host.querySelector("[data-survey-route]");
+  const config = readPlayerConfig(node);
+  const playlist = orderedSurveyPlaylist(config?.playlist ?? []);
+  const citySites = config?.citySites ?? [];
+  const sitesById = new Map(citySites.map((site) => [site.id, site]));
+  let current;
+  let warming;
+  let switching = false;
+  let queued;
+  let disposed = false;
+  // A new page starts by repeating its own recording. Keep the choice across
+  // in-place site changes, including Back and Forward within the playlist.
+  let repeatAll = false;
+
+  const urlFor = (site) => {
+    const url = new URL(pageURL(config.prefix, site.page), location.origin);
+    if (site.recordingId) url.searchParams.set("recording", site.recordingId);
+    return url;
+  };
+
+  function release(view) {
+    if (!view) return;
+    view.stopClock?.();
+    view.teardown?.();
+    view.player?.dispose();
+    view.node.remove();
+  }
+
+  function discardWarmup() {
+    const stale = warming;
+    warming = null;
+    stale?.controller.abort();
+    void stale?.promise.then(release);
+  }
+
+  async function makeView(
+    node,
+    url,
+    { staged = false, title = document.title } = {},
+  ) {
+    const config = readPlayerConfig(node);
+    const view = { node, title, id: config?.siteId, url };
+    if (!staged) initPage(view);
+    view.player = await mountSurveySite(node, config, url.search, {
+      staged,
+      onEnd() {
+        if (!repeatAll || view !== current || disposed) return false;
+        const next = nextSurvey(playlist, view.id);
+        if (!next) return false;
+        void go(next, urlFor(next), { autoplay: true });
+        return true;
+      },
+    });
+    view.playback = view.player?.session.playback;
+    return view;
+  }
+
+  function prepare(url) {
+    if (warming?.url.href === url.href) return warming.promise;
+    discardWarmup();
+    const controller = new AbortController();
+    const promise = (async () => {
+      let stagedNode;
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) return null;
+        const route = readSurveyRoute(await response.text());
+        if (controller.signal.aborted || !route.node) return null;
+        stagedNode = document.adoptNode(route.node);
+        stagedNode.dataset.staged = "";
+        stagedNode.inert = true;
+        // Keep anchor and control IDs unique while both routes are mounted.
+        for (const element of stagedNode.querySelectorAll("[id]")) {
+          element.dataset.surveyStagedId = element.id;
+          element.removeAttribute("id");
+        }
+        host.append(stagedNode);
+        controller.signal.addEventListener("abort", () => stagedNode.remove(), {
+          once: true,
+        });
+        const view = await makeView(stagedNode, url, {
+          staged: true,
+          title: route.title,
+        });
+        if (controller.signal.aborted || !view.playback) {
+          release(view);
+          return null;
+        }
+        return view;
+      } catch {
+        stagedNode?.remove();
+        return null;
+      }
+    })();
+    warming = { url, promise, controller };
+    return promise;
+  }
+
+  function initPage(view) {
+    view.teardown = initSurveyPage(
+      view.node.querySelector("[data-survey-page]"),
+      view.node,
+      view.url.search,
+    );
+  }
+
+  function bind(view) {
+    const { node, playback } = view;
+    if (!view.teardown) initPage(view);
+    const next = nextSurvey(playlist, view.id);
+    if (onBack) {
+      node
+        .querySelector("[data-survey-back]")
+        ?.addEventListener("click", (e) => {
+          if (!isPlainClick(e)) return;
+          e.preventDefault();
+          onBack();
+        });
+    }
+    if (
+      !next ||
+      !playback ||
+      new URLSearchParams(view.url.search).has("angle-preview")
+    )
+      return;
+    const link = node.querySelector("[data-survey-next]");
+    const repeat = node.querySelector("[data-survey-repeat]");
+    const status = node.querySelector("[data-survey-playlist-status]");
+    const url = urlFor(next);
+    link.href = url.href;
+    link.hidden = false;
+    link.title = next.title;
+    repeat.hidden = false;
+    const syncRepeat = () => {
+      repeat.textContent = repeatAll ? "Repeat all" : "Repeat site";
+      repeat.setAttribute("aria-pressed", String(repeatAll));
+    };
+    syncRepeat();
+    link.addEventListener("click", (e) => {
+      if (!isPlainClick(e)) return;
+      e.preventDefault();
+      void go(next, url);
+    });
+    repeat.addEventListener("click", () => {
+      repeatAll = !repeatAll;
+      syncRepeat();
+      if (repeatAll) warmIfUpcoming(playback.snapshot());
+      else if (!switching) discardWarmup();
+    });
+    function warmIfUpcoming(clock) {
+      if (
+        !switching &&
+        !warming &&
+        repeatAll &&
+        clock.playing &&
+        clock.duration > 0 &&
+        clock.duration - clock.seconds <= WARMUP_SECONDS * clock.rate
+      )
+        void prepare(url);
+    }
+    view.stopClock = playback.onChange(warmIfUpcoming);
+    view.setPending = (pending, message) => {
+      link.setAttribute("aria-disabled", String(pending));
+      status.textContent = message;
+    };
+  }
+
+  async function go(site, url, { push = true, autoplay } = {}) {
+    if (disposed || site.id === current.id) return;
+    if (switching) {
+      // History can move while a frame loads, or a seek can finish the
+      // incoming recording before its camera has finished zooming in.
+      if (!push || autoplay)
+        queued = { site, url, push, autoplay, address: location.href };
+      return;
+    }
+    switching = true;
+    const outgoing = current;
+    const address = location.href;
+    outgoing.setPending?.(true, `Loading ${site.title}`);
+    let incoming = await prepare(url);
+    // A speculative warm-up can fail while the reader still has time left.
+    // Give an actual navigation one fresh attempt after a failed warm-up.
+    if (!incoming && !disposed && location.href === address) {
+      discardWarmup();
+      incoming = await prepare(url);
+    }
+    if (disposed) return;
+    const isCurrentRequest = () => !disposed && location.href === address;
+    function arrive() {
+      const clock = outgoing.playback?.snapshot();
+      warming = null;
+      release(outgoing);
+      current = incoming;
+      for (const element of incoming.node.querySelectorAll(
+        "[data-survey-staged-id]",
+      )) {
+        element.id = element.dataset.surveyStagedId;
+        delete element.dataset.surveyStagedId;
+      }
+      delete incoming.node.dataset.staged;
+      incoming.node.inert = false;
+      if (push) history.pushState({ surveySite: site.id }, "", url.href);
+      document.title = incoming.title;
+      bind(incoming);
+      const heading = incoming.node.querySelector("h1");
+      heading?.setAttribute("tabindex", "-1");
+      heading?.focus({ preventScroll: true });
+      onChange?.(site.id);
+      incoming.playback.setRate(clock?.rate ?? 1);
+      incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
+    }
+
+    if (incoming && isCurrentRequest()) {
+      const route = surveyTransitRoute(
+        sitesById.get(outgoing.id),
+        sitesById.get(site.id),
+      );
+      if (
+        route &&
+        outgoing.playback &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        try {
+          const { flyBetweenSurveys } = await import("./survey-transit.js");
+          if (isCurrentRequest()) {
+            await flyBetweenSurveys({
+              outgoing,
+              incoming,
+              route,
+              citySites,
+              coastlineURL: config.coastlineURL,
+              alive: () =>
+                current === incoming ? !disposed : isCurrentRequest(),
+              arrive,
+            });
+          }
+        } catch (error) {
+          console.warn("Could not render the city flight.", error);
+        }
+      }
+      if (disposed) return;
+      if (current !== incoming && isCurrentRequest()) arrive();
+    }
+    if (current === incoming) {
+      incoming.playback.activateStagedView();
+    } else {
+      discardWarmup();
+      outgoing.setPending?.(
+        false,
+        incoming ? "" : `Could not load ${site.title}`,
+      );
+      if (!incoming && !push && isCurrentRequest()) {
+        history.replaceState({ surveySite: outgoing.id }, "", outgoing.url);
+      }
+    }
+    switching = false;
+    const pending = queued;
+    queued = null;
+    if (pending?.address === location.href)
+      void go(pending.site, pending.url, pending);
+  }
+
+  const initial = new URL(location.href);
+  initial.search = search;
+  current = await makeView(node, initial);
+  bind(current);
+
+  function follow(id) {
+    const site = playlist.find((candidate) => candidate.id === id);
+    if (!site) return false;
+    void go(site, new URL(location.href), { push: false });
+    return true;
+  }
+
+  const controller = new AbortController();
+  if (!onBack && playlist.length > 1)
+    window.addEventListener(
+      "popstate",
+      () => follow(siteIdFromPath(location.pathname, config.prefix)),
+      { signal: controller.signal },
+    );
+  return {
+    follow,
+    dispose() {
+      disposed = true;
+      controller.abort();
+      discardWarmup();
+      release(current);
+    },
+  };
+}

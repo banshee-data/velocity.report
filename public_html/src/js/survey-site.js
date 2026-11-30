@@ -8,9 +8,13 @@ import { mountScenePlayer } from "./scene-player.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
 
+function surveyElement(root, id) {
+  return root.querySelector(`#${id}, [data-survey-staged-id="${id}"]`);
+}
+
 /** The player config embedded by scene.njk, or null. */
 export function readPlayerConfig(doc = document) {
-  const el = doc.getElementById("survey-player-config");
+  const el = surveyElement(doc, "survey-player-config");
   if (!el) return null;
   try {
     return JSON.parse(el.textContent || "null");
@@ -36,9 +40,10 @@ export async function mountSurveySite(
   doc = document,
   config = readPlayerConfig(doc),
   search = location.search,
+  { staged = false, onEnd } = {},
 ) {
   if (!config) return null;
-  const byId = (id) => doc.getElementById(id);
+  const byId = (id) => surveyElement(doc, id);
   // The player shows the selected recording, and stays unloaded while
   // recordings are being compared (the evidence section is hidden then).
   const survey = readSurveyState(byId("survey-data"), search);
@@ -96,8 +101,7 @@ export async function mountSurveySite(
         timelineCanvas: byId("scene-timeline"),
         timelineDarkTheme: true,
         surveyTraffic: true,
-        surveyP98: survey.recording.speed?.recordedP98,
-        carTimelinePeaks: survey.recording.carTimelinePeaks,
+        vehicleTimelineBands: survey.recording.vehicleTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
         lidarToggle: hasClip ? byId("scene-lidar") : null,
@@ -144,6 +148,8 @@ export async function mountSurveySite(
         loading: byId("scene-loading"),
       },
       capture: captureView != null || anglePreview,
+      staged,
+      onEnd,
     });
     if (anglePreview) {
       window.sceneAnglePreview = {
@@ -162,7 +168,10 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
-    return { session, dispose: () => session.dispose?.() };
+    return {
+      session,
+      dispose: () => session.dispose?.({ releaseContext: true }),
+    };
   } catch (err) {
     const loading = byId("scene-loading");
     if (loading) loading.hidden = true;

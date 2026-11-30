@@ -19,9 +19,9 @@
     <figure class="sv-speed__chart">
       {{ sv.chart(rec.charts.wide, rec.charts.narrow, "sv-chart--histogram") }}
       <figcaption class="sv-legend">
-        <span><i class="sv-swatch sv-swatch--under"></i>Below {{ view.speedThresholdMph }} mph</span>
-        <span><i class="sv-swatch sv-swatch--over"></i>{{ view.speedThresholdMph }} mph{% if rec.speed.p98 !== null %} to below P98{% else %} and above{% endif %}</span>
-        {% if rec.speed.p98 !== null %}<span><i class="sv-swatch sv-swatch--p98"></i>P98 and above</span>{% endif %}
+        {% for band in surveys.speedBands %}
+          <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
+        {% endfor %}
         <span>{{ rec.aboveThresholdText }} above {{ view.speedThresholdMph }} mph</span>
         <span>share of vehicles · {{ rec.speed.bucketSize }} mph bins</span>
       </figcaption>
@@ -57,7 +57,7 @@
 
   <dl class="sv-keynums">
     {% for p in [["p50", "P50", "Median"], ["p85", "P85", "85th pct."], ["p98", "P98", "98th pct."], ["max", "MAX", "Fastest"]] %}
-      <div class="sv-keynums__cell sv-keynums__cell--{{ p[0] }}">
+      <div class="sv-keynums__cell sv-keynums__cell--{{ p[0] }}" data-speed-tone="{{ rec.speedTones[p[0]] }}">
         <dt><span class="sv-keynums__key">{{ p[1] }}</span> {{ p[2] }}</dt>
         <dd>{{ rec.speed[p[0]] | fixed1 }}<span class="sv-unit"> mph</span></dd>
       </div>

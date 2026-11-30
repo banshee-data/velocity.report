@@ -7,6 +7,7 @@
 import {
   excessBands,
   pct,
+  PERCENTILES,
   mph,
   shareAbove,
   SURVEY_SPEED_THRESHOLD_MPH,
@@ -46,6 +47,9 @@ export function surveyView(site, rawLimit) {
       aboveThresholdText: pct(aboveThreshold),
       medianParts: mph(speed?.p50).split("."),
       medianTone: surveySpeedTier(speed?.p50),
+      speedTones: Object.fromEntries(
+        PERCENTILES.map(({ key }) => [key, surveySpeedTier(speed?.[key])]),
+      ),
       bands: excessBands(speed, limit),
       finding: speedFinding(speed, limit),
       charts: speed
@@ -114,6 +118,7 @@ export function surveyView(site, rawLimit) {
           files: _l,
           medianParts: _m,
           medianTone: _t,
+          speedTones: _speedTones,
           ...r
         }) => r,
       ),

@@ -11,21 +11,17 @@
  */
 import * as THREE from "../vendor/three/three.module.js";
 import {
-  cityXY,
   lerpPose,
   overviewPose,
   pageURL,
   siteIdFromPath,
   sitePose,
 } from "./survey-picker-model.js";
-import { initSurveyPage } from "./survey-page.js";
-import { SCENE_COLOURS, SCENE_CSS_COLOURS } from "./scene-colours.js";
-// Already loaded by the listing for its 2D map; one module instance.
-import { readGeoJSONResponse } from "./scene-map.js";
+import { SURVEY_CAR_COLOURS } from "./scene-colours.js";
+import { createSurveyCity } from "./survey-city-scene.js";
 
 const TONE = {
-  under: SCENE_COLOURS.surveyCarSlow,
-  over: SCENE_COLOURS.surveyCarFast,
+  ...SURVEY_CAR_COLOURS,
   none: 0x7c8898,
 };
 const FLIGHT_MS = 1100;
@@ -56,32 +52,6 @@ function applyPose(camera, pose) {
   camera.lookAt(tx, 0, tz);
 }
 
-async function loadCoastline(url) {
-  if (!url) return [];
-  try {
-    const geo = await readGeoJSONResponse(await fetch(url));
-    const rings = [];
-    for (const f of geo.features ?? []) {
-      const g = f.geometry;
-      if (!g) continue;
-      const polys =
-        g.type === "Polygon"
-          ? [g.coordinates]
-          : g.type === "MultiPolygon"
-            ? g.coordinates
-            : g.type === "LineString"
-              ? [[g.coordinates]]
-              : g.type === "MultiLineString"
-                ? [g.coordinates]
-                : [];
-      for (const poly of polys) for (const ring of poly) rings.push(ring);
-    }
-    return rings;
-  } catch {
-    return [];
-  }
-}
-
 export async function mountSurveyPicker(root, options) {
   const { sites, prefix = "/", coastlineURL } = options;
   const canvas = root.querySelector("canvas");
@@ -100,29 +70,9 @@ export async function mountSurveyPicker(root, options) {
   // --- scene ---------------------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SCENE_CSS_COLOURS.canvas ?? "#07090c");
-  scene.fog = new THREE.Fog(scene.background, 9000, 24000);
+  const { scene, ready } = createSurveyCity(coastlineURL);
+  void ready.then(() => render());
   const camera = new THREE.PerspectiveCamera(40, 1, 10, 60000);
-
-  const grid = new THREE.GridHelper(24000, 48, 0x1a2f3b, 0x122029);
-  scene.add(grid);
-
-  const coast = new THREE.Group();
-  scene.add(coast);
-  void loadCoastline(coastlineURL).then((rings) => {
-    const material = new THREE.LineBasicMaterial({ color: 0x3a5a6a });
-    for (const ring of rings) {
-      const pts = ring.map(([lon, lat]) => {
-        const { x, y } = cityXY(lat, lon);
-        return new THREE.Vector3(x, 1, -y);
-      });
-      coast.add(
-        new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), material),
-      );
-    }
-    render();
-  });
 
   const pins = new THREE.Group();
   scene.add(pins);
@@ -357,44 +307,41 @@ export async function mountSurveyPicker(root, options) {
       location.assign(url);
       return;
     }
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const pageEl = doc.querySelector("[data-survey-page]");
-    if (!pageEl) {
+    const { mountSurveyPlaylist, readSurveyRoute } =
+      await import("./survey-playlist.js");
+    if (token !== opening) return;
+    const route = readSurveyRoute(html);
+    if (!route.node) {
       location.assign(url);
       return;
     }
     const container = document.createElement("div");
     container.className = "sv-picker-site";
     container.dataset.pickerSiteView = site.id;
-    // The site template's own styles sit beside its markup, not in it; they
-    // leave with the container on the way back out.
-    for (const style of doc.querySelectorAll("main style"))
+    container.dataset.surveyHost = "";
+    // The layout's styles are shared by successive routes in this host and
+    // leave with it when returning to the listing.
+    for (const style of route.styles)
       container.append(document.adoptNode(style));
-    container.append(document.adoptNode(pageEl));
-    for (const id of ["survey-data", "survey-player-config"]) {
-      const el = doc.getElementById(id);
-      if (el) container.append(document.adoptNode(el));
-    }
+    container.append(document.adoptNode(route.node));
     root.hidden = true;
     if (listing) listing.hidden = true;
     main.prepend(container);
-    document.title = doc.title || pageTitle;
+    document.title = route.title || pageTitle;
     window.scrollTo(0, 0);
-    // The breadcrumb flies back out instead of loading the listing again. It
-    // goes to the listing's address rather than back one step: in-page links
-    // (Distribution, Data & methods) add history entries of their own.
-    container.querySelector(".sv-crumb a")?.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-      e.preventDefault();
-      history.pushState({ surveySite: null }, "", listingURL);
-      follow();
+    const handle = await mountSurveyPlaylist(container, {
+      search: push ? "" : location.search,
+      onBack() {
+        history.pushState({ surveySite: null }, "", listingURL);
+        follow();
+      },
+      onChange(id) {
+        current.id = id;
+        current.site = byId.get(id) ?? current.site;
+        container.dataset.pickerSiteView = id;
+      },
     });
-    const teardownPage = initSurveyPage(
-      container.querySelector("[data-survey-page]"),
-    );
-    const { mountSurveySite } = await import("./survey-site.js");
-    const handle = await mountSurveySite(document, undefined, "");
-    current = { site, container, handle, teardownPage };
+    current = { id: site.id, site, container, handle };
     view = "site";
     container.querySelector("h1")?.focus?.({ preventScroll: true });
   }
@@ -402,10 +349,9 @@ export async function mountSurveyPicker(root, options) {
   async function close() {
     if (view !== "site" || !current) return;
     view = "flying";
-    const { site, container, handle, teardownPage } = current;
+    const { site, container, handle } = current;
     current = null;
     handle?.dispose?.();
-    teardownPage?.();
     container.remove();
     if (listing) listing.hidden = false;
     root.hidden = false;
@@ -435,8 +381,9 @@ export async function mountSurveyPicker(root, options) {
       const site = byId.get(id);
       if (site?.opens) void open(site, { push: false }).then(settle);
       else location.reload();
-    } else if (id && view === "site" && current?.site.id !== id)
-      void close().then(follow);
+    } else if (id && view === "site" && current?.id !== id) {
+      if (!current.handle.follow(id)) location.reload();
+    }
   }
   function settle() {
     if (!behind) return;

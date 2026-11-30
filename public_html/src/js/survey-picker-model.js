@@ -148,3 +148,30 @@ export function sitePose(site) {
 export function pageURL(prefix, page) {
   return `${(prefix ?? "/").replace(/\/$/, "")}/${String(page ?? "").replace(/^\//, "")}`;
 }
+
+function cellOrder(token) {
+  // S2 tokens omit trailing zeroes. Compare the full unsigned cell IDs as hex
+  // strings so no bits are lost to JavaScript's 53-bit integer precision.
+  return /^[0-9a-f]{1,16}$/i.test(token ?? "")
+    ? token.toLowerCase().padEnd(16, "0")
+    : "~";
+}
+
+export function orderedSurveyPlaylist(sites) {
+  return [...sites].sort((a, b) => {
+    const aCell = cellOrder(a.cell);
+    const bCell = cellOrder(b.cell);
+    if (aCell !== bCell) return aCell < bCell ? -1 : 1;
+    return (
+      a.title.localeCompare(b.title, "en", { sensitivity: "base" }) ||
+      a.id.localeCompare(b.id, "en")
+    );
+  });
+}
+
+export function nextSurvey(playlist, id) {
+  const index = playlist.findIndex((site) => site.id === id);
+  return index >= 0 && playlist.length > 1
+    ? playlist[(index + 1) % playlist.length]
+    : null;
+}

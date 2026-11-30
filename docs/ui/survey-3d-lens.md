@@ -23,8 +23,7 @@ checked against it without the design file.
   The others dim; class colours stay as they are.
 - **Picker.** `/surveys/` becomes one 3D overview of the city with a pin per site and a list
   beside it.
-  - Each pin's stem height is the site's P85, and its colour shows whether P85 is under or over
-    the posted limit.
+  - Each pin's stem height and speed colour follow the site's median (P50).
   - Choosing a site flies the camera in, changes the address to `/surveys/<id>/` without a reload
     and brings in the Lens layout. `← Surveys` flies back out.
 
@@ -42,10 +41,19 @@ directory and the redesigned recording comparison, which are a separate directio
 | Band membership                     | `vehicle_speed.track_peaks` (id, peak mph, bucket start)                   |
 | Breadcrumb cell                     | the L13 display token in `scenes.json`                                     |
 | Imagery                             | opt-in Google 3D scenery, [documented separately](google-3d-scenery.md)    |
-| Pin height and colour               | each site's latest P85 against its posted limit                            |
+| Pin height and colour               | each site's latest P50 and its fixed speed band                            |
 
 Every value is measured. Sites with no published recording get a neutral pin with no height. A
 null P98 shows the existing insufficient-data wording instead of a number.
+
+## Playlist flight
+
+The viewer warms the next recording and draws its first frame before taking off. Between mapped
+sites, the camera lines up with the course and follows a straight city-map path in 4.2 seconds.
+The altitude rises and falls on a squared-sine curve. The player keeps the fullscreen container
+mounted and starts the next recording before it comes into view on descent. The flight uses the
+survey picker’s coastline and mapped positions. Sites without a distinct mapped position and
+viewers with reduced motion use a direct handoff.
 
 ## Speed bands
 
@@ -63,6 +71,29 @@ export without the list shows no band buttons.
 
 The band buttons are the accessible control, and clicking a bar presses the same button. A
 selected band outlines its bar and fades the others. A label dims with its box.
+
+## Speed colours and traffic timeline
+
+The survey uses the same speed bands for chart bars, percentile markers, metrics and vehicle
+overlays. Each percentile takes the colour of its measured speed. The posted limit remains a
+separate reference.
+
+| Recorded speed         | Colour                |
+| ---------------------- | --------------------- |
+| Below 20 mph           | Blue                  |
+| 20 mph to below 30 mph | Orange                |
+| 30 mph to below 40 mph | Red                   |
+| 40 mph and above       | White with black text |
+
+Each playback bucket shows the mean number of vehicles present per retained frame. The stack
+starts at the zero line with white, then red, orange and blue. Pedestrian and cycle counts use
+the lower half of the strip. The public-site build derives the counts from current speeds in
+the published replay frames using the existing `timeline.json` bucket width. A partial frame
+bucket or a bucket missing vehicle speeds shows the exported total in grey.
+
+The red beacon keeps its downward dashes, with two passes per second. The white beacon and
+white sections of the trail use a shallow brightness pulse once every 1.6 seconds. The cues
+stay steady while playback is paused or reduced motion is enabled.
 
 ## As built
 
@@ -94,8 +125,8 @@ selected band outlines its bar and fades the others. A label dims with its box.
 - **Overview.** `/surveys/` opens on a three.js overview of the city (`src/js/survey-overview.js`).
   - Positions are metres from the city frame origin (37.76° N, 122.44° W). The projection is
     local equirectangular, which is ample for neighbourhood-level field-map positions.
-  - The overview draws the coastline and one pin per located site. Pin height follows the
-    latest P85, and the colour shows P85 against the posted limit.
+  - The overview draws the coastline and one pin per located site. Pin height and speed colour
+    follow the latest recording's P50.
   - Drag turns the view. The camera is offset so the pins sit clear of the list panel.
 - **List.** Each row is an ordinary link to the site page. Rows and pins highlight each other.
   Search filters the rows.

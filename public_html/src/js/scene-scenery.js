@@ -242,9 +242,9 @@ export function mountSceneScenery({
     get active() {
       return layer !== null;
     },
-    update(camera, foregroundFocusDepth = 0, foregroundInset = 0) {
+    update(camera, foregroundFocusDepth, foregroundFrame) {
       if (!layer) return null;
-      layer.update(camera, foregroundFocusDepth, foregroundInset);
+      layer.update(camera, foregroundFocusDepth, foregroundFrame);
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;

@@ -1,6 +1,6 @@
 /** Every recorded site, with a private local fallback and an opt-in cycle map. */
 import { mountCycleMapConsent } from "./scene-map-mode.js";
-import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
 import { pinTone } from "./survey-picker-model.js";
 
 const SF = [37.7749, -122.4194];
@@ -177,11 +177,8 @@ function addSiteLayers(L, map, located) {
       pane: "markers",
       radius: 7,
       stroke: false,
-      fillColor: {
-        under: SCENE_CSS_COLOURS.surveyCarSlow,
-        over: SCENE_CSS_COLOURS.surveyCarFast,
-        none: SCENE_CSS_COLOURS.dynamic,
-      }[pinTone(site.p50)],
+      fillColor:
+        SURVEY_CAR_CSS_COLOURS[pinTone(site.p50)] ?? SCENE_CSS_COLOURS.dynamic,
       fillOpacity: site.published ? 0.9 : 0.65,
       interactive: false,
     }).addTo(map);
