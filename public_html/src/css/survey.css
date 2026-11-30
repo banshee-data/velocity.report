@@ -459,6 +459,117 @@ body:has(.sv-shell) {
   position: relative;
   font-size: 0.85em;
 }
+.sv-survey-countdown > [data-survey-go] {
+  display: none;
+}
+[data-survey-host]:fullscreen
+  [data-survey-next][data-can-go]:is(:hover, :focus-visible)
+  [data-survey-countdown]:not([hidden])
+  > :first-child {
+  display: none;
+}
+[data-survey-host]:fullscreen
+  [data-survey-next][data-can-go]:is(:hover, :focus-visible)
+  [data-survey-countdown]:not([hidden])
+  > [data-survey-go] {
+  display: inline;
+}
+.sv-flight-map {
+  display: none;
+}
+[data-survey-host]:fullscreen > .sv-flight-map {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  inset: 0.8rem 0.8rem auto auto;
+  width: clamp(170px, 23vw, 270px);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+.sv-flight-map svg {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+}
+.sv-flight-map__coast {
+  fill: none;
+  stroke: #4f6a78;
+  stroke-width: 0.8;
+}
+.sv-flight-map__north {
+  fill: var(--soft);
+  font: 10px monospace;
+}
+.sv-flight-map__bar {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.sv-flight-map__coin {
+  fill: currentColor;
+  stroke: var(--panel);
+  stroke-width: 1;
+}
+.sv-flight-map__hit {
+  fill: transparent;
+}
+.sv-flight-map a {
+  cursor: pointer;
+}
+.sv-flight-map a:is(:hover, :focus-visible) .sv-flight-map__coin {
+  stroke: white;
+}
+.sv-flight-map__pulse {
+  display: none;
+  fill: none;
+  stroke: #6ee7b7;
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+.sv-flight-map [aria-current] .sv-flight-map__coin {
+  fill: #6ee7b7;
+}
+.sv-flight-map [aria-current] .sv-flight-map__pulse {
+  display: inline;
+  animation: sv-flight-pulse 5s ease-out infinite;
+}
+.sv-flight-map .sv-flight-map__label {
+  z-index: 1;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  white-space: normal;
+  width: max-content;
+  max-width: 92%;
+  text-align: center;
+}
+.sv-flight-map .sv-flight-map__label[data-below] {
+  transform: translateX(-50%);
+}
+@keyframes sv-flight-pulse {
+  0%,
+  24%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  12% {
+    opacity: 0.2;
+    transform: scale(1.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-flight-map [aria-current] .sv-flight-map__pulse {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  [data-survey-host]:fullscreen > .sv-flight-map {
+    inset: 7rem 0.5rem auto auto;
+    width: min(45vw, 185px);
+  }
+}
 .sv-crumb [data-survey-next][aria-disabled="true"] {
   opacity: 0.65;
 }

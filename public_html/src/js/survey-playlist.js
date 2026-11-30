@@ -10,6 +10,7 @@ import {
   surveyWallTimeRemaining,
 } from "./survey-transit-model.js";
 import { initSurveyPage } from "./survey-page.js";
+import { mountSurveyFlightMap } from "./survey-flight-map.js";
 import { mountSurveySite, readPlayerConfig } from "./survey-site.js";
 
 export function readSurveyRoute(html) {
@@ -39,12 +40,15 @@ export async function mountSurveyPlaylist(
   const node = host.querySelector("[data-survey-route]");
   const config = readPlayerConfig(node);
   const playlist = orderedSurveyPlaylist(config?.playlist ?? []);
+  const playlistById = new Map(playlist.map((site) => [site.id, site]));
   const citySites = config?.citySites ?? [];
   const sitesById = new Map(citySites.map((site) => [site.id, site]));
   let current;
   let warming;
   let switching = false;
   let queued;
+  let activeRequest;
+  let flightMap;
   let disposed = false;
   // A new page starts by repeating its own recording. Keep the choice across
   // in-place site changes, including Back and Forward within the playlist.
@@ -55,6 +59,27 @@ export async function mountSurveyPlaylist(
     if (site.recordingId) url.searchParams.set("recording", site.recordingId);
     return url;
   };
+
+  function requestFlight(site, immediate) {
+    const url = urlFor(site);
+    if (!immediate || !activeRequest) {
+      void go(site, url, { immediate });
+    } else if (activeRequest.site === site.id && !activeRequest.departed) {
+      activeRequest.immediate = true;
+    } else if (site.id !== current.id) {
+      queued = {
+        site,
+        url,
+        immediate,
+        address: location.href,
+        afterArrival: activeRequest.departed,
+      };
+      if (!activeRequest.departed) {
+        activeRequest.cancelled = true;
+        discardWarmup();
+      }
+    }
+  }
 
   function release(view) {
     if (!view) return;
@@ -169,12 +194,24 @@ export async function mountSurveyPlaylist(
     const countdownNumber = countdown.firstElementChild;
     let countdownStart = 0;
     let lastSecond = null;
+    let pendingMessage;
+    const syncNext = () => {
+      const canGo = document.fullscreenElement === host && !countdown.hidden;
+      link.toggleAttribute("data-can-go", canGo);
+      link.setAttribute(
+        "aria-disabled",
+        String(Boolean(pendingMessage) && !canGo),
+      );
+      link.title = canGo ? "Go now" : pendingMessage || next.title;
+    };
+    view.syncNext = syncNext;
     view.setCountdown = (seconds) => {
       if (seconds === null) {
         if (lastSecond === null && countdown.hidden) return;
         countdown.hidden = true;
         countdownStart = 0;
         lastSecond = null;
+        syncNext();
         return;
       }
       const whole = Math.ceil(seconds);
@@ -187,6 +224,7 @@ export async function mountSurveyPlaylist(
         `${(whole / countdownStart) * 100}%`,
       );
       countdown.hidden = false;
+      syncNext();
     };
     const url = urlFor(next);
     link.href = url.href;
@@ -201,7 +239,9 @@ export async function mountSurveyPlaylist(
     link.addEventListener("click", (e) => {
       if (!isPlainClick(e)) return;
       e.preventDefault();
-      void go(next, url);
+      const immediate = link.hasAttribute("data-can-go");
+      const pendingSite = immediate && playlistById.get(activeRequest?.site);
+      requestFlight(pendingSite || next, immediate);
     });
     repeat.addEventListener("click", () => {
       repeatAll = !repeatAll;
@@ -237,13 +277,17 @@ export async function mountSurveyPlaylist(
     }
     view.stopClock = playback.onChange(warmIfUpcoming);
     view.setPending = (pending, message) => {
-      link.setAttribute("aria-disabled", String(pending));
-      link.title = pending ? message : next.title;
+      pendingMessage = pending ? message : null;
+      syncNext();
       status.textContent = message;
     };
   }
 
-  async function go(site, url, { push = true, autoplay, beforeEnd } = {}) {
+  async function go(
+    site,
+    url,
+    { push = true, autoplay, beforeEnd, immediate = false } = {},
+  ) {
     if (disposed || site.id === current.id) return;
     if (switching) {
       // History can move while a frame loads, or a seek can finish the
@@ -255,11 +299,19 @@ export async function mountSurveyPlaylist(
           push,
           autoplay,
           beforeEnd,
+          immediate,
           address: location.href,
         };
       return;
     }
     switching = true;
+    const request = {
+      site: site.id,
+      immediate,
+      departed: false,
+      cancelled: false,
+    };
+    activeRequest = request;
     const outgoing = current;
     if (beforeEnd) outgoing.passedEnd = false;
     const address = location.href;
@@ -267,21 +319,26 @@ export async function mountSurveyPlaylist(
     let incoming = await prepare(url);
     // A speculative warm-up can fail while the reader still has time left.
     // Give an actual navigation one fresh attempt after a failed warm-up.
-    if (!incoming && !disposed && location.href === address) {
+    if (
+      !incoming &&
+      !disposed &&
+      !request.cancelled &&
+      location.href === address
+    ) {
       discardWarmup();
       incoming = await prepare(url);
     }
     if (disposed) return;
-    const isCurrentRequest = () => !disposed && location.href === address;
-    let departed = false;
+    const isCurrentRequest = () =>
+      !disposed && !request.cancelled && location.href === address;
     const canDepart = () => {
       if (!isCurrentRequest()) return false;
-      if (!autoplay || departed) return true;
+      if (!autoplay || request.immediate || request.departed) return true;
       const clock = outgoing.playback.snapshot();
       return repeatAll && clock.playing && !clock.loopOpening;
     };
     function startIncoming() {
-      departed = true;
+      request.departed = true;
       const clock = outgoing.playback?.snapshot();
       if (clock) incoming.playback.setRate(clock.rate);
       incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
@@ -307,6 +364,7 @@ export async function mountSurveyPlaylist(
       if (push) history.pushState({ surveySite: site.id }, "", url.href);
       document.title = incoming.title;
       bind(incoming);
+      flightMap?.markCurrent(incoming.id);
       const heading = incoming.node.querySelector("h1");
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({ preventScroll: true });
@@ -334,6 +392,7 @@ export async function mountSurveyPlaylist(
               citySites,
               coastlineURL: config.coastlineURL,
               alive: () => (current === incoming ? !disposed : canDepart()),
+              departNow: () => request.immediate,
               startIncoming,
               transferScenery,
               arrive,
@@ -347,7 +406,7 @@ export async function mountSurveyPlaylist(
       if (
         current !== incoming &&
         canDepart() &&
-        (!beforeEnd || outgoing.passedEnd)
+        (!beforeEnd || request.immediate || outgoing.passedEnd)
       )
         arrive();
     }
@@ -367,9 +426,10 @@ export async function mountSurveyPlaylist(
       }
     }
     switching = false;
+    activeRequest = null;
     const pending = queued;
     queued = null;
-    if (pending?.address === location.href)
+    if (pending && (pending.afterArrival || pending.address === location.href))
       void go(pending.site, pending.url, pending);
   }
 
@@ -386,6 +446,30 @@ export async function mountSurveyPlaylist(
   }
 
   const controller = new AbortController();
+  const syncFullscreen = () => {
+    current.syncNext?.();
+    if (document.fullscreenElement !== host || flightMap || !citySites.length)
+      return;
+    flightMap = mountSurveyFlightMap(host, {
+      sites: citySites,
+      coastlineURL: config.coastlineURL,
+      linkFor: ({ id }) => {
+        const site = playlistById.get(id);
+        return site ? urlFor(site).href : null;
+      },
+      select: (id, event) => {
+        if (!isPlainClick(event)) return;
+        event.preventDefault();
+        if (id !== current.id) requestFlight(playlistById.get(id), true);
+      },
+      signal: controller.signal,
+    });
+    flightMap.markCurrent(current.id);
+  };
+  document.addEventListener("fullscreenchange", syncFullscreen, {
+    signal: controller.signal,
+  });
+  syncFullscreen();
   if (!onBack && playlist.length > 1)
     window.addEventListener(
       "popstate",

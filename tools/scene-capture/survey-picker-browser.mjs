@@ -238,6 +238,18 @@ test("the playlist warms the incoming recording before routing inside full scree
   await page.evaluate(() => {
     window.__playlistFullscreenHost = document.fullscreenElement;
   });
+  const map = page.getByRole("complementary", { name: "Survey map, north up" });
+  await map.waitFor();
+  const currentPin = map.locator('[aria-current="location"]');
+  assert.equal(
+    await currentPin.getAttribute("data-flight-site"),
+    "hyde-ofarrell",
+  );
+  const mapPose = await currentPin.getAttribute("transform");
+  const targetPin = map.locator(`[data-flight-site="${nextId}"]`);
+  await targetPin.focus();
+  assert.match(await map.locator(".sv-flight-map__label").textContent(), /P50/);
+  assert.equal(await currentPin.getAttribute("transform"), mapPose);
   // Next site must still depart after a reader has stopped Fly to inspect a frame.
   assert.equal(await fly.getAttribute("aria-checked"), "true");
   await fly.click();
@@ -292,14 +304,16 @@ test("the playlist warms the incoming recording before routing inside full scree
 
   const countdown = active.locator("[data-survey-countdown]");
   await countdown.waitFor({ timeout: 25000 });
-  const remaining = Number(await countdown.textContent());
+  const remaining = Number(
+    await countdown.locator(":scope > :first-child").textContent(),
+  );
   assert.ok(remaining > 0 && remaining <= 41);
   assert.equal(page.url(), original);
   await page.waitForFunction((first) => {
     const clock = document.querySelector(
       "[data-survey-route]:not([data-staged]) [data-survey-countdown]:not([hidden])",
     );
-    return clock && Number(clock.textContent) < first;
+    return clock && Number(clock.firstElementChild.textContent) < first;
   }, remaining);
   const flight = page.locator(".sv-survey-transit");
   await flight.waitFor({ state: "attached", timeout: 65000 });
@@ -357,6 +371,15 @@ test("the playlist warms the incoming recording before routing inside full scree
 
   assert.equal(await fly.getAttribute("aria-checked"), "false");
   assert.equal(await flight.count(), 0, "the still view skips the city flight");
+  assert.equal(await currentPin.getAttribute("data-flight-site"), nextId);
+  const columbus = map.locator('[data-flight-site="columbus-broadway"]');
+  const columbusURL = await columbus.getAttribute("href");
+  await columbus.press("Enter");
+  await page.waitForURL(columbusURL);
+  assert.equal(
+    await currentPin.getAttribute("data-flight-site"),
+    "columbus-broadway",
+  );
   assert.equal(loads, 1, "playlist routing should keep the original document");
   assert.deepEqual(errors, []);
   assert.deepEqual(
@@ -393,6 +416,10 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
   await next.waitFor({ timeout: 45000 });
   const original = page.url();
   const destination = await next.getAttribute("href");
+  await active.getByRole("button", { name: "Full screen" }).press("Enter");
+  await page.waitForFunction(() =>
+    document.fullscreenElement?.hasAttribute("data-survey-host"),
+  );
   const repeat = active.getByRole("button", { name: "Repeat all surveys" });
   const timeline = active.locator("#scene-timeline");
   const play = active.locator("#scene-play");
@@ -420,7 +447,10 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     await play.press("Enter");
     const countdown = active.locator("[data-survey-countdown]");
     await countdown.waitFor();
-    assert.ok(Number(await countdown.textContent()) <= 20);
+    assert.ok(
+      Number(await countdown.locator(":scope > :first-child").textContent()) <=
+        20,
+    );
     await destinationRequested;
     const duration = Number(await timeline.getAttribute("aria-valuemax"));
     assert.ok(Number(await timeline.getAttribute("aria-valuenow")) < duration);
@@ -439,6 +469,9 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     }, duration / 2);
     assert.equal(page.url(), original, "traffic wraps while the site loads");
     assert.equal(await play.getAttribute("aria-label"), "Pause");
+    await next.hover();
+    await next.locator("[data-survey-go]").waitFor({ state: "visible" });
+    await next.click();
   } finally {
     releaseDestination();
   }

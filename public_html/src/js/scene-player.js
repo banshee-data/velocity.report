@@ -26,7 +26,11 @@ import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
 import { createTimelineStrip } from "./scene-timeline.js";
 import { createSceneFlight, isOrbitElevation } from "./scene-flight.js";
-import { orbitSpeed, orbitTimeToPhase } from "./survey-transit-model.js";
+import {
+  orbitSpeed,
+  orbitTimeToPhase,
+  surveyBearingOffset,
+} from "./survey-transit-model.js";
 import {
   advanceSceneClock,
   autoplayScene,
@@ -1921,8 +1925,9 @@ export async function mountScenePlayer({
           untilTangent += flight.cycle;
         surveyDeparture.showCountdown?.(untilTangent);
       }
-      const atTangent = untilTangent <= wallDt;
-      flightSeconds += atTangent ? untilTangent : wallDt;
+      const immediate = surveyDeparture?.departNow();
+      const departing = immediate || untilTangent <= wallDt;
+      flightSeconds += immediate ? 0 : departing ? untilTangent : wallDt;
       const view = flight.sample(flightSeconds, orbitElevationDeg);
       view.zoom *= aerialDistanceScale;
       if (takeoff) {
@@ -1935,10 +1940,10 @@ export async function mountScenePlayer({
         if (t === 1) takeoff = null;
       }
       sceneCamera.applyVantage(view);
-      if (atTangent) {
+      if (departing) {
         transitOwnsDrawing = true;
         setFlying(false);
-        settleSurveyDeparture(true);
+        settleSurveyDeparture({ immediate: Boolean(immediate) });
       }
     }
 
@@ -2637,7 +2642,12 @@ export async function mountScenePlayer({
     return { ...view, zoom: view.zoom * aerialDistanceScale };
   };
 
-  function waitForSurveyTangent(radialBearing, alive, showCountdown) {
+  function waitForSurveyTangent(
+    radialBearing,
+    alive,
+    showCountdown,
+    departNow,
+  ) {
     if (!canFly || !alive()) return Promise.resolve(false);
     settleSurveyDeparture(false);
     if (sceneryCamera && sceneryCamera.mode !== "aerial") {
@@ -2652,15 +2662,17 @@ export async function mountScenePlayer({
         phase: flight.phaseFor(azimuth),
         alive,
         showCountdown,
+        departNow,
         resolve,
       };
     });
   }
 
-  function prepareSurveyOrbit(radialBearing, arriving) {
+  function prepareSurveyOrbit(radialBearing, arriving, immediate = false) {
+    const azimuth = radialBearing - (northAzimuthDeg ?? 0);
+    const nominal = surveyOrbitView(azimuth);
     if (arriving) {
-      const azimuth = radialBearing - (northAzimuthDeg ?? 0);
-      sceneCamera.applyVantage(surveyOrbitView(azimuth));
+      sceneCamera.applyVantage(nominal);
     }
     const eye = camera.position.clone();
     const up = new THREE.Vector3(...surveyBasis.up);
@@ -2670,26 +2682,54 @@ export async function mountScenePlayer({
     const radius = forward.length();
     forward.normalize();
     const tangent = new THREE.Vector3().crossVectors(forward, up);
+    const bearingOffset = immediate
+      ? surveyBearingOffset(
+          sceneCamera.currentVantage({ precise: true }).azimuth_deg,
+          azimuth,
+        )
+      : 0;
+    const cosine = Math.cos(bearingOffset);
+    const sine = Math.sin(bearingOffset);
+    const routeForward = forward
+      .clone()
+      .multiplyScalar(cosine)
+      .addScaledVector(tangent, sine);
+    const routeTangent = tangent
+      .multiplyScalar(cosine)
+      .addScaledVector(forward, -sine);
+    const routeRadius = immediate ? sceneCamera.orbitRadius(nominal) : radius;
+    const initialAlong = radius * sine;
+    const initialCross = radius * cosine - routeRadius;
     const look = new THREE.Vector3();
     const transferCamera = camera.clone();
     return {
       radius,
+      routeRadius,
+      bearingOffset,
+      immediate,
       height,
       speed: orbitSpeed(radius, flight.rate),
+      turnRate: orbitSpeed(1, flight.rate),
       pitch: Math.atan2(height, radius),
       geography: sceneryGeography,
       deferDraw() {
         transitOwnsDrawing = true;
       },
-      cameraAt(flightCamera, displacement, elevation, pitch) {
+      cameraAt(
+        flightCamera,
+        displacement,
+        { height: elevation, pitch, cross, yaw },
+      ) {
         transferCamera.copy(flightCamera, false);
         transferCamera.position
           .copy(eye)
-          .addScaledVector(tangent, displacement)
+          .addScaledVector(routeTangent, displacement - initialAlong)
+          .addScaledVector(routeForward, initialCross - cross)
           .addScaledVector(up, elevation - height);
         look
           .copy(transferCamera.position)
-          .addScaledVector(forward, Math.cos(pitch))
+          .addScaledVector(routeForward, Math.cos(pitch) * Math.cos(yaw))
+          .addScaledVector(routeTangent, -Math.cos(pitch) * Math.sin(yaw))
           .addScaledVector(up, -Math.sin(pitch));
         transferCamera.up.copy(up);
         transferCamera.lookAt(look);

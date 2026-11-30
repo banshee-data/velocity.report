@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   orbitSpeed,
   orbitTimeToPhase,
+  surveyBearingOffset,
+  surveyFlightDuration,
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
   surveyTransitRoute,
@@ -76,6 +78,77 @@ test("the transfer is tangent to both clockwise orbits and looks inward at the s
   near((end.along - landing.along) / dt, arrival.speed, 0.003);
   near(leaving.height, start.height, 1e-7);
   near(landing.height, end.height, 1e-7);
+});
+
+test("Go joins the tangent by halfway within the turn budget", () => {
+  const route = surveyTransitRoute({ x: 0, y: 0 }, { x: 400, y: 0 }, 60, 50);
+  const turnRate = orbitSpeed(1, 9);
+  const arrival = {
+    radius: 50,
+    height: 22,
+    speed: 50 * turnRate,
+    pitch: 0.4,
+    turnRate,
+  };
+  for (const angle of [0, 90, -90, 179.9, -179.9, 350]) {
+    const bearingOffset = surveyBearingOffset(
+      route.radialBearing + angle,
+      route.radialBearing,
+    );
+    const departure = {
+      radius: 60,
+      routeRadius: 60,
+      height: 20,
+      speed: 60 * turnRate,
+      pitch: 0.3,
+      turnRate,
+      bearingOffset,
+      immediate: true,
+    };
+    const duration = surveyFlightDuration(departure);
+    assert.ok(
+      duration >= SURVEY_TRANSIT_MS && duration <= SURVEY_TRANSIT_MS * 1.5,
+    );
+    if (Math.abs(angle) > 170 && Math.abs(angle) < 180)
+      assert.ok(duration > SURVEY_TRANSIT_MS);
+    const sample = (t) =>
+      surveyTransitPose(route, departure, arrival, t, duration);
+    const start = sample(0);
+    const mid = sample(0.5);
+    const end = sample(1);
+    near(start.yaw, bearingOffset);
+    near(start.along, 60 * Math.sin(bearingOffset));
+    near(start.cross, 60 * (Math.cos(bearingOffset) - 1));
+    near(mid.along, route.distance / 2);
+    near(mid.cross, 0);
+    near(mid.yaw, 0);
+    near(end.along, route.distance);
+    near(end.yaw, 0);
+    const after = sample(1e-7);
+    const before = sample(1 - 1e-7);
+    const dt = (duration / 1000) * 1e-7;
+    near(
+      (after.along - start.along) / dt,
+      departure.speed * Math.cos(bearingOffset),
+      0.01,
+    );
+    near(
+      (after.cross - start.cross) / dt,
+      -departure.speed * Math.sin(bearingOffset),
+      0.01,
+    );
+    near((after.yaw - start.yaw) / dt, turnRate, 0.001);
+    near((end.yaw - before.yaw) / dt, turnRate, 0.001);
+    for (let i = 1; i <= 1000; i++) {
+      const rate =
+        Math.abs(sample(i / 1000).yaw - sample((i - 1) / 1000).yaw) /
+        (duration / 1e6);
+      assert.ok(
+        rate <= (84 * Math.PI) / 180,
+        `yaw exceeded the limit at ${angle}°`,
+      );
+    }
+  }
 });
 
 test("the climbing grade stays gentle and the apex scales with distance", () => {

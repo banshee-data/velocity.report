@@ -14,16 +14,13 @@ import {
   lerpPose,
   overviewPose,
   pageURL,
+  pickerSiteLabel,
   siteIdFromPath,
   sitePose,
 } from "./survey-picker-model.js";
-import { SURVEY_CAR_COLOURS } from "./scene-colours.js";
+import { surveyPinColour } from "./scene-colours.js";
 import { createSurveyCity } from "./survey-city-scene.js";
 
-const TONE = {
-  ...SURVEY_CAR_COLOURS,
-  none: 0x7c8898,
-};
 const FLIGHT_MS = 1100;
 
 /** Whether the picker should run here at all. */
@@ -80,7 +77,7 @@ export async function mountSurveyPicker(root, options) {
   const headGeometry = new THREE.SphereGeometry(42, 16, 12);
   const ringGeometry = new THREE.RingGeometry(70, 86, 32);
   for (const site of sites) {
-    const colour = TONE[site.tone] ?? TONE.none;
+    const colour = surveyPinColour(site.tone);
     const group = new THREE.Group();
     group.position.set(site.x, 0, -site.y);
     const h = Math.max(site.height, 60);
@@ -179,9 +176,7 @@ export async function mountSurveyPicker(root, options) {
     labels.style.top = `${((1 - projected.y) / 2) * canvas.clientHeight}px`;
     labels.querySelector("[data-label-title]").textContent = site.title;
     labels.querySelector("[data-label-meta]").textContent =
-      site.p50 == null
-        ? "Median speed unavailable"
-        : `P50 ${site.p50.toFixed(1)} mph${site.date ? ` · ${site.date}` : ""}`;
+      pickerSiteLabel(site);
   }
 
   function setHover(id) {

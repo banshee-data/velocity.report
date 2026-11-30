@@ -2,7 +2,7 @@ import * as THREE from "../vendor/three/three.module.js";
 import { createSurveyCity } from "./survey-city-scene.js";
 import {
   smoothstep,
-  SURVEY_TRANSIT_MS,
+  surveyFlightDuration,
   surveyTransitPose,
 } from "./survey-transit-model.js";
 
@@ -111,25 +111,16 @@ function mapFlight(route, sites, coastlineURL) {
         camera.updateProjectionMatrix();
       }
       const horizontal = Math.cos(pose.pitch);
+      const bearing = THREE.MathUtils.degToRad(route.radialBearing) + pose.yaw;
       camera.position.set(pose.x, pose.height, -pose.y);
       camera.lookAt(
-        pose.x - route.radialEast * horizontal,
+        pose.x - Math.sin(bearing) * horizontal,
         pose.height - Math.sin(pose.pitch),
-        -pose.y + route.radialNorth * horizontal,
+        -pose.y + Math.cos(bearing) * horizontal,
       );
       renderer.render(scene, camera);
-      const from = departure.cameraAt(
-        camera,
-        pose.along,
-        pose.height,
-        pose.pitch,
-      );
-      const to = arrival.cameraAt(
-        camera,
-        pose.along - route.distance,
-        pose.height,
-        pose.pitch,
-      );
+      const from = departure.cameraAt(camera, pose.along, pose);
+      const to = arrival.cameraAt(camera, pose.along - route.distance, pose);
       connectCameras(from, to, progress);
       departure.draw(renderer, from);
       arrival.draw(renderer, to);
@@ -158,6 +149,7 @@ export async function flyBetweenSurveys({
   citySites,
   coastlineURL,
   alive,
+  departNow,
   startIncoming,
   transferScenery,
   arrive,
@@ -184,21 +176,24 @@ export async function flyBetweenSurveys({
       route.radialBearing,
       alive,
       outgoing.setCountdown,
+      departNow,
     );
     if (!linedUp) return false;
     departure = outgoing.playback.prepareSurveyOrbit(
       route.radialBearing,
       false,
+      linedUp.immediate,
     );
     arrival = incoming.playback.prepareSurveyOrbit(route.radialBearing, true);
     const connectCameras = connectSurveyCameras(departure, arrival);
+    const duration = surveyFlightDuration(departure);
     arrival.deferDraw();
     outgoing.setPending?.(true, `Flying to ${destinationTitle}`);
     sourceStage.querySelector("canvas").after(city.canvas);
     startIncoming();
-    const landed = await animate(SURVEY_TRANSIT_MS, alive, (t) => {
+    const landed = await animate(duration, alive, (t) => {
       city.draw(
-        surveyTransitPose(route, departure, arrival, t),
+        surveyTransitPose(route, departure, arrival, t, duration),
         departure,
         arrival,
         connectCameras,

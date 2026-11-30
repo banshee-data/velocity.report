@@ -5,6 +5,13 @@ const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const mix = (a, b, t) => a + (b - a) * t;
 const radians = (degrees) => (degrees * Math.PI) / 180;
 const degrees = (angle) => (angle * 180) / Math.PI;
+const TRANSIT_TURN_RATE = radians(42);
+const APPROACH_TURN_RATE = 2 * TRANSIT_TURN_RATE;
+const TURN_RAMP = 0.18;
+
+export function surveyBearingOffset(actual, desired) {
+  return radians(((((actual - desired + 180) % 360) + 360) % 360) - 180);
+}
 
 export function smoothstep(progress) {
   const t = clamp01(progress);
@@ -43,19 +50,79 @@ export function orbitTimeToPhase(time, phase, cycle) {
   return offset < 0 ? offset + cycle : Math.abs(offset);
 }
 
-// Hermite timing matches the speed of the local orbit at either end.
-export function surveyTransitPose(route, departure, arrival, progress) {
-  const p = clamp01(progress);
+function hermiteTravel(p, startSlope, endSlope) {
   const u = 1 - p;
+  return smoothstep(p) + p * u * (u * startSlope - p * endSlope);
+}
+
+// Integral of a smooth ramp up, constant yaw rate and smooth ramp down.
+function turnFraction(t) {
+  if (t > 1 - TURN_RAMP) return 1 - turnFraction(1 - t);
+  if (t >= TURN_RAMP) return (t - TURN_RAMP / 2) / (1 - TURN_RAMP);
+  const r = t / TURN_RAMP;
+  return (TURN_RAMP * (r ** 3 - r ** 4 / 2)) / (1 - TURN_RAMP);
+}
+
+export function surveyFlightDuration(departure) {
+  if (!departure.immediate) return SURVEY_TRANSIT_MS;
+  const available = APPROACH_TURN_RATE - Math.abs(departure.turnRate);
+  const turnTime =
+    (Math.abs(departure.bearingOffset) / (available * (1 - TURN_RAMP))) * 2000;
+  return Math.min(
+    SURVEY_TRANSIT_MS * 1.5,
+    Math.max(SURVEY_TRANSIT_MS, turnTime),
+  );
+}
+
+// Match the local orbit velocities at both ends. Go joins the same straight
+// tangent at midpoint, carrying the actual departure position and velocity.
+export function surveyTransitPose(
+  route,
+  departure,
+  arrival,
+  progress,
+  durationMs = surveyFlightDuration(departure),
+) {
+  const p = clamp01(progress);
   const blend = smoothstep(p);
-  const duration = SURVEY_TRANSIT_MS / 1000;
+  const duration = durationMs / 1000;
   const departureSlope = Math.min(
     1,
     (departure.speed * duration) / route.distance,
   );
   const arrivalSlope = Math.min(1, (arrival.speed * duration) / route.distance);
-  const travel = blend + p * u * (u * departureSlope - p * arrivalSlope);
-  const along = route.distance * travel;
+  let travel = hermiteTravel(p, departureSlope, arrivalSlope);
+  let alongOffset = 0;
+  let crossOffset = 0;
+  let yaw = 0;
+  if (departure.immediate) {
+    const half = duration / 2;
+    const phase = Math.min(1, p * 2);
+    // Remove the unequal orbit speeds' midpoint bias without changing the
+    // endpoint speeds or introducing a speed change partway through the leg.
+    travel -= 2 * (departureSlope - arrivalSlope) * (p * (1 - p)) ** 2;
+    const δ = departure.bearingOffset;
+    const fade = 1 - phase ** 3 * (10 - 15 * phase + 6 * phase ** 2);
+    const velocityBlend = half * phase * (1 - phase) ** 3;
+    alongOffset =
+      departure.radius * Math.sin(δ) * fade +
+      departure.speed * (Math.cos(δ) - 1) * velocityBlend;
+    crossOffset =
+      (departure.radius * Math.cos(δ) - departure.routeRadius) * fade -
+      departure.speed * Math.sin(δ) * velocityBlend;
+    yaw =
+      δ * (1 - turnFraction(phase)) +
+      departure.turnRate * half * phase * (1 - phase) ** 3;
+  } else {
+    // Ease out of the native clockwise orbit's yaw even at a normal tangent.
+    const phase = Math.min(1, p * 5);
+    yaw =
+      (((departure.turnRate ?? 0) * duration) / 5) * phase * (1 - phase) ** 3;
+  }
+  const final = Math.max(0, p * 5 - 4);
+  yaw -= (((arrival.turnRate ?? 0) * duration) / 5) * final ** 3 * (1 - final);
+  const along = route.distance * travel + alongOffset;
+  const radial = (departure.routeRadius ?? departure.radius) + crossOffset;
   // Measure the arc along the ground track so its climbing grade peaks at
   // 15° on level terrain. The slope eases to zero at both orbit contacts.
   const arc = Math.sin(Math.PI * travel) ** 2;
@@ -67,10 +134,12 @@ export function surveyTransitPose(route, departure, arrival, progress) {
   const pitch = mix(departure.pitch, arrival.pitch, blend);
   return {
     along,
+    cross: crossOffset,
+    yaw,
     height,
     pitch,
-    x: route.x + departure.radius * route.radialEast + along * route.east,
-    y: route.y + departure.radius * route.radialNorth + along * route.north,
+    x: route.x + radial * route.radialEast + along * route.east,
+    y: route.y + radial * route.radialNorth + along * route.north,
   };
 }
 

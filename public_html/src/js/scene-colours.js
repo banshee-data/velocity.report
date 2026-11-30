@@ -77,6 +77,10 @@ const SURVEY_COLOUR_ROLES = {
   high: "surveyCarHigh",
   extreme: "surveyCarExtreme",
 };
+export function surveyPinColour(tone) {
+  return SURVEY_CAR_COLOURS[tone] ?? 0x7c8898;
+}
+
 export const SURVEY_CAR_COLOURS = Object.freeze(
   Object.fromEntries(
     Object.entries(SURVEY_COLOUR_ROLES).map(([tier, role]) => [

@@ -272,7 +272,7 @@ layout: survey.njk
       <nav class="sv-crumb" aria-label="Breadcrumb">
         <a href="{{ '/surveys/' | url }}" data-survey-back><span aria-hidden="true">&larr;</span> Surveys</a>
         {% if view.hasPlayback %}
-        <a data-survey-next hidden>Next site <span aria-hidden="true">&rarr;</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span></span></a>
+        <a data-survey-next hidden>Next site <span aria-hidden="true">&rarr;</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span><span data-survey-go>Go</span></span></a>
         <button type="button" data-survey-repeat aria-pressed="false" aria-label="Repeat all surveys" hidden>Repeat site</button>
         <span data-survey-playlist-status role="status" class="sr-only"></span>
         {% endif %}
