@@ -7,7 +7,10 @@
 import {
   excessBands,
   pct,
-  shareAtOrAbove,
+  mph,
+  shareAbove,
+  SURVEY_SPEED_THRESHOLD_MPH,
+  surveySpeedTier,
   speedFinding,
   validLimit,
 } from "./survey-model.js";
@@ -31,20 +34,25 @@ export function surveyView(site, rawLimit) {
   const ymax = shareCeiling(recs.map((r) => r.speed));
   const recordings = recs.map((r, i) => {
     const speed = r.speed;
-    const over = shareAtOrAbove(speed, limit);
+    const over = shareAbove(speed, limit);
+    const aboveThreshold = shareAbove(speed, SURVEY_SPEED_THRESHOLD_MPH);
     return {
       ...r,
       colour: recordingColour(i, recs.length),
       isLatest: i === recs.length - 1,
       over,
       overText: pct(over),
+      aboveThreshold,
+      aboveThresholdText: pct(aboveThreshold),
+      medianParts: mph(speed?.p50).split("."),
+      medianTone: surveySpeedTier(speed?.p50),
       bands: excessBands(speed, limit),
       finding: speedFinding(speed, limit),
       charts: speed
         ? {
             wide: histogramSvg(speed, {
-              width: 1000,
-              height: 250,
+              width: 720,
+              height: 220,
               limit,
               scale,
             }),
@@ -59,14 +67,17 @@ export function surveyView(site, rawLimit) {
             lens: histogramSvg(speed, {
               width: 308,
               height: 176,
+              showTrackCount: false,
               limit,
               scale,
             }),
             // A small chart beside the headline figure in the phone sheet.
             lensMini: histogramSvg(speed, {
               width: 168,
-              height: 76,
+              height: 86,
               compact: true,
+              showPercentileLabels: true,
+              showTrackCount: false,
               limit,
               scale,
             }),
@@ -79,6 +90,7 @@ export function surveyView(site, rawLimit) {
   });
   return {
     limit,
+    speedThresholdMph: SURVEY_SPEED_THRESHOLD_MPH,
     recordings,
     latest: recordings.at(-1) ?? null,
     canCompare: recordings.filter((r) => r.speed).length >= 2,
@@ -95,7 +107,15 @@ export function surveyView(site, rawLimit) {
       scale,
       ymax,
       recordings: recordings.map(
-        ({ charts: _c, finding: _f, bands: _b, files: _l, ...r }) => r,
+        ({
+          charts: _c,
+          finding: _f,
+          bands: _b,
+          files: _l,
+          medianParts: _m,
+          medianTone: _t,
+          ...r
+        }) => r,
       ),
     },
   };

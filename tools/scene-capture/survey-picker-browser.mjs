@@ -72,6 +72,18 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   const before = await page.evaluate(() => window.__docListeners.length);
   const row = page.locator(`[data-picker-site="${site}"] a`);
   assert.equal(await row.getAttribute("href"), `/surveys/${site}/`);
+  assert.ok(await row.locator('[data-median-tone="under"]').isVisible());
+  const orange = page.locator(
+    '[data-picker-site="ashbury-downey"] [data-median-tone="over"]',
+  );
+  assert.equal(
+    await orange.evaluate((node) => getComputedStyle(node).color),
+    "rgb(220, 120, 64)",
+  );
+  assert.match(
+    await page.locator(".sv-picker3d__legend").textContent(),
+    /P50 below 20 mph/,
+  );
 
   await row.click();
   await page.waitForSelector(loaded, { state: "attached", timeout: 60000 });
@@ -120,6 +132,25 @@ test("reduced motion keeps the 2D listing", async (t) => {
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
   await page.waitForTimeout(500);
   assert.equal(await page.locator("[data-survey-picker]").isHidden(), true);
+  assert.ok(
+    await page.getByRole("button", { name: "P50 / limit" }).isVisible(),
+  );
+  assert.equal(
+    await page
+      .locator(
+        '[data-site-row][data-site="columbus-broadway"] [data-median-tone="under"]',
+      )
+      .evaluate((node) => getComputedStyle(node).color),
+    "rgb(56, 189, 248)",
+  );
+  assert.equal(
+    await page
+      .locator(
+        '[data-site-row][data-site="ashbury-downey"] [data-median-tone="over"]',
+      )
+      .evaluate((node) => getComputedStyle(node).color),
+    "rgb(220, 120, 64)",
+  );
   assert.equal(
     await page
       .locator(".sv-list__map")

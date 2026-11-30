@@ -19,11 +19,15 @@ import {
   sitePose,
 } from "./survey-picker-model.js";
 import { initSurveyPage } from "./survey-page.js";
-import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+import { SCENE_COLOURS, SCENE_CSS_COLOURS } from "./scene-colours.js";
 // Already loaded by the listing for its 2D map; one module instance.
 import { readGeoJSONResponse } from "./scene-map.js";
 
-const TONE = { under: 0x38bdf8, over: 0xf87171, none: 0x7c8898 };
+const TONE = {
+  under: SCENE_COLOURS.surveyCarSlow,
+  over: SCENE_COLOURS.surveyCarFast,
+  none: 0x7c8898,
+};
 const FLIGHT_MS = 1100;
 
 /** Whether the picker should run here at all. */
@@ -225,9 +229,9 @@ export async function mountSurveyPicker(root, options) {
     labels.style.top = `${((1 - projected.y) / 2) * canvas.clientHeight}px`;
     labels.querySelector("[data-label-title]").textContent = site.title;
     labels.querySelector("[data-label-meta]").textContent =
-      site.p85 == null
-        ? "No published recording"
-        : `P85 ${site.p85.toFixed(1)} mph${site.date ? ` · ${site.date}` : ""}`;
+      site.p50 == null
+        ? "Median speed unavailable"
+        : `P50 ${site.p50.toFixed(1)} mph${site.date ? ` · ${site.date}` : ""}`;
   }
 
   function setHover(id) {

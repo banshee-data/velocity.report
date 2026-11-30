@@ -51,6 +51,29 @@ test("neutral fallback omits arrows when bearing metadata is absent or sideways"
   }
 });
 
+test("short seams between facing ends of the same lane draw a continuous stroke", () => {
+  const segment = (start, end, properties) => {
+    const feature = lane(properties);
+    feature.geometry.coordinates = [
+      [start, 0, 0],
+      [end, 0, 0],
+    ];
+    return feature;
+  };
+  const first = segment(-10, 0);
+  const next = segment(0.55, 10);
+  const beyond = segment(11, 20);
+  const [stitched] = ashburyLaneStrokes(collection([first, next, beyond]));
+  const bridge = stitched.positions.slice(-18);
+  assert.equal(stitched.positions.length, 4 * 18);
+  assert.equal(bridge[0], 0);
+  assert.equal(bridge[6], Math.fround(0.55));
+
+  const separate = segment(0.55, 10, { street: "DOWNEY ST" });
+  const [unstitched] = ashburyLaneStrokes(collection([first, separate]));
+  assert.equal(unstitched.positions.length, 2 * 18);
+});
+
 test("the rotating vector group uses only the enhanced saved lane marks at Ashbury", () => {
   const features = [
     lane(),

@@ -4,7 +4,11 @@
  * are presentation attributes rather than CSS classes so a chart serialised
  * for "Save chart" keeps them.
  */
-import { validLimit } from "./survey-model.js";
+import {
+  SURVEY_SPEED_THRESHOLD_MPH,
+  surveySpeedTier,
+  validLimit,
+} from "./survey-model.js";
 import { SCENE_CSS_COLOURS } from "./scene-colours.js";
 
 export const C = {
@@ -15,8 +19,9 @@ export const C = {
   soft: SCENE_CSS_COLOURS.textSoft,
   mute: "#7c8898",
   dim: "#4a5563",
-  under: "#38bdf8",
-  over: "#f87171",
+  under: SCENE_CSS_COLOURS.surveyCarSlow,
+  over: SCENE_CSS_COLOURS.surveyCarFast,
+  p98: SCENE_CSS_COLOURS.speedP98,
   p85: "#fbbf24",
   latest: SCENE_CSS_COLOURS.primaryText,
 };
@@ -33,9 +38,11 @@ export function recordingColour(index, count) {
 export const PERCENTILE_MARKS = [
   { key: "p50", label: "P50", colour: C.soft },
   { key: "p85", label: "P85", colour: C.p85 },
-  { key: "p98", label: "P98", colour: C.over },
-  { key: "max", label: "MAX", colour: C.over },
+  { key: "p98", label: "P98", colour: C.p98 },
+  { key: "max", label: "MAX", colour: "#fff" },
 ];
+
+const HISTOGRAM_PERCENTILES = PERCENTILE_MARKS.slice(0, 3);
 
 const esc = (s) =>
   String(s).replace(
@@ -70,6 +77,25 @@ export function shareCeiling(speeds) {
   return Math.max(5, Math.ceil(highest / 5) * 5);
 }
 
+// Colour the speed ranges within a bin while keeping the original height
+// and count. A threshold inside a bin does not imply a finer distribution.
+function speedBinPaints(from, to, p98) {
+  const edges = [
+    SURVEY_SPEED_THRESHOLD_MPH,
+    p98 > SURVEY_SPEED_THRESHOLD_MPH ? p98 : null,
+  ]
+    .filter((cut) => Number.isFinite(cut) && cut > from && cut < to)
+    .sort((a, b) => a - b);
+  const stops = [from, ...edges, to];
+  return stops.slice(1).map((end, i) => ({
+    start: stops[i],
+    end,
+    tier: surveySpeedTier(stops[i], p98),
+  }));
+}
+
+const histogramOpacity = (tier) => (tier === "under" ? 0.7 : 0.85);
+
 export function histogramSvg(speed, opts = {}) {
   if (!speed) return "";
   const {
@@ -77,29 +103,42 @@ export function histogramSvg(speed, opts = {}) {
     height = 240,
     compact = false,
     showMph = false,
+    showPercentileLabels = !compact,
+    showTrackCount = true,
     label = "Vehicle speed distribution",
   } = opts;
   const limit = validLimit(opts.limit);
+  const p98 = speed.recordedP98 ?? speed.p98;
   const { lo, hi } = opts.scale ?? speedScale([speed], limit);
   const ymax = opts.ymax ?? shareCeiling([speed]);
-  const pl = compact ? 6 : 36;
-  const pr = 8;
-  const pt = compact ? 16 : 22;
-  const pb = compact ? 18 : 30;
+  const pl = compact ? 3 : 16;
+  const pr = compact ? 4 : 10;
+  const pt = compact ? 14 : 20;
+  const pb = compact ? (showPercentileLabels ? 24 : 18) : 38;
   const iw = width - pl - pr;
   const ih = height - pt - pb;
   const x = (v) => pl + ((v - lo) / (hi - lo)) * iw;
   const y = (share) => pt + ih - ((share * 100) / ymax) * ih;
   const out = [];
+  const describe = [
+    showTrackCount ? `${speed.count} vehicle tracks` : "",
+    ...HISTOGRAM_PERCENTILES.filter(({ key }) =>
+      Number.isFinite(speed[key]),
+    ).map(({ key, label }) => `${label} ${speed[key]} mph`),
+    Number.isFinite(speed.max) ? `fastest ${speed.max} mph` : "",
+    limit === null ? "" : `posted limit ${limit} mph`,
+  ].filter(Boolean);
   out.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(
-      `${label}: ${speed.count} vehicle tracks, P50 ${speed.p50}, P85 ${speed.p85}, P98 ${speed.p98}, fastest ${speed.max} mph${limit ? `, posted limit ${limit} mph` : ""}`,
+      [label, ...describe].join(", "),
     )}">`,
   );
-  if (limit !== null)
-    out.push(
-      `<rect x="${n(x(limit))}" y="${pt}" width="${n(x(hi) - x(limit))}" height="${ih}" fill="${C.over}" opacity=".06"/>`,
-    );
+  for (const band of speedBinPaints(lo, hi, p98)) {
+    if (band.tier !== "under")
+      out.push(
+        `<rect x="${n(x(band.start))}" y="${pt}" width="${n(x(band.end) - x(band.start))}" height="${ih}" fill="${C[band.tier]}" opacity=".06"/>`,
+      );
+  }
   if (!compact) {
     for (const f of [0, 0.25, 0.5, 0.75, 1]) {
       const yy = n(pt + ih * f);
@@ -109,55 +148,93 @@ export function histogramSvg(speed, opts = {}) {
     }
   }
   for (const b of speed.bins) {
-    const isOver = limit !== null && b.from >= limit;
     const top = y(b.share);
-    out.push(
-      `<rect data-band="${b.from}" x="${n(x(b.from) + 1)}" y="${n(top)}" width="${n(Math.max(1, x(b.to) - x(b.from) - 2))}" height="${n(pt + ih - top)}" rx="1.5" fill="${isOver ? C.over : C.under}" opacity="${isOver ? 0.85 : 0.7}"><title>${esc(
-        `${b.from}–${b.to} mph: ${b.count} tracks (${(b.share * 100).toFixed(1)}%)`,
-      )}</title></rect>`,
+    const share = `${(b.share * 100).toFixed(1)}%`;
+    const title = esc(
+      `${b.from}–${b.to} mph: ${showTrackCount ? `${b.count} tracks (${share})` : `${share} of vehicles`}`,
     );
+    const paints = speedBinPaints(b.from, b.to, p98);
+    const binWidth = Math.max(1, x(b.to) - x(b.from) - 2);
+    const barX = (mph) =>
+      x(b.from) + 1 + ((mph - b.from) / (b.to - b.from)) * binWidth;
+    for (const { start, end, tier } of paints) {
+      const left = n(barX(start));
+      out.push(
+        `<rect data-band="${b.from}" data-speed-tier="${tier}" x="${left}" y="${n(top)}" width="${n(barX(end) - left)}" height="${n(pt + ih - top)}" rx="${paints.length === 1 ? 1.5 : 0}" fill="${C[tier]}" opacity="${histogramOpacity(tier)}"><title>${title}</title></rect>`,
+      );
+    }
   }
+  const baseline = pt + ih;
   if (limit !== null) {
+    const limitX = x(limit);
+    const alignRight = limitX > width - 65;
     out.push(
-      `<line x1="${n(x(limit))}" x2="${n(x(limit))}" y1="${pt - 8}" y2="${pt + ih}" stroke="${C.text}" stroke-width="1.5"/>`,
+      `<line x1="${n(limitX)}" x2="${n(limitX)}" y1="${pt - 8}" y2="${baseline}" stroke="#fff" stroke-width="1.5"/>`,
+      text(
+        limitX + (alignRight ? -4 : 4),
+        pt - 2,
+        `LIMIT: ${limit}`,
+        `font-size="10" font-weight="600" fill="#fff" text-anchor="${alignRight ? "end" : "start"}"`,
+      ),
     );
-    if (!compact)
-      out.push(
-        text(
-          x(limit) + 5,
-          pt - 1,
-          `LIMIT ${limit}`,
-          `font-size="10" fill="${C.text}"`,
-        ),
-      );
   }
-  for (const m of PERCENTILE_MARKS.slice(0, 3)) {
-    const v = speed[m.key];
-    if (!Number.isFinite(v)) continue;
+  const marks = HISTOGRAM_PERCENTILES.filter(({ key }) =>
+    Number.isFinite(speed[key]),
+  )
+    .map((mark) => ({ ...mark, x: x(speed[mark.key]) }))
+    .sort((a, b) => a.x - b.x);
+  // Tight percentiles share a row. Spread the labels while keeping each tick
+  // at its value, and lead displaced labels back to their ticks.
+  const labelGap = compact ? 25 : 22;
+  let nextLabel = 11;
+  for (const mark of marks) {
+    mark.labelX = Math.max(mark.x, nextLabel);
+    nextLabel = mark.labelX + labelGap;
+  }
+  nextLabel = width - 11;
+  for (const mark of marks.toReversed()) {
+    mark.labelX = Math.min(mark.labelX, nextLabel);
+    nextLabel = mark.labelX - labelGap;
+  }
+  for (const { x: tick, labelX, colour, label } of marks) {
     out.push(
-      `<line x1="${n(x(v))}" x2="${n(x(v))}" y1="${pt + ih}" y2="${pt + ih + 6}" stroke="${m.colour}" stroke-width="2"/>`,
+      `<line x1="${n(tick)}" x2="${n(tick)}" y1="${baseline}" y2="${baseline + 6}" stroke="${colour}" stroke-width="2"/>`,
     );
-    if (!compact)
+    if (showPercentileLabels) {
+      if (Math.abs(tick - labelX) > 1)
+        out.push(
+          `<line x1="${n(tick)}" x2="${n(labelX)}" y1="${baseline + 6}" y2="${baseline + 10}" stroke="${colour}"/>`,
+        );
       out.push(
         text(
-          x(v),
-          pt + ih + 17,
-          m.label,
-          `font-size="9.5" fill="${m.colour}" text-anchor="middle"`,
+          labelX,
+          baseline + 20,
+          label,
+          `font-size="${compact ? 11 : 9.5}" fill="${colour}" text-anchor="middle"`,
         ),
       );
+    }
   }
   if (!compact) {
     for (let t = lo; t <= hi; t += 5)
+      if (t !== SURVEY_SPEED_THRESHOLD_MPH)
+        out.push(
+          text(
+            x(t),
+            height - 3,
+            t,
+            `font-size="9" fill="${C.soft}" text-anchor="middle"`,
+          ),
+        );
+    if (lo <= SURVEY_SPEED_THRESHOLD_MPH && SURVEY_SPEED_THRESHOLD_MPH <= hi)
       out.push(
         text(
-          x(t),
-          height - 1,
-          t,
-          `font-size="9" fill="${C.dim}" text-anchor="middle"`,
+          x(SURVEY_SPEED_THRESHOLD_MPH),
+          height - 3,
+          SURVEY_SPEED_THRESHOLD_MPH,
+          'font-size="14" font-weight="700" fill="#fff" text-anchor="middle"',
         ),
       );
-    out.push(text(2, pt + 4, `${ymax}%`, `font-size="9" fill="${C.dim}"`));
   } else if (showMph) {
     const step = 5 * Math.max(1, Math.ceil((hi - lo) / 25));
     for (let t = lo; t < hi - step / 2; t += step)
@@ -202,7 +279,7 @@ export function percentileStripSvg(speed, opts = {}) {
       text(
         x(limit),
         8,
-        `${limit} LIMIT`,
+        `LIMIT: ${limit}`,
         `font-size="9.5" fill="${C.text}" text-anchor="middle"`,
       ),
     );
@@ -211,12 +288,18 @@ export function percentileStripSvg(speed, opts = {}) {
     const v = speed[m.key];
     if (!Number.isFinite(v)) continue;
     out.push(`<circle cx="${n(x(v))}" cy="24" r="4.5" fill="${m.colour}"/>`);
+    const maxLabel = m.key === "max";
+    const labelX = maxLabel ? Math.max(11, Math.min(width - 11, x(v))) : x(v);
+    if (maxLabel)
+      out.push(
+        `<rect x="${n(labelX - 11)}" y="39" width="22" height="12" rx="2" fill="#fff"/>`,
+      );
     out.push(
       text(
-        x(v),
+        labelX,
         48,
         m.label,
-        `font-size="9.5" fill="${m.colour}" text-anchor="middle"`,
+        `font-size="9.5" fill="${maxLabel ? "#000" : m.colour}" text-anchor="middle"`,
       ),
     );
   }
@@ -276,7 +359,7 @@ export function percentileRowsSvg(rows, opts = {}) {
       text(
         x(limit) + 5,
         top - 10,
-        `LIMIT ${limit}`,
+        `LIMIT: ${limit}`,
         `font-size="10" fill="${C.text}"`,
       ),
     );
@@ -309,7 +392,7 @@ export function percentileRowsSvg(rows, opts = {}) {
   return out.join("");
 }
 
-/** Tiny distribution for listings. Bars at or above the limit are red. */
+/** Tiny distribution for listings, using the same 20 mph colour break. */
 export function sparklineSvg(speed, opts = {}) {
   if (!speed) return "";
   const { width = 90, height = 22 } = opts;
@@ -327,14 +410,22 @@ export function sparklineSvg(speed, opts = {}) {
   for (const b of speed.bins) {
     if (b.from >= hi) continue;
     const h = Math.max(b.count > 0 ? 1 : 0, (b.share / peak) * height);
-    const isOver = limit !== null && b.from >= limit;
-    out.push(
-      `<rect x="${n(x(b.from) + 0.5)}" y="${n(height - h)}" width="${n(Math.max(0.5, x(Math.min(b.to, hi)) - x(b.from) - 1))}" height="${n(h)}" fill="${isOver ? C.over : C.under}" opacity="${isOver ? 0.8 : 0.6}"/>`,
-    );
+    const end = Math.min(b.to, hi);
+    const binWidth = Math.max(0.5, x(end) - x(b.from) - 1);
+    const barX = (mph) =>
+      x(b.from) + 0.5 + ((mph - b.from) / (end - b.from)) * binWidth;
+    for (const paint of speedBinPaints(
+      b.from,
+      end,
+      speed.recordedP98 ?? speed.p98,
+    ))
+      out.push(
+        `<rect x="${n(barX(paint.start))}" y="${n(height - h)}" width="${n(barX(paint.end) - barX(paint.start))}" height="${n(h)}" fill="${C[paint.tier]}" opacity="${histogramOpacity(paint.tier)}"/>`,
+      );
   }
   if (limit !== null && limit < hi)
     out.push(
-      `<line x1="${n(x(limit))}" x2="${n(x(limit))}" y1="0" y2="${height}" stroke="${C.text}" stroke-width="1"/>`,
+      `<line x1="${n(x(limit))}" x2="${n(x(limit))}" y1="0" y2="${height}" stroke="#fff" stroke-width="1"/>`,
     );
   out.push("</svg>");
   return out.join("");
@@ -346,9 +437,8 @@ export function sparklineSvg(speed, opts = {}) {
  * selected every bar returns to the static chart's opacity, so the PNG export
  * of a cleared chart matches the build-time one.
  */
-export function bandBarStyle(bin, selected, limit) {
-  const isOver = validLimit(limit) !== null && bin.from >= validLimit(limit);
-  const base = isOver ? 0.85 : 0.7;
+export function bandBarStyle(bin, selected, tier = surveySpeedTier(bin.from)) {
+  const base = histogramOpacity(tier);
   if (selected === null || selected === undefined)
     return { opacity: base, stroke: null };
   return bin.from === selected

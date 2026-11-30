@@ -92,26 +92,71 @@ export function recordingWhen(startMs, durationSec) {
   };
 }
 
+export const SURVEY_SPEED_THRESHOLD_MPH = 20;
+export const MPS_TO_MPH = 2.2369362920544;
+
+export function surveySpeedTier(mph, p98) {
+  if (!Number.isFinite(mph)) return null;
+  if (mph < SURVEY_SPEED_THRESHOLD_MPH) return "under";
+  return Number.isFinite(p98) && p98 > SURVEY_SPEED_THRESHOLD_MPH && mph >= p98
+    ? "p98"
+    : "over";
+}
+
 const round1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+
+export function truncateMph(value, digits = 1) {
+  if (!Number.isFinite(value)) return null;
+  const scale = 10 ** digits;
+  return Math.trunc(value * scale) / scale;
+}
+
+export function surveySpeedText(mph, p98) {
+  const display = truncateMph(mph);
+  if (display === null) return "";
+  if (surveySpeedTier(display, p98) === surveySpeedTier(mph, p98))
+    return `${display.toFixed(1)} mph`;
+  return `${truncateMph(mph, 2).toFixed(2)} mph`;
+}
 
 /**
  * Normalise a pipeline vehicle_speed summary (timeline.json) into the shape
  * the pages use. Shares are fractions of counted tracks, 0..1.
  */
-export function summariseSpeed(raw) {
+export function summariseSpeed(raw, limit = null) {
   if (!raw || !Array.isArray(raw.histogram)) return null;
   const size = raw.bucket_size ?? 5;
   const total = raw.histogram.reduce((sum, b) => sum + (b.count ?? 0), 0);
   if (total === 0) return null;
+  const count = raw.track_count ?? total;
+  const peaks = raw.track_peaks;
+  const above = {};
+  if (
+    count === total &&
+    Array.isArray(peaks) &&
+    peaks.length === count &&
+    peaks.every((peak) => Number.isFinite(peak?.mph))
+  ) {
+    for (const threshold of new Set([
+      SURVEY_SPEED_THRESHOLD_MPH,
+      validLimit(limit),
+    ])) {
+      if (threshold !== null)
+        above[threshold] =
+          peaks.filter(({ mph }) => mph > threshold).length / count;
+    }
+  }
   return {
     units: raw.units ?? "mph",
     minimum: raw.minimum_speed ?? 5,
-    count: raw.track_count ?? total,
+    count,
     bucketSize: size,
-    p50: round1(raw.p50),
+    p50: truncateMph(raw.p50),
     p85: round1(raw.p85),
     p98: round1(raw.p98),
+    recordedP98: Number.isFinite(raw.p98) ? raw.p98 : null,
     max: round1(raw.max),
+    above,
     bins: raw.histogram.map((b) => ({
       from: b.start_mph,
       to: b.start_mph + size,
@@ -130,27 +175,45 @@ export function validLimit(limit) {
 }
 
 /**
- * Share of tracks at or above the limit, from the histogram. Only exact when
- * the limit falls on a bucket edge; otherwise null rather than an estimate.
+ * Share of recorded peaks strictly above the threshold. When only bins are
+ * available, a nonempty bin containing the threshold leaves the share unknown.
  */
-export function shareAtOrAbove(speed, limit) {
-  const lim = validLimit(limit);
-  if (!speed || lim === null) return null;
-  if (lim >= speed.bins.at(-1).to) return 0;
-  if (lim <= speed.bins[0].from) return 1;
-  if ((lim - speed.bins[0].from) % speed.bucketSize !== 0) return null;
-  return speed.bins
-    .filter((b) => b.from >= lim)
-    .reduce((s, b) => s + b.share, 0);
+export function shareAbove(speed, threshold) {
+  const value = validLimit(threshold);
+  if (!speed || value === null) return null;
+  if (Number.isFinite(speed.above?.[value])) return speed.above[value];
+  if (speed.bins.some((b) => b.count > 0 && b.from <= value && value < b.to))
+    return null;
+  const total = speed.bins.reduce((sum, b) => sum + b.count, 0);
+  const above = speed.bins
+    .filter((b) => b.from > value)
+    .reduce((sum, b) => sum + b.count, 0);
+  return total ? above / total : null;
 }
 
-/** Per-bucket shares at or above the limit, for the "excess over limit" bands. */
+/** Breakdown of the recorded peaks that exceeded the posted limit. */
 export function excessBands(speed, limit) {
   const lim = validLimit(limit);
-  if (!speed || lim === null || shareAtOrAbove(speed, lim) === null) return [];
-  return speed.bins
-    .filter((b) => b.from >= lim && b.count > 0)
-    .map((b) => ({ from: b.from, to: b.to, share: b.share, count: b.count }));
+  const over = shareAbove(speed, lim);
+  if (over === null || over === 0) return [];
+  const total = speed.bins.reduce((sum, b) => sum + b.count, 0);
+  const fullyAbove = speed.bins.filter((b) => b.from > lim);
+  const boundaryCount =
+    Math.round(over * total) - fullyAbove.reduce((sum, b) => sum + b.count, 0);
+  const boundary = speed.bins.find((b) => b.from <= lim && lim < b.to);
+  return [
+    ...(boundary && boundaryCount > 0
+      ? [
+          {
+            from: lim,
+            to: boundary.to,
+            count: boundaryCount,
+            share: boundaryCount / total,
+          },
+        ]
+      : []),
+    ...fullyAbove.filter((b) => b.count > 0),
+  ];
 }
 
 export function pct(share, digits = 1) {
@@ -161,31 +224,48 @@ export function pct(share, digits = 1) {
 export const mph = (v) => (Number.isFinite(v) ? v.toFixed(1) : "—");
 
 /**
- * The one-sentence key observation, as segments so both Nunjucks and the
- * browser render it identically. tone: "plain" | "strong" | "over".
+ * The key observation, as segments so both Nunjucks and the
+ * browser render it identically. tone: "plain" | "strong" | "over" | "max".
  */
 export function speedFinding(speed, limit) {
   if (!speed) return [];
   const lim = validLimit(limit);
-  const over = shareAtOrAbove(speed, lim);
-  if (lim !== null && over !== null) {
-    const under = over < 0.5;
+  const over = shareAbove(speed, lim);
+  if (over !== null) {
+    const majority = over > 0.5;
+    const opening = majority
+      ? [
+          { text: "Most cars (" },
+          {
+            text: pct(over, Math.round(over * 100) === 50 ? 1 : 0),
+            tone: "over",
+          },
+          { text: ") exceeded the " },
+        ]
+      : [
+          {
+            text:
+              over < 0.5
+                ? "Most cars did not exceed the "
+                : "Half of cars exceeded the ",
+          },
+        ];
     return [
-      {
-        text: under
-          ? "Most drivers stayed under the "
-          : "Most drivers reached the ",
-      },
+      ...opening,
       { text: `${lim} mph`, tone: "strong" },
       { text: " limit. " },
-      {
-        text: `${pct(over)} reached ${lim} mph or more`,
-        tone: over > 0 ? "over" : "plain",
-      },
-      { text: "; the fastest reached " },
+      ...(over < 0.5
+        ? [
+            {
+              text: `${pct(over)} exceeded the limit. `,
+              tone: over > 0 ? "over" : "plain",
+            },
+          ]
+        : []),
+      { text: "The fastest reached " },
       {
         text: `${mph(speed.max)} mph`,
-        tone: speed.max >= lim ? "over" : "plain",
+        tone: Number.isFinite(speed.max) ? "max" : "plain",
       },
       { text: "." },
     ];
@@ -196,7 +276,10 @@ export function speedFinding(speed, limit) {
     { text: " and 85 in 100 at or below " },
     { text: `${mph(speed.p85)} mph`, tone: "strong" },
     { text: ". The fastest reached " },
-    { text: `${mph(speed.max)} mph`, tone: "strong" },
+    {
+      text: `${mph(speed.max)} mph`,
+      tone: Number.isFinite(speed.max) ? "max" : "plain",
+    },
     { text: "." },
   ];
 }
@@ -243,21 +326,30 @@ export function compareRows(selection, limit) {
     delta: delta(latest.speed?.[p.key], base.speed?.[p.key]),
     unit: "mph",
   }));
-  const lim = validLimit(limit);
-  if (lim !== null) {
-    const shares = recordings.map((r) => shareAtOrAbove(r.speed, lim));
-    const b = shareAtOrAbove(base.speed, lim);
-    const l = shareAtOrAbove(latest.speed, lim);
-    rows.push({
-      key: "over",
-      label: `≥${lim}`,
-      name: "Share at or above limit",
-      values: shares,
+  const shareRow = (key, label, name, threshold) => {
+    const b = shareAbove(base.speed, threshold);
+    const l = shareAbove(latest.speed, threshold);
+    return {
+      key,
+      label,
+      name,
+      values: recordings.map((r) => shareAbove(r.speed, threshold)),
       delta: b === null || l === null ? null : Math.round((l - b) * 1000) / 10,
       unit: "pts",
       share: true,
-    });
-  }
+    };
+  };
+  rows.push(
+    shareRow(
+      "aboveThreshold",
+      `>${SURVEY_SPEED_THRESHOLD_MPH}`,
+      `Share above ${SURVEY_SPEED_THRESHOLD_MPH} mph`,
+      SURVEY_SPEED_THRESHOLD_MPH,
+    ),
+  );
+  const lim = validLimit(limit);
+  if (lim !== null)
+    rows.push(shareRow("over", `>${lim}`, "Share exceeding posted limit", lim));
   return rows;
 }
 
@@ -279,11 +371,11 @@ export function compareFinding(selection, limit) {
     { text: ` (${base.label} → ${latest.label}).` },
   ];
   const lim = validLimit(limit);
-  const b = shareAtOrAbove(base.speed, lim);
-  const l = shareAtOrAbove(latest.speed, lim);
+  const b = shareAbove(base.speed, lim);
+  const l = shareAbove(latest.speed, lim);
   if (b !== null && l !== null) {
     segs.push(
-      { text: ` The share at or above the ${lim} mph limit went from ` },
+      { text: ` The share that exceeded the ${lim} mph limit went from ` },
       { text: pct(b), tone: "over" },
       { text: " to " },
       { text: pct(l), tone: "over" },

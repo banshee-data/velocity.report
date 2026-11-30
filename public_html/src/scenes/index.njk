@@ -100,16 +100,16 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
           {% if p.opens %}<a href="{{ p.page | url }}">{% else %}<span class="sv-picker3d__closed">{% endif %}
             <i class="sv-picker3d__dot sv-picker3d__dot--{{ p.tone }}" aria-hidden="true"></i>
             <span class="sv-picker3d__name"><span>{{ p.title }}</span><span class="sv-mono">{{ p.date or "No published recording" }}</span></span>
-            <span class="sv-mono sv-picker3d__p85">{% if p.p85 !== null %}<span class="sv-sr">P85 </span>{{ p.p85 | fixed1 }}{% endif %}</span>
+            <span class="sv-mono" data-median-tone="{{ p.tone }}">{% if p.p50 !== null %}<span class="sv-sr">P50 </span>{{ p.p50 | fixed1 }}{% else %}<span class="sv-sr">Median speed unavailable</span>{% endif %}</span>
           {% if p.opens %}</a>{% else %}</span>{% endif %}
         </li>
       {% endfor %}
     </ol>
   </nav>
   <div class="sv-picker3d__legend" aria-hidden="true">
-    <span><i class="sv-picker3d__dot sv-picker3d__dot--under"></i>P85 under limit</span>
-    <span><i class="sv-picker3d__dot sv-picker3d__dot--over"></i>at or over</span>
-    <span class="sv-mono">stem height = P85 · drag to turn</span>
+    <span><i class="sv-picker3d__dot sv-picker3d__dot--under"></i>P50 below {{ surveys.speedThresholdMph }} mph</span>
+    <span><i class="sv-picker3d__dot sv-picker3d__dot--over"></i>{{ surveys.speedThresholdMph }} mph and up</span>
+    <span class="sv-mono">stem height = P50 · drag to turn</span>
   </div>
 </section>
 <script type="application/json" id="survey-picker-data">{{ surveys.picker | dump | replace("<", "\\u003c") | safe }}</script>
@@ -198,8 +198,9 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
             <tr>
               <th scope="col" data-sort="name" aria-sort="ascending"><button type="button">Site</button></th>
               <th scope="col">Speed distribution</th>
-              <th scope="col" data-sort="p85"><button type="button">P85 / limit</button></th>
-              <th scope="col" data-sort="over"><button type="button">≥ limit</button></th>
+              <th scope="col" data-sort="p50"><button type="button">P50 / limit</button></th>
+              <th scope="col" data-sort="aboveThreshold"><button type="button">&gt; {{ surveys.speedThresholdMph }} mph</button></th>
+              <th scope="col" data-sort="over"><button type="button">Exceeded limit</button></th>
               <th scope="col" data-sort="count"><button type="button">Tracks</button></th>
               <th scope="col" data-sort="minutes"><button type="button">Min</button></th>
               {% if surveys.families.length > 1 %}<th scope="col" data-sort="familyCount"><button type="button">Measurements</button></th>{% endif %}
@@ -212,12 +213,14 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
               <tr data-site-row data-site="{{ site.id }}" data-name="{{ site.title }}" data-cell="{{ site.cell or '' }}"
                   data-recordings="{{ site.recordings.length }}" data-sensors="{{ site.sensors | join(' ') }}" data-families="{{ site.families | join(' ') }}"
                   data-years="{{ site.years | join(" ") }}"
-                  data-p85="{{ r.speed.p85 if r and r.speed else '' }}"
+                  data-p50="{{ r.speed.p50 if r and r.speed and r.speed.p50 !== null else '' }}"
+                  data-above-threshold="{{ r.aboveThreshold if r and r.aboveThreshold !== null else '' }}"
                   data-over="{{ r.over if r and r.over !== null else '' }}" data-count="{{ r.speed.count if r and r.speed else '' }}"
                   data-minutes="{{ r.when.minutes if r else '' }}" data-family-count="{{ site.families.length }}">
                 <th scope="row">{% if site.published and site.page %}<a href="{{ site.page }}">{{ site.title }}</a>{% else %}{{ site.title }}{% endif %}{% if site.cell %} <span class="sv-mono sv-small">{{ site.cell }}</span>{% endif %}</th>
                 <td>{{ r.charts.spark | safe if r and r.charts }}</td>
-                <td class="sv-mono">{% if r and r.speed %}{{ r.speed.p85 | fixed1 }}{% if v.limit %}<span class="sv-muted"> / {{ v.limit }}</span>{% endif %}{% else %}—{% endif %}</td>
+                <td class="sv-mono">{% if r and r.speed %}<span data-median-tone="{{ r.medianTone }}">{{ r.speed.p50 | fixed1 }}</span>{% if v.limit %}<span class="sv-muted"> / {{ v.limit }}</span>{% endif %}{% else %}—{% endif %}</td>
+                <td class="sv-mono">{{ r.aboveThresholdText if r else "—" }}</td>
                 <td class="sv-mono">{{ r.overText if r else "—" }}</td>
                 <td class="sv-mono">{{ r.speed.count if r and r.speed else "—" }}</td>
                 <td class="sv-mono">{{ r.when.minutes if r else "—" }}</td>
@@ -226,7 +229,7 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
             {% endfor %}
           </tbody>
         </table>
-        <p class="sv-note">Sort by any measured column; there is no combined score. Sites missing a value sort last, never as zero. The ≥ limit column stays empty until a site's posted limit is recorded.</p>
+        <p class="sv-note">Sort by any measured column; there is no combined score. Sites missing a value sort last, never as zero. Blue P50 values are below {{ surveys.speedThresholdMph }} mph. Orange values are {{ surveys.speedThresholdMph }} mph and up. The Exceeded limit column uses each site's posted limit.</p>
       </div>
 
       <p class="sv-sr" role="status" data-site-status></p>

@@ -5,6 +5,7 @@
 {%- for s in segments -%}
 {%- if s.tone == "strong" %}<b>{{ s.text }}</b>
 {%- elif s.tone == "over" %}<span class="sv-over">{{ s.text }}</span>
+{%- elif s.tone == "max" %}<span class="sv-finding__max">{{ s.text }}</span>
 {%- else %}{{ s.text }}{% endif -%}
 {%- endfor -%}
 {%- endmacro %}

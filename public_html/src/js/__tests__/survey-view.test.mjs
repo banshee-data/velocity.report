@@ -7,6 +7,9 @@ import { surveyView } from "../survey-view.js";
 const raw = {
   bucket_size: 5,
   track_count: 20,
+  track_peaks: [...Array(8).fill(18), 20, ...Array(9).fill(21), 25, 27].map(
+    (mph) => ({ mph }),
+  ),
   p50: 18,
   p85: 22.6,
   p98: 27,
@@ -28,7 +31,7 @@ function rec(id, iso, extra = {}) {
     sensor: "lidar",
     build: "b1",
     families: ["speed"],
-    speed: summariseSpeed(raw),
+    speed: summariseSpeed(raw, 25),
     hasPlayback: true,
     hasPointCloud: false,
     ...extra,
@@ -53,14 +56,15 @@ test("the view applies the limit to shares, bands and the finding", () => {
 
   const v = surveyView(site, 25);
   assert.equal(v.limit, 25);
-  assert.equal(v.latest.over, 0.1);
-  assert.equal(v.latest.overText, "10.0%");
+  assert.equal(v.latest.over, 0.05);
+  assert.equal(v.latest.overText, "5.0%");
+  assert.equal(v.latest.aboveThresholdText, "55.0%");
   assert.deepEqual(
     v.latest.bands.map((b) => b.from),
     [25],
   );
   assert.match(v.latest.finding.map((s) => s.text).join(""), /25 mph limit/);
-  assert.match(v.latest.charts.wide, /LIMIT 25/);
+  assert.match(v.latest.charts.wide, /LIMIT: 25/);
   assert.match(v.latest.charts.spark, /<svg/);
 });
 
@@ -104,7 +108,7 @@ test("each recording gets a Lens card histogram on the shared scale", () => {
   const v = surveyView(site, 25);
   const lens = v.latest.charts.lens;
   assert.match(lens, /viewBox="0 0 308 176"/);
-  assert.match(lens, /LIMIT 25/);
+  assert.match(lens, /LIMIT: 25/);
   assert.match(lens, /data-band="20"/);
   assert.equal(v.client.recordings.at(-1).charts, undefined);
 });

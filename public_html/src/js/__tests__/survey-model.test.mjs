@@ -13,8 +13,10 @@ import {
   recordingId,
   recordingWhen,
   sensorKind,
-  shareAtOrAbove,
+  shareAbove,
   speedFinding,
+  surveySpeedText,
+  surveySpeedTier,
   summariseSpeed,
   validLimit,
 } from "../survey-model.js";
@@ -50,7 +52,7 @@ function recording(id, startISO, raw, extra = {}) {
     build: "b1",
     sensor: "lidar",
     families: ["speed"],
-    speed: summariseSpeed(raw),
+    speed: summariseSpeed(raw, 25),
     ...extra,
   };
 }
@@ -65,6 +67,66 @@ test("speed summary rounds percentiles and turns counts into shares", () => {
   assert.equal(summariseSpeed(null), null);
 });
 
+test("median and labels truncate at the hard 20 mph cutoff", () => {
+  assert.equal(summariseSpeed({ ...RAW, p50: 19.99 }).p50, 19.9);
+  assert.equal(summariseSpeed({ ...RAW, p50: 20 }).p50, 20);
+  assert.equal(surveySpeedTier(19.99, 28.21), "under");
+  assert.equal(surveySpeedTier(20, 28.21), "over");
+  assert.equal(surveySpeedText(19.99, 28.21), "19.9 mph");
+  assert.equal(surveySpeedText(20, 28.21), "20.0 mph");
+  assert.equal(surveySpeedText(28.21, 28.21), "28.21 mph");
+});
+
+test("strict speed shares count recorded peaks beyond each threshold, excluding equality", () => {
+  const report = {
+    track_count: 5,
+    histogram: [
+      { start_mph: 15, count: 1 },
+      { start_mph: 20, count: 2 },
+      { start_mph: 25, count: 2 },
+    ],
+    track_peaks: [19, 20, 20.01, 25, 25.01].map((mph) => ({ mph })),
+  };
+  const speed = summariseSpeed(report, 25);
+  assert.equal(shareAbove(speed, 20), 3 / 5);
+  assert.equal(shareAbove(speed, 25), 1 / 5);
+  assert.deepEqual(excessBands(speed, 25), [
+    { from: 25, to: 30, count: 1, share: 1 / 5 },
+  ]);
+  assert.equal(
+    shareAbove(
+      summariseSpeed({ ...report, track_peaks: report.track_peaks.slice(1) }),
+      20,
+    ),
+    null,
+  );
+  assert.match(
+    speedFinding(speed, 20)
+      .map(({ text }) => text)
+      .join(""),
+    /^Most cars \(60%\) exceeded the 20 mph limit\./,
+  );
+});
+
+test("a majority exceeding the posted limit gets a two-sentence finding", () => {
+  const speed = { above: { 30: 0.57 }, max: 42.1 };
+  assert.equal(
+    speedFinding(speed, 30)
+      .map(({ text }) => text)
+      .join(""),
+    "Most cars (57%) exceeded the 30 mph limit. The fastest reached 42.1 mph.",
+  );
+});
+
+function withTrackPeaks(report) {
+  return {
+    ...report,
+    track_peaks: report.histogram.flatMap(({ start_mph, count }) =>
+      Array.from({ length: count }, () => ({ mph: start_mph + 0.1 })),
+    ),
+  };
+}
+
 test("a blank or invalid limit means no limit", () => {
   for (const v of [null, undefined, "", 0, -5, "abc"])
     assert.equal(validLimit(v), null);
@@ -72,22 +134,15 @@ test("a blank or invalid limit means no limit", () => {
   assert.equal(validLimit("30"), 30);
 });
 
-test("share at or above the limit is exact on a bucket edge and absent between edges", () => {
+test("histogram fallback leaves ambiguous thresholds unknown", () => {
   const s = summariseSpeed(RAW);
-  assert.ok(Math.abs(shareAtOrAbove(s, 25) - 16 / 337) < 1e-9);
-  assert.equal(shareAtOrAbove(s, 27), null, "27 falls inside a bucket");
-  assert.equal(shareAtOrAbove(s, 40), 0);
-  assert.equal(shareAtOrAbove(s, null), null);
-  assert.deepEqual(
-    excessBands(s, 25).map((b) => [b.from, b.count]),
-    [
-      [25, 14],
-      [30, 2],
-    ],
-  );
-  assert.deepEqual(excessBands(s, null), []);
+  assert.equal(shareAbove(s, 25), null, "the 25 mph bin includes equality");
+  assert.equal(shareAbove(s, 27), null, "27 falls inside a populated bin");
+  assert.equal(shareAbove(s, 40), 0);
+  assert.equal(shareAbove(s, 4), 1);
+  assert.equal(shareAbove(s, null), null);
+  assert.deepEqual(excessBands(s, 25), []);
 });
-
 test("the finding mentions the limit only when one is set", () => {
   const s = summariseSpeed(RAW);
   const without = speedFinding(s, null)
@@ -97,12 +152,12 @@ test("the finding mentions the limit only when one is set", () => {
     without,
     "Half of vehicles were at or below 18.6 mph and 85 in 100 at or below 22.6 mph. The fastest reached 34.2 mph.",
   );
-  const withLimit = speedFinding(s, 25)
+  const withLimit = speedFinding(summariseSpeed(withTrackPeaks(RAW), 25), 25)
     .map((x) => x.text)
     .join("");
   assert.equal(
     withLimit,
-    "Most drivers stayed under the 25 mph limit. 4.7% reached 25 mph or more; the fastest reached 34.2 mph.",
+    "Most cars did not exceed the 25 mph limit. 4.7% exceeded the limit. The fastest reached 34.2 mph.",
   );
 });
 
@@ -161,18 +216,19 @@ test("compare rows give latest minus baseline, and add the limit row only with a
   const faster = {
     ...RAW,
     p85: 24.9,
+    track_count: 100,
     histogram: [
       { start_mph: 20, count: 60 },
       { start_mph: 25, count: 40 },
     ],
   };
-  const a = recording("a", "2026-01-15T16:05:00Z", faster);
-  const b = recording("b", "2026-09-02T20:21:00Z", RAW);
+  const a = recording("a", "2026-01-15T16:05:00Z", withTrackPeaks(faster));
+  const b = recording("b", "2026-09-02T20:21:00Z", withTrackPeaks(RAW));
   const sel = compareSelection([a, b], ["a", "b"]);
   const rows = compareRows(sel, null);
   assert.deepEqual(
     rows.map((r) => r.key),
-    ["p50", "p85", "p98", "max"],
+    ["p50", "p85", "p98", "max", "aboveThreshold"],
   );
   assert.equal(rows[1].delta, -2.3);
   const limited = compareRows(sel, 25);

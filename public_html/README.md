@@ -104,9 +104,9 @@ browser-key configuration, registration provenance and five-site validation proc
   the listing and home page say it once each. Keep that wording consistent with
   [geometry priors: data purpose](../docs/geometry-priors-data-purpose.md).
 - **Lens layout.** On a site with 3D playback the replay fills the first screen
-  (`src/_layouts/scene.njk`, `.sv-lens` in `src/css/survey.css`). The header, the P98 headline
-  with P85, median, share at or above the limit and track count, a speed card with a bins CSV,
-  the layer and camera tools, and the timeline sit over it. A plain wheel scrolls the page;
+  (`src/_layouts/scene.njk`, `.sv-lens` in `src/css/survey.css`). The header, the P50 headline
+  with P85, P98 and the share above 20 mph, a speed card with a bins CSV, the layer and camera
+  tools, and the timeline sit over it. A plain wheel scrolls the page;
   Ctrl or ⌘ with the wheel zooms, except in full screen. On phones the figures and timeline
   sit in a bottom sheet that folds to the timeline. Below the scene the speed and data-and-methods
   cards share two columns, and very wide displays get a third column for the DRAC card and the
@@ -115,7 +115,9 @@ browser-key configuration, registration provenance and five-site validation proc
 - **3D picker.** `/surveys/` opens on a city overview with a pin per site
   (`src/js/survey-overview.js`, data from `surveys.picker`). Choosing a site flies in and swaps
   the site page in without a reload; `src/js/survey-site.js` mounts its player, as it does on a
-  directly loaded site page. Without WebGL, or with reduced motion, the 2D map stays.
+  directly loaded site page. Pin heights show the latest median (P50). Pins and median values
+  are blue below 20 mph and orange from 20 mph. Without WebGL or with reduced motion, the 2D
+  map stays.
 - **Speed bands (off).** `vehicle_speed.track_peaks` in `timeline.json` lets the player dim every
   track outside one histogram band (`session.highlight`, `connectSpeedBands`). The page does not
   offer it while the tracker still splits tracks; older exports get the list from
@@ -150,8 +152,21 @@ context retains its 90-metre radius. Geometry and points fade by distance from t
 sensor between 150 and 170 metres, independent of the camera's position.
 The scene badge shows only the recording's pipeline version. Data & methods includes
 both pipeline and Makefile-owned viewer versions, plus complete tuning and source
-hashes on desktop (ellipsis is restricted to mobile). The timeline holds each
-five-minute maximum speed as a step, while mode counts retain their fine buckets.
+hashes on desktop (ellipsis is restricted to mobile). The timeline shows traffic counts by mode.
+The speed histograms, car boxes and ribbons use blue below 20 mph, orange from
+20 mph to below the recording's P98, and red at P98 or above. Each timeline
+bucket uses the fastest recorded car in that interval for colour and retains its
+mean concurrent motor-vehicle count for height. The red vertical marker follows
+a visible car while its recorded speed is at or above P98. Survey car boxes use
+coloured outlines. Median speeds and on-screen speed labels truncate their display
+precision so a sub-threshold value never rounds across the 20 mph boundary.
+Purple marks cyclists and motorcyclists, and birds and unclassified tracks
+use different shades of grey. The Trails switch shows a translucent ribbon
+from the rear of each car, fading over two seconds of connected recorded motion.
+A white line marks the site's posted limit. The histogram shows P50, P85 and P98.
+The hero summary reports the share strictly above 20 mph. The LAW result reports the share
+strictly above the local posted limit. Both shares use recorded peak speeds when available.
+If only a nonempty histogram bin containing the threshold is available, the share is unavailable.
 A version-only Makefile change also triggers the public-site deployment.
 Experimental poles, signs, painted-marking proposals, and registered façade patches are
 excluded, while street centrelines, kerbs, and trees with dark green foliage remain.

@@ -8,6 +8,8 @@ const ASHBURY_COLOURS = new Map([
   ["S", 0xb8a8ff],
 ]);
 const CHEVRON_GREY = 0xaeb7c2;
+const LANE_WIDTH = 0.23;
+const MAX_LANE_SEAM_METRES = 0.75;
 
 export function ashburyLaneStyleEnabled(collection) {
   return (
@@ -40,6 +42,59 @@ function stroke(out, a, b, width) {
   const left = (p) => [p[0] + x, p[1], p[2] + z];
   const right = (p) => [p[0] - x, p[1], p[2] - z];
   out.push(left(a), right(a), left(b), left(b), right(a), right(b));
+}
+
+function direction(a, b) {
+  const d = length(a, b);
+  return d > 1e-6 ? [(b[0] - a[0]) / d, (b[2] - a[2]) / d] : [0, 0];
+}
+
+function dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1];
+}
+
+function bevel(out, a, joint, b) {
+  const incoming = direction(a, joint);
+  const outgoing = direction(joint, b);
+  const turn = incoming[0] * outgoing[1] - incoming[1] * outgoing[0];
+  if (Math.abs(turn) <= 1e-6) return;
+  const offset = Math.sign(turn) * (LANE_WIDTH / 2);
+  const edge = ([dx, dz]) => [
+    joint[0] + dz * offset,
+    joint[1],
+    joint[2] - dx * offset,
+  ];
+  out.push(joint, edge(incoming), edge(outgoing));
+}
+
+// Join only adjacent ends of the same saved lane. The short, facing-end
+// tolerance closes export seams while keeping distinct approaches separate.
+function joinLaneEnds(out, ends) {
+  const joined = new Set();
+  for (const [i, a] of ends.entries()) {
+    if (joined.has(i)) continue;
+    const outward = direction(a.inside, a.point);
+    const j = ends.findIndex((b, index) => {
+      if (index <= i || joined.has(index)) return false;
+      const gap = Math.hypot(...b.point.map((v, axis) => v - a.point[axis]));
+      if (gap > MAX_LANE_SEAM_METRES) return false;
+      const inward = direction(b.point, b.inside);
+      if (dot(outward, inward) < 0.5) return false;
+      if (gap < 1e-6) return true;
+      const across = direction(a.point, b.point);
+      return dot(outward, across) > 0.5 && dot(across, inward) > 0.5;
+    });
+    if (j < 0) continue;
+    const b = ends[j];
+    if (length(a.point, b.point) <= 1e-6) {
+      bevel(out, a.inside, a.point, b.inside);
+    } else {
+      stroke(out, a.point, b.point, LANE_WIDTH);
+      bevel(out, a.inside, a.point, b.point);
+      bevel(out, a.point, b.point, b.inside);
+    }
+    joined.add(j);
+  }
 }
 
 function chevrons(out, points) {
@@ -76,10 +131,16 @@ export function ashburyLaneStrokes(collection) {
   const basis = horizonBasis(up);
   const seen = new Set();
   const marks = new Map();
+  const laneEnds = new Map();
   const arrows = [];
   for (const feature of collection.features ?? []) {
     if (!isAshburyLane(feature)) continue;
-    const { bound, street, bearing_deg: bearing } = feature.properties;
+    const {
+      bound,
+      street,
+      lane_type: type,
+      bearing_deg: bearing,
+    } = feature.properties;
     const coordinates = feature.geometry.coordinates;
     // Remove only exact render duplicates, not other lane records or variants.
     const key = JSON.stringify([coordinates, street, bound, bearing]);
@@ -93,8 +154,21 @@ export function ashburyLaneStrokes(collection) {
       p[1] += 0.1;
       return p;
     });
+    const vertices = marks.get(colour);
     for (let i = 1; i < points.length; i++) {
-      stroke(marks.get(colour), points[i - 1], points[i], 0.23);
+      stroke(vertices, points[i - 1], points[i], LANE_WIDTH);
+      if (i + 1 < points.length)
+        bevel(vertices, points[i - 1], points[i], points[i + 1]);
+    }
+    if (street && bound) {
+      const laneKey = JSON.stringify([street, bound, type]);
+      if (!laneEnds.has(laneKey)) laneEnds.set(laneKey, { vertices, ends: [] });
+      laneEnds
+        .get(laneKey)
+        .ends.push(
+          { point: points[0], inside: points[1] },
+          { point: points.at(-1), inside: points.at(-2) },
+        );
     }
 
     if (
@@ -114,6 +188,8 @@ export function ashburyLaneStrokes(collection) {
       continue;
     chevrons(arrows, alignment < 0 ? points.toReversed() : points);
   }
+  for (const { vertices, ends } of laneEnds.values())
+    joinLaneEnds(vertices, ends);
   return [
     ...Array.from(marks, ([colour, vertices]) => ({
       kind: "lines",

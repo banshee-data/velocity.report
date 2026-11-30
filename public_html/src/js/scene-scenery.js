@@ -29,11 +29,11 @@ function writeAcknowledgment(remember) {
 export function mountGoogleConsent({
   panel,
   toggle,
+  revoke = panel.querySelector("[data-scenery-revoke]"),
   available,
   setEnabled,
   signal,
 }) {
-  const revoke = panel.querySelector("[data-scenery-revoke]");
   const dialog = panel.querySelector("dialog");
   const remember = dialog.querySelector("input");
   const allow = dialog.querySelector("[data-scenery-allow]");
@@ -117,7 +117,9 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  revoke,
   creditBar,
+  diagnosticsPanel,
   scene,
   renderer,
   geography,
@@ -126,8 +128,10 @@ export function mountSceneScenery({
   embedded = false,
 }) {
   const status = panel.querySelector("[data-scenery-status]");
-  const registration = panel.querySelector("[data-scenery-registration]");
-  const stats = panel.querySelector("[data-scenery-stats]");
+  const registration = diagnosticsPanel?.querySelector(
+    "[data-scenery-registration]",
+  );
+  const stats = diagnosticsPanel?.querySelector("[data-scenery-stats]");
   const credits = creditBar.querySelector("[data-scenery-credits]");
   const { key } = panel.dataset;
   let request = 0;
@@ -144,7 +148,7 @@ export function mountSceneScenery({
     : !geography
       ? "This recording has no checked geographic placement."
       : "Google 3D imagery is off.";
-  if (geography) {
+  if (geography && registration) {
     const { sensor, cityOrigin, epoch, record, sceneToCity } = geography;
     const matrix = Array.from({ length: 4 }, (_, row) =>
       [0, 1, 2, 3]
@@ -177,7 +181,7 @@ export function mountSceneScenery({
     toggle.checked = false;
     creditBar.hidden = true;
     credits.textContent = "";
-    stats.textContent = "";
+    if (stats) stats.textContent = "";
     if (!toggle.disabled) status.textContent = message;
     onChange();
   }
@@ -218,6 +222,7 @@ export function mountSceneScenery({
     mountGoogleConsent({
       panel,
       toggle,
+      revoke,
       signal,
       available: Boolean(key && geography),
       setEnabled: (enabled, message) =>
@@ -241,8 +246,6 @@ export function mountSceneScenery({
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;
-      const now = performance.now();
-      if (d.visible && firstTileMs === undefined) firstTileMs = now - enabledAt;
       const message = d.tileFailure
         ? "Some Google 3D tiles could not be loaded."
         : d.visible
@@ -250,6 +253,9 @@ export function mountSceneScenery({
           : "Loading Google 3D imagery…";
       if (status.textContent !== message) status.textContent = message;
       const outline = d.visible ? createOutline : null;
+      if (!stats || diagnosticsPanel.hidden) return outline;
+      const now = performance.now();
+      if (d.visible && firstTileMs === undefined) firstTileMs = now - enabledAt;
       if (now - lastStatsAt < 250) return outline;
       lastStatsAt = now;
       const { render, memory } = renderer.info;

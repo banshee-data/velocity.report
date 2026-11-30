@@ -23,20 +23,20 @@ test("positions are metres east and north of the city origin", () => {
   assert.ok(Math.abs(east.x - 879.8) < 1, `east ${east.x}`);
 });
 
-test("pins carry the latest P85 against the limit, never a guess", () => {
-  assert.equal(pinTone(22.6, 25), "under");
-  assert.equal(pinTone(25, 25), "over");
-  assert.equal(pinTone(null, 25), "none");
-  assert.equal(pinTone(20, null), "under");
+test("pins colour the latest P50 at the fixed 20 mph cutoff", () => {
+  assert.equal(pinTone(19.99), "under");
+  assert.equal(pinTone(20), "over");
+  assert.equal(pinTone(22.6), "over");
+  assert.equal(pinTone(null), "none");
   assert.ok(pinHeight(26) > pinHeight(20));
   assert.equal(pinHeight(null), 0);
 });
 
 test("picker sites need a position; only published playback opens", () => {
-  const rec = (p85, hasPlayback = true) => ({
+  const rec = (p50, hasPlayback = true) => ({
     label: "Sep 2026",
     hasPlayback,
-    speed: { p85 },
+    speed: { p50 },
   });
   const sites = pickerSites([
     {

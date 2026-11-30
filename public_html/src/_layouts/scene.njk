@@ -51,10 +51,14 @@ layout: survey.njk
   .scene-angle-preview body { visibility: hidden; overflow: hidden; }
   .scene-angle-preview .scene-stage {
     position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%;
-    visibility: visible; border: 0; border-radius: 0;
+    display: block; visibility: visible; border: 0; border-radius: 0;
   }
-  .scene-angle-preview .scene-stage > :not(canvas, .scene-stage__overlay, .scene-scenery-credits) { display: none; }
-  .scene-angle-preview .scene-scenery-credits { right: 0; }
+  .scene-angle-preview .scene-stage > :not(canvas, .scene-stage__overlay, .sv-lens__footer),
+  .scene-angle-preview .sv-lens__footer > :not(.scene-scenery-credits) { display: none; }
+  .scene-angle-preview .sv-lens__footer { display: contents; }
+  .scene-angle-preview .scene-stage .scene-scenery-credits {
+    position: absolute; left: 0; right: 0; bottom: 0; max-width: none;
+  }
   .scene-angle-imagery:not(:has(.scene-scenery-credits:not([hidden]))) #scene-scenery-status {
     position: fixed; z-index: 11; left: 8px; right: 8px; bottom: 8px; margin: 0;
     visibility: visible; padding: 4px 7px; background: #151c22; color: #fff;
@@ -69,16 +73,13 @@ layout: survey.njk
   .scene-stage__controls summary {
     display: flex; align-items: center; gap: 0.38rem; width: max-content;
     padding: 0.45rem 0.62rem; cursor: pointer; user-select: none;
-    border: 1px solid rgba(207, 227, 232, 0.24); border-radius: 4px;
+    border: 1px solid rgba(207, 227, 232, 0.24);
     background: rgba(7, 9, 12, 0.84); font-size: 0.82rem; font-weight: 600;
     backdrop-filter: blur(5px);
   }
   .scene-stage__controls summary::-webkit-details-marker { display: none; }
   .scene-stage__controls summary::marker { content: ""; }
   .scene-stage__controls summary:focus-visible { outline: 2px solid var(--scene-primary); outline-offset: 2px; }
-  .scene-stage__controls-chevron { display: inline-block; transition: transform 140ms ease; }
-  .scene-stage__controls[open] .scene-stage__controls-chevron { transform: rotate(90deg); }
-  .scene-stage__controls[open] summary { border-radius: 4px 4px 0 0; }
   .scene-stage__switches {
     display: grid; gap: 0.42rem; margin: 0; padding: 0.55rem 0.65rem;
     border: 1px solid rgba(207, 227, 232, 0.24); border-top: 0;
@@ -119,8 +120,7 @@ layout: survey.njk
     transform: translateX(0.91rem);
   }
   @media (prefers-reduced-motion: reduce) {
-    .scene-switch__track, .scene-switch__track::after,
-    .scene-stage__controls-chevron { transition: none; }
+    .scene-switch__track, .scene-switch__track::after { transition: none; }
   }
   .scene-stage__tools {
     position: absolute; z-index: 2; top: 0.65rem; right: 0.65rem;
@@ -158,15 +158,16 @@ layout: survey.njk
   .scene-scenery-credits small { font-size: inherit; }
   .scene-scenery { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
   .scene-scenery > p { margin: 0; }
-  .scene-scenery pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; }
-  .scene-scenery__controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+  .scene-dev pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; }
+  .scene-stage__switches [data-scenery-revoke] { justify-self: start; }
+  .scene-stage__switches [data-scenery-revoke]:disabled { display: none; }
   .scene-switch input:disabled ~ span { opacity: 0.55; cursor: default; }
   @media (max-width: 767px) { .scene-scenery-credits { right: 46px; } }
   {% endif %}
   .scene-stage__build {
     margin: 0;
     padding: 0.18rem 0.34rem; border: 1px solid rgba(207, 227, 232, 0.16); border-radius: 3px;
-    background: rgba(7, 9, 12, 0.72); color: rgba(207, 227, 232, 0.72);
+    background: var(--panel-3); color: var(--soft);
     font-size: 0.64rem; font-variant-numeric: tabular-nums; line-height: 1.25;
     pointer-events: none;
   }
@@ -198,8 +199,9 @@ layout: survey.njk
   .scene-stage__overlay--error { color: #f0b48a; }
   .scene-stage__overlay[hidden] { display: none; }
 
+  .scene-chip, .scene-stage__controls summary { border-radius: 999px; }
   .scene-chip {
-    font: inherit; font-size: 0.78rem; padding: 0.32rem 0.62rem; border-radius: 999px;
+    font: inherit; font-size: 0.78rem; padding: 0.32rem 0.62rem;
     border: 1px solid rgba(207, 227, 232, 0.28); background: rgba(11, 16, 19, 0.72);
     color: #cfe3e8; cursor: pointer; white-space: nowrap; line-height: 1.2;
   }
@@ -211,19 +213,17 @@ layout: survey.njk
   .scene-chip--fly[aria-checked="true"] {
     background: var(--scene-primary); border-color: var(--scene-primary); color: var(--scene-primary-ink);
   }
-  .scene-chip--fly[aria-checked="true"]::before { content: "\25B8\00a0"; }
-  .scene-chip--fly[aria-checked="false"]::before { content: "\25AA\00a0"; opacity: 0.7; }
   .scene-vantage__output {
     display: block; margin-top: 0.4rem; font-family: ui-monospace, monospace;
     font-size: 0.68rem; opacity: 0.8; word-break: break-all;
   }
   .scene-vantage__output[hidden] { display: none; }
 
-  /* One timeline. It carries the traffic, the speed line and the playhead, so
+  /* One timeline. It carries the traffic and the playhead, so
      a second bare scrubber underneath would say less and take up more. */
   .scene-timeline__canvas {
     display: block; height: 76px; border-radius: 3px;
-    background: rgba(255, 255, 255, 0.03); cursor: pointer;
+    background: transparent; cursor: pointer;
     flex: 1 1 14rem; min-width: 8rem;
   }
   .scene-timeline__canvas:focus-visible { outline: 2px solid var(--scene-primary); outline-offset: 2px; }
@@ -233,7 +233,6 @@ layout: survey.njk
   }
   .scene-timeline__key span { display: inline-flex; align-items: center; gap: 0.3rem; }
   .scene-timeline__key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-  .scene-timeline__key i.scene-timeline__line { height: 2px; width: 14px; border-radius: 0; }
   .scene-timeline__axis {
     opacity: 0.5; text-transform: uppercase; letter-spacing: 0.08em;
     font-size: 0.62rem; font-weight: 600;
@@ -241,14 +240,17 @@ layout: survey.njk
 
   .scene-transport { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.75rem; flex-wrap: wrap; }
   .scene-transport__button {
-    min-width: 5rem; padding: 0.45rem 1rem; border-radius: 3px; border: 1px solid currentColor;
-    background: transparent; font: inherit; font-weight: 600; cursor: pointer; color: inherit;
+    display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+    box-sizing: border-box; padding: 0; border-radius: 50%; border: 1px solid var(--line-2);
+    background: transparent; cursor: pointer; color: inherit;
   }
+  .scene-transport__button[aria-label="Pause"] .scene-transport__play-icon,
+  .scene-transport__button[aria-label="Play"] .scene-transport__pause-icon { display: none; }
   .scene-transport__button:hover { background: rgba(75, 192, 217, 0.12); }
   .scene-transport__button:focus-visible,
   .scene-transport__rate select:focus-visible { outline: 2px solid var(--scene-primary); outline-offset: 2px; }
-  .scene-transport__clock { font-variant-numeric: tabular-nums; font-size: 0.85rem; opacity: 0.8; min-width: 3.2rem; }
-  .scene-transport__rate select { font: inherit; padding: 0.3rem 0.4rem; border-radius: 3px; background: transparent; color: inherit; border: 1px solid currentColor; }
+  .scene-transport__clock { font-variant-numeric: tabular-nums; font-size: 0.85rem; opacity: 0.8; flex: none; white-space: nowrap; }
+  .scene-transport__rate select { font: inherit; font-size: 0.78rem; padding: 0.25rem 0.3rem; border-radius: 999px; background: transparent; color: inherit; border: 1px solid var(--line-2); }
   @media (max-width: 560px) {
     .scene-timeline__canvas { flex-basis: 100%; order: -1; }
   }
@@ -272,36 +274,38 @@ layout: survey.njk
       </nav>
       <h1 class="sv-loc-title" id="scene-title">{{ sceneName }}</h1>
       <div class="sv-loc-controls">
-        {% if view.recordings.length > 1 %}
-          <div class="sv-recselect" data-recselect>
-            <button type="button" class="sv-recselect__button" aria-expanded="false" aria-controls="recselect-menu" data-recselect-button>
-              <span class="sv-mono">RECORDING</span>
-              <b data-recselect-label>{{ latest.label }}</b>
-              <span class="sv-mono sv-em" data-recselect-latest>LATEST</span>
-              <span aria-hidden="true" class="sv-muted">▾</span>
-              <span class="sv-mono sv-recselect__count">{{ view.recordings.length }}</span>
-            </button>
-            <div class="sv-recselect__menu" id="recselect-menu" hidden data-recselect-menu>
-              <ul>
-                {% for rec in view.recordings | reverse %}
-                  <li>
-                    <a href="?recording={{ rec.id }}" data-recording-link="{{ rec.id }}">
-                      <span class="sv-recselect__dot" aria-hidden="true"></span>
-                      <span><b>{{ rec.label }}</b> <span class="sv-mono">{{ rec.when.date }} · {{ rec.when.minutes }} min</span></span>
-                      {{ sv.sensorTag(rec.sensor, surveys.sensors) }}
-                      {% if rec.isLatest %}<span class="sv-mono sv-em">LATEST</span>{% endif %}
-                    </a>
-                  </li>
-                {% endfor %}
-              </ul>
-              {% if view.canCompare %}<button type="button" class="sv-recselect__compare" data-open-compare>Compare recordings…</button>{% endif %}
+        <div data-lens-recording>
+          {% if view.recordings.length > 1 %}
+            <div class="sv-recselect" data-recselect>
+              <button type="button" class="sv-recselect__button" aria-expanded="false" aria-controls="recselect-menu" data-recselect-button>
+                <span class="sv-mono">RECORDING</span>
+                <b data-recselect-label>{{ latest.label }}</b>
+                <span class="sv-mono sv-em" data-recselect-latest>LATEST</span>
+                <span aria-hidden="true" class="sv-muted">▾</span>
+                <span class="sv-mono sv-recselect__count">{{ view.recordings.length }}</span>
+              </button>
+              <div class="sv-recselect__menu" id="recselect-menu" hidden data-recselect-menu>
+                <ul>
+                  {% for rec in view.recordings | reverse %}
+                    <li>
+                      <a href="?recording={{ rec.id }}" data-recording-link="{{ rec.id }}">
+                        <span class="sv-recselect__dot" aria-hidden="true"></span>
+                        <span><b>{{ rec.label }}</b> <span class="sv-mono">{{ rec.when.date }} · {{ rec.when.minutes }} min</span></span>
+                        {{ sv.sensorTag(rec.sensor, surveys.sensors) }}
+                        {% if rec.isLatest %}<span class="sv-mono sv-em">LATEST</span>{% endif %}
+                      </a>
+                    </li>
+                  {% endfor %}
+                </ul>
+                {% if view.canCompare %}<button type="button" class="sv-recselect__compare" data-open-compare>Compare recordings…</button>{% endif %}
+              </div>
             </div>
-          </div>
-          {% if view.canCompare %}<button type="button" class="sv-btn sv-btn--small" data-open-compare data-compare-toggle>Compare</button>{% endif %}
-        {% elif latest %}
-          <span class="sv-recchip"><span class="sv-mono">RECORDING</span><b>{{ latest.label }}</b>{{ sv.sensorTag(latest.sensor, surveys.sensors) }}</span>
-        {% endif %}
-        <button type="button" class="sv-btn sv-btn--small" data-share>↗ Share</button>
+          {% elif latest %}
+            <span class="sv-recchip"><span class="sv-mono">RECORDING</span><b>{{ latest.label }}</b>{{ sv.sensorTag(latest.sensor, surveys.sensors) }}</span>
+          {% endif %}
+        </div>
+        <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-share>Share <span aria-hidden="true">↗</span></button>
+        {% if view.canCompare and view.recordings.length > 1 %}<button type="button" class="sv-btn sv-btn--small" data-open-compare data-compare-toggle>Compare</button>{% endif %}
         <span class="sv-share-status sv-mono" data-share-status role="status" aria-live="polite"></span>
         {% for rec in view.recordings %}
           <span class="sv-mono sv-loc-meta" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>{{ rec.when.date }} · {{ rec.when.minutes }} min{% if rec.build %} · pipeline <code>{{ rec.build }}</code>{% endif %}</span>
@@ -312,6 +316,7 @@ layout: survey.njk
         <summary><span class="sv-preview__glyph" aria-hidden="true">◐</span> Research preview</summary>
         <p>These measurements come from a LiDAR perception pipeline that still splits some tracks and produces unstable trails. Read them as a working view, not a finished traffic study.</p>
       </details>
+      {% if view.hasPlayback %}<div data-lens-mobile-tools></div>{% endif %}
     </header>
 
     {% if view.hasPlayback %}
@@ -331,55 +336,60 @@ layout: survey.njk
         <div class="scene-stage__labels" id="scene-labels" aria-hidden="true"></div>
         <div class="sv-lens__shade" aria-hidden="true"></div>
 
-        <button type="button" id="scene-compass" class="scene-compass" aria-label="Overhead view (north unmeasured; using sensor zero)">
-          <svg viewBox="0 0 80 80" aria-hidden="true">
-            <g data-compass-tilt transform="translate(40 40)">
-              <circle r="27" fill="none" stroke="#607780" stroke-width="1.5" />
-              <g data-compass-bearing>
-                <text data-compass-label x="0" y="-29" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">N?</text>
-                <path d="M0 -23 L9 10 L0 5 L-9 10 Z" fill="currentColor" />
-                <path d="M0 23 L6 9 L0 12 L-6 9 Z" fill="#607780" />
-              </g>
-            </g>
-          </svg>
-        </button>
-
-        <div class="scene-stage__notes">
-          <p id="scene-gap-warning" class="scene-stage__build scene-stage__build--warning" title="Some of this recording is missing from this copy, so playback skips it." hidden>
-            <span aria-hidden="true">&#9888;&#xFE0E;</span>
-            <span class="sr-only">Some of this recording is missing from this copy, so playback skips it.</span>
-          </p>
-          <p class="scene-stage__build" data-scene-generator hidden>
-            pipeline <span data-scene-generator-version></span>
-          </p>
-        </div>
-
         <p id="scene-loading" class="scene-stage__overlay">Loading scene…</p>
-        {% if googleSceneryEnabled %}
-        <div class="scene-scenery-credits" id="scene-scenery-credits" hidden>
-          <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
-          <small data-scenery-credits></small>
-        </div>
-        {% endif %}
         <p id="scene-status" class="scene-stage__overlay scene-stage__overlay--error" hidden></p>
         <p class="sv-lens__hint" data-wheel-hint role="status" hidden>Hold Ctrl (⌘ on a Mac) and scroll to zoom</p>
-        <div class="sv-lens__panel" id="lens-panel" data-lens-panel>
-          <button type="button" class="sv-lens__collapse" data-lens-collapse aria-expanded="true" aria-controls="lens-panel" aria-label="Collapse to the timeline">
-            <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2 L8 8 L14 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="sv-lens__footer">
+          {% if googleSceneryEnabled %}
+          <p class="sv-lens__notice" id="scene-chase-limit" role="status" hidden>
+            Vehicle chase paused after two playthroughs to limit map tile requests. Select Play to continue.
+          </p>
+          {% endif %}
+          <div class="scene-stage__notes">
+            <p id="scene-gap-warning" class="scene-stage__build scene-stage__build--warning" title="Some of this recording is missing from this copy, so playback skips it." hidden>
+              <span aria-hidden="true">&#9888;&#xFE0E;</span>
+              <span class="sr-only">Some of this recording is missing from this copy, so playback skips it.</span>
+            </p>
+            <p class="scene-stage__build" data-scene-generator hidden>
+              pipeline <span data-scene-generator-version></span>
+            </p>
+            <div data-lens-mobile-research></div>
+          </div>
+
+          {% if googleSceneryEnabled %}
+          <div class="scene-scenery-credits" id="scene-scenery-credits" hidden>
+            <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
+            <small data-scenery-credits></small>
+          </div>
+          {% endif %}
+
+          <button type="button" id="scene-compass" class="scene-compass" aria-label="Overhead view (north unmeasured; using sensor zero)">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <g data-compass-tilt transform="translate(40 40)">
+                <circle r="27" fill="none" stroke="#607780" stroke-width="1.5" />
+                <g data-compass-bearing>
+                  <text data-compass-label x="0" y="-29" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">N?</text>
+                  <path d="M0 -23 L9 10 L0 5 L-9 10 Z" fill="currentColor" />
+                  <path d="M0 23 L6 9 L0 12 L-6 9 Z" fill="#607780" />
+                </g>
+              </g>
+            </svg>
           </button>
+        </div>
+        <div class="sv-lens__panel" id="lens-panel" data-lens-panel>
+          <div class="sv-lens__summary" id="lens-summary">
           {% for rec in view.recordings %}{% if rec.speed %}
           <div class="sv-lens__headline" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
-            {% if rec.speed.p98 !== null %}
-              <p class="sv-lens__eyebrow sv-mono"><span class="sv-lens__p98">P98</span> · 98th percentile</p>
-              <p class="sv-lens__big">{{ rec.speed.p98 }}<span> mph</span></p>
-            {% else %}
-              <p class="sv-lens__eyebrow sv-mono">Too few tracks for a 98th percentile</p>
-            {% endif %}
+            <div class="sv-lens__lead">
+              <p class="sv-lens__eyebrow sv-mono">Median · P50</p>
+              {% if rec.speed.p50 !== null %}
+              <p class="sv-lens__big"><span>{{ rec.medianParts[0] }}<span data-median-tone="{{ rec.medianTone }}">.</span>{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
+              {% endif %}
+            </div>
             <dl class="sv-lens__stats">
-              {% if view.limit %}<div><dt class="sv-mono">≥ {{ view.limit }} mph</dt><dd class="sv-lens__over">{{ rec.overText }}</dd></div>{% endif %}
-              <div><dt class="sv-mono">P85</dt><dd class="sv-lens__p85">{{ rec.speed.p85 if rec.speed.p85 !== null else "—" }}</dd></div>
-              <div><dt class="sv-mono">Median</dt><dd>{{ rec.speed.p50 if rec.speed.p50 !== null else "—" }}</dd></div>
-              <div><dt class="sv-mono">Tracks</dt><dd>{{ rec.speed.count }}</dd></div>
+              <div class="sv-lens__over"><dt class="sv-mono">&gt; {{ view.speedThresholdMph }} mph</dt><dd>{{ rec.aboveThresholdText }}</dd></div>
+              <div class="sv-lens__p85"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 if rec.speed.p85 !== null else "—" }}</dd></div>
+              <div class="sv-lens__p98"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 if rec.speed.p98 !== null else "—" }}</dd></div>
             </dl>
           </div>
           {% endif %}{% endfor %}
@@ -393,7 +403,7 @@ layout: survey.njk
               <figure class="sv-lens__chart" data-speed-bands-for="{{ rec.id }}">
                 <div class="sv-lens__chart-wide">{{ rec.charts.lens | safe }}</div>
                 <div class="sv-lens__chart-narrow">{{ rec.charts.lensMini | safe }}</div>
-                <figcaption class="sv-mono">share of vehicles · {{ rec.speed.bucketSize }} mph bins · n = {{ rec.speed.count }}</figcaption>
+                <figcaption class="sv-mono">share of vehicles · {{ rec.speed.bucketSize }} mph bins</figcaption>
               </figure>
               <div class="sv-lens__links">
                 <a href="#family-speed-{{ rec.id }}">Distribution ↓</a>
@@ -405,7 +415,7 @@ layout: survey.njk
             <div class="scene-stage__tools" role="group" aria-label="Viewport controls">
               <div class="scene-stage__tool-row">
               <details class="scene-stage__controls sv-lens__layers">
-                <summary><span aria-hidden="true">◫</span> Layers <span class="scene-stage__controls-chevron" aria-hidden="true">›</span></summary>
+                <summary><span aria-hidden="true">◫</span> Layers</summary>
                 <fieldset class="scene-stage__switches" aria-label="Survey layers">
                   <legend class="sr-only">Survey layers</legend>
                 <label class="scene-switch">
@@ -456,11 +466,6 @@ layout: survey.njk
                 <span class="sr-only" id="scene-loop-opening-help">Turn on to loop the opening LiDAR segment; turn off for the full recording.</span>
                 {% endif %}
                 {% if googleSceneryEnabled %}
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-axes" role="switch">
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Sensor axes</span>
-                </label>
                 <label class="scene-switch" hidden>
                   <input type="checkbox" id="scene-control-points" role="switch">
                   <span class="scene-switch__track" aria-hidden="true"></span>
@@ -471,6 +476,7 @@ layout: survey.njk
                   <span class="scene-switch__track" aria-hidden="true"></span>
                   <span>Google 3D imagery</span>
                 </label>
+                <button type="button" class="sv-linkbtn" id="scene-scenery-revoke" data-scenery-revoke disabled>Reset imagery permission</button>
                 {% endif %}
                 </fieldset>
               </details>
@@ -489,7 +495,7 @@ layout: survey.njk
                     <option value="aerial">Aerial</option>
                     <option value="ortho">Overhead</option>
                     <option value="street">Street level</option>
-                    <option value="chase">Vehicle chase</option>
+                    <option value="chase">Chase</option>
                   </select>
                 </label>
                 {% endif %}
@@ -503,9 +509,16 @@ layout: survey.njk
               <button type="button" class="scene-chip scene-chip--ghost" id="scene-capture" hidden>Copy this view</button>
             </div>
           </div>
+          </div>
+          <div class="sv-lens__timeline">
           <div class="sv-lens__transport">
           <div class="scene-transport">
-            <button id="scene-play" type="button" class="scene-transport__button">Play</button>
+            <button id="scene-play" type="button" class="scene-transport__button" data-icon-only aria-label="Play">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path class="scene-transport__play-icon" fill="currentColor" d="M5 2.5v11l8-5.5z"/>
+                <path class="scene-transport__pause-icon" fill="currentColor" d="M4 3h3v10H4zm5 0h3v10H9z"/>
+              </svg>
+            </button>
             <span id="scene-clock" class="scene-transport__clock">00:00</span>
 
             <canvas
@@ -514,7 +527,7 @@ layout: survey.njk
               height="76"
               tabindex="0"
               role="slider"
-              aria-label="Traffic over time. Click or drag to seek; arrow keys step, Home and End jump."
+              aria-label="Traffic over time. Motor vehicle bar colours show the fastest recorded car. Click or drag to seek; arrow keys step, Home and End jump."
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="0"
@@ -525,23 +538,30 @@ layout: survey.njk
               <span class="sr-only">Playback speed</span>
               <select id="scene-rate" aria-label="Playback speed">
                 <option value="1">1&times;</option>
+                <option value="2">2&times;</option>
                 <option value="4">4&times;</option>
                 <option value="8" selected>8&times;</option>
                 <option value="16">16&times;</option>
               </select>
             </label>
+            <button type="button" class="scene-transport__button sv-lens__collapse" data-lens-collapse aria-expanded="true" aria-controls="lens-summary" aria-label="Collapse to the timeline">
+              <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M2 2 L8 8 L14 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
           </div>
           <div class="scene-timeline__key" id="scene-timeline-key">
             <span class="scene-timeline__axis">Above</span>
-            <span><i style="background:var(--scene-vehicle)"></i>Motor vehicles</span>
-            <span><i class="scene-timeline__line" style="background:#f2a65a"></i>Max speed · 5 min</span>
+            <span><i style="background:var(--scene-survey-car-slow)"></i>Cars below {{ view.speedThresholdMph }} mph</span>
+            <span><i style="background:var(--scene-survey-car-fast)"></i>Cars from {{ view.speedThresholdMph }} mph to P98</span>
+            <span><i style="background:var(--scene-speed-p98)"></i>Cars at P98 or above</span>
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
-            <span><i style="background:var(--scene-cycle)"></i>Cycling</span>
+            <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>
           </div>
           <p id="scene-stats" class="scene-transport__stats"></p>
           </div>
+          </div>
         </div>
+
       </div>
 
     </section>
@@ -663,27 +683,6 @@ layout: survey.njk
           {% if googleSceneryEnabled %}
           <div class="scene-scenery" id="scene-scenery" data-key="{{ mapsBrowserKey | escape }}">
             <p id="scene-scenery-status" class="sv-note" role="status" data-scenery-status>Google 3D imagery is off.</p>
-            <details class="scene-hero__details" data-scenery-details>
-              <summary>Scenery settings</summary>
-              <div class="scene-scenery__controls">
-                <button type="button" class="sv-btn sv-btn--small" data-scenery-freeze>Pause for comparison</button>
-                <button type="button" class="sv-btn sv-btn--small" data-scenery-revoke disabled>Forget Google acknowledgment</button>
-              </div>
-              <details>
-                <summary>Scenery diagnostics</summary>
-                <p class="sv-note">Google Maps supplies scenery. Survey geometry, returns and traffic come from independent sources.</p>
-                <pre data-scenery-registration></pre>
-                <pre data-scenery-stats></pre>
-              </details>
-              <details>
-                <summary>Alignment evaluation sites</summary>
-                <ul>
-                  {% for id in ["columbus-broadway", "lombard-broderick", "ashbury-downey", "embarcadero-bryant", "bush-powell"] %}
-                    {% if surveys.byId[id] %}<li><a href="{{ ('/surveys/' + id + '/') | url }}#evidence"{% if id == sceneId %} aria-current="page"{% endif %}>{{ surveys.byId[id].title }}</a></li>{% endif %}
-                  {% endfor %}
-                </ul>
-              </details>
-            </details>
             {% include "survey/google-scenery-consent.njk" %}
           </div>
           {% endif %}
@@ -700,6 +699,10 @@ layout: survey.njk
             <button type="button" class="scene-chip" data-action="save">Save to map marks…</button>
             <p>Save to <code>tools/s2-archive/map-marks.json</code>, then rebuild the scene index.</p>
             <output class="scene-vantage__output" aria-live="polite"></output>
+            {% if googleSceneryEnabled %}
+            <pre data-scenery-registration></pre>
+            <pre data-scenery-stats></pre>
+            {% endif %}
           </fieldset>
 
         </section>
