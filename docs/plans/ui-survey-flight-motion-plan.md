@@ -4,6 +4,8 @@ Survey flights connect two camera orbits. The fullscreen map stays north-up, so 
 follow the site changes while the camera turns. The flight uses the published survey positions and
 checked registration where available.
 
+- **Status:** Implemented. The motion constraints apply to future Fly changes.
+
 ## Flight path contract
 
 - An aligned departure keeps the current orbit speed and joins the common tangent. On arrival,
