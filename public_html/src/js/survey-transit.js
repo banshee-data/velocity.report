@@ -1,6 +1,7 @@
 import * as THREE from "../vendor/three/three.module.js";
 import { createSurveyCity } from "./survey-city-scene.js";
 import {
+  smoothstep,
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
 } from "./survey-transit-model.js";
@@ -30,6 +31,35 @@ function animate(duration, alive, update) {
     }
     requestAnimationFrame(frame);
   });
+}
+
+function connectSurveyCameras(departure, arrival) {
+  if (!departure.geography || !arrival.geography) return () => {};
+  const toSource = departure.geography.ecefToScene
+    .clone()
+    .multiply(arrival.geography.sceneToEcef);
+  const toTarget = toSource.clone().invert();
+  const toSourceRotation = new THREE.Quaternion().setFromRotationMatrix(
+    toSource,
+  );
+  const toTargetRotation = toSourceRotation.clone().invert();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  return (from, to, progress) => {
+    // The picker pins are approximate. Ease between the independently
+    // registered endpoint frames, then share one world camera between them.
+    const blend = smoothstep(progress);
+    from.position.lerp(
+      position.copy(to.position).applyMatrix4(toSource),
+      blend,
+    );
+    from.quaternion.slerp(
+      rotation.multiplyQuaternions(toSourceRotation, to.quaternion),
+      blend,
+    );
+    to.position.copy(from.position).applyMatrix4(toTarget);
+    to.quaternion.multiplyQuaternions(toTargetRotation, from.quaternion);
+  };
 }
 
 function mapFlight(route, sites, coastlineURL) {
@@ -83,7 +113,7 @@ function mapFlight(route, sites, coastlineURL) {
   return {
     canvas,
     ready,
-    draw(pose, departure, arrival) {
+    draw(pose, departure, arrival, connectCameras, progress) {
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
         width = Math.max(1, canvas.clientWidth);
         height = Math.max(1, canvas.clientHeight);
@@ -99,14 +129,21 @@ function mapFlight(route, sites, coastlineURL) {
         -pose.y + route.radialNorth * horizontal,
       );
       renderer.render(scene, camera);
-      departure.draw(renderer, camera, pose.along, pose.height, pose.pitch);
-      arrival.draw(
-        renderer,
+      const from = departure.cameraAt(
+        camera,
+        pose.along,
+        pose.height,
+        pose.pitch,
+      );
+      const to = arrival.cameraAt(
         camera,
         pose.along - route.distance,
         pose.height,
         pose.pitch,
       );
+      connectCameras(from, to, progress);
+      departure.draw(renderer, from);
+      arrival.draw(renderer, to);
     },
     dispose() {
       controller.abort();
@@ -133,6 +170,7 @@ export async function flyBetweenSurveys({
   coastlineURL,
   alive,
   startIncoming,
+  transferScenery,
   arrive,
 }) {
   let city;
@@ -164,6 +202,7 @@ export async function flyBetweenSurveys({
       false,
     );
     arrival = incoming.playback.prepareSurveyOrbit(route.radialBearing, true);
+    const connectCameras = connectSurveyCameras(departure, arrival);
     arrival.deferDraw();
     outgoing.setPending?.(true, `Flying to ${destinationTitle}`);
     sourceStage.querySelector("canvas").after(city.canvas);
@@ -173,11 +212,14 @@ export async function flyBetweenSurveys({
         surveyTransitPose(route, departure, arrival, t),
         departure,
         arrival,
+        connectCameras,
+        t,
       );
     });
     if (!landed) return false;
     // Draw the same pose in the destination's ordinary viewer before
     // swapping the route, so the flight canvas can disappear in one paint.
+    transferScenery();
     arrival.finish(false);
     targetStage.querySelector("canvas").after(city.canvas);
     arrive();

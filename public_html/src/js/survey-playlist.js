@@ -4,11 +4,13 @@ import {
   pageURL,
   siteIdFromPath,
 } from "./survey-picker-model.js";
-import { surveyTransitRoute } from "./survey-transit-model.js";
+import {
+  SURVEY_DEPARTURE_WINDOW_SECONDS,
+  surveyTransitRoute,
+  surveyWallTimeRemaining,
+} from "./survey-transit-model.js";
 import { initSurveyPage } from "./survey-page.js";
 import { mountSurveySite, readPlayerConfig } from "./survey-site.js";
-
-const WARMUP_SECONDS = 8;
 
 export function readSurveyRoute(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -83,7 +85,8 @@ export async function mountSurveyPlaylist(
         if (!repeatAll || view !== current || disposed) return false;
         const next = nextSurvey(playlist, view.id);
         if (!next) return false;
-        void go(next, urlFor(next), { autoplay: true });
+        view.passedEnd = true;
+        if (!switching) void go(next, urlFor(next), { autoplay: true });
         return true;
       },
     });
@@ -168,6 +171,7 @@ export async function mountSurveyPlaylist(
     let lastSecond = null;
     view.setCountdown = (seconds) => {
       if (seconds === null) {
+        if (lastSecond === null && countdown.hidden) return;
         countdown.hidden = true;
         countdownStart = 0;
         lastSecond = null;
@@ -203,18 +207,33 @@ export async function mountSurveyPlaylist(
       repeatAll = !repeatAll;
       syncRepeat();
       if (repeatAll) warmIfUpcoming(playback.snapshot());
-      else if (!switching) discardWarmup();
+      else if (!switching) {
+        view.setCountdown(null);
+        discardWarmup();
+      }
     });
     function warmIfUpcoming(clock) {
+      if (switching) return;
+      const remaining = surveyWallTimeRemaining(clock);
       if (
-        !switching &&
-        !warming &&
-        repeatAll &&
-        clock.playing &&
-        clock.duration > 0 &&
-        clock.duration - clock.seconds <= WARMUP_SECONDS * clock.rate
+        !repeatAll ||
+        !clock.playing ||
+        clock.loopOpening ||
+        clock.duration <= 0 ||
+        remaining > SURVEY_DEPARTURE_WINDOW_SECONDS
+      ) {
+        view.setCountdown(null);
+        return;
+      }
+      view.setCountdown(remaining);
+      if (
+        !view.skipEarlyFlight &&
+        sitesById.has(view.id) &&
+        sitesById.has(next.id) &&
+        playback.allowsSurveyFlight()
       )
-        void prepare(url);
+        void go(next, url, { autoplay: true, beforeEnd: true });
+      else if (!warming) void prepare(url);
     }
     view.stopClock = playback.onChange(warmIfUpcoming);
     view.setPending = (pending, message) => {
@@ -224,17 +243,25 @@ export async function mountSurveyPlaylist(
     };
   }
 
-  async function go(site, url, { push = true, autoplay } = {}) {
+  async function go(site, url, { push = true, autoplay, beforeEnd } = {}) {
     if (disposed || site.id === current.id) return;
     if (switching) {
       // History can move while a frame loads, or a seek can finish the
       // incoming recording before its camera has finished zooming in.
       if (!push || autoplay)
-        queued = { site, url, push, autoplay, address: location.href };
+        queued = {
+          site,
+          url,
+          push,
+          autoplay,
+          beforeEnd,
+          address: location.href,
+        };
       return;
     }
     switching = true;
     const outgoing = current;
+    if (beforeEnd) outgoing.passedEnd = false;
     const address = location.href;
     outgoing.setPending?.(true, `Loading ${site.title}`);
     let incoming = await prepare(url);
@@ -246,13 +273,26 @@ export async function mountSurveyPlaylist(
     }
     if (disposed) return;
     const isCurrentRequest = () => !disposed && location.href === address;
+    let departed = false;
+    const canDepart = () => {
+      if (!isCurrentRequest()) return false;
+      if (!autoplay || departed) return true;
+      const clock = outgoing.playback.snapshot();
+      return repeatAll && clock.playing && !clock.loopOpening;
+    };
     function startIncoming() {
+      departed = true;
       const clock = outgoing.playback?.snapshot();
       if (clock) incoming.playback.setRate(clock.rate);
       incoming.playback.setPlaying(autoplay ?? clock?.playing ?? true);
     }
+    let targetScenery;
+    function transferScenery() {
+      outgoing.playback?.transferSceneryTo(targetScenery);
+    }
     function arrive() {
       startIncoming();
+      transferScenery();
       warming = null;
       release(outgoing);
       current = incoming;
@@ -273,8 +313,9 @@ export async function mountSurveyPlaylist(
       onChange?.(site.id);
     }
 
+    if (incoming) targetScenery = await incoming.playback.sceneryReady;
     const orbit = outgoing.playback?.allowsSurveyFlight();
-    if (incoming && isCurrentRequest()) {
+    if (incoming && canDepart()) {
       const route = surveyTransitRoute(
         sitesById.get(outgoing.id),
         sitesById.get(site.id),
@@ -284,7 +325,7 @@ export async function mountSurveyPlaylist(
       if (route && orbit) {
         try {
           const { flyBetweenSurveys } = await import("./survey-transit.js");
-          if (isCurrentRequest()) {
+          if (canDepart()) {
             await flyBetweenSurveys({
               outgoing,
               incoming,
@@ -292,9 +333,9 @@ export async function mountSurveyPlaylist(
               destinationTitle: site.title,
               citySites,
               coastlineURL: config.coastlineURL,
-              alive: () =>
-                current === incoming ? !disposed : isCurrentRequest(),
+              alive: () => (current === incoming ? !disposed : canDepart()),
               startIncoming,
+              transferScenery,
               arrive,
             });
           }
@@ -303,12 +344,20 @@ export async function mountSurveyPlaylist(
         }
       }
       if (disposed) return;
-      if (current !== incoming && isCurrentRequest()) arrive();
+      if (
+        current !== incoming &&
+        canDepart() &&
+        (!beforeEnd || outgoing.passedEnd)
+      )
+        arrive();
     }
     if (current === incoming) {
       incoming.playback.activateStagedView(orbit);
     } else {
-      discardWarmup();
+      const deferUntilEnd = beforeEnd && canDepart();
+      if (deferUntilEnd) outgoing.skipEarlyFlight = true;
+      if (!deferUntilEnd || !incoming) discardWarmup();
+      outgoing.setCountdown?.(null);
       outgoing.setPending?.(
         false,
         incoming ? "" : `Could not load ${site.title}`,

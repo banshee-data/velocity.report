@@ -6,6 +6,7 @@ import {
   SURVEY_TRANSIT_MS,
   surveyTransitPose,
   surveyTransitRoute,
+  surveyWallTimeRemaining,
 } from "../survey-transit-model.js";
 
 const near = (actual, expected, tolerance = 1e-8) =>
@@ -44,7 +45,7 @@ test("the transfer is tangent to both clockwise orbits and looks inward at the s
     [end.along, end.height, end.pitch],
     [route.distance, 30, arrival.pitch],
   );
-  assert.ok(apex.height >= 1700);
+  assert.ok(apex.height > 250 && apex.height < 300);
   near(apex.pitch, (departure.pitch + arrival.pitch) / 2);
   let previous = start.along;
   for (let i = 1; i <= 100; i++) {
@@ -75,6 +76,50 @@ test("the transfer is tangent to both clockwise orbits and looks inward at the s
   near((end.along - landing.along) / dt, arrival.speed, 0.003);
   near(leaving.height, start.height, 1e-7);
   near(landing.height, end.height, 1e-7);
+});
+
+test("the climbing grade stays gentle and the apex scales with distance", () => {
+  const endpoint = { radius: 50, height: 30, speed: 8, pitch: 0.5 };
+  for (const distance of [100, 2000]) {
+    const route = surveyTransitRoute(
+      { x: 0, y: 0 },
+      { x: distance, y: 0 },
+      50,
+      50,
+    );
+    const sample = (t) => surveyTransitPose(route, endpoint, endpoint, t);
+    const apex = sample(0.5);
+    near(
+      (apex.height - endpoint.height) / distance,
+      Math.tan(Math.PI / 12) / Math.PI,
+    );
+    let steepest = 0;
+    for (let i = 1; i <= 50; i++) {
+      const before = sample((i - 1) / 100);
+      const after = sample(i / 100);
+      const angle = Math.atan2(
+        after.height - before.height,
+        after.along - before.along,
+      );
+      steepest = Math.max(steepest, (angle * 180) / Math.PI);
+    }
+    assert.ok(steepest > 14 && steepest <= 15);
+  }
+});
+
+test("the departure window uses wall time at each replay speed", () => {
+  assert.equal(
+    surveyWallTimeRemaining({ seconds: 920, duration: 1000, rate: 4 }),
+    20,
+  );
+  assert.equal(
+    surveyWallTimeRemaining({ seconds: 920, duration: 1000, rate: 8 }),
+    10,
+  );
+  assert.equal(
+    surveyWallTimeRemaining({ seconds: 1001, duration: 1000, rate: 4 }),
+    0,
+  );
 });
 
 test("the clock waits for the next native tangent phase without turning back", () => {

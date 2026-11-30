@@ -1,4 +1,5 @@
 export const SURVEY_TRANSIT_MS = 4200;
+export const SURVEY_DEPARTURE_WINDOW_SECONDS = 20;
 
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -42,8 +43,7 @@ export function orbitTimeToPhase(time, phase, cycle) {
   return offset < 0 ? offset + cycle : Math.abs(offset);
 }
 
-// Hermite timing matches the speed of the local orbit at either end. The
-// squared sine has a flat slope at both ends for a smooth climb and descent.
+// Hermite timing matches the speed of the local orbit at either end.
 export function surveyTransitPose(route, departure, arrival, progress) {
   const p = clamp01(progress);
   const u = 1 - p;
@@ -56,9 +56,12 @@ export function surveyTransitPose(route, departure, arrival, progress) {
   const arrivalSlope = Math.min(1, (arrival.speed * duration) / route.distance);
   const travel = blend + p * u * (u * departureSlope - p * arrivalSlope);
   const along = route.distance * travel;
-  const arc = Math.sin(Math.PI * p) ** 2;
-  const lift = Math.min(3200, Math.max(1700, route.distance * 0.62));
-  const height = mix(departure.height, arrival.height, blend) + lift * arc;
+  // Measure the arc along the ground track so its climbing grade peaks at
+  // 15° on level terrain. The slope eases to zero at both orbit contacts.
+  const arc = Math.sin(Math.PI * travel) ** 2;
+  const lift = (route.distance * Math.tan(radians(15))) / Math.PI;
+  const height =
+    mix(departure.height, arrival.height, smoothstep(travel)) + lift * arc;
   // Interpolate the survey cameras' elevation angles, independently of
   // height. A view aimed at a fixed point on the ground pitches down as it climbs.
   const pitch = mix(departure.pitch, arrival.pitch, blend);
@@ -69,6 +72,10 @@ export function surveyTransitPose(route, departure, arrival, progress) {
     x: route.x + departure.radius * route.radialEast + along * route.east,
     y: route.y + departure.radius * route.radialNorth + along * route.north,
   };
+}
+
+export function surveyWallTimeRemaining(clock) {
+  return Math.max(0, clock.duration - clock.seconds) / clock.rate;
 }
 
 export function orbitSpeed(radius, degreesPerSecond) {

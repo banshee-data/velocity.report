@@ -48,12 +48,16 @@ null P98 shows the existing insufficient-data wording instead of a number.
 
 ## Playlist flight
 
-The viewer warms the next recording and draws its first frame before taking off. The countdown
-beside Next site shows how many seconds remain until Fly reaches the common tangent. The camera
-follows that tangent for 4.2 seconds and keeps its horizontal bearing inward. Pitch interpolates
-between the two survey camera angles independently of the climb and descent. The same flight
-canvas draws the city and both survey scenes with shared depth. The new route appears on landing,
-when the next recording is already playing.
+Repeat all starts warming the next recording and showing the countdown in the final 20 seconds of
+wall time at the current replay speed. The viewer draws the next recording's first frame before
+takeoff, then departs on the first available tangent. If the recording ends first, it loops while
+the viewer waits. The camera follows the tangent for 4.2 seconds with a climb proportional to the
+distance. On level ground the climb reaches a 15° grade. Camera pitch follows the two survey
+viewing angles. The new route appears on landing with the next recording already playing.
+
+When Google scenery is enabled, the flight streams through the active renderer and passes it to
+the next survey when both recordings have checked placement. Attribution follows the visible
+tiles during the flight. A full page load needs separate activation.
 
 The flight uses the survey picker’s coastline and mapped positions. Both Next site and Repeat all
 bring a stationary or non-aerial camera onto the aerial orbit before departure. Fly continues

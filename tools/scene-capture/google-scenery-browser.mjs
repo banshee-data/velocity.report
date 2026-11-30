@@ -173,6 +173,62 @@ async function waitStatus(page, pattern) {
   );
 }
 
+test("the survey flight keeps the active imagery and one Google root", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 640, height: 650 },
+    serviceWorkers: "block",
+  });
+  const tiles = await mockTiles("hyde-ofarrell");
+  // A synthetic coarse tile spans the entire leg, including both orbits.
+  tiles.root.root.boundingVolume.sphere[3] = 2500;
+  tiles.site.root.boundingVolume.sphere[3] = 2500;
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    assert.equal(url.searchParams.get("session"), "mock-session");
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
+    const frame = window.requestAnimationFrame.bind(window);
+    const start = performance.now();
+    window.requestAnimationFrame = (callback) =>
+      frame((now) => callback(start + (now - start) * 3));
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await openScene(page, `${server.url}/surveys/hyde-ofarrell/`);
+  assert.equal(trace.requests.length, 0);
+  await page.locator(imagery).press("Space");
+  await page.locator("[data-scenery-allow]").press("Enter");
+  await waitStatus(page, /imagery is visible/);
+  const next = page.getByRole("link", { name: "Next site" });
+  const destination = await next.getAttribute("href");
+  await next.click();
+  const flight = page.locator(".sv-survey-transit");
+  await flight.waitFor({ timeout: 45000 });
+  assert.match(
+    await page.locator("#scene-scenery-credits").textContent(),
+    /Mock Aerial Survey/,
+  );
+  assert.equal(await page.locator("#scene-scenery-credits").isVisible(), true);
+  await page.waitForURL(destination, { timeout: 25000 });
+  await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(imagery).isChecked(), true);
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    null,
+  );
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    1,
+  );
+});
+
 test("static survey response has no speculative Google resource hints", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({

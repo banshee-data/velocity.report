@@ -135,7 +135,7 @@ export function createSceneryLayer({
 }) {
   const lifetime = new AbortController();
   const tiles = new TilesRenderer(rootURL);
-  const foreground = createForegroundWindow(cutaway);
+  let foreground = createForegroundWindow(cutaway);
   const viewport = new Vector2();
   tiles.addEventListener("load-model", ({ scene: model }) =>
     foreground?.apply(model),
@@ -209,11 +209,25 @@ export function createSceneryLayer({
   let previousCamera;
 
   return {
-    update(camera, foregroundFocusDepth, frame) {
+    moveTo(target) {
+      const nextForeground = createForegroundWindow(target.cutaway);
+      tiles.forEachLoadedModel((model) => {
+        foreground?.restore(model);
+        nextForeground?.apply(model);
+      });
+      foreground?.dispose();
+      foreground = nextForeground;
+      renderer = target.renderer;
+      onFatal = target.onFatal;
+      tiles.group.matrix.copy(target.ecefToScene);
+      if (foreground?.floor) target.scene.add(foreground.floor);
+      target.scene.add(tiles.group);
+    },
+    update(camera, foregroundFocusDepth, frame, renderTarget = renderer) {
       if (lifetime.signal.aborted) return;
-      const pixelRatio = renderer.getPixelRatio();
+      const pixelRatio = renderTarget.getPixelRatio();
       foreground?.update(
-        renderer.getDrawingBufferSize(viewport),
+        renderTarget.getDrawingBufferSize(viewport),
         foregroundFocusDepth,
         frame.inset * pixelRatio,
         frame.radius * pixelRatio,
@@ -226,7 +240,7 @@ export function createSceneryLayer({
       }
       camera.updateMatrixWorld();
       tiles.group.updateMatrixWorld(true);
-      tiles.setResolutionFromRenderer(camera, renderer);
+      tiles.setResolutionFromRenderer(camera, renderTarget);
       try {
         tiles.update();
         if (foreground?.floor)

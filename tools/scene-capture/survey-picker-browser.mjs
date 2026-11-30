@@ -397,17 +397,45 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
   const timeline = active.locator("#scene-timeline");
   const play = active.locator("#scene-play");
   const fly = active.locator("#scene-fly");
+  let releaseDestination;
+  let requestedDestination;
+  const destinationReady = new Promise((resolve) => {
+    releaseDestination = resolve;
+  });
+  const destinationRequested = new Promise((resolve) => {
+    requestedDestination = resolve;
+  });
+  await page.route(destination, async (route) => {
+    requestedDestination();
+    await destinationReady;
+    await route.fallback();
+  });
   assert.equal(await fly.getAttribute("aria-checked"), "true");
   await repeat.click();
   if ((await play.getAttribute("aria-label")) === "Pause")
     await play.press("Enter");
   await timeline.press("End");
-  await timeline.press("ArrowLeft");
-  assert.equal(
-    Number(await timeline.getAttribute("aria-valuenow")),
-    Number(await timeline.getAttribute("aria-valuemax")) - 1,
-  );
-  await play.press("Enter");
+  await timeline.press("PageUp");
+  try {
+    await play.press("Enter");
+    const countdown = active.locator("[data-survey-countdown]");
+    await countdown.waitFor();
+    assert.ok(Number(await countdown.textContent()) <= 20);
+    await destinationRequested;
+    const duration = Number(await timeline.getAttribute("aria-valuemax"));
+    assert.ok(Number(await timeline.getAttribute("aria-valuenow")) < duration);
+    assert.ok(
+      Number(await timeline.getAttribute("aria-valuenow")) > duration / 2,
+    );
+    await page.waitForFunction((half) => {
+      const timeline = document.querySelector("#scene-timeline");
+      return Number(timeline.getAttribute("aria-valuenow")) < half;
+    }, duration / 2);
+    assert.equal(page.url(), original, "traffic wraps while the site loads");
+    assert.equal(await play.getAttribute("aria-label"), "Pause");
+  } finally {
+    releaseDestination();
+  }
   const flight = page.locator(".sv-survey-transit");
   await flight.waitFor({ state: "attached", timeout: 65000 });
   assert.equal(page.url(), original, "the route changes only on landing");

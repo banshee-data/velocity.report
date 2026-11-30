@@ -115,55 +115,61 @@ export function createForegroundWindow(cutaway) {
   const south = { value: new Vector3(...basis.south) };
   const footprintBounds = { value: coverage.bounds };
   const footprintMask = { value: coverage.texture };
-  const installed = new WeakSet();
+  const installed = new WeakMap();
 
-  function apply(model, isFloor = false) {
+  function forEachMaterial(model, visit) {
     model.traverse((object) => {
       if (!object.isMesh) return;
       const materials = Array.isArray(object.material)
         ? object.material
         : [object.material];
-      for (const material of materials) {
-        if (installed.has(material)) continue;
-        installed.add(material);
-        const compile = material.onBeforeCompile;
-        const originalKey = material.customProgramCacheKey();
-        material.customProgramCacheKey = () =>
-          originalKey + (isFloor ? ":foreground-floor" : ":foreground");
-        material.onBeforeCompile = (shader, renderer) => {
-          compile.call(material, shader, renderer);
-          shader.uniforms.foregroundViewport = viewport;
-          shader.uniforms.foregroundFocusDepth = focusDepth;
-          shader.uniforms.foregroundFrame = frame;
-          shader.uniforms.foregroundEast = east;
-          shader.uniforms.foregroundUp = up;
-          shader.uniforms.foregroundSouth = south;
-          shader.uniforms.foregroundFootprintBounds = footprintBounds;
-          shader.uniforms.foregroundFootprints = footprintMask;
-          shader.vertexShader = shader.vertexShader
-            .replace(
-              "#include <common>",
-              `#include <common>
+      for (const material of materials) visit(material);
+    });
+  }
+
+  function apply(model, isFloor = false) {
+    forEachMaterial(model, (material) => {
+      if (installed.has(material)) return;
+      const compile = material.onBeforeCompile;
+      const cacheKey = material.customProgramCacheKey;
+      const originalKey = cacheKey.call(material);
+      installed.set(material, { compile, cacheKey });
+      material.customProgramCacheKey = () =>
+        originalKey + (isFloor ? ":foreground-floor" : ":foreground");
+      material.onBeforeCompile = (shader, renderer) => {
+        compile.call(material, shader, renderer);
+        shader.uniforms.foregroundViewport = viewport;
+        shader.uniforms.foregroundFocusDepth = focusDepth;
+        shader.uniforms.foregroundFrame = frame;
+        shader.uniforms.foregroundEast = east;
+        shader.uniforms.foregroundUp = up;
+        shader.uniforms.foregroundSouth = south;
+        shader.uniforms.foregroundFootprintBounds = footprintBounds;
+        shader.uniforms.foregroundFootprints = footprintMask;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            `#include <common>
                 varying float foregroundViewDepth;
                 varying vec3 foregroundLevel;
                 uniform vec3 foregroundEast;
                 uniform vec3 foregroundUp;
                 uniform vec3 foregroundSouth;`,
-            )
-            .replace(
-              "#include <project_vertex>",
-              `#include <project_vertex>
+          )
+          .replace(
+            "#include <project_vertex>",
+            `#include <project_vertex>
                 foregroundViewDepth = -mvPosition.z;
                 vec3 sceneryPosition = cameraPosition +
                   transpose(mat3(viewMatrix)) * mvPosition.xyz;
                 foregroundLevel = vec3(dot(sceneryPosition, foregroundEast),
                   dot(sceneryPosition, foregroundUp),
                   dot(sceneryPosition, foregroundSouth));`,
-            );
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              "#include <common>",
-              `#include <common>
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
               varying float foregroundViewDepth;
               varying vec3 foregroundLevel;
               uniform vec2 foregroundViewport;
@@ -171,10 +177,10 @@ export function createForegroundWindow(cutaway) {
               uniform vec3 foregroundFrame;
               uniform vec4 foregroundFootprintBounds;
               uniform sampler2D foregroundFootprints;`,
-            )
-            .replace(
-              "#include <clipping_planes_fragment>",
-              `#include <clipping_planes_fragment>
+          )
+          .replace(
+            "#include <clipping_planes_fragment>",
+            `#include <clipping_planes_fragment>
               ${
                 isFloor
                   ? ""
@@ -211,17 +217,16 @@ export function createForegroundWindow(cutaway) {
                   : `bool cutsScenery = coverage.y > 0.5 && foregroundLevel.y > coverage.x && !facesUp;
                    if (cutsScenery && edge < -foregroundFrame.z) discard;`
               }`,
-            )
-            .replace(
-              "#include <opaque_fragment>",
-              isFloor
-                ? "#include <opaque_fragment>"
-                : `if (cutsScenery) outgoingLight = mix(outgoingLight, vec3(0.16, 0.23, 0.27), 0.65);
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            isFloor
+              ? "#include <opaque_fragment>"
+              : `if (cutsScenery) outgoingLight = mix(outgoingLight, vec3(0.16, 0.23, 0.27), 0.65);
                      #include <opaque_fragment>`,
-            );
-        };
-        material.needsUpdate = true;
-      }
+          );
+      };
+      material.needsUpdate = true;
     });
   }
 
@@ -246,6 +251,16 @@ export function createForegroundWindow(cutaway) {
   return {
     floor,
     apply,
+    restore(model) {
+      forEachMaterial(model, (material) => {
+        const original = installed.get(material);
+        if (!original) return;
+        material.onBeforeCompile = original.compile;
+        material.customProgramCacheKey = original.cacheKey;
+        material.needsUpdate = true;
+        installed.delete(material);
+      });
+    },
     update(size, depth, sideInset, radius, stroke) {
       viewport.value = size;
       // The orbit target is a point, while the traffic and the buildings

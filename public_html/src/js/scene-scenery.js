@@ -85,6 +85,12 @@ export function mountGoogleConsent({
     }
   });
   on(window, "pagehide", () => off());
+  return {
+    inheritAcknowledgment() {
+      acknowledged = true;
+      revoke.disabled = false;
+    },
+  };
 }
 
 /** One in-memory root response for the review page's approved visible frames. */
@@ -187,6 +193,16 @@ export function mountSceneScenery({
     onChange();
   }
 
+  const layerTarget = (current) => ({
+    scene,
+    renderer,
+    ecefToScene: geography.ecefToScene,
+    cutaway,
+    onFatal(message) {
+      if (current === request) stop(message);
+    },
+  });
+
   async function start(session) {
     if (toggle.disabled || signal.aborted) return;
     const current = ++request;
@@ -203,13 +219,7 @@ export function mountSceneScenery({
       layer = createSceneryLayer({
         key,
         session,
-        scene,
-        renderer,
-        ecefToScene: geography.ecefToScene,
-        cutaway,
-        onFatal: (message) => {
-          if (current === request) stop(message);
-        },
+        ...layerTarget(current),
       });
       createOutline = createTrackOutline;
       onChange();
@@ -219,9 +229,10 @@ export function mountSceneScenery({
     }
   }
 
+  let consent;
   if (embedded) on(window, "pagehide", () => stop());
   else {
-    mountGoogleConsent({
+    consent = mountGoogleConsent({
       panel,
       toggle,
       revoke,
@@ -234,6 +245,24 @@ export function mountSceneScenery({
   signal.addEventListener("abort", () => stop(), { once: true });
 
   return {
+    transferTo(target) {
+      if (!layer || !target?.adopt({ key, layer, createOutline, enabledAt }))
+        return false;
+      layer = null;
+      stop();
+      return true;
+    },
+    adopt(active) {
+      if (embedded || toggle.disabled || signal.aborted || active.key !== key)
+        return false;
+      active.layer.moveTo(layerTarget(++request));
+      layer?.dispose();
+      ({ layer, createOutline, enabledAt } = active);
+      consent.inheritAcknowledgment();
+      toggle.checked = true;
+      onChange();
+      return true;
+    },
     setSession(session) {
       if (!embedded) return;
       if (session) void start(session);
@@ -242,9 +271,9 @@ export function mountSceneScenery({
     get active() {
       return layer !== null;
     },
-    update(camera, foregroundFocusDepth, foregroundFrame) {
+    update(camera, foregroundFocusDepth, foregroundFrame, renderTarget) {
       if (!layer) return null;
-      layer.update(camera, foregroundFocusDepth, foregroundFrame);
+      layer.update(camera, foregroundFocusDepth, foregroundFrame, renderTarget);
       const d = layer.diagnostics;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;

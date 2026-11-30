@@ -1724,6 +1724,7 @@ export async function mountScenePlayer({
   const clockSnapshot = () => ({
     seconds: state.seconds,
     playing: state.playing,
+    loopOpening: state.loopOpening,
     rate: state.rate,
     duration: playbackDuration(),
   });
@@ -1794,13 +1795,9 @@ export async function mountScenePlayer({
   }
 
   function stopAtPlaybackEnd() {
-    // Repeat all hands off after the first complete run. Repeat site still
-    // uses the chase camera's existing two-run cap.
-    if (state.loopOpening || !onEnd?.()) return stopAtChaseLimit();
-    state.playing = false;
-    state.seconds = playbackDuration();
-    state.refreshRequested = false;
-    return true;
+    // Keep the outgoing recording moving if it wraps before the departure.
+    if (!state.loopOpening && onEnd?.()) return false;
+    return stopAtChaseLimit();
   }
 
   function setPlaybackPlaying(playing) {
@@ -2527,6 +2524,7 @@ export async function mountScenePlayer({
   if (ui.status) ui.status.hidden = true;
   if (ui.loading) ui.loading.hidden = true;
 
+  let sceneryGeography;
   function mountScenery() {
     if ((capture && !ui.orbitPreview) || !ui.scenery) return;
     // The independent scene completes its first draw before scenery setup.
@@ -2544,7 +2542,7 @@ export async function mountScenePlayer({
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null)
       : null;
-    void Promise.all([
+    return Promise.all([
       import("./scene-geography.js"),
       import("./scene-scenery.js"),
       import("./scene-scenery-camera.js"),
@@ -2557,6 +2555,7 @@ export async function mountScenePlayer({
           vectorsPlacement,
           ui.siteId,
         );
+        sceneryGeography = geography;
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
@@ -2620,6 +2619,7 @@ export async function mountScenePlayer({
             markDirty();
           });
         }
+        return scenery;
       })
       .catch(() => {
         panel.querySelector("[data-scenery-status]").textContent =
@@ -2627,7 +2627,9 @@ export async function mountScenePlayer({
       });
   }
 
-  if (!staged) mountScenery();
+  // Staging reads the local placement and binds controls. The provider stays
+  // off unless the current view hands over its already-enabled layer.
+  const sceneryReady = mountScenery();
 
   const surveyOrbitView = (azimuth) => {
     if (!canFly) return null;
@@ -2675,10 +2677,11 @@ export async function mountScenePlayer({
       height,
       speed: orbitSpeed(radius, flight.rate),
       pitch: Math.atan2(height, radius),
+      geography: sceneryGeography,
       deferDraw() {
         transitOwnsDrawing = true;
       },
-      draw(flightRenderer, flightCamera, displacement, elevation, pitch) {
+      cameraAt(flightCamera, displacement, elevation, pitch) {
         transferCamera.copy(flightCamera, false);
         transferCamera.position
           .copy(eye)
@@ -2690,7 +2693,14 @@ export async function mountScenePlayer({
           .addScaledVector(up, -Math.sin(pitch));
         transferCamera.up.copy(up);
         transferCamera.lookAt(look);
+        return transferCamera;
+      },
+      draw(flightRenderer, transferCamera) {
         transferCamera.updateMatrixWorld();
+        // Stream along the actual flight view using the existing renderer,
+        // tile cache and consent. Cutaways belong to the local orbit.
+        if (!arriving)
+          scenery?.update(transferCamera, 0, sceneryFrame, flightRenderer);
         // Both passes use the city camera's projection, so their depth
         // buffers agree even though each scene retains its own coordinates.
         flightRenderer.render(scene, transferCamera);
@@ -2724,10 +2734,11 @@ export async function mountScenePlayer({
       return view ? sceneCamera.orbitRadius(view) : 0;
     },
     waitForSurveyTangent,
+    sceneryReady,
+    transferSceneryTo(target) {
+      return scenery?.transferTo(target);
+    },
     activateStagedView(orbit) {
-      // Read consent only when the route becomes active. Acknowledgment can
-      // be revoked in the outgoing view while the next frame is warming.
-      mountScenery();
       if (orbit) setFlying(true);
     },
     seek(seconds) {
