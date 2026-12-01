@@ -80,7 +80,7 @@ export function pinHeight(p50) {
 /** A site's upper tail takes precedence over its median. */
 export function pinTone(p50, p98Exceeds30 = false) {
   if (p98Exceeds30) return "high";
-  if (p98Exceeds30 === null || !Number.isFinite(p50)) return "none";
+  if (!Number.isFinite(p50)) return "none";
   return p50 < SURVEY_SPEED_THRESHOLD_MPH ? "under" : "over";
 }
 
@@ -125,11 +125,7 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
         p98,
         date: latest?.label ?? null,
         opens,
-        tone: pinTone(
-          p50,
-          speed?.p98Above30 ??
-            (Number.isFinite(p98) ? p98 > SURVEY_HIGH_SPEED_MPH : null),
-        ),
+        tone: pinTone(p50, speed?.p98Above30 ?? p98 > SURVEY_HIGH_SPEED_MPH),
         height: Math.round(pinHeight(p50)),
       };
     });

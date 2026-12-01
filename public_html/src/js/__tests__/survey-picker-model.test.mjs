@@ -32,7 +32,8 @@ test("a P98 above 30 takes precedence over the P50 colour", () => {
   assert.equal(pinTone(19.99, true), "high");
   assert.equal(pinTone(22.6, true), "high");
   assert.equal(pinTone(null), "none");
-  assert.equal(pinTone(22.6, null), "none");
+  assert.equal(pinTone(19.9, null), "under");
+  assert.equal(pinTone(22.6, null), "over");
   assert.ok(pinHeight(26) > pinHeight(20));
   assert.equal(pinHeight(null), 0);
 });

@@ -3,7 +3,7 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 import { readGeoJSONResponse } from "./scene-geojson.js";
 import { cityLines, cityXY } from "./survey-picker-model.js";
 
-export async function loadCoastline(url, signal) {
+export async function loadMapLines(url, signal) {
   if (!url) return [];
   try {
     const geo = await readGeoJSONResponse(await fetch(url, { signal }));
@@ -43,10 +43,10 @@ export function createSurveyCity(coastlineURL, signal, arterialsURL) {
   const grid = new THREE.GridHelper(24000, 48, 0x1a2f3b, 0x122029);
   scene.add(grid);
   const ready = Promise.all([
-    loadCoastline(coastlineURL, signal).then((lines) => {
+    loadMapLines(coastlineURL, signal).then((lines) => {
       if (!signal?.aborted) drawLines(scene, lines, 0x3a5a6a);
     }),
-    loadCoastline(arterialsURL, signal).then((lines) => {
+    loadMapLines(arterialsURL, signal).then((lines) => {
       if (!signal?.aborted) drawLines(scene, lines, 0x304c5b);
     }),
   ]);
