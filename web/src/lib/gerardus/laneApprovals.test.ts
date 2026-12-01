@@ -51,3 +51,9 @@ it('counts a saved lane once when Gerardus matches several proposals to it', () 
 		expect.objectContaining({ id: 'original', status: 'done', grade: 'high' })
 	]);
 });
+
+it('keeps new proposals pending without a review message', () => {
+	const rows = laneApprovals([feature('new', 'lane_proposals')]);
+
+	expect(rows).toEqual([expect.objectContaining({ id: 'new', status: 'pending', detail: '' })]);
+});

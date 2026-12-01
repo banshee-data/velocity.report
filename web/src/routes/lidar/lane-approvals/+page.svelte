@@ -70,7 +70,9 @@
 			return {
 				site,
 				rows: laneApprovals(features),
-				issue: skipped ? `${skipped} site features could not be read.` : undefined
+				issue: skipped
+					? `${skipped} site ${skipped === 1 ? 'feature' : 'features'} could not be read.`
+					: undefined
 			};
 		} catch (error) {
 			return {
@@ -143,7 +145,7 @@
 		</header>
 	</div>
 
-	<div class="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
+	<div class="mx-auto min-h-0 w-full max-w-6xl flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
 		<div class="text-surface-content/65 flex flex-wrap justify-between gap-2 text-sm">
 			<span>{address}</span>
 			<a href={resolve('/settings')} class="text-primary hover:underline">Gerardus settings</a>
