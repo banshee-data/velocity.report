@@ -336,7 +336,7 @@ export function renderCompare(data, selection) {
       <div class="sv-stack"><h3 class="sv-eyebrow">Percentiles per recording</h3>${dots}</div>
       <div class="sv-stack"><h3 class="sv-eyebrow">Values</h3>${table}</div>
     </div>
-    <details class="sv-dists" data-dists open>
+    <details class="sv-dists">
       <summary><span class="sv-eyebrow">Distribution · same scale</span> <span class="sv-mono sv-small">share of vehicles per 5 mph bin · y-axis fixed at ${ymax}%</span></summary>
       <div class="sv-multiples" style="--cols:${recs.length}">${multiples}</div>
     </details>
@@ -401,7 +401,7 @@ export function lensWheelHint(root, ms = 1400) {
   };
 }
 
-function initLens(root, data, signal, showScene) {
+function initLens(root, data, signal) {
   const panel = root.querySelector("[data-lens-panel]");
   const collapse = root.querySelector("[data-lens-collapse]");
   if (panel && collapse)
@@ -410,23 +410,6 @@ function initLens(root, data, signal, showScene) {
     );
 
   const lens = root.querySelector("[data-lens]");
-  if (showScene) {
-    const phone = matchMedia("(max-width: 767px)");
-    const tools = lens.querySelector(".scene-stage__tools");
-    const research = lens.querySelector(".sv-preview");
-    const desktopTools = tools.parentElement;
-    const phoneTools = lens.querySelector("[data-lens-mobile-tools]");
-    lens.querySelector("[data-lens-research]").append(research);
-    const placeControls = () => {
-      if (phone.matches) {
-        phoneTools.append(tools);
-      } else {
-        desktopTools.append(tools);
-      }
-    };
-    placeControls();
-    phone.addEventListener("change", placeControls, { signal });
-  }
   const full = lens?.querySelector("[data-lens-fullscreen]");
   const fullscreenTarget = root.closest("[data-survey-host]") ?? lens;
   if (
@@ -614,7 +597,7 @@ function initLocation(root, signal, doc = document, search = location.search) {
   if (!dataEl) return;
   const state = readSurveyState(dataEl, search);
   const { data, recording, compare } = state;
-  initLens(root, data, signal, recording?.hasPlayback && !compare);
+  initLens(root, data, signal);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {
@@ -640,9 +623,11 @@ function initLocation(root, signal, doc = document, search = location.search) {
   }
 
   // A recording without 3D playback (a radar survey) has no evidence section.
-  if (recording && !recording.hasPlayback) {
-    for (const el of root.querySelectorAll("#evidence, [data-evidence-link]"))
-      el.hidden = true;
+  if (recording) {
+    for (const el of root.querySelectorAll(
+      "#evidence, [data-evidence-link], [data-scene-tools]",
+    ))
+      el.hidden = !recording.hasPlayback;
   }
 
   // Recording menu.
@@ -795,8 +780,6 @@ function initLocation(root, signal, doc = document, search = location.search) {
     }
     view.innerHTML = renderCompare(data, compare);
     view.hidden = false;
-    const dists = view.querySelector("[data-dists]");
-    if (dists && matchMedia("(max-width: 720px)").matches) dists.open = false;
     view.querySelector("[data-compare-csv]")?.addEventListener("click", () => {
       download(
         `${data.id}-speed-comparison.csv`,

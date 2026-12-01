@@ -10,6 +10,7 @@ import {
   PERCENTILES,
   mph,
   shareAbove,
+  SURVEY_HIGH_SPEED_MPH,
   SURVEY_SPEED_THRESHOLD_MPH,
   surveySpeedTier,
   speedFinding,
@@ -37,6 +38,7 @@ export function surveyView(site, rawLimit) {
     const speed = r.speed;
     const over = shareAbove(speed, limit);
     const aboveThreshold = shareAbove(speed, SURVEY_SPEED_THRESHOLD_MPH);
+    const above30 = shareAbove(speed, SURVEY_HIGH_SPEED_MPH);
     return {
       ...r,
       colour: recordingColour(i, recs.length),
@@ -45,6 +47,8 @@ export function surveyView(site, rawLimit) {
       overText: pct(over),
       aboveThreshold,
       aboveThresholdText: pct(aboveThreshold),
+      above30,
+      above30Text: pct(above30),
       medianParts: mph(speed?.p50).split("."),
       medianTone: surveySpeedTier(speed?.p50),
       speedTones: Object.fromEntries(
@@ -101,6 +105,7 @@ export function surveyView(site, rawLimit) {
     // The 3D player and its point-cloud toggles are rendered when any
     // recording can use them; the page shows them per selected recording.
     hasPlayback: recordings.some((r) => r.hasPlayback),
+    showResearchWithoutScene: recs.length > 1,
     hasPointCloud: recordings.some((r) => r.hasPointCloud),
     hasVectors: recordings.some((r) => r.hasVectors),
     // What the browser needs for the recording switcher and compare view.

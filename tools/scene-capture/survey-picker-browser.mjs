@@ -102,20 +102,27 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   page.on("load", () => loads++);
 
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
-  await page.waitForSelector("[data-survey-picker]:not([hidden])");
+  await page.waitForSelector("[data-survey-picker][data-picker-ready] canvas");
+  assert.equal(await page.locator("[data-picker-fallback]").count(), 0);
+  assert.equal(await page.getByRole("table").count(), 1);
   const before = await page.evaluate(() => window.__docListeners.length);
-  const row = page.locator(`[data-picker-site="${site}"] a`);
+  const row = page.locator(`[data-site-row][data-site="${site}"] a`);
   assert.equal(await row.getAttribute("href"), `/surveys/${site}/`);
-  assert.ok(await row.locator('[data-median-tone="under"]').isVisible());
+  assert.equal(
+    await page
+      .locator(`[data-site-row][data-site="${site}"] .sv-picker3d__dot`)
+      .getAttribute("data-speed-tone"),
+    "under",
+  );
   const orange = page.locator(
-    '[data-picker-site="ashbury-downey"] [data-median-tone="over"]',
+    '[data-site-row][data-site="ashbury-downey"] td:nth-child(3) [data-speed-tone="over"]',
   );
   assert.equal(
     await orange.evaluate((node) => getComputedStyle(node).color),
     "rgb(220, 120, 64)",
   );
   assert.match(
-    await page.locator(".sv-picker3d__legend").textContent(),
+    await page.locator(".sv-list__legend").textContent(),
     /P50 below 20 mph/,
   );
 
@@ -158,38 +165,60 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   assert.deepEqual(errors, []);
 });
 
-test("reduced motion keeps the 2D listing", async (t) => {
+test("reduced motion keeps a single local map and the same speed table", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({ reducedMotion: "reduce" });
   await offline(context, server);
   const page = await context.newPage();
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
-  await page.waitForTimeout(500);
-  assert.equal(await page.locator("[data-survey-picker]").isHidden(), true);
+  assert.ok(await page.locator("[data-picker-fallback]").isVisible());
+  assert.equal(await page.locator("[data-survey-picker] canvas").count(), 0);
+  assert.equal(await page.getByRole("table").count(), 1);
+  assert.deepEqual(await page.getByRole("columnheader").allTextContents(), [
+    "Site",
+    "Speed distribution",
+    "P50",
+    "P85",
+    "P98",
+    "Limit",
+    "% >20",
+    "% >30",
+    "Tracks",
+  ]);
   assert.ok(
-    await page.getByRole("button", { name: "P50 / limit" }).isVisible(),
+    (await page.locator(".sv-picker3d__roads").getAttribute("d")).length > 100,
   );
+  assert.equal(await page.getByText("Download Cycle map").count(), 0);
+  const table = page.getByRole("table");
+  await table.getByRole("button", { name: "% >30" }).click();
   assert.equal(
-    await page
-      .locator(
-        '[data-site-row][data-site="columbus-broadway"] [data-median-tone="under"]',
-      )
-      .evaluate((node) => getComputedStyle(node).color),
-    "rgb(56, 189, 248)",
+    await table
+      .getByRole("columnheader", { name: "% >30" })
+      .getAttribute("aria-sort"),
+    "ascending",
   );
-  assert.equal(
-    await page
-      .locator(
-        '[data-site-row][data-site="ashbury-downey"] [data-median-tone="over"]',
-      )
-      .evaluate((node) => getComputedStyle(node).color),
-    "rgb(220, 120, 64)",
+});
+
+test("survey controls and badges are in their final groups before JavaScript", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
+  await offline(context, server);
+  const page = await context.newPage();
+  await page.goto(`${server.url}/surveys/${site}/`);
+  assert.ok(
+    await page.locator(".sv-lens__head [data-scene-tools]").isVisible(),
   );
-  assert.equal(
+  assert.ok(await page.locator(".scene-stage__notes .sv-preview").isVisible());
+  assert.ok(
     await page
-      .locator(".sv-list__map")
-      .evaluate((el) => getComputedStyle(el).display),
-    "block",
+      .locator(".scene-stage__notes [data-scene-generator]")
+      .isVisible(),
+  );
+  assert.ok(
+    await page.getByRole("link", { name: "Next site" }).getAttribute("href"),
   );
 });
 
@@ -251,7 +280,9 @@ test("the playlist warms the incoming recording before routing inside full scree
   const rate = active.getByRole("combobox", { name: "Playback speed" });
   // This orbit reaches its next site's tangent early in a fresh lap.
   await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
-  await next.waitFor({ timeout: 45000 });
+  await active
+    .locator("[data-survey-repeat]:enabled")
+    .waitFor({ timeout: 45000 });
   const originalTitle = await active
     .getByRole("heading", { level: 1 })
     .textContent();
@@ -270,7 +301,7 @@ test("the playlist warms the incoming recording before routing inside full scree
       Boolean(
         node
           .closest("[data-flight-map-slot]")
-          ?.previousElementSibling.matches(".sv-loc-controls"),
+          ?.previousElementSibling.matches("[data-scene-tools]"),
       ),
     ),
     true,
@@ -473,7 +504,9 @@ test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mo
   await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
   const active = page.locator("[data-survey-route]:not([data-staged])");
   const next = active.getByRole("link", { name: "Next site" });
-  await next.waitFor({ timeout: 45000 });
+  await active
+    .locator("[data-survey-repeat]:enabled")
+    .waitFor({ timeout: 45000 });
   const original = page.url();
   const destination = await next.getAttribute("href");
   assert.equal(await page.evaluate(() => document.fullscreenElement), null);

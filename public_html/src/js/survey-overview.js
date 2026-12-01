@@ -1,11 +1,11 @@
 /**
  * The 3D survey picker on /surveys/: one city overview with a pin per site
- * and the site list beside it. Choosing a site flies the camera to its pin,
+ * and the site table below it. Choosing a site flies the camera to its pin,
  * changes the address without a reload and brings that site's page in, with
  * its 3D player. "← Surveys" (or Back) disposes of the player and flies out.
  *
  * Without WebGL, or when the reader prefers reduced motion, this does not
- * mount: the listing's 2D map and plain links stay. Every row is a real link,
+ * mount: the same map stays in its static, north-up view. Every row is a real link,
  * and the site pages work on their own, so a failed fetch falls back to an
  * ordinary page load.
  */
@@ -50,25 +50,26 @@ function applyPose(camera, pose) {
 }
 
 export async function mountSurveyPicker(root, options) {
-  const { sites, prefix = "/", coastlineURL } = options;
-  const canvas = root.querySelector("canvas");
+  const { sites, prefix = "/", coastlineURL, arterialsURL } = options;
+  const fallback = root.querySelector("[data-picker-fallback]");
+  const canvas = document.createElement("canvas");
+  canvas.className = "sv-picker3d__canvas";
+  canvas.setAttribute("aria-hidden", "true");
   const labels = root.querySelector("[data-picker-labels]");
-  const list = root.querySelector("[data-picker-list]");
-  const search = root.querySelector("[data-picker-search]");
+  const listing = root.closest("[data-survey-list]");
   const main = root.closest("main") ?? document.body;
-  const listing = document.querySelector("[data-survey-list]");
   const pageTitle = document.title;
   const byId = new Map(sites.map((s) => [s.id, s]));
   const listingURL = pageURL(prefix, "/surveys/");
 
-  root.hidden = false;
-  document.documentElement.classList.add("sv-picker-on");
-
   // --- scene ---------------------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  const { scene, ready } = createSurveyCity(coastlineURL);
-  void ready.then(() => render());
+  const { scene, ready } = createSurveyCity(
+    coastlineURL,
+    undefined,
+    arterialsURL,
+  );
   const camera = new THREE.PerspectiveCamera(40, 1, 10, 60000);
 
   const pins = new THREE.Group();
@@ -129,8 +130,8 @@ export async function mountSurveyPicker(root, options) {
   let hovered = null;
 
   function resize() {
-    const w = canvas.clientWidth || 1;
-    const h = canvas.clientHeight || 1;
+    const w = root.clientWidth || 1;
+    const h = root.clientHeight || 1;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -142,17 +143,6 @@ export async function mountSurveyPicker(root, options) {
   const projected = new THREE.Vector3();
   function render() {
     applyPose(camera, pose);
-    // Centre the view on the part the list does not cover: right of it on a
-    // wide screen, above it where it is a bottom sheet.
-    const w = canvas.clientWidth || 1;
-    const h = canvas.clientHeight || 1;
-    const panel = list?.closest(".sv-picker3d__list");
-    const k = (pose.shift ?? 0) * 0.5;
-    const side = panel && panel.offsetHeight >= h * 0.8;
-    const dx = panel && side ? -k * (panel.offsetWidth + 20) : 0;
-    const dy = panel && !side ? k * (panel.offsetHeight + 8) : 0;
-    if (dx || dy) camera.setViewOffset(w, h, dx, dy, w, h);
-    else camera.clearViewOffset();
     for (const g of pins.children) {
       const on = g.userData.site.id === hovered;
       g.userData.head.scale.setScalar(on ? 1.5 : 1);
@@ -182,8 +172,8 @@ export async function mountSurveyPicker(root, options) {
   function setHover(id) {
     if (hovered === id) return;
     hovered = id;
-    for (const row of list?.querySelectorAll("[data-picker-site]") ?? [])
-      row.toggleAttribute("data-hover", row.dataset.pickerSite === id);
+    for (const row of listing.querySelectorAll("[data-site-row]"))
+      row.toggleAttribute("data-hover", row.dataset.site === id);
     canvas.style.cursor = id && byId.get(id)?.opens ? "pointer" : "";
     render();
   }
@@ -251,31 +241,28 @@ export async function mountSurveyPicker(root, options) {
   });
 
   // --- list ----------------------------------------------------------------
-  for (const row of list?.querySelectorAll("[data-picker-site]") ?? []) {
-    const id = row.dataset.pickerSite;
+  for (const row of listing.querySelectorAll("[data-site-row]")) {
+    const id = row.dataset.site;
     row.addEventListener("pointerenter", () => setHover(id));
     row.addEventListener("pointerleave", () => setHover(null));
     row.addEventListener("focusin", () => setHover(id));
     const link = row.querySelector("a");
     link?.addEventListener("click", (e) => {
+      if (!canvas.isConnected) return;
       const site = byId.get(id);
-      if (!site?.opens || e.metaKey || e.ctrlKey || e.shiftKey || e.button)
+      if (
+        !site?.opens ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button
+      )
         return;
       e.preventDefault();
       void open(site).then(settle);
     });
   }
-  search?.addEventListener("input", () => {
-    const q = search.value.trim().toLowerCase();
-    for (const row of list?.querySelectorAll("[data-picker-site]") ?? []) {
-      const site = byId.get(row.dataset.pickerSite);
-      row.hidden = Boolean(
-        q &&
-        !`${site?.title ?? ""} ${site?.cell ?? ""}`.toLowerCase().includes(q),
-      );
-    }
-  });
-
   // --- site view -----------------------------------------------------------
   let view = "overview";
   let current = null; // { site, container, handle }
@@ -319,8 +306,7 @@ export async function mountSurveyPicker(root, options) {
     for (const style of route.styles)
       container.append(document.adoptNode(style));
     container.append(document.adoptNode(route.node));
-    root.hidden = true;
-    if (listing) listing.hidden = true;
+    listing.hidden = true;
     main.prepend(container);
     document.title = route.title || pageTitle;
     window.scrollTo(0, 0);
@@ -348,8 +334,7 @@ export async function mountSurveyPicker(root, options) {
     current = null;
     handle?.dispose?.();
     container.remove();
-    if (listing) listing.hidden = false;
-    root.hidden = false;
+    listing.hidden = false;
     root.classList.remove("sv-picker3d--leaving");
     document.title = pageTitle;
     window.scrollTo(0, 0);
@@ -357,8 +342,8 @@ export async function mountSurveyPicker(root, options) {
     pose = sitePose(site);
     await fly(home);
     view = "overview";
-    list
-      ?.querySelector(`[data-picker-site="${CSS.escape(site.id)}"] a`)
+    listing
+      .querySelector(`[data-site="${CSS.escape(site.id)}"] a`)
       ?.focus({ preventScroll: true });
   }
 
@@ -385,11 +370,13 @@ export async function mountSurveyPicker(root, options) {
     behind = false;
     follow();
   }
+  await ready;
+  resize();
+  fallback.replaceWith(canvas);
+  root.dataset.pickerReady = "";
+  window.addEventListener("resize", resize);
   window.addEventListener("popstate", follow);
   history.replaceState({ surveySite: null }, "");
-
-  window.addEventListener("resize", resize);
-  resize();
   return {
     open: (id) => open(byId.get(id)),
     close,

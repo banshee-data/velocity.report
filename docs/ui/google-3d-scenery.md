@@ -12,10 +12,12 @@ vehicle chase views. Absolute field accuracy and live performance measurements r
   also has a Three.js Gerardus view (`SiteScene3D.svelte`) and Leaflet map tools. This spike uses
   the public player, where the published captures, registration sidecars and vectors already
   travel together. The SF driving game and the operator app keep their existing renderer paths.
-- The public `/surveys/` catalogue's CyclOSM prompt (`scene-map-mode.js`) and the operator
-  locator (`osmConsent.ts`) establish the local acknowledgment pattern. The survey prompt uses a
-  native dialog and its own versioned storage key. A remembered acknowledgment allows another
-  deliberate enable. Reload, navigation and back/forward restore start with imagery off.
+- The survey imagery prompt uses a native dialog and its own versioned storage key. A remembered
+  acknowledgment allows another deliberate enable. Reload, navigation and back/forward restore
+  start with imagery off. The public survey listing serves its arterial map from local
+  [San Francisco Public Works centrelines](https://data.sf.gov/d/3psu-pn9h), using the same active
+  street classes 1–3 as Gerardus. The checked-in PDDL-1.0 vector is built with
+  [the arterial export tool](../../tools/s2-archive/survey-arterials.py).
 - NASA-AMMOS 3DTilesRendererJS v0.5.4 is Apache-2.0 and accepts Three.js ≥0.167. The public
   player already uses Three.js 0.186.1. Tile traversal uses the current Three camera and screen
   resolution, with a 20-pixel screen-space error target and a 96 MiB in-memory tile cache target.

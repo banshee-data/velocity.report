@@ -1,5 +1,5 @@
 import { surveyPinColour } from "./scene-colours.js";
-import { loadCoastline } from "./survey-city-scene.js";
+import { loadMapLines } from "./survey-city-scene.js";
 import { cityXY, pickerSiteLabel } from "./survey-picker-model.js";
 
 const WIDTH = 270;
@@ -41,7 +41,7 @@ export function mountSurveyFlightMap(
     "aria-hidden": "true",
   });
   map.append(coast);
-  void loadCoastline(coastlineURL, signal).then((rings) => {
+  void loadMapLines(coastlineURL, signal).then((rings) => {
     if (signal.aborted) return;
     coast.setAttribute(
       "d",

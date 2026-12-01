@@ -94,6 +94,23 @@ test("fixed speed colours and displayed values agree at all three band edges", (
   );
 });
 
+test("the listing uses the recorded 30 mph boundary before display rounding", () => {
+  const report = {
+    track_count: 3,
+    histogram: [
+      { start_mph: 25, count: 1 },
+      { start_mph: 30, count: 2 },
+    ],
+    track_peaks: [29.99, 30, 30.01].map((mph) => ({ mph })),
+    p98: 30.01,
+  };
+  const speed = summariseSpeed(report);
+  assert.equal(speed.p98, 30);
+  assert.equal(speed.p98Above30, true);
+  assert.equal(shareAbove(speed, 30), 1 / 3);
+  assert.equal(summariseSpeed({ ...report, p98: 30 }).p98Above30, false);
+});
+
 test("strict speed shares count recorded peaks beyond each threshold, excluding equality", () => {
   const report = {
     track_count: 5,
