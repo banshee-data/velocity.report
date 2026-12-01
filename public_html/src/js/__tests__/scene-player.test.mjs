@@ -11,6 +11,7 @@ import {
   buildTrailSegments,
   buildRegionRing,
   createTeardown,
+  dampTrackLabel,
   buildTrailHistories,
   pointerToNDC,
   projectTrackLabel,
@@ -84,6 +85,24 @@ test("zooming out keeps crowded labels at their boxes' roof anchors", () => {
   assert.equal(projectTrackLabel(b, right.edges, camera), false);
   left.dispose(scene);
   right.dispose(scene);
+});
+
+test("Chase labels soften roof jitter by elapsed time and cap their lag", () => {
+  const anchor = { x: 100, y: 100, time: 0 };
+  assert.equal(dampTrackLabel(anchor, 106, 100, 16), true);
+  assert.ok(anchor.x > 100 && anchor.x < 102);
+
+  const singleDraw = { x: 100, y: 100, time: 0 };
+  dampTrackLabel(anchor, 106, 100, 32);
+  dampTrackLabel(singleDraw, 106, 100, 32);
+  assert.deepEqual(anchor, singleDraw);
+
+  const roof = { x: 250, y: 240 };
+  assert.equal(dampTrackLabel(anchor, roof.x, roof.y, 48), true);
+  assert.ok(Math.hypot(anchor.x - roof.x, anchor.y - roof.y) <= 8);
+  assert.ok(roof.y - anchor.y <= 3);
+  assert.equal(dampTrackLabel(anchor, roof.x, roof.y, 600), false);
+  assert.deepEqual(anchor, { ...roof, time: 600 });
 });
 
 describe("buildTrailHistories", () => {

@@ -372,11 +372,15 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     const labels = box(".scene-stage__notes");
     const research = box(".scene-stage__notes .sv-preview");
     const pipeline = box(".scene-stage__notes [data-scene-generator]");
+    const transport = box(".scene-transport");
     return {
       aligned:
         Math.abs(card.left - credit.left) < 1 &&
         Math.abs(card.right - credit.right) < 1,
       creditFirst: credit.bottom <= labels.top,
+      equalGaps:
+        transport.top - Math.max(research.bottom, pipeline.bottom) ===
+        research.left - pipeline.right,
       sharedRow:
         Math.abs(
           research.top + research.bottom - pipeline.top - pipeline.bottom,
@@ -387,6 +391,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   assert.deepEqual(desktopHud, {
     aligned: true,
     creditFirst: true,
+    equalGaps: true,
     sharedRow: true,
     duplicateDate: false,
   });

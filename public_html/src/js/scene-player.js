@@ -349,6 +349,23 @@ export function projectTrackLabel(projected, box, camera) {
   );
 }
 
+// Dampen small projected roof movements while keeping the label close
+// through quick camera moves and changes in the track's measured dimensions.
+export function dampTrackLabel(anchor, x, y, now) {
+  const dx = anchor.x - x;
+  const dy = anchor.y - y;
+  const distance = Math.hypot(dx, dy);
+  const elapsed = Math.max(0, now - anchor.time);
+  const lag = Math.min(8, distance * Math.exp(-elapsed / 85));
+  const moving = lag > 0.25;
+  const fraction = moving ? lag / distance : 0;
+  anchor.x = x + dx * fraction;
+  // Limit upward lag more tightly so the badge stays just above the roof.
+  anchor.y = y + Math.max(-3, dy * fraction);
+  anchor.time = now;
+  return moving;
+}
+
 /** One rendered track: a box, its edges, and a trail line. */
 export class TrackVisual {
   constructor(scene, colour) {
@@ -1300,12 +1317,15 @@ export async function mountScenePlayer({
         visual.setSceneryOutline(createOutline);
     hadSceneryOutline = Boolean(createOutline);
     renderer.render(scene, renderedCamera);
-    positionLabels(renderedCamera);
+    positionLabels(renderedCamera, sceneryCamera?.mode === "chase");
   }
 
   // Speed labels are HTML positioned over the canvas rather than sprites: text
   // stays crisp at any zoom, and no texture is allocated per track.
   const labels = new Map();
+  let labelAnchors = new WeakMap();
+  let labelWidth;
+  let labelHeight;
 
   function labelFor(id) {
     let el = labels.get(id);
@@ -1321,10 +1341,16 @@ export async function mountScenePlayer({
 
   const projected = new THREE.Vector3();
 
-  function positionLabels(camera) {
+  function positionLabels(camera, damp = false) {
     if (!ui.labelLayer) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (w !== labelWidth || h !== labelHeight) {
+      labelAnchors = new WeakMap();
+      labelWidth = w;
+      labelHeight = h;
+    }
+    const now = damp ? performance.now() : 0;
     for (const [id, el] of labels) {
       const visual = visuals.get(id);
       const box = visual?.edges;
@@ -1336,12 +1362,24 @@ export async function mountScenePlayer({
           : 0;
       if (opacity === 0 || !projectTrackLabel(projected, box, camera)) {
         el.style.visibility = "hidden";
+        labelAnchors.delete(el);
         continue;
+      }
+      let x = ((projected.x + 1) / 2) * w;
+      let y = ((1 - projected.y) / 2) * h - 2;
+      if (damp) {
+        const anchor = labelAnchors.get(el);
+        if (anchor) {
+          if (dampTrackLabel(anchor, x, y, now)) markDirty();
+          ({ x, y } = anchor);
+        } else {
+          labelAnchors.set(el, { x, y, time: now });
+        }
       }
       el.style.visibility = "visible";
       el.style.opacity = String(opacity);
-      el.style.left = `${((projected.x + 1) / 2) * w}px`;
-      el.style.top = `${((1 - projected.y) / 2) * h - 2}px`;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
     }
   }
 
@@ -1785,7 +1823,10 @@ export async function mountScenePlayer({
   }
 
   function setSceneryCameraMode(mode) {
-    if (sceneryCamera.mode !== mode) clearChaseLimit();
+    if (sceneryCamera.mode !== mode) {
+      clearChaseLimit();
+      labelAnchors = new WeakMap();
+    }
     sceneryCamera.setMode(mode);
     syncFlyToggle();
   }
