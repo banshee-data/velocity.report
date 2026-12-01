@@ -897,15 +897,19 @@ the geometry and the outcome; let a human apply the law.
 
 ### 8.11 Stop behaviour
 
-| Feature                  | Definition                                                                      | Units | Scope  | Map | RS   | Bench                | Form |
-| ------------------------ | ------------------------------------------------------------------------------- | ----- | ------ | --- | ---- | -------------------- | ---- |
-| `approach_speed_stop`    | Speed at a stated distance upstream                                             | m/s   | single | yes | high | `local_distribution` | E    |
-| `braking_onset_distance` | Distance from the stop line at braking onset                                    | m     | single | yes | high | n/a                  | E    |
-| `min_speed`              | Minimum speed over the approach                                                 | m/s   | single | no  | high | n/a                  | E    |
-| `stop_position`          | Signed distance of the vehicle's front face from the stop line at minimum speed | m     | single | yes | high | `legal`              | E    |
-| `stop_duration`          | Time below a stated speed epsilon                                               | s     | single | no  | high | `legal`              | E    |
-| `crossing_speed`         | Speed at the stop line                                                          | m/s   | single | yes | high | n/a                  | E    |
-| `stop_outcome`           | `full_stop`, `rolling_stop`, `no_stop`                                          | enum  | single | yes | high | `legal`              | E    |
+The 0.5.3 S-MET prototype pairs minimum ground speed with contiguous stationary dwell for
+one directed approach. Geometry, cadence, censoring and release acceptance are specified in the
+[LiDAR variable cadence and stop measurement plan](lidar-variable-cadence-stop-measurement-plan.md).
+
+| Feature                  | Definition                                                                             | Units | Scope  | Map | RS   | Bench                | Form |
+| ------------------------ | -------------------------------------------------------------------------------------- | ----- | ------ | --- | ---- | -------------------- | ---- |
+| `approach_speed_stop`    | Speed at a stated distance upstream                                                    | m/s   | single | yes | high | `local_distribution` | E    |
+| `braking_onset_distance` | Distance from the stop line at braking onset                                           | m     | single | yes | high | n/a                  | E    |
+| `min_speed`              | Minimum speed over the approach                                                        | m/s   | single | no  | high | n/a                  | E    |
+| `stop_position`          | Signed distance of the vehicle's front face from the stop line at minimum speed        | m     | single | yes | high | `legal`              | E    |
+| `stop_duration`          | Time below a stated speed epsilon                                                      | s     | single | no  | high | `legal`              | E    |
+| `crossing_speed`         | Speed at the stop line                                                                 | m/s   | single | yes | high | n/a                  | E    |
+| `stop_outcome`           | `full_stop`, `rolling_stop`, `no_stop`, or indeterminate when evidence is insufficient | enum  | single | yes | high | `legal`              | E    |
 
 **Physical cessation and legal compliance are separate.** `min_speed` below an epsilon is a
 physical fact with a measurement uncertainty. Whether it satisfies a jurisdiction's
