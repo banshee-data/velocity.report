@@ -1,5 +1,6 @@
 import {
 	bandLabel,
+	coverageColour,
 	faceArea,
 	mapProjector,
 	openRouteFiles,
@@ -7,7 +8,7 @@ import {
 	runsOfSamples,
 	sampleAt,
 	type Sample
-} from './route-debug.js';
+} from '#lib/slam/route-debug.js';
 
 const fixture = (name: string, data: unknown) =>
 	({
@@ -149,4 +150,110 @@ test('preserves registration holes in the drawn track and cursor', () => {
 	expect(runsOfSamples(points, 0.15).map((part) => part.length)).toEqual([2, 1]);
 	expect(sampleAt(points, 0.11, 0.05)?.frame).toBe(1);
 	expect(sampleAt(points, 0.25, 0.05)).toBeUndefined();
+});
+
+const graph = {
+	schema: 'gerardus/route-graph/v0',
+	frame_id: 'site',
+	epoch_utc: '2026-11-01T00:00:00Z',
+	bridge_run_id: 'run',
+	export: '/local/route/export',
+	origin_lat_deg: 37.8,
+	origin_lon_deg: -122.4
+};
+const passStats = {
+	registered_share: 0.9,
+	path_length_m: 20,
+	rms_turning_m: 0.05,
+	rms_straight_m: null
+};
+const bridge = {
+	schema: 'gerardus/route-bridge-report/v0',
+	...source,
+	export: graph.export,
+	window_s: [0, 2],
+	rotation_hz: 10,
+	pass1: passStats,
+	pass2: passStats,
+	reverse: { end_disagreement_m: 1, max_disagreement_m: 2 },
+	handovers: { end: { passed: false, p75_m: 0.2, reason: 'residual' } },
+	notes: ['one endpoint failed']
+};
+
+test('links the run graph, bridge, reverse trajectory and selected wall reports', async () => {
+	const rotations = [{ frame: 0, t: 0, registered: true, rank: 6, keyframe: true }];
+	const route = await openRouteFiles([
+		fixture('graph.json', graph),
+		fixture('bridge.json', bridge),
+		fixture('rotations.json', rotations),
+		fixture('odometry.json', trajectory('local', [sample(0, [0, 0, 0])])),
+		fixture('odometry-reverse.json', trajectory('local', [sample(0, [0, 0, 0])])),
+		fixture('solved-b_only.json', trajectory('site', [sample(0, [1, 2, 3])])),
+		fixture('coverage.json', coverage),
+		fixture('coverage-sensor.json', { ...coverage, height_datum: 'nearest-sensor' })
+	]);
+	expect(route.label).toBe('route / export');
+	expect(route.rotations).toEqual(rotations);
+	expect(route.bridge?.handovers.end.passed).toBe(false);
+	expect(route.coverage).toHaveLength(2);
+	expect(routeTracks(route, 'b_only').tracks.map((t) => t.id)).toEqual([
+		'pass2',
+		'reverse',
+		'b_only'
+	]);
+	const local = routeTracks(route, '');
+	expect(local.origin).toBeUndefined();
+	expect(local.tracks).toHaveLength(2);
+	expect(local.tracks[1].points[0].p_m).toEqual([0, 0, 0]);
+});
+
+test('keeps unplaced and unpaired traces out of the geographic overlay', async () => {
+	const route = await openRouteFiles([
+		fixture('graph.json', graph),
+		fixture('odometry.json', trajectory('local', [sample(0, [1, 2, 3])])),
+		fixture('solved-b_only.json', trajectory('site', [sample(3, [4, 5, 6])]))
+	]);
+	expect(routeTracks(route, 'b_only').tracks.map((t) => t.id)).toEqual(['b_only']);
+	expect(routeTracks(route, '').tracks.map((t) => t.id)).toEqual(['pass2']);
+	await expect(
+		openRouteFiles([
+			fixture('graph.json', graph),
+			fixture('solved-b_only.json', trajectory('other-site', [sample(0, [1, 2, 3])]))
+		])
+	).rejects.toThrow('coordinate frame');
+	await expect(
+		openRouteFiles([
+			fixture('graph.json', { ...graph, origin_lat_deg: 51.5 }),
+			fixture('coverage.json', coverage)
+		])
+	).rejects.toThrow('site frames');
+});
+
+test.each([
+	['graph.json', { ...graph, origin_lon_deg: 239 }],
+	['bridge.json', { ...bridge, pass2: { ...passStats, registered_share: 9 } }],
+	['rotations.json', [{ frame: 0, t: 'zero', rank: 6, registered: true, keyframe: true }]],
+	['odometry.json', trajectory('local', [sample(0, [0, 0, 0], [0, 0, 0, 0])])],
+	['odometry-pass1.json', trajectory('local', [sample(0, [0, 0, 0]), sample(0, [1, 0, 0])])],
+	['coverage.json', { ...coverage, origin_lat_lon: [37.8] }],
+	['coverage.json', { ...coverage, skipped_intervals: [{ reason: 'clock', from_s: 2, to_s: 1 }] }],
+	[
+		'coverage.json',
+		{ ...coverage, buildings: { b: { ...coverage.buildings.b, faces: [] }, bad: {} } }
+	]
+])('rejects a malformed %s artifact', async (name, value) => {
+	await expect(openRouteFiles([fixture(name, value)])).rejects.toThrow(
+		'unsupported Gerardus format'
+	);
+});
+
+test('reports unknown and oversized local files and uses distinct coverage colours', async () => {
+	await expect(openRouteFiles([fixture('segment.las', {})])).rejects.toThrow(
+		'Choose a Gerardus run folder'
+	);
+	await expect(
+		openRouteFiles([{ ...fixture('coverage.json', {}), size: 129 * 1024 * 1024 } as File])
+	).rejects.toThrow('exceeds 128 MiB');
+	expect(bandLabel([3, 6, 12], 0)).toBe('0 to 3 m');
+	expect(new Set([null, 0, 0.05, 0.2, 0.5].map(coverageColour)).size).toBe(5);
 });

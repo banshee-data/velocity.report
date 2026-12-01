@@ -190,12 +190,12 @@
 			>
 				<Icon data={mdiFolderOpenOutline} size={17} /> Open run folder
 			</button>
-			<button type="button" class="action" disabled={busy} onclick={() => filesInput.click()}
-				>Add JSON files</button
-			>
-			{#if route.label}<button type="button" class="action" disabled={busy} onclick={clear}
-					>Clear</button
-				>{/if}
+			<button type="button" class="action" disabled={busy} onclick={() => filesInput.click()}>
+				Add JSON files
+			</button>
+			{#if route.label}<button type="button" class="action" disabled={busy} onclick={clear}>
+					Clear
+				</button>{/if}
 		</div>
 	</header>
 
@@ -246,8 +246,10 @@
 						type="button"
 						class="action ml-auto"
 						disabled={!hasMap}
-						onclick={() => fitRequest++}>Fit map</button
+						onclick={() => fitRequest++}
 					>
+						Fit map
+					</button>
 				</div>
 				{#if hasMap}
 					{#key Boolean(geometry.origin)}
@@ -347,12 +349,12 @@
 							</select>
 						</label>
 						<div class="mt-4 flex items-baseline gap-2">
-							<strong class="text-3xl font-semibold tabular-nums"
-								>{percent(chosenArea?.supported_share)}</strong
-							>
-							<span class="text-surface-content/65 text-sm"
-								>{band < 0 ? 'All heights' : bandLabel(coverage.edges, band)}</span
-							>
+							<strong class="text-3xl font-semibold tabular-nums">
+								{percent(chosenArea?.supported_share)}
+							</strong>
+							<span class="text-surface-content/65 text-sm">
+								{band < 0 ? 'All heights' : bandLabel(coverage.edges, band)}
+							</span>
 						</div>
 						<p class="text-surface-content/75 mt-1 text-sm">
 							{squareMetres(chosenArea?.supported_m2)} of {squareMetres(chosenArea?.eligible_m2)} eligible
@@ -362,13 +364,13 @@
 						</p>
 
 						<table class="mt-4 w-full text-sm tabular-nums">
-							<thead
-								><tr class="text-surface-content/65 text-xs">
+							<thead>
+								<tr class="text-surface-content/65 text-xs">
 									<th scope="col" class="text-left font-medium">Height band</th>
 									<th scope="col" class="text-right font-medium">Supported / eligible</th>
 									<th scope="col" class="text-right font-medium">Share</th>
-								</tr></thead
-							>
+								</tr>
+							</thead>
 							<tbody>
 								{#each [coverage.area, ...coverage.by_height] as a, i (i)}
 									<tr class:band-selected={band === i - 1}>
@@ -384,9 +386,9 @@
 												{i === 0 ? 'All heights' : bandLabel(coverage.edges, i - 1)}
 											</button>
 										</th>
-										<td class="text-right text-xs"
-											>{format.format(a.supported_m2)} / {format.format(a.eligible_m2)} m²</td
-										>
+										<td class="text-right text-xs">
+											{format.format(a.supported_m2)} / {format.format(a.eligible_m2)} m²
+										</td>
 										<td class="pl-2 text-right">{percent(a.supported_share)}</td>
 									</tr>
 								{/each}
@@ -399,9 +401,9 @@
 						{/if}
 						<div class="text-surface-content/65 mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
 							{#each [['#6b7280', 'Unavailable'], ['#e55a65', '0%'], ['#f59e0b', 'Below 10%'], ['#f4d35e', '10–30%'], ['#4ade80', '30%+']] as [colour, label] (label)}
-								<span class="flex items-center gap-1"
-									><span class="dot" style:background={colour}></span>{label}</span
-								>
+								<span class="flex items-center gap-1">
+									<span class="dot" style:background={colour}></span>{label}
+								</span>
 							{/each}
 						</div>
 					{:else}
@@ -422,16 +424,17 @@
 									onchange={(e) => pickFace(e.currentTarget.value, 0)}
 								>
 									<option value="">Select a building</option>
-									{#each Object.keys(coverage.buildings).sort() as id (id)}<option value={id}
-											>{id}</option
-										>{/each}
+									{#each Object.keys(coverage.buildings).sort() as id (id)}<option value={id}>
+											{id}
+										</option>{/each}
 								</select>
 							</label>
 							<label class="control">
 								Face
 								<select bind:value={selectedIndex} disabled={!building}>
-									{#each building?.faces ?? [] as _, i (i)}<option value={i}>Face {i + 1}</option
-										>{/each}
+									{#each building?.faces ?? [] as _, i (i)}<option value={i}>
+											Face {i + 1}
+										</option>{/each}
 								</select>
 							</label>
 						</div>
@@ -461,8 +464,9 @@
 						<label class="control">
 							Inspect pass
 							<select bind:value={activePass}>
-								{#each geometry.tracks as t (t.id)}<option value={t.id}>{PASSES[t.id].label}</option
-									>{/each}
+								{#each geometry.tracks as t (t.id)}<option value={t.id}>
+										{PASSES[t.id].label}
+									</option>{/each}
 							</select>
 						</label>
 					{/if}
@@ -470,24 +474,24 @@
 				{#if route.bridge}
 					<div class="overflow-x-auto">
 						<table class="diagnostics mt-3 w-full text-sm tabular-nums">
-							<thead
-								><tr
-									><th scope="col">Pass</th><th scope="col">Registered</th><th scope="col"
-										>Turning RMS</th
-									><th scope="col">Straight RMS</th><th scope="col">Travel</th></tr
-								></thead
-							>
+							<thead>
+								<tr>
+									<th scope="col">Pass</th><th scope="col">Registered</th><th scope="col">
+										Turning RMS
+									</th><th scope="col">Straight RMS</th><th scope="col">Travel</th>
+								</tr>
+							</thead>
 							<tbody>
 								{#each ['pass1', 'pass2'] as id (id)}
 									{@const key = id as 'pass1' | 'pass2'}
 									{@const stats = route.bridge[key]}
-									<tr
-										><th scope="row">{PASSES[key].label}</th><td
-											>{percent(stats.registered_share)}</td
-										><td>{decimal(stats.rms_turning_m, 3)} m</td><td
-											>{decimal(stats.rms_straight_m, 3)} m</td
-										><td>{decimal(stats.path_length_m, 0)} m</td></tr
-									>
+									<tr>
+										<th scope="row">{PASSES[key].label}</th><td>
+											{percent(stats.registered_share)}
+										</td><td>{decimal(stats.rms_turning_m, 3)} m</td><td>
+											{decimal(stats.rms_straight_m, 3)} m
+										</td><td>{decimal(stats.path_length_m, 0)} m</td>
+									</tr>
 								{/each}
 							</tbody>
 						</table>
