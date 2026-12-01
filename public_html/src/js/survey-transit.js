@@ -160,6 +160,7 @@ export async function flyBetweenSurveys({
   coastlineURL,
   alive,
   departNow,
+  showCountdown = outgoing.setCountdown,
   onAlignmentReady,
   startIncoming,
   transferScenery,
@@ -187,7 +188,7 @@ export async function flyBetweenSurveys({
     const linedUp = await outgoing.playback.waitForSurveyTangent(
       route.radialBearing,
       alive,
-      outgoing.setCountdown,
+      showCountdown,
       departNow,
     );
     if (!linedUp) return false;

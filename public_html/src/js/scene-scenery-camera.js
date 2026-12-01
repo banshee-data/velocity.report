@@ -23,8 +23,9 @@ export function createSceneryCamera(orbit, controls, grounding) {
     get historySeconds() {
       return mode === "chase" ? CHASE_HISTORY_SECONDS : 0;
     },
-    observe(frame, partIndex, history, mask) {
-      if (mode === "chase") chase.observe(frame, partIndex, history, mask);
+    observe(frame, partIndex, history, mask, playback) {
+      if (mode === "chase")
+        chase.observe(frame, partIndex, history, mask, playback);
     },
     advance(seconds) {
       return mode === "chase" && chase.advance(seconds);

@@ -460,13 +460,20 @@ body:has(.sv-shell) {
   font-size: 0.85em;
 }
 [data-survey-next] > [data-survey-go],
-[data-survey-next][data-can-go]:is(:hover, :focus-visible)
-  > [data-survey-arrow],
+[data-survey-next][data-can-go]:focus-visible > [data-survey-arrow],
 .sv-flight-map-slot {
   display: none;
 }
-[data-survey-next][data-can-go]:is(:hover, :focus-visible) > [data-survey-go] {
+[data-survey-next][data-can-go]:focus-visible > [data-survey-go] {
   display: inline;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-survey-next][data-can-go]:hover > [data-survey-arrow] {
+    display: none;
+  }
+  [data-survey-next][data-can-go]:hover > [data-survey-go] {
+    display: inline;
+  }
 }
 [data-survey-host]:fullscreen .sv-flight-map-slot:not(:empty) {
   display: block;
@@ -1641,6 +1648,7 @@ body:has(.sv-shell) {
 .sv-lens--scene:not(:has(> #evidence[hidden])) {
   --lens-transport: 136px;
   --lens-inline-inset: 36px;
+  --lens-label-gap: 4px;
   --lens-card-radius: 14px;
   --lens-cutaway-inset: 10%;
   --lens-hud: rgba(8, 11, 15, 0.82);
@@ -1676,11 +1684,18 @@ body:has(.sv-shell) {
   display: block;
 }
 .sv-lens--scene .scene-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
   aspect-ratio: auto;
   height: calc(100svh - 57px);
   min-height: 600px;
   max-height: 1100px;
   border-radius: 0;
+}
+.sv-lens--scene .scene-stage__canvas {
+  position: absolute;
+  inset: 0;
 }
 [data-survey-host]:fullscreen .scene-stage,
 .sv-lens:fullscreen .scene-stage {
@@ -1710,7 +1725,6 @@ body:has(.sv-shell) {
       rgba(5, 7, 10, 0) calc(var(--lens-transport) + 60px)
     );
 }
-.sv-lens--scene .sv-lens__footer,
 .sv-lens--scene .sv-lens__panel,
 .sv-lens--scene .sv-lens__summary,
 .sv-lens--scene .sv-lens__timeline {
@@ -1915,22 +1929,30 @@ body:has(.sv-shell) {
 .sv-lens__fullscreen[hidden] {
   display: none;
 }
+.sv-lens--scene .sv-lens__footer {
+  display: grid;
+  grid-area: 2 / 1;
+  z-index: 2;
+  justify-self: end;
+  width: var(--lens-sidebar-width);
+  margin: 0 var(--lens-sidebar-inset) var(--lens-label-gap) 0;
+  pointer-events: none;
+}
 .sv-lens--scene .scene-compass {
-  right: var(--lens-sidebar-inset);
-  bottom: calc(var(--lens-transport) + 8px);
+  position: static;
+  grid-area: 1 / 1;
+  place-self: end;
   width: 52px;
   height: 52px;
+  pointer-events: auto;
 }
 .sv-lens--scene .scene-stage__credit-band {
-  position: absolute;
-  z-index: 2;
-  right: var(--lens-sidebar-inset);
-  bottom: calc(var(--lens-transport) + 8px);
-  width: var(--lens-sidebar-width);
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
   min-width: 0;
   display: grid;
-  gap: 4px;
-  pointer-events: none;
+  gap: var(--lens-label-gap);
 }
 .scene-stage__credit-band
   :is(.sv-preview, .scene-scenery-credits, .scene-scenery-status) {
@@ -1950,10 +1972,11 @@ body:has(.sv-shell) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: end;
   justify-content: flex-start;
   min-height: 52px;
   padding-inline-end: 60px;
-  gap: 4px;
+  gap: var(--lens-label-gap);
 }
 .sv-lens--scene .scene-stage__notes:not(:has(> :not([hidden], :empty))) {
   display: none;
@@ -1975,12 +1998,9 @@ body:has(.sv-shell) {
   background: rgba(40, 26, 6, 0.96);
 }
 .sv-lens--scene .sv-lens__transport {
-  position: absolute;
+  grid-area: 3 / 1;
   z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 4px var(--lens-inline-inset) 10px;
+  padding: 0 var(--lens-inline-inset) 10px;
 }
 .sv-lens--scene .sv-lens__transport .scene-transport {
   margin-top: 0;
@@ -2052,15 +2072,7 @@ body:has(.sv-shell) {
     flex: 0 0 auto;
   }
   .sv-lens--scene .scene-stage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto auto;
-    height: calc(100svh - 57px);
     min-height: 620px;
-  }
-  .sv-lens--scene .scene-stage__canvas {
-    position: absolute;
-    inset: 0;
   }
   .sv-lens--scene .sv-lens__head [data-lens-recording] .sv-mono:first-child {
     display: none;
@@ -2069,11 +2081,8 @@ body:has(.sv-shell) {
     background: none;
   }
   .sv-lens--scene .sv-lens__footer {
-    --lens-label-gap: 4px;
-    display: grid;
-    grid-row: 2;
-    grid-column: 1;
-    z-index: 2;
+    justify-self: stretch;
+    width: auto;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 8px;
     align-items: end;
@@ -2081,6 +2090,7 @@ body:has(.sv-shell) {
   }
   .sv-lens__notice {
     position: static;
+    pointer-events: auto;
     grid-area: 1 / 1 / auto / -1;
     margin-bottom: 4px;
     transform: none;
@@ -2100,7 +2110,7 @@ body:has(.sv-shell) {
   }
   .sv-lens--scene .sv-lens__timeline {
     display: block;
-    padding: 6px 10px;
+    padding: 4px 10px;
   }
   .sv-lens--scene .sv-lens__collapse {
     display: inline-grid;
@@ -2210,24 +2220,19 @@ body:has(.sv-shell) {
     display: none;
   }
   .sv-lens--scene .scene-compass {
-    position: static;
     grid-area: 2 / 2 / span 2;
     width: 36px;
     height: 36px;
   }
   .sv-lens--scene .scene-stage__credit-band {
-    position: relative;
-    inset: auto;
     grid-area: 2 / 1;
     justify-self: start;
     width: max-content;
     max-width: 100%;
-    gap: var(--lens-label-gap);
   }
   .sv-lens--scene .scene-stage__notes {
     min-height: 0;
     padding: 0;
-    gap: var(--lens-label-gap);
   }
   .sv-lens--scene .scene-scenery-credits,
   .sv-lens--scene .scene-scenery-status {

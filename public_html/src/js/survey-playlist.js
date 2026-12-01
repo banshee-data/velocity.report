@@ -67,8 +67,14 @@ export async function mountSurveyPlaylist(
     const url = urlFor(site);
     if (!immediate || !activeRequest) {
       void go(site, url, { immediate });
-    } else if (activeRequest.site === site.id && !activeRequest.departed) {
+    } else if (
+      activeRequest.site === site.id &&
+      !activeRequest.departed &&
+      !activeRequest.cancelled
+    ) {
       activeRequest.immediate = true;
+      current.setCountdown?.(null);
+      current.setPending?.(true, `Preparing flight to ${site.title}`);
     } else if (site.id !== current.id) {
       queued = {
         site,
@@ -110,6 +116,10 @@ export async function mountSurveyPlaylist(
     view.player = await mountSurveySite(node, config, url.search, {
       staged,
       onEnd() {
+        if (view.suppressAutoUntilWrap) {
+          view.suppressAutoUntilWrap = false;
+          return false;
+        }
         if (!repeatAll || view !== current || disposed) return false;
         const next = nextSurvey(playlist, view.id);
         if (!next) return false;
@@ -199,7 +209,7 @@ export async function mountSurveyPlaylist(
     let lastSecond = null;
     let pendingMessage;
     const syncNext = () => {
-      const canGo = showMap() && !countdown.hidden;
+      const canGo = !countdown.hidden;
       link.toggleAttribute("data-can-go", canGo);
       link.setAttribute(
         "aria-disabled",
@@ -207,7 +217,6 @@ export async function mountSurveyPlaylist(
       );
       link.title = canGo ? "Go now" : pendingMessage || next.title;
     };
-    view.syncNext = syncNext;
     view.setCountdown = (seconds) => {
       if (seconds === null) {
         if (lastSecond === null && countdown.hidden) return;
@@ -242,6 +251,7 @@ export async function mountSurveyPlaylist(
     link.addEventListener("click", (e) => {
       if (!isPlainClick(e)) return;
       e.preventDefault();
+      if (link.getAttribute("aria-disabled") === "true") return;
       const immediate = link.hasAttribute("data-can-go");
       const pendingSite = immediate && playlistById.get(activeRequest?.site);
       requestFlight(pendingSite || next, immediate);
@@ -250,29 +260,38 @@ export async function mountSurveyPlaylist(
       repeatAll = !repeatAll;
       syncRepeat();
       if (repeatAll) warmIfUpcoming(playback.snapshot());
-      else if (!switching) {
-        view.setCountdown(null);
-        discardWarmup();
-      }
+      else if (switching) activeRequest?.recheck?.();
+      else discardWarmup();
     });
+    let seekRevision = playback.snapshot().seekRevision;
     function warmIfUpcoming(clock) {
-      if (switching) return;
       const remaining = surveyWallTimeRemaining(clock);
+      if (clock.seekRevision !== seekRevision) {
+        seekRevision = clock.seekRevision;
+        view.suppressAutoUntilWrap =
+          remaining <= SURVEY_DEPARTURE_WINDOW_SECONDS;
+      } else if (remaining > SURVEY_DEPARTURE_WINDOW_SECONDS) {
+        // Play at the exact end resets to zero without emitting a wrap.
+        view.suppressAutoUntilWrap = false;
+      }
+      if (switching) {
+        activeRequest?.recheck?.();
+        return;
+      }
       if (
         !repeatAll ||
         !clock.playing ||
         clock.loopOpening ||
         clock.duration <= 0 ||
+        view.suppressAutoUntilWrap ||
         remaining > SURVEY_DEPARTURE_WINDOW_SECONDS
-      ) {
-        view.setCountdown(null);
+      )
         return;
-      }
-      view.setCountdown(remaining);
       if (
         !view.skipEarlyFlight &&
         sitesById.has(view.id) &&
         sitesById.has(next.id) &&
+        clock.orbiting &&
         playback.allowsSurveyFlight()
       )
         void go(next, url, { autoplay: true, beforeEnd: true });
@@ -318,27 +337,61 @@ export async function mountSurveyPlaylist(
     const outgoing = current;
     if (beforeEnd) outgoing.passedEnd = false;
     const address = location.href;
+    const startingClock = outgoing.playback?.snapshot();
     outgoing.setPending?.(true, `Loading ${site.title}`);
     const radius = outgoing.playback?.surveyOrbitRadius();
     const from = sitesById.get(outgoing.id);
     const to = sitesById.get(site.id);
     const loadingRoute = surveyTransitRoute(from, to, radius, radius);
-    let loadingCountdown =
-      !beforeEnd &&
-      !immediate &&
-      loadingRoute &&
-      outgoing.playback.allowsSurveyFlight();
-    function forecastDeparture() {
-      if (
-        !loadingCountdown ||
-        disposed ||
-        request.cancelled ||
-        request.immediate ||
-        activeRequest !== request ||
-        location.href !== address
-      )
+    const orbit = Boolean(
+      outgoing.playback?.allowsSurveyFlight() &&
+      (!autoplay || startingClock.orbiting),
+    );
+    let loadingCountdown = !immediate && loadingRoute && orbit;
+    let lastAlignment;
+    const isCurrentRequest = () =>
+      !disposed && !request.cancelled && location.href === address;
+    const canDepart = () => {
+      if (!isCurrentRequest()) return false;
+      if (request.departed) return true;
+      const clock = outgoing.playback?.snapshot();
+      if (clock?.orbitStops !== startingClock?.orbitStops) return false;
+      if (!autoplay || request.immediate) return true;
+      return (
+        repeatAll &&
+        clock.playing &&
+        !clock.loopOpening &&
+        clock.seekRevision === startingClock.seekRevision
+      );
+    };
+    request.recheck = () => {
+      if (request.departed || request.cancelled || canDepart()) return;
+      request.cancelled = true;
+      outgoing.setCountdown?.(null);
+      discardWarmup();
+    };
+    function showAlignment(seconds) {
+      if (seconds === null || request.immediate || !canDepart()) {
+        outgoing.setCountdown?.(null);
         return;
-      outgoing.setCountdown?.(
+      }
+      if (
+        lastAlignment !== undefined &&
+        (seconds > lastAlignment + SURVEY_DEPARTURE_WINDOW_SECONDS ||
+          (lastAlignment <= 2 && seconds > 4))
+      ) {
+        // The planned tangent went by while the destination was loading.
+        // Join from the current pose instead of showing a second orbit.
+        request.immediate = true;
+        outgoing.setCountdown?.(null);
+        return;
+      }
+      lastAlignment = seconds;
+      outgoing.setCountdown?.(seconds);
+    }
+    function forecastDeparture() {
+      if (!loadingCountdown || request.immediate || !canDepart()) return;
+      showAlignment(
         outgoing.playback.surveyDepartureDelay(loadingRoute.radialBearing),
       );
       requestAnimationFrame(forecastDeparture);
@@ -347,24 +400,11 @@ export async function mountSurveyPlaylist(
     let incoming = await prepare(url);
     // A speculative warm-up can fail while the reader still has time left.
     // Give an actual navigation one fresh attempt after a failed warm-up.
-    if (
-      !incoming &&
-      !disposed &&
-      !request.cancelled &&
-      location.href === address
-    ) {
+    if (!incoming && isCurrentRequest()) {
       discardWarmup();
       incoming = await prepare(url);
     }
     if (disposed) return;
-    const isCurrentRequest = () =>
-      !disposed && !request.cancelled && location.href === address;
-    const canDepart = () => {
-      if (!isCurrentRequest()) return false;
-      if (!autoplay || request.immediate || request.departed) return true;
-      const clock = outgoing.playback.snapshot();
-      return repeatAll && clock.playing && !clock.loopOpening;
-    };
     function startIncoming() {
       request.departed = true;
       const clock = outgoing.playback?.snapshot();
@@ -400,7 +440,6 @@ export async function mountSurveyPlaylist(
     }
 
     if (incoming) targetScenery = await incoming.playback.sceneryReady;
-    const orbit = outgoing.playback?.allowsSurveyFlight();
     if (incoming && canDepart()) {
       const route = surveyTransitRoute(
         from,
@@ -421,6 +460,7 @@ export async function mountSurveyPlaylist(
               coastlineURL: config.coastlineURL,
               alive: () => (current === incoming ? !disposed : canDepart()),
               departNow: () => request.immediate,
+              showCountdown: showAlignment,
               onAlignmentReady() {
                 loadingCountdown = false;
               },
@@ -479,7 +519,6 @@ export async function mountSurveyPlaylist(
 
   const controller = new AbortController();
   const syncViewport = () => {
-    current.syncNext?.();
     const slot = current.node.querySelector("[data-flight-map-slot]");
     if (
       !showMap() ||

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import { createChaseRig } from "../scene-chase.js";
+import { indexChaseRuns, selectChaseRun } from "../scene-chase-selection.js";
 import { horizonBasis } from "../scene-horizon.js";
 import { createSceneryCamera } from "../scene-scenery-camera.js";
 import { createTrackGrounding } from "../scene-track-box.js";
@@ -156,4 +157,97 @@ test("fast replay keeps the vehicle within the chase distance band", () => {
     if (previous) assert.ok(eye.distanceTo(previous) < 2);
     previous = eye.clone();
   }
+});
+
+test("Chase picks the longest useful run and keeps it while other cars arrive", async () => {
+  const rig = createChaseRig(upSensor);
+  const frames = Array.from({ length: 31 }, (_, i) =>
+    frame(
+      i * 200000,
+      ...(i < 3 ? [track("short", i, 0)] : []),
+      track("long", 0, 100 + i),
+      ...(i >= 5 ? [track("later", i, 200)] : []),
+    ),
+  );
+  const playback = {
+    readAhead: async () => frames,
+  };
+  rig.observe(frames[0], 0, [], null, playback);
+  assert.equal(rig.view, null);
+  await Promise.resolve();
+  rig.observe(frames[1], 0, [], null, playback);
+  near(rig.view.target.z, -101);
+  rig.observe(frames[10], 0, [], null, playback);
+  settle(rig);
+  near(rig.view.target.z, -110);
+});
+
+test("a substantially longer upcoming shot wins, while counted wait and late arrivals favour a car on screen", () => {
+  const short = track("short", 0, 0);
+  const future = track("future", 10, 0);
+  const makeRuns = (start, end) =>
+    indexChaseRuns(
+      Array.from({ length: 61 }, (_, i) =>
+        frame(
+          i * 100000,
+          ...(i <= 12 ? [short] : []),
+          ...(i >= start && i <= end ? [future] : []),
+        ),
+      ),
+    );
+  const available = new Map([[short.id, short]]);
+  assert.equal(
+    selectChaseRun(makeRuns(15, 59), available, 0, 1, true).track.id,
+    "future",
+  );
+  assert.equal(
+    selectChaseRun(makeRuns(15, 36), available, 0, 1, true).track.id,
+    "short",
+  );
+  assert.equal(
+    selectChaseRun(makeRuns(26, 59), available, 0, 1, true).track.id,
+    "short",
+  );
+  assert.equal(
+    selectChaseRun(makeRuns(26, 60), available, 0, 2, true).track.id,
+    "short",
+    "arrival within the window still needs to repay the wait",
+  );
+  assert.equal(
+    selectChaseRun(makeRuns(26, 60), new Map(), 0, 2, true).track.id,
+    "future",
+    "the lead window grows in recorded time when replay is faster",
+  );
+  assert.equal(
+    selectChaseRun(makeRuns(15, 59), available, 0, 1, false).track.id,
+    "short",
+  );
+});
+
+test("Chase stages the next long shot after half a wall second off target", async () => {
+  const rig = createChaseRig(upSensor);
+  const frames = Array.from({ length: 27 }, (_, i) =>
+    frame(
+      i * 200000,
+      ...(i < 3 ? [track("first", i, 0)] : []),
+      ...(i >= 5 ? [track("next", i, 25)] : []),
+    ),
+  );
+  const playback = { readAhead: async () => frames, rate: 1 };
+  rig.observe(frames[0], 0);
+  rig.observe(frames[2], 0, [], null, playback);
+  await Promise.resolve();
+  settle(rig);
+  const firstEye = rig.view.eye.clone();
+  rig.observe(frames[3], 0, [], null, playback);
+  settle(rig);
+  near(rig.view.eye.distanceTo(firstEye), 0);
+  rig.observe(frame(900000), 0, [], null, playback);
+  rig.advance(1 / 60);
+  assert.ok(rig.view.eye.distanceTo(firstEye) < 0.1);
+  settle(rig);
+  near(rig.view.target.z, -25);
+  rig.observe(frames[5], 0, [], null, playback);
+  settle(rig);
+  near(rig.view.target.z, -25);
 });
