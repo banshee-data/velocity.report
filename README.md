@@ -174,6 +174,9 @@ The [full PDF is available at banshee-data.com](https://banshee-data.com/velocit
 | **macOS visualiser** | Native 3D LiDAR point cloud viewer with object tracking, replay, debug overlays, and point-cloud annotation for building reference datasets. macOS/Metal -> [tools/visualiser-macos/](tools/visualiser-macos/README.md) |
 | **SF driving game**  | Explore the measured city in `/sf/`, collect intersection emojis against the clock, and see recorded traffic and speed histograms near survey sites -> [driving game](docs/ui/sf-driving-view.md)                       |
 
+The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
+Gerardus trajectories, handovers and mapped wall coverage by height.
+
 ## Quick start
 
 Requires Go 1.26+, Node.js 22+, and pnpm 10+ for the web app and embedded repository docs builds.
