@@ -4,7 +4,10 @@
  * the Eleventy build and the tests use it as the browser does.
  */
 
-import { surveySpeedTier } from "./survey-model.js";
+import {
+  SURVEY_HIGH_SPEED_MPH,
+  SURVEY_SPEED_THRESHOLD_MPH,
+} from "./survey-model.js";
 
 /**
  * The overview's origin, the city frame of the Google 3D scenery work: 37.76° N,
@@ -24,21 +27,71 @@ export function cityXY(lat, lon, origin = CITY_ORIGIN) {
   };
 }
 
+/** Flatten the locally published coast and road geometry into polylines. */
+export function cityLines(geo) {
+  return (geo.features ?? []).flatMap(({ geometry }) => {
+    const coordinates = geometry?.coordinates ?? [];
+    switch (geometry?.type) {
+      case "LineString":
+        return [coordinates];
+      case "MultiLineString":
+      case "Polygon":
+        return coordinates;
+      case "MultiPolygon":
+        return coordinates.flat();
+      default:
+        return [];
+    }
+  });
+}
+
+/** A north-up SVG in the same local coordinates as the interactive city. */
+export function surveyMapOverview(sites, coastline, arterials) {
+  const xs = sites.map(({ x }) => x);
+  const ys = sites.map(({ y }) => -y);
+  const left = Math.min(0, ...xs) - 650;
+  const top = Math.min(0, ...ys) - 650;
+  const width = Math.max(0, ...xs) - left + 650;
+  const height = Math.max(0, ...ys) - top + 650;
+  const paths = (geo) =>
+    cityLines(geo)
+      .map((line) =>
+        line
+          .map(([lon, lat], i) => {
+            const { x, y } = cityXY(lat, lon);
+            return `${i ? "L" : "M"}${Math.round(x)} ${Math.round(-y)}`;
+          })
+          .join(""),
+      )
+      .join("");
+  return {
+    viewBox: `${left} ${top} ${width} ${height}`,
+    coastline: paths(coastline),
+    arterials: paths(arterials),
+  };
+}
+
 /** Pin stem height in metres: P50 above 15 mph, so differences read. */
 export function pinHeight(p50) {
   if (!Number.isFinite(p50)) return 0;
   return 120 + Math.max(0, p50 - 15) * 60;
 }
 
-/** Pin tone uses the common 20 mph cutoff for the latest median. */
-export function pinTone(p50) {
-  return surveySpeedTier(p50) ?? "none";
+/** A site's upper tail takes precedence over its median. */
+export function pinTone(p50, p98Exceeds30 = false) {
+  if (p98Exceeds30) return "high";
+  if (p98Exceeds30 === null || !Number.isFinite(p50)) return "none";
+  return p50 < SURVEY_SPEED_THRESHOLD_MPH ? "under" : "over";
 }
 
 export function pickerSiteLabel(site) {
-  return site.p50 == null
-    ? "Median speed unavailable"
-    : `P50 ${site.p50.toFixed(1)} mph${site.date ? ` · ${site.date}` : ""}`;
+  const measures = [
+    site.p50 == null ? null : `P50 ${site.p50.toFixed(1)} mph`,
+    site.p98 == null ? null : `P98 ${site.p98.toFixed(1)} mph`,
+  ].filter(Boolean);
+  return [...(measures.length ? measures : ["Speed unavailable"]), site.date]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
@@ -54,7 +107,9 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
     )
     .map((s) => {
       const latest = s.latest ?? s.recordings?.at(-1) ?? null;
-      const p50 = latest?.speed?.p50 ?? null;
+      const speed = latest?.speed;
+      const p50 = speed?.p50 ?? null;
+      const p98 = speed?.p98 ?? null;
       const { x, y } = cityXY(s.position.lat, s.position.lon, origin);
       const opens = Boolean(
         s.published && s.page && latest?.hasPlayback === true,
@@ -67,9 +122,14 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
         x: Math.round(x),
         y: Math.round(y),
         p50,
+        p98,
         date: latest?.label ?? null,
         opens,
-        tone: pinTone(p50),
+        tone: pinTone(
+          p50,
+          speed?.p98Above30 ??
+            (Number.isFinite(p98) ? p98 > SURVEY_HIGH_SPEED_MPH : null),
+        ),
         height: Math.round(pinHeight(p50)),
       };
     });

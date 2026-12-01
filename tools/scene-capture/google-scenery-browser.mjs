@@ -399,7 +399,10 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   const camera = page.getByRole("combobox", { name: "Camera", exact: true });
   const stage = page.locator(".scene-stage");
   const timeline = page.locator(".scene-transport");
-  assert.equal(await stage.locator("[data-scenery-camera]").count(), 1);
+  assert.equal(
+    await page.locator("[data-scene-tools] [data-scenery-camera]").count(),
+    1,
+  );
   assert.ok(
     (await stage.boundingBox()).y <
       (await page.locator("[data-family=speed]").first().boundingBox()).y,
@@ -409,7 +412,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   assert.ok(await timeline.isVisible());
   for (const mode of ["ortho", "chase", "street"])
     await camera.selectOption(mode);
-  const spin = stage.getByRole("switch", { name: "Spin", exact: true });
+  const spin = page.getByRole("switch", { name: "Spin", exact: true });
   assert.equal(await spin.getAttribute("aria-checked"), "false");
   const initial = await copyCameraView(page);
   await spin.press("Enter");
@@ -432,7 +435,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   assert.equal(await spin.getAttribute("aria-checked"), "false");
 
   await camera.selectOption("ortho");
-  const fly = stage.getByRole("switch", { name: "Fly", exact: true });
+  const fly = page.getByRole("switch", { name: "Fly", exact: true });
   await fly.press("Enter");
   assert.equal(await camera.inputValue(), "aerial");
   await fly.press("Enter");

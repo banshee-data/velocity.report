@@ -93,10 +93,11 @@ export function recordingWhen(startMs, durationSec) {
 }
 
 export const SURVEY_SPEED_THRESHOLD_MPH = 20;
+export const SURVEY_HIGH_SPEED_MPH = 30;
 export const SURVEY_SPEED_BANDS = [
   { key: "under", from: 0, label: "Below 20 mph" },
   { key: "over", from: SURVEY_SPEED_THRESHOLD_MPH, label: "20–29.99 mph" },
-  { key: "high", from: 30, label: "30–39.99 mph" },
+  { key: "high", from: SURVEY_HIGH_SPEED_MPH, label: "30–39.99 mph" },
   { key: "extreme", from: 40, label: "40 mph and above" },
 ];
 export const MPS_TO_MPH = 2.2369362920544;
@@ -152,6 +153,7 @@ export function summariseSpeed(raw, limit = null) {
   ) {
     for (const threshold of new Set([
       SURVEY_SPEED_THRESHOLD_MPH,
+      SURVEY_HIGH_SPEED_MPH,
       validLimit(limit),
     ])) {
       if (threshold !== null)
@@ -167,6 +169,9 @@ export function summariseSpeed(raw, limit = null) {
     p50: truncateMph(raw.p50),
     p85: reportMph(raw.p85),
     p98: reportMph(raw.p98),
+    p98Above30: Number.isFinite(raw.p98)
+      ? raw.p98 > SURVEY_HIGH_SPEED_MPH
+      : null,
     max: reportMph(raw.max),
     above,
     bins: raw.histogram.map((b) => ({

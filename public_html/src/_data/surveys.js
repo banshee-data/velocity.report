@@ -408,30 +408,45 @@ async function loadSurveys({
   );
 
   const pickerModel = await import("../js/survey-picker-model.js");
+  const picker = pickerModel.pickerSites(sites);
+  const playbackSites = sceneSites.flatMap((site) => {
+    const recording = site.recordings.findLast((r) => r.hasPlayback);
+    return recording
+      ? [
+          {
+            id: site.id,
+            title: site.title,
+            page: site.page,
+            cell: site.siteCell,
+            recordingId: recording.id,
+          },
+        ]
+      : [];
+  });
+  const playlist = pickerModel.orderedSurveyPlaylist(playbackSites);
+  const readMap = (name) =>
+    JSON.parse(
+      fs.readFileSync(path.join(__dirname, "..", "geo", name), "utf8"),
+    );
   return {
     families: model.FAMILIES,
     speedThresholdMph: model.SURVEY_SPEED_THRESHOLD_MPH,
     speedBands: model.SURVEY_SPEED_BANDS,
-    // Pins and rows for the 3D survey picker on /surveys/.
-    picker: pickerModel.pickerSites(sites),
+    picker,
+    pickerById: Object.fromEntries(picker.map((site) => [site.id, site])),
+    pickerMap: pickerModel.surveyMapOverview(
+      picker,
+      readMap("sf-coastline.geojson"),
+      readMap("sf-survey-arterials.geojson"),
+    ),
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),
     sensors: model.SENSORS,
     sites,
     sceneSites,
-    playbackSites: sceneSites.flatMap((site) => {
-      const recording = site.recordings.findLast((r) => r.hasPlayback);
-      return recording
-        ? [
-            {
-              id: site.id,
-              title: site.title,
-              page: site.page,
-              cell: site.siteCell,
-              recordingId: recording.id,
-            },
-          ]
-        : [];
-    }),
+    playbackSites,
+    nextPlaybackSite: Object.fromEntries(
+      playlist.map(({ id }) => [id, pickerModel.nextSurvey(playlist, id)]),
+    ),
     byId: Object.fromEntries(sites.map((s) => [s.id, s])),
     totals: {
       sites: sites.length,

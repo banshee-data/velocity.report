@@ -242,7 +242,7 @@ export async function mountSurveyPlaylist(
     link.href = url.href;
     link.hidden = false;
     link.title = next.title;
-    repeat.hidden = false;
+    repeat.disabled = false;
     const syncRepeat = () => {
       repeat.textContent = repeatAll ? "Repeat all" : "Repeat site";
       repeat.setAttribute("aria-pressed", String(repeatAll));
