@@ -1,0 +1,1 @@
+- Added a browser-local SLAM route debugger for Gerardus odometry, endpoint handovers, skipped rotations and mapped wall coverage by height. The [web app guide](../../../web/README.md#slam-route-debug) describes the inputs and height references.

@@ -190,6 +190,12 @@
 				/>
 			</div>
 		{/if}
+		<NavItem
+			text="SLAM route debug"
+			icon={mdiMapMarkerPath}
+			path="/app/lidar/slam"
+			currentUrl={navUrl}
+		/>
 		<NavItem text="Settings" icon={mdiCog} path="/app/settings" currentUrl={navUrl} />
 		<hr class="border-surface-300 my-2" aria-hidden="true" />
 		<NavItem text="Docs" icon={mdiBookOpenPageVariantOutline} path={docsUrl} currentUrl={navUrl} />

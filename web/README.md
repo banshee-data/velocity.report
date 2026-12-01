@@ -67,6 +67,27 @@ The API uses `/api/lidar/clips` and `clip_id`; ordered capture rows supply each 
 
 ## LiDAR reference geometry and browser maps
 
+### SLAM route debug
+
+Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and
+add one or more `coverage.json` files from `slam coverage`. You can load a coverage report on its
+own. Clear the session before opening a different run. Files are read in the browser. Enable street
+tiles to share the current map extent with OpenStreetMap.
+
+Choose a placement, toggle the odometry passes, then scrub session time or click a path. The
+placement view aligns the odometry passes at a shared pose. The diagnostics show endpoint checks and
+let you jump to skipped coverage intervals.
+
+Choose a height band to colour the mapped wall faces by supported area. Each row gives supported
+area, eligible area and their ratio. The nearest-sensor report measures height relative to the
+nearest evaluated rotation that could see each wall cell. A mapped-ground report measures from
+building ground and has empty denominators in its negative bands. Legacy reports show their original
+bands at route level and retain the all-heights map. To filter individual faces by height, generate
+a new report with Gerardus `slam coverage --height-datum nearest-sensor` or
+`--height-datum mapped-ground`.
+
+### Reference geometry
+
 Gerardus-backed site views use city, aerial and measured scan geometry. They refuse OSM vector layer
 requests and ignore retired geometry sent by older services. The capture locator keeps manual
 position/heading placement, map tiles and address search; its OSM-outline Snap and Check fit actions
