@@ -432,7 +432,7 @@
 							<label class="control">
 								Face
 								<select bind:value={selectedIndex} disabled={!building}>
-									{#each building?.faces ?? [] as _, i (i)}<option value={i}>
+									{#each (building?.faces ?? []).keys() as i (i)}<option value={i}>
 											Face {i + 1}
 										</option>{/each}
 								</select>
