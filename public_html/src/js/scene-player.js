@@ -1391,6 +1391,14 @@ export async function mountScenePlayer({
       partIndex,
       chaseHistory,
       contextAvailable ? buildingMask : null,
+      {
+        rate: state.rate,
+        playing: state.playing,
+        readAhead: (from, to) =>
+          session.parts[partIndex].framesInRange(from, to, {
+            skipUnavailable: true,
+          }),
+      },
     );
     if (ui.followingScopeStatus) {
       const text = coverage.scoped
@@ -1724,12 +1732,19 @@ export async function mountScenePlayer({
   // Hosts that keep a timeline of their own follow this clock rather than
   // running a second one: see session.playback below.
   const clockListeners = new Set();
+  let seekRevision = 0;
+  let orbitStops = 0;
+  const orbiting = () =>
+    flying && (sceneryCamera?.mode ?? "aerial") === "aerial";
   const clockSnapshot = () => ({
     seconds: state.seconds,
     playing: state.playing,
     loopOpening: state.loopOpening,
     rate: state.rate,
     duration: playbackDuration(),
+    orbiting: orbiting(),
+    seekRevision,
+    orbitStops,
   });
 
   function syncUI() {
@@ -1801,6 +1816,19 @@ export async function mountScenePlayer({
     // Keep the outgoing recording moving if it wraps before the departure.
     if (!state.loopOpening && onEnd?.()) return false;
     return stopAtChaseLimit();
+  }
+
+  function seekPlayback(seconds) {
+    // A seek starts a new shot and must not be mistaken for a natural ending.
+    seekRevision++;
+    resetVisuals();
+    state.pointCloudLoopingIn = false;
+    state.seconds = Math.min(
+      Math.max(Number(seconds) || 0, 0),
+      playbackDuration(),
+    );
+    void show(state.seconds);
+    syncUI();
   }
 
   function setPlaybackPlaying(playing) {
@@ -1922,7 +1950,8 @@ export async function mountScenePlayer({
         );
         if (takeoff && untilTangent <= 1.2 - takeoffSeconds)
           untilTangent += flight.cycle;
-        surveyDeparture.showCountdown?.(untilTangent);
+        if (!surveyDeparture.departNow())
+          surveyDeparture.showCountdown?.(untilTangent);
       }
       const immediate = surveyDeparture?.departNow();
       const departing = immediate || untilTangent <= wallDt;
@@ -2089,7 +2118,9 @@ export async function mountScenePlayer({
   setFlying = (next) => {
     if (next === flying) return;
     const street = sceneryCamera?.mode === "street";
+    const wasOrbiting = orbiting();
     flying = next && (street || canFly);
+    if (wasOrbiting && !flying && !transitOwnsDrawing) orbitStops++;
     if (flying && !street) {
       if (sceneryCamera && ui.scenery?.cameraSelect) {
         setSceneryCameraMode("aerial");
@@ -2101,6 +2132,7 @@ export async function mountScenePlayer({
     }
     if (flying) markPreset(null);
     syncFlyToggle();
+    syncUI();
   };
 
   if (ui.presets) {
@@ -2246,15 +2278,7 @@ export async function mountScenePlayer({
                 Number(p.end - BigInt(session.parts[0].header.start_ns)) / 1e9,
             }),
           ),
-          onSeek: (seconds) => {
-            // A jump is not continuous motion, so the trails leading up to the
-            // old position describe nothing about the new one.
-            resetVisuals();
-            state.pointCloudLoopingIn = false;
-            state.seconds = seconds;
-            void show(seconds);
-            syncUI();
-          },
+          onSeek: seekPlayback,
         });
         strip.setDuration(playbackDuration());
       } else {
@@ -2826,18 +2850,7 @@ export async function mountScenePlayer({
         takeoff = null;
       }
     },
-    seek(seconds) {
-      // A jump is not continuous motion: trails before it describe nothing
-      // about where playback lands.
-      resetVisuals();
-      state.pointCloudLoopingIn = false;
-      state.seconds = Math.min(
-        Math.max(Number(seconds) || 0, 0),
-        playbackDuration(),
-      );
-      void show(state.seconds);
-      syncUI();
-    },
+    seek: seekPlayback,
     setPlaying(playing) {
       setPlaybackPlaying(Boolean(playing));
     },

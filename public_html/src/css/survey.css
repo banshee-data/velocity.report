@@ -460,13 +460,20 @@ body:has(.sv-shell) {
   font-size: 0.85em;
 }
 [data-survey-next] > [data-survey-go],
-[data-survey-next][data-can-go]:is(:hover, :focus-visible)
-  > [data-survey-arrow],
+[data-survey-next][data-can-go]:focus-visible > [data-survey-arrow],
 .sv-flight-map-slot {
   display: none;
 }
-[data-survey-next][data-can-go]:is(:hover, :focus-visible) > [data-survey-go] {
+[data-survey-next][data-can-go]:focus-visible > [data-survey-go] {
   display: inline;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-survey-next][data-can-go]:hover > [data-survey-arrow] {
+    display: none;
+  }
+  [data-survey-next][data-can-go]:hover > [data-survey-go] {
+    display: inline;
+  }
 }
 [data-survey-host]:fullscreen .sv-flight-map-slot:not(:empty) {
   display: block;

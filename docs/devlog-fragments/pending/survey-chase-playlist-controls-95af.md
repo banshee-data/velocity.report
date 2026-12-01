@@ -1,0 +1,2 @@
+- Used upcoming recording frames to favour longer continuous Chase shots and spend brief gaps moving towards the next vehicle.
+- Made the playlist countdown actionable in one tap on mobile, kept desktop hover and keyboard Go, and cancelled stale departures when scrubbing or stopping Fly.

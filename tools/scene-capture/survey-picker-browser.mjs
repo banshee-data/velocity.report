@@ -358,6 +358,8 @@ test("the playlist warms the incoming recording before routing inside full scree
     );
     assert.equal(await page.locator("[data-staged]").isHidden(), true);
     assert.equal(await page.locator("#scene-canvas").count(), 1);
+    await next.hover();
+    await next.locator("[data-survey-go]").waitFor({ state: "visible" });
   } finally {
     unblock();
   }
@@ -445,10 +447,12 @@ test("the playlist warms the incoming recording before routing inside full scree
   );
 });
 
-test("Repeat all flies to the next survey and resumes an active orbit", async (t) => {
+test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mobile Go tap", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 540, height: 650 },
+    isMobile: true,
+    hasTouch: true,
     reducedMotion: "reduce",
   });
   await lightweightTransitAssets(context, server);
@@ -459,7 +463,7 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     const requestFrame = window.requestAnimationFrame.bind(window);
     const start = performance.now();
     window.requestAnimationFrame = (callback) =>
-      requestFrame((now) => callback(start + (now - start) * 3));
+      requestFrame((now) => callback(start + (now - start) * 8));
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -472,9 +476,10 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
   await next.waitFor({ timeout: 45000 });
   const original = page.url();
   const destination = await next.getAttribute("href");
-  await active.getByRole("button", { name: "Full screen" }).press("Enter");
-  await page.waitForFunction(() =>
-    document.fullscreenElement?.hasAttribute("data-survey-host"),
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null);
+  assert.equal(
+    await page.evaluate(() => matchMedia("(hover: none)").matches),
+    true,
   );
   const repeat = active.getByRole("button", { name: "Repeat all surveys" });
   const timeline = active.locator("#scene-timeline");
@@ -488,46 +493,69 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
   const destinationRequested = new Promise((resolve) => {
     requestedDestination = resolve;
   });
+  let destinationRequests = 0;
   await page.route(destination, async (route) => {
+    destinationRequests++;
     requestedDestination();
     await destinationReady;
     await route.fallback();
   });
   assert.equal(await fly.getAttribute("aria-checked"), "true");
-  await repeat.click();
+  await repeat.tap();
   if ((await play.getAttribute("aria-label")) === "Pause")
     await play.press("Enter");
-  await timeline.press("End");
-  await timeline.press("PageUp");
-  try {
-    await play.press("Enter");
-    const countdown = active.locator("[data-survey-countdown]");
-    await countdown.waitFor();
-    assert.ok(
-      Number(await countdown.locator(":scope > :first-child").textContent()) <=
-        20,
-    );
-    await destinationRequested;
-    const duration = Number(await timeline.getAttribute("aria-valuemax"));
-    assert.ok(Number(await timeline.getAttribute("aria-valuenow")) < duration);
-    assert.ok(
-      Number(await timeline.getAttribute("aria-valuenow")) > duration / 2,
-    );
-    // Move to the last second after checking early preparation. This keeps
-    // the wrap assertion independent of the software renderer's frame rate.
-    await timeline.evaluate((canvas) => {
-      for (const key of ["End", "ArrowLeft"])
-        canvas.dispatchEvent(new KeyboardEvent("keydown", { key }));
-    });
-    await page.waitForFunction((half) => {
+  const countdown = active.locator("[data-survey-countdown]");
+  const duration = Number(await timeline.getAttribute("aria-valuemax"));
+  const awaitWrap = () =>
+    page.waitForFunction((half) => {
       const timeline = document.querySelector("#scene-timeline");
       return Number(timeline.getAttribute("aria-valuenow")) < half;
     }, duration / 2);
+  const startOutsideWindow = async () => {
+    if ((await play.getAttribute("aria-label")) === "Pause")
+      await play.press("Enter");
+    await timeline.press("End");
+    await timeline.press("PageUp");
+    await timeline.press("PageUp");
+    await play.press("Enter");
+  };
+  try {
+    await timeline.press("End");
+    await play.press("Enter");
+    await awaitWrap();
+    assert.equal(await countdown.isVisible(), false);
+    assert.equal(destinationRequests, 0);
+    assert.equal(page.url(), original);
+
+    await startOutsideWindow();
+    await countdown.waitFor();
+    await destinationRequested;
+    await fly.tap();
+    await countdown.waitFor({ state: "hidden" });
+    assert.equal(await fly.getAttribute("aria-checked"), "false");
+    assert.equal(page.url(), original);
+
+    if ((await play.getAttribute("aria-label")) === "Pause")
+      await play.press("Enter");
+    await fly.tap();
+    await startOutsideWindow();
+    await countdown.waitFor();
+    assert.ok(
+      Number(await countdown.locator(":scope > :first-child").textContent()) <=
+        41,
+    );
+    assert.ok(
+      Number(await timeline.getAttribute("aria-valuenow")) > duration / 2,
+    );
+    await next.tap();
+    await countdown.waitFor({ state: "hidden" });
+    assert.match(
+      await active.locator("[data-survey-playlist-status]").textContent(),
+      /^Preparing flight to /,
+    );
+    await awaitWrap();
     assert.equal(page.url(), original, "traffic wraps while the site loads");
     assert.equal(await play.getAttribute("aria-label"), "Pause");
-    await next.hover();
-    await next.locator("[data-survey-go]").waitFor({ state: "visible" });
-    await next.click();
   } finally {
     releaseDestination();
   }
