@@ -271,6 +271,15 @@ test("the transform marks internal docs, externalises source, and removes placeh
   assert.match(rendered, /github\.com\/banshee-data\/velocity\.report\/tree\/main\/internal\/lidar/);
   assert.match(rendered, /<code>placeholder<\/code>/);
   assert.match(rendered, /href="\/public_html\/" data-docs-app-surface="true"/);
+  const safeLinks = rewrite.call(
+    {
+      inputPath: path.join(repoRoot, "docs/plans/qemu-headscale-dev-vm-plan.md"),
+      page: { outputPath: "_site/docs/plans/qemu/index.html", url: "/docs/plans/qemu/" },
+    },
+    '<a href="data:text/plain,example" data-docs-internal>plain</a> <a href="absent.md">&lt;example&gt;</a>',
+  );
+  assert.match(safeLinks, /<a data-docs-internal="">plain<\/a>/);
+  assert.match(safeLinks, /<code>&lt;example&gt;<\/code>/);
   assert.equal(rewrite.call({ page: { outputPath: "asset.json" } }, "raw"), "raw");
   // The tree is rendered once to a fixed URL that every page's placeholder
   // names; its links are generated, so the transform leaves the file alone.

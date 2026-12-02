@@ -60,6 +60,20 @@ function relativeURLForPage(href, currentUrl) {
   return `${relative}${query}${hash}`;
 }
 
+function isSafeLinkHref(href) {
+  try {
+    const { protocol } = new URL(href, "https://velocity.report/");
+    return (
+      protocol === "https:" ||
+      protocol === "http:" ||
+      protocol === "mailto:" ||
+      protocol === "tel:"
+    );
+  } catch {
+    return false;
+  }
+}
+
 function splitHref(href) {
   const hashIndex = href.indexOf("#");
   const beforeHash = hashIndex === -1 ? href : href.slice(0, hashIndex);
@@ -84,13 +98,14 @@ function outputURLForSourcePath(inputRoot, targetPath) {
   // at its repository route and give the design document a distinct one.
   if (rel === "docs/ui/DESIGN.md") return "/docs/ui/design-document/";
   if (rel === "README.md") return "/README/";
+  const urlPath = rel.split("/").map(encodeURIComponent).join("/");
   if (rel.endsWith("/README.md")) {
-    return `/${rel.slice(0, -"README.md".length)}`;
+    return `/${urlPath.slice(0, -"README.md".length)}`;
   }
   if (rel.toLowerCase().endsWith(".md")) {
-    return `/${rel.slice(0, -3)}/`;
+    return `/${urlPath.slice(0, -3)}/`;
   }
-  return `/${rel}`;
+  return `/${urlPath}`;
 }
 
 function githubRepositoryPath(href) {
@@ -148,7 +163,9 @@ function documentationURLForRepositoryPath(candidate) {
   }
   try {
     const stat = fs.statSync(candidate);
-    if (stat.isDirectory()) return `/${relative}/`;
+    if (stat.isDirectory()) {
+      return `/${relative.split("/").map(encodeURIComponent).join("/")}/`;
+    }
     if (!stat.isFile()) return null;
   } catch {
     return null;
@@ -600,26 +617,28 @@ function configureOfflineDocs(eleventyConfig) {
     if (this.page.url === docsTreeURL) return content;
     const $ = cheerio.load(content, { decodeEntities: false });
     $("a[href]").each((_, element) => {
-      if ($(element).attr("data-docs-internal") !== undefined) return;
-      if ($(element).attr("data-docs-app-surface") !== undefined) return;
-      const href = $(element).attr("href");
-      const result = resolveHrefForInput(href, this.inputPath);
-      if (result.resolved) {
-        $(element).attr("data-docs-internal", "true");
-      }
-      if (result.appSurface) {
-        $(element).attr("data-docs-app-surface", "true");
-        $(element).attr("href", result.href);
+      const link = $(element);
+      const href = link.attr("href");
+      if (!isSafeLinkHref(href)) {
+        link.removeAttr("href");
         return;
+      }
+      if (link.attr("data-docs-internal") !== undefined) return;
+      if (link.attr("data-docs-app-surface") !== undefined) return;
+      const result = resolveHrefForInput(href, this.inputPath);
+      if (result.resolved) link.attr("data-docs-internal", "true");
+      if (result.appSurface) {
+        link.attr("data-docs-app-surface", "true");
       }
       if (result.unavailable) {
-        $(element).replaceWith(`<code>${$(element).text()}</code>`);
+        link.replaceWith($("<code>").text(link.text()));
         return;
       }
-      $(element).attr(
-        "href",
-        relativeURLForPage(result.href, this.page.url || "/"),
-      );
+      const target = result.appSurface
+        ? result.href
+        : relativeURLForPage(result.href, this.page.url || "/");
+      if (isSafeLinkHref(target)) link.attr("href", target);
+      else link.removeAttr("href");
     });
     return $.html();
   });
