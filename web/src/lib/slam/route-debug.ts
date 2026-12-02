@@ -61,6 +61,7 @@ export type Rotation = {
 export type Area = {
 	eligible_m2: number;
 	supported_m2: number;
+	three_view_m2?: number;
 	supported_share: number | null;
 };
 export type Face = { a_m: Point2; b_m: Point2; area: Area; by_height?: Area[] };
@@ -84,6 +85,8 @@ export type Coverage = {
 	by_height: Area[];
 	edges: number[];
 	height_datum: 'mapped-ground' | 'nearest-sensor';
+	cell_m: number;
+	replay?: { azimuth_stride: number; run_sha256: string; frames_sha256: string };
 	buildings: Record<string, Building>;
 	skipped_intervals: Gap[];
 	evaluated_elapsed_share: number;
@@ -151,11 +154,24 @@ const area = (v: unknown): v is Area =>
 	finite(v.supported_m2) &&
 	v.supported_m2 >= 0 &&
 	v.supported_m2 <= v.eligible_m2 + 1e-8 &&
+	(v.three_view_m2 === undefined ||
+		(finite(v.three_view_m2) && v.three_view_m2 >= 0 && v.three_view_m2 <= v.eligible_m2 + 1e-8)) &&
 	(v.eligible_m2 === 0 ? v.supported_share === null : ratio(v.supported_share));
 const latLon = (v: unknown): v is Point2 =>
 	vector(v, 2) && Math.abs(v[0]) < 90 && Math.abs(v[1]) <= 180;
 const strings = (v: unknown): v is string[] =>
 	Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+export function coverageKey(report: Coverage): string {
+	return JSON.stringify([
+		report.arm,
+		report.height_datum,
+		report.motion_window_s,
+		report.cell_m,
+		report.replay?.run_sha256,
+		report.replay?.frames_sha256
+	]);
+}
 
 function readCoverage(value: Json): Coverage | undefined {
 	const legacy = value.schema === 'gerardus/route-facade-coverage/v0';
@@ -207,7 +223,20 @@ function readCoverage(value: Json): Coverage | undefined {
 		!value.skipped_intervals.every(gap)
 	)
 		return;
-	return { ...value, edges, height_datum } as unknown as Coverage;
+	const cell_m = object(value.thresholds) ? (value.thresholds.cell_m ?? 0.5) : 0.5;
+	const replay = value.replay;
+	if (!finite(cell_m) || cell_m <= 0) return;
+	if (
+		replay !== undefined &&
+		(!object(replay) ||
+			!finite(replay.azimuth_stride) ||
+			!Number.isInteger(replay.azimuth_stride) ||
+			replay.azimuth_stride < 1 ||
+			typeof replay.run_sha256 !== 'string' ||
+			typeof replay.frames_sha256 !== 'string')
+	)
+		return;
+	return { ...value, edges, height_datum, cell_m } as unknown as Coverage;
 }
 
 function readTrajectory(value: Json): Trajectory | undefined {
@@ -396,9 +425,7 @@ export async function openRouteFiles(
 				if (survey) {
 					const report = readCoverage(value);
 					if (!report) throw new Error();
-					next.coverage = next.coverage.filter(
-						(c) => c.arm !== report.arm || c.height_datum !== report.height_datum
-					);
+					next.coverage = next.coverage.filter((c) => coverageKey(c) !== coverageKey(report));
 					next.coverage.push(report);
 				} else if (pass) {
 					const track = readTrajectory(value);

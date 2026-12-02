@@ -5,6 +5,7 @@
 	import {
 		PASSES,
 		bandLabel,
+		coverageKey,
 		emptyRoute,
 		faceArea,
 		openRouteFiles,
@@ -33,6 +34,7 @@
 	let error = $state('');
 	let arm = $state<Arm | ''>('');
 	let datum = $state<keyof typeof datumNames>('mapped-ground');
+	let surveyKey = $state('');
 	let band = $state(-1);
 	let activePass = $state<Pass>('pass2');
 	let hidden = $state<Pass[]>([]);
@@ -48,7 +50,11 @@
 		arms.filter((a) => route.tracks[a] || route.coverage.some((c) => c.arm === a))
 	);
 	const surveys = $derived(route.coverage.filter((c) => c.arm === arm));
-	const coverage = $derived(surveys.find((c) => c.height_datum === datum));
+	const datums = $derived([...new Set(surveys.map((report) => report.height_datum))]);
+	const datumSurveys = $derived(surveys.filter((report) => report.height_datum === datum));
+	const coverage = $derived(
+		datumSurveys.find((report) => coverageKey(report) === surveyKey) ?? datumSurveys.at(-1)
+	);
 	const geometry = $derived(routeTracks(route, arm));
 	const hasMap = $derived(Boolean(coverage || geometry.tracks.length));
 	const period = $derived(1 / (route.bridge?.rotation_hz ?? 10));
@@ -87,6 +93,7 @@
 
 	function selectArm(value: Arm | '') {
 		arm = value;
+		surveyKey = '';
 		const first = route.coverage.find((report) => report.arm === arm);
 		if (
 			!route.coverage.some((report) => report.arm === arm && report.height_datum === datum) &&
@@ -343,11 +350,37 @@
 									selectedBuilding = '';
 								}}
 							>
-								{#each surveys as report (report.height_datum)}
-									<option value={report.height_datum}>{datumNames[report.height_datum]}</option>
+								{#each datums as reference (reference)}
+									<option value={reference}>{datumNames[reference]}</option>
 								{/each}
 							</select>
 						</label>
+						{#if datumSurveys.length > 1}
+							<label class="control mt-3">
+								Coverage report
+								<select
+									value={coverageKey(coverage)}
+									onchange={(event) => {
+										surveyKey = event.currentTarget.value;
+										band = -1;
+										selectedBuilding = '';
+										selectedIndex = 0;
+									}}
+								>
+									{#each datumSurveys as report (coverageKey(report))}
+										<option value={coverageKey(report)}>
+											{decimal(report.motion_window_s[0], 1)}–{decimal(
+												report.motion_window_s[1],
+												1
+											)} s · {report.cell_m} m cells
+											{report.replay
+												? `· stride ${report.replay.azimuth_stride}`
+												: '· original points'}
+										</option>
+									{/each}
+								</select>
+							</label>
+						{/if}
 						<div class="mt-4 flex items-baseline gap-2">
 							<strong class="text-3xl font-semibold tabular-nums">
 								{percent(chosenArea?.supported_share)}
@@ -362,6 +395,11 @@
 						<p class="text-surface-content/60 mt-1 text-xs">
 							{percent(coverage.evaluated_elapsed_share)} of driving time evaluated
 						</p>
+						{#if chosenArea?.three_view_m2 !== undefined}
+							<p class="text-surface-content/60 mt-1 text-xs">
+								{squareMetres(chosenArea.three_view_m2)} in view for at least three rotations
+							</p>
+						{/if}
 
 						<table class="mt-4 w-full text-sm tabular-nums">
 							<thead>

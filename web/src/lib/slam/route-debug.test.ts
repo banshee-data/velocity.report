@@ -257,3 +257,18 @@ test('reports unknown and oversized local files and uses distinct coverage colou
 	expect(bandLabel([3, 6, 12], 0)).toBe('0 to 3 m');
 	expect(new Set([null, 0, 0.05, 0.2, 0.5].map(coverageColour)).size).toBe(5);
 });
+
+test('keeps reports for different replay strides on the same bridge and datum', async () => {
+	const paired = (azimuth_stride: number) => ({
+		...coverage,
+		replay: { azimuth_stride, run_sha256: `replay-${azimuth_stride}`, frames_sha256: 'clock' },
+		area: { ...coverage.area, three_view_m2: 8 }
+	});
+	const route = await openRouteFiles([
+		fixture('coverage-stride4.json', paired(4)),
+		fixture('coverage-stride1.json', paired(1)),
+		fixture('coverage-stride4-copy.json', paired(4))
+	]);
+	expect(route.coverage.map((report) => report.replay?.azimuth_stride)).toEqual([1, 4]);
+	expect(route.coverage[1].area.three_view_m2).toBe(8);
+});
