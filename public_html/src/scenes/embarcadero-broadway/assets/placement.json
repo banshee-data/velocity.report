@@ -8,21 +8,21 @@
     "record_id": "gms:01M67BVJCNT7A4DSBZKRX5GJEG",
     "registration_state": "manually_placed",
     "pose_source": "icp",
-    "model_id": "sha256:f7e67dc4d0c4f38a30cbc450d68d8eceb99e0540d51b16f2f69612374cc0e617",
-    "bundle_id": "sha256:831f2cac6a8bac7f879d9525540efb30fce15edbb67aaafc0fc1ee05f345c96c",
+    "model_id": "sha256:0fcee30a6455ce62560b2d12a49105f551e9601c264e048cc1faaf0b679febaa",
+    "bundle_id": "sha256:3dbf3281456789e4128412c44dc3f78312c0bee4c60b2ef73ee373c45002ca7d",
     "reviewed_at": "2026-10-30T21:36:05.013539505Z",
     "sigma_horizontal_m": 0.004,
     "sigma_heading_deg": 0.006,
     "check": {
       "method": "share of wall and kerb edge samples with a settled-background point in the same or a neighbouring 0.25 m voxel, at the pose and at the pose moved 2 m or turned 5 degrees; the pose passes when it scores highest, on 50 samples or more",
       "samples": 8000,
-      "at_pose": 0.036,
+      "at_pose": 0.035,
       "moved": {
-        "+2m_e+0m_n+0deg": 0.009,
-        "-2m_e+0m_n+0deg": 0.024,
+        "+2m_e+0m_n+0deg": 0.01,
+        "-2m_e+0m_n+0deg": 0.025,
         "+0m_e+2m_n+0deg": 0.02,
         "+0m_e-2m_n+0deg": 0.008,
-        "+0m_e+0m_n+5deg": 0.017,
+        "+0m_e+0m_n+5deg": 0.018,
         "+0m_e+0m_n-5deg": 0.013
       },
       "passed": true
