@@ -103,6 +103,7 @@ function belowTrailSpeed(track) {
 // reads at a glance, high enough that the rest of the traffic stays legible
 // as context rather than vanishing.
 export const SPEED_BAND_DIM_OPACITY = 0.18;
+const TRACK_REVIEW_CONTEXT_OPACITY = 0.7;
 
 /**
  * Track ids per histogram bucket start, from timeline.json's
@@ -1395,6 +1396,7 @@ export async function mountScenePlayer({
   let currentPart = -1;
   let reviewTracks = new Set();
   let focusedReviewTracks = null;
+  let hoveredReviewIds = null;
   let reviewRange = null;
   let reviewControls = null;
   let contextAvailable = true;
@@ -1598,12 +1600,12 @@ export async function mountScenePlayer({
         };
 
     const seen = new Set();
+    const isHighlighted = (id) =>
+      hoveredReviewIds?.includes(id) || focusedReviewTracks?.has(id);
     const dimmedBySelection =
       trackSpeedReview &&
       sceneryCamera?.mode !== "chase" &&
-      reviewFrame.tr?.some(({ id }) => focusedReviewTracks?.has(id))
-        ? focusedReviewTracks
-        : null;
+      reviewFrame.tr?.some(({ id }) => isHighlighted(id));
     hasRedBeam = false;
     hasExtremeBeam = false;
     hasExtremeRibbon = false;
@@ -1649,7 +1651,9 @@ export async function mountScenePlayer({
       const bandMembers =
         selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
       const opacity = dimmedBySelection
-        ? speedBandOpacity(t.id, dimmedBySelection)
+        ? isHighlighted(t.id)
+          ? 1
+          : TRACK_REVIEW_CONTEXT_OPACITY
         : !trackSpeedReview && reviewTracks.size && !reviewing
           ? 0.35
           : speedBandOpacity(t.id, bandMembers);
@@ -2074,8 +2078,7 @@ export async function mountScenePlayer({
   }
 
   function togglePlayback() {
-    const playing = !state.playing;
-    if (!playing || !reviewControls?.play()) setPlaybackPlaying(playing);
+    setPlaybackPlaying(!state.playing);
   }
 
   function seekFromInput(seconds, options) {
@@ -2743,7 +2746,7 @@ export async function mountScenePlayer({
     trackAt,
     groundAt,
     setRegions,
-    setReviewTracks(ids, { focused = false } = {}) {
+    setReviewTracks(ids, { focused = false, hoverIds = null } = {}) {
       const previous = reviewTracks;
       const next = new Set(ids);
       if (
@@ -2752,9 +2755,14 @@ export async function mountScenePlayer({
       )
         reviewTracks = next;
       const nextFocus = focused && reviewTracks.size ? reviewTracks : null;
-      if (reviewTracks === previous && nextFocus === focusedReviewTracks)
+      if (
+        reviewTracks === previous &&
+        nextFocus === focusedReviewTracks &&
+        hoverIds === hoveredReviewIds
+      )
         return;
       focusedReviewTracks = nextFocus;
+      hoveredReviewIds = hoverIds;
       void show(state.seconds);
     },
   };
