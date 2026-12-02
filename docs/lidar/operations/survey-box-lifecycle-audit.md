@@ -792,6 +792,87 @@ revision `8f6f93403`. The isolated painter and native fit reported Gerardus `0.2
 | `new-overlay-open-directions.json`         | `49bd26e178fd3740c60a09bdc97cb19df6dbd63f2328edbd7305391c7e454235` |
 | `native-corpus-screen.json`                | `efca2d5ef7a55ceedef6f8aa7c2918bb20df56b3f3c53d6f259ecd95201a5a4b` |
 
+### Capture-window placement at three priority sites
+
+The placement follow-up joined the archived packets to the published recording by exact packet
+keys. Each static block used ten rotations from the early or late part of a stationary window.
+The candidate from the first early block was scored against all other blocks. Every stationary
+window also had an independent test of its own early candidate on its late block. Both residual
+RMSE and inlier fraction had to improve on the held-out block. The Gerardus registration and
+lane-field fit used the same local service build as the preceding painter review.
+
+| Survey              | Held-out blocks improved by a shared pose | Held-out windows improved by their own pose |
+| ------------------- | ----------------------------------------: | ------------------------------------------: |
+| Embarcadero–Bryant  |                                       4/9 |                            4/5 (1, 2, 4, 5) |
+| Lombard–Laguna      |                                      5/15 |                                  2/8 (1, 8) |
+| Van Ness–Sacramento |                                       5/5 |                                         3/3 |
+
+Embarcadero–Bryant retained its published anchor. Four stationary windows now have separate
+accepted placement records in the isolated review store. In window 3, the inlier fraction rose
+from 76.76% to 78.01%, with RMSE effectively flat at 0.26392 m versus 0.26394 m. That result left
+window 3 out of the corrected-window refit. The existing reviewed lanes retain their original
+geometry and saved playback windows.
+
+Lombard–Laguna also retained its published anchor. The early and late static checks put the
+relative displacement of windows 1–7 within 0.042 m at 55 m. Window 8 reached 0.286 m. The local
+review saved a separate pose for window 8, with a 0.383° rotation and a 0.037 m translation
+relative to the published anchor. Its late-block RMSE fell from 0.28566 m to 0.28259 m and its inlier
+fraction rose from 69.60% to 75.00%. The eight frozen lane windows in the public export remain
+bound to the accepted original placement. At 03:35 in the 2026-09-02T1758Z recording, four
+paths are active by the saved window metadata.
+
+Van Ness–Sacramento supported one corrected placement across its three windows. The
+0.326° rotation and 0.145 m translation improved the static RMSE by 0.0035–0.0156 m and
+the inlier fraction by 0.96–4.84 percentage points across the five held-out blocks. The three
+saved lanes preserved the required measured support in their original review windows after
+reprojection. In the separate directed-passage check across all three stationary windows, the
+existing three paths matched 3,455 of 9,329 moving observations at the corrected pose, compared
+with 3,473 at the original pose. The settled-background edge check still passed at both poses
+and fell from 5.0% to 4.7% at the corrected pose. Static improvement alone provides insufficient
+evidence for widening the coverage or replacing the public overlay.
+
+The Visualiser painter saved one northbound path at Embarcadero–Bryant and one path in each
+direction at Van Ness–Sacramento. The saved centreline matched both independent native fit
+halves and had qualifying measured forward passages after the painter read-back. Bryant's
+52.1 m path cleared windows 1, 2, 4 and 5. A proposed southbound path overlapped an existing
+mark by 75% and stayed in review. The Van Ness paths measure 42.1 m northbound and 55.5 m
+southbound. Each cleared windows 1 and 2. Their added coverage improved measured agreement
+with the corrected Van Ness pose in the published scene. The existing Bryant street context
+kept its original placement. Van Ness retained its published reference geometry and ground
+triangles, reprojected to the corrected frame, so the lane update did not replace the newer
+public reference bundle with an older local copy.
+
+| Survey              | Saved paths | Directed observations | Geometry matches before → after | Matches with reviewed windows before → after |
+| ------------------- | ----------: | --------------------: | ------------------------------: | -------------------------------------------: |
+| Embarcadero–Bryant  |       2 → 3 |                26,490 |                 12,504 → 13,510 |                                2,777 → 3,667 |
+| Van Ness–Sacramento |       3 → 5 |                 9,329 |                   3,473 → 4,922 |                                1,000 → 2,235 |
+
+Geometry matches used the same measured observations inside the stationary windows. An
+observation matched when it was inside a saved corridor and its velocity agreed with the
+lane heading within 45°. The second comparison also applied each path's saved playback
+windows. The count describes agreement with reviewed lane corridors. It does not measure
+whole-survey vehicle classification accuracy. Both local previews loaded the updated assets
+and rendered the lane layer.
+
+The attached `placement-release-20261202` evidence retains exact static block identifiers,
+local placement revisions and the Van Ness lane recheck joined to the original filter trace.
+These are replay measurements of placement and trajectory agreement. Physical lane location
+and coverage still depend on the reviewed street edges, paint and passages available in each
+scene.
+
+| Survey              | Held-out static receipt SHA-256                                    | Placement revision receipt SHA-256                                 |
+| ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Embarcadero–Bryant  | `8c61ddb1aacdd61ba07d51bdb99af37f456648923789ba514d0941ccb636e915` | `2b62ae3f78c696b0a31b7b5711ada3f35772540f02e0e3a750c29c4ef55b7a86` |
+| Lombard–Laguna      | `b3183e09a296fea4a53de0501d4004ea482d4a56b3e7dc41f09b8abb515e796d` | `ffdb48d62488a4a23af36c4e762a4d2a6eada32f858cffb32afdf75af26e4515` |
+| Van Ness–Sacramento | `09dfba4c5180b0d8c1a99a875093aa9d4ebe56828b6d5bcaa91e30c5f2f08fd4` | `0d97fe96c67a5f6bec11d886cd67def5dd99c81444fb287c90690a20097e8dbc` |
+
+The joined Van Ness overlay recheck (`corrected-overlay-recheck.json`) has SHA-256
+`a4551498ce49890f5dc955d0158e1e8adefe9131d5499de6243e03b8c9428f4e`.
+
+The published-overlay comparison receipts (`viewer-agreement.json`) have SHA-256
+`ac3335b788bd3de336ee4b71b64f931b443a6cf0b02d712b896f7b6e7a9f116a` for Bryant and
+`a65f241b39a3a42a3e35ed4850cf32062aca9360924bff8b99fbf048ba7e3a04` for Van Ness.
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
