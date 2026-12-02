@@ -252,7 +252,7 @@ func (ws *Server) resolveTuningConfigPath(rel string) (abs, clean string, err er
 		filepath.Join(ws.tuningConfigDir, filepath.FromSlash(clean)), ws.tuningConfigDir,
 	)
 	if err != nil {
-		return "", "", fmt.Errorf("tuning_config %q leaves the config directory", rel)
+		return "", "", fmt.Errorf("tuning_config %q could not be resolved within the config directory: %w", rel, err)
 	}
 	st, statErr := os.Stat(abs)
 	if statErr != nil || !st.Mode().IsRegular() {
