@@ -2,157 +2,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
-import { sceneGeography } from "../../public_html/src/js/scene-geography.js";
 import {
   GOOGLE_ACK_KEY,
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
-import { startServer } from "./server.mjs";
+import {
+  cutaway,
+  imagery,
+  intercept,
+  mockTiles,
+  openScene,
+  pauseViewer,
+  root,
+  testBrowser,
+} from "./survey-browser-fixtures.mjs";
 
-const root = path.resolve(process.env.SCENERY_TEST_SITE || "public_html/_site");
 const site = "columbus-broadway";
 const first = `/surveys/${site}/`;
 const second = "/surveys/ashbury-downey/";
-const imagery = "#scene-google-imagery";
-const cutaway = "#scene-google-cutaway";
 const status = "[data-scenery-status]";
 const consoleError = (page) =>
   page.on("pageerror", (error) => {
     throw error;
   });
-
-async function mockTiles(siteId = site) {
-  // Use a real survey's own placed origin for culling. All streamed content
-  // is generated here, including the GLB and its fictitious provider credit.
-  const placement = JSON.parse(
-    await readFile(path.join(root, "surveys", siteId, "assets/placement.json")),
-  );
-  const matrix = sceneGeography(placement, placement.record, siteId).sceneToEcef
-    .elements;
-  const localSphere = [0, 0, 0, 60];
-  const rootSphere = [...matrix.slice(12, 15), 60];
-  const tileset = (sphere, uri, transform) => ({
-    asset: { version: "1.1" },
-    geometricError: 100,
-    root: {
-      boundingVolume: { sphere },
-      geometricError: 0,
-      refine: "REPLACE",
-      content: { uri },
-      transform,
-    },
-  });
-  const positions = Buffer.alloc(36);
-  [-12, -4, 0, 12, -4, 0, 0, 9, 0].forEach((value, index) =>
-    positions.writeFloatLE(value, 4 * index),
-  );
-  const gltf = JSON.stringify({
-    asset: { version: "2.0", copyright: "Mock Aerial Survey;Mock Geodata" },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-    accessors: [
-      {
-        bufferView: 0,
-        componentType: 5126,
-        count: 3,
-        type: "VEC3",
-        min: [-12, -4, 0],
-        max: [12, 9, 0],
-      },
-    ],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
-    buffers: [{ byteLength: positions.length }],
-  });
-  const json = Buffer.from(gltf.padEnd(Math.ceil(gltf.length / 4) * 4));
-  const glb = Buffer.alloc(28 + json.length + positions.length);
-  glb.write("glTF", 0);
-  glb.writeUInt32LE(2, 4);
-  glb.writeUInt32LE(glb.length, 8);
-  glb.writeUInt32LE(json.length, 12);
-  glb.write("JSON", 16);
-  json.copy(glb, 20);
-  glb.writeUInt32LE(positions.length, 20 + json.length);
-  glb.write("BIN\0", 24 + json.length);
-  positions.copy(glb, 28 + json.length);
-  return {
-    root: tileset(
-      rootSphere,
-      "/v1/3dtiles/datasets/mock/site.json?session=mock-session",
-    ),
-    site: tileset(localSphere, "leaf.glb", matrix),
-    glb,
-  };
-}
-
-async function testBrowser(t) {
-  const server = await startServer([{ prefix: "/", root }]);
-  let browser;
-  t.after(async () => {
-    try {
-      await browser?.close();
-    } finally {
-      await server.close();
-    }
-  });
-  browser = await chromium.launch({
-    channel: "chromium",
-    executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
-    args: [
-      "--enable-unsafe-swiftshader",
-      ...(process.platform === "linux" ? ["--use-angle=swiftshader"] : []),
-    ],
-  });
-  return { server, browser };
-}
-
-async function intercept(context, server, handleGoogle) {
-  const requests = [];
-  const modules = [];
-  await context.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.origin === server.url) {
-      if (url.pathname.endsWith("/scenery/google-tiles.js"))
-        modules.push(url.pathname);
-      return route.continue();
-    }
-    if (
-      !/(^|\.)(googleapis\.com|google\.com|gstatic\.com|googleusercontent\.com)$/.test(
-        url.hostname,
-      )
-    ) {
-      return route.abort();
-    }
-    requests.push(url);
-    if (url.origin === "https://tile.googleapis.com" && handleGoogle)
-      return handleGoogle(route, url);
-    return route.abort();
-  });
-  return { requests, modules };
-}
-
-async function openScene(page, url) {
-  page.setDefaultTimeout(12_000);
-  await page.goto(`${url}#evidence`, { waitUntil: "domcontentloaded" });
-  const controls = page.locator(".scene-stage__controls");
-  if (!(await controls.evaluate((element) => element.open))) {
-    await controls.locator("summary").press("Enter");
-  }
-  await page.waitForFunction(
-    (selector) => document.querySelector(selector)?.disabled === false,
-    imagery,
-  );
-}
-
-async function pauseViewer(page) {
-  const fly = page.locator("#scene-fly");
-  if ((await fly.getAttribute("aria-checked")) === "true")
-    await fly.press("Enter");
-  const pause = page.getByRole("button", { name: "Pause", exact: true });
-  if (await pause.count()) await pause.press("Enter");
-}
 
 async function copyCameraView(page) {
   const output = page.locator("#scene-capture-out");
@@ -320,7 +192,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.addInitScript(() => {
     // This checks consent and attribution, so a smaller framebuffer is enough
     // and keeps repeated renders within the software WebGL CI budget.
-    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
     localStorage.setItem("velocity.scene-map.tile-consent", "accepted");
     localStorage.setItem("velocity.report.osmConsent", "allowed");
   });
@@ -373,10 +245,17 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     const research = box(".scene-stage__notes .sv-preview");
     const pipeline = box(".scene-stage__notes [data-scene-generator]");
     const transport = box(".scene-transport");
+    const tools = box("[data-scene-tools]");
+    const tip = box("#scene-fly-tip");
     return {
       aligned:
-        Math.abs(card.left - credit.left) < 1 &&
-        Math.abs(card.right - credit.right) < 1,
+        Math.abs(pipeline.left - credit.left) < 1 &&
+        Math.abs(research.right - credit.right) < 1,
+      toolsBelowHistogram:
+        tools.top >= card.bottom &&
+        tools.top - card.bottom <= 12 &&
+        Math.abs(tools.right - card.right) < 1 &&
+        Math.abs(tip.right - card.right) < 1,
       creditFirst: credit.bottom <= labels.top,
       equalGaps:
         transport.top - Math.max(research.bottom, pipeline.bottom) ===
@@ -390,6 +269,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   });
   assert.deepEqual(desktopHud, {
     aligned: true,
+    toolsBelowHistogram: true,
     creditFirst: true,
     equalGaps: true,
     sharedRow: true,
@@ -838,6 +718,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   consoleError(page);
   await openScene(page, server.url + first);
   await pauseViewer(page);
+  const openingCamera = await copyCameraView(page);
   await page.locator(imagery).press("Space");
   await page
     .getByRole("button", { name: "Enable Google 3D imagery" })
@@ -1190,7 +1071,9 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
 
   await camera.selectOption("street");
   await camera.selectOption("aerial");
-  assert.equal((await copyCameraView(page)).zoom, 1.5);
+  const returnedCamera = await copyCameraView(page);
+  assert.equal(returnedCamera.zoom, openingCamera.zoom);
+  assert.equal(returnedCamera.polar_deg, openingCamera.polar_deg);
 
   await camera.selectOption("chase");
   await startNearEnd();
@@ -1262,6 +1145,14 @@ test("the angle review shares one opted-in imagery session across visible previe
       ? route.fulfill({ json: fixture.site })
       : route.fulfill({ body: fixture.glb, contentType: "model/gltf-binary" });
   });
+  // Shared session and credit checks do not need a full-resolution framebuffer
+  // or background point clouds in every open preview.
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
   consoleError(page);

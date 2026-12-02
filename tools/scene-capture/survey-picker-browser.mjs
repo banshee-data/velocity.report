@@ -6,34 +6,21 @@
 // Run after `make build-public-html`:
 //   node --test --test-timeout=120000 tools/scene-capture/survey-picker-browser.mjs
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
-import { startServer } from "./server.mjs";
+import {
+  cutaway,
+  imagery,
+  intercept,
+  mockTiles,
+  openScene,
+  pauseViewer,
+  root,
+  testBrowser,
+} from "./survey-browser-fixtures.mjs";
 
-const root = path.resolve(process.env.SCENERY_TEST_SITE || "public_html/_site");
 const site = "columbus-broadway";
-
-async function testBrowser(t) {
-  const server = await startServer([{ prefix: "/", root }]);
-  let browser;
-  t.after(async () => {
-    try {
-      await browser?.close();
-    } finally {
-      await server.close();
-    }
-  });
-  browser = await chromium.launch({
-    channel: "chromium",
-    executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
-    args: [
-      "--enable-unsafe-swiftshader",
-      ...(process.platform === "linux" ? ["--use-angle=swiftshader"] : []),
-    ],
-  });
-  return { server, browser };
-}
 
 /** Third-party map tiles and libraries are not needed for the picker. */
 async function offline(context, server) {
@@ -208,9 +195,10 @@ test("survey controls and badges are in their final groups before JavaScript", a
   await offline(context, server);
   const page = await context.newPage();
   await page.goto(`${server.url}/surveys/${site}/`);
-  assert.ok(
-    await page.locator(".sv-lens__head [data-scene-tools]").isVisible(),
-  );
+  const tools = await page.locator("[data-scene-tools]").boundingBox();
+  const recording = await page.locator(".sv-loc-controls").boundingBox();
+  assert.ok(tools && recording && tools.y >= recording.y + recording.height);
+  assert.ok(tools.y - recording.y - recording.height < 16);
   assert.ok(await page.locator(".scene-stage__notes .sv-preview").isVisible());
   assert.ok(
     await page
@@ -301,7 +289,7 @@ test("the playlist warms the incoming recording before routing inside full scree
       Boolean(
         node
           .closest("[data-flight-map-slot]")
-          ?.previousElementSibling.matches("[data-scene-tools]"),
+          ?.previousElementSibling.matches(".sv-loc-controls"),
       ),
     ),
     true,
@@ -325,8 +313,26 @@ test("the playlist warms the incoming recording before routing inside full scree
   );
   const mapPose = await currentPin.getAttribute("transform");
   const targetPin = map.locator(`[data-flight-site="${nextId}"]`);
+  const mapTooltip = map.locator(".sv-flight-map__label");
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".sv-flight-map__arterials")
+      ?.getAttribute("d")
+      ?.startsWith("M"),
+  );
+  for (const [name, lines] of [
+    ["Marina at Broderick", "Marina\nat Broderick"],
+    ["Marina between Webster and Beach", "Marina\nbetween Webster\nand Beach"],
+    ["van Ness at Sacramento", "van Ness\nat Sacramento"],
+  ]) {
+    await map.getByRole("link", { name, exact: true }).focus();
+    assert.equal(await mapTooltip.innerText(), lines);
+  }
   await targetPin.focus();
-  assert.match(await map.locator(".sv-flight-map__label").textContent(), /P50/);
+  assert.equal(
+    (await mapTooltip.innerText()).replace(/\n/g, " "),
+    await targetPin.getAttribute("aria-label"),
+  );
   assert.equal(await currentPin.getAttribute("transform"), mapPose);
   // Next site must still depart after a reader has stopped Fly to inspect a frame.
   assert.equal(await fly.getAttribute("aria-checked"), "true");
@@ -609,4 +615,140 @@ test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mo
     return needle && needle.getAttribute("transform") !== landed;
   }, landedBearing);
   assert.deepEqual(errors, []);
+});
+
+test("Fly retains the framed angle and distance and camera debug collapses", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1100, height: 760 },
+  });
+  const trace = await intercept(context, server);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  const page = await context.newPage();
+  await page.goto(`${server.url}/surveys/${site}/?debug-true#evidence`, {
+    waitUntil: "domcontentloaded",
+  });
+  const panel = page.locator("#scene-camera-debug");
+  await panel.waitFor();
+  await page.waitForFunction(
+    () => document.querySelector("[data-camera-distance]")?.textContent,
+  );
+  await pauseViewer(page);
+  const elevation = panel.locator("[data-camera-elevation]");
+  const distance = panel.locator("[data-camera-distance]");
+  const canvas = page.locator("#scene-canvas");
+  const prior = [await elevation.textContent(), await distance.textContent()];
+  await canvas.press("ArrowDown");
+  await canvas.press("Equal");
+  await page.waitForFunction(([angle, range]) => {
+    return (
+      document.querySelector("[data-camera-elevation]").textContent !== angle &&
+      document.querySelector("[data-camera-distance]").textContent !== range
+    );
+  }, prior);
+  const custom = [await elevation.textContent(), await distance.textContent()];
+  const before = await page
+    .locator("[data-compass-bearing]")
+    .getAttribute("transform");
+  await page.getByRole("switch", { name: "Fly", exact: true }).press("Enter");
+  await page.waitForFunction((bearing) => {
+    return (
+      document
+        .querySelector("[data-compass-bearing]")
+        .getAttribute("transform") !== bearing
+    );
+  }, before);
+  await page.waitForTimeout(1400);
+  assert.deepEqual(
+    [await elevation.textContent(), await distance.textContent()],
+    custom,
+  );
+
+  const toggle = panel.locator("summary");
+  await toggle.press("Enter");
+  assert.equal(await elevation.isVisible(), false);
+  assert.equal(await toggle.isVisible(), true);
+  await toggle.press("Enter");
+  assert.ok(await elevation.isVisible());
+  assert.equal(trace.requests.length, 0);
+  assert.ok(
+    new URL(
+      await page.getByRole("link", { name: "Next site" }).getAttribute("href"),
+    ).searchParams.has("debug"),
+  );
+});
+
+test("survey presets use physical metres and opt-in cutaway defaults", async (t) => {
+  const pageSource = await readFile(
+    path.join(root, "surveys", site, "index.html"),
+    "utf8",
+  );
+  if (!pageSource.includes(`id="${imagery.slice(1)}"`)) {
+    t.skip("Build with the experimental scenery flag to test cutaway defaults");
+    return;
+  }
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 400, height: 800 },
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
+  });
+  let tiles;
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  const presets = [
+    ["columbus-broadway", 25, 50, false],
+    ["1st-mission", 25, 50, true],
+    ["3rd-folsom", 25, 50, true],
+    ["bush-powell", 12, 50, false],
+    ["embarcadero-folsom", 15, 50, true],
+  ];
+  for (const [id, elevation, distance, cutawayOn] of presets) {
+    tiles = await mockTiles(id);
+    const page = await context.newPage();
+    try {
+      const requestsBefore = trace.requests.length;
+      await openScene(page, `${server.url}/surveys/${id}/?debug=true`);
+      assert.equal(
+        await page.locator("[data-camera-elevation]").textContent(),
+        `${elevation.toFixed(1)}°`,
+        id,
+      );
+      assert.equal(
+        await page.locator("[data-camera-distance]").textContent(),
+        `${distance.toFixed(1)} m`,
+        id,
+      );
+      assert.equal(trace.requests.length, requestsBefore, id);
+      await pauseViewer(page);
+      const cutawayControl = page.locator(cutaway);
+      assert.equal(await cutawayControl.isChecked(), false, id);
+      assert.equal(await cutawayControl.isDisabled(), true, id);
+      await page.locator(imagery).press("Space");
+      await page.locator("[data-scenery-allow]").press("Enter");
+      await page.waitForFunction(
+        (selector) => !document.querySelector(selector).disabled,
+        cutaway,
+      );
+      assert.equal(await cutawayControl.isChecked(), cutawayOn, id);
+      await cutawayControl.press("Space");
+      assert.equal(await cutawayControl.isChecked(), !cutawayOn, id);
+    } finally {
+      await page.close();
+    }
+  }
 });

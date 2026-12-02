@@ -40,7 +40,7 @@ noindex: true
       Orbit elevation preset
       <select name="elevation">
         {% for elevation in range(0, 95, 5) %}
-          <option value="{{ elevation }}"{% if elevation == 30 %} selected{% endif %}>{{ elevation }}°</option>
+          <option value="{{ elevation }}"{% if elevation == surveyViewerDefaults.elevationDeg %} selected{% endif %}>{{ elevation }}°</option>
         {% endfor %}
       </select>
     </label>
@@ -66,9 +66,9 @@ noindex: true
         <div class="angle-review__frame">
           <div class="angle-review__preview" data-angle-preview><p class="sv-note">Loading preview…</p></div>
           <label class="angle-review__slider">
-            {% set elevation = sceneOrbitElevations[site.id] %}
-            <input type="range" min="0" max="90" step="5" data-angle-input aria-label="Orbit elevation for {{ site.title | escape }}" value="{{ elevation if elevation is number else 0 }}"{% if elevation is number %} data-configured{% endif %} disabled>
-            <output class="sv-mono" data-angle-value aria-hidden="true">—</output>
+            {% set elevation = sceneOrbitElevations[site.id] if sceneOrbitElevations[site.id] is number else surveyViewerDefaults.elevationDeg %}
+            <input type="range" min="0" max="90" step="5" data-angle-input aria-label="Orbit elevation for {{ site.title | escape }}" value="{{ elevation }}" data-configured="{{ elevation }}" disabled>
+            <output class="sv-mono" data-angle-value aria-hidden="true">{{ elevation }}°</output>
           </label>
         </div>
         <div class="angle-review__controls">

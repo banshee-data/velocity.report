@@ -192,7 +192,11 @@ Inspect the updated scene and tick **Reviewed**. Changing an elevation clears th
 review. After every site has been reviewed, download `sceneOrbitElevations.json` and replace
 `src/_data/sceneOrbitElevations.json` with it. The file sets the elevation for the steady
 Fly orbit relative to the site's true horizontal where registration supplies it. Survey playback
-uses the published vertical axis where that placement is unavailable.
+uses the published vertical axis where that placement is unavailable. Every site starts at a
+50 m camera-to-target distance, and sites without an elevation override start at 25°.
+`src/_data/surveyViewerDefaults.json` also holds the cutaway defaults that take effect when
+Google imagery is enabled. Add `?debug=true`
+(or the shorthand `?debug-true`) to a survey URL to inspect the current elevation and distance.
 
 When the experimental feature and browser key are configured, the page offers one
 Google 3D imagery toggle. Opting in applies the layer to visible previews with accepted

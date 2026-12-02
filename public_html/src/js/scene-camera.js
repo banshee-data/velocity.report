@@ -269,7 +269,7 @@ export function createSceneCamera({
    * Frames a bounding box, and makes that framing the reference the zoom
    * presets and limits are relative to.
    */
-  function frame({ centerX, centerZ, groundY, span }) {
+  function frame({ centerX, centerZ, groundY, span, orbitDistanceM }) {
     // Look at the sensor, not at the middle of what it happened to see.
     //
     // The observed area is whatever the street gave back — long down one
@@ -297,6 +297,13 @@ export function createSceneCamera({
     state.distance = state.baseDistance;
     minDistance = Math.max(MIN_DISTANCE, span * 0.05);
     maxDistance = state.baseDistance * 4;
+    if (Number.isFinite(orbitDistanceM) && orbitDistanceM > 0) {
+      minDistance = Math.max(
+        MIN_DISTANCE,
+        Math.min(minDistance, orbitDistanceM),
+      );
+      maxDistance = Math.max(maxDistance, orbitDistanceM);
+    }
     apply();
   }
 
@@ -305,12 +312,15 @@ export function createSceneCamera({
    * because the drone flies through positions that lie between two named
    * vantages and so have no id of their own.
    */
-  function applyVantage(v) {
+  function applyVantage(v, { distanceM } = {}) {
     if (!v) return null;
     state.azimuth = deg(v.azimuth_deg ?? 0);
     state.polar = deg(v.polar_deg ?? 55);
     state.levelOrbit = v.level_orbit === true;
-    state.distance = state.baseDistance * (v.zoom || 1);
+    state.distance =
+      Number.isFinite(distanceM) && distanceM > 0
+        ? distanceM
+        : state.baseDistance * (v.zoom || 1);
     // Offsets shift the look-at point across the ground, so a vantage can
     // centre on one approach rather than the middle of the junction.
     const dx = v.offset_x ?? 0,
@@ -538,6 +548,18 @@ export function createSceneCamera({
     },
     applyVantage,
     currentVantage,
+    lockOrbitToView() {
+      if (state.levelOrbit) return;
+      const [x, y, z] = basis.toLevel([
+        camera.position.x - target.x,
+        camera.position.y - target.y,
+        camera.position.z - target.z,
+      ]);
+      // Absorb the terrain's current height into the orbit before turning.
+      state.distance = Math.hypot(x, y, z);
+      state.polar = Math.atan2(Math.hypot(x, z), y);
+      state.levelOrbit = true;
+    },
     turnAzimuth(radians) {
       state.azimuth += radians;
       apply();
