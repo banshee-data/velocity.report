@@ -276,6 +276,8 @@ func AttachAdminRoutes(mux *http.ServeMux, src SerialMuxInterface) {
 			http.Error(w, "could not write command to serial port: check device is connected and port permissions allow access", http.StatusInternalServerError)
 			return
 		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		io.WriteString(w, fmt.Sprintf("Wrote command %q to serial port", command))
 	})
 	// API endpoint to issue Server-Side Events (SSE) in response to lines coming from the serial port.

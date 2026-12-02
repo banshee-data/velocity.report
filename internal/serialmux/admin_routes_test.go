@@ -114,6 +114,14 @@ func TestAttachAdminRoutes_SendCommandAPI(t *testing.T) {
 			if w.Code != tt.expectedStatus {
 				t.Errorf("Expected status %d, got %d. Body: %s", tt.expectedStatus, w.Code, w.Body.String())
 			}
+			if w.Code == http.StatusOK {
+				if got := w.Header().Get("Content-Type"); got != "text/plain; charset=utf-8" {
+					t.Errorf("Expected a plain-text response, got Content-Type %q", got)
+				}
+				if got := w.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+					t.Errorf("Expected X-Content-Type-Options nosniff, got %q", got)
+				}
+			}
 
 			if w.Code == tt.expectedStatus && tt.checkBody != nil {
 				tt.checkBody(t, w.Body.String())

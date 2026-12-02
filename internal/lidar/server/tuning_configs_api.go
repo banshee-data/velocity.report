@@ -13,6 +13,7 @@ import (
 
 	cfgpkg "github.com/banshee-data/velocity.report/internal/config"
 	"github.com/banshee-data/velocity.report/internal/lidar/l3grid"
+	"github.com/banshee-data/velocity.report/internal/security"
 )
 
 // TuningConfigInfo describes one .json file under the server's config
@@ -213,7 +214,7 @@ func flatTuningPaths(cfg *cfgpkg.TuningConfig) (map[string]interface{}, error) {
 }
 
 func unionTuningPaths(a, b map[string]interface{}) []string {
-	paths := make([]string, 0, len(a)+len(b))
+	var paths []string
 	for path := range a {
 		paths = append(paths, path)
 	}
@@ -247,8 +248,10 @@ func (ws *Server) resolveTuningConfigPath(rel string) (abs, clean string, err er
 	if strings.ToLower(filepath.Ext(clean)) != ".json" {
 		return "", "", fmt.Errorf("tuning_config %q is not a .json file", rel)
 	}
-	abs = filepath.Join(ws.tuningConfigDir, filepath.FromSlash(clean))
-	if r, relErr := filepath.Rel(ws.tuningConfigDir, abs); relErr != nil || strings.HasPrefix(r, "..") {
+	abs, err = security.ResolvePathWithinDirectory(
+		filepath.Join(ws.tuningConfigDir, filepath.FromSlash(clean)), ws.tuningConfigDir,
+	)
+	if err != nil {
 		return "", "", fmt.Errorf("tuning_config %q leaves the config directory", rel)
 	}
 	st, statErr := os.Stat(abs)
