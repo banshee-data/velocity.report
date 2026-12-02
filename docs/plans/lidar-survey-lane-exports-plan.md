@@ -264,6 +264,10 @@ segment identities from citywide lane review when available and retain the linea
 
 ### Ashbury pilot and corpus review in VelocityVisualiser
 
+The [native fitting and release audit](../lidar/operations/survey-box-lifecycle-audit.md#native-fits-for-the-24-surveys)
+records the observed proposal geometry, scoped placements and outstanding approaches for the
+24-survey review.
+
 The checked-in Ashbury at Downey vector sidecar contains 11 authored travel-lane features and
 five distinct directed polylines. Grouping by identical exported XYZ vertices in travel order
 and by identical exported properties gives the following review candidates. Lengths are measured

@@ -125,15 +125,19 @@ export function speedBandTracks(summary) {
 
 /** Part-local speed for the replay, independent of its histogram. */
 export function surveyReplaySpeed(track, peaks) {
-  const vehicle = roadUserKind(track.c) === "vehicle";
-  if (!peaks) return { vehicle, speed: track.spd, label: null };
+  const recordedVehicle = roadUserKind(track.c) === "vehicle";
+  if (!peaks)
+    return { vehicle: recordedVehicle, speed: track.spd, label: null };
   const peak = Object.hasOwn(peaks, track.id) ? peaks[track.id] : null;
-  const speed = Number.isFinite(peak) && peak >= 0 ? peak : null;
   const unresolved = !track.c || track.c === "dynamic";
+  const speed =
+    (recordedVehicle || unresolved) && Number.isFinite(peak) && peak >= 0
+      ? peak
+      : null;
+  // The part indexes only tracks with a recorded motor-vehicle class.
+  const vehicle = recordedVehicle || (unresolved && speed !== null);
   const label =
-    speed >= MIN_TRAIL_SPEED_MPS && (vehicle || unresolved)
-      ? surveySpeedText(speed * MPS_TO_MPH)
-      : "";
+    speed >= MIN_TRAIL_SPEED_MPS ? surveySpeedText(speed * MPS_TO_MPH) : "";
   return { vehicle, speed, label };
 }
 
@@ -1546,7 +1550,8 @@ export async function mountScenePlayer({
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
       const colour = surveyTraffic
-        ? surveyTrackColour(t.c, replaySpeed.speed, MPS_TO_MPH)
+        ? (SURVEY_CAR_COLOURS[vehicleTier] ??
+          surveyTrackColour(t.c, replaySpeed.speed, MPS_TO_MPH))
         : band
           ? Number.parseInt(band.colour.slice(1), 16)
           : followingReview
@@ -1594,14 +1599,14 @@ export async function mountScenePlayer({
         hasExtremeBeam ||= showBeam && vehicleTier === "extreme";
       }
 
-      // An indexed peak can precede a vehicle class without changing that class.
+      // Unresolved samples can display the track's recorded motor-vehicle peak.
       if (ui.labelLayer) {
         const mph = surveyTraffic
           ? (replaySpeed.speed ?? NaN) * MPS_TO_MPH
           : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
         const speedText = surveyTraffic ? surveySpeedText(mph) : undefined;
         const text = contextAvailable
-          ? replaySpeed?.label != null && !replaySpeed.vehicle
+          ? replaySpeed?.label && !roadUserKind(t.c)
             ? [
                 replaySpeed.label,
                 sceneTrackLabel(t, mph, followingReview, speedText),

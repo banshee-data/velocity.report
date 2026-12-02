@@ -243,6 +243,12 @@ and Van Ness–Sacramento (56,758). The attached batch's `status.ndjson` records
 and field digests for all 24, with SHA-256
 `6b9d97522a45268cbc899fd593a29c71a34f28eb15d310ab37ca092e9e4512f7`.
 
+The follow-up batch read the other 19 complete recordings and wrote both halves for each.
+All 19 whole-field digests matched their previous checks. Together the two batches now have
+the whole field and both halves for all 24 verified recordings. The follow-up receipt in
+`native-release-halves-01/status.ndjson` has SHA-256
+`31b425162ad5bd718d523d28dbfacbd22a685bbd3a97230026ebaf4f4228944c`.
+
 The historical Ashbury proposal
 field and the published-recording rerun have different counts. Use the saved Ashbury rows as
 reference and compare fitting methods with identical field, pose, map and solver versions.
@@ -250,15 +256,127 @@ Whole-run fields for surveys with multiple stationary placements still need capt
 poses for the respective windows before Gerardus can use them. Proposal grades, lane geometry
 agreement and lane approval each have their own review evidence.
 
+### Native fits for the 24 surveys
+
+The release review used the same Gerardus proposal derivation as the VelocityVisualiser
+painter. The isolated service used Gerardus `0.2.0+683b09dac4bc`, the prepared site bundles,
+accepted registration records, the latest observed and saved layers from the local store, and
+the standard derivation parameters. It left the source store and recordings read-only.
+
+Ashbury's new full recording and halves reproduced the five historical proposal identities,
+directions, widths and vertex counts. Of 36 proposal vertices, 21 matched exactly and the
+largest 3D difference was 0.034 m. The separately exported 85 vertices in the 11 saved rows
+remain the reference for painter-to-Web fidelity.
+
+The first pass ran for all 24 surveys. It used the entire recording and both halves at Ashbury,
+Columbus–Broadway, 3rd–Folsom and Lombard–Broderick. Raw static-return comparisons support
+using the anchor placement across their recorded stationary windows. At Embarcadero–Folsom
+the first pass used the five windows with checked relative placement and the accepted record
+whose scan ties to window two. A separate whole-recording diagnostic at that pose also
+tested the short final window. Each other survey initially used its registered stationary
+window. The counts below are fits for review.
+
+| Survey                | Stationary windows used / total | Proposed lines | Native high grade |
+| --------------------- | ------------------------------: | -------------: | ----------------: |
+| 1st–Mission           |                           1 / 4 |              5 |                 0 |
+| 3rd–Folsom            |                           4 / 4 |              8 |                 2 |
+| Ashbury–Downey        |                           1 / 1 |              5 |                 3 |
+| Broadway–Franklin     |                           1 / 1 |              9 |                 0 |
+| Bush–Powell           |                           1 / 4 |              5 |                 0 |
+| California–Leon Baker |                           1 / 1 |              3 |                 0 |
+| Columbus–Broadway     |                           8 / 8 |             22 |                 4 |
+| Columbus–North Point  |                           1 / 4 |              4 |                 0 |
+| Embarcadero–Bay       |                           1 / 4 |              3 |                 0 |
+| Embarcadero–Broadway  |                           1 / 5 |              2 |                 0 |
+| Embarcadero–Bryant    |                           1 / 5 |              4 |                 0 |
+| Embarcadero–Folsom    |                           5 / 6 |              4 |                 0 |
+| Franklin–McAllister   |                           1 / 1 |             12 |                 0 |
+| Fulton–Divisadero     |                           1 / 1 |             11 |                 0 |
+| Haight–Divisadero     |                           1 / 1 |              2 |                 0 |
+| Howard–6th            |                           1 / 4 |              3 |                 0 |
+| Hyde–O’Farrell        |                           1 / 4 |              5 |                 0 |
+| Laguna–Eddy           |                           1 / 1 |              4 |                 0 |
+| Lombard–Broderick     |                           4 / 4 |             10 |                 5 |
+| Lombard–Laguna        |                           1 / 8 |             12 |                 0 |
+| Marina–Broderick      |                           1 / 4 |              6 |                 0 |
+| Marina–Webster–Beach  |                           1 / 4 |              0 |                 0 |
+| Pierce–Haight         |                           1 / 1 |              5 |                 0 |
+| Van Ness–Sacramento   |                           1 / 3 |              4 |                 0 |
+| **All surveys**       |                     **41 / 83** |        **148** |            **14** |
+
+Whole-recording fits with both halves at the six other single-window sites kept their first
+pass line counts. The native high grades rose to six at Broadway–Franklin, two at California–Leon
+Baker, one at Franklin–McAllister, three at Fulton–Divisadero and one at Laguna–Eddy.
+Pierce–Haight kept five medium grades. The fit receipt in
+`native-release-single-window-01/status.ndjson` has SHA-256
+`c09dc89bfa29c625a7d915ecbae67cf43b27e856fd9fd4d9628a0bbca894f8d5`.
+
+The 12 remaining multi-window sites also received a diagnostic whole-recording fit with
+both halves at the anchor pose. These 121 proposals extend the review queue. For example,
+Marina–Webster–Beach gained nine medium-grade proposals on Marina Boulevard in the whole
+fit. The later windows need their own verified placement before the model can establish
+coverage there. The injected-angle control exceeded 0.05° at both Marina sites and at
+Columbus–North Point, so the checked windows at those sites remain separate. The diagnostic
+receipt in `native-release-whole-unqualified-placement-01/status.ndjson` has SHA-256
+`3e24afe18d2ac0a08e95cd9fbf0509ebf9775c9791e111e20f6433b8d44a7028`.
+
+The existing full-scene trail audit read 154,370 Web frames and 98,595 part-local software track
+IDs. Its gap screen identified 113 road-direction cues with repeated traces potentially beyond
+the saved or candidate corridors. These cues include crossing movements, competing alignments
+and coverage outside the measured lane ends. The screen queues directions for review.
+
+- At **3rd–Folsom**, the complete fit found two northeast Folsom Street lines of 37.0 m and
+  35.0 m. Each independently fitted half reproduced both centrelines within 0.20 m at every
+  sampled point in both directions along the lines, and the biggest width difference was 0.05 m.
+  Neither crossed the frozen mapped kerbs or building walls. Each had a forward pass covering
+  at least 80% of the line and at least five uniquely aligned track IDs in all four stationary
+  windows. The native painter saved both in the isolated review store with unchanged endpoints,
+  direction and width. The save reported a missing lane speed limit for each. Unresolved Folsom
+  approaches still require separate review.
+- At **Embarcadero–Folsom**, the five-window fit and the full-recording diagnostic each found
+  four lines on the Embarcadero and zero on Folsom Street. The full trail screen found two
+  repeat passages with 42.9 m of overlap on Folsom reference block `5650000`. Those passages
+  identify where to inspect the track shape and local boundaries in the painter.
+- At **Haight–Divisadero**, the whole recording and both halves gave one eastbound and one
+  westbound proposal. The proposal audit retained one pending candidate for review.
+- At **Marina–Webster–Beach**, both separately tested stationary windows yielded zero native
+  proposals against the current reference bundle. Two earlier approved saved lanes remain
+  visible in the review, alongside lane-coverage cues on Marina Boulevard for further inspection.
+  The four-window static check matched all archived packet keys across 80 sampled rotations.
+  Its injected pose control recovered translation within 0.017 m but missed the 0.05° angle
+  tolerance by 0.050°. This check leaves the later windows' common placement unconfirmed.
+
+All 24 previews use Ashbury's scene export and lane switch for the frozen saved lanes and the two
+staged Folsom lines. Release requires checking each observable approach's directed lanes and
+endpoints in the painter. Record unresolved approaches and the evidence needed to settle them in the
+[corpus review](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
+
+The attached `visualiser-lane-parity-20261202a/native-release-review-01` input and fit receipt
+`status.ndjson` has SHA-256
+`163c3f8726e5b4d0ce50fe4d876900fbfa230cbaf67a3ec1ab57c89bf655d6a9`.
+The Web trail audit has SHA-256
+`8ee3882f4fd8a2445a2deca35cc999947c58c1596b90fb8d312988d231e85998`.
+The half-window and priority diagnostics in `native-release-priority-01` have a receipt
+SHA-256 of `4e62ad2996768039d9301a03faa5a33f302bce882d6c9be0e31cbee3a7ae6ac6`.
+The two Folsom saves and their painter read-back are in `native-release-third-folsom-stage-01`.
+Its summary has SHA-256 `ee8299cb006d6edf3a947358c8da1da040fc9f558d5d4b43c75fe1bad9298569`.
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
 replay uses instantaneous speeds from the frames the viewer can actually show. A running
-maximum can include speed from before the part, so the display does not use it. A label can
-appear on an unresolved first box if the same part later records a motor-vehicle class. An
-explicit pedestrian or cyclist label keeps its recorded meaning. The published car histogram
-keeps its original population and recorded speed table. Speed traces show the samples that
-made up the movement, while the box's speed tier stays fixed once the class is motor vehicle.
+maximum can include speed from before the part. An unresolved box uses the indexed speed label
+and speed-tier colour from its first frame if the same part records a motor-vehicle class
+for that track. Explicit classes such as pedestrian, cyclist and noise keep their recorded
+colours. The published car histogram reads its recorded aggregate speed table. Speed traces
+show the samples that made up the movement.
+
+Across the 24 scene exports, 14,717 part-local tracks became eligible for speed-tier colouring
+on an unresolved first sample. Their indexed peaks cover 268,480 unresolved samples before
+camera and occlusion checks. That includes 1,300 first samples at Columbus–Broadway, 738 at
+3rd–Folsom, 711 at Embarcadero–Folsom and 1,321 at Lombard–Broderick. These counts measure
+replay presentation of tracks with recorded motor-vehicle evidence. Classifier recall still
+depends on reviewing the tracks whose recording never assigns a motor-vehicle class.
 
 The [published scene asset workflow](../../../tools/s2-archive/README.md#street-geometry-from-gerardus)
 documents the shared field export, the saved lane source and the timeline backfill.

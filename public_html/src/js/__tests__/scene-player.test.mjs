@@ -993,7 +993,7 @@ describe("survey replay speed", () => {
       const sample = surveyReplaySpeed({ id: "x", c, spd }, peaks);
       assert.equal(sample.label, "26.0 mph");
       assert.equal(sample.speed, peaks.x);
-      assert.equal(sample.vehicle, c === "car");
+      assert.equal(sample.vehicle, true);
     }
     assert.equal(
       surveyReplaySpeed({ id: "x", c: "car" }, { x: 2 }).label,
@@ -1002,10 +1002,18 @@ describe("survey replay speed", () => {
   });
 
   test("preserves explicitly recorded non-motor classes and older exports", () => {
-    assert.equal(
-      surveyReplaySpeed({ id: "x", c: "cyclist" }, { x: 12 }).label,
-      "",
-    );
+    for (const c of ["cyclist", "pedestrian", "noise"]) {
+      assert.deepEqual(surveyReplaySpeed({ id: "x", c }, { x: 12 }), {
+        vehicle: false,
+        speed: null,
+        label: "",
+      });
+    }
+    assert.deepEqual(surveyReplaySpeed({ id: "x", c: "dynamic" }, {}), {
+      vehicle: false,
+      speed: null,
+      label: "",
+    });
     assert.equal(
       surveyReplaySpeed({ id: "x", c: "car", spd: 7 }, {}).speed,
       null,
