@@ -21,15 +21,17 @@ def read_json(path):
 def frames(part):
     for chunk in read_json(part / "index.json")["chunks"]:
         path = part / "frames" / f"chunk_{chunk['c']:04d}.ndjson.gz"
+        count = 0
+        last_time = None
         with gzip.open(path, "rt", encoding="utf-8") as stream:
-            batch = [json.loads(line) for line in stream]
-        if (
-            len(batch) != chunk["n"]
-            or batch[0]["t"] != chunk["t0"]
-            or batch[-1]["t"] != chunk["t1"]
-        ):
+            for count, line in enumerate(stream, start=1):
+                frame = json.loads(line)
+                last_time = frame["t"]
+                if count > chunk["n"] or (count == 1 and last_time != chunk["t0"]):
+                    raise ValueError(f"{path} does not match its index")
+                yield frame
+        if count == 0 or count != chunk["n"] or last_time != chunk["t1"]:
             raise ValueError(f"{path} does not match its index")
-        yield from batch
 
 
 @dataclass
