@@ -20,6 +20,11 @@ export function createSceneryCamera(orbit, controls, grounding) {
     get mode() {
       return mode;
     },
+    get target() {
+      if (mode === "aerial") return controls.target;
+      if (mode === "chase") return chase.view?.target ?? controls.target;
+      return target;
+    },
     get historySeconds() {
       return mode === "chase" ? CHASE_HISTORY_SECONDS : 0;
     },

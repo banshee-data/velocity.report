@@ -135,6 +135,35 @@ test("flight resumption can retain the exact camera pose rather than rounded edi
   controller.dispose();
 });
 
+test("locking Fly to a framed view keeps the target, elevation and distance over sloping ground", () => {
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 2000);
+  const controller = createSceneCamera({ camera, element: element(), THREE });
+  controller.setGeometry({ placement: { up_sensor: upSensor }, ground });
+  controller.frame({ centerX: 0, centerZ: 0, groundY: -2, span: 100 });
+  controller.applyVantage({
+    azimuth_deg: 61,
+    polar_deg: 67,
+    zoom: 0.37,
+    offset_x: 3,
+    offset_y: -7,
+  });
+  const eye = camera.position.clone();
+  const target = controller.target;
+  const distance = eye.distanceTo(target);
+  const up = new THREE.Vector3(...basis.up);
+  const elevation = camera.getWorldDirection(new THREE.Vector3()).dot(up);
+  controller.lockOrbitToView();
+  controller.turnAzimuth(0);
+  near(camera.position.distanceTo(eye), 0);
+  for (let i = 0; i < 8; i++) {
+    controller.turnAzimuth(Math.PI / 4);
+    near(controller.target.distanceTo(target), 0);
+    near(camera.position.distanceTo(target), distance);
+    near(camera.getWorldDirection(new THREE.Vector3()).dot(up), elevation);
+  }
+  controller.dispose();
+});
+
 test("a reviewed orbit holds its elevation above the true horizon on sloped terrain", () => {
   const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 2000);
   const controller = createSceneCamera({ camera, element: element(), THREE });

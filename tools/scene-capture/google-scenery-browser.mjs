@@ -373,10 +373,17 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     const research = box(".scene-stage__notes .sv-preview");
     const pipeline = box(".scene-stage__notes [data-scene-generator]");
     const transport = box(".scene-transport");
+    const tools = box("[data-scene-tools]");
+    const tip = box("#scene-fly-tip");
     return {
       aligned:
-        Math.abs(card.left - credit.left) < 1 &&
-        Math.abs(card.right - credit.right) < 1,
+        Math.abs(pipeline.left - credit.left) < 1 &&
+        Math.abs(research.right - credit.right) < 1,
+      toolsBelowHistogram:
+        tools.top >= card.bottom &&
+        tools.top - card.bottom <= 12 &&
+        Math.abs(tools.right - card.right) < 1 &&
+        Math.abs(tip.right - card.right) < 1,
       creditFirst: credit.bottom <= labels.top,
       equalGaps:
         transport.top - Math.max(research.bottom, pipeline.bottom) ===
@@ -390,6 +397,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   });
   assert.deepEqual(desktopHud, {
     aligned: true,
+    toolsBelowHistogram: true,
     creditFirst: true,
     equalGaps: true,
     sharedRow: true,
@@ -517,6 +525,122 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     await page.getByRole("dialog", { name: /enable google/i }).isVisible(),
   );
   assert.equal(trace.requests.length, beforeReload);
+});
+
+test("Fly retains the framed angle and distance and camera debug collapses", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1100, height: 760 },
+  });
+  const trace = await intercept(context, server);
+  const page = await context.newPage();
+  await openScene(page, server.url + first + "?debug=true");
+  await pauseViewer(page);
+  const panel = page.locator("#scene-camera-debug");
+  await panel.waitFor();
+  const elevation = panel.locator("[data-camera-elevation]");
+  const distance = panel.locator("[data-camera-distance]");
+  const canvas = page.locator("#scene-canvas");
+  const prior = [await elevation.textContent(), await distance.textContent()];
+  await canvas.press("ArrowDown");
+  await canvas.press("Equal");
+  await page.waitForFunction(([angle, range]) => {
+    return (
+      document.querySelector("[data-camera-elevation]").textContent !== angle &&
+      document.querySelector("[data-camera-distance]").textContent !== range
+    );
+  }, prior);
+  const custom = [await elevation.textContent(), await distance.textContent()];
+  const before = await page
+    .locator("[data-compass-bearing]")
+    .getAttribute("transform");
+  await page.getByRole("switch", { name: "Fly", exact: true }).press("Enter");
+  await page.waitForFunction((bearing) => {
+    return (
+      document
+        .querySelector("[data-compass-bearing]")
+        .getAttribute("transform") !== bearing
+    );
+  }, before);
+  await page.waitForTimeout(1400);
+  assert.deepEqual(
+    [await elevation.textContent(), await distance.textContent()],
+    custom,
+  );
+
+  const toggle = panel.locator("summary");
+  await toggle.press("Enter");
+  assert.equal(await elevation.isVisible(), false);
+  assert.equal(await toggle.isVisible(), true);
+  await toggle.press("Enter");
+  assert.ok(await elevation.isVisible());
+  assert.equal(trace.requests.length, 0);
+  assert.ok(
+    new URL(
+      await page.getByRole("link", { name: "Next site" }).getAttribute("href"),
+    ).searchParams.has("debug"),
+  );
+});
+
+test("survey presets use physical metres and opt-in cutaway defaults", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 400, height: 800 },
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.5 });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  let tiles;
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  const presets = [
+    ["columbus-broadway", 25, 100, false],
+    ["1st-mission", 25, 100, true],
+    ["3rd-folsom", 25, 100, true],
+    ["bush-powell", 12, 60, false],
+    ["embarcadero-folsom", 15, 50, true],
+  ];
+  for (const [id, elevation, distance, cutawayOn] of presets) {
+    tiles = await mockTiles(id);
+    const page = await context.newPage();
+    try {
+      const requestsBefore = trace.requests.length;
+      await openScene(page, `${server.url}/surveys/${id}/?debug=true`);
+      assert.equal(
+        await page.locator("[data-camera-elevation]").textContent(),
+        `${elevation.toFixed(1)}°`,
+        id,
+      );
+      assert.equal(
+        await page.locator("[data-camera-distance]").textContent(),
+        `${distance.toFixed(1)} m`,
+        id,
+      );
+      assert.equal(trace.requests.length, requestsBefore, id);
+      const cutawayControl = page.locator(cutaway);
+      assert.equal(await cutawayControl.isChecked(), false, id);
+      assert.equal(await cutawayControl.isDisabled(), true, id);
+      await page.locator(imagery).press("Space");
+      await page.locator("[data-scenery-allow]").press("Enter");
+      await page.waitForFunction(
+        (selector) => !document.querySelector(selector).disabled,
+        cutaway,
+      );
+      assert.equal(await cutawayControl.isChecked(), cutawayOn, id);
+      await cutawayControl.press("Space");
+      assert.equal(await cutawayControl.isChecked(), !cutawayOn, id);
+    } finally {
+      await page.close();
+    }
+  }
 });
 
 test("disable aborts a pending root and service failures leave playback available", async (t) => {
@@ -838,6 +962,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   consoleError(page);
   await openScene(page, server.url + first);
   await pauseViewer(page);
+  const openingCamera = await copyCameraView(page);
   await page.locator(imagery).press("Space");
   await page
     .getByRole("button", { name: "Enable Google 3D imagery" })
@@ -1190,7 +1315,9 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
 
   await camera.selectOption("street");
   await camera.selectOption("aerial");
-  assert.equal((await copyCameraView(page)).zoom, 1.5);
+  const returnedCamera = await copyCameraView(page);
+  assert.equal(returnedCamera.zoom, openingCamera.zoom);
+  assert.equal(returnedCamera.polar_deg, openingCamera.polar_deg);
 
   await camera.selectOption("chase");
   await startNearEnd();

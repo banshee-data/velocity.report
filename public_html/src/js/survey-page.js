@@ -352,24 +352,6 @@ export function renderCompare(data, selection) {
   ${others}`;
 }
 
-/** CSV of one recording's speed histogram, one row per 5 mph bin. */
-export function binsCSV(data, recording) {
-  const speed = recording?.speed;
-  if (!speed) return "";
-  const rows = [
-    ["site", "recording", "from_mph", "to_mph", "tracks", "share_pct"],
-    ...speed.bins.map((b) => [
-      data?.id ?? "",
-      recording.id,
-      b.from,
-      b.to,
-      b.count,
-      (b.share * 100).toFixed(2),
-    ]),
-  ];
-  return rows.map((r) => r.join(",")).join("\n") + "\n";
-}
-
 /**
  * Collapse or expand the Lens bottom sheet (phones). Collapsed, it keeps only
  * the timeline. Returns the new collapsed state.
@@ -401,7 +383,7 @@ export function lensWheelHint(root, ms = 1400) {
   };
 }
 
-function initLens(root, data, signal) {
+function initLens(root, signal) {
   const panel = root.querySelector("[data-lens-panel]");
   const collapse = root.querySelector("[data-lens-collapse]");
   if (panel && collapse)
@@ -429,17 +411,6 @@ function initLens(root, data, signal) {
       );
     document.addEventListener("fullscreenchange", syncFullscreen, { signal });
     syncFullscreen();
-  }
-
-  for (const button of root.querySelectorAll("[data-bins-csv]")) {
-    button.addEventListener("click", () => {
-      const rec = data.recordings.find((r) => r.id === button.dataset.binsCsv);
-      if (!rec) return;
-      download(
-        `${data.id}-${rec.id}-speed-bins.csv`,
-        new Blob([binsCSV(data, rec)], { type: "text/csv" }),
-      );
-    });
   }
 }
 
@@ -597,7 +568,7 @@ function initLocation(root, signal, doc = document, search = location.search) {
   if (!dataEl) return;
   const state = readSurveyState(dataEl, search);
   const { data, recording, compare } = state;
-  initLens(root, data, signal);
+  initLens(root, signal);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {

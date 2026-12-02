@@ -131,6 +131,7 @@ export function mountSceneScenery({
   panel,
   toggle,
   cutawayToggle,
+  cutawayDefaultOn = false,
   revoke,
   creditBar,
   status,
@@ -197,8 +198,8 @@ export function mountSceneScenery({
     target.addEventListener(event, handler, { signal });
   function resetCutaway() {
     if (!cutawayToggle) return;
-    cutawayToggle.checked = false;
     cutawayToggle.disabled = !layer || !cutaway?.footprints?.length;
+    cutawayToggle.checked = !cutawayToggle.disabled && cutawayDefaultOn;
   }
   resetCutaway();
   if (cutawayToggle) on(cutawayToggle, "change", onChange);

@@ -1,0 +1,10 @@
+{
+  "elevationDeg": 25,
+  "distanceM": 100,
+  "sites": {
+    "1st-mission": { "cutaway": true },
+    "3rd-folsom": { "cutaway": true },
+    "bush-powell": { "distanceM": 60 },
+    "embarcadero-folsom": { "distanceM": 50, "cutaway": true }
+  }
+}

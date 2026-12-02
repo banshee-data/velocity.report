@@ -1617,6 +1617,7 @@ body:has(.sv-shell) {
 }
 .sv-lens--scene:not(:has(> #evidence[hidden])) .sv-lens__head {
   position: absolute;
+  anchor-name: --survey-heading;
   z-index: 4;
   top: 24px;
   left: 36px;
@@ -1777,6 +1778,7 @@ body:has(.sv-shell) {
 }
 .sv-lens--scene .sv-lens__side {
   position: absolute;
+  anchor-name: --survey-histogram;
   z-index: 3;
   top: 20px;
   right: var(--lens-sidebar-inset);
@@ -1842,29 +1844,24 @@ body:has(.sv-shell) {
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
-.sv-shell .sv-lens__links a,
-.sv-lens__csv {
+.sv-shell .sv-lens__links a {
   color: var(--em-2);
   text-decoration: none;
 }
-.sv-lens__csv {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-.sv-shell .sv-lens__links a:hover,
-.sv-lens__csv:hover {
+.sv-shell .sv-lens__links a:hover {
   color: var(--em-fg);
 }
-.sv-lens--scene .scene-stage__tools {
+.sv-lens--scene .scene-stage__tools:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  right: var(--lens-sidebar-inset);
+  top: 268px;
+  top: calc(anchor(--survey-histogram bottom, 260px) + 8px);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 0.28rem;
 }
-[data-scene-tools][hidden],
 .sv-lens--scene:has(> #evidence:not([hidden])) .sv-lens__head > .sv-preview {
   display: none;
 }
@@ -1884,8 +1881,8 @@ body:has(.sv-shell) {
   position: absolute;
   z-index: 5;
   top: calc(100% + 6px);
-  left: 0;
-  right: auto;
+  right: 0;
+  left: auto;
   width: max-content;
   min-width: 200px;
   border-top: 1px solid rgba(207, 227, 232, 0.24);
@@ -1899,13 +1896,16 @@ body:has(.sv-shell) {
   grid-area: 2 / 1;
   z-index: 2;
   justify-self: end;
-  width: var(--lens-sidebar-width);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 8px;
+  max-width: calc(100% - 2 * var(--lens-sidebar-inset));
   margin: 0 var(--lens-sidebar-inset) var(--lens-label-gap) 0;
   pointer-events: none;
 }
 .sv-lens--scene .scene-compass {
   position: static;
-  grid-area: 1 / 1;
+  grid-area: 1 / 2;
   place-self: end;
   width: 52px;
   height: 52px;
@@ -1915,9 +1915,17 @@ body:has(.sv-shell) {
   position: relative;
   grid-area: 1 / 1;
   align-self: end;
+  justify-self: end;
+  width: max-content;
+  max-width: 100%;
   min-width: 0;
   display: grid;
   gap: var(--lens-label-gap);
+}
+.sv-lens--scene .scene-scenery-credits,
+.sv-lens--scene .scene-scenery-status {
+  /* The badge row sizes the shared band; credits wrap inside it. */
+  contain: inline-size;
 }
 .scene-stage__credit-band
   :is(.sv-preview, .scene-scenery-credits, .scene-scenery-status) {
@@ -1939,8 +1947,6 @@ body:has(.sv-shell) {
   align-items: center;
   align-content: end;
   justify-content: flex-start;
-  min-height: 52px;
-  padding-inline-end: 60px;
   gap: var(--lens-label-gap);
 }
 .sv-lens--scene .scene-stage__notes:not(:has(> :not([hidden], :empty))) {
@@ -1961,6 +1967,42 @@ body:has(.sv-shell) {
   padding: 8px 10px;
   border-radius: 7px;
   background: rgba(40, 26, 6, 0.96);
+}
+.scene-camera-debug {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  right: var(--lens-sidebar-inset);
+  padding: 6px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: rgba(8, 11, 15, 0.82);
+  color: var(--text);
+  font: 12px var(--mono);
+}
+.scene-camera-debug summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+.scene-camera-debug summary::-webkit-details-marker,
+.scene-camera-debug:not([open]) summary span {
+  display: none;
+}
+.scene-camera-debug dl {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+.scene-camera-debug dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.scene-camera-debug dd {
+  margin: 0;
 }
 .sv-lens--scene .sv-lens__transport {
   grid-area: 3 / 1;
@@ -2006,6 +2048,7 @@ body:has(.sv-shell) {
 @media (max-width: 767px) {
   .sv-lens--scene:not(:has(> #evidence[hidden])) {
     --lens-inline-inset: 8px;
+    --lens-sidebar-inset: 8px;
     --lens-cutaway-inset: var(--lens-inline-inset);
   }
   .sv-lens__head,
@@ -2045,12 +2088,16 @@ body:has(.sv-shell) {
   .sv-lens--scene .sv-lens__shade {
     background: none;
   }
+  .sv-lens--scene .scene-stage__tools:not([hidden]) {
+    right: auto;
+    left: 14px;
+    top: 110px;
+    top: calc(anchor(--survey-heading bottom, 126px) - 16px);
+    align-items: flex-start;
+  }
   .sv-lens--scene .sv-lens__footer {
     justify-self: stretch;
-    width: auto;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 8px;
-    align-items: end;
+    max-width: none;
     margin: 0 8px var(--lens-label-gap);
   }
   .sv-lens__notice {
@@ -2189,17 +2236,6 @@ body:has(.sv-shell) {
   .sv-lens--scene .scene-stage__credit-band {
     grid-area: 2 / 1;
     justify-self: start;
-    width: max-content;
-    max-width: 100%;
-  }
-  .sv-lens--scene .scene-stage__notes {
-    min-height: 0;
-    padding: 0;
-  }
-  .sv-lens--scene .scene-scenery-credits,
-  .sv-lens--scene .scene-scenery-status {
-    /* Let the two labels size the band, even when provider credits wrap. */
-    contain: inline-size;
   }
 }
 @media (prefers-reduced-motion: reduce) {

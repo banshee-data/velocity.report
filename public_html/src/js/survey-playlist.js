@@ -11,7 +11,11 @@ import {
 } from "./survey-transit-model.js";
 import { initSurveyPage } from "./survey-page.js";
 import { mountSurveyFlightMap } from "./survey-flight-map.js";
-import { mountSurveySite, readPlayerConfig } from "./survey-site.js";
+import {
+  cameraDebugRequested,
+  mountSurveySite,
+  readPlayerConfig,
+} from "./survey-site.js";
 
 export function readSurveyRoute(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -56,10 +60,12 @@ export async function mountSurveyPlaylist(
   // A new page starts by repeating its own recording. Keep the choice across
   // in-place site changes, including Back and Forward within the playlist.
   let repeatAll = false;
+  const cameraDebug = cameraDebugRequested(new URLSearchParams(search));
 
   const urlFor = (site) => {
     const url = new URL(pageURL(config.prefix, site.page), location.origin);
     if (site.recordingId) url.searchParams.set("recording", site.recordingId);
+    if (cameraDebug) url.searchParams.set("debug", "true");
     return url;
   };
 

@@ -31,6 +31,10 @@ export function assetsBase(prefix, assetsUrl) {
   return `${prefix ?? "/"}${String(assetsUrl ?? "").replace(/^\//, "")}`;
 }
 
+export function cameraDebugRequested(params) {
+  return params.get("debug") === "true" || params.has("debug-true");
+}
+
 /**
  * Mounts the player for the recording the address names. Resolves to a
  * handle whose dispose() stops playback and releases the renderer, or to
@@ -54,6 +58,7 @@ export async function mountSurveySite(
   const captureView = parseCaptureParams(params);
   const anglePreview =
     params.get("angle-preview") === "1" && window.parent !== window;
+  const cameraDebug = !anglePreview && cameraDebugRequested(params);
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
 
@@ -73,13 +78,9 @@ export async function mountSurveySite(
       ui: {
         siteId: config.siteId,
         orbitPreview: anglePreview,
-        aerialDistanceScale:
-          !captureView &&
-          !anglePreview &&
-          matchMedia("(max-width: 767px)").matches
-            ? 1.5
-            : 1,
+        orbitDistanceM: captureView ? null : config.orbitDistanceM,
         compass: byId("scene-compass"),
+        cameraDebug: cameraDebug ? byId("scene-camera-debug") : null,
         devPanel: byId("scene-dev"),
         backgroundURL: `${base}/background/background.json.gz`,
         // The scene's named viewpoints and its reviewed flight elevation.
@@ -125,6 +126,7 @@ export async function mountSurveySite(
                 cameraSelect: byId("scene-scenery-camera"),
                 toggle: byId("scene-google-imagery"),
                 cutawayToggle: byId("scene-google-cutaway"),
+                cutawayDefaultOn: config.cutawayDefaultOn === true,
                 revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
                 status: byId("scene-scenery-status"),

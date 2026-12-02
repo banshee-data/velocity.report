@@ -1,0 +1,3 @@
+- Matched the desktop imagery credits to the pipeline and research badges, placed Layers and camera hints beneath the desktop histogram, and removed its CSV download.
+- Kept the framed position, elevation and distance when starting Fly, and added a collapsible live camera readout at `?debug=true`.
+- Set survey orbits to 25° and 100 m by default, with 12° and 60 m at Bush at Powell and 15° and 50 m at Embarcadero at Folsom. Defaulted the cutaway on after imagery opt-in at 1st at Mission, 3rd at Folsom and Embarcadero at Folsom.

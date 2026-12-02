@@ -208,9 +208,10 @@ test("survey controls and badges are in their final groups before JavaScript", a
   await offline(context, server);
   const page = await context.newPage();
   await page.goto(`${server.url}/surveys/${site}/`);
-  assert.ok(
-    await page.locator(".sv-lens__head [data-scene-tools]").isVisible(),
-  );
+  const tools = await page.locator("[data-scene-tools]").boundingBox();
+  const recording = await page.locator(".sv-loc-controls").boundingBox();
+  assert.ok(tools && recording && tools.y >= recording.y + recording.height);
+  assert.ok(tools.y - recording.y - recording.height < 16);
   assert.ok(await page.locator(".scene-stage__notes .sv-preview").isVisible());
   assert.ok(
     await page
@@ -301,7 +302,7 @@ test("the playlist warms the incoming recording before routing inside full scree
       Boolean(
         node
           .closest("[data-flight-map-slot]")
-          ?.previousElementSibling.matches("[data-scene-tools]"),
+          ?.previousElementSibling.matches(".sv-loc-controls"),
       ),
     ),
     true,
