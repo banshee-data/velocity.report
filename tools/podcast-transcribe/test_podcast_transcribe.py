@@ -78,6 +78,15 @@ def words(text, start=0.0, step=0.5, p=0.9):
 
 
 class ResolveTests(unittest.TestCase):
+    def test_similar_hostnames_use_the_generic_resolver(self):
+        for domain in ("podcasts.apple.com", "castro.fm", "spotify.com"):
+            url = f"https://other-{domain}/episode/42"
+            with self.subTest(domain=domain), mock.patch.object(
+                pt, "resolve_generic", return_value={"enclosure_url": ENCLOSURE}
+            ) as generic:
+                self.assertEqual(pt.resolve(url)["enclosure_url"], ENCLOSURE)
+                generic.assert_called_once_with(url)
+
     def test_apple_link_without_episode_id_is_refused(self):
         with self.assertRaises(SystemExit):
             pt.resolve_apple(
