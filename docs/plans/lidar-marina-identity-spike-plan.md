@@ -38,7 +38,7 @@ mask remains provisional until the reference review policy is met.
 
 Use checked-in parameter sets. The unchanged control is
 [weekend-following-baseline.json](../../config/experiments/weekend-following-baseline.json).
-For the shipped Gaussian comparison match the solid-body settings in the
+For the Gaussian comparison match the solid-body settings in the
 [containment control](../../config/experiments/association-containment-control.json) and
 [likelihood arm](../../config/experiments/association-likelihood.json).
 Expose the replay-only Student-t selector in an experiment configuration before comparing it
@@ -68,3 +68,21 @@ See the [point annotation workflow](../lidar/operations/point-annotation-tool.md
 [likelihood benchmark](../lidar/operations/tracking-geometry-fixes-benchmark-2026-11.md),
 [overlap-end study](../lidar/operations/overlap-end-default-cost-2026-11.md) and
 [bounded association design](lidar-cluster-observation-log-and-async-tracking-plan.md).
+
+## Reserved Marina evaluation windows
+
+Reserve elapsed seconds [630, 690), [860, 920) and [1120, 1180) from the published recording
+origin for within-site evaluation. These three minutes in the second half were selected
+before reading any candidate results. Within each 200 s stratum beginning at 600, 800 and
+1000 s, rank 30 s starts at offsets 0, 30, 60, 90, 120 and 150 by the ascending SHA-256
+of `marina-identity-spike-v1/<start in decimal seconds>`. Exclude starts whose interval plus
+15 s on each side touches the previously inspected 941–942 s event. Take the first two starts
+in each stratum and combine adjacent intervals.
+
+Use a 15 s context apron at either end for identity review. Assign each passage once by its
+first observed entry into the 18 m radius junction review area centred at (6.16, 14.08) m
+in the original recording frame during a scored window. Use the same area for every arm. Report occupants
+already inside at the start and those still in view at the end as boundary cases. Extend
+context where necessary and exclude any encounter shared with development. The full capture
+has previously been screened for jumps. These windows estimate error for sampled periods at
+this site. An untouched capture is needed for a transfer claim.

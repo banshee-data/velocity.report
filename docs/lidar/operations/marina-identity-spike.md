@@ -44,3 +44,93 @@ returns with capture-relative return identities. Its digest is
 The excerpt spans `1788368725626292330` to `1788368732526765330` ns and the largest sample
 gap is 0.102 s. Foreground selection occurred before these returns were recorded. The original
 packet file is required to investigate points lost before that stage.
+
+## Control repeat
+
+Both replays used `lidar-box-eval` from the build above, UDP 2369, the checked-in
+`config/experiments/weekend-following-baseline.json`, a 40 s warm-up, 120 s of scoring
+and tracker boxes only (`-variants none`). The tuning file SHA-256 is
+`9ad7377fa5d356ba5f9d8756d48721708071da3295702350c835110b38b41675`.
+Both scored 1,200 frames between 40.024 and 159.924 s from the original recording origin.
+Each produced 13,204 rows from 94 confirmed tracks. All 94 trajectories matched across runs
+after grouping by run-local ID and comparing the complete sorted rows with that ID removed.
+The control had 62 vehicle-sized tracks, 6,517 observed vehicle-sized rows, 13 overlapping
+pairs and 638 pair-frames. The overlap count screens boxes and can include a faulty extent
+as well as duplicated identity.
+
+## First point selections
+
+An AI reviewer inspected an XY point-only sequence from the first pack. The clip location
+was selected from the tracker screen. The nine views included samples 29, 33, 36–39, 41,
+44 and 48. Across the transition one L-shaped surface moves towards increasing Y at the east
+side of the crop while the nearer arc of a central return group moves towards decreasing Y.
+Whether the other central returns share a body with that arc remains open.
+
+Two provisional objects of unknown class have partial membership masks on eight samples each.
+The isolated surface contributes 874 member returns and the central arc contributes 565.
+The label journal verified at revision 1 for set `2ea442de-f23c-4e29-8026-a0af002fdb95`.
+The masks were saved using the visualiser's capture-bound membership format after inspecting
+the points independently of its rendering. They are development proposals and carry no stop,
+speed, lane-change or physical identity verdict.
+
+## Lateral jump near 198.724 s
+
+A second pack covers 60 samples and 100,851 foreground returns centred on the published
+`84` case. Its immutable digest is
+`b26d2a8275537e05db8e8ea673a818a434ed77ea2cb0088c2616c985b1842113`.
+The reviewer inspected XY views for samples 18, 22, 24–28, 31 and 35 and proposed partial
+masks for two spatially separate moving surfaces. The dense surface has nine masks containing
+7,352 member returns. The sparse surface has six masks and 808 returns, beginning at sample 25.
+Earlier returns at a similar lateral position have unresolved identity. The two masks remain
+disjoint. The label journal verified at revision 1 of `eff147c4-6d80-4e5e-831a-06c745b01076`.
+
+The original filter last accepted an observation for `84` at 197.924 s, near (13.93, −2.99) m.
+After 0.80 s it accepted (11.26, −1.82) m. At this rotation the two provisional selections
+have 834 and 71 foreground returns. Three track IDs accepted distinct cluster means in the
+same area. Minimum horizontal distances from those means to the selected returns are:
+
+| Track in original recording (suffix) |  Mean XY (m) | Dense mask (m) | Sparse mask (m) |
+| ------------------------------------ | -----------: | -------------: | --------------: |
+| 3fd73 (web ID 84)                    | 11.26, −1.82 |           0.01 |            3.14 |
+| 46133                                |  9.69, −0.92 |           0.05 |            4.91 |
+| f6a89                                | 13.52, −4.55 |           3.43 |            0.02 |
+
+Two simultaneous updates are supported close to different parts of the dense selection, while
+a third is close to the sparse selection. Test whether one body supplied two accepted clusters
+during reacquisition. A lane preference alone could still assign two fragments in the same
+corridor. These distances do not assign full cluster membership or resolve identity across the
+occlusion. Native masks are all marked proposed, partial and unknown class.
+
+On the first development clip the latest control also differs from the published replay.
+At 124.624, 124.724 and 124.824 s, two control tracks occupy the inspected region. One
+coasts throughout and the other has 120, 129 and 143 supporting points. The control does
+not reproduce the published abrupt handoff at that instant. Use each replay's own evidence
+when counting regressions.
+
+## First Gaussian comparison
+
+Repeat the control recipe with `association-containment-control.json` and
+`association-likelihood.json` from `config/experiments/`. Comparing the parsed files confirmed
+that the sole differing key is `l5.cv_kf_v1.association.likelihood_cost` (false and true).
+The file SHA-256 values are `667f40645b39554b1672761101dcdd0378016d3cd8fe19d5f9827ffefc666d31`
+and `d20bcb35312a9ffd283d150777dbd23adfee563ebbf611bb4497c0c2262ed482`, respectively.
+These are end-to-end replays so feedback from tracking into later detections is possible.
+
+| Within the same 1,200 frames             | Matched control | Gaussian |
+| ---------------------------------------- | --------------: | -------: |
+| Confirmed tracks                         |              94 |       96 |
+| Tracks spanning under 1 s in scored rows |               0 |        1 |
+| Confirmed track rows                     |          13,204 |   12,549 |
+| Vehicle-sized tracks                     |              62 |       58 |
+| Vehicle-sized rows                       |           8,809 |    8,364 |
+| Observed vehicle-sized rows              |           6,517 |    6,792 |
+| Overlapping vehicle-sized pairs          |              13 |        6 |
+| Overlapping pair-frames                  |             638 |      105 |
+
+The evaluator counts a pair when vehicle-sized boxes overlap by more than half the smaller area
+on at least five scored frames. Gaussian association removes 533 overlapping pair-frames
+(83.5%) and produces 275 more observed vehicle-sized rows. It also counts four fewer
+vehicle-sized tracks. To determine whether it joined duplicates, discarded real users or
+changed their estimated dimensions, trace those passages against independently reviewed
+returns. The measured change supports keeping this arm in the spike. The physical passage
+error rate and its change remain unknown.
