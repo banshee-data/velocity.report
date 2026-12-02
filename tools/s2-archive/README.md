@@ -261,6 +261,13 @@ and `SCENE_SPEED_MODE` if an experiment needs different ones.
 
 ### Street geometry from Gerardus
 
+A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
+`python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
+carries review windows forward when the placement record, saved lane geometry and recording
+part match. The `reviewed_lane_windows` array uses half-open Unix nanosecond intervals as
+decimal strings. Each interval includes the part's start and recording SHA-256. An empty array
+indicates supplied lane review metadata with no verified window for the exported recording.
+
 The public survey overlay reads the saved `street_use` travel lanes used by the
 VelocityVisualiser painter. Generate lane evidence from the complete recording with
 `velocity lidar lane-field --recording ABSOLUTE_VRLOG --run SITE --out EVIDENCE_DIR`.
