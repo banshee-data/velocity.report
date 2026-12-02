@@ -648,6 +648,7 @@ func TrackerConfigFromTuning(l5cfg *config.L5CvKfV1) TrackerConfig {
 	}
 	return TrackerConfig{
 		LikelihoodAssociationCost:        association.LikelihoodCost,
+		RobustLikelihoodAssociationCost:  association.StudentT != nil && association.StudentT.Enabled,
 		ContainmentClaim:                 association.ContainmentClaim,
 		ContainmentClaimCardinalityGuard: association.CardinalityGuard != nil && association.CardinalityGuard.Enabled,
 		TentativePriority:                identity.TentativePriority,

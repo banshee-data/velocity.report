@@ -1,0 +1,1 @@
+- Added a checked-in Student-t association setting for the [Marina tracker comparison](../../lidar/operations/marina-identity-spike.md) and tested its equivalence to the existing replay experiment.

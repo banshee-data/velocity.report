@@ -41,8 +41,8 @@ Use checked-in parameter sets. The unchanged control is
 For the Gaussian comparison match the solid-body settings in the
 [containment control](../../config/experiments/association-containment-control.json) and
 [likelihood arm](../../config/experiments/association-likelihood.json).
-Expose the replay-only Student-t selector in an experiment configuration before comparing it
-under the same conditions. Preserve all other settings and cite config fingerprints.
+The [Student-t arm](../../config/experiments/association-student-t.json) enables the existing
+four-degree-of-freedom cost on the same control. Preserve all other settings and cite config fingerprints.
 
 ## Select the intervention
 
