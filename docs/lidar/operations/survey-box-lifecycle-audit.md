@@ -449,8 +449,12 @@ lines retained their endpoints. The painter reported a missing posted limit for 
 The same reference census identified missing Web road-segment IDs at Haight–Divisadero,
 Pierce–Haight, California–Leon Baker, Marina–Broderick, Van Ness–Sacramento and
 Embarcadero–Broadway. The Embarcadero–Broadway refresh restored active segments `12554101`
-and `12554201`. The corresponding references and new fits need checking against their
-source rows and reviewed approaches before they qualify for release.
+and `12554201`. Its first fit exceeded the 15-minute request deadline while building
+the observed layer. A restart also exceeded its startup deadline while the attached
+volume was busy. The updated reference is available for a native refit once the volume
+can service it. Haight–Divisadero and Pierce–Haight reached the offline preparation
+step. California–Leon Baker, Marina–Broderick and Van Ness–Sacramento remain in that
+preparation queue.
 
 The local `individual-lane-review-20261202/embarcadero-folsom` directory contains the
 reference and applied-measurement receipts. The SHA-256 of
