@@ -43,8 +43,10 @@
 				{#each ticks as tick (tick.label + tick.left)}
 					<span
 						class="text-surface-content/40 absolute -translate-x-1/2 font-mono text-[10px]"
-						style="left: {tick.left}%">{tick.label}</span
+						style="left: {tick.left}%"
 					>
+						{tick.label}
+					</span>
 				{/each}
 			</div>
 			<span class="w-28 shrink-0"></span>
@@ -53,15 +55,16 @@
 			<div class="flex flex-col gap-1">
 				{#each row.lanes as lane, i (lane.key)}
 					<div class="flex items-center gap-3">
-						<span class="text-surface-content/60 w-20 shrink-0 text-right font-mono text-xs"
-							>{i === 0 ? row.dayLabel : ''}</span
-						>
+						<span class="text-surface-content/60 w-20 shrink-0 text-right font-mono text-xs">
+							{i === 0 ? row.dayLabel : ''}
+						</span>
 						{#if showFolders}
 							<span
 								class="text-surface-content/50 w-44 shrink-0 truncate font-mono text-[11px]"
 								title={lane.folder || 'the volume’s top level'}
-								>{lane.firstOfFolder ? lane.folder || '(top level)' : ''}</span
 							>
+								{lane.firstOfFolder ? lane.folder || '(top level)' : ''}
+							</span>
 						{/if}
 						<div class="bg-surface-100 relative h-7 flex-1 rounded">
 							{#each ticks as tick (tick.label + tick.left)}

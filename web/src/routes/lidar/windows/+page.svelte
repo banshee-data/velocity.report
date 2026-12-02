@@ -427,8 +427,8 @@
 
 	<div class="flex-1 space-y-4 overflow-y-auto p-6 pb-24">
 		<div class="flex flex-wrap items-end gap-4 text-sm">
-			<label class="text-surface-content/70 flex flex-col gap-1 font-medium"
-				>Run
+			<label class="text-surface-content/70 flex flex-col gap-1 font-medium">
+				Run
 				<select
 					class="border-surface-300 bg-surface-100 text-surface-content rounded border px-2 py-1.5 font-mono text-xs"
 					bind:value={runID}
@@ -437,8 +437,8 @@
 					{#each runs as run (run.run_id)}<option value={run.run_id}>{run.run_id}</option>{/each}
 				</select>
 			</label>
-			<label class="text-surface-content/70 flex flex-col gap-1 font-medium"
-				>Pack role
+			<label class="text-surface-content/70 flex flex-col gap-1 font-medium">
+				Pack role
 				<select
 					class="border-surface-300 bg-surface-100 text-surface-content rounded border px-2 py-1.5"
 					bind:value={role}
@@ -447,8 +447,8 @@
 					<option value="tuning">Tuning</option><option value="held_out">Held-out</option>
 				</select>
 			</label>
-			<label class="text-surface-content/70 flex flex-col gap-1 font-medium"
-				>Selector
+			<label class="text-surface-content/70 flex flex-col gap-1 font-medium">
+				Selector
 				{#if heldOut}
 					<!-- A held-out pack is drawn at random; the selector is shown, not chosen. -->
 					<select
@@ -466,29 +466,29 @@
 					>
 						{#each groups as group (group.category)}
 							<optgroup label={group.category}>
-								{#each group.selectors as entry (entry.id)}<option value={entry.id}
-										>{entry.label}</option
-									>{/each}
+								{#each group.selectors as entry (entry.id)}<option value={entry.id}>
+										{entry.label}
+									</option>{/each}
 							</optgroup>
 						{/each}
 					</select>
 				{/if}
 			</label>
 			{#if heldOut}
-				<label class="text-surface-content/70 flex flex-col gap-1 font-medium"
-					>Plan
+				<label class="text-surface-content/70 flex flex-col gap-1 font-medium">
+					Plan
 					<select
 						class="border-surface-300 bg-surface-100 text-surface-content rounded border px-2 py-1.5 font-mono text-xs"
 						bind:value={planID}
 						disabled={!plans.length}
 					>
-						{#each plans as entry (entry.id)}<option value={entry.id}
-								>{entry.id} · {entry.title}</option
-							>{:else}<option value="">no plans</option>{/each}
+						{#each plans as entry (entry.id)}<option value={entry.id}>
+								{entry.id} · {entry.title}
+							</option>{:else}<option value="">no plans</option>{/each}
 					</select>
 				</label>
-				<label class="text-surface-content/70 flex flex-col gap-1 font-medium"
-					>Your name
+				<label class="text-surface-content/70 flex flex-col gap-1 font-medium">
+					Your name
 					<input
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={actor}
@@ -501,8 +501,10 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
 					href={`${resolve('/lidar/runs')}?${runQuery(runID)}`}
-					class="text-primary pb-2 hover:underline">Open run →</a
+					class="text-primary pb-2 hover:underline"
 				>
+					Open run →
+				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
 		</div>
@@ -535,8 +537,10 @@
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={`${resolve('/lidar/clips')}?${clipQuery(madeClipID)}`}
-						class="text-primary ml-1 hover:underline">Open clip →</a
+						class="text-primary ml-1 hover:underline"
 					>
+						Open clip →
+					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
 			</p>{/if}
@@ -554,34 +558,36 @@
 			<div class="border-surface-content/10 bg-surface-100 overflow-x-auto rounded-lg border">
 				<table class="w-full text-left text-sm">
 					<caption class="sr-only">Held-out windows of this run</caption>
-					<thead
-						><tr class="text-surface-content/70"
-							><th class="p-3 font-medium">Window UTC</th><th class="p-3 font-medium"
-								>Capture / offset</th
-							><th class="p-3 font-medium">State</th><th class="p-3 font-medium">Progress</th><th
-								class="p-3 font-medium">Plan</th
-							><th class="p-3 font-medium">Actions</th></tr
-						></thead
-					>
+					<thead>
+						<tr class="text-surface-content/70">
+							<th class="p-3 font-medium">Window UTC</th><th class="p-3 font-medium">
+								Capture / offset
+							</th><th class="p-3 font-medium">State</th><th class="p-3 font-medium">
+								Progress
+							</th><th class="p-3 font-medium">Plan</th><th class="p-3 font-medium">Actions</th>
+						</tr>
+					</thead>
 					<tbody>
 						{#each heldOutLines as line (line.id)}
 							{@const bound = line.row ? boundPlan(plans, line.row.key) : undefined}
 							<tr class="border-surface-content/10 border-t">
 								<td class="p-3 font-mono text-xs">{line.startISO}</td>
-								<td class="p-3"
-									>{line.capture}{#if line.offset !== undefined}
-										<span class="text-surface-content/60 font-mono text-xs"
-											>@ {line.offset.toFixed(1)} s</span
-										>{/if}{#if line.finder !== 'random'}
-										<span class="text-surface-content/60 text-xs">· chosen by {line.finder}</span
-										>{/if}</td
-								>
-								<td class="p-3"
-									><span
+								<td class="p-3">
+									{line.capture}{#if line.offset !== undefined}
+										<span class="text-surface-content/60 font-mono text-xs">
+											@ {line.offset.toFixed(1)} s
+										</span>{/if}{#if line.finder !== 'random'}
+										<span class="text-surface-content/60 text-xs">
+											· chosen by {line.finder}
+										</span>{/if}
+								</td>
+								<td class="p-3">
+									<span
 										class={`rounded px-1.5 py-0.5 text-xs whitespace-nowrap ${toneClass(line.state.tone)}`}
-										>{line.state.state}</span
-									></td
-								>
+									>
+										{line.state.state}
+									</span>
+								</td>
 								<td class="text-surface-content/70 p-3">{line.progress}</td>
 								<td class="p-3 font-mono text-xs">{bound?.id ?? '—'}</td>
 								<td class="text-primary space-x-3 p-3 whitespace-nowrap">
@@ -589,27 +595,33 @@
 										<button
 											class="hover:underline disabled:opacity-40"
 											disabled={busy || !line.segment.capture}
-											on:click={() => line.segment && makeCase(line.segment)}>Select</button
+											on:click={() => line.segment && makeCase(line.segment)}
 										>
+											Select
+										</button>
 									{:else if line.segment && !line.segment.job_id && line.segment.status === 'case'}
 										<button
 											class="hover:underline disabled:opacity-40"
 											disabled={busy}
-											on:click={() => line.segment && queuePack(line.segment)}>Cut pack</button
+											on:click={() => line.segment && queuePack(line.segment)}
 										>
+											Cut pack
+										</button>
 									{/if}
 									{#if line.row}
 										<!-- eslint-disable svelte/no-navigation-without-resolve -->
-										<a class="hover:underline" href={labellingHref(line.row.key)}
-											>{line.state.state === 'frozen' ? 'Open sealed' : 'Review in Labelling →'}</a
-										>
+										<a class="hover:underline" href={labellingHref(line.row.key)}>
+											{line.state.state === 'frozen' ? 'Open sealed' : 'Review in Labelling →'}
+										</a>
 										<!-- eslint-enable svelte/no-navigation-without-resolve -->
 										{#if plan && !bound && line.state.state !== 'frozen'}
 											<button
 												class="hover:underline disabled:opacity-40"
 												disabled={busy}
-												on:click={() => bind(line)}>Bind {plan.id}</button
+												on:click={() => bind(line)}
 											>
+												Bind {plan.id}
+											</button>
 										{/if}
 									{/if}
 								</td>
@@ -627,80 +639,90 @@
 					class="border-surface-content/10 bg-surface-100 sticky bottom-0 flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm shadow"
 					aria-label="Held-out pack"
 				>
-					<span
-						>Held-out · run <span class="font-mono">{runID}</span> · {frozenText(
+					<span>
+						Held-out · run <span class="font-mono">{runID}</span> · {frozenText(
 							heldOutLines.map((line) => line.state)
 						)}{#if plan?.binding}
 							· <span class="font-mono">{plan.id}</span> bound to
-							<span class="font-mono">{planRow?.title ?? plan.binding.item_key}</span>{/if}</span
-					>
+							<span class="font-mono">{planRow?.title ?? plan.binding.item_key}</span>{/if}
+					</span>
 					<span class="grow"></span>
-					<a href={resolve('/lidar/labelling')} class="text-primary hover:underline"
-						>Freeze on Labelling →</a
-					>
+					<a href={resolve('/lidar/labelling')} class="text-primary hover:underline">
+						Freeze on Labelling →
+					</a>
 				</div>
 			{/if}
 		{:else}
 			<div class="border-surface-content/10 bg-surface-100 overflow-x-auto rounded-lg border">
 				<table class="w-full text-left text-sm">
-					<thead
-						><tr class="text-surface-content/70"
-							><th class="p-3 font-medium">Window UTC</th><th class="p-3 font-medium"
-								>Capture / offset</th
-							><th class="p-3 font-medium">Score</th><th class="p-3 font-medium">Finder detail</th
-							><th class="p-3 font-medium">Status</th><th class="p-3 font-medium">Actions</th></tr
-						></thead
-					>
+					<thead>
+						<tr class="text-surface-content/70">
+							<th class="p-3 font-medium">Window UTC</th><th class="p-3 font-medium">
+								Capture / offset
+							</th><th class="p-3 font-medium">Score</th><th class="p-3 font-medium">
+								Finder detail
+							</th><th class="p-3 font-medium">Status</th><th class="p-3 font-medium">Actions</th>
+						</tr>
+					</thead>
 					<tbody>
 						{#each visible as segment (segment.id)}
 							<tr class="border-surface-content/10 border-t">
 								<td class="p-3">{new Date(segment.window_start_unix_nanos / 1e6).toISOString()}</td>
-								<td class="p-3"
-									>{captureName(segment.capture)}{#if segment.capture}
-										@ {segment.offset_seconds?.toFixed(1)} s{/if}</td
-								>
+								<td class="p-3">
+									{captureName(segment.capture)}{#if segment.capture}
+										@ {segment.offset_seconds?.toFixed(1)} s{/if}
+								</td>
 								<td class="p-3">{segment.score.toFixed(2)}</td>
 								<td class="p-3">{segmentDetail(segment, segment.finder)}</td>
-								<td class="p-3"
-									>{statusText(
+								<td class="p-3">
+									{statusText(
 										packs.find((pack) => pack.segment_id === segment.id)?.status ?? segment.status
-									)}</td
-								>
+									)}
+								</td>
 								<td class="text-primary space-x-3 p-3 whitespace-nowrap">
-									<button class="hover:underline" on:click={() => (selected = segment)}
-										>Details</button
-									>
+									<button class="hover:underline" on:click={() => (selected = segment)}>
+										Details
+									</button>
 									<!-- The rule accepts only a bare resolve() call; this link adds a query to one. -->
 									<!-- eslint-disable svelte/no-navigation-without-resolve -->
 									<a
 										class="hover:underline"
 										href={`${resolve('/lidar/tracks')}?${previewQuery(segment)}`}
-										>Preview in Tracks</a
 									>
+										Preview in Tracks
+									</a>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 									{#if !segment.clip_id}<button
 											class="hover:underline disabled:opacity-40"
 											disabled={busy || !segment.capture}
-											on:click={() => makeCase(segment)}>Make clip</button
-										>{:else}
+											on:click={() => makeCase(segment)}
+										>
+											Make clip
+										</button>{:else}
 										<!-- eslint-disable svelte/no-navigation-without-resolve -->
 										<a
 											class="hover:underline"
-											href={`${resolve('/lidar/clips')}?${clipQuery(segment.clip_id)}`}>Open clip</a
+											href={`${resolve('/lidar/clips')}?${clipQuery(segment.clip_id)}`}
 										>
+											Open clip
+										</a>
 										<!-- eslint-enable svelte/no-navigation-without-resolve -->
 										{#if !segment.job_id}<button
 												class="hover:underline disabled:opacity-40"
 												disabled={busy}
-												on:click={() => queuePack(segment)}>Queue pack</button
-											>{/if}
+												on:click={() => queuePack(segment)}
+											>
+												Queue pack
+											</button>{/if}
 									{/if}
 									<button
 										class="hover:underline"
 										on:click={() => {
 											dismissed = new Set([...dismissed, segment.id]);
-										}}>Hide</button
+										}}
 									>
+										Hide
+									</button>
 								</td>
 							</tr>
 						{/each}
@@ -728,8 +750,10 @@
 						<!-- eslint-disable svelte/no-navigation-without-resolve -->
 						<a
 							href={`${resolve('/lidar/clips')}?${clipQuery(selected.clip_id)}`}
-							class="text-primary font-mono hover:underline">{selected.clip_id}</a
+							class="text-primary font-mono hover:underline"
 						>
+							{selected.clip_id}
+						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</p>{/if}
 				{#if selected.job_id}<p>Pack job {selected.job_id}</p>{/if}

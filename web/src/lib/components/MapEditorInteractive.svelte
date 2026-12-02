@@ -1186,10 +1186,10 @@
 			class="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
 		>
 			<span slot="title">Report bounds changed</span>
-			<span slot="description"
-				>This preview was generated for a different map area. Regenerate the report map so it
-				matches the current orange rectangle before saving.</span
-			>
+			<span slot="description">
+				This preview was generated for a different map area. Regenerate the report map so it matches
+				the current orange rectangle before saving.
+			</span>
 		</Notification>
 	{:else if mapJustDownloaded}
 		<Notification
@@ -1203,9 +1203,9 @@
 			}}
 		>
 			<span slot="title">Map Ready</span>
-			<span slot="description"
-				>The Report Map Preview is ready. Click <strong>Save Changes</strong> to keep it.</span
-			>
+			<span slot="description">
+				The Report Map Preview is ready. Click <strong>Save Changes</strong> to keep it.
+			</span>
 		</Notification>
 	{/if}
 </div>

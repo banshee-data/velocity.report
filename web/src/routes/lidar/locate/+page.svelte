@@ -493,8 +493,10 @@
 			</div>
 			<a
 				href={resolve('/lidar/captures')}
-				class="text-primary text-sm whitespace-nowrap hover:underline">← Captures</a
+				class="text-primary text-sm whitespace-nowrap hover:underline"
 			>
+				← Captures
+			</a>
 		</header>
 	</div>
 
@@ -560,9 +562,9 @@
 			<section class="space-y-2">
 				<div class="text-surface-content/70 font-medium">Find the place</div>
 				{#if !osmAllowed}
-					<Button size="sm" variant="outline" on:click={() => requestOsm('tiles')}
-						>Show the OpenStreetMap map</Button
-					>
+					<Button size="sm" variant="outline" on:click={() => requestOsm('tiles')}>
+						Show the OpenStreetMap map
+					</Button>
 				{/if}
 				<form class="flex gap-2" on:submit|preventDefault={() => requestOsm('search')}>
 					<input
@@ -570,9 +572,9 @@
 						placeholder="address or junction"
 						bind:value={query}
 					/>
-					<Button size="sm" variant="outline" type="submit" disabled={searching}
-						>{searching ? '…' : 'Search'}</Button
-					>
+					<Button size="sm" variant="outline" type="submit" disabled={searching}>
+						{searching ? '…' : 'Search'}
+					</Button>
 				</form>
 				{#if places.length > 0}
 					<ul class="border-surface-content/10 divide-y rounded border text-xs">
@@ -580,8 +582,10 @@
 							<li>
 								<button
 									class="hover:bg-surface-200 w-full px-2 py-1 text-left"
-									on:click={() => goTo(place)}>{place.label}</button
+									on:click={() => goTo(place)}
 								>
+									{place.label}
+								</button>
 							</li>
 						{/each}
 					</ul>
@@ -620,9 +624,9 @@
 					<p class="text-surface-content/50 text-xs">Or click the map to drop the sensor.</p>
 				{/if}
 				{#if osmAllowed}
-					<button class="text-surface-content/40 text-xs underline" on:click={forgetOsm}
-						>Stop allowing OpenStreetMap requests in this browser</button
-					>
+					<button class="text-surface-content/40 text-xs underline" on:click={forgetOsm}>
+						Stop allowing OpenStreetMap requests in this browser
+					</button>
 				{/if}
 			</section>
 
@@ -657,9 +661,9 @@
 					<p class="text-surface-content/50 text-xs">
 						Drag the blue dot to move, the orange dot to turn. Nudges move 25 cm.
 					</p>
-					<Button variant="fill" color="primary" disabled={saving} on:click={save}
-						>{saving ? 'Saving…' : 'Save location'}</Button
-					>
+					<Button variant="fill" color="primary" disabled={saving} on:click={save}>
+						{saving ? 'Saving…' : 'Save location'}
+					</Button>
 				</section>
 			{/if}
 
@@ -671,9 +675,9 @@
 					{savedMessage}
 					{#if savedClipId}
 						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a href={`${resolve('/lidar/clips')}?${clipQuery(savedClipId)}`} class="ml-1 underline"
-							>Open clip →</a
-						>
+						<a href={`${resolve('/lidar/clips')}?${clipQuery(savedClipId)}`} class="ml-1 underline">
+							Open clip →
+						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{/if}
 				</p>
@@ -722,9 +726,9 @@
 			</div>
 			<div class="mt-6 flex justify-end gap-2">
 				<Button on:click={() => (pendingAction = null)} variant="outline">Cancel</Button>
-				<Button on:click={allowOsm} variant="fill" color="primary"
-					>Allow OpenStreetMap Requests</Button
-				>
+				<Button on:click={allowOsm} variant="fill" color="primary">
+					Allow OpenStreetMap Requests
+				</Button>
 			</div>
 		</div>
 	</div>

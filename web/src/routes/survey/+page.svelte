@@ -96,8 +96,9 @@
 				Published LiDAR recordings, with where and when each was captured.
 			</p>
 		</div>
-		<Button variant="fill" color="primary" icon={mdiPlus} on:click={handleCreate}>New survey</Button
-		>
+		<Button variant="fill" color="primary" icon={mdiPlus} on:click={handleCreate}>
+			New survey
+		</Button>
 	</div>
 
 	{#if error}
@@ -144,9 +145,9 @@
 							<td class="py-2 pr-4 font-mono text-xs">{formatPosition(survey)}</td>
 							<td class="py-2 pr-4">
 								{#if survey.published}
-									<span class="bg-success/15 text-success rounded px-2 py-0.5 text-xs"
-										>Published</span
-									>
+									<span class="bg-success/15 text-success rounded px-2 py-0.5 text-xs">
+										Published
+									</span>
 								{:else}
 									<span class="text-surface-content/60 text-xs">Draft</span>
 								{/if}
