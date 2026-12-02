@@ -5,11 +5,16 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { Group, Vector2 } from "three";
+import { Group, Matrix3, Raycaster, Vector2, Vector3 } from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { createForegroundWindow } from "./foreground-window.js";
+import {
+  fitImageryHeight,
+  IMAGERY_HEIGHT_LIMIT_M,
+  LANE_CLEARANCE_M,
+} from "../src/js/scene-road-alignment.js";
 
 export function createTrackOutline(edges, colour) {
   const geometry = new LineSegmentsGeometry().fromEdgesGeometry(edges);
@@ -50,6 +55,99 @@ export function createTrackOutline(edges, colour) {
 const googleOrigin = "https://tile.googleapis.com";
 const rootPath = "/v1/3dtiles/root.json";
 const rootURL = googleOrigin + rootPath;
+
+// Use the visible meshes for display registration. The controls come from the
+// independent survey, and the correction lives only in this renderer.
+export function createRoadPlacement(tiles, ecefToScene, roadAlignment) {
+  const group = tiles.group;
+  group.matrix.copy(ecefToScene);
+  group.matrixWorldNeedsUpdate = true;
+  const controls = roadAlignment?.controls ?? [];
+  let diagnostics = {
+    state: controls.length ? "waiting" : "no-controls",
+    controls: controls.length,
+    matches: 0,
+    masked: null,
+  };
+  const up = new Vector3().fromArray(roadAlignment?.up ?? [0, 1, 0]);
+  const ray = new Raycaster(
+    undefined,
+    up.clone().negate(),
+    0,
+    2 * IMAGERY_HEIGHT_LIMIT_M,
+  );
+  ray.firstHitOnly = true;
+  const hits = [];
+  const normal = new Vector3();
+  const normalMatrix = new Matrix3();
+  let offset = 0;
+  let bestMatches = 0;
+  let lastFitAt = -Infinity;
+
+  return {
+    get diagnostics() {
+      return diagnostics;
+    },
+    update(now) {
+      if (
+        !controls.length ||
+        !tiles.visibleTiles.size ||
+        now - lastFitAt < 1500
+      )
+        return;
+      lastFitAt = now;
+      const residuals = [];
+      for (const point of controls) {
+        // Follow the already-applied translation so each fit measures against
+        // the original placement, with no accumulation on repeated updates.
+        ray.ray.origin
+          .fromArray(point)
+          .addScaledVector(up, IMAGERY_HEIGHT_LIMIT_M + offset);
+        hits.length = 0;
+        tiles.raycast(ray, hits);
+        const hit = hits[0];
+        if (
+          hit?.face &&
+          normal
+            .copy(hit.face.normal)
+            .applyNormalMatrix(
+              normalMatrix.getNormalMatrix(hit.object.matrixWorld),
+            )
+            .dot(up) >= 0.8
+        ) {
+          residuals.push(IMAGERY_HEIGHT_LIMIT_M - hit.distance);
+        }
+      }
+      const fit = fitImageryHeight(residuals, controls.length);
+      if (fit && fit.matches >= bestMatches) {
+        bestMatches = fit.matches;
+        if (Math.abs(fit.offset - offset) >= 0.02) {
+          offset = fit.offset;
+          group.matrix.copy(ecefToScene);
+          for (let i = 0; i < 3; i++)
+            group.matrix.elements[12 + i] += offset * roadAlignment.up[i];
+          group.matrixWorldNeedsUpdate = true;
+          group.updateMatrixWorld(true);
+        }
+      }
+      const masked = residuals.filter(
+        (value) => value + offset > LANE_CLEARANCE_M,
+      ).length;
+      diagnostics = {
+        state: !fit
+          ? "insufficient"
+          : masked
+            ? "occluded"
+            : fit.matches < controls.length
+              ? "partial"
+              : "clear",
+        controls: controls.length,
+        matches: residuals.length,
+        masked,
+      };
+    },
+  };
+}
 
 function sessionFrom(tile) {
   const uri = tile?.content?.uri;
@@ -130,6 +228,7 @@ export function createSceneryLayer({
   scene,
   renderer,
   ecefToScene,
+  roadAlignment,
   cutaway,
   onFatal,
 }) {
@@ -203,7 +302,7 @@ export function createSceneryLayer({
     maxBytesSize: 96 * 1024 ** 2,
   });
   tiles.group.matrixAutoUpdate = false;
-  tiles.group.matrix.copy(ecefToScene);
+  let roadPlacement = createRoadPlacement(tiles, ecefToScene, roadAlignment);
   scene.add(tiles.group);
   let previousCamera;
 
@@ -217,7 +316,11 @@ export function createSceneryLayer({
       scene = target.scene;
       renderer = target.renderer;
       onFatal = target.onFatal;
-      tiles.group.matrix.copy(target.ecefToScene);
+      roadPlacement = createRoadPlacement(
+        tiles,
+        target.ecefToScene,
+        target.roadAlignment,
+      );
       scene.add(tiles.group);
     },
     update(camera, foregroundOrigin, frame, renderTarget = renderer) {
@@ -248,6 +351,7 @@ export function createSceneryLayer({
       tiles.setResolutionFromRenderer(camera, renderTarget);
       try {
         tiles.update();
+        roadPlacement.update(performance.now());
         if (foreground?.floor)
           foreground.floor.visible =
             windowVisible && tiles.visibleTiles.size > 0;
@@ -267,6 +371,7 @@ export function createSceneryLayer({
         failed: tiles.stats.failed,
         cacheBytes: tiles.lruCache.cachedBytes,
         tileFailure,
+        road: roadPlacement.diagnostics,
         credits:
           tiles.getAttributions().find((entry) => entry.type === "string")
             ?.value ?? "",

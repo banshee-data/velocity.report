@@ -86,6 +86,7 @@ import {
 
 import { createBuildingMask } from "./scene-buildings.js";
 import { horizonBasis } from "./scene-horizon.js";
+import { fitReviewedRoad } from "./scene-road-alignment.js";
 
 const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
@@ -1221,6 +1222,7 @@ export async function mountScenePlayer({
   // and its switch stays hidden.
   let vectorGroup = null;
   let vectorsPlacement = null;
+  let roadAlignment = null;
   if (ui.vectorsURL) {
     const collection = await loadVectors(ui.vectorsURL).catch((err) => {
       console.warn(
@@ -1241,11 +1243,21 @@ export async function mountScenePlayer({
           o.material?.dispose();
         }),
       );
+      const fitted =
+        surveyTraffic && ui.lanesToggle
+          ? fitReviewedRoad(
+              collection,
+              horizonBasis(vectorsPlacement?.up_sensor),
+              sceneCamera.groundHeightAt,
+            )
+          : null;
+      roadAlignment = fitted?.imagery;
+      const display = fitted?.collection ?? collection;
       vectorGroup = createVectorGroup(
         surveyTraffic
           ? {
-              ...collection,
-              features: collection.features.filter(
+              ...display,
+              features: display.features.filter(
                 (feature) => feature.properties?.layer !== "lane_proposals",
               ),
             }
@@ -1270,6 +1282,9 @@ export async function mountScenePlayer({
         /^(?:street_use|lane_proposals):/.test(object.name),
       ) ?? [])
     : [];
+  const hiddenLaneGuide = lanes.find(
+    (object) => object.name === "street_use:occluded",
+  );
   for (const lane of lanes) scene.add(lane);
   if (lanesToggle) lanesToggle.closest("label").hidden = !lanes.length;
   if (vectorsLabel && lanes.length)
@@ -1367,7 +1382,7 @@ export async function mountScenePlayer({
     // continues decoding and applying its recording frames.
     if (transitOwnsDrawing) return;
     updateCompass(ui.compass, sceneCamera.currentVantage(), northAzimuthDeg);
-    renderedCamera = sceneryCamera?.current() ?? camera;
+    renderedCamera = sceneryCamera?.current(scenery?.active) ?? camera;
     const foregroundOrigin =
       !capture && sceneryCamera?.mode === "aerial" ? origin.position : null;
     const createOutline = scenery?.update(
@@ -1378,6 +1393,10 @@ export async function mountScenePlayer({
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
         visual.setSceneryOutline(createOutline);
+    if (hiddenLaneGuide)
+      hiddenLaneGuide.visible = Boolean(
+        createOutline && lanesToggle.checked && contextAvailable,
+      );
     hadSceneryOutline = Boolean(createOutline);
     renderer.render(scene, renderedCamera);
     if (cameraDebug?.open)
@@ -2727,6 +2746,7 @@ export async function mountScenePlayer({
           scene,
           renderer,
           geography,
+          roadAlignment,
           cutaway: capture
             ? null
             : {
