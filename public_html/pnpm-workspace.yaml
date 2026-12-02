@@ -15,3 +15,4 @@ overrides:
   # GHSA-rj75-hqrm-r3gf and the site's CSS builds byte-identical with it.
   postcss-selector-parser@<7.1.6: ^7.1.6
   shell-quote@<1.9.0: ^1.9.0
+  ws@>=8.0.0 <8.23.0: ^8.23.0
