@@ -6,17 +6,6 @@ const WIDTH = 270;
 const HEIGHT = 195;
 const INSET = 24;
 
-function tooltipTitle(name) {
-  const [first, ...rest] = name.trim().split(/\s+/);
-  return (
-    rest.length === 4
-      ? [first, rest.slice(0, 2).join(" "), rest.slice(2).join(" ")]
-      : [first, rest.join(" ")]
-  )
-    .filter(Boolean)
-    .join("\n");
-}
-
 function svgElement(name, attributes) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", name);
   for (const [key, value] of Object.entries(attributes))
@@ -98,7 +87,10 @@ export function mountSurveyFlightMap(
       svgElement("circle", { r: 8, class: "sv-flight-map__hit" }),
     );
     const show = () => {
-      title.textContent = tooltipTitle(site.title);
+      title.textContent = site.title.replace(
+        /\s+(?=(?:at|between|and|past)(?:\s|$))/gi,
+        "\n",
+      );
       label.style.left = `${Math.min(66, Math.max(34, (px / WIDTH) * 100))}%`;
       const below = py - height < 48;
       label.toggleAttribute("data-below", below);

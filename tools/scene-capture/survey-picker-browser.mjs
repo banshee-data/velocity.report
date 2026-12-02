@@ -333,20 +333,14 @@ test("the playlist warms the incoming recording before routing inside full scree
       ?.getAttribute("d")
       ?.startsWith("M"),
   );
-  await map
-    .getByRole("link", { name: "Marina at Broderick", exact: true })
-    .focus();
-  assert.equal(await mapTooltip.innerText(), "Marina\nat Broderick");
-  await map
-    .getByRole("link", {
-      name: "Marina between Webster and Beach",
-      exact: true,
-    })
-    .focus();
-  assert.equal(
-    await mapTooltip.innerText(),
-    "Marina\nbetween Webster\nand Beach",
-  );
+  for (const [name, lines] of [
+    ["Marina at Broderick", "Marina\nat Broderick"],
+    ["Marina between Webster and Beach", "Marina\nbetween Webster\nand Beach"],
+    ["van Ness at Sacramento", "van Ness\nat Sacramento"],
+  ]) {
+    await map.getByRole("link", { name, exact: true }).focus();
+    assert.equal(await mapTooltip.innerText(), lines);
+  }
   await targetPin.focus();
   assert.equal(
     (await mapTooltip.innerText()).replace(/\n/g, " "),
