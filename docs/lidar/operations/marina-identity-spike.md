@@ -107,7 +107,7 @@ coasts throughout and the other has 120, 129 and 143 supporting points. The cont
 not reproduce the published abrupt handoff at that instant. Use each replay's own evidence
 when counting regressions.
 
-## First Gaussian comparison
+## Development comparison
 
 Repeat the control recipe with `association-containment-control.json` and
 `association-likelihood.json` from `config/experiments/`. Comparing the parsed files confirmed
@@ -116,24 +116,30 @@ The file SHA-256 values are `667f40645b39554b1672761101dcdd0378016d3cd8fe19d5f98
 and `d20bcb35312a9ffd283d150777dbd23adfee563ebbf611bb4497c0c2262ed482`, respectively.
 These are end-to-end replays so feedback from tracking into later detections is possible.
 
-| Within the same 1,200 frames             | Matched control | Gaussian |
-| ---------------------------------------- | --------------: | -------: |
-| Confirmed tracks                         |              94 |       96 |
-| Tracks spanning under 1 s in scored rows |               0 |        1 |
-| Confirmed track rows                     |          13,204 |   12,549 |
-| Vehicle-sized tracks                     |              62 |       58 |
-| Vehicle-sized rows                       |           8,809 |    8,364 |
-| Observed vehicle-sized rows              |           6,517 |    6,792 |
-| Overlapping vehicle-sized pairs          |              13 |        6 |
-| Overlapping pair-frames                  |             638 |      105 |
+The Student-t arm uses the same containment control with the existing four-degree-of-freedom
+robust association cost enabled. The checked-in parameter set is
+[association-student-t.json](../../../config/experiments/association-student-t.json), SHA-256
+`5180d6bace620ebf96cd925da546d1c612f86902517450ab08ca072c0afd89ef`. Its evaluator build was
+`4421c4f560c3252c3324679ee901b36056eeb388`. Take the first 120 scored seconds of its longer
+replay and apply the evaluator's rectangle-overlap function to the exported boxes. The same
+calculation reproduces both earlier runs' headline overlap counts from their rounded CSV rows.
 
-The evaluator counts a pair when vehicle-sized boxes overlap by more than half the smaller area
-on at least five scored frames. Gaussian association removes 533 overlapping pair-frames
-(83.5%) and produces 275 more observed vehicle-sized rows. It also counts four fewer
-vehicle-sized tracks. To determine whether it joined duplicates, discarded real users or
-changed their estimated dimensions, trace those passages against independently reviewed
-returns. The measured change supports keeping this arm in the spike. The physical passage
-error rate and its change remain unknown.
+| Within the same 1,200 frames             | Matched control | Gaussian | Student-t |
+| ---------------------------------------- | --------------: | -------: | --------: |
+| Confirmed tracks                         |              94 |       96 |        93 |
+| Tracks spanning under 1 s in scored rows |               0 |        1 |         1 |
+| Confirmed track rows                     |          13,204 |   12,549 |    12,472 |
+| Vehicle-sized tracks                     |              62 |       58 |        57 |
+| Vehicle-sized rows                       |           8,809 |    8,364 |     8,334 |
+| Observed vehicle-sized rows              |           6,517 |    6,792 |     6,800 |
+| Overlapping vehicle-sized pairs          |              13 |        6 |         6 |
+| Overlapping pair-frames                  |             638 |      105 |        91 |
+
+A pair qualifies after at least five frames overlap by more than half the smaller box's
+area. The pair-frame total also counts shorter overlaps. Both likelihood arms reduced this
+total substantially. Student-t had 14 fewer overlapping pair-frames than Gaussian and
+eight more observed vehicle-sized rows. These figures measure box overlap and observation
+support. The reserved windows test whether either change preserves a road user's identity.
 
 ## Reserved-window passage reference
 
@@ -158,6 +164,30 @@ report its observed interval separately. The complete-passage denominator is 41.
 three point packs have dataset IDs `ds_543d9b0748b2c184`, `ds_5fc13a8b390deaa1` and
 `ds_aebacd3f20c06e06`. The extended pack is `ds_e91790c86f441d70`.
 
+The capture-bound label sets verified at revision 1. In time order their IDs are
+`d603e916-e016-4541-bd44-1e2b1eefac31`, `b96c5f62-7b8f-42bf-b5c9-19ab1ca21d7b` and
+`9cc59071-5bfd-49da-97d5-37e46626fe20`. They contain 269, 257 and 371 partial masks,
+respectively, with 64,909 selected returns in all. At the three window starts there were
+2, 4 and 2 existing occupants. At their ends 3, 2 and 3 of the new entrants remained inside.
+The local score reference SHA-256 is
+`33b028e1abbbe81fb743d391bf17c4333dd1ec3ee1b08309b791a4435812dcb5`.
+
+### Cross-check against the packet returns
+
+Independently decode the original packets and retain maximum height in 0.4 m cells on every
+third rotation. All 900 grids were readable, 300 per window including context. For each
+cell with returns on at least ten grids, compare its height to the 20th percentile of its
+observed heights in that window. Flag cells at least 0.4 m above that background inside the disc.
+Inspect time–position strips and clusters of at least six such cells more than 3.8 m from
+every reference centre. A three-cell dilation joins neighbouring cells before counting them.
+
+There were no six-cell exceptions during the three core minutes. Nine grid observations in
+the second window's trailing context passed the screen, at 925.1–926.6 s and 934.1–934.7 s.
+Both arose after the entry cutoff. The screen can miss a person with few returns, a small
+road user beside a larger one, or an already stationary surface. Its purpose is to challenge
+the foreground-based census. The uncompressed packet-height grid SHA-256 is
+`e5d5583c0299e6f2aa322e748808560b124278a0af98df91648c09f64c65a423`.
+
 ### Score the published tracks
 
 Use the [passage scorer](../../../scripts/lidar-passage-errors.py) on the three reserved
@@ -176,3 +206,14 @@ a shared ID. Each affected entrant counts once in the primary numerator. Also co
 reference rotations and in-area unsupported tracks with five consecutive unmatched observations
 during the core minute. The latter count screens for false tracks and includes positional
 mismatches. These labels and rates describe AI-reviewed, sensor-visible passages.
+
+The evidence directory on the attached volume is
+`/Volumes/lidar/evidence/marina-identity-spike-20261202`. Open `reserved-630`,
+`reserved-860` or `reserved-1120` as an annotation pack in Velocity Visualiser to inspect
+the point selections. To reproduce the primary table from a finished replay, run:
+
+```sh
+evidence=/Volumes/lidar/evidence/marina-identity-spike-20261202
+python3 scripts/lidar-passage-errors.py "$evidence/frozen-v1/passage-reference.json" \
+  "$evidence/blind-association-student-t.csv"
+```
