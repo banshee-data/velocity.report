@@ -1,0 +1,70 @@
+name: Dependabot devlog skip
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  add-devlog-skip:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Check if PR only updates documentation dependencies
+        id: check-docs-only
+        run: |
+          # Get the list of changed files
+          CHANGED_FILES=$(git diff --name-only origin/${{ github.event.pull_request.base.ref }}...HEAD)
+          
+          # Check if changes are only in documentation dependency directories
+          if echo "$CHANGED_FILES" | grep -E '^(public_html|docs_html)/' > /dev/null; then
+            # Verify no other files were changed
+            if echo "$CHANGED_FILES" | grep -v -E '^(public_html|docs_html)/' | grep -q .; then
+              echo "has_other_changes=true" >> $GITHUB_OUTPUT
+              echo "PR also changes non-documentation files"
+            else
+              echo "has_other_changes=false" >> $GITHUB_OUTPUT
+              echo "PR only changes documentation dependencies"
+            fi
+          else
+            echo "has_other_changes=true" >> $GITHUB_OUTPUT
+            echo "PR does not update documentation dependencies"
+          fi
+
+      - name: Extract dependency information from PR body
+        if: steps.check-docs-only.outputs.has_other_changes == 'false'
+        id: extract-deps
+        run: |
+          # Extract package names from the PR body
+          BODY="${{ github.event.pull_request.body }}"
+          PACKAGES=$(echo "$BODY" | grep -oP '\[\K[^\]]+(?=\].*github.com)' | sort -u | tr '\n' ', ' | sed 's/,$//')
+          echo "packages=$PACKAGES" >> $GITHUB_OUTPUT
+
+      - name: Add devlog-skip comment if needed
+        if: steps.check-docs-only.outputs.has_other_changes == 'false' && !contains(github.event.pull_request.body, 'devlog-skip')
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const body = context.payload.pull_request.body;
+            const skipPattern = /<!--\s*devlog-skip:\s*\S.*?-->/;
+            
+            if (!skipPattern.test(body)) {
+              const devlogSkip = `<!-- devlog-skip: dependency updates to documentation tools do not change user-facing or operational functionality -->`;
+              const updatedBody = body.split('\n')[0] + '\n\n' + devlogSkip + '\n\n' + body.split('\n').slice(1).join('\n');
+              
+              await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number,
+                body: updatedBody
+              });
+              
+              console.log('Added devlog-skip comment to PR body');
+            }
