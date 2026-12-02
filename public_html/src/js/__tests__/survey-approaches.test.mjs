@@ -56,6 +56,15 @@ const track = (id, x, y, c, vy = -10) => ({
   c,
 });
 
+test("a mapped street centreline cannot supply an approach even with lane-like tags", () => {
+  const reference = lane("VAN NESS AVE", 0);
+  reference.properties.layer = "city_streets";
+  assert.equal(
+    createApproachProfiler({ ...road, features: [reference] }, raw, 25),
+    null,
+  );
+});
+
 test("an early supported origin survives later lane changes, with unresolved and unclassified tracks counted separately", () => {
   const profiler = createApproachProfiler(road, raw, 25);
   for (let i = 0; i < 10; i++)

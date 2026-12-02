@@ -25,6 +25,17 @@ paths at 03:35. A click on an inactive path left the direction clear. A click on
 selected eastbound Lombard. Seeking to 05:05 displayed the next window's one path, and 10:00.6
 cleared the overlay after that window ended.
 
+At the same Lombard–Laguna frame, toggling the mapped street-centreline layer reproduced the
+X independently of the four reviewed lane strokes. DataSF segments `8456101`, `8456201`,
+`8457101` and `8457201` join at one basemap node. The public survey renderer excludes mapped
+centrelines and lane proposals. It draws saved lanes within their reviewed windows, including
+any gaps between approved approaches. [DataSF street centrelines](https://data.sfgov.org/d/3psu-pn9h)
+
+In the first reviewed window, 1,550 of 1,749 moving car-labelled samples within 14 m of that
+node had velocity within 20° of the local Lombard axis. These are replay samples, with multiple
+samples per track. They describe the dominant movement through the junction. Reviewing individual
+turns or extending a saved lane across a gap requires passage evidence.
+
 The comparison uses one peak per car track from the recording's existing speed summary. Car tracks
 with unknown origins stay in the recording-wide denominator. Direction percentages use the number
 of assigned car tracks in that direction. Each 5 mph bin places the darker recording-wide bar

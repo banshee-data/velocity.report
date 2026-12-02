@@ -316,7 +316,19 @@ export function vectorLayers(collection) {
  * boxes and write no depth, so a wall never hides a car behind it; lines
  * test depth against nothing but each other for the same reason.
  */
-export function createVectorGroup(collection) {
+export function createVectorGroup(collection, { publicSurvey = false } = {}) {
+  if (publicSurvey) {
+    // Basemap centrelines connect street-network nodes. Keep them out of the
+    // public replay, where their junction arms can be mistaken for lanes.
+    collection = {
+      ...collection,
+      features: collection.features.filter(
+        ({ properties }) =>
+          properties?.layer !== "city_streets" &&
+          properties?.layer !== "lane_proposals",
+      ),
+    };
+  }
   const group = new THREE.Group();
   group.name = "vectors";
   for (const l of vectorLayers(collection)) {

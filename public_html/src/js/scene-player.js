@@ -1295,16 +1295,15 @@ export async function mountScenePlayer({
           });
       }
       vectorGroup = createVectorGroup(
-        surveyTraffic
+        surveyLaneCollection
           ? {
               ...display,
               features: display.features.filter(
-                (feature) =>
-                  feature.properties?.layer !== "lane_proposals" &&
-                  !(surveyLaneCollection && isSavedTravelLane(feature)),
+                (feature) => !isSavedTravelLane(feature),
               ),
             }
           : collection,
+        { publicSurvey: Boolean(ui.surveyTraffic) },
       );
       scene.add(vectorGroup);
       teardown.onDispose(() =>
