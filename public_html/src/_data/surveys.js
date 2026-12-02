@@ -197,6 +197,7 @@ function readVehicleTimeline(
           JSON.parse(gunzipSync(fs.readFileSync(vectorFile))),
           timeline.vehicle_speed,
           speedLimit,
+          header,
         )
       : null;
   let complete = true;

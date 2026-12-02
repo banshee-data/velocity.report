@@ -92,6 +92,10 @@ import {
   LANE_CLEARANCE_M,
 } from "./scene-road-alignment.js";
 import { approachKey, pointSegmentDistance } from "./survey-approaches.js";
+import {
+  laneWindowContains,
+  laneWindowsForPart,
+} from "./scene-lane-windows.js";
 
 const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
@@ -1228,7 +1232,11 @@ export async function mountScenePlayer({
   let vectorGroup = null;
   let vectorsPlacement = null;
   let roadAlignment = null;
-  let approachLines = [];
+  let surveyLaneCollection;
+  let surveyLanes = [];
+  let activeSurveyLanes = [];
+  let surveyLaneGroup;
+  let hiddenLaneGuide;
   if (ui.vectorsURL) {
     const collection = await loadVectors(ui.vectorsURL).catch((err) => {
       console.warn(
@@ -1259,27 +1267,31 @@ export async function mountScenePlayer({
           : null;
       roadAlignment = fitted?.imagery;
       const display = fitted?.collection ?? collection;
-      if (ui.approachKeys?.length) {
-        const keys = new Set(ui.approachKeys);
+      if (surveyTraffic && ui.lanesToggle) {
+        surveyLaneCollection = display;
+        const keys = new Set(ui.approachKeys ?? []);
         const { up } = horizonBasis(vectorsPlacement?.up_sensor);
         const clearance = new THREE.Vector3(...up).multiplyScalar(
           LANE_CLEARANCE_M,
         );
-        approachLines = display.features
+        surveyLanes = display.features
           .filter(isSavedTravelLane)
           .flatMap((feature) => {
+            const windows = session.parts.map(({ header }, partIndex) =>
+              laneWindowsForPart(feature.properties, header, {
+                allowPreview: partIndex === 0,
+              }),
+            );
+            if (windows.every((part) => part?.length === 0)) return [];
             const key = approachKey(feature);
-            if (!keys.has(key)) return [];
-            return [
-              {
-                key,
-                points: feature.geometry.coordinates.map(([x, y, z = 0]) =>
+            const points = keys.has(key)
+              ? feature.geometry.coordinates.map(([x, y, z = 0]) =>
                   new THREE.Vector3(toSceneX(x), toSceneY(z), toSceneZ(y)).add(
                     clearance,
                   ),
-                ),
-              },
-            ];
+                )
+              : null;
+            return [{ feature, key, points, windows }];
           });
       }
       vectorGroup = createVectorGroup(
@@ -1287,7 +1299,9 @@ export async function mountScenePlayer({
           ? {
               ...display,
               features: display.features.filter(
-                (feature) => feature.properties?.layer !== "lane_proposals",
+                (feature) =>
+                  feature.properties?.layer !== "lane_proposals" &&
+                  !(surveyLaneCollection && isSavedTravelLane(feature)),
               ),
             }
           : collection,
@@ -1311,13 +1325,45 @@ export async function mountScenePlayer({
         /^(?:street_use|lane_proposals):/.test(object.name),
       ) ?? [])
     : [];
-  const hiddenLaneGuide = lanes.find(
-    (object) => object.name === "street_use:occluded",
-  );
   for (const lane of lanes) scene.add(lane);
-  if (lanesToggle) lanesToggle.closest("label").hidden = !lanes.length;
-  if (vectorsLabel && lanes.length)
+  const hasLanes = lanes.length > 0 || surveyLanes.length > 0;
+  if (lanesToggle) lanesToggle.closest("label").hidden = !hasLanes;
+  if (vectorsLabel && hasLanes)
     vectorsLabel.lastElementChild.textContent = "Buildings and streets";
+
+  function updateSurveyLanes(partIndex, offsetUs) {
+    const active = surveyLanes.filter(({ windows }) =>
+      laneWindowContains(windows[partIndex], offsetUs),
+    );
+    if (
+      active.length === activeSurveyLanes.length &&
+      active.every((lane, i) => lane === activeSurveyLanes[i])
+    )
+      return;
+    activeSurveyLanes = active;
+    if (surveyLaneGroup) {
+      surveyLaneGroup.removeFromParent();
+      surveyLaneGroup.traverse((object) => {
+        object.geometry?.dispose();
+        object.material?.dispose();
+      });
+    }
+    // Build each stroke and join from the same features available to picking.
+    surveyLaneGroup = active.length
+      ? createVectorGroup({
+          ...surveyLaneCollection,
+          features: active.map(({ feature }) => feature),
+        })
+      : null;
+    hiddenLaneGuide = surveyLaneGroup?.getObjectByName("street_use:occluded");
+    if (surveyLaneGroup) scene.add(surveyLaneGroup);
+  }
+
+  function updateLaneVisibility() {
+    const visible = Boolean(lanesToggle?.checked && contextAvailable);
+    for (const lane of lanes) lane.visible = visible;
+    if (surveyLaneGroup) surveyLaneGroup.visible = visible;
+  }
 
   let bounds;
   try {
@@ -1422,10 +1468,7 @@ export async function mountScenePlayer({
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
         visual.setSceneryOutline(createOutline);
-    if (hiddenLaneGuide)
-      hiddenLaneGuide.visible = Boolean(
-        createOutline && lanesToggle.checked && contextAvailable,
-      );
+    if (hiddenLaneGuide) hiddenLaneGuide.visible = Boolean(createOutline);
     hadSceneryOutline = Boolean(createOutline);
     renderer.render(scene, renderedCamera);
     if (cameraDebug?.open)
@@ -1539,8 +1582,8 @@ export async function mountScenePlayer({
       backgroundCloud.visible = state.backgroundVisible && contextAvailable;
     if (vectorGroup)
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
-    for (const lane of lanes)
-      lane.visible = lanesToggle.checked && contextAvailable;
+    if (surveyLanes.length) updateSurveyLanes(partIndex, frame.t);
+    updateLaneVisibility();
     sceneryCamera?.observe(
       frame,
       partIndex,
@@ -2241,8 +2284,7 @@ export async function mountScenePlayer({
     });
   }
   on(lanesToggle, "change", () => {
-    for (const lane of lanes)
-      lane.visible = lanesToggle.checked && contextAvailable;
+    updateLaneVisibility();
     markDirty();
   });
   if (ui.openingLoopToggle) {
@@ -2654,7 +2696,7 @@ export async function mountScenePlayer({
 
   session.interaction = { trackAt, groundAt, setRegions };
 
-  if (approachLines.length) {
+  if (surveyLanes.some(({ points }) => points)) {
     let press;
     on(canvas, "pointerdown", (event) => {
       press =
@@ -2683,7 +2725,8 @@ export async function mountScenePlayer({
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       const distances = new Map();
-      for (const { key, points } of approachLines) {
+      for (const { key, points } of activeSurveyLanes) {
+        if (!points) continue;
         let previous;
         for (const point of points) {
           const projected = point.clone().project(renderedCamera);

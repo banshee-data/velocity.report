@@ -109,3 +109,42 @@ test("late, opposite-direction and ambiguous matches fail closed; a missing expo
   assert.equal(createApproachProfiler(road, raw, 25).finish(), null);
   assert.equal(pointSegmentDistance(5, 2, { x: 0, y: 0 }, { x: 10, y: 0 }), 2);
 });
+
+test("approach matching only uses windows from the current recording part", () => {
+  const header = {
+    start_ns: "1000000000",
+    source_vrlog_sha256: "a".repeat(64),
+  };
+  const feature = lane("VAN NESS AVE", 0);
+  feature.properties.reviewed_lane_windows = [
+    {
+      part_start_ns: header.start_ns,
+      source_vrlog_sha256: header.source_vrlog_sha256,
+      start_ns: "3000000000",
+      end_ns: "4000000000",
+    },
+  ];
+  const scoped = { ...road, features: [feature] };
+  assert.equal(
+    createApproachProfiler(scoped, raw, 25, {
+      ...header,
+      start_ns: "999999999",
+    }),
+    null,
+  );
+  const profiler = createApproachProfiler(scoped, raw, 25, header);
+  for (let i = 0; i < 3; i++) {
+    profiler.observe({
+      t: i * 250000,
+      tr: [track("outside", 0, 8 - i * 2.5, "car")],
+    });
+    profiler.observe({
+      t: 2000000 + i * 250000,
+      tr: [track("turning", 0, 8 - i * 2.5, "car")],
+    });
+  }
+  const result = profiler.finish();
+  assert.equal(result.unassigned, 1);
+  assert.equal(result.groups[0].speed.count, 1);
+  assert.equal(result.groups[0].speed.max, 32);
+});

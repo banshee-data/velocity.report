@@ -1,4 +1,8 @@
 import { isSavedTravelLane } from "./scene-road-alignment.js";
+import {
+  laneWindowContains,
+  laneWindowsForPart,
+} from "./scene-lane-windows.js";
 import { MPS_TO_MPH, summariseSpeed, validLimit } from "./survey-model.js";
 
 const BOUNDS = new Map(
@@ -50,11 +54,15 @@ function labelFor(key) {
   return `${BOUNDS.get(bound)} ${name}`;
 }
 
-function laneEvidence(collection) {
+function laneEvidence(collection, header) {
   const heading = collection?.placement?.heading_deg;
   if (!Number.isFinite(heading)) return [];
   return (collection.features ?? []).flatMap((feature) => {
     if (!isSavedTravelLane(feature)) return [];
+    const windows = laneWindowsForPart(feature.properties, header, {
+      allowPreview: true,
+    });
+    if (windows?.length === 0) return [];
     const key = approachKey(feature);
     const bearing = Number(feature.properties.bearing_deg);
     const width = Number(feature.properties.width_m);
@@ -83,7 +91,11 @@ function laneEvidence(collection) {
             direction,
             width,
             segments,
-            window: feature.properties.direction_preview_window_us,
+            windows,
+            preview: Object.hasOwn(
+              feature.properties,
+              "direction_preview_window_us",
+            ),
           },
         ]
       : [];
@@ -104,7 +116,7 @@ function distanceToLane(track, lane) {
 function candidate(track, lanes, at, speed) {
   const choices = new Map();
   for (const lane of lanes) {
-    if (lane.window && (at < lane.window[0] || at >= lane.window[1])) continue;
+    if (!laneWindowContains(lane.windows, at)) continue;
     const forward =
       (track.vx * lane.direction[0] + track.vy * lane.direction[1]) / speed;
     if (forward < MIN_FORWARD_COSINE) continue;
@@ -141,8 +153,13 @@ function distribution(peaks, minimum, bucketSize) {
 }
 
 /** Build one recording's aggregates. All IDs and frame positions stay at build time. */
-export function createApproachProfiler(collection, vehicleSpeed, postedLimit) {
-  const lanes = laneEvidence(collection);
+export function createApproachProfiler(
+  collection,
+  vehicleSpeed,
+  postedLimit,
+  header,
+) {
+  const lanes = laneEvidence(collection, header);
   const peaks = vehicleSpeed?.track_peaks;
   if (
     !lanes.length ||
@@ -264,7 +281,7 @@ export function createApproachProfiler(collection, vehicleSpeed, postedLimit) {
       });
       return {
         unassigned,
-        preview: lanes.some(({ window }) => window),
+        preview: lanes.some(({ preview }) => preview),
         overall: rates(peaks),
         groups: [...groups]
           .map(([key, group]) => ({

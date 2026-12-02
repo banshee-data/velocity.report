@@ -15,6 +15,16 @@ placement coverage and retains the first supported origin through subsequent tur
 changes. Some cars enter the view after turning or never reach a saved lane. Independent review of
 entrances, turns and short track fragments is needed to measure origin assignment accuracy.
 
+Drawing, clicking and origin matching share each lane's reviewed windows in the saved vector
+export. A window applies to the named recording part and includes its start up to its end time.
+An explicitly empty window list hides the lane and excludes it from matching. Exports from
+before reviewed windows were introduced still use their recording-level placement coverage.
+
+In the Lombard–Laguna preview (`2026-09-02T1758Z`), Chromium displayed four of eight saved
+paths at 03:35. A click on an inactive path left the direction clear. A click on an active path
+selected eastbound Lombard. Seeking to 05:05 displayed the next window's one path, and 10:00.6
+cleared the overlay after that window ended.
+
 The comparison uses one peak per car track from the recording's existing speed summary. Car tracks
 with unknown origins stay in the recording-wide denominator. Direction percentages use the number
 of assigned car tracks in that direction. Each 5 mph bin places the darker recording-wide bar
