@@ -1,0 +1,1 @@
+- Added a roadside LiDAR tree audit and staged vector refresh for the survey corpus. The viewer now draws fitted trunk diameter and canopy offset. The [corpus workflow](../../lidar/operations/survey-background-tree-audit.md) records classification, accepted placement, independent registration targets and export coverage.

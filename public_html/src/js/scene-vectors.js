@@ -144,10 +144,11 @@ function treeGeometry(destination, points, props, basis) {
   if (!points.length) return;
   // Construct in the level frame; convert every generated vertex back to the
   // sensor frame before the shared renderer maps it to three.js axes.
-  points = points.map((p) => {
+  const level = (p) => {
     const q = basis.toLevel(toScene(p));
     return [q[0], q[2], q[1]];
-  });
+  };
+  points = points.map(level);
   const layer = { segments: [], positions: [], indices: [] };
   const a = points[0],
     b = points[points.length - 1];
@@ -160,9 +161,31 @@ function treeGeometry(destination, points, props, basis) {
   const crownTop = Number.isFinite(props.height_m)
     ? z0 + props.height_m
     : bottom + 2 * r;
-  const half = Math.max(0.5, (crownTop - bottom) / 2);
+  const half = Math.max(0, (crownTop - bottom) / 2);
   const mid = bottom + half;
-  const trunk = [base, [base[0], base[1], bottom]];
+  const centre = props.crown_centre_sensor_m;
+  const [cx, cy] =
+    Array.isArray(centre) &&
+    centre.length === 3 &&
+    centre.every(Number.isFinite)
+      ? level(centre)
+      : base;
+  const trunk = [base, top];
+  const trunkRadius = props.dbh_m / 2;
+  if (Number.isFinite(trunkRadius) && trunkRadius > 0) {
+    const rings = trunk.map((p) =>
+      Array.from({ length: 8 }, (_, i) => {
+        const angle = (i * Math.PI) / 4;
+        return [
+          p[0] + trunkRadius * Math.cos(angle),
+          p[1] + trunkRadius * Math.sin(angle),
+          p[2],
+        ];
+      }),
+    );
+    for (const ring of rings) pushSegments(trunk, ring, true);
+    for (let i = 0; i < 8; i += 2) trunk.push(rings[0][i], rings[1][i]);
+  }
   const start = layer.positions.length;
   const rows = 10,
     columns = 20;
@@ -171,8 +194,8 @@ function treeGeometry(destination, points, props, basis) {
     for (let i = 0; i < columns; i++) {
       const longitude = (i / columns) * 2 * Math.PI;
       layer.positions.push([
-        base[0] + r * Math.sin(latitude) * Math.cos(longitude),
-        base[1] + r * Math.sin(latitude) * Math.sin(longitude),
+        cx + r * Math.sin(latitude) * Math.cos(longitude),
+        cy + r * Math.sin(latitude) * Math.sin(longitude),
         mid + half * Math.cos(latitude),
       ]);
     }
@@ -191,10 +214,10 @@ function treeGeometry(destination, points, props, basis) {
       const t = (i / columns) * 2 * Math.PI;
       ring.push(
         plane === 0
-          ? [base[0] + r * Math.cos(t), base[1] + r * Math.sin(t), mid]
+          ? [cx + r * Math.cos(t), cy + r * Math.sin(t), mid]
           : plane === 1
-            ? [base[0] + r * Math.cos(t), base[1], mid + half * Math.sin(t)]
-            : [base[0], base[1] + r * Math.cos(t), mid + half * Math.sin(t)],
+            ? [cx + r * Math.cos(t), cy, mid + half * Math.sin(t)]
+            : [cx, cy + r * Math.cos(t), mid + half * Math.sin(t)],
       );
     }
     pushSegments(layer.segments, ring, true);

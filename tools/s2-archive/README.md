@@ -330,6 +330,11 @@ python3 tools/s2-archive/scene-vectors.py --status            # which sites have
 python3 tools/s2-archive/scene-vectors.py columbus-broadway   # write one scene's file
 ```
 
+Use the [roadside background tree audit](../../docs/lidar/operations/survey-background-tree-audit.md)
+to compare thinned survey grids with archived settled snapshots, refresh the
+derived tree vectors, and count independent trunk targets. The web renderer
+keeps the fitted trunk width, lean and canopy centre in the survey frame.
+
 ### Placement in the city
 
 Every scene also carries `assets/placement.json`, the only georeferenced file
