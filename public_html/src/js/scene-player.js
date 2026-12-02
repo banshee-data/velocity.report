@@ -74,11 +74,8 @@ import {
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 import {
   createGroundGroup,
-  createReviewedLaneGroups,
   createVectorGroup,
-  laneWindowSeeks,
   loadVectors,
-  showLaneGroups,
 } from "./scene-vectors.js";
 import {
   resolveFrameSelector,
@@ -1220,36 +1217,16 @@ export async function mountScenePlayer({
   // and its switch stays hidden.
   let vectorGroup = null;
   let vectorsPlacement = null;
-  const lanesToggle = ui.lanesToggle;
-  let reviewedLanes = [];
   if (ui.vectorsURL) {
-    const [collection, review] = await Promise.all([
-      loadVectors(ui.vectorsURL).catch((err) => {
-        console.warn(
-          "Street geometry could not be loaded; continuing without it.",
-          err,
-        );
-        return null;
-      }),
-      fetchOptionalJSON(lanesToggle && ui.reviewedLanesURL),
-    ]);
+    const collection = await loadVectors(ui.vectorsURL).catch((err) => {
+      console.warn(
+        "Street geometry could not be loaded; continuing without it.",
+        err,
+      );
+      return null;
+    });
     if (collection) {
       vectorsPlacement = collection.placement;
-      if (
-        review &&
-        review.site === collection.site &&
-        typeof vectorsPlacement?.record_id === "string" &&
-        typeof vectorsPlacement?.site_frame_id === "string" &&
-        typeof collection.coordinate_frame?.frame_id === "string" &&
-        review.coordinate_frame?.frame_id ===
-          collection.coordinate_frame.frame_id &&
-        review.coordinate_frame?.reference_frame ===
-          collection.coordinate_frame.reference_frame &&
-        review.placement?.record_id === vectorsPlacement?.record_id &&
-        review.placement?.site_frame_id === vectorsPlacement?.site_frame_id
-      ) {
-        reviewedLanes = createReviewedLaneGroups(review);
-      }
       sceneCamera.setGeometry(collection);
       buildingMask = createBuildingMask(collection);
       groundGroup = createGroundGroup(collection);
@@ -1261,14 +1238,11 @@ export async function mountScenePlayer({
         }),
       );
       vectorGroup = createVectorGroup(
-        reviewedLanes.length
+        surveyTraffic
           ? {
               ...collection,
               features: collection.features.filter(
-                (feature) =>
-                  !["street_use", "lane_proposals"].includes(
-                    feature.properties?.layer,
-                  ),
+                (feature) => feature.properties?.layer !== "lane_proposals",
               ),
             }
           : collection,
@@ -1286,17 +1260,13 @@ export async function mountScenePlayer({
   if (groundLabel) groundLabel.hidden = groundGroup.children.length === 0;
   const vectorsLabel = ui.vectorsToggle?.closest("label");
   if (vectorsLabel) vectorsLabel.hidden = !vectorGroup;
-  const lanes = reviewedLanes.length
-    ? reviewedLanes
-    : lanesToggle
-      ? (vectorGroup?.children.filter((object) =>
-          /^(?:street_use|lane_proposals):/.test(object.name),
-        ) ?? [])
-      : [];
+  const lanesToggle = ui.lanesToggle;
+  const lanes = lanesToggle
+    ? (vectorGroup?.children.filter((object) =>
+        /^(?:street_use|lane_proposals):/.test(object.name),
+      ) ?? [])
+    : [];
   for (const lane of lanes) scene.add(lane);
-  showLaneGroups(lanes, false);
-  const laneSeeks = laneWindowSeeks(reviewedLanes, session.parts);
-  if (ui.nextLaneWindow) ui.nextLaneWindow.hidden = laneSeeks.length === 0;
   if (lanesToggle) lanesToggle.closest("label").hidden = !lanes.length;
   if (vectorsLabel && lanes.length)
     vectorsLabel.lastElementChild.textContent = "Buildings and streets";
@@ -1354,7 +1324,6 @@ export async function mountScenePlayer({
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
   let currentPart = -1;
-  let currentFrameOffset;
   let contextAvailable = true;
   let strip = null;
   teardown.onDispose(() => strip?.dispose());
@@ -1514,12 +1483,12 @@ export async function mountScenePlayer({
       frame.t,
     );
     contextAvailable = coverage.available;
-    currentFrameOffset = frame.t;
     if (backgroundCloud)
       backgroundCloud.visible = state.backgroundVisible && contextAvailable;
     if (vectorGroup)
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
-    updateLaneVisibility();
+    for (const lane of lanes)
+      lane.visible = lanesToggle.checked && contextAvailable;
     sceneryCamera?.observe(
       frame,
       partIndex,
@@ -2218,31 +2187,11 @@ export async function mountScenePlayer({
       render();
     });
   }
-  function updateLaneVisibility() {
-    showLaneGroups(
-      lanes,
-      Boolean(lanesToggle?.checked && contextAvailable),
-      session.parts[currentPart]?.header,
-      currentFrameOffset,
-    );
-  }
   on(lanesToggle, "change", () => {
-    updateLaneVisibility();
+    for (const lane of lanes)
+      lane.visible = lanesToggle.checked && contextAvailable;
     markDirty();
   });
-  if (laneSeeks.length) {
-    on(ui.nextLaneWindow, "click", () => {
-      lanesToggle.checked = true;
-      const next =
-        laneSeeks.find((seconds) => seconds > state.seconds + 0.01) ??
-        laneSeeks[0];
-      if (state.loopOpening && next >= playbackDuration()) {
-        ui.openingLoopToggle.checked = false;
-        ui.openingLoopToggle.dispatchEvent(new Event("change"));
-      }
-      seekPlayback(next);
-    });
-  }
   if (ui.openingLoopToggle) {
     on(ui.openingLoopToggle, "change", () => {
       state.loopOpening = ui.openingLoopToggle.checked;

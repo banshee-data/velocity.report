@@ -99,8 +99,35 @@ class LayersTest(unittest.TestCase):
             ["footprints", "observed"],
         )
 
+    def test_public_export_requests_saved_lanes_only(self):
+        self.assertEqual(
+            scene_vectors.wanted_layers(["lane_proposals", "street_use"]),
+            ["street_use"],
+        )
+
 
 class FeaturesTest(unittest.TestCase):
+    def test_saved_lane_keeps_all_its_directed_vertices_outside_the_context_radius(
+        self,
+    ):
+        points = [[128.0, 7.0, 0.0], [100.0, 6.0, 0.0], [94.0, 3.0, 0.0]]
+        line = {
+            "type": "Feature",
+            "id": "lane-1",
+            "geometry": {"type": "LineString", "coordinates": points},
+            "properties": {
+                "layer": "street_use",
+                "kind": "travel_lane",
+                "width_m": "2.75",
+            },
+        }
+        [exported] = scene_vectors.scene_features(
+            {"features": [line]}, lambda xy: xy, radius_m=90
+        )
+        self.assertEqual(exported["id"], "lane-1")
+        self.assertEqual(exported["geometry"]["coordinates"], points)
+        self.assertEqual(exported["properties"]["width_m"], "2.75")
+
     pose = yaw_pose(30)
 
     def site(self, *p):

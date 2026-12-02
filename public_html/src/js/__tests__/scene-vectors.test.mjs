@@ -8,12 +8,9 @@ import { horizonBasis } from "../scene-horizon.js";
 
 import {
   createGroundGroup,
-  createReviewedLaneGroups,
   createVectorGroup,
-  laneWindowSeeks,
   loadVectors,
   ringNormal,
-  showLaneGroups,
   triangulatePolygon,
   vectorLayers,
 } from "../scene-vectors.js";
@@ -31,90 +28,6 @@ const square = (z = -2.5) => [
   [0, 2, z],
   [0, 0, z],
 ];
-
-test("reviewed lanes follow the selected capture and half-open review window", () => {
-  const site = "columbus-broadway";
-  const start = 1788382299014452330n;
-  const fingerprint = "a".repeat(64);
-  const header = {
-    site,
-    start_ns: String(start),
-    source_vrlog_sha256: fingerprint,
-  };
-  const collection = {
-    site,
-    features: [],
-    reviewed_travel_lanes: {
-      schema: "reviewed_lane_scope_v1",
-      features: [
-        {
-          ...feature(
-            "street_use",
-            {
-              type: "LineString",
-              coordinates: [
-                [0, 0, -3],
-                [5, 0, -3],
-              ],
-            },
-            { kind: "travel_lane" },
-          ),
-          id: "approved",
-        },
-      ],
-      scopes: [
-        {
-          source_vrlog_sha256: fingerprint,
-          part_start_ns: String(start),
-          start_ns: String(start + 20_000n),
-          end_ns: String(start + 40_000n),
-          feature_ids: ["approved"],
-        },
-      ],
-    },
-  };
-  assert.equal(createVectorGroup(collection).children.length, 0);
-  const [group] = createReviewedLaneGroups(collection);
-  assert.equal(group.children.length, 1);
-  assert.equal(group.children[0].name, "street_use:lines");
-  assert.equal(group.visible, false);
-  for (const [offset, available] of [
-    [19, false],
-    [20, true],
-    [39, true],
-    [40, false],
-    [20, true],
-  ]) {
-    showLaneGroups([group], true, header, offset);
-    assert.equal(group.visible, available);
-  }
-  for (const changedHeader of [
-    { ...header, start_ns: String(start + 1n) },
-    { ...header, source_vrlog_sha256: "b".repeat(64) },
-    { ...header, site: "another-survey" },
-    undefined,
-  ]) {
-    showLaneGroups([group], true, changedHeader, 20);
-    assert.equal(group.visible, false);
-  }
-  const seeks = laneWindowSeeks(
-    [group],
-    [{ header, startUs: 0, durationSec: 1 }],
-  );
-  assert.equal(seeks.length, 1);
-  assert.equal(Math.round(seeks[0] * 1e6), 30);
-  assert.deepEqual(
-    laneWindowSeeks(
-      [group],
-      [{ header: { ...header, site: "other" }, startUs: 0, durationSec: 1 }],
-    ),
-    [],
-  );
-  showLaneGroups([group], false, header, 20);
-  assert.equal(group.visible, false);
-  collection.reviewed_travel_lanes.scopes[0].feature_ids = ["missing"];
-  assert.deepEqual(createReviewedLaneGroups(collection), []);
-});
 
 describe("vectorLayers", () => {
   test("maps the sensor frame to three.js axes: east x, up y, north -z", () => {

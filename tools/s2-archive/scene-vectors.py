@@ -241,8 +241,11 @@ def wanted_layers(served):
 
     Building walls raised to the roofline replace the boxes' walls.
     Footprints remain as mask data even where their outlines are not drawn.
+    The public export uses saved street-use lanes from the painter.
     """
-    layers = [layer for layer in LAYERS if layer in served]
+    layers = [
+        layer for layer in LAYERS if layer in served and layer != "lane_proposals"
+    ]
     if "wall_surfaces" in layers and "box_walls" in layers:
         layers.remove("box_walls")
     # Keep footprints for the player's building-interior mask, even with walls.
@@ -410,7 +413,7 @@ def number(value):
 
 
 def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=False):
-    """The features within radius_m of the sensor, in its frame, properties pared."""
+    """Place whole saved lanes and radius-limited street context in the sensor frame."""
     kept = []
     for feature in collection.get("features", []):
         props = feature.get("properties", {})
@@ -448,7 +451,10 @@ def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=Fa
             if layer in BUILDING_LAYERS and not include_registration
             else radius_m
         )
-        if not any(math.hypot(p[0], p[1]) <= clip for p in positions(coordinates)):
+        if layer == "street_use":
+            if geometry["type"] != "LineString" or len(coordinates) < 2:
+                continue
+        elif not any(math.hypot(p[0], p[1]) <= clip for p in positions(coordinates)):
             continue
         out = {
             "layer": layer,

@@ -118,11 +118,7 @@ export async function mountSurveySite(
           ? `${base}/vectors/vectors.geojson.gz`
           : null,
         vectorsToggle: byId("scene-vectors"),
-        reviewedLanesURL: survey.recording.hasReviewedLanes
-          ? `${base}/vectors/reviewed-lanes.json`
-          : null,
         lanesToggle: byId("scene-lanes"),
-        nextLaneWindow: byId("scene-lanes-next"),
         scenery:
           config.googleScenery && !captureView
             ? {

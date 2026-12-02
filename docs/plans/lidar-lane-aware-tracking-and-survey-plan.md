@@ -150,17 +150,14 @@ for shared geometry and thresholded aggregates.
 
 ### First implementation and rollout
 
-The public release assets cover 72 approved directed corridors in 40 windows across 24 surveys.
-The replay label and vehicle speed colour use the maximum instantaneous speed in the retained
-frames of each part. The part index supplies the value on the first visible box, including
-before a vehicle class settles. See the [survey release checks](../lidar/operations/survey-box-lifecycle-audit.md#public-overlay-and-replay-peak-release).
-
-1. **Publish the reviewed lane layer.** Use the frozen Gerardus export to stage the 72 reviewed
-   directed corridors for the 24 survey scenes. Recheck each feature revision, accepted pose,
-   scene fingerprint and reviewed time window against the current public assets. Record the
-   source and redistribution terms in the vector metadata. Show a lane only during its
-   supported window. The renderer and the derived survey assets ship through the velocity.report
-   public site build. The approved export already uses the existing [Gerardus lane API](https://github.com/banshee-data/gerardus/pull/68).
+1. **Reproduce the Ashbury lane workflow.** Build the full-run lane field and its two halves
+   using the same velocity.report reducer as VelocityVisualiser. Send the fields against
+   the approved capture placement. Use Gerardus's existing proposal fitter and the painter's
+   saved lane marks. Check the Ashbury replay and saved geometry first, then review each
+   site's coverage using the full trail inventory. Retain every saved directed vertex in the
+   web exporter. Record capture-time support separately and leave gaps visible in the review.
+   The [survey lane exports plan](lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser)
+   defines the corpus workflow and parity checks.
 2. **Ship and verify the replay peak.** Use the peak observed inside the selected scene window
    for the speed label and box speed tier. Audit existing peak tables and regenerate affected
    timelines from the original exports or recordings. Check first appearance, backward seeks,

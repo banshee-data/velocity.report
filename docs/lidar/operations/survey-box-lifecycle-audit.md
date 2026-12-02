@@ -190,12 +190,32 @@ classifier accuracy and identity continuity.
 
 ## Public overlay and replay peak release
 
-The public release adds scoped lane geometry to all 24 surveys in the review batch. The
-72 directed corridors cover 40 reviewed windows. The site selects the layer using the
-recording fingerprint, start timestamp and review interval, with placement checked against
-the survey's existing vector geometry. Both Folsom surveys have reviewed corridors with
-coverage gaps on Folsom Street itself. The layer displays reviewed geometry and evidence of
-where it applies. Lane matching and road-user classification have their own scoring work.
+The first preview staged 72 selected directed corridors in 40 windows across 24 surveys.
+Selected Web traces supplied the window evidence, and the browser hid the layer outside those
+windows. This pilot helped check placement and playback. The publication branch now uses the
+same saved lane input as Ashbury–Downey, with the 24 provisional overlays held in the local
+review batch.
+
+VelocityVisualiser gets the whole recording's field from the velocity.report lane-field route.
+Its upload sends that field and both halves through the accepted pose. The headless command and
+HTTP endpoint share the velocity.report reducer. Gerardus derives proposals from the placed
+fields and the operator saves reviewed marks in the painter. The viewer's saved geometry comes
+straight from that authored `street_use` layer. Coverage and gaps belong to the full trail
+review and travel separately from the line geometry. The canonical web exporter preserves the
+saved points even where the full line is outside the street-context radius. Placed lanes use the
+same stroke and direction chevrons as Ashbury–Downey.
+
+Reprojecting the archived Ashbury–Downey saved layer through the accepted public placement
+reproduced all 11 feature IDs and property sets and all 85 ordered vertices at export precision.
+The 11 saved rows cite five Gerardus proposals, one for each distinct directed line. The
+proposal rows date to two Gerardus builds, `af0af3b36950` and `a3dd0013ec62`. They reference
+two stored full-run field revisions from the same clip and accepted pose, each with 11,740
+cells and 136 contributing tracks. That lineage fixes which evidence and solver versions
+produced the existing Ashbury marks. The 24 archived source fingerprints matched the published
+recording headers.
+The route and CLI regression compares the same stored run byte for byte. That establishes the
+shared calculation and the saved-mark export. Corpus qualification also needs paired full
+recording and app review under the [survey lane export plan](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
 replay uses instantaneous speeds from the frames the viewer can actually show. A running
@@ -206,8 +226,4 @@ keeps its original population and recorded speed table. Speed traces show the sa
 made up the movement, while the box's speed tier stays fixed once the class is motor vehicle.
 
 The [published scene asset workflow](../../../tools/s2-archive/README.md#street-geometry-from-gerardus)
-reproduces the static overlays from the verified batch and checks the timeline backfill. The
-lane layer carries the accepted placement and review and snapshot fingerprints. The review
-source is the project's survey measurements and operator-approved geometry in Gerardus. The
-assets are supplied for the public velocity.report surveys under D-39. A separate dataset
-licence has yet to be declared.
+documents the shared field export, the saved lane source and the timeline backfill.
