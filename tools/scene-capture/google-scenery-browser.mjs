@@ -1160,7 +1160,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     waitUntil: "domcontentloaded",
   });
   const car = page.getByRole("button", {
-    name: "Car, minimum speed 0 mph",
+    name: "Car, minimum speed 0 mph, track car-a",
   });
   await page.getByLabel("Track list order").selectOption("minimum");
   await car.waitFor({ state: "visible" });
@@ -1187,6 +1187,17 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   await page.mouse.move(boxX, boxY);
   await page.getByRole("heading", { name: "Car speed", exact: true }).waitFor();
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
+  await page.waitForFunction(() => {
+    const labels = [...document.querySelectorAll(".scene-label")];
+    const hovered = labels.find((label) => label.textContent === "12.0 mph");
+    const pinned = labels.find((label) =>
+      label.textContent.startsWith("Track walker-a ·"),
+    );
+    return (
+      Number(hovered?.style.opacity) >= 0.95 &&
+      Number(pinned?.style.opacity) >= 0.95
+    );
+  });
   assert.equal(
     await page.locator("#scene-timeline").getAttribute("aria-valuenow"),
     "0",

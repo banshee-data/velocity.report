@@ -141,7 +141,7 @@ function candidateRow(track, active, hovered, suggested) {
   if (band) minimum.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : minimum.textContent}`,
+    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : minimum.textContent}, track ${track.id}`,
   );
   button.append(kind, minimum);
   item.append(button);

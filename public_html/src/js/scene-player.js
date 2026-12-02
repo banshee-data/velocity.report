@@ -1601,7 +1601,7 @@ export async function mountScenePlayer({
 
     const seen = new Set();
     const isHighlighted = (id) =>
-      hoveredReviewIds?.includes(id) ?? focusedReviewTracks?.has(id);
+      hoveredReviewIds?.includes(id) || focusedReviewTracks?.has(id);
     const dimmedBySelection =
       trackSpeedReview &&
       sceneryCamera?.mode !== "chase" &&
