@@ -51,8 +51,16 @@ export function clipVoronoiCell(point, others, bounds) {
 function wrapPathInLink(layer, href, label) {
   const path = layer.getElement?.();
   if (!path || !href || path.parentElement?.localName === "a") return;
+  let url;
+  try {
+    url = new URL(href, document.baseURI);
+  } catch {
+    return;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return;
+  if (url.origin !== window.location.origin) return;
   const link = document.createElementNS(SVG_NS, "a");
-  link.setAttribute("href", href);
+  link.setAttribute("href", url.href);
   link.setAttribute("aria-label", label);
   path.parentNode.insertBefore(link, path);
   link.appendChild(path);

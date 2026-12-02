@@ -617,9 +617,9 @@ function initLocation(root, signal, doc = document, search = location.search) {
     }
     // The "On this page" links name the latest recording's cards at build time.
     for (const a of root.querySelectorAll("[data-family-link]"))
-      a.href = compare
-        ? `#family-${a.dataset.familyLink}`
-        : `#family-${a.dataset.familyLink}-${recording.id}`;
+      a.hash = compare
+        ? `family-${a.dataset.familyLink}`
+        : `family-${a.dataset.familyLink}-${recording.id}`;
   }
 
   // A recording without 3D playback (a radar survey) has no evidence section.
