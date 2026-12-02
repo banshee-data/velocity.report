@@ -180,6 +180,8 @@ export function normaliseVantages(list) {
  *   as opposed to the drone flight doing it. Something has to give way, and it
  *   is not going to be the person: a drag overwritten 16 ms later reads as a
  *   broken control.
+ * @param {(event: KeyboardEvent) => boolean} [opts.onPlaybackKey] handles keys
+ *   reserved for playback by the host.
  */
 export function createSceneCamera({
   camera,
@@ -187,6 +189,7 @@ export function createSceneCamera({
   THREE,
   onChange,
   onUserInput,
+  onPlaybackKey,
   wheelZoomNeedsModifier,
   onWheelPassed,
 }) {
@@ -415,6 +418,7 @@ export function createSceneCamera({
 
   function onPointerDown(e) {
     onUserInput?.();
+    if (onPlaybackKey) element.focus({ preventScroll: true });
     // Same reasoning as the timeline strip: capture helps a drag continue
     // outside the canvas, but must not be able to abort the gesture.
     try {
@@ -483,6 +487,10 @@ export function createSceneCamera({
 
   /** Keyboard access, so the viewport is not mouse-and-touch only. */
   function onKeyDown(e) {
+    if (onPlaybackKey?.(e)) {
+      e.preventDefault();
+      return;
+    }
     const step = 24;
     switch (e.key) {
       case "ArrowLeft":

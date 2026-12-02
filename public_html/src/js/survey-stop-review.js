@@ -1,8 +1,11 @@
 import { roadUserKind } from "./scene-colours.js";
+import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
+import { trackSpeedBand } from "./survey-track-speed.js";
 import {
   analyseStopFrames,
   captureCadence,
-  minimumSpeedBand,
+  nearbyCleanTracks,
+  previewPassages,
   sortStopCandidates,
   SPEED_ROUNDING,
 } from "./survey-stop-metrics.js";
@@ -10,9 +13,9 @@ import {
 const PAGE = 60;
 const n = (value, digits = 2) => value.toFixed(digits);
 
-function speedText(speed) {
-  if (speed == null) return "—";
-  return `${speed === 0 ? "0" : n(speed)} m/s`;
+function speedText(mph) {
+  if (mph == null) return "—";
+  return `${mph === 0 ? "0" : n(truncateMph(mph, 2))} mph`;
 }
 
 function chart(content, label, height) {
@@ -25,9 +28,10 @@ function line(x1, y1, x2, y2, attributes = "") {
 
 function minimumMarker(minimum, start, x, y, allowance) {
   const { time, speed } = minimum;
-  const band = minimumSpeedBand(speed);
-  const low = Math.max(0, speed - SPEED_ROUNDING);
-  const high = speed + SPEED_ROUNDING;
+  const mph = speed * MPS_TO_MPH;
+  const band = trackSpeedBand(speed, MPS_TO_MPH);
+  const low = Math.max(0, speed - SPEED_ROUNDING) * MPS_TO_MPH;
+  const high = (speed + SPEED_ROUNDING) * MPS_TO_MPH;
   const mx = x(time);
   const bottom = y(low);
   const top = y(high);
@@ -35,35 +39,40 @@ function minimumMarker(minimum, start, x, y, allowance) {
     line(mx, bottom, mx, top) +
     line(mx - 4, bottom, mx + 4, bottom) +
     line(mx - 4, top, mx + 4, top) +
-    `<circle cx="${n(mx, 1)}" cy="${n(y(speed), 1)}" r="3"/>`;
+    `<circle cx="${n(mx, 1)}" cy="${n(y(mph), 1)}" r="3"/>`;
   if (allowance != null)
     marks += line(
       mx,
       bottom,
       mx,
-      y(Math.max(0, low - allowance)),
+      y(Math.max(0, low - allowance * MPS_TO_MPH)),
       'stroke-dasharray="2 2"',
     );
-  return `<g class="stop-minimum" data-stop-speed-band="${band}"><title>Minimum ${speedText(speed)} at ${n(time - start, 1)} s into the track</title>${marks}</g>`;
+  return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Minimum ${speedText(mph)} at ${n(time - start, 1)} s into the track</title>${marks}</g>`;
 }
 
 function timeChart(track) {
   const samples = track.samples.filter((row) => row.usable);
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const { start, end, minimum, samplingAllowance } = track;
-  const duration = end - start;
+  const duration = Math.max(0.2, end - start);
   const upper = samples.reduce(
-    (max, row) => Math.max(max, row.speed + SPEED_ROUNDING),
-    1,
+    (max, row) => Math.max(max, (row.speed + SPEED_ROUNDING) * MPS_TO_MPH),
+    2,
   );
   const x = (time) => 37 + ((time - start) * 301) / duration;
-  const y = (speed) => 95 - (speed * 74) / upper;
-  const trace = samples
-    .map(
-      (row, i) =>
-        `${i === 0 || row.gap ? "M" : "L"}${n(x(row.time), 1)},${n(y(row.speed), 1)}`,
-    )
-    .join(" ");
+  const y = (mph) => 95 - (mph * 74) / upper;
+  const point = (row) =>
+    `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
+  const traces = new Map();
+  for (let i = 1; i < samples.length; i++) {
+    const newer = samples[i];
+    if (newer.gap) continue;
+    // Match the trail's colour for the newer sample.
+    const band = trackSpeedBand(newer.speed, MPS_TO_MPH);
+    if (!traces.has(band)) traces.set(band, []);
+    traces.get(band).push(`M${point(samples[i - 1])}L${point(newer)}`);
+  }
   let marks = [0, upper / 2, upper]
     .map(
       (speed) =>
@@ -71,10 +80,16 @@ function timeChart(track) {
         `<text x="32" y="${n(y(speed) + 3, 1)}" text-anchor="end">${n(speed, 1)}</text>`,
     )
     .join("");
-  marks += '<text x="37" y="12">m/s</text>';
+  marks += '<text x="37" y="12">mph</text>';
   for (const time of [start, start + duration / 2, end])
     marks += `<text x="${n(x(time), 1)}" y="110" text-anchor="middle">${n(time - start, 1)} s</text>`;
-  marks += `<path class="stop-series" d="${trace}"/>`;
+  for (const [band, segments] of traces)
+    marks += `<path class="stop-series" data-stop-speed-tier="${band.key}" stroke="${band.css}" d="${segments.join(" ")}"/>`;
+  if (!traces.size)
+    for (const row of samples) {
+      const band = trackSpeedBand(row.speed, MPS_TO_MPH);
+      marks += `<circle cx="${n(x(row.time), 1)}" cy="${n(y(row.speed * MPS_TO_MPH), 1)}" r="2" fill="${band.css}"/>`;
+    }
   if (minimum) marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
@@ -88,33 +103,9 @@ function timeChart(track) {
   };
 }
 
-function histogram(track) {
-  const samples = track.samples.filter((row) => row.usable);
-  if (!samples.length) return "";
-  const maximum = samples.reduce((max, row) => Math.max(max, row.speed), 0);
-  const binSize = Math.max(0.5, Math.ceil((maximum / 16) * 2) / 2);
-  const bins = Array(Math.floor(maximum / binSize) + 1).fill(0);
-  for (const row of samples) bins[Math.floor(row.speed / binSize)]++;
-  const max = Math.max(...bins);
-  const x = (speed) => 40 + (speed / (binSize * bins.length)) * 299;
-  const bars = bins
-    .map((count, i) => {
-      const h = (count / max) * 35;
-      return `<rect class="stop-bin" x="${n(x(i * binSize), 1)}" y="${n(48 - h, 1)}" width="${n(299 / bins.length - 2, 1)}" height="${n(h, 1)}"><title>${n(i * binSize, 1)}–${n((i + 1) * binSize, 1)} m/s, ${count} samples</title></rect>`;
-    })
-    .join("");
-  let marks =
-    line(40, 48, 340, 48, 'class="stop-grid"') +
-    '<text x="35" y="16" text-anchor="end">count</text>' +
-    '<text x="40" y="63">0</text>' +
-    `<text x="343" y="63" text-anchor="end">${n(bins.length * binSize, 1)} m/s</text>` +
-    bars;
-  if (track.minimum) {
-    const { speed } = track.minimum;
-    const band = minimumSpeedBand(speed);
-    marks += `<g class="stop-minimum" data-stop-speed-band="${band}"><title>Minimum ${speedText(speed)}</title>${line(x(speed), 9, x(speed), 48, 'stroke-dasharray="2 2"')}</g>`;
-  }
-  return chart(marks, "Selected track speed histogram", 68);
+function trackType(classification) {
+  if (classification === "car") return "car";
+  return roadUserKind(classification) === "cycle" ? "bike" : "other";
 }
 
 function candidateRow(track, active) {
@@ -132,18 +123,18 @@ function candidateRow(track, active) {
   if (track.ids.length > 1) title.title = `Linked IDs: ${track.ids.join(", ")}`;
   kind.className = "stop-review__type";
   kind.textContent =
-    roadUserKind(track.classification) === "cycle"
+    trackType(track.classification) === "bike"
       ? "Cycle"
       : track.classification.charAt(0).toUpperCase() +
         track.classification.slice(1);
   minimum.className = "stop-review__minimum";
-  const speed = track.minimum?.speed;
-  minimum.textContent = speedText(speed);
-  const band = minimumSpeedBand(speed);
-  if (band) minimum.dataset.stopSpeedBand = band;
+  const mph = track.minimum ? track.minimum.speed * MPS_TO_MPH : null;
+  minimum.textContent = speedText(mph);
+  const band = trackSpeedBand(track.minimum?.speed, MPS_TO_MPH);
+  if (band) minimum.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${title.textContent}, ${kind.textContent}, minimum speed ${speed == null ? "unavailable" : minimum.textContent}`,
+    `${title.textContent}, ${kind.textContent}, minimum speed ${mph == null ? "unavailable" : minimum.textContent}`,
   );
   button.append(title, kind, minimum);
   item.append(button);
@@ -159,6 +150,8 @@ export function mountStopReview(root, session) {
   const status = find("status");
   const rows = find("rows");
   const sort = find("sort");
+  const filter = find("filter");
+  const scroller = find("scroller");
   const more = find("more");
   const loop = find("loop");
   const play = find("play");
@@ -167,15 +160,19 @@ export function mountStopReview(root, session) {
   const plot = find("chart");
   const plotTitle = find("chart-title");
   const plotSummary = find("chart-summary");
-  const hist = find("histogram");
-  const histTitle = find("hist-title");
-  const histChart = find("hist-chart");
-  const histSummary = find("hist-summary");
+  const canvas = root.querySelector(
+    "#scene-canvas, [data-survey-staged-id='scene-canvas']",
+  );
   const part = session.parts[0];
   const cadence = captureCadence(part.header);
-  let candidates = [];
+  let candidates = null;
+  let unavailable = 0;
+  let byId = new Map();
+  let filtered = [];
   let ordered = [];
   let active;
+  let pinned = false;
+  let positionBin = null;
   let displayed = PAGE;
   let queue = [];
   let queueIndex = -1;
@@ -185,24 +182,20 @@ export function mountStopReview(root, session) {
   let playhead;
 
   function redraw() {
-    if (!active) return;
-    plotTitle.textContent = `Track ${active.id} speed`;
-    const result = timeChart(active);
+    plotTitle.textContent = active ? `Track ${active.id} speed` : "Track speed";
+    const result = active ? timeChart(active) : { html: "" };
     plot.innerHTML = result.html;
     timeToX = result.x;
     xToTime = result.timeAt;
     playhead = plot.querySelector("[data-stop-playhead]");
-    plotSummary.textContent = "Speed unavailable";
+    plotSummary.textContent = active
+      ? "Speed unavailable"
+      : "No track selected.";
     plotSummary.hidden = Boolean(result.html);
-    if (!hist.hidden) {
-      histTitle.textContent = `Track ${active.id} speed distribution`;
-      histChart.innerHTML = histogram(active);
-      histSummary.hidden = Boolean(histChart.firstElementChild);
-    }
-    tick(session.playback.snapshot());
+    updatePlayhead(session.playback.snapshot().seconds);
   }
 
-  function tick({ seconds }) {
+  function updatePlayhead(seconds) {
     if (!playhead) return;
     const x = timeToX(seconds);
     playhead.setAttribute("visibility", x === null ? "hidden" : "visible");
@@ -210,6 +203,16 @@ export function mountStopReview(root, session) {
       playhead.setAttribute("x1", x);
       playhead.setAttribute("x2", x);
     }
+  }
+
+  function tick({ seconds }) {
+    if (
+      candidates &&
+      sort.value === "nearby" &&
+      Math.floor(seconds / 5) !== positionBin
+    )
+      refreshAt(seconds);
+    updatePlayhead(seconds);
   }
 
   function renderRows() {
@@ -221,20 +224,75 @@ export function mountStopReview(root, session) {
     more.hidden = displayed >= ordered.length;
   }
 
+  function syncTrackFocus() {
+    session.interaction.setReviewTracks(active?.ids ?? [], {
+      focused: pinned || Boolean(mode),
+    });
+  }
+
   function select(track, seek) {
     active = track;
-    session.interaction.setReviewTracks(track.ids);
+    syncTrackFocus();
     const old = rows.querySelector('[aria-pressed="true"]');
     old?.setAttribute("aria-pressed", "false");
     const button = [...rows.querySelectorAll("[data-stop-candidate]")].find(
-      (entry) => entry.dataset.stopCandidate === track.id,
+      (entry) => entry.dataset.stopCandidate === track?.id,
     );
     button?.setAttribute("aria-pressed", "true");
-    if (seek)
+    if (track && seek)
       session.playback.seek(track.minimum?.time ?? track.start, {
         fromTrackReview: true,
       });
     redraw();
+  }
+
+  function refreshAt(seconds, resetList = false) {
+    const nearby = sort.value === "nearby";
+    positionBin = Math.floor(seconds / 5);
+    ordered = nearby
+      ? nearbyCleanTracks(filtered, seconds)
+      : sortStopCandidates(filtered, sort.value);
+    const nextTrack =
+      pinned || mode || (!nearby && ordered.includes(active))
+        ? active
+        : ordered[0];
+    if (
+      filtered.includes(nextTrack) &&
+      !ordered.slice(0, PAGE).includes(nextTrack)
+    ) {
+      ordered = [nextTrack, ...ordered.filter((track) => track !== nextTrack)];
+    }
+    if (nextTrack !== active || !candidates.length) select(nextTrack, false);
+    else syncTrackFocus();
+    if (resetList) {
+      displayed = PAGE;
+      scroller.scrollTop = 0;
+    }
+    renderRows();
+    let message = unavailable ? "Some track data is unavailable." : "";
+    if (!candidates.length) message = "No tracks available.";
+    else if (!filtered.length && !ordered.length)
+      message = "No tracks match the selected types.";
+    else if (!ordered.length) message = "No clean tracks match these types.";
+    status.textContent = message;
+    status.hidden = !message;
+    loop.disabled = !active;
+    play.disabled = !ordered.length;
+  }
+
+  function refreshTracks() {
+    if (!candidates) return;
+    const types = new Set(
+      Array.from(
+        filter.querySelectorAll("input:checked"),
+        ({ value }) => value,
+      ),
+    );
+    filtered = candidates.filter(({ classification }) =>
+      types.has(trackType(classification)),
+    );
+    if (!filtered.includes(active)) pinned = false;
+    refreshAt(session.playback.snapshot().seconds, true);
   }
 
   function endMode() {
@@ -245,10 +303,10 @@ export function mountStopReview(root, session) {
     loop.setAttribute("aria-pressed", "false");
     play.setAttribute("aria-pressed", "false");
     previous.disabled = next.disabled = true;
+    syncTrackFocus();
   }
 
-  function playTrack(track) {
-    hist.hidden = false;
+  function playTrack(track, from = 0) {
     select(track, false);
     const start = Math.max(0, track.start - 0.5);
     const end = Math.min(session.duration, track.end + 0.5);
@@ -261,21 +319,14 @@ export function mountStopReview(root, session) {
         else endMode();
       },
     });
-    session.playback.seek(start);
+    const entry = from >= start && from < end ? from : start;
+    if (session.playback.snapshot().seconds !== entry)
+      session.playback.seek(entry);
     session.playback.setPlaying(true);
   }
 
-  function playEntry(index) {
-    queueIndex = index;
-    const track = queue[index];
-    const rank = ordered.indexOf(track);
-    if (rank >= displayed) {
-      displayed = rank + 1;
-      renderRows();
-    }
-    playTrack(track);
-    const button = rows.children[rank]?.firstElementChild;
-    const scroller = find("scroller");
+  function revealSelectedRow() {
+    const button = rows.querySelector('[aria-pressed="true"]');
     if (button) {
       const bounds = button.getBoundingClientRect();
       const viewport = scroller.getBoundingClientRect();
@@ -284,21 +335,96 @@ export function mountStopReview(root, session) {
       if (bounds.bottom > viewport.bottom)
         scroller.scrollTop += bounds.bottom - viewport.bottom;
     }
+  }
+
+  function playEntry(index, from) {
+    queueIndex = index;
+    const track = queue[index];
+    playTrack(track, from);
+    refreshAt(session.playback.snapshot().seconds);
+    revealSelectedRow();
     previous.disabled = index === 0;
     next.disabled = index === queue.length - 1;
   }
+
+  function playReview() {
+    if (mode) return false;
+    const { seconds } = session.playback.snapshot();
+    if (pinned && active) {
+      mode = "track";
+      playTrack(active, seconds);
+      return true;
+    }
+    const preview = previewPassages(filtered);
+    if (!preview.length) return false;
+    const nextPass = preview.findIndex((track) => seconds < track.end);
+    mode = "preview";
+    queue = preview;
+    playEntry(Math.max(0, nextPass), nextPass < 0 ? 0 : seconds);
+    return true;
+  }
+
+  function selectManually(track, seek) {
+    if (!track) return;
+    endMode();
+    session.playback.setPlaying(false);
+    pinned = true;
+    select(track, seek);
+    refreshAt(session.playback.snapshot().seconds);
+    revealSelectedRow();
+  }
+
+  let down = null;
+  canvas?.addEventListener(
+    "pointerdown",
+    (event) => {
+      down =
+        event.isPrimary && event.button === 0
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : null;
+    },
+    { signal },
+  );
+  canvas?.addEventListener(
+    "pointermove",
+    (event) => {
+      if (
+        down &&
+        Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6
+      )
+        down = null;
+    },
+    { signal },
+  );
+  canvas?.addEventListener(
+    "pointercancel",
+    () => {
+      down = null;
+    },
+    { signal },
+  );
+  canvas?.addEventListener(
+    "pointerup",
+    (event) => {
+      const tap =
+        down?.id === event.pointerId &&
+        Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 6;
+      down = null;
+      if (!tap) return;
+      const id = session.interaction.trackAt(event.clientX, event.clientY, {
+        includeTrails: true,
+      });
+      if (id != null) selectManually(byId.get(String(id)), false);
+    },
+    { signal },
+  );
 
   rows.addEventListener(
     "click",
     (event) => {
       const id = event.target.closest("[data-stop-candidate]")?.dataset
         .stopCandidate;
-      const track = ordered.find((candidate) => candidate.id === id);
-      if (!track) return;
-      endMode();
-      session.playback.setPlaying(false);
-      hist.hidden = false;
-      select(track, true);
+      selectManually(byId.get(id), true);
     },
     { signal },
   );
@@ -312,13 +438,32 @@ export function mountStopReview(root, session) {
     },
     { signal },
   );
-  sort.addEventListener(
+  sort.addEventListener("change", () => refreshTracks(), { signal });
+  filter.addEventListener(
     "change",
     () => {
-      ordered = sortStopCandidates(candidates, sort.value);
-      displayed = Math.max(PAGE, ordered.indexOf(active) + 1);
-      find("scroller").scrollTop = 0;
-      renderRows();
+      if (mode) {
+        endMode();
+        session.playback.setPlaying(false);
+      }
+      refreshTracks();
+    },
+    { signal },
+  );
+  filter.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || !filter.open) return;
+      event.stopPropagation();
+      filter.open = false;
+      filter.querySelector("summary").focus();
+    },
+    { signal },
+  );
+  root.ownerDocument.addEventListener(
+    "click",
+    (event) => {
+      if (filter.open && !filter.contains(event.target)) filter.open = false;
     },
     { signal },
   );
@@ -334,6 +479,8 @@ export function mountStopReview(root, session) {
     const time = xToTime?.(point.x);
     if (time == null) return;
     endMode();
+    pinned = true;
+    syncTrackFocus();
     session.playback.setPlaying(false);
     session.playback.seek(Math.max(active.start, Math.min(active.end, time)), {
       fromTrackReview: true,
@@ -365,6 +512,7 @@ export function mountStopReview(root, session) {
         return;
       }
       endMode();
+      pinned = false;
       mode = "list";
       play.setAttribute("aria-pressed", "true");
       queue = [...ordered];
@@ -376,11 +524,22 @@ export function mountStopReview(root, session) {
     signal,
   });
   next.addEventListener("click", () => playEntry(queueIndex + 1), { signal });
+  let scrubbed = false;
+  session.playback.setReviewControls({
+    play: playReview,
+    seek(seconds, { keepTrack = false } = {}) {
+      scrubbed = true;
+      endMode();
+      session.playback.setPlaying(false);
+      if (!keepTrack) pinned = false;
+      session.playback.seek(seconds, { fromTrackReview: true });
+      if (candidates && sort.value === "nearby") refreshAt(seconds, true);
+    },
+  });
   const detach = session.playback.onChange(tick);
 
   void (async () => {
     const frames = [];
-    let unavailable = 0;
     for (let i = 0; i < part.chunks.length && !signal.aborted; i += 4) {
       const chunks = await Promise.allSettled(
         part.chunks.slice(i, i + 4).map(({ c }) => part.loadChunk(c)),
@@ -392,23 +551,11 @@ export function mountStopReview(root, session) {
     }
     if (signal.aborted) return;
     candidates = analyseStopFrames(frames, cadence);
-    ordered = sortStopCandidates(candidates, sort.value);
-    status.hidden = unavailable === 0 && ordered.length > 0;
-    if (!ordered.length) {
-      status.textContent = plotSummary.textContent = "No tracks available.";
-      return;
-    }
-    if (unavailable) status.textContent = "Some track data is unavailable.";
-    const initial =
-      ordered
-        .slice(0, PAGE)
-        .find(
-          (track) =>
-            track.classification === "car" && track.samplingAllowance != null,
-        ) ?? ordered[0];
-    select(initial, false);
-    renderRows();
-    for (const button of [loop, play]) button.disabled = false;
+    byId = new Map(
+      candidates.flatMap((track) => track.ids.map((id) => [id, track])),
+    );
+    refreshTracks();
+    if (!scrubbed && session.playback.snapshot().playing) playReview();
   })().catch(() => {
     if (signal.aborted) return;
     status.hidden = false;
@@ -418,5 +565,6 @@ export function mountStopReview(root, session) {
   return () => {
     controller.abort();
     detach();
+    session.playback.setReviewControls(null);
   };
 }

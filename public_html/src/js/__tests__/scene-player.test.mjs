@@ -9,6 +9,7 @@ import * as THREE from "three";
 import {
   TrackVisual,
   buildTrailSegments,
+  pickTrackAt,
   buildRegionRing,
   createTeardown,
   dampTrackLabel,
@@ -687,6 +688,67 @@ describe("capture-time trail segments", () => {
     assert.equal(predicted.visible, false);
     visual.dispose(scene);
     assert.equal(scene.children.length, 0);
+  });
+  test("selects an outlined box and nearby visible trail in screen pixels", () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 50);
+    camera.position.z = 10;
+    camera.updateMatrixWorld();
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x86efac);
+    visual.fill.position.x = 2;
+    visual.setVisible(true, true);
+    visual.setTrailSegments([
+      {
+        style: "observed",
+        points: [
+          [-4, 1, 0],
+          [-2, 1, 0],
+        ],
+      },
+    ]);
+    scene.updateMatrixWorld(true);
+    const tracks = new Map([["track", visual]]);
+    const rect = { left: 10, top: 20, width: 200, height: 200 };
+    assert.equal(pickTrackAt(tracks, camera, rect, 130, 120, true), "track");
+    assert.equal(pickTrackAt(tracks, camera, rect, 130, 120), null);
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, true), "track");
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 118, true), null);
+    visual.setTrailVisible(false);
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, true), null);
+    visual.dispose(scene);
+  });
+  test("colours unclassified trails from the recorded speed of each edge", () => {
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x8899a6);
+    const frames = [1, 0.2, 7, 14].map((mph, i) =>
+      frame(i * 100_000, [
+        track(i, { c: "dynamic", spd: mph / MPS_TO_MPH, support: undefined }),
+      ]),
+    );
+    const segments = buildTrailSegments(
+      frames,
+      ["a"],
+      null,
+      undefined,
+      true,
+      null,
+      null,
+      true,
+    ).get("a");
+    visual.setTrailSegments(segments);
+    const line = visual.segmentLines.get("unknown");
+    assert.ok(line.material.isLineDashedMaterial);
+    assert.ok(line.material.vertexColors);
+    assert.equal(line.geometry.drawRange.count, 6);
+    const attr = line.geometry.getAttribute("color");
+    const colours = Array.from({ length: attr.count }, (_, i) =>
+      new THREE.Color().fromBufferAttribute(attr, i).getHex(),
+    );
+    assert.deepEqual(
+      colours,
+      [0x86efac, 0x86efac, 0xbc98f2, 0xbc98f2, 0x38bdf8, 0x38bdf8],
+    );
+    visual.dispose(scene);
   });
 });
 

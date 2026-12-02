@@ -106,6 +106,8 @@ export async function mountSurveySite(
         timelineDarkTheme: true,
         surveyTraffic: true,
         vehicleTimelineBands: survey.recording.vehicleTimelineBands,
+        trackSpeedReview: Boolean(doc.querySelector("[data-stop-review]")),
+        trackTimelineBands: survey.recording.trackTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
         lidarToggle: hasClip ? byId("scene-lidar") : null,

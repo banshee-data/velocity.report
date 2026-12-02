@@ -2478,8 +2478,25 @@ body:has(.sv-shell) {
 }
 
 /* Marina–Broderick stop review, inside the shared survey Lens. */
-.stop-review__summary {
-  display: contents;
+.scene-page--stop-review {
+  --survey-controls-width: min(260px, calc(100vw - 100px));
+}
+.scene-page--stop-review [data-lens-recording],
+.scene-page--stop-review .scene-stage__tools {
+  width: var(--survey-controls-width);
+}
+.scene-page--stop-review
+  [data-lens-recording]
+  :is(.sv-recchip, .sv-recselect__button) {
+  width: 100%;
+  padding-inline: 10px;
+  gap: 6px;
+}
+.scene-page--stop-review [data-lens-recording] b {
+  margin-inline-end: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .scene-page--stop-review .sv-lens .scene-stage__tools:not([hidden]) {
   right: auto;
@@ -2489,36 +2506,52 @@ body:has(.sv-shell) {
   align-items: flex-start;
 }
 .scene-page--stop-review .scene-stage__tools > .sv-flight-map-slot {
-  width: 260px;
-  max-width: calc(100vw - 2 * var(--lens-inline-inset));
-  margin-bottom: 4px;
+  width: 100%;
+}
+.scene-page--stop-review .scene-stage__tool-row {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.scene-page--stop-review .sv-lens .sv-lens__layers {
+  position: relative;
+  flex: 0 0 100%;
+}
+.scene-page--stop-review .sv-lens__layers summary {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 7px;
 }
 .scene-page--stop-review .sv-lens .scene-stage__switches {
   right: auto;
   left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
-.stop-review__tracks,
-.stop-review__plot {
+.scene-page--stop-review .scene-stage__tip {
+  text-align: left;
+}
+.stop-review__tracks {
   position: absolute;
   z-index: 3;
   top: 20px;
   right: var(--lens-sidebar-inset);
-  width: var(--lens-sidebar-width);
-  gap: 8px;
+  width: min(320px, calc(100% - 2 * var(--lens-sidebar-inset)));
+  gap: 5px;
+  padding: 8px;
 }
-.stop-review__plot {
-  top: auto;
-  right: auto;
-  bottom: calc(var(--lens-transport) + 8px);
-  left: var(--lens-inline-inset);
-  width: min(450px, 50%);
-}
-.stop-review__summary .sv-lens__card-head {
+.stop-review__tracks .sv-lens__card-head {
   justify-content: space-between;
   gap: 8px;
 }
-.stop-review__summary select {
-  max-width: 50%;
+.stop-review__options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.stop-review__options select,
+.stop-review__filter summary {
   border: 1px solid var(--line-2);
   border-radius: 6px;
   padding: 4px 6px;
@@ -2526,6 +2559,38 @@ body:has(.sv-shell) {
   color: var(--text);
   font: inherit;
   font-size: 0.75rem;
+}
+.stop-review__filter {
+  position: relative;
+}
+.stop-review__options select {
+  max-width: 132px;
+}
+.stop-review__filter summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stop-review__filter fieldset {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 4px) 0 auto auto;
+  min-width: max-content;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.stop-review__filter label {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.stop-review__filter input {
+  accent-color: var(--em-fg);
 }
 .stop-review__note {
   margin: 0;
@@ -2542,7 +2607,7 @@ body:has(.sv-shell) {
   margin-inline-start: auto;
 }
 .stop-review__scroller {
-  max-height: min(36svh, 310px);
+  max-height: 110px;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2560,8 +2625,8 @@ body:has(.sv-shell) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   width: 100%;
-  padding: 5px 8px;
-  min-height: 44px;
+  padding: 2px 5px;
+  min-height: 25px;
   align-items: center;
   gap: 8px;
   background: transparent;
@@ -2583,28 +2648,27 @@ body:has(.sv-shell) {
   color: var(--mute);
 }
 .stop-review__minimum {
-  color: var(--minimum-ink, var(--mute));
+  color: var(--mute);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-[data-stop-speed-band="zero"] {
-  --minimum-ink: #75e19b;
-}
-[data-stop-speed-band="under-five"] {
-  --minimum-ink: #f6d56c;
-}
-[data-stop-speed-band="under-ten"] {
-  --minimum-ink: #ffab69;
-}
-[data-stop-speed-band="ten-plus"] {
-  --minimum-ink: #ff8492;
-}
 .stop-review__more {
-  margin-top: 8px;
+  margin-top: 4px;
+}
+.stop-review__plot {
+  min-width: 0;
+  border-top: 1px solid var(--line-2);
+  padding-top: 4px;
+}
+.stop-review__plot h3 {
+  margin: 0 0 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 .stop-review__chart {
   width: 100%;
+  max-height: 100px;
   display: block;
   overflow: visible;
   color: var(--text);
@@ -2622,23 +2686,14 @@ body:has(.sv-shell) {
 }
 .stop-review__chart .stop-series {
   fill: none;
-  stroke: #56d5e8;
   stroke-width: 1.6px;
 }
-.stop-review__chart .stop-bin {
-  fill: #56d5e8;
-  opacity: 0.7;
-}
-.stop-review__chart .stop-minimum {
-  fill: var(--minimum-ink);
-  stroke: var(--minimum-ink);
-}
-.stop-review__histogram {
-  display: none;
-}
 @media (max-width: 767px) {
-  .scene-page--stop-review .sv-lens .scene-stage {
-    min-height: 790px;
+  .scene-page--stop-review
+    .sv-lens__head
+    [data-lens-recording]
+    .sv-mono:first-child {
+    display: inline;
   }
   .scene-page--stop-review .sv-lens .scene-stage__tools:not([hidden]) {
     left: 14px;
@@ -2646,53 +2701,33 @@ body:has(.sv-shell) {
     top: calc(anchor(--survey-heading bottom, 126px) - 16px);
   }
   .scene-page--stop-review .sv-lens__panel {
-    display: grid;
-    background: none;
-    border: 0;
-    backdrop-filter: none;
+    display: contents;
   }
   .scene-page--stop-review .stop-review__tracks {
-    position: static;
-    width: auto;
     display: grid;
-    padding: 8px 12px;
-    border: 1px solid var(--line-2);
-    background: var(--lens-hud);
+    top: 190px;
+    top: calc(anchor(--survey-heading bottom, 122px) + 68px);
+    width: min(300px, calc(100% - 2 * var(--lens-sidebar-inset)));
   }
-  .scene-page--stop-review .stop-review__plot {
-    display: none;
-  }
-  .scene-page--stop-review .stop-review__tracks .sv-lens__card-head,
-  .scene-page--stop-review .stop-review__histogram .sv-lens__card-head {
+  .scene-page--stop-review .stop-review__tracks .sv-lens__card-head {
     display: flex;
   }
   .stop-review__scroller {
-    max-height: 142px;
-  }
-  .scene-page--stop-review .stop-review__histogram:not([hidden]) {
-    display: grid;
-    grid-area: 1 / 1 / auto / -1;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 420px;
-    gap: 4px;
-    padding: 8px 12px;
-    border: 1px solid var(--line-2);
-    background: var(--lens-hud);
-    margin-bottom: 5px;
-    pointer-events: auto;
-  }
-  .stop-review__histogram svg {
-    max-height: 85px;
+    max-height: 95px;
   }
   .scene-page--stop-review .sv-lens__timeline {
-    margin-top: 4px;
+    grid-area: 3 / 1;
+    position: relative;
+    z-index: 2;
+    margin: 4px var(--lens-inline-inset) 8px;
     border: 1px solid var(--line-2);
     border-radius: var(--lens-card-radius);
     background: var(--lens-hud);
   }
-  .scene-page--stop-review .sv-lens__notice:not([hidden]) {
-    grid-area: 3 / 1 / auto / -1;
+  .scene-page--stop-review .sv-lens__transport .scene-timeline__key {
+    display: flex;
+    gap: 3px 8px;
+    font-size: 0.65rem;
   }
 }
 .scene-page--stop-review .sv-board {
@@ -2701,16 +2736,4 @@ body:has(.sv-shell) {
 }
 .scene-page--stop-review .sv-board > * {
   grid-area: auto;
-}
-
-@media (min-width: 768px) {
-  .stop-review__plot {
-    width: min(450px, calc(100% - var(--lens-sidebar-width) - 78px));
-  }
-}
-@media (min-width: 1100px) {
-  .stop-review__plot {
-    left: 315px;
-    width: min(450px, calc(100% - 315px - var(--lens-sidebar-width) - 36px));
-  }
 }

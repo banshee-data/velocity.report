@@ -3,7 +3,8 @@ import { test } from "node:test";
 import {
   analyseStopFrames,
   captureCadence,
-  minimumSpeedBand,
+  nearbyCleanTracks,
+  previewPassages,
   sortStopCandidates,
 } from "../survey-stop-metrics.js";
 
@@ -49,16 +50,6 @@ for (const retainedHz of [5, 10, 20]) {
     approx(candidate.samplingAllowance, 3 * interval);
   });
 }
-
-test("treats each minimum-speed colour boundary consistently", () => {
-  assert.equal(minimumSpeedBand(undefined), null);
-  assert.equal(minimumSpeedBand(0), "zero");
-  assert.equal(minimumSpeedBand(0.01), "under-five");
-  assert.equal(minimumSpeedBand(4.99), "under-five");
-  assert.equal(minimumSpeedBand(5), "under-ten");
-  assert.equal(minimumSpeedBand(9.99), "under-ten");
-  assert.equal(minimumSpeedBand(10), "ten-plus");
-});
 
 test("excludes coasts from the minimum and breaks the speed trace at gaps", () => {
   const rows = [1, 0.1, 0.01, 0.15, 0.13, 0.14, 1].map((speed, index) =>
@@ -119,4 +110,55 @@ test("sorts minimum speed numerically with unknowns last in both directions", ()
     sortStopCandidates(candidates, order).map(({ id }) => id);
   assert.deepEqual(ids("minimum"), ["b", "a", "missing"]);
   assert.deepEqual(ids("minimum-desc"), ["a", "b", "missing"]);
+});
+
+test("the nearby list screens short, jumping, and discontinuous tracks and follows the playhead", () => {
+  const frames = Array.from({ length: 80 }, (_, i) => {
+    const t = i / 5;
+    const pass = (id, start, jump = 0) =>
+      track(id, 4, { c: "car", x: 6.16 + (t - start) * 4 + jump, vx: 4 });
+    return frame(
+      t,
+      ...(i <= 25 ? [pass("early", 0), pass("jump", 0, i > 8 ? 3 : 0)] : []),
+      ...(i >= 45 && i !== 52 ? [pass("gap", 9)] : []),
+      ...(i >= 50 ? [pass("late", 10)] : []),
+      ...(i === 5 ? [pass("single", 0)] : []),
+    );
+  });
+  const tracks = analyseStopFrames(frames, { retainedHz: 5 });
+  assert.equal(tracks.find(({ id }) => id === "single").samples.length, 1);
+  assert.deepEqual(
+    nearbyCleanTracks(tracks, 1).map(({ id }) => id),
+    ["early", "late"],
+  );
+  assert.deepEqual(
+    nearbyCleanTracks(tracks, 13).map(({ id }) => id),
+    ["late", "early"],
+  );
+});
+
+test("the default play shortlist samples one clean car per four and includes contrasting speeds", () => {
+  const tracks = Array.from({ length: 9 }, (_, i) => ({
+    start: 10 * i,
+    minimum: { speed: i % 4 },
+    classification: "car",
+    clean: true,
+  }));
+  const shortlist = previewPassages([
+    ...tracks,
+    { start: 7, minimum: { speed: 20 }, classification: "car", clean: false },
+    {
+      start: 8,
+      minimum: { speed: 20 },
+      classification: "cyclist",
+      clean: true,
+    },
+  ]);
+  assert.equal(shortlist.length, 3);
+  assert.ok(shortlist.some(({ minimum }) => minimum.speed === 0));
+  assert.ok(shortlist.some(({ minimum }) => minimum.speed === 3));
+  assert.deepEqual(
+    shortlist.map(({ start }) => Math.floor(start / 40)),
+    [0, 1, 2],
+  );
 });

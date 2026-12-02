@@ -1,0 +1,4 @@
+- Combined the Marina–Broderick track list and mph chart in a compact panel, with track type filters for the list and its playback. Applied the same speed colours to all tracks. The timeline counts motor vehicles above the line and people and bikes below, using each track's highest retained speed per interval.
+- Linked timeline scrubbing and 3D picking to the track chart and added a clean-passage shortlist for the main Play button. Screened all Marina–Broderick track IDs and checked priority jumps against the full-rate filter record in the [continuity audit](../../lidar/operations/marina-broderick-track-continuity-audit.md).
+- Made Play resume the inspected track. Added Space and two-second step shortcuts to the 3D view, aligned the Survey, map and Layers controls, and moved Repeat site ahead of Next site.
+- Locked Chase to the inspected or looping track and dimmed surrounding boxes and trails in other camera views.

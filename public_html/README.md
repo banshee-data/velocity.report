@@ -158,11 +158,11 @@ The scene badge shows only the recording's pipeline version. Data & methods incl
 both pipeline and Makefile-owned viewer versions, plus complete tuning and source
 hashes on desktop (ellipsis is restricted to mobile). The timeline shows traffic counts by mode.
 The speed histograms, car boxes and ribbons use blue below 20 mph, orange from
-20 mph to below the recording's P98, and red at P98 or above. Each timeline
-bucket uses the fastest recorded car in that interval for colour and retains its
-mean concurrent motor-vehicle count for height. The red vertical marker follows
-a visible car while its recorded speed is at or above P98. Survey car boxes use
-coloured outlines. Median speeds and on-screen speed labels truncate their display
+20 to under 30 mph, red from 30 to under 40 mph, and white from 40 mph.
+Each timeline bucket uses the fastest recorded car in that interval for colour
+and retains its mean concurrent motor-vehicle count for height. The vertical
+speed marker follows a visible car at 30 mph or more and uses the same colour
+as its outline. Median speeds and on-screen speed labels truncate their display
 precision so a sub-threshold value never rounds across the 20 mph boundary.
 Purple marks cyclists and motorcyclists, and birds and unclassified tracks
 use different shades of grey. The Trails switch shows a translucent ribbon
@@ -183,10 +183,26 @@ See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-
 ### Reviewing track low points at Marina–Broderick
 
 Open `/surveys/marina-broderick/` and select a track to seek to its sampled minimum
-near the junction. The desktop chart shows the selected track's speed over time.
-On mobile, its speed histogram appears above the imagery credits. Sort by minimum
-speed, loop one track, or play the list in order. The minimum speed is green at
-0 m/s, yellow below 5 m/s, orange from 5 to under 10 m/s, and red from 10 m/s.
+near the junction. The top-right track panel includes its speed chart in mph.
+Scrub the timeline to see clean tracks near the playhead, or click a trail or box
+to show that track's chart at the current time. Play resumes an inspected track
+from the current position and pauses at its end. Otherwise, it jumps between
+selected continuous car passages with a range of sampled minimum speeds.
+With the 3D view focused, Space plays or pauses and Left and Right step two seconds.
+Chase follows the inspected or looping track. In other camera views, the selected
+track keeps its speed colours while the surrounding boxes and trails dim.
+Open **Track types** to show or hide cars, bikes, or other tracks in the list.
+Sort by minimum speed to include short and discontinuous tracks. Loop one track
+or play the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
+describes the screen and the tracker changes to evaluate.
+
+The legend applies to every track, including unclassified tracks. The boxes,
+trails, track chart, and timeline use bright green below 0.5 mph, green from 0.5
+to under 5 mph, purple from 5 to under 10 mph, blue from 10 to under 20 mph,
+orange from 20 to under 30 mph, red from 30 to under 40 mph, and white from
+40 mph. The timeline counts each track ID with a prevailing mode once per
+interval in the band of its highest retained speed estimate. Motor vehicles
+appear above the line, with people and bikes below it.
 
 The roughly 10 Hz capture was retained at roughly 5 Hz. The minimum-speed whisker
 shows export rounding, with a dotted extension for the illustrative between-sample

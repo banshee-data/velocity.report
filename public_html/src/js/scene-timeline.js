@@ -15,6 +15,7 @@
 import { gapBand } from "./scene-following.js";
 import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
 import { SURVEY_SPEED_BANDS } from "./survey-model.js";
+import { TRACK_SPEED_BANDS } from "./survey-track-speed.js";
 
 const VEHICLE_BANDS = SURVEY_SPEED_BANDS.toReversed().map(({ key }) => [
   key,
@@ -48,6 +49,7 @@ export function createTimelineStrip({
   darkTheme,
   cycleColour = MODE_COLOURS.cycle,
   vehicleTimelineBands,
+  trackTimelineBands,
   reviewPeriods,
 }) {
   const lifecycle = new AbortController();
@@ -86,6 +88,8 @@ export function createTimelineStrip({
       0,
       Math.max(1, Math.ceil(span / bucketSeconds)),
     );
+    const mid = Math.round(h / 2);
+    const halfH = mid - 4;
     if (mode === "following") {
       const values = visibleBuckets
         .map((b) => b.maximum_experimental_drac_mps2)
@@ -117,6 +121,42 @@ export function createTimelineStrip({
         5,
         12,
       );
+    } else if (trackTimelineBands) {
+      const counts = trackTimelineBands.slice(0, visibleBuckets.length);
+      const sum = (bands) =>
+        TRACK_SPEED_BANDS.reduce(
+          (count, { key }) => count + (bands?.[key] ?? 0),
+          0,
+        );
+      const scale =
+        halfH /
+        Math.max(
+          1,
+          ...counts.map((bands) =>
+            Math.max(sum(bands?.vehicles), sum(bands?.walkingCycling)),
+          ),
+        );
+      const width = (bucketSeconds / span) * w;
+      counts.forEach((bands, i) => {
+        if (!bands) return;
+        const x = i * width;
+        const barWidth = Math.min(width - Math.min(0.5, width * 0.12), w - x);
+        let up = mid;
+        let down = mid;
+        for (const { key, css } of TRACK_SPEED_BANDS) {
+          ctx.fillStyle = css;
+          const vehicleHeight = bands.vehicles[key] * scale;
+          if (vehicleHeight > 0) {
+            up -= vehicleHeight;
+            ctx.fillRect(x, up, barWidth, vehicleHeight);
+          }
+          const walkingCyclingHeight = bands.walkingCycling[key] * scale;
+          if (walkingCyclingHeight > 0) {
+            ctx.fillRect(x, down, barWidth, walkingCyclingHeight);
+            down += walkingCyclingHeight;
+          }
+        }
+      });
     } else {
       const peakSide = Math.max(
         1,
@@ -132,8 +172,6 @@ export function createTimelineStrip({
       // Zero sits in the middle. Vehicles grow upwards; people and bikes grow
       // downwards, so the two halves of a street's traffic can be compared
       // against each other rather than stacked into one indistinct total.
-      const mid = Math.round(h / 2);
-      const halfH = mid - 4;
       // One shared scale for both directions, so a bar's length means the same
       // number of objects whichever way it points.
       const scale = halfH / peakSide;
@@ -175,8 +213,10 @@ export function createTimelineStrip({
           down += barH;
         }
       });
+    }
 
-      // The zero line last, so it reads on top of everything.
+    if (mode !== "following") {
+      // The zero line reads on top of the traffic bars.
       ctx.strokeStyle = "rgba(207, 227, 232, 0.45)";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -311,7 +351,28 @@ export function createTimelineStrip({
     "pointermove",
     (e) => {
       hover = e.clientX - canvas.getBoundingClientRect().left;
-      if (e.buttons > 0) onSeek?.(secondsAt(e.clientX));
+      const seconds = secondsAt(e.clientX);
+      if (trackTimelineBands) {
+        const index = Math.min(
+          Math.floor(seconds / bucketSeconds),
+          buckets.length - 1,
+        );
+        const bands = trackTimelineBands[index];
+        if (bands) {
+          canvas.title =
+            [
+              ["Motor vehicles", bands.vehicles],
+              ["People and bikes", bands.walkingCycling],
+            ]
+              .flatMap(([name, side]) =>
+                TRACK_SPEED_BANDS.filter(({ key }) => side[key] > 0).map(
+                  ({ key, label }) => `${name} · ${label} mph · ${side[key]}`,
+                ),
+              )
+              .join("\n") || "No classified tracks";
+        } else canvas.title = "Track counts unavailable";
+      }
+      if (e.buttons > 0) onSeek?.(seconds);
       draw();
     },
     options,
@@ -320,6 +381,7 @@ export function createTimelineStrip({
     "pointerleave",
     () => {
       hover = null;
+      if (trackTimelineBands) canvas.title = "";
       draw();
     },
     options,

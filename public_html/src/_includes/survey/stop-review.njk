@@ -1,19 +1,22 @@
-<div class="stop-review__summary" id="lens-summary" data-stop-review>
-  <section class="sv-lens__card stop-review__plot" aria-labelledby="stop-plot-title">
-    <div class="sv-lens__card-head">
-      <h2 id="stop-plot-title" data-stop-chart-title>Track speed</h2>
-    </div>
-    <div data-stop-chart></div>
-    <p class="stop-review__note" data-stop-chart-summary>Loading tracks…</p>
-  </section>
-  <section class="sv-lens__card stop-review__tracks" aria-labelledby="stop-tracks-title">
+  <section class="sv-lens__card stop-review__tracks" id="lens-summary" aria-labelledby="stop-tracks-title" data-stop-review>
     <div class="sv-lens__card-head">
       <h2 id="stop-tracks-title">Tracks</h2>
-      <label class="sr-only" for="stop-track-sort">Sort by minimum speed</label>
-      <select id="stop-track-sort" data-stop-sort>
-        <option value="minimum">Lowest min speed</option>
-        <option value="minimum-desc">Highest min speed</option>
-      </select>
+      <div class="stop-review__options">
+        <details class="stop-review__filter" data-stop-filter>
+          <summary>Track types</summary>
+          <fieldset aria-label="Track types">
+            <label><input type="checkbox" value="car" checked> Cars</label>
+            <label><input type="checkbox" value="bike" checked> Bikes</label>
+            <label><input type="checkbox" value="other" checked> Other tracks</label>
+          </fieldset>
+        </details>
+        <label class="sr-only" for="stop-track-sort">Track list order</label>
+        <select id="stop-track-sort" data-stop-sort>
+          <option value="nearby">Clean near playhead</option>
+          <option value="minimum">Lowest min speed</option>
+          <option value="minimum-desc">Highest min speed</option>
+        </select>
+      </div>
     </div>
     <p class="stop-review__note" data-stop-status role="status">Loading tracks…</p>
     <div class="stop-review__actions" role="group" aria-label="Track playback">
@@ -26,5 +29,9 @@
       <ul class="stop-review__rows" data-stop-rows></ul>
       <button class="scene-chip stop-review__more" type="button" data-stop-more hidden>Show more tracks</button>
     </div>
+    <section class="stop-review__plot" aria-labelledby="stop-plot-title">
+      <h3 id="stop-plot-title" data-stop-chart-title>Track speed</h3>
+      <div data-stop-chart></div>
+      <p class="stop-review__note" data-stop-chart-summary hidden>Speed unavailable</p>
+    </section>
   </section>
-</div>

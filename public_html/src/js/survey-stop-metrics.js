@@ -6,6 +6,8 @@ export const SPEED_ROUNDING = 0.005;
 const EXAMPLE_ACCELERATION = 3;
 const MAX_JOIN_SECONDS = 0.55;
 const US = 1e6;
+const MIN_CLEAN_SECONDS = 4;
+const MIN_CLEAN_TRAVEL = 12;
 
 export function captureCadence(header) {
   const stride = header.frame_stride ?? 1;
@@ -104,6 +106,33 @@ function continuity(rows, maxGap) {
   }));
 }
 
+// Screen for discontinuities between retained estimates. These thresholds
+// select examples for the viewer and do not label physical stop outcomes.
+function cleanPass(samples) {
+  if (samples.at(-1).time - samples[0].time < MIN_CLEAN_SECONDS) return false;
+  let travelled = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1];
+    const b = samples[i];
+    if (b.gap) return false;
+    const dt = b.time - a.time;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const distance = Math.hypot(dx, dy);
+    const vx = (a.vx + b.vx) / 2;
+    const vy = (a.vy + b.vy) / 2;
+    const residual =
+      Number.isFinite(vx) && Number.isFinite(vy)
+        ? Math.hypot(dx - vx * dt, dy - vy * dt)
+        : Math.abs(distance - ((a.speed + b.speed) * dt) / 2);
+    const boxShift = Math.hypot(b.bx - a.bx - dx, b.by - a.by - dy);
+    if (residual > 1 || boxShift > 1.5 || Math.abs(b.speed - a.speed) > 3)
+      return false;
+    travelled += distance;
+  }
+  return travelled >= MIN_CLEAN_TRAVEL;
+}
+
 // The legacy export supplies tracker estimates, including potential coasts.
 export function analyseStopFrames(frames, cadence) {
   const trails = new Map();
@@ -129,6 +158,8 @@ export function analyseStopFrames(frames, cadence) {
         y: track.y,
         vx: track.vx,
         vy: track.vy,
+        bx: track.bx,
+        by: track.by,
         speed: track.spd,
         // Legacy exports omit support and supply tracker estimates only.
         usable: track.support == null || track.support === "observed",
@@ -138,48 +169,85 @@ export function analyseStopFrames(frames, cadence) {
   }
 
   const maxGap = 1.5 / cadence.retainedHz;
-  return joinUnambiguous([...trails.values()])
-    .filter(({ rows }) => rows.length >= 2)
-    .map(({ id, ids, rows }) => {
-      const samples = continuity(rows, maxGap);
-      const counts = new Map();
-      let minimum = null;
-      let maxAllowance = 0;
-      let hasCoverageGap = samples[0].inZone || samples.at(-1).inZone;
-      samples.forEach((row, i) => {
-        if (row.classification)
-          counts.set(
-            row.classification,
-            (counts.get(row.classification) ?? 0) + 1,
-          );
-        if (row.inZone && row.usable && (!minimum || row.speed < minimum.speed))
-          minimum = row;
-        if (row.inZone && !row.usable) hasCoverageGap = true;
-        if (i > 0 && (row.inZone || samples[i - 1].inZone)) {
-          const interval = row.time - samples[i - 1].time;
-          // Interior samples bound a dip from both sides. At a zone edge only
-          // the inside sample contributes to the reported sampled minimum.
-          const coverage = row.inZone && samples[i - 1].inZone ? 0.5 : 1;
-          maxAllowance = Math.max(
-            maxAllowance,
-            interval * coverage * EXAMPLE_ACCELERATION,
-          );
-          if (row.gap) hasCoverageGap = true;
-        }
-      });
-      const classification =
-        [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "unclassified";
-      return {
-        id,
-        ids,
-        samples,
-        classification,
-        minimum,
-        samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
-        start: samples[0].time,
-        end: samples.at(-1).time,
-      };
+  return joinUnambiguous([...trails.values()]).map(({ id, ids, rows }) => {
+    const samples = continuity(rows, maxGap);
+    const counts = new Map();
+    let minimum = null;
+    let maxAllowance = 0;
+    let hasCoverageGap = samples[0].inZone || samples.at(-1).inZone;
+    samples.forEach((row, i) => {
+      if (row.classification)
+        counts.set(
+          row.classification,
+          (counts.get(row.classification) ?? 0) + 1,
+        );
+      if (row.inZone && row.usable && (!minimum || row.speed < minimum.speed))
+        minimum = row;
+      if (row.inZone && !row.usable) hasCoverageGap = true;
+      if (i > 0 && (row.inZone || samples[i - 1].inZone)) {
+        const interval = row.time - samples[i - 1].time;
+        // Interior samples bound a dip from both sides. At a zone edge only
+        // the inside sample contributes to the reported sampled minimum.
+        const coverage = row.inZone && samples[i - 1].inZone ? 0.5 : 1;
+        maxAllowance = Math.max(
+          maxAllowance,
+          interval * coverage * EXAMPLE_ACCELERATION,
+        );
+        if (row.gap) hasCoverageGap = true;
+      }
     });
+    const classification =
+      [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "unclassified";
+    return {
+      id,
+      ids,
+      samples,
+      classification,
+      minimum,
+      clean: Boolean(minimum && ids.length === 1 && cleanPass(samples)),
+      samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
+      start: samples[0].time,
+      end: samples.at(-1).time,
+    };
+  });
+}
+
+export function nearbyCleanTracks(tracks, seconds) {
+  return tracks
+    .filter((track) => track.clean)
+    .map((track) => ({
+      track,
+      distance: Math.max(track.start - seconds, seconds - track.end, 0),
+      distanceToMinimum: Math.abs(track.minimum.time - seconds),
+    }))
+    .sort(
+      (a, b) =>
+        a.distance - b.distance || a.distanceToMinimum - b.distanceToMinimum,
+    )
+    .map(({ track }) => track);
+}
+
+export function previewPassages(tracks) {
+  const cars = tracks
+    .filter((track) => track.clean && track.classification === "car")
+    .sort((a, b) => a.start - b.start);
+  const fastest = cars.reduce(
+    (best, track) =>
+      !best || track.minimum.speed > best.minimum.speed ? track : best,
+    null,
+  );
+  const preview = [];
+  for (let i = 0; i < cars.length; i += 4) {
+    const group = cars.slice(i, i + 4);
+    group.sort((a, b) => a.minimum.speed - b.minimum.speed);
+    const rank = [0, 1, 1 / 3, 2 / 3][preview.length % 4];
+    preview.push(
+      group.includes(fastest)
+        ? fastest
+        : group[Math.round((group.length - 1) * rank)],
+    );
+  }
+  return preview;
 }
 
 export function sortStopCandidates(candidates, order) {
@@ -193,12 +261,4 @@ export function sortStopCandidates(candidates, order) {
     } else if (left !== right) return descending ? right - left : left - right;
     return a.start - b.start || a.id.localeCompare(b.id);
   });
-}
-
-export function minimumSpeedBand(speed) {
-  if (!Number.isFinite(speed) || speed < 0) return null;
-  if (speed === 0) return "zero";
-  if (speed < 5) return "under-five";
-  if (speed < 10) return "under-ten";
-  return "ten-plus";
 }
