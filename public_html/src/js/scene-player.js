@@ -298,12 +298,12 @@ export function buildTrailSegments(
         continue;
       }
       seen.add(t.id);
+      const prior = previous.get(t.id);
       const pose = grounding?.pose(t);
       const point = sceneTrailPoint(t, pose);
       if (
         !Number.isFinite(frame.t) ||
         !point.every(Number.isFinite) ||
-        belowTrailSpeed(t) ||
         buildingMask?.hides(t)
       ) {
         segments.length = 0;
@@ -321,21 +321,34 @@ export function buildTrailSegments(
         t.estimate_revision ?? "",
         anchor,
       ]);
-      const rear =
-        vehicleRibbons && roadUserKind(t.c) === "vehicle"
-          ? vehicleRearSection(t, frame.t, pose, grounding)
-          : null;
-      const prior = previous.get(t.id);
       if (prior && (prior.key !== key || frame.t <= prior.time))
         segments.length = 0;
-      if (
+      const joined =
         prior &&
         prior.key === key &&
         prior.index === index - 1 &&
         frame.t > prior.time &&
         frame.t - prior.time <= maxGapUs &&
-        !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t))
-      ) {
+        !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t));
+      const slow = belowTrailSpeed(t);
+      const vehicle =
+        vehicleRibbons &&
+        (roadUserKind(t.c) === "vehicle" ||
+          (joined && prior.vehicle && (slow || !t.c || t.c === "dynamic")));
+      if (slow && !vehicle) {
+        segments.length = 0;
+        previous.delete(t.id);
+        continue;
+      }
+      // A stopped box can retain its axis while its directed motion is unknown.
+      const heading =
+        slow && joined && prior.vehicle ? (prior.heading ?? t.hdg) : t.hdg;
+      const rear = vehicle
+        ? vehicleRearSection(t, frame.t, pose, grounding, heading)
+        : null;
+      // Suppress a stationary-only run while retaining stops on a moving trail.
+      const hasMoved = !slow || (joined && prior.hasMoved);
+      if (joined && hasMoved) {
         const style = trailStyle(prior.track, t);
         segments.push({
           style,
@@ -349,7 +362,17 @@ export function buildTrailSegments(
       // Bound memory even for imported histories with unreasonable sample rates.
       if (segments.length > TRAIL_MAX_POINTS)
         segments.splice(0, segments.length - TRAIL_MAX_POINTS);
-      previous.set(t.id, { track: t, point, rear, time: frame.t, index, key });
+      previous.set(t.id, {
+        track: t,
+        point,
+        rear,
+        time: frame.t,
+        index,
+        key,
+        vehicle,
+        heading,
+        hasMoved,
+      });
     }
   }
   return histories;
@@ -1574,7 +1597,7 @@ export async function mountScenePlayer({
       v.setOpacity(opacity);
       v.setVisible(state.boxesVisible, speedCodedVehicle);
       v.setTrailVisible(state.trailsVisible);
-      const trail = belowTrailSpeed(t) ? [] : (trailsByTrack?.get(t.id) ?? []);
+      const trail = trailsByTrack?.get(t.id) ?? [];
       if (speedCodedVehicle) {
         const hasExtreme = v.setVehicleRibbon(
           trail,

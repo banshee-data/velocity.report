@@ -59,6 +59,10 @@ replay seeks for changing class and speed labels, plus a read-only check of the 
 The replay reads each part's `replay_vehicle_peaks_mps` at load time. It shows that peak from
 first appearance and applies the corresponding speed colour on vehicle boxes. Trails use the
 speed at each displayed sample. The car histogram has its own recorded population and peak table.
+A moving vehicle's trail stays connected through recorded stops and keeps its current
+sample speed for ribbon colouring. Missing frames and changes in track identity still
+leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
+records the checked crossings and exact-zero samples.
 The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
 proposes stable peak cues, density and turns by approach, and stacked speed distributions.
 

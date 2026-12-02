@@ -530,6 +530,94 @@ and `5201aca9a202d9e4d26516a85bac394296f954f3fab4df32287aa5720949a542`.
 Release still requires reviewed references, capture-valid placement and coverage for the
 remaining directions. The outstanding checks follow the [corpus review](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
 
+### Marina–Broderick stop continuity and lane placement
+
+**Data and UI.** The September 2 Marina recording contains 6,011 Web frames. Reviewing
+the 338 part-local tracks assigned a motor-vehicle class during their lifetime found
+43 continuous stop-and-restart cases. Each had at least two consecutive samples under
+1 mph with faster travel on both sides. The original filter archive has an applied
+measurement at 42 of the 43 sampled minima. Two cars recorded 0 mph, one at
+96.224 s and one at 1,095.124 s. Both retained the same track identity across the
+crossing, and all 13 and 17 respective low-speed samples had applied measurements.
+Within the 18 m intersection review area, one motor track's last applied sample
+was below 1 mph. No other motor track started within 1.6 m and 1.5 s of that endpoint.
+The endpoint screen found no candidate identity handoff at a stop under those bounds.
+
+The normal survey player cleared the trail at the 1 mph display threshold. It now
+keeps the connected path through stopped samples, holds the last travel direction
+for the rear of a stationary box, and resumes from the same sequence. A stationary-only
+history draws no ribbon until the vehicle moves. Sample gaps, changed identities,
+invalid anchors and discontinuous estimates still break the rendered path. The track
+review in [PR #1395](https://github.com/banshee-data/velocity.report/pull/1395) uses the
+same capture-time samples and defines its own reported minimum.
+
+**World.** The older prepared reference omitted both active Marina Boulevard segments
+west of Broderick, `8708101` and `8708201`. The offline Gerardus refresh preserved the
+measured aerial cut and restored both. The native submissions using the published
+anchor and the full field then produced 15 proposals, up from 12 at the old reference.
+Seven of the 15 name a restored segment. Both independent half fits returned proposals
+on those segments. These fits include alternatives attached to the two city axes of
+the same divided road.
+
+A native placement refinement from one early static block improved all seven held-out
+blocks. Their native point-to-plane RMSE fell from 0.266–0.284 m to 0.207–0.233 m.
+Inlier fractions improved in each block. The isolated painter accepted that pose as
+a new revision of the same capture scan. The published registration remains the frozen
+comparison. The settled export's aggregate wall check has weak discrimination here.
+The alignment review also used separate blocks and the measured road paint and ground
+across the junction.
+
+The corrected placement resolved four repeated through paths. The painter renewed the
+three existing through marks, added the missing inner westbound mark and saved each
+through lane as one continuous line across the junction. Independent scans and paint
+support the directions and widths. The native Lane Centre tool measured 3.17–3.23 m
+between paired eastbound outer markings and 3.14–3.20 m on the east side of the
+westbound outer lane. The inner widths use the repeated fits and adjacent-lane spacing.
+DataSF kerb `2067` crosses the westbound paint corridor on the map. The aerial ground
+samples show a continuous slope there. The first painter save snapped the outer
+centreline to that mapped edge. A checked revision kept the line on the measured
+corridor, and its read-back cleared the mapped-edge crossing check.
+
+| Saved through lane |  Length |  Width | Original tracks measured across the junction |
+| ------------------ | ------: | -----: | -------------------------------------------: |
+| Eastbound outer    | 126.6 m | 3.21 m |                                           57 |
+| Eastbound inner    | 126.6 m | 3.05 m |                                           43 |
+| Westbound inner    | 131.7 m | 3.05 m |                                           27 |
+| Westbound outer    | 146.9 m | 3.18 m |                                           49 |
+
+All four lane crossings have original applied samples from all four capture windows.
+Every line also has samples near its farthest saved end in at least two windows.
+
+Three westbound tracks turned south into Broderick from the inner westbound path.
+One provided applied samples across the full 24.4 m turn, and two in another window
+covered a combined 92.1% of it, including both ends. The painter saved that branch
+as a turn connector. The measured through paths and paint support four parallel lanes
+on the approaches. The turning path branches inside the junction, where it crosses
+the eastbound paths. The painter reports a missing lane speed limit on all five marks.
+
+The canonical scene exporter produced the five saved lanes with the same recalibrated
+walls, ground and placement sidecar for the local hero preview. The placement check
+evaluated 8,000 wall and kerb samples. The accepted pose scored 0.017, compared with
+0.013 for the best displaced pose. The corrected native full and half reruns also
+reproduced eastbound and westbound candidates west of Broderick. The through joins
+and turn connector come from the painter review of the original passages.
+
+The attached `individual-lane-review-20261202/marina-broderick` directory retains the
+frozen native and original-measurement receipts. The reference reset and native refit
+receipts are `prepared-reference-receipt.json` and `refit-status.json`, with SHA-256
+`43d88ee9e25e5cea99d3ec6d01dc69162c9e0c92d579ae34aab499f5e5fcfa91`
+and `b2b185b5e5e6002a1134f221f75602b0b02c599a16a65721d031e1e9accc1077`,
+respectively.
+
+| Receipt                              | SHA-256                                                            |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `marina-measured-track-support.json` | `c29a4dbec3d5aa599e3929ae4eb5421307972acad24cf50626c1fbdafbb764b5` |
+| `stop-endpoint-cues.json`            | `e4aae6f4c805144f49edf3730ed57971295f35c27d66ee9654281ecf572fee72` |
+| `isolated-placement-revision.json`   | `fe4b8854f2b025db45d22e4effbc6d56850222cf9a3a5ab706b484dd59f6fb0a` |
+| `corrected-fit/refit-status.json`    | `2466c807d4298627417390b676d40f6c2619951312ea744a670b2f93223e508a` |
+| `staged/measured-readback.json`      | `0a266f5e91d9d2144b74f06b11b8004b5d7112314edac79c63d702fb7a7a761a` |
+| `staged/web/preview-receipt.json`    | `fc8238d90c4dd6d6b93994732c2694858c6df02df42f4a138ebe66165903b5e5` |
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
