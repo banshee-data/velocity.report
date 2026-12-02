@@ -5,6 +5,7 @@
  * reload, and disposes of it on the way back out.
  */
 import { mountScenePlayer } from "./scene-player.js";
+import { mountStopReview } from "./survey-stop-review.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
 
@@ -174,9 +175,14 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
+    const disposeStopReview =
+      !captureView && !anglePreview ? mountStopReview(doc, session) : null;
     return {
       session,
-      dispose: () => session.dispose?.({ releaseContext: true }),
+      dispose() {
+        disposeStopReview?.();
+        session.dispose?.({ releaseContext: true });
+      },
     };
   } catch (err) {
     const loading = byId("scene-loading");

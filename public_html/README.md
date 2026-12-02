@@ -180,6 +180,20 @@ this presentation filter leaves the survey's aggregate statistics unchanged. Its
 coverage is limited by the available footprints and their accepted registration.
 See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-gerardus).
 
+### Reviewing track low points at Marina–Broderick
+
+Open `/surveys/marina-broderick/` and select a track to seek to its sampled minimum
+near the junction. On desktop, the low-point chart aligns several tracks at their
+minima and offers individual speed and deceleration views. On mobile, the selected
+track's speed histogram appears above the imagery credits. Sort the list by minimum
+speed or possible dwell, loop one track, or play the current list in order.
+
+The roughly 10 Hz capture was retained at roughly 5 Hz. The charts use the retained
+capture timestamps for dwell brackets and show speed rounding separately from the
+illustrative between-sample allowance. The archive lacks observation flags and a
+surveyed stop line, so the viewer reports provisional track metrics and leaves stop
+outcomes indeterminate.
+
 ### Reviewing steady orbit elevations
 
 Open `/surveys/camera-angles/` in a local public-site build. The page uses the newest

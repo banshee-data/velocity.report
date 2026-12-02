@@ -1,0 +1,1 @@
+- Added a Marina–Broderick track review with sortable candidates, low-point and deceleration charts, a mobile histogram, and track replay. The [review guide](../../../public_html/README.md#reviewing-track-low-points-at-marinabroderick) describes the 5 Hz retained cadence and the limits of the provisional dwell and speed estimates.

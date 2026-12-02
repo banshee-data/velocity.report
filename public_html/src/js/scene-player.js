@@ -254,6 +254,7 @@ export function buildTrailSegments(
   maxGapUs = 500000,
   vehicleRibbons = false,
   grounding = null,
+  reviewTracks = null,
 ) {
   const histories = new Map(trackIds.map((id) => [id, []]));
   const previous = new Map();
@@ -272,11 +273,13 @@ export function buildTrailSegments(
       seen.add(t.id);
       const pose = grounding?.pose(t);
       const point = sceneTrailPoint(t, pose);
+      const underReview = reviewTracks?.has(t.id);
       if (
         !Number.isFinite(frame.t) ||
         !point.every(Number.isFinite) ||
-        belowTrailSpeed(t) ||
-        buildingMask?.hides(t)
+        (underReview
+          ? t.support != null && t.support !== "observed"
+          : belowTrailSpeed(t) || buildingMask?.hides(t))
       ) {
         segments.length = 0;
         previous.delete(t.id);
@@ -1282,6 +1285,8 @@ export async function mountScenePlayer({
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
   let currentPart = -1;
+  let reviewTracks = new Set();
+  let reviewRange = null;
   let contextAvailable = true;
   let strip = null;
   teardown.onDispose(() => strip?.dispose());
@@ -1486,25 +1491,29 @@ export async function mountScenePlayer({
     hasExtremeBeam = false;
     hasExtremeRibbon = false;
     for (const t of reviewFrame.tr ?? []) {
-      if (contextAvailable && buildingMask.hides(t)) continue;
+      const reviewing = reviewTracks.has(t.id);
+      if (!reviewing && contextAvailable && buildingMask.hides(t)) continue;
       seen.add(t.id);
       const currentMph = t.spd * MPS_TO_MPH;
       const speedCodedVehicle =
         surveyTraffic && roadUserKind(t.c) === "vehicle";
-      const vehicleTier = speedCodedVehicle
-        ? surveySpeedTier(t.spd, MPS_TO_MPH)
-        : null;
+      const vehicleTier =
+        speedCodedVehicle && !reviewing
+          ? surveySpeedTier(t.spd, MPS_TO_MPH)
+          : null;
       const band =
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      const colour = surveyTraffic
-        ? surveyTrackColour(t.c, t.spd, MPS_TO_MPH)
-        : band
-          ? Number.parseInt(band.colour.slice(1), 16)
-          : followingReview
-            ? 0x6b7c88
-            : sceneTrackColour(t.c);
+      const colour = reviewing
+        ? 0x56d5e8
+        : surveyTraffic
+          ? surveyTrackColour(t.c, t.spd, MPS_TO_MPH)
+          : band
+            ? Number.parseInt(band.colour.slice(1), 16)
+            : followingReview
+              ? 0x6b7c88
+              : sceneTrackColour(t.c);
       let v = visuals.get(t.id);
       if (!v) {
         v = new TrackVisual(scene, colour);
@@ -1516,12 +1525,18 @@ export async function mountScenePlayer({
       v.update(t, pose);
       const bandMembers =
         selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
-      const opacity = speedBandOpacity(t.id, bandMembers);
+      const opacity =
+        reviewTracks.size && !reviewing
+          ? 0.35
+          : speedBandOpacity(t.id, bandMembers);
       v.setOpacity(opacity);
-      v.setVisible(state.boxesVisible, speedCodedVehicle);
+      v.setVisible(state.boxesVisible, speedCodedVehicle && !reviewing);
       v.setTrailVisible(state.trailsVisible);
-      const trail = belowTrailSpeed(t) ? [] : (trailsByTrack?.get(t.id) ?? []);
-      if (speedCodedVehicle) {
+      const trail =
+        !reviewing && belowTrailSpeed(t)
+          ? []
+          : (trailsByTrack?.get(t.id) ?? []);
+      if (speedCodedVehicle && !reviewing) {
         const hasExtreme = v.setVehicleRibbon(
           trail,
           frame.t,
@@ -1553,16 +1568,25 @@ export async function mountScenePlayer({
           ? currentMph
           : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
         const speedText = surveyTraffic ? surveySpeedText(mph) : undefined;
-        const text = contextAvailable
-          ? sceneTrackLabel(t, mph, followingReview, speedText)
-          : `${t.id} · excluded review period`;
+        const reviewedSpeed =
+          Number.isFinite(t.spd) &&
+          (t.support == null || t.support === "observed")
+            ? `${t.spd.toFixed(2)} m/s`
+            : "speed unavailable";
+        const text = reviewing
+          ? `Track ${t.id} · ${reviewedSpeed}`
+          : contextAvailable
+            ? sceneTrackLabel(t, mph, followingReview, speedText)
+            : `${t.id} · excluded review period`;
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
           // These labels share a stacking context. Keep their true anchors and
           // paint the highest speed above any slower label it overlaps.
-          label.style.zIndex = String(Math.round(mph * 1000));
-          label.style.color = band?.colour ?? "";
+          label.style.zIndex = reviewing
+            ? "999999"
+            : String(Math.round(mph * 1000));
+          label.style.color = reviewing ? "#a9eff8" : (band?.colour ?? "");
           if (vehicleTier) label.dataset.speedTone = vehicleTier;
           else delete label.dataset.speedTone;
           label.style.borderColor = surveyTraffic
@@ -1642,7 +1666,7 @@ export async function mountScenePlayer({
     sceneLoopDuration(
       session.duration,
       pointCloudSession?.duration,
-      state.loopOpening,
+      state.loopOpening && !reviewRange,
     );
 
   function formatClock(sec) {
@@ -1738,6 +1762,7 @@ export async function mountScenePlayer({
             undefined,
             surveyTraffic,
             surveyGrounding,
+            reviewTracks,
           );
           state.effectiveTrailHistorySec = (history.toUs - fromUs) / 1e6;
         }
@@ -1881,14 +1906,18 @@ export async function mountScenePlayer({
     return stopAtChaseLimit();
   }
 
-  function seekPlayback(seconds) {
+  function seekPlayback(seconds, { fromTrackReview = false } = {}) {
+    if (fromTrackReview && state.loopOpening && !reviewRange) {
+      ui.openingLoopToggle.checked = false;
+      setOpeningLoop(false);
+    }
     // A seek starts a new shot and must not be mistaken for a natural ending.
     seekRevision++;
     resetVisuals();
     state.pointCloudLoopingIn = false;
     state.seconds = Math.min(
-      Math.max(Number(seconds) || 0, 0),
-      playbackDuration(),
+      Math.max(Number(seconds) || 0, reviewRange?.start ?? 0),
+      reviewRange?.end ?? playbackDuration(),
     );
     void show(state.seconds);
     syncUI();
@@ -1916,6 +1945,10 @@ export async function mountScenePlayer({
     const target = sceneSkipTarget(session, state.seconds);
     if (!target) {
       reportError(new SceneError("No frames of this survey could be loaded."));
+      return;
+    }
+    if (reviewRange && (target.wrapped || target.seconds >= reviewRange.end)) {
+      state.seconds = reviewRange.end;
       return;
     }
     if (target.wrapped && stopAtPlaybackEnd()) {
@@ -2028,21 +2061,32 @@ export async function mountScenePlayer({
     }
 
     if (state.playing) {
-      const next = advanceSceneClock(
-        state.seconds,
-        wallDt,
-        state.rate,
-        playbackDuration(),
-      );
-      // At the chase limit, keep the last drawn frame until Play is pressed.
-      if (!next.wrapped || !stopAtPlaybackEnd()) {
-        state.seconds = next.seconds;
-        // A wrap is a jump, so no trail should draw across it.
-        if (next.wrapped) {
-          resetVisuals();
-          state.pointCloudLoopingIn = state.lidarVisible;
+      if (
+        reviewRange &&
+        state.seconds + wallDt * state.rate >= reviewRange.end
+      ) {
+        const finished = reviewRange;
+        state.seconds = finished.end;
+        state.playing = false;
+        finished.onEnd();
+        if (!state.playing) void show(state.seconds);
+      } else {
+        const next = advanceSceneClock(
+          state.seconds,
+          wallDt,
+          state.rate,
+          playbackDuration(),
+        );
+        // At the chase limit, keep the last drawn frame until Play is pressed.
+        if (!next.wrapped || !stopAtPlaybackEnd()) {
+          state.seconds = next.seconds;
+          // A wrap is a jump, so no trail should draw across it.
+          if (next.wrapped) {
+            resetVisuals();
+            state.pointCloudLoopingIn = state.lidarVisible;
+          }
+          void show(state.seconds);
         }
-        void show(state.seconds);
       }
       syncUI();
     }
@@ -2129,22 +2173,24 @@ export async function mountScenePlayer({
       lane.visible = lanesToggle.checked && contextAvailable;
     markDirty();
   });
-  if (ui.openingLoopToggle) {
-    on(ui.openingLoopToggle, "change", () => {
-      state.loopOpening = ui.openingLoopToggle.checked;
-      if (state.loopOpening && state.seconds >= playbackDuration()) {
-        resetVisuals();
-        state.seconds = 0;
-        state.pointCloudLoopingIn = state.lidarVisible;
-        void show(0);
-      }
-      strip?.setDuration(playbackDuration());
-      if (ui.duration) {
-        ui.duration.textContent = formatClock(playbackDuration());
-      }
-      syncUI();
-    });
+  function updatePlaybackDuration() {
+    strip?.setDuration(playbackDuration());
+    if (ui.duration) ui.duration.textContent = formatClock(playbackDuration());
   }
+  function setOpeningLoop(enabled) {
+    state.loopOpening = enabled;
+    if (enabled && state.seconds >= playbackDuration()) {
+      resetVisuals();
+      state.seconds = 0;
+      state.pointCloudLoopingIn = state.lidarVisible;
+      void show(0);
+    }
+    updatePlaybackDuration();
+    syncUI();
+  }
+  on(ui.openingLoopToggle, "change", () =>
+    setOpeningLoop(ui.openingLoopToggle.checked),
+  );
   // Returning to a hidden tab should resume, not skip ahead.
   on(document, "visibilitychange", () => {
     if (document.visibilityState === "visible") lastWall = 0;
@@ -2531,7 +2577,15 @@ export async function mountScenePlayer({
     render();
   }
 
-  session.interaction = { trackAt, groundAt, setRegions };
+  session.interaction = {
+    trackAt,
+    groundAt,
+    setRegions,
+    setReviewTracks(ids) {
+      reviewTracks = new Set(ids);
+      void show(state.seconds);
+    },
+  };
 
   // Highlighting the tracks behind one histogram bucket, for the survey page.
   // Dimming rather than recolouring keeps each box in its class colour.
@@ -2911,6 +2965,15 @@ export async function mountScenePlayer({
       if (arrivalPhase !== undefined) flightSeconds = arrivalPhase;
     },
     seek: seekPlayback,
+    setReviewRange(range) {
+      reviewRange = range;
+      if (range && state.loopOpening) {
+        ui.openingLoopToggle.checked = false;
+        setOpeningLoop(false);
+      } else {
+        updatePlaybackDuration();
+      }
+    },
     setPlaying(playing) {
       setPlaybackPlaying(Boolean(playing));
     },
