@@ -320,6 +320,15 @@ Columbus–North Point, so the checked windows at those sites remain separate. T
 receipt in `native-release-whole-unqualified-placement-01/status.ndjson` has SHA-256
 `3e24afe18d2ac0a08e95cd9fbf0509ebf9775c9791e111e20f6433b8d44a7028`.
 
+Gerardus's native pose evaluator then checked two static-return blocks from each of the four
+windows at these three sites. Its refinements from the accepted pose were 0.864–0.874 m
+at Marina–Broderick, 0.015–0.024 m at Marina–Webster–Beach and 0.025–0.045 m at
+Columbus–North Point. Each block had at least one weakly constrained translation direction.
+The Marina–Broderick result is a candidate correction requiring registration review. The
+screen retained the accepted poses and the separate windows. The 24 block receipts are pinned
+in `native-release-pose-check-01/summary.json`, SHA-256
+`9c33ec247bc61fca0c9885a568ce247e81dfad2b9ca1cb95f092c2b07f21f11f`.
+
 The existing full-scene trail audit read 154,370 Web frames and 98,595 part-local software track
 IDs. Its gap screen identified 113 road-direction cues with repeated traces potentially beyond
 the saved or candidate corridors. These cues include crossing movements, competing alignments
@@ -335,8 +344,11 @@ and coverage outside the measured lane ends. The screen queues directions for re
   approaches still require separate review.
 - At **Embarcadero–Folsom**, the five-window fit and the full-recording diagnostic each found
   four lines on the Embarcadero and zero on Folsom Street. The full trail screen found two
-  repeat passages with 42.9 m of overlap on Folsom reference block `5650000`. Those passages
-  identify where to inspect the track shape and local boundaries in the painter.
+  repeat passages with 42.9 m of overlap on Folsom reference block `5650000`. The original
+  tracker records contain 47 applied measurements across 51 retained rows on the first
+  passage and 32 across 32 on the second. Restricting to continuous measured spans leaves
+  14.3 m of overlap between the source positions. This confirms the passage direction on
+  the shared span and leaves the lane width and endpoints unresolved.
 - At **Haight–Divisadero**, the whole recording and both halves gave one eastbound and one
   westbound proposal. The proposal audit retained one pending candidate for review.
 - At **Marina–Webster–Beach**, both separately tested stationary windows yielded zero native
@@ -356,6 +368,8 @@ The attached `visualiser-lane-parity-20261202a/native-release-review-01` input a
 `163c3f8726e5b4d0ce50fe4d876900fbfa230cbaf67a3ec1ab57c89bf655d6a9`.
 The Web trail audit has SHA-256
 `8ee3882f4fd8a2445a2deca35cc999947c58c1596b90fb8d312988d231e85998`.
+The Embarcadero–Folsom source-measurement read-back in `embarcadero-folsom-pass-support.json`
+has SHA-256 `c07e587d30ace846f84aedfa43251320552800b9ecfe1ead5d1ac5661382c7aa`.
 The half-window and priority diagnostics in `native-release-priority-01` have a receipt
 SHA-256 of `4e62ad2996768039d9301a03faa5a33f302bce882d6c9be0e31cbee3a7ae6ac6`.
 The two Folsom saves and their painter read-back are in `native-release-third-folsom-stage-01`.
