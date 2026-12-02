@@ -19,6 +19,8 @@ needs a site build, without replaying or re-exporting the source scenes. Physica
 remains separate from the viewer's coordinate contract.
 The subsequent [scene refresh report](../lidar/operations/scene-export-refresh-2026-11.md)
 records complete-source replays, export coverage, and rendered review under that correction.
+The [survey box audit](../lidar/operations/survey-box-lifecycle-audit.md) documents whole-track
+speed display and Columbus classification follow-up across five exports.
 
 A `.vrlog` directory is the single source of truth for what a run analysed and
 logged, and it stays that way. What it is not is fetchable: it lives on a

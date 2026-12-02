@@ -5,6 +5,9 @@ game exports as directed road-segment polylines. The survey extent must include 
 the selected window, and the associated saved lanes must retain their complete geometry. Both
 consumers should read the same versioned lane geometry and distinguish measured support from gaps.
 
+The [lane-aware tracking and survey plan](lidar-lane-aware-tracking-and-survey-plan.md) uses
+that frozen geometry for tracker confidence and interactive survey approach views.
+
 - **Status:** Parked: execution waits for the full survey evidence sources and the `/sf/` lane adapter contract; revisit when those are available
 - **Decisions:** D-32 (planning limits), D-33 (hub docs state what ships), D-34 (scene assets move out of the repository), D-36 (Gerardus owns static street geometry and registration), D-38 (measured spatial data), D-39 (lane provenance and storage); Gerardus [ADR-0011](https://github.com/banshee-data/gerardus/blob/main/docs/adr/0011-publish-snapshots-and-aggregates-not-trails.md) (aggregate-only boundary) and [ADR-0016](https://github.com/banshee-data/gerardus/blob/main/docs/adr/0016-lane-fields-proposals-and-limits.md) (lane proposals and authored lanes)
 - **Layers:** Gerardus lane and road data; VelocityVisualiser; offline export tooling; public scene player; game export adapter
@@ -335,9 +338,9 @@ same snapshot so a newer upload from one arm cannot change the other's proposed 
 
 Compare every recorded rotation and timestamp, trail samples and actual support, all three lane
 field parts, and the directed proposal geometries. Canonicalise only run-specific IDs, output
-ordering and serialization at a declared coordinate precision. Retain direction, lane types,
+ordering and serialisation at a declared coordinate precision. Retain direction, lane types,
 confidence grades, endpoints and gaps in the comparison. Mark 100% agreement only when all
-three pairs have identical frame accounting, normalized field contents and complete matching
+three pairs have identical frame accounting, normalised field contents and complete matching
 lines. Report the first divergent frame, cell or vertex and its cause on a mismatch. If the
 paced arm cannot keep up or its setup differs, mark that pair inconclusive and report the
 confounder. Use the verified headless path for staging and keep cross-mode parity open until

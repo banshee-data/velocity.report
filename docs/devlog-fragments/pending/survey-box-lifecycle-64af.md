@@ -1,0 +1,1 @@
+- Audited survey box classes and speed labels across five recordings and proposed [lane-aware tracker confidence and approach overlays](../../plans/lidar-lane-aware-tracking-and-survey-plan.md), with a Columbus–Broadway pilot and checks for turn counts, density and split speed charts.
