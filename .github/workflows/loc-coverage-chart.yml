@@ -65,10 +65,10 @@ jobs:
           mkdir -p coverage tools/visualiser-macos
           # download-artifact preserves each artifact's original upload path
           # under its own directory. Copy only the expected coverage files
-          # into the checkout for the Make target.
-          go_cov=$(find "$COVERAGE_ARTIFACTS/coverage-go" -type f -name coverage.out -print -quit 2>/dev/null || true)
-          web_cov=$(find "$COVERAGE_ARTIFACTS/coverage-web" -type f -name lcov.info -print -quit 2>/dev/null || true)
-          mac_cov=$(find "$COVERAGE_ARTIFACTS/coverage-mac" -type f -name coverage.info -print -quit 2>/dev/null || true)
+          # into the checkout for the Make target. Never follow symlinks.
+          go_cov=$(find -P "$COVERAGE_ARTIFACTS/coverage-go" -type f -name coverage.out -print -quit 2>/dev/null || true)
+          web_cov=$(find -P "$COVERAGE_ARTIFACTS/coverage-web" -type f -name lcov.info -print -quit 2>/dev/null || true)
+          mac_cov=$(find -P "$COVERAGE_ARTIFACTS/coverage-mac" -type f -name coverage.info -print -quit 2>/dev/null || true)
           if [ -n "$go_cov" ]; then cp "$go_cov" coverage.out; \
             else echo "no go coverage artifact found"; fi
           if [ -n "$web_cov" ]; then cp "$web_cov" coverage/lcov.info; \
