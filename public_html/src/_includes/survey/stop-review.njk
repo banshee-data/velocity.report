@@ -1,34 +1,24 @@
 <div class="stop-review__summary" id="lens-summary" data-stop-review>
   <section class="sv-lens__card stop-review__plot" aria-labelledby="stop-plot-title">
     <div class="sv-lens__card-head">
-      <h2 id="stop-plot-title" data-stop-chart-title>Track low points</h2>
-      <label class="sr-only" for="stop-chart-mode">Chart</label>
-      <select id="stop-chart-mode" data-stop-chart-mode>
-        <option value="overview">Low points</option>
-        <option value="speed">Track speed</option>
-        <option value="braking">Deceleration</option>
-      </select>
+      <h2 id="stop-plot-title" data-stop-chart-title>Track speed</h2>
     </div>
     <div data-stop-chart></div>
-    <ul class="stop-review__legend" data-stop-chart-legend aria-label="Chart tracks"></ul>
-    <p class="stop-review__note" data-stop-chart-summary>Loading track measurements…</p>
+    <p class="stop-review__note" data-stop-chart-summary>Loading tracks…</p>
   </section>
   <section class="sv-lens__card stop-review__tracks" aria-labelledby="stop-tracks-title">
     <div class="sv-lens__card-head">
-      <h2 id="stop-tracks-title">Track candidates</h2>
-      <label class="sr-only" for="stop-track-sort">Sort candidates</label>
+      <h2 id="stop-tracks-title">Tracks</h2>
+      <label class="sr-only" for="stop-track-sort">Sort by minimum speed</label>
       <select id="stop-track-sort" data-stop-sort>
-        <option value="dwell">Longest dwell</option>
-        <option value="dwell-asc">Shortest dwell</option>
-        <option value="minimum">Lowest speed</option>
-        <option value="minimum-desc">Highest minimum</option>
+        <option value="minimum">Lowest min speed</option>
+        <option value="minimum-desc">Highest min speed</option>
       </select>
     </div>
-    <p class="stop-review__note" data-stop-cadence role="status">Loading survey tracks…</p>
+    <p class="stop-review__note" data-stop-status role="status">Loading tracks…</p>
     <div class="stop-review__actions" role="group" aria-label="Track playback">
       <button type="button" class="scene-chip" data-stop-loop aria-pressed="false" disabled>Loop track</button>
       <button type="button" class="scene-chip" data-stop-play aria-pressed="false" disabled>Play list</button>
-      <output data-stop-current aria-label="Selected track speed at playhead" aria-live="off"></output>
       <button type="button" class="scene-chip" data-stop-previous aria-label="Previous track in list" disabled>←</button>
       <button type="button" class="scene-chip" data-stop-next aria-label="Next track in list" disabled>→</button>
     </div>
@@ -36,6 +26,5 @@
       <ul class="stop-review__rows" data-stop-rows></ul>
       <button class="scene-chip stop-review__more" type="button" data-stop-more hidden>Show more tracks</button>
     </div>
-    <p class="stop-review__note"><a href="#methods">Provisional estimates and timing bounds</a></p>
   </section>
 </div>

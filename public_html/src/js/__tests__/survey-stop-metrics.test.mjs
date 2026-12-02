@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   analyseStopFrames,
-  brakingSamples,
   captureCadence,
-  sampleAt,
+  minimumSpeedBand,
   sortStopCandidates,
 } from "../survey-stop-metrics.js";
 
@@ -36,37 +35,32 @@ test("distinguishes the retained cadence from the inferred source cadence", () =
 });
 
 for (const retainedHz of [5, 10, 20]) {
-  test(`dwell bounds contain known stops at each sampled phase at ${retainedHz} Hz`, () => {
-    const dt = 1 / retainedHz;
-    for (let phase = 0.1; phase < 1; phase += 0.2) {
-      const start = 1 + phase * dt;
-      const end = start + 0.84;
-      const frames = Array.from({ length: 3 * retainedHz }, (_, i) => {
-        const seconds = i * dt;
-        const stopped = seconds >= start && seconds <= end;
-        return frame(seconds, track("a", stopped ? 0.02 : 1));
-      });
-      const [{ dwell }] = analyseStopFrames(frames, { retainedHz });
-      assert.ok(dwell.lower <= end - start && dwell.upper >= end - start);
-      approx((dwell.upper - dwell.lower) / 2, dt);
-    }
+  test(`uses capture-time intervals for the minimum-speed allowance at ${retainedHz} Hz`, () => {
+    const interval = 1 / retainedHz;
+    const frames = [
+      frame(0, track("a", 0, { x: 24.2 })),
+      frame(interval, track("a", 2)),
+      frame(2 * interval, track("a", 1)),
+      frame(3 * interval, track("a", 0, { x: 24.2 })),
+    ];
+    const [candidate] = analyseStopFrames(frames, { retainedHz });
+    assert.equal(candidate.minimum.speed, 1);
+    approx(candidate.minimum.time, 2 * interval);
+    approx(candidate.samplingAllowance, 3 * interval);
   });
 }
 
-test("widens dwell brackets over threshold ambiguity and uses irregular timestamps", () => {
-  const times = [0, 0.18, 0.41, 0.6, 0.82, 1.03, 1.2];
-  const speeds = [1, 0.3, 0.1, 0.11, 0.1, 0.3, 1];
-  const [{ dwell }] = analyseStopFrames(
-    times.map((t, i) => frame(t, track("a", speeds[i]))),
-    { retainedHz: 5 },
-  );
-  approx(dwell.lower, 0.41);
-  approx(dwell.upper, 1.2);
-  assert.equal(dwell.startLo, 0);
-  assert.equal(dwell.endHi, 1.2);
+test("treats each minimum-speed colour boundary consistently", () => {
+  assert.equal(minimumSpeedBand(undefined), null);
+  assert.equal(minimumSpeedBand(0), "zero");
+  assert.equal(minimumSpeedBand(0.01), "under-five");
+  assert.equal(minimumSpeedBand(4.99), "under-five");
+  assert.equal(minimumSpeedBand(5), "under-ten");
+  assert.equal(minimumSpeedBand(9.99), "under-ten");
+  assert.equal(minimumSpeedBand(10), "ten-plus");
 });
 
-test("coasts, dropped samples and single low points cannot add dwell or bridge braking", () => {
+test("excludes coasts from the minimum and breaks the speed trace at gaps", () => {
   const rows = [1, 0.1, 0.01, 0.15, 0.13, 0.14, 1].map((speed, index) =>
     frame(
       index * 0.2,
@@ -79,11 +73,13 @@ test("coasts, dropped samples and single low points cannot add dwell or bridge b
   const [candidate] = analyseStopFrames(rows, { retainedHz: 5 });
   assert.equal(candidate.classification, "unclassified");
   assert.equal(candidate.minimum.speed, 0.1);
-  assert.equal(candidate.partial, true);
   assert.equal(candidate.samplingAllowance, null);
-  assert.equal(candidate.dwell, null);
-  assert.equal(sampleAt(candidate, 0.4, 0.23), null);
-  assert.deepEqual(brakingSamples(candidate.samples), []);
+  assert.deepEqual(
+    candidate.samples
+      .filter((row) => row.usable && row.gap)
+      .map(({ time }) => time),
+    [0.6, 1],
+  );
 });
 
 test("trajectory joins require an unambiguous match and preserve the evidence gap", () => {
@@ -97,7 +93,6 @@ test("trajectory joins require an unambiguous match and preserve the evidence ga
   const [joined] = analyseStopFrames(frames, { retainedHz: 5 });
   assert.deepEqual(joined.ids, ["a", "b"]);
   assert.equal(joined.samples[2].gap, true);
-  assert.equal(joined.dwell, null);
   frames[2].tr.push(moving("c", 7.2));
   frames[3].tr.push(moving("c", 7.6));
   assert.deepEqual(
@@ -106,41 +101,22 @@ test("trajectory joins require an unambiguous match and preserve the evidence ga
   );
 });
 
-test("shows positive braking using elapsed capture time and resets after a gap", () => {
-  const times = [0, 0.21, 0.41, 0.62, 1.15, 1.31, 1.52, 1.75];
-  const [candidate] = analyseStopFrames(
-    times.map((time) => frame(time, track("a", 8 - time * 2))),
-    { retainedHz: 5 },
-  );
-  const points = brakingSamples(candidate.samples);
-  assert.equal(points.length, 2);
-  for (const point of points) {
-    approx(point.speed, 2);
-    assert.equal(point.gap, true);
-    assert.ok(point.error > 0);
-  }
-});
-
-test("sorts estimates and dwell lower bounds numerically with unknowns last in both directions", () => {
+test("sorts minimum speed numerically with unknowns last in both directions", () => {
   const candidates = [
     { id: "missing", start: 0 },
     {
       id: "a",
       start: 1,
       minimum: { speed: 0.3 },
-      dwell: { value: 0.5, upper: null },
     },
     {
       id: "b",
       start: 2,
       minimum: { speed: 0.1 },
-      dwell: { value: 0.8, upper: 1 },
     },
   ];
   const ids = (order) =>
     sortStopCandidates(candidates, order).map(({ id }) => id);
-  assert.deepEqual(ids("dwell"), ["b", "a", "missing"]);
-  assert.deepEqual(ids("dwell-asc"), ["a", "b", "missing"]);
   assert.deepEqual(ids("minimum"), ["b", "a", "missing"]);
   assert.deepEqual(ids("minimum-desc"), ["a", "b", "missing"]);
 });

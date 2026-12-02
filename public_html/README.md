@@ -183,16 +183,14 @@ See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-
 ### Reviewing track low points at Marina–Broderick
 
 Open `/surveys/marina-broderick/` and select a track to seek to its sampled minimum
-near the junction. On desktop, the low-point chart aligns several tracks at their
-minima and offers individual speed and deceleration views. On mobile, the selected
-track's speed histogram appears above the imagery credits. Sort the list by minimum
-speed or possible dwell, loop one track, or play the current list in order.
+near the junction. The desktop chart shows the selected track's speed over time.
+On mobile, its speed histogram appears above the imagery credits. Sort by minimum
+speed, loop one track, or play the list in order. The minimum speed is green at
+0 m/s, yellow below 5 m/s, orange from 5 to under 10 m/s, and red from 10 m/s.
 
-The roughly 10 Hz capture was retained at roughly 5 Hz. The charts use the retained
-capture timestamps for dwell brackets and show speed rounding separately from the
-illustrative between-sample allowance. The archive lacks observation flags and a
-surveyed stop line, so the viewer reports provisional track metrics and leaves stop
-outcomes indeterminate.
+The roughly 10 Hz capture was retained at roughly 5 Hz. The minimum-speed whisker
+shows export rounding, with a dotted extension for the illustrative between-sample
+allowance when sample coverage permits.
 
 ### Reviewing steady orbit elevations
 

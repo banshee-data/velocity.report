@@ -2,10 +2,8 @@
 // The circle is a review area for the spike. A directed surveyed stop line
 // and observed/coasted state are required for a stop-outcome classification.
 const JUNCTION = { x: 6.16, y: 14.08, radius: 18 };
-export const STOP_SPEED = 0.3;
 export const SPEED_ROUNDING = 0.005;
-export const EXAMPLE_ACCELERATION = 3;
-const MIN_DWELL = 0.5;
+const EXAMPLE_ACCELERATION = 3;
 const MAX_JOIN_SECONDS = 0.55;
 const US = 1e6;
 
@@ -106,81 +104,7 @@ function continuity(rows, maxGap) {
   }));
 }
 
-function dwellBounds(rows) {
-  let longest = null;
-  let i = 0;
-  while (i < rows.length) {
-    if (
-      !rows[i].usable ||
-      !rows[i].inZone ||
-      rows[i].speed + SPEED_ROUNDING > STOP_SPEED
-    ) {
-      i++;
-      continue;
-    }
-    const first = i;
-    i++;
-    while (
-      i < rows.length &&
-      !rows[i].gap &&
-      rows[i].usable &&
-      rows[i].inZone &&
-      rows[i].speed + SPEED_ROUNDING <= STOP_SPEED
-    )
-      i++;
-    const start = rows[first].time;
-    const end = rows[i - 1].time;
-    const lower = end - start;
-    // Rounding can leave speeds on either side of the threshold. Include those
-    // timestamps in the bracket until a definite movement sample or a gap.
-    let before = first;
-    while (before > 0 && !rows[before].gap && rows[before - 1].inZone) {
-      before--;
-      if (
-        rows[before].speed + SPEED_ROUNDING <= STOP_SPEED ||
-        rows[before].speed - SPEED_ROUNDING > STOP_SPEED
-      )
-        break;
-    }
-    let after = i - 1;
-    while (
-      after + 1 < rows.length &&
-      !rows[after + 1].gap &&
-      rows[after + 1].inZone
-    ) {
-      after++;
-      if (
-        rows[after].speed + SPEED_ROUNDING <= STOP_SPEED ||
-        rows[after].speed - SPEED_ROUNDING > STOP_SPEED
-      )
-        break;
-    }
-    const startLo =
-      rows[before].speed - SPEED_ROUNDING > STOP_SPEED
-        ? rows[before].time
-        : null;
-    const endHi =
-      rows[after].speed - SPEED_ROUNDING > STOP_SPEED ? rows[after].time : null;
-    const upper = startLo !== null && endHi !== null ? endHi - startLo : null;
-    if (
-      lower <= 0 ||
-      (lower < MIN_DWELL && upper !== null && upper < MIN_DWELL)
-    )
-      continue;
-    const value = upper === null ? lower : (lower + upper) / 2;
-    if (
-      !longest ||
-      lower > longest.lower ||
-      (lower === longest.lower && value > longest.value)
-    ) {
-      longest = { start, end, startLo, endHi, lower, upper, value };
-    }
-  }
-  return longest;
-}
-
-// The export contains tracker estimates, including potential coasts. Bounds
-// here describe its numerical resolution and observed timestamp brackets.
+// The legacy export supplies tracker estimates, including potential coasts.
 export function analyseStopFrames(frames, cadence) {
   const trails = new Map();
   let lastTime = -Infinity;
@@ -220,9 +144,8 @@ export function analyseStopFrames(frames, cadence) {
       const samples = continuity(rows, maxGap);
       const counts = new Map();
       let minimum = null;
-      let maxInterval = 0;
       let maxAllowance = 0;
-      let partial = false;
+      let hasCoverageGap = samples[0].inZone || samples.at(-1).inZone;
       samples.forEach((row, i) => {
         if (row.classification)
           counts.set(
@@ -231,10 +154,9 @@ export function analyseStopFrames(frames, cadence) {
           );
         if (row.inZone && row.usable && (!minimum || row.speed < minimum.speed))
           minimum = row;
-        if (row.inZone && !row.usable) partial = true;
+        if (row.inZone && !row.usable) hasCoverageGap = true;
         if (i > 0 && (row.inZone || samples[i - 1].inZone)) {
           const interval = row.time - samples[i - 1].time;
-          maxInterval = Math.max(maxInterval, interval);
           // Interior samples bound a dip from both sides. At a zone edge only
           // the inside sample contributes to the reported sampled minimum.
           const coverage = row.inZone && samples[i - 1].inZone ? 0.5 : 1;
@@ -242,26 +164,18 @@ export function analyseStopFrames(frames, cadence) {
             maxAllowance,
             interval * coverage * EXAMPLE_ACCELERATION,
           );
-          if (row.gap) partial = true;
+          if (row.gap) hasCoverageGap = true;
         }
       });
-      partial ||= samples[0].inZone || samples.at(-1).inZone;
       const classification =
         [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "unclassified";
-      const dwell = dwellBounds(samples);
       return {
         id,
         ids,
         samples,
         classification,
         minimum,
-        dwell,
-        partial,
-        maxInterval,
-        samplingAllowance: minimum && !partial ? maxAllowance : null,
-        sampleRate:
-          (samples.filter((row) => row.usable).length - 1) /
-          (samples.at(-1).time - samples[0].time),
+        samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
         start: samples[0].time,
         end: samples.at(-1).time,
       };
@@ -269,13 +183,10 @@ export function analyseStopFrames(frames, cadence) {
 }
 
 export function sortStopCandidates(candidates, order) {
-  const byDwell = order.startsWith("dwell");
-  const descending = order === "dwell" || order === "minimum-desc";
-  const value = (track) =>
-    byDwell ? track.dwell?.value : track.minimum?.speed;
+  const descending = order === "minimum-desc";
   return [...candidates].sort((a, b) => {
-    const left = value(a);
-    const right = value(b);
+    const left = a.minimum?.speed;
+    const right = b.minimum?.speed;
     if (left == null || right == null) {
       if (left != null) return -1;
       if (right != null) return 1;
@@ -284,42 +195,10 @@ export function sortStopCandidates(candidates, order) {
   });
 }
 
-export function sampleAt(track, time, tolerance) {
-  let left = 0;
-  let right = track.samples.length;
-  while (left < right) {
-    const mid = (left + right) >>> 1;
-    if (track.samples[mid].time <= time) left = mid + 1;
-    else right = mid;
-  }
-  const row = track.samples[left - 1];
-  return row?.usable && time <= track.end && time - row.time <= tolerance
-    ? row
-    : null;
-}
-
-export function brakingSamples(samples, window = 1) {
-  // Use capture-time support on either side. Reset on a gap, and never
-  // differentiate a jump between source trails.
-  let start = 0;
-  let newSegment = true;
-  return samples.flatMap((row, i) => {
-    if (row.gap) {
-      start = i;
-      newSegment = true;
-    }
-    if (!row.usable) return [];
-    while (start < i && row.time - samples[start].time > window) start++;
-    const previous = samples[start];
-    const dt = row.time - previous.time;
-    if (dt < window / 2) return [];
-    const point = {
-      time: (row.time + previous.time) / 2,
-      speed: (previous.speed - row.speed) / dt,
-      error: (2 * SPEED_ROUNDING) / dt,
-      gap: newSegment,
-    };
-    newSegment = false;
-    return [point];
-  });
+export function minimumSpeedBand(speed) {
+  if (!Number.isFinite(speed) || speed < 0) return null;
+  if (speed === 0) return "zero";
+  if (speed < 5) return "under-five";
+  if (speed < 10) return "under-ten";
+  return "ten-plus";
 }

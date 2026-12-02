@@ -368,9 +368,9 @@ layout: survey.njk
           {% endif %}
           {% if stopReview %}
           <section class="sv-lens__card stop-review__histogram" aria-labelledby="stop-hist-title" hidden data-stop-histogram>
-            <div class="sv-lens__card-head"><h2 id="stop-hist-title">Track speed distribution</h2></div>
+            <div class="sv-lens__card-head"><h2 id="stop-hist-title" data-stop-hist-title>Track speed distribution</h2></div>
             <div data-stop-hist-chart></div>
-            <p class="stop-review__note" data-stop-hist-summary></p>
+            <p class="stop-review__note" data-stop-hist-summary hidden>Speed unavailable</p>
           </section>
           {% endif %}
           <div class="scene-stage__credit-band">
@@ -775,15 +775,11 @@ layout: survey.njk
             </p>
             <p>
               {% if stopReview %}
-              The track review uses retained LiDAR estimates within 18 m of the mapped junction.
-              Possible dwell uses a 0.30 m/s threshold and the timestamps around the run. With
-              both transitions bracketed by adjacent samples, the timing half-width is about
-              0.20 s at the retained 5 Hz, 0.10 s at 10 Hz and 0.05 s at 20 Hz. The archive
-              lacks observation flags, a surveyed stop line and calibrated speed uncertainty.
-              Stop outcomes are indeterminate. Speed whiskers show export rounding. Between
-              samples, a dip of up to 0.30 m/s at 5 Hz, 0.15 m/s at 10 Hz or 0.075 m/s at 20 Hz
-              would be possible under a 3 m/s² acceleration bound. That bound has not been
-              validated for this recording.
+              Minimum speeds use retained LiDAR estimates within 18 m of the mapped junction.
+              The recording was captured at about 10 Hz and retained at about 5 Hz. The solid
+              minimum-speed whisker shows export rounding. When sample coverage allows, the dotted
+              extension illustrates a possible dip between samples under a 3 m/s² acceleration
+              bound. That bound has not been validated for this recording.
               {% else %}
               The speed figures are computed from the same tracks: each vehicle track above
               5 mph counts once, at its highest observed speed.
