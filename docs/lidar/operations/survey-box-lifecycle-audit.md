@@ -854,6 +854,20 @@ windows. The count describes agreement with reviewed lane corridors. It does not
 whole-survey vehicle classification accuracy. Both local previews loaded the updated assets
 and rendered the lane layer.
 
+A follow-up in the corrected Lombard–Laguna fit found a 17.4 m common westbound section
+within 0.20 m of both independently fitted paths. The painter saved the section after
+qualifying passages in windows 2, 3 and 6. It stays outside the 03:35 playback window,
+where the same four previously reviewed paths remain active. The complete eastbound
+proposal remained in review for its approach layout and playback scope. At Van Ness,
+trimming five metres from the unsupported end of the remaining southbound proposal left a
+40.5 m path with qualifying passages in windows 1 and 2. The painter preserved its measured
+width, street, heading and extent on read-back.
+
+| Survey              | Saved paths | Directed observations | Geometry matches before → after | Matches with reviewed windows before → after |
+| ------------------- | ----------: | --------------------: | ------------------------------: | -------------------------------------------: |
+| Lombard–Laguna      |       8 → 9 |                59,303 |                 39,554 → 40,087 |                                5,550 → 5,781 |
+| Van Ness–Sacramento |       5 → 6 |                 9,329 |                   4,922 → 5,661 |                                2,235 → 2,756 |
+
 The attached `placement-release-20261202` evidence retains exact static block identifiers,
 local placement revisions and the Van Ness lane recheck joined to the original filter trace.
 These are replay measurements of placement and trajectory agreement. Physical lane location
@@ -872,6 +886,12 @@ The joined Van Ness overlay recheck (`corrected-overlay-recheck.json`) has SHA-2
 The published-overlay comparison receipts (`viewer-agreement.json`) have SHA-256
 `ac3335b788bd3de336ee4b71b64f931b443a6cf0b02d712b896f7b6e7a9f116a` for Bryant and
 `a65f241b39a3a42a3e35ed4850cf32062aca9360924bff8b99fbf048ba7e3a04` for Van Ness.
+
+The Lombard native fit summary (`placed-native-fits/fit-status.json`) has SHA-256
+`89d8adb67ed9618ff56da43a7d19e5de2875007b36fd779039dc4536ed90e0ba`. The follow-up
+comparison receipts (`viewer-agreement-follow-up.json`) have SHA-256
+`d8c7dd535fa26aa5c75d958949a70fd5617f0e1766d5797e1f18fe551f3fcf8a` for Lombard and
+`bba2cc95c996c89adc5d5a16bdebdb91da5404f9bcca4547353042181fd9e58d` for Van Ness.
 
 ### Peak speed in the replay
 
