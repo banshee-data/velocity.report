@@ -329,6 +329,27 @@ screen retained the accepted poses and the separate windows. The 24 block receip
 in `native-release-pose-check-01/summary.json`, SHA-256
 `9c33ec247bc61fca0c9885a568ce247e81dfad2b9ca1cb95f092c2b07f21f11f`.
 
+At 1st–Mission the same static-return check matched 80 rotations across all four windows.
+The largest relative displacement bound within 55 m was 0.040 m, and late-block plane
+residual p95 stayed between 0.072 and 0.074 m before correction. The whole-recording fit
+at the anchor pose supplied 16 proposals across 1st and Mission. The trail audit found
+101 uncovered runs and three repeat road-direction cues for the painter. The placement and
+trail audit receipts in `native-release-first-mission-placed-01` have SHA-256
+`1a3f0d2b19270be23cf992f0cf008182c581bc4fba5ab8f56833fbab49cbe07f`
+and `1f9f9cf84e2c3c43d42d54e615b2482b62333fe66ce2a3debf36e52094aafaf1`, respectively.
+
+At Embarcadero–Bay, the 80-rotation check across four windows bounded relative displacement
+to 0.047 m within 55 m. The 15-line whole-recording fit left 120 uncovered runs and five
+repeat road-direction cues. The two receipts in `native-release-embarcadero-bay-placed-01`
+have SHA-256 `6c2b4807b0eaa75344e7cfb8eb75dc5f95bcdd229a6f069558eb991d1a9d18a1`
+and `9a32a1ca44003bb3252fca7ceca19ba4a850c7d6ace134d33478aa74f6cdef84`.
+The same check at Embarcadero–Broadway bounded motion to 0.046 m across the first four
+windows. Its separate 8.3 s window contained zero vehicle cells and was too short for
+both static sample blocks. At Embarcadero–Bryant the largest bound was 0.192 m. Those
+placement receipts in `native-release-static-01` have SHA-256
+`07246e2ab151957121bb284a9742f7d689c60e3b32e296e3b6112afcef1ced21` and
+`474d6bea4cfccbd7358223f017df1974634f3e8067e99f539c17a776fd57eaac`, respectively.
+
 The existing full-scene trail audit read 154,370 Web frames and 98,595 part-local software track
 IDs. Its gap screen identified 113 road-direction cues with repeated traces potentially beyond
 the saved or candidate corridors. These cues include crossing movements, competing alignments
