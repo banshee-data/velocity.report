@@ -26,7 +26,9 @@ used a different source for its canopy.
    roadside returns. A pole or unresolved trunk candidate stays out of the
    tree layer.
 4. Audit the web background, inspect the derived tree rows, and stage the
-   regenerated public vectors. Compare the per-site counts before promotion.
+   regenerated public vectors and their placement sidecars. The runner follows
+   the current accepted pose for the survey's original scan. Compare the
+   per-site counts before promotion.
 
 ```sh
 # Serve the restored working store in its own terminal.

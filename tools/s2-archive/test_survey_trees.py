@@ -78,6 +78,24 @@ class SurveyTreesTest(unittest.TestCase):
             1,
         )
 
+    def test_refresh_follows_a_new_record_of_the_same_scan(self):
+        history = {
+            "records": [
+                {"recordId": "old", "scanId": "same-scan"},
+                {"recordId": "new", "scanId": "same-scan"},
+                {"recordId": "other", "scanId": "other-scan"},
+            ]
+        }
+        current = ({}, {"recordId": "new", "scanId": "same-scan"}, {})
+        with (
+            patch.object(survey.vectors, "grpc", return_value=history),
+            patch.object(
+                survey.vectors, "accepted_scan", return_value=current
+            ) as lookup,
+        ):
+            self.assertEqual(survey.current_scan("808580f47", "old", "local"), current)
+        lookup.assert_called_once_with("808580f47", scan_id="same-scan", base="local")
+
     def test_archive_index_requires_the_record_that_places_this_grid(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

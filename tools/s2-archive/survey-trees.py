@@ -136,12 +136,24 @@ def registration(binary, data_dir, scan, l16, hint, tree_trunks=False):
     return {"registration_id": registration_id, "state": state, "target_rows": rows}
 
 
+def current_scan(l16, published_record, base):
+    """Follow an accepted pose revision on the survey's immutable source scan."""
+    records = vectors.grpc(
+        "RegistrationService/ListRegistrationRecords", {"l16_token": l16}, base
+    ).get("records", [])
+    origin = next((r for r in records if r.get("recordId") == published_record), None)
+    if not origin or not origin.get("scanId"):
+        raise ValueError("Gerardus has no scan for the scene's published record")
+    return vectors.accepted_scan(l16, scan_id=origin["scanId"], base=base)
+
+
 def live_site(args, site, assets, placement, report):
     l16, title = vectors.scene_cell(site)
-    record_id = placement.get("record", {}).get("record_id")
-    if not l16 or not record_id:
+    published_record = placement.get("record", {}).get("record_id")
+    if not l16 or not published_record:
         raise ValueError("site has no pinned accepted registration")
-    model, scan, _ = vectors.accepted_scan(l16, base=args.gerardus, record_id=record_id)
+    model, scan, _ = current_scan(l16, published_record, args.gerardus)
+    record_id = scan["recordId"]
     if scan.get("kind") != "SCAN_KIND_BACKGROUND":
         raise ValueError("pinned registration uses a scan other than a background grid")
     layers = vectors.served_layers(l16, args.gerardus) or []
@@ -152,6 +164,7 @@ def live_site(args, site, assets, placement, report):
     if any(not f["properties"].get("row_id") for f in trees):
         raise RuntimeError("Gerardus omitted a roadside tree row ID")
     report.update(
+        published_record=published_record,
         accepted_record=record_id,
         accepted_scan=scan["scanId"],
         gerardus_site_model=model["modelId"],
@@ -167,7 +180,14 @@ def live_site(args, site, assets, placement, report):
         )
         if collection["placement"]["model_id"] != model["modelId"]:
             raise RuntimeError("Gerardus changed during the export")
-        path = vectors.write_collection(collection, args.stage / site / "assets")
+        staged_assets = args.stage / site / "assets"
+        sidecar = vectors.build_placement(
+            site, staged_assets, args.gerardus, vector_placement=collection["placement"]
+        )
+        if sidecar.get("record", {}).get("record_id") != record_id:
+            raise RuntimeError("staged placement does not match the vector pose")
+        path = vectors.write_collection(collection, staged_assets)
+        vectors.write_placement(sidecar, staged_assets)
         with gzip.open(path, "rt") as fh:
             exported = roadside_features(json.load(fh))
         expected = {f["id"] for f in roadside_features(collection)}
@@ -177,7 +197,7 @@ def live_site(args, site, assets, placement, report):
         report.update(staged_roadside_trees=len(exported), staged_vectors=path)
     if args.fit:
         lat, lon = (vectors.site_entry(site)["position"][key] for key in ("lat", "lon"))
-        hint = f"{lat},{lon},{placement['heading_deg']}"
+        hint = f"{lat},{lon},{vectors.heading_deg(scan['pose'])}"
         report["baseline_fit"] = registration(
             args.gerardus_bin, args.fit, scan["scanId"], l16, hint
         )

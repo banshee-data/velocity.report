@@ -965,7 +965,7 @@ def not_placed(site, entry, reason):
     return placement
 
 
-def build_placement(site, assets, base=None):
+def build_placement(site, assets, base=None, *, vector_placement=None):
     """The scene's placement sidecar, from the record its vectors were placed by.
 
     A scene is placed only when its vectors carry a pose that passed the
@@ -980,7 +980,9 @@ def build_placement(site, assets, base=None):
     token = (((entry or {}).get("cells") or {}).get("site") or {}).get("token")
     if not token:
         return not_placed(site, entry, "the scene is not located; it has no S2 cell")
-    vectors = vectors_placement(assets)
+    vectors = (
+        vector_placement if vector_placement is not None else vectors_placement(assets)
+    )
     if not vectors or not vectors.get("record_id"):
         return not_placed(
             site, entry, "the scene has no vectors placed by an accepted pose"
