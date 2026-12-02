@@ -134,3 +134,45 @@ vehicle-sized tracks. To determine whether it joined duplicates, discarded real 
 changed their estimated dimensions, trace those passages against independently reviewed
 returns. The measured change supports keeping this arm in the spike. The physical passage
 error rate and its change remain unknown.
+
+## Reserved-window passage reference
+
+An AI reviewer traced people and vehicles from point returns with the candidate tracker IDs
+hidden. The three one-minute windows had 15 seconds of context on each side. The review
+used all 900 native rotations in each pack. A point-only proposal grouped occupied 0.27 m
+cells and linked nearby surfaces across rotations. The reviewer inspected XY sequences and
+time–position strips across six lateral bands, joined fragments of the same surface and
+separated adjacent bodies where both remained visible. Object class played no part in
+selection or scoring.
+
+| Entry interval (s) | Entrants | Complete within context | Example review decision                                                                                |
+| ------------------ | -------: | ----------------------: | ------------------------------------------------------------------------------------------------------ |
+| 630–690            |       14 |                      14 | The sparse and dense surfaces around 690.5 s belong to one northbound passage.                         |
+| 860–920            |       11 |                      10 | Two parallel bodies remain distinguishable around 886.4 s even when their foreground components touch. |
+| 1120–1180          |       17 |                      17 | The returns at 1155.4 and 1155.6 s follow one body. A different surface passes to its side.            |
+
+One slow entrant crossed into the area at 907.524 s. At 934.923 s it was still inside. A further
+350 rotations show a nearly stationary surface around (−4, 21) m, intermittent after 939.8 s
+and last traced around 950.9 s. Its departure could not be established. Retain its labels and
+report its observed interval separately. The complete-passage denominator is 41. The first
+three point packs have dataset IDs `ds_543d9b0748b2c184`, `ds_5fc13a8b390deaa1` and
+`ds_aebacd3f20c06e06`. The extended pack is `ds_e91790c86f441d70`.
+
+### Score the published tracks
+
+Use the [passage scorer](../../../scripts/lidar-passage-errors.py) on the three reserved
+windows. The matching rule uses the closest labelled surface centre within 2.5 m of each
+confirmed, observation-supported box centre on the same rotation (clock tolerance 25 ms).
+The reference centre is the midpoint of the 10th and 90th percentiles on each horizontal
+axis. Include adjacent context identities when resolving the nearest centre. Only rotations
+with the reference inside the review disc contribute to its score. A coast contributes zero
+observed coverage. Repeat at 1.5 and 3.0 m to expose dependence on the gate.
+
+A supported ID needs five consecutive native rotations. A passage is missed if no ID meets
+that requirement. Two IDs sustained on the same passage at the same time count as a
+duplicate. Two IDs each sustained while the other is absent count as a split, including a
+return to an earlier ID. An ID sustained on two different passages counts against both as
+a shared ID. Each affected entrant counts once in the primary numerator. Also count observed
+reference rotations and in-area unsupported tracks with five consecutive unmatched observations
+during the core minute. The latter count screens for false tracks and includes positional
+mismatches. These labels and rates describe AI-reviewed, sensor-visible passages.
