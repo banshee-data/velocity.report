@@ -148,6 +148,28 @@ for shared geometry and thresholded aggregates.
    same shadow process. Validate separately on observed walking passages including mid-block
    and unmapped crossings. Keep motor-corridor and pedestrian-path evidence independent.
 
+### First implementation and rollout
+
+1. **Publish the reviewed lane layer.** Use the frozen Gerardus export to stage the 72 reviewed
+   directed corridors for the 24 survey scenes. Recheck each feature revision, accepted pose,
+   scene fingerprint and reviewed time window against the current public assets. Record the
+   source and redistribution terms in the vector metadata. Show a lane only during its
+   supported window. The renderer and the derived survey assets ship through the velocity.report
+   public site build. The approved export already uses the existing [Gerardus lane API](https://github.com/banshee-data/gerardus/pull/68).
+2. **Ship and verify the replay peak.** Use the peak observed inside the selected scene window
+   for the speed label and box speed tier. Audit existing peak tables and regenerate affected
+   timelines from the original exports or recordings. Check first appearance, backward seeks,
+   and loops at Columbus–Broadway, 3rd–Folsom, Embarcadero–Folsom, and Lombard–Broderick.
+   Exercise the lane switch and seek across a reviewed window boundary in those scenes, and
+   verify the vector scopes for all 24 surveys in the public build.
+3. **Qualify matching per lane before a tracker release.** Review missing approaches, including
+   Folsom Street at both Folsom surveys and eastbound Haight at Haight–Divisadero. Report the
+   number of independently reviewed passages, correct and incorrect assignments, unassigned
+   passages, and uncertainty for each lane and direction. Score car precision and recall on
+   those labels and track unresolved car passages separately. Set the acceptance margins before
+   comparing arms. Keep the baseline tracker active when lane evidence is ambiguous, missing,
+   or below the support threshold.
+
 ### Review decisions
 
 - Agree the minimum observation support and error margins before comparing tracker arms.
