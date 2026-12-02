@@ -379,9 +379,10 @@ and coverage outside the measured lane ends. The screen queues directions for re
   Its injected pose control recovered translation within 0.017 m but missed the 0.05° angle
   tolerance by 0.050°. This check leaves the later windows' common placement unconfirmed.
 
-All 24 previews use Ashbury's scene export and lane switch for the frozen saved lanes and the two
-staged Folsom lines. Release requires checking each observable approach's directed lanes and
-endpoints in the painter. Record unresolved approaches and the evidence needed to settle them in the
+The first local preview for all 24 surveys used Ashbury's scene export and lane switch for the
+frozen saved lanes and the two staged Folsom lines. Release requires checking each observable
+approach's directed lanes and endpoints in the painter. Record unresolved approaches and the
+evidence needed to settle them in the
 [corpus review](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
 
 The attached `visualiser-lane-parity-20261202a/native-release-review-01` input and fit receipt
@@ -395,6 +396,126 @@ The half-window and priority diagnostics in `native-release-priority-01` have a 
 SHA-256 of `4e62ad2996768039d9301a03faa5a33f302bce882d6c9be0e31cbee3a7ae6ac6`.
 The two Folsom saves and their painter read-back are in `native-release-third-folsom-stage-01`.
 Its summary has SHA-256 `ee8299cb006d6edf3a947358c8da1da040fc9f558d5d4b43c75fe1bad9298569`.
+
+### Embarcadero–Folsom reference recovery
+
+An input comparison found that the isolated Gerardus reference lacked active Folsom Street
+segment `5650000`. The segment was present in both the checked Web reference and the local
+DataSF street cache dated 29 October 2026. The native fitter only visits active road
+segments in its prepared reference. The earlier absence of a Folsom Street proposal was
+therefore a result from an incomplete reference. A whole-recording replay alone could
+have repeated that omission.
+
+The standard offline Gerardus reference refresh increased the site's street features
+from 17 to 25 and restored the active Folsom Street segment. The measured aerial cut's
+fingerprint stayed the same. The accepted survey-date registration and the published
+Web registration differ by 0.6 mm in translation. The original prepared reference and
+both registration records were retained.
+
+The existing gap audit then used all applied LiDAR measurement positions and their
+recorded motion. It found 504 qualifying runs across the site's road axes and a pair
+of independently measured Folsom Street passages with 21.5 m of overlap in stationary
+window two. The Folsom Street axis also had 834 usable moving measurements in 75
+track, direction and window groups. The strongest pair establishes repeated movement
+along one section of that road. Width and full endpoints still require lane-fit and
+paint or kerb checks.
+
+The refreshed whole-recording run proposed nine lines on The Embarcadero, up from four.
+The independently fitted halves proposed seven and eight, all on The Embarcadero.
+The restored Folsom Street segment yielded zero automatic proposals in all three runs.
+That result leaves a manual placement decision on Folsom Street.
+
+The Visualiser's **Lane Centre** tool snapped between the yellow centre marking and the
+adjacent lane line. Five independently checked paint locations measured widths from 3.60
+to 3.71 m. Four forward passages in three stationary windows supported both endpoints
+of the initial 20.75 m mark. The same native feature was then extended to 55.5 m as the
+paint and trails allowed. One measured passage covered that entire span continuously.
+A passage in another window covered both ends and 80.7% of the span in three measured
+sections. Two more windows support the near portion. The resulting 3.69 m southwest
+mark on segment `5650000` stayed clear of mapped kerbs and walls. The painter preserved
+its feature identity and moved the revised endpoints by less than 0.01 mm. It reported
+a missing posted lane limit.
+
+The two strongest near-junction northeast passages share about 16 m of travel. That
+span has no paired paint width, and the paired paint farther along lacks repeated
+measured traces there. The junction connection, ends beyond the southwest mark, and
+northeast lane placement remain open.
+
+Three automatic proposals on The Embarcadero also passed the half-fit and placed-trail
+checks. The painter saved one southeast line 3.03 m wide and two northwest lines 2.78
+and 2.79 m wide. The southeast line's endpoint moved 0.42 m on save. Both northwest
+lines retained their endpoints. The painter reported a missing posted limit for each.
+
+The same reference census identified missing Web road-segment IDs at Haight–Divisadero,
+Pierce–Haight, California–Leon Baker, Marina–Broderick, Van Ness–Sacramento and
+Embarcadero–Broadway. The Embarcadero–Broadway refresh restored active segments `12554101`
+and `12554201`. The corresponding references and new fits need checking against their
+source rows and reviewed approaches before they qualify for release.
+
+The local `individual-lane-review-20261202/embarcadero-folsom` directory contains the
+reference and applied-measurement receipts. The SHA-256 of
+`prepared-reference-receipt.json` is
+`a00a22a9e0ede4c0f62a758956a94f1e402c2c8faf56b42812baeb9044683ad5`.
+The SHA-256 of `all-applied-folsom-passes.json` is
+`ae0bce86fa3242082eb4b0badf7899452c2da972293f8f5d7d51b17e9fb8d3a3`. The SHA-256 of
+`refit-status.json` is `654a7089588084c10acaa65a918dd0d9368b3f61397f382090165b87bb7fd045`.
+
+### Remaining placement and painter review
+
+All 24 recordings now have whole and two independent half fits through the same Gerardus
+service. At sites with unresolved placement, the half fits are diagnostic at the frozen
+anchor pose. The six other sites with reference gaps are recorded above.
+At Hyde–O’Farrell, Bush–Powell and Howard–6th, the 80-rotation check bounded relative
+displacement within 55 m to 0.036, 0.049 and 0.045 m, respectively, over the four windows.
+At Embarcadero–Bryant, Lombard–Laguna and Van Ness–Sacramento, at least one window still
+needs placement review. The largest relative displacement bounds were 0.192, 0.286 and
+0.220 m, respectively. Gerardus's native evaluator requested different angular corrections
+for the accepted and displaced windows at all three sites. For example, both blocks of
+Lombard–Laguna window eight requested 0.38–0.39°, compared with 0.15–0.16° in window one.
+The affected windows remain separate for registration review, as do both Marina sites
+and Columbus–North Point after their angle-control results.
+
+Automatic candidates for isolated saves had at least 80% bidirectional centreline overlap with each
+independent half fit within 0.20 m, with a width difference of at most 0.25 m. Each also
+had at least five aligned track IDs and an observed forward pass spanning 80% of the line
+in at least two reviewed stationary windows. The plan-view review checked kerbs, walls,
+duplicates and approach ends. A Broadway line carrying a turn towards Columbus stayed
+pending after its plan-view review.
+
+The painter saved and read back 24 lane marks across eight sites in this pass. The local
+review includes 98 lane records across all 24 surveys, counting the 72 frozen marks and two
+previous 3rd–Folsom saves. The same exported trail rows were scored against the saved geometry
+before and after the edits. The table counts in-corridor moving rows with compatible heading
+as a share of all moving rows in the stationary windows.
+
+| Survey             | New saved marks | Compared moving rows | Aligned before | Aligned after |
+| ------------------ | --------------: | -------------------: | -------------: | ------------: |
+| 1st–Mission        |               3 |               52,225 |          10.9% |         27.2% |
+| Bush–Powell        |               1 |               39,790 |          50.0% |         65.8% |
+| Columbus–Broadway  |               7 |               87,577 |          25.3% |         50.3% |
+| Embarcadero–Bay    |               2 |               36,470 |           6.8% |         16.1% |
+| Embarcadero–Folsom |               4 |               45,342 |          16.8% |         41.3% |
+| Howard–6th         |               3 |               36,683 |          15.9% |         27.9% |
+| Hyde–O’Farrell     |               3 |               25,872 |          10.6% |         40.9% |
+| Lombard–Broderick  |               1 |               88,145 |          49.5% |         51.8% |
+| **Total**          |          **24** |          **412,104** |      **26.7%** |     **42.6%** |
+
+Across the eight sites, 65,490 additional exported moving rows aligned with a saved lane.
+The audit is a geometry and heading screen using software tracks. Independent object labels
+are still needed to measure car precision and recall. In Columbus–Broadway, the count of
+unresolved tracks with predominantly aligned rows rose from 17 to 70 as the saved geometry
+covered more of the roadway. These cases are candidates for class review.
+
+The final manual Folsom edit receipt, `embarcadero-folsom/staged/extension-save.json`
+under the local review directory, has SHA-256
+`16ffee3acc0064205894a5f52fc0a1cca8334a58c2c33bbc7c0f7d55e4e611e3`.
+The two matched trail receipts in `saved-view-audits`, `columbus-broadway.after.json` and
+`embarcadero-folsom.after.json`, have SHA-256
+`c0e2d8d52051b23c92d87cc4c9a171e373d58f06858857c36752ba37f63a369a`
+and `5201aca9a202d9e4d26516a85bac394296f954f3fab4df32287aa5720949a542`.
+
+Release still requires reviewed references, capture-valid placement and coverage for the
+remaining directions. The outstanding checks follow the [corpus review](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
 
 ### Peak speed in the replay
 
