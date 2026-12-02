@@ -523,13 +523,12 @@ layout: survey.njk
             <span class="scene-switch__track" aria-hidden="true"></span>
             <span>Street geometry</span>
           </label>
-          {% if googleSceneryEnabled %}
           <label class="scene-switch scene-switch--sub" hidden>
             <input type="checkbox" id="scene-lanes" role="switch" checked>
             <span class="scene-switch__track" aria-hidden="true"></span>
             <span>Lane geometry</span>
           </label>
-          {% endif %}
+          <button id="scene-lanes-next" class="scene-chip scene-chip--ghost" type="button" hidden>Next reviewed lane window</button>
           {% endif %}
           {% if view.hasPointCloud %}
           <label class="scene-switch">
@@ -758,7 +757,9 @@ layout: survey.njk
             </p>
             <p>
               The speed figures are computed from the same tracks: each vehicle track above
-              5 mph counts once, at its highest observed speed.
+              5 mph counts once, at its highest observed speed. In the replay, a vehicle’s label
+              and speed colour use its peak across the shown recording. Trails show speed as it
+              changed along the path.
             </p>
             {% if view.hasPlayback %}
             <p>

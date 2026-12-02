@@ -187,3 +187,27 @@ The [scene refresh record](scene-export-refresh-2026-11.md) records each source 
 The capture, original labels, and future review output belong on the attached LiDAR volume.
 The audit establishes exported playback behaviour. A reviewed replay is needed to measure
 classifier accuracy and identity continuity.
+
+## Public overlay and replay peak release
+
+The public release adds scoped lane geometry to all 24 surveys in the review batch. The
+72 directed corridors cover 40 reviewed windows. The site selects the layer using the
+recording fingerprint, start timestamp and review interval, with placement checked against
+the survey's existing vector geometry. Both Folsom surveys have reviewed corridors with
+coverage gaps on Folsom Street itself. The layer displays reviewed geometry and evidence of
+where it applies. Lane matching and road-user classification have their own scoring work.
+
+Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
+replay uses instantaneous speeds from the frames the viewer can actually show. A running
+maximum can include speed from before the part, so the display does not use it. A label can
+appear on an unresolved first box if the same part later records a motor-vehicle class. An
+explicit pedestrian or cyclist label keeps its recorded meaning. The published car histogram
+keeps its original population and recorded speed table. Speed traces show the samples that
+made up the movement, while the box's speed tier stays fixed once the class is motor vehicle.
+
+The [published scene asset workflow](../../../tools/s2-archive/README.md#street-geometry-from-gerardus)
+reproduces the static overlays from the verified batch and checks the timeline backfill. The
+lane layer carries the accepted placement and review and snapshot fingerprints. The review
+source is the project's survey measurements and operator-approved geometry in Gerardus. The
+assets are supplied for the public velocity.report surveys under D-39. A separate dataset
+licence has yet to be declared.

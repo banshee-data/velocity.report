@@ -287,6 +287,9 @@ function loadRecording(
     // Gerardus's street geometry, written only where the site's pose is
     // accepted (tools/s2-archive/scene-vectors.py).
     hasVectors: fs.existsSync(path.join(dir, "vectors", "vectors.geojson.gz")),
+    hasReviewedLanes: fs.existsSync(
+      path.join(dir, "vectors", "reviewed-lanes.json"),
+    ),
     speed,
     families: speed ? ["speed"] : [],
   };

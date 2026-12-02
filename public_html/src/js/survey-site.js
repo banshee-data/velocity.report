@@ -118,6 +118,11 @@ export async function mountSurveySite(
           ? `${base}/vectors/vectors.geojson.gz`
           : null,
         vectorsToggle: byId("scene-vectors"),
+        reviewedLanesURL: survey.recording.hasReviewedLanes
+          ? `${base}/vectors/reviewed-lanes.json`
+          : null,
+        lanesToggle: byId("scene-lanes"),
+        nextLaneWindow: byId("scene-lanes-next"),
         scenery:
           config.googleScenery && !captureView
             ? {
@@ -130,7 +135,6 @@ export async function mountSurveySite(
                 revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
                 status: byId("scene-scenery-status"),
-                lanesToggle: byId("scene-lanes"),
                 controlPointsToggle: byId("scene-control-points"),
               }
             : undefined,

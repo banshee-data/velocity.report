@@ -56,6 +56,9 @@ The [scene refresh report](../docs/lidar/operations/scene-export-refresh-2026-11
 subsequent replay/export coverage and rendered acceptance checks.
 The [survey box audit](../docs/lidar/operations/survey-box-lifecycle-audit.md) gives exact
 replay seeks for changing class and speed labels, plus a read-only check of the peak table.
+The replay reads each part's `replay_vehicle_peaks_mps` at load time. It shows that peak from
+first appearance and applies the corresponding speed colour on vehicle boxes. Trails use the
+speed at each displayed sample. The car histogram has its own recorded population and peak table.
 The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
 proposes stable peak cues, density and turns by approach, and stacked speed distributions.
 

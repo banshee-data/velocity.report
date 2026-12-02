@@ -24,12 +24,13 @@ export function ashburyLaneStyleEnabled(collection) {
   );
 }
 
-export function isAshburyLane(feature) {
-  const p = feature.properties;
+export function isSavedTravelLane(feature) {
+  const p = feature?.properties;
   return (
     p?.layer === "street_use" &&
     p.kind === "travel_lane" &&
     feature.geometry?.type === "LineString" &&
+    Array.isArray(feature.geometry.coordinates) &&
     feature.geometry.coordinates.length > 1
   );
 }
@@ -146,7 +147,7 @@ export function ashburyLaneStrokes(collection) {
   const laneEnds = new Map();
   const arrows = [];
   for (const feature of collection.features ?? []) {
-    if (!isAshburyLane(feature)) continue;
+    if (!isSavedTravelLane(feature)) continue;
     const {
       bound,
       street,

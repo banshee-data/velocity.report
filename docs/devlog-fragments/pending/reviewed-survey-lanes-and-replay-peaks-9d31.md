@@ -1,0 +1,1 @@
+- Added reviewed lane overlays to 24 public survey replays and fixed vehicle peak-speed labels and colouring from the first displayed box. [Audit and release checks](../../lidar/operations/survey-box-lifecycle-audit.md#public-overlay-and-replay-peak-release)

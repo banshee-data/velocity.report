@@ -19,7 +19,7 @@ import { horizonBasis } from "./scene-horizon.js";
 import {
   ashburyLaneStrokes,
   ashburyLaneStyleEnabled,
-  isAshburyLane,
+  isSavedTravelLane,
 } from "./scene-lane-markings.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 
@@ -235,7 +235,7 @@ export function vectorLayers(collection) {
     const props = f.properties ?? {};
     const style = VECTOR_STYLE[props.layer];
     if (!style || !f.geometry) continue;
-    if (ashburyLanes && isAshburyLane(f)) continue;
+    if (ashburyLanes && isSavedTravelLane(f)) continue;
     if (props.layer === "observed" && props.kind === "facade") continue;
     if (
       props.layer === "footprints" &&
@@ -375,6 +375,103 @@ export function createVectorGroup(collection) {
     group.add(marks);
   }
   return group;
+}
+
+/** Reviewed lane marks are drawn only with the capture and pose they reviewed. */
+export function createReviewedLaneGroups(collection) {
+  const review = collection.reviewed_travel_lanes;
+  if (
+    review?.schema !== "reviewed_lane_scope_v1" ||
+    !Array.isArray(review.features) ||
+    !Array.isArray(review.scopes)
+  )
+    return [];
+  const features = new Map(
+    review.features.filter(isSavedTravelLane).map((f) => [f.id, f]),
+  );
+  return review.scopes.flatMap((scope) => {
+    if (
+      !scope ||
+      !/^[0-9a-f]{64}$/.test(scope.source_vrlog_sha256 ?? "") ||
+      ![scope.part_start_ns, scope.start_ns, scope.end_ns].every(
+        (value) => typeof value === "string" && /^[0-9]+$/.test(value),
+      ) ||
+      !Array.isArray(scope.feature_ids) ||
+      !scope.feature_ids.length ||
+      new Set(scope.feature_ids).size !== scope.feature_ids.length ||
+      !scope.feature_ids.every((id) => features.has(id))
+    )
+      return [];
+    const start = BigInt(scope.start_ns);
+    const end = BigInt(scope.end_ns);
+    if (start >= end) return [];
+    const group = createVectorGroup({
+      ...collection,
+      features: scope.feature_ids.map((id) => features.get(id)),
+    });
+    group.userData.laneScope = {
+      site: collection.site,
+      fingerprint: scope.source_vrlog_sha256,
+      partStart: scope.part_start_ns,
+      start,
+      end,
+    };
+    group.visible = false;
+    return [group];
+  });
+}
+
+function scopeMatchesPart(scope, header) {
+  return (
+    header?.site === scope.site &&
+    header.source_vrlog_sha256 === scope.fingerprint &&
+    header.start_ns === scope.partStart
+  );
+}
+
+/** Seek targets inside the reviewed windows on the composed replay clock. */
+export function laneWindowSeeks(groups, parts) {
+  let offset = 0;
+  const times = new Set();
+  for (const part of parts) {
+    for (const group of groups) {
+      const scope = group.userData.laneScope;
+      if (!scope || !scopeMatchesPart(scope, part.header)) continue;
+      const start = BigInt(scope.partStart);
+      const first = Math.max(
+        0,
+        Number(scope.start - start) / 1e9 - part.startUs / 1e6,
+      );
+      const last = Math.min(
+        part.durationSec,
+        Number(scope.end - start) / 1e9 - part.startUs / 1e6,
+      );
+      if (last > first) times.add(offset + (first + last) / 2);
+    }
+    offset += part.durationSec;
+  }
+  return [...times].sort((a, b) => a - b);
+}
+
+export function showLaneGroups(groups, visible, header, offsetUs) {
+  const partStart = header?.start_ns;
+  const at =
+    typeof partStart === "string" &&
+    /^[0-9]+$/.test(partStart) &&
+    Number.isSafeInteger(offsetUs) &&
+    offsetUs >= 0
+      ? BigInt(partStart) + BigInt(offsetUs) * 1000n
+      : null;
+  for (const group of groups) {
+    const scope = group.userData.laneScope;
+    group.visible =
+      visible &&
+      (!scope ||
+        (at !== null &&
+          scopeMatchesPart(scope, header) &&
+          at >= scope.start &&
+          at < scope.end));
+  }
 }
 
 /** Ground at its registered heights, independent of the street-geometry switch. */

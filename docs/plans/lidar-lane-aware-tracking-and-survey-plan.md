@@ -150,6 +150,11 @@ for shared geometry and thresholded aggregates.
 
 ### First implementation and rollout
 
+The public release assets cover 72 approved directed corridors in 40 windows across 24 surveys.
+The replay label and vehicle speed colour use the maximum instantaneous speed in the retained
+frames of each part. The part index supplies the value on the first visible box, including
+before a vehicle class settles. See the [survey release checks](../lidar/operations/survey-box-lifecycle-audit.md#public-overlay-and-replay-peak-release).
+
 1. **Publish the reviewed lane layer.** Use the frozen Gerardus export to stage the 72 reviewed
    directed corridors for the 24 survey scenes. Recheck each feature revision, accepted pose,
    scene fingerprint and reviewed time window against the current public assets. Record the

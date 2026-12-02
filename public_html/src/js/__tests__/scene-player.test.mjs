@@ -20,6 +20,7 @@ import {
   SPEED_BAND_DIM_OPACITY,
   speedBandOpacity,
   speedBandTracks,
+  surveyReplaySpeed,
 } from "../scene-player.js";
 import { toSceneY } from "../scene-coords.js";
 import { SCENE_COLOURS, surveyTrackColour } from "../scene-colours.js";
@@ -978,4 +979,38 @@ test("the 40 mph accent stays visible through a smooth, sub-1 Hz brightness puls
     Math.abs(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS / 2) - 0.88) < 1e-12,
   );
   assert.equal(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS), 1);
+});
+
+describe("survey replay speed", () => {
+  test("stays at its part peak from the first unresolved frame through later seeks", () => {
+    const peaks = { x: 26.02 / MPS_TO_MPH };
+    for (const [c, spd] of [
+      ["dynamic", 1],
+      ["car", 7],
+      ["car", peaks.x],
+      [undefined, 3],
+    ]) {
+      const sample = surveyReplaySpeed({ id: "x", c, spd }, peaks);
+      assert.equal(sample.label, "26.0 mph");
+      assert.equal(sample.speed, peaks.x);
+      assert.equal(sample.vehicle, c === "car");
+    }
+    assert.equal(
+      surveyReplaySpeed({ id: "x", c: "car" }, { x: 2 }).label,
+      "4.4 mph",
+    );
+  });
+
+  test("preserves explicitly recorded non-motor classes and older exports", () => {
+    assert.equal(
+      surveyReplaySpeed({ id: "x", c: "cyclist" }, { x: 12 }).label,
+      "",
+    );
+    assert.equal(
+      surveyReplaySpeed({ id: "x", c: "car", spd: 7 }, {}).speed,
+      null,
+    );
+    const older = surveyReplaySpeed({ id: "x", c: "truck", spd: 7 }, null);
+    assert.deepEqual(older, { vehicle: true, speed: 7, label: null });
+  });
 });

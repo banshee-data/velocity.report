@@ -261,6 +261,19 @@ and `SCENE_SPEED_MODE` if an experiment needs different ones.
 
 ### Street geometry from Gerardus
 
+The public survey overlay uses derived `vectors/reviewed-lanes.json` files prepared from a
+verified Gerardus review batch. The approved centreline, capture fingerprint and review window
+travel together. The viewer loads the overlay from the static survey assets. To reproduce or
+check the published files, use the batch on the attached LiDAR evidence volume.
+
+```sh
+python3 tools/s2-archive/publish-reviewed-lanes.py --check "$SURVEY_LANE_BATCH"
+python3 tools/s2-archive/backfill-track-peaks.py --replay --check public_html/src/scenes/*/assets
+```
+
+The replay peak is calculated from retained instantaneous frame speeds. Each scene part has its
+own track IDs and peak table. The backfill preserves all existing histogram and direction data.
+
 Where a site has a pose an operator accepted in Gerardus, a rebuilt scene also
 carries Gerardus's street geometry, `assets/vectors/vectors.geojson.gz`: kerbs,
 building walls and roof planes where the site's bundle has them, building
