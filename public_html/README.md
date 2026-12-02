@@ -196,7 +196,7 @@ uses the published vertical axis where that placement is unavailable. Unlisted s
 25° elevation and 100 m camera-to-target distance in
 `src/_data/surveyViewerDefaults.json`. That file also holds the site-specific distances and
 the cutaway defaults that take effect when Google imagery is enabled. Add `?debug=true`
-to a survey URL to inspect the current elevation and distance.
+(or the shorthand `?debug-true`) to a survey URL to inspect the current elevation and distance.
 
 When the experimental feature and browser key are configured, the page offers one
 Google 3D imagery toggle. Opting in applies the layer to visible previews with accepted

@@ -298,7 +298,10 @@ export function createSceneCamera({
     minDistance = Math.max(MIN_DISTANCE, span * 0.05);
     maxDistance = state.baseDistance * 4;
     if (Number.isFinite(orbitDistanceM) && orbitDistanceM > 0) {
-      minDistance = Math.min(minDistance, orbitDistanceM);
+      minDistance = Math.max(
+        MIN_DISTANCE,
+        Math.min(minDistance, orbitDistanceM),
+      );
       maxDistance = Math.max(maxDistance, orbitDistanceM);
     }
     apply();

@@ -164,6 +164,23 @@ test("locking Fly to a framed view keeps the target, elevation and distance over
   controller.dispose();
 });
 
+test("the configured orbit distance preserves the camera safety minimum", () => {
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 2000);
+  const controller = createSceneCamera({ camera, element: element(), THREE });
+  const bounds = { centerX: 0, centerZ: 0, groundY: 0, span: 100 };
+  const vantage = { polar_deg: 65, level_orbit: true };
+  for (const [configured, expected] of [
+    [1, 3],
+    [4, 4],
+    [200, 200],
+  ]) {
+    controller.frame({ ...bounds, orbitDistanceM: configured });
+    controller.applyVantage(vantage, { distanceM: configured });
+    near(camera.position.distanceTo(controller.target), expected);
+  }
+  controller.dispose();
+});
+
 test("a reviewed orbit holds its elevation above the true horizon on sloped terrain", () => {
   const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 2000);
   const controller = createSceneCamera({ camera, element: element(), THREE });

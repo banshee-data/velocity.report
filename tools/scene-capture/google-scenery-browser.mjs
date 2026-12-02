@@ -534,7 +534,7 @@ test("Fly retains the framed angle and distance and camera debug collapses", asy
   });
   const trace = await intercept(context, server);
   const page = await context.newPage();
-  await openScene(page, server.url + first + "?debug=true");
+  await openScene(page, server.url + first + "?debug-true");
   await pauseViewer(page);
   const panel = page.locator("#scene-camera-debug");
   await panel.waitFor();
