@@ -486,8 +486,15 @@ in at least two reviewed stationary windows. The plan-view review checked kerbs,
 duplicates and approach ends. A Broadway line carrying a turn towards Columbus stayed
 pending after its plan-view review.
 
-The painter saved and read back 24 lane marks across eight sites in this pass. The local
-review includes 98 lane records across all 24 surveys, counting the 72 frozen marks and two
+A separate westbound Broadway proposal on segment `3154000` disagreed across the two
+half fits, and its proposed width was 2.48 m. In the painter, four paired paint locations
+measured 3.28–3.38 m. Five original measured passages in four stationary windows
+supported both ends of the 15.0 m painted portion. The painter saved that portion as a
+3.35 m westbound line and preserved its endpoints to within 0.01 mm. It reported a
+missing posted lane limit.
+
+The painter saved and read back 25 lane marks across eight sites in this pass. The local
+review includes 99 lane records across all 24 surveys, counting the 72 frozen marks and two
 previous 3rd–Folsom saves. The same exported trail rows were scored against the saved geometry
 before and after the edits. The table counts in-corridor moving rows with compatible heading
 as a share of all moving rows in the stationary windows.
@@ -496,15 +503,15 @@ as a share of all moving rows in the stationary windows.
 | ------------------ | --------------: | -------------------: | -------------: | ------------: |
 | 1st–Mission        |               3 |               52,225 |          10.9% |         27.2% |
 | Bush–Powell        |               1 |               39,790 |          50.0% |         65.8% |
-| Columbus–Broadway  |               7 |               87,577 |          25.3% |         50.3% |
+| Columbus–Broadway  |               8 |               87,577 |          25.3% |         51.0% |
 | Embarcadero–Bay    |               2 |               36,470 |           6.8% |         16.1% |
 | Embarcadero–Folsom |               4 |               45,342 |          16.8% |         41.3% |
 | Howard–6th         |               3 |               36,683 |          15.9% |         27.9% |
 | Hyde–O’Farrell     |               3 |               25,872 |          10.6% |         40.9% |
 | Lombard–Broderick  |               1 |               88,145 |          49.5% |         51.8% |
-| **Total**          |          **24** |          **412,104** |      **26.7%** |     **42.6%** |
+| **Total**          |          **25** |          **412,104** |      **26.7%** |     **42.7%** |
 
-Across the eight sites, 65,490 additional exported moving rows aligned with a saved lane.
+Across the eight sites, 66,051 additional exported moving rows aligned with a saved lane.
 The audit is a geometry and heading screen using software tracks. Independent object labels
 are still needed to measure car precision and recall. In Columbus–Broadway, the count of
 unresolved tracks with predominantly aligned rows rose from 17 to 70 as the saved geometry
@@ -513,9 +520,11 @@ covered more of the roadway. These cases are candidates for class review.
 The final manual Folsom edit receipt, `embarcadero-folsom/staged/extension-save.json`
 under the local review directory, has SHA-256
 `16ffee3acc0064205894a5f52fc0a1cca8334a58c2c33bbc7c0f7d55e4e611e3`.
-The two matched trail receipts in `saved-view-audits`, `columbus-broadway.after.json` and
-`embarcadero-folsom.after.json`, have SHA-256
-`c0e2d8d52051b23c92d87cc4c9a171e373d58f06858857c36752ba37f63a369a`
+The manual Broadway save receipt, `placed-review/staged/columbus-broadway/manual-broadway-save.json`,
+has SHA-256 `5d7357fb99eb05768d7157efa336de8e92ed434db964cecfad56d8d2712319f5`.
+The two matched trail receipts in `saved-view-audits`, `columbus-broadway.after-extended.json`
+and `embarcadero-folsom.after.json`, have SHA-256
+`5c94bd0774157a4ab7c3df114253e614a7247b44ef6fd06bbe00a8517cc4dcda`
 and `5201aca9a202d9e4d26516a85bac394296f954f3fab4df32287aa5720949a542`.
 
 Release still requires reviewed references, capture-valid placement and coverage for the
