@@ -2,10 +2,9 @@
 # Dockerfile.static-build — hermetic toolchain for fully-static
 # linux/{amd64,arm64} velocity-report binaries.
 #
-# Pin policy: every input that affects the binary's bytes is pinned to
-# a content digest. Base image to a registry sha256, toolchain tarballs
-# to upstream-published sha256s. Updates are explicit edits to this
-# file, not "what happened to be on the network today."
+# The base image is pinned by registry digest. The Go bootstrap and Zig
+# archives are pinned by upstream SHA-256. The Go compiler version comes
+# from go.mod and Go verifies its download against the signed checksum database.
 #
 # Driven by scripts/build-radar-static.sh — not intended to be invoked
 # directly.
@@ -13,15 +12,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1 — toolchain. Rarely invalidated (only when these ARGs change).
 # ---------------------------------------------------------------------------
-FROM debian:bookworm-slim@sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3 AS toolchain
-
-ARG TARGETARCH
-ARG GO_VERSION=1.27.1
-ARG GO_SHA256_AMD64=63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445
-ARG GO_SHA256_ARM64=3450b45a3f9ee8568792736a5c5e70a1f2e9b36c35a8f74958c03e51d7d92bec
-ARG ZIG_VERSION=0.13.0
-ARG ZIG_SHA256_AMD64=d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea
-ARG ZIG_SHA256_ARM64=041ac42323837eb5624068acd8b00cd5777dac4cf91179e8dad7a7e90dd0c556
+FROM debian:bookworm-slim@sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3 AS toolchain-base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl xz-utils \
@@ -30,30 +21,50 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         file \
     && rm -rf /var/lib/apt/lists/*
 
-# The base image follows Docker's native build platform. Use matching Go and
-# Zig toolchains: an AMD64 compiler in an ARM64 Linux VM is emulated and has
-# previously left an ARM64 build stuck for hours. Both toolchains can still
-# cross-compile the linux/{amd64,arm64} release targets below.
-RUN case "$TARGETARCH" in \
-        amd64) toolchain_arch=amd64; zig_arch=x86_64; go_sha="$GO_SHA256_AMD64"; zig_sha="$ZIG_SHA256_AMD64" ;; \
-        arm64) toolchain_arch=arm64; zig_arch=aarch64; go_sha="$GO_SHA256_ARM64"; zig_sha="$ZIG_SHA256_ARM64" ;; \
+FROM toolchain-base AS go-toolchain
+
+ARG TARGETARCH
+ARG GO_VERSION
+ARG GO_BOOTSTRAP_VERSION=1.27.1
+ARG GO_BOOTSTRAP_SHA256_AMD64=63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445
+ARG GO_BOOTSTRAP_SHA256_ARM64=3450b45a3f9ee8568792736a5c5e70a1f2e9b36c35a8f74958c03e51d7d92bec
+
+# Use the native Go compiler on each build platform. The bootstrap verifies
+# the exact requested toolchain and stays out of the final toolchain stage.
+RUN set -eu; \
+    : "${GO_VERSION:?pass the Go version from go.mod}"; \
+    case "$TARGETARCH" in \
+        amd64) bootstrap_sha="$GO_BOOTSTRAP_SHA256_AMD64" ;; \
+        arm64) bootstrap_sha="$GO_BOOTSTRAP_SHA256_ARM64" ;; \
         *) echo "unsupported Docker build architecture: $TARGETARCH" >&2; exit 1 ;; \
-    esac \
-    && echo "$toolchain_arch $zig_arch" > /tmp/toolchain-arch \
-    && curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-${toolchain_arch}.tar.gz" \
-    && echo "${go_sha}  /tmp/go.tar.gz" | sha256sum -c - \
-    && tar -C /usr/local -xzf /tmp/go.tar.gz \
-    && rm /tmp/go.tar.gz
+    esac; \
+    curl -fsSL -o /tmp/go-bootstrap.tar.gz "https://go.dev/dl/go${GO_BOOTSTRAP_VERSION}.linux-${TARGETARCH}.tar.gz"; \
+    echo "${bootstrap_sha}  /tmp/go-bootstrap.tar.gz" | sha256sum -c -; \
+    tar -C /usr/local -xzf /tmp/go-bootstrap.tar.gz; \
+    go_root="$(GOTOOLCHAIN="go${GO_VERSION}" GOPROXY=https://proxy.golang.org \
+        GOSUMDB=sum.golang.org GOPATH=/tmp/go-toolchain-cache /usr/local/go/bin/go env GOROOT)"; \
+    cp -a "$go_root" /selected-go; \
+    test "$(GOTOOLCHAIN=local /selected-go/bin/go env GOVERSION)" = "go${GO_VERSION}"; \
+    rm -rf /tmp/go-bootstrap.tar.gz /tmp/go-toolchain-cache /usr/local/go
+
+FROM toolchain-base AS toolchain
+
+ARG TARGETARCH
+ARG ZIG_VERSION=0.13.0
+ARG ZIG_SHA256_AMD64=d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea
+ARG ZIG_SHA256_ARM64=041ac42323837eb5624068acd8b00cd5777dac4cf91179e8dad7a7e90dd0c556
+
+COPY --from=go-toolchain /selected-go /usr/local/go
 ENV PATH=/usr/local/go/bin:$PATH \
     GOTOOLCHAIN=local
 
 # Zig (SHA-verified before extract). Used as the cgo C compiler
 # targeting <arch>-linux-musl.
 RUN set -eux; \
-    read toolchain_arch zig_arch < /tmp/toolchain-arch; \
-    case "$toolchain_arch" in \
-        amd64) zig_sha="$ZIG_SHA256_AMD64" ;; \
-        arm64) zig_sha="$ZIG_SHA256_ARM64" ;; \
+    case "$TARGETARCH" in \
+        amd64) zig_arch=x86_64; zig_sha="$ZIG_SHA256_AMD64" ;; \
+        arm64) zig_arch=aarch64; zig_sha="$ZIG_SHA256_ARM64" ;; \
+        *) echo "unsupported Docker build architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o /tmp/zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-linux-${zig_arch}-${ZIG_VERSION}.tar.xz" \
     && echo "${zig_sha}  /tmp/zig.tar.xz" | sha256sum -c - \

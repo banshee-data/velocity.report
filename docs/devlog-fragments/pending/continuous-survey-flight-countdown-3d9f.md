@@ -1,0 +1,1 @@
+- Kept the survey flight in one camera view with a smooth pitch between the two orbit angles, and showed the time to departure beside Next site.

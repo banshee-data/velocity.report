@@ -1,5 +1,7 @@
 import { surveySpeedTier } from "./survey-model.js";
 
+const SPEED_RED = 0xf25f5c;
+
 // Shared colour roles for the game, the homepage illustration and the surveys.
 // The site stylesheet exposes these same values to the DOM.
 export const SCENE_COLOURS = Object.freeze({
@@ -15,7 +17,9 @@ export const SCENE_COLOURS = Object.freeze({
   surveyCarFast: 0xdc7840,
   surveyCycle: 0xbc98f2,
   surveyBird: 0x9d9ba3,
-  speedP98: 0xf25f5c,
+  surveyCarHigh: SPEED_RED,
+  surveyCarExtreme: 0xffffff,
+  speedP98: SPEED_RED,
   walking: 0x10b981,
   primary: 0x10b981,
   primaryInk: 0x07090c,
@@ -67,19 +71,41 @@ export function sceneTrackColour(className) {
   return SCENE_COLOURS.dynamic;
 }
 
-export const SURVEY_CAR_COLOURS = Object.freeze({
-  under: SCENE_COLOURS.surveyCarSlow,
-  over: SCENE_COLOURS.surveyCarFast,
-  p98: SCENE_COLOURS.speedP98,
-});
+const SURVEY_COLOUR_ROLES = {
+  under: "surveyCarSlow",
+  over: "surveyCarFast",
+  high: "surveyCarHigh",
+  extreme: "surveyCarExtreme",
+};
+export function surveyPinColour(tone) {
+  return SURVEY_CAR_COLOURS[tone] ?? 0x7c8898;
+}
 
-export function surveyTrackColour(className, mph, p98) {
-  if (className === "car")
+export const SURVEY_CAR_COLOURS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SURVEY_COLOUR_ROLES).map(([tier, role]) => [
+      tier,
+      SCENE_COLOURS[role],
+    ]),
+  ),
+);
+export const SURVEY_CAR_CSS_COLOURS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SURVEY_COLOUR_ROLES).map(([tier, role]) => [
+      tier,
+      SCENE_CSS_COLOURS[role],
+    ]),
+  ),
+);
+
+export function surveyTrackColour(className, speed, mphPerUnit = 1) {
+  const kind = roadUserKind(className);
+  if (kind === "vehicle")
     return (
-      SURVEY_CAR_COLOURS[surveySpeedTier(mph, p98)] ?? SCENE_COLOURS.dynamic
+      SURVEY_CAR_COLOURS[surveySpeedTier(speed, mphPerUnit)] ??
+      SCENE_COLOURS.dynamic
     );
-  if (roadUserKind(className) === "cycle") return SCENE_COLOURS.surveyCycle;
+  if (kind === "cycle") return SCENE_COLOURS.surveyCycle;
   if (className === "bird") return SCENE_COLOURS.surveyBird;
-  if (roadUserKind(className) === "vehicle") return SCENE_COLOURS.dynamic;
   return sceneTrackColour(className);
 }

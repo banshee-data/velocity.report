@@ -70,6 +70,9 @@ export function createBuildingMask(collection) {
         !b.rings.slice(1).some((r) => inRing([x, y], r)),
     );
   return {
+    get footprints() {
+      return buildings.map(({ rings }) => rings);
+    },
     contains,
     hides: (t) => contains(t.x, t.y) || contains(t.bx ?? t.x, t.by ?? t.y),
     crosses: (a, b) =>

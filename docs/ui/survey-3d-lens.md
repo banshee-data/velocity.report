@@ -23,8 +23,7 @@ checked against it without the design file.
   The others dim; class colours stay as they are.
 - **Picker.** `/surveys/` becomes one 3D overview of the city with a pin per site and a list
   beside it.
-  - Each pin's stem height is the site's P85, and its colour shows whether P85 is under or over
-    the posted limit.
+  - Each pin's stem height and speed colour follow the site's median (P50).
   - Choosing a site flies the camera in, changes the address to `/surveys/<id>/` without a reload
     and brings in the Lens layout. `← Surveys` flies back out.
 
@@ -42,10 +41,40 @@ directory and the redesigned recording comparison, which are a separate directio
 | Band membership                     | `vehicle_speed.track_peaks` (id, peak mph, bucket start)                   |
 | Breadcrumb cell                     | the L13 display token in `scenes.json`                                     |
 | Imagery                             | opt-in Google 3D scenery, [documented separately](google-3d-scenery.md)    |
-| Pin height and colour               | each site's latest P85 against its posted limit                            |
+| Pin height and colour               | each site's latest P50 and its fixed speed band                            |
 
 Every value is measured. Sites with no published recording get a neutral pin with no height. A
 null P98 shows the existing insufficient-data wording instead of a number.
+
+## Playlist flight
+
+Repeat all starts warming the next recording and showing the countdown in the final 20 seconds of
+wall time at the current replay speed. The viewer draws the next recording's first frame before
+takeoff, then departs on the first available tangent. If the recording ends first, it loops while
+the viewer waits. The camera follows the tangent for 4.2 seconds with a climb proportional to the
+distance. On level ground the climb reaches a 15° grade. Camera pitch follows the two survey
+viewing angles. The new route appears on landing with the next recording already playing.
+
+When Google scenery is enabled, the flight streams through the active renderer and passes it to
+the next survey when both recordings have checked placement. Attribution follows the visible
+tiles during the flight. A full page load needs separate activation.
+
+Under **Layers → Google 3D imagery**, **Aerial cutaway** starts off at every site, including
+Ashbury–Downey. Enable it to open a sightline through foreground building faces in the aerial
+view, whether Fly is running or paused. The opening narrows towards the survey origin and ends
+there. Façades beside that opening and across the street beyond the origin stay visible.
+
+The flight uses the survey picker’s coastline and mapped positions. Both Next site and Repeat all
+bring a stationary or non-aerial camera onto the aerial orbit before departure. Fly continues
+orbiting after landing. With reduced motion, an active aerial orbit still carries through the
+flight, while a stationary or non-aerial view uses a direct handoff. Sites without a mapped tangent
+also use a direct handoff.
+
+Wide desktop and fullscreen place a fixed north-up survey map below the recording metadata. The
+height bars show median speed and the current site's coin pulses every five seconds. Next site
+shows the departure countdown while the destination loads. Choose a pin or activate Go on the
+countdown to skip the wait. The camera eases onto the destination's orbit before the handoff.
+See the [Fly motion constraints](../plans/ui-survey-flight-motion-plan.md).
 
 ## Speed bands
 
@@ -63,6 +92,29 @@ export without the list shows no band buttons.
 
 The band buttons are the accessible control, and clicking a bar presses the same button. A
 selected band outlines its bar and fades the others. A label dims with its box.
+
+## Speed colours and traffic timeline
+
+The survey uses the same speed bands for chart bars, percentile markers, metrics and vehicle
+overlays. Each percentile takes the colour of its measured speed. The posted limit remains a
+separate reference.
+
+| Recorded speed         | Colour                |
+| ---------------------- | --------------------- |
+| Below 20 mph           | Blue                  |
+| 20 mph to below 30 mph | Orange                |
+| 30 mph to below 40 mph | Red                   |
+| 40 mph and above       | White with black text |
+
+Each playback bucket shows the mean number of vehicles present per retained frame. The stack
+starts at the zero line with white, then red, orange and blue. Pedestrian and cycle counts use
+the lower half of the strip. The public-site build derives the counts from current speeds in
+the published replay frames using the existing `timeline.json` bucket width. A partial frame
+bucket or a bucket missing vehicle speeds shows the exported total in grey.
+
+The red beacon keeps its downward dashes, with two passes per second. The white beacon and
+white sections of the trail use a shallow brightness pulse once every 1.6 seconds. The cues
+stay steady while playback is paused or reduced motion is enabled.
 
 ## As built
 
@@ -94,8 +146,8 @@ selected band outlines its bar and fades the others. A label dims with its box.
 - **Overview.** `/surveys/` opens on a three.js overview of the city (`src/js/survey-overview.js`).
   - Positions are metres from the city frame origin (37.76° N, 122.44° W). The projection is
     local equirectangular, which is ample for neighbourhood-level field-map positions.
-  - The overview draws the coastline and one pin per located site. Pin height follows the
-    latest P85, and the colour shows P85 against the posted limit.
+  - The overview draws the coastline and one pin per located site. Pin height and speed colour
+    follow the latest recording's P50.
   - Drag turns the view. The camera is offset so the pins sit clear of the list panel.
 - **List.** Each row is an ordinary link to the site page. Rows and pins highlight each other.
   Search filters the rows.

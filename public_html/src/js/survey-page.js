@@ -19,6 +19,7 @@ import {
   pct,
   shareAbove,
   SURVEY_SPEED_THRESHOLD_MPH,
+  surveySpeedTier,
 } from "./survey-model.js";
 import {
   bandBarStyle,
@@ -167,17 +168,20 @@ export function compareSearch(ids, baseId) {
 const sensorTag = (kind) =>
   `<span class="sv-sensor sv-sensor--${esc(kind)}">${esc((SENSORS[kind] ?? SENSORS.unknown).tag)}</span>`;
 
+function speedHTML(text, tier) {
+  return tier
+    ? `<span class="sv-speed-ink" data-speed-tone="${tier}">${esc(text)}</span>`
+    : esc(text);
+}
+
 const findingHTML = (segments) =>
   segments
-    .map((s) =>
-      s.tone === "strong"
-        ? `<b>${esc(s.text)}</b>`
-        : s.tone === "over"
-          ? `<span class="sv-over">${esc(s.text)}</span>`
-          : s.tone === "max"
-            ? `<span class="sv-finding__max">${esc(s.text)}</span>`
-            : esc(s.text),
-    )
+    .map((s) => {
+      const body = speedHTML(s.text, s.speedTone);
+      if (s.tone === "strong") return `<b>${body}</b>`;
+      if (s.tone === "over") return `<span class="sv-over">${body}</span>`;
+      return body;
+    })
     .join("");
 
 function signed(value, unit) {
@@ -249,7 +253,7 @@ export function renderCompare(data, selection) {
           `<tr><th scope="row"><span class="sv-mono">${esc(row.label)}</span> <span class="sv-ctable__name">${esc(row.name)}</span></th>${row.values
             .map(
               (v, i) =>
-                `<td class="${recs[i].id === base.id ? "is-base" : ""}${recs[i].id === latest.id ? " is-latest" : ""}">${row.share ? pct(v) : mph(v)}</td>`,
+                `<td class="${recs[i].id === base.id ? "is-base" : ""}${recs[i].id === latest.id ? " is-latest" : ""}">${row.share ? pct(v) : speedHTML(mph(v), surveySpeedTier(v))}</td>`,
             )
             .join(
               "",
@@ -262,7 +266,7 @@ export function renderCompare(data, selection) {
       (r) => `<figure class="sv-multiple${r.id === base.id ? " is-base" : ""}">
         <figcaption><span class="sv-mono" style="color:${colourOf(r)}">${esc(r.label.toUpperCase())}</span><span class="sv-mono sv-small">${esc(r.when.time)} · ${r.when.minutes} min</span></figcaption>
         ${histogramSvg(r.speed, { width: 320, height: 160, limit, scale, ymax, label: `${r.label} speed distribution` })}
-        <p class="sv-mono sv-small">P85 <span class="sv-amber">${mph(r.speed.p85)}</span> · &gt; ${SURVEY_SPEED_THRESHOLD_MPH} mph <span class="sv-over">${pct(shareAbove(r.speed, SURVEY_SPEED_THRESHOLD_MPH))}</span>${limit ? ` · exceeded limit <span class="sv-over">${pct(shareAbove(r.speed, limit))}</span>` : ""} · n ${r.speed.count}</p>
+        <p class="sv-mono sv-small">${speedHTML(`P85 ${mph(r.speed.p85)}`, surveySpeedTier(r.speed.p85))} · &gt; ${SURVEY_SPEED_THRESHOLD_MPH} mph <span class="sv-over">${pct(shareAbove(r.speed, SURVEY_SPEED_THRESHOLD_MPH))}</span>${limit ? ` · exceeded limit <span class="sv-over">${pct(shareAbove(r.speed, limit))}</span>` : ""} · n ${r.speed.count}</p>
       </figure>`,
     )
     .join("");
@@ -332,7 +336,7 @@ export function renderCompare(data, selection) {
       <div class="sv-stack"><h3 class="sv-eyebrow">Percentiles per recording</h3>${dots}</div>
       <div class="sv-stack"><h3 class="sv-eyebrow">Values</h3>${table}</div>
     </div>
-    <details class="sv-dists" data-dists open>
+    <details class="sv-dists">
       <summary><span class="sv-eyebrow">Distribution · same scale</span> <span class="sv-mono sv-small">share of vehicles per 5 mph bin · y-axis fixed at ${ymax}%</span></summary>
       <div class="sv-multiples" style="--cols:${recs.length}">${multiples}</div>
     </details>
@@ -397,7 +401,7 @@ export function lensWheelHint(root, ms = 1400) {
   };
 }
 
-function initLens(root, data, signal, showScene) {
+function initLens(root, data, signal) {
   const panel = root.querySelector("[data-lens-panel]");
   const collapse = root.querySelector("[data-lens-collapse]");
   if (panel && collapse)
@@ -406,41 +410,25 @@ function initLens(root, data, signal, showScene) {
     );
 
   const lens = root.querySelector("[data-lens]");
-  if (showScene) {
-    const phone = matchMedia("(max-width: 767px)");
-    const tools = lens.querySelector(".scene-stage__tools");
-    const research = lens.querySelector(".sv-preview");
-    const desktopTools = tools.parentElement;
-    const phoneTools = lens.querySelector("[data-lens-mobile-tools]");
-    const phoneResearch = lens.querySelector("[data-lens-mobile-research]");
-    const placeControls = () => {
-      if (phone.matches) {
-        phoneTools.append(tools);
-        phoneResearch.append(research);
-      } else {
-        desktopTools.append(tools);
-        phoneTools.before(research);
-      }
-    };
-    placeControls();
-    phone.addEventListener("change", placeControls, { signal });
-  }
   const full = lens?.querySelector("[data-lens-fullscreen]");
-  if (full && document.fullscreenEnabled && lens.requestFullscreen) {
+  const fullscreenTarget = root.closest("[data-survey-host]") ?? lens;
+  if (
+    full &&
+    document.fullscreenEnabled &&
+    fullscreenTarget.requestFullscreen
+  ) {
     full.hidden = false;
     full.addEventListener("click", () => {
       if (document.fullscreenElement) void document.exitFullscreen();
-      else void lens.requestFullscreen();
+      else void fullscreenTarget.requestFullscreen();
     });
-    document.addEventListener(
-      "fullscreenchange",
-      () =>
-        full.setAttribute(
-          "aria-pressed",
-          String(document.fullscreenElement === lens),
-        ),
-      { signal },
-    );
+    const syncFullscreen = () =>
+      full.setAttribute(
+        "aria-pressed",
+        String(document.fullscreenElement === fullscreenTarget),
+      );
+    document.addEventListener("fullscreenchange", syncFullscreen, { signal });
+    syncFullscreen();
   }
 
   for (const button of root.querySelectorAll("[data-bins-csv]")) {
@@ -604,12 +592,12 @@ async function saveChartPNG(svg, name, caption) {
  * `signal` removes the listeners this adds to the document, for a page the
  * survey picker swaps in and later takes out again.
  */
-function initLocation(root, signal) {
-  const dataEl = document.getElementById("survey-data");
+function initLocation(root, signal, doc = document, search = location.search) {
+  const dataEl = doc.querySelector("#survey-data");
   if (!dataEl) return;
-  const state = readSurveyState(dataEl, location.search);
+  const state = readSurveyState(dataEl, search);
   const { data, recording, compare } = state;
-  initLens(root, data, signal, recording?.hasPlayback && !compare);
+  initLens(root, data, signal);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {
@@ -635,9 +623,11 @@ function initLocation(root, signal) {
   }
 
   // A recording without 3D playback (a radar survey) has no evidence section.
-  if (recording && !recording.hasPlayback) {
-    for (const el of root.querySelectorAll("#evidence, [data-evidence-link]"))
-      el.hidden = true;
+  if (recording) {
+    for (const el of root.querySelectorAll(
+      "#evidence, [data-evidence-link], [data-scene-tools]",
+    ))
+      el.hidden = !recording.hasPlayback;
   }
 
   // Recording menu.
@@ -675,7 +665,9 @@ function initLocation(root, signal) {
   root.addEventListener("click", (e) => {
     const expand = e.target.closest("[data-expand]");
     if (!expand) return;
-    const panel = document.getElementById(expand.getAttribute("aria-controls"));
+    const panel = root.querySelector(
+      `#${CSS.escape(expand.getAttribute("aria-controls"))}`,
+    );
     const open = expand.getAttribute("aria-expanded") !== "true";
     expand.setAttribute("aria-expanded", String(open));
     panel.hidden = !open;
@@ -771,7 +763,7 @@ function initLocation(root, signal) {
   }
   if (compare && view) {
     for (const el of root.querySelectorAll(
-      "[data-recording], [data-single-only], .sv-loc-meta",
+      "[data-recording], [data-single-only]",
     ))
       el.hidden = true;
     for (const el of root.querySelectorAll("#methods [data-recording-only]")) {
@@ -788,8 +780,6 @@ function initLocation(root, signal) {
     }
     view.innerHTML = renderCompare(data, compare);
     view.hidden = false;
-    const dists = view.querySelector("[data-dists]");
-    if (dists && matchMedia("(max-width: 720px)").matches) dists.open = false;
     view.querySelector("[data-compare-csv]")?.addEventListener("click", () => {
       download(
         `${data.id}-speed-comparison.csv`,
@@ -861,15 +851,15 @@ function initListing(root) {
  * listeners it added to the document, so a page taken out again is not kept
  * alive by them.
  */
-export function initSurveyPage(root, doc = document) {
+export function initSurveyPage(root, doc = document, search) {
   const controller = new AbortController();
-  if (doc) initLocation(root, controller.signal);
+  if (root) initLocation(root, controller.signal, doc, search);
   return () => controller.abort();
 }
 
 if (typeof document !== "undefined") {
   const page = document.querySelector("[data-survey-page]");
-  if (page) initLocation(page);
+  if (page && !page.closest("[data-survey-host]")) initLocation(page);
   const list = document.querySelector("[data-survey-list]");
   if (list) initListing(list);
 }

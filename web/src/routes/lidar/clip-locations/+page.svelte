@@ -128,8 +128,10 @@
 			</div>
 			<a
 				href={resolve('/lidar/clips')}
-				class="text-primary shrink-0 text-sm whitespace-nowrap hover:underline">Clips →</a
+				class="text-primary shrink-0 text-sm whitespace-nowrap hover:underline"
 			>
+				Clips →
+			</a>
 		</header>
 	</div>
 
@@ -188,23 +190,23 @@
 								<span class="text-surface-content/60 w-20 text-right text-xs">
 									~{spanMetres(area).toLocaleString()} m
 								</span>
-								<span class="text-surface-content/70 w-16 text-right text-xs"
-									>{area.clip_count}</span
-								>
-								<span class="text-surface-content/70 w-28 text-right text-xs"
-									>{area.neighbourhood_count}</span
-								>
-								<span class="text-surface-content/70 w-16 text-right text-xs"
-									>{area.sites.length}</span
-								>
+								<span class="text-surface-content/70 w-16 text-right text-xs">
+									{area.clip_count}
+								</span>
+								<span class="text-surface-content/70 w-28 text-right text-xs">
+									{area.neighbourhood_count}
+								</span>
+								<span class="text-surface-content/70 w-16 text-right text-xs">
+									{area.sites.length}
+								</span>
 							</button>
 
 							{#if expanded === area.s2_l10_token}
 								<div class="border-surface-300 bg-surface-100 border-t px-3 py-3">
 									<div class="text-surface-content/50 mb-3 flex flex-wrap gap-4 font-mono text-xs">
-										<span
-											>canonical <span class="text-surface-content">{area.s2_l10_token}</span></span
-										>
+										<span>
+											canonical <span class="text-surface-content">{area.s2_l10_token}</span>
+										</span>
 										<span>
 											bounds {area.sw_lat.toFixed(5)}, {area.sw_lon.toFixed(5)} → {area.ne_lat.toFixed(
 												5
@@ -223,9 +225,9 @@
 													>
 														{site.label || `site ${site.s2_l16_token}`}
 													</span>
-													<span class="text-surface-content/40 text-xs"
-														>{site.clips.length} clip{site.clips.length === 1 ? '' : 's'}</span
-													>
+													<span class="text-surface-content/40 text-xs">
+														{site.clips.length} clip{site.clips.length === 1 ? '' : 's'}
+													</span>
 													<span class="flex-1"></span>
 													{#if site.canonical_lat != null && site.canonical_lon != null}
 														<span class="text-surface-content/60 font-mono text-xs">
@@ -237,13 +239,15 @@
 															href={osmLink(site.canonical_lat, site.canonical_lon)}
 															target="_blank"
 															rel="noopener noreferrer"
-															class="text-primary text-xs hover:underline">map ↗</a
+															class="text-primary text-xs hover:underline"
 														>
+															map ↗
+														</a>
 														<!-- eslint-enable svelte/no-navigation-without-resolve -->
 													{:else}
-														<span class="text-surface-content/40 text-xs"
-															>no canonical pose set</span
-														>
+														<span class="text-surface-content/40 text-xs">
+															no canonical pose set
+														</span>
 													{/if}
 													{#if !poseDraft[site.s2_l16_token]}
 														<button

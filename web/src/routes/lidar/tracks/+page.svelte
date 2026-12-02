@@ -828,16 +828,19 @@
 						<a
 							href={`${resolve('/lidar/clips')}?${clipQuery(selectedScene.clip_id)}`}
 							class="text-primary hover:underline"
-							>{selectedScene.description || selectedScene.clip_id.substring(0, 8)}</a
 						>
+							{selectedScene.description || selectedScene.clip_id.substring(0, 8)}
+						</a>
 						•
 					{/if}
 					{#if selectedRun}
 						Run:
 						<a
 							href={`${resolve('/lidar/runs')}?${runQuery(selectedRun.run_id)}`}
-							class="text-primary font-mono hover:underline">{selectedRun.run_id.substring(0, 8)}</a
+							class="text-primary font-mono hover:underline"
 						>
+							{selectedRun.run_id.substring(0, 8)}
+						</a>
 						•
 					{/if}
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -858,14 +861,17 @@
 								href={`${resolve('/lidar/clips')}?${clipQuery(runClip.clip_id)}`}
 								class="text-primary max-w-48 truncate hover:underline"
 								title="The clip this run replayed"
-								>{runClip.description || runClip.clip_id.substring(0, 8)}</a
 							>
+								{runClip.description || runClip.clip_id.substring(0, 8)}
+							</a>
 							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							<button
 								type="button"
 								class="text-surface-content/50 hover:text-surface-content text-xs"
-								on:click={() => (changingClip = true)}>Change</button
+								on:click={() => (changingClip = true)}
 							>
+								Change
+							</button>
 						</span>
 					</div>
 				{:else}
@@ -913,12 +919,16 @@
 							type="button"
 							class="bg-primary text-primary-content rounded px-2 py-1 font-medium whitespace-nowrap hover:opacity-90"
 							title="Open this run in the macOS visualiser, paused on this frame"
-							on:click={openInVisualiser}>Open in visualiser</button
+							on:click={openInVisualiser}
 						>
+							Open in visualiser
+						</button>
 						<code
 							class="text-surface-content/60 mt-0.5 max-w-64 truncate select-all"
-							title={visualiserNote ?? visualiserURL}>{visualiserURL}</code
+							title={visualiserNote ?? visualiserURL}
 						>
+							{visualiserURL}
+						</code>
 					</div>
 				{/if}
 

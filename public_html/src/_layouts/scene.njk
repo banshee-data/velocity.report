@@ -124,10 +124,6 @@ layout: survey.njk
   @media (prefers-reduced-motion: reduce) {
     .scene-switch__track, .scene-switch__track::after { transition: none; }
   }
-  .scene-stage__tools {
-    position: absolute; z-index: 2; top: 0.65rem; right: 0.65rem;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 0.28rem;
-  }
   .scene-stage__tip {
     margin: 0; padding: 0.24rem 0.4rem; border-radius: 3px;
     background: rgba(7, 9, 12, 0.76); color: rgba(207, 227, 232, 0.82);
@@ -188,6 +184,8 @@ layout: survey.njk
     background: #11181f; color: #fff1ed;
     border: 1px solid rgba(242, 80, 75, 0.55);
   }
+  .scene-label[data-speed-tone] { color: var(--speed-band); }
+  .scene-label[data-speed-tone="extreme"] { background: var(--speed-band); color: #000; }
   .scene-stage__overlay {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     margin: 0; padding: 1.5rem; text-align: center; color: #cfe3e8;
@@ -263,11 +261,26 @@ layout: survey.njk
   }
 </style>
 
+{% macro researchPreview(expanded) %}
+  <details class="sv-preview"{% if expanded %} open{% endif %}>
+    <summary><span class="sv-preview__glyph" aria-hidden="true">◐</span> Research preview</summary>
+    <p>These measurements come from a LiDAR perception pipeline that still splits some tracks and produces unstable trails. Read them as a working view, not a finished traffic study.</p>
+  </details>
+{% endmacro %}
+
+{% if view.hasPlayback %}<div data-survey-host><div data-survey-route>{% endif %}
 <div class="scene-page" data-survey-page>
   <div class="sv-lens{% if view.hasPlayback %} sv-lens--scene{% endif %}" data-lens>
     <header class="sv-loc-head sv-lens__head">
       <nav class="sv-crumb" aria-label="Breadcrumb">
-        <a href="{{ '/surveys/' | url }}"><span aria-hidden="true">&larr;</span> Surveys</a>{% if site.cell %}<span> · L13 {{ site.cell }}</span>{% endif %}
+        <a href="{{ '/surveys/' | url }}" data-survey-back><span aria-hidden="true">&larr;</span> Surveys</a>
+        {% set nextSite = surveys.nextPlaybackSite[site.id] %}
+        {% if view.hasPlayback and nextSite %}
+        <a href="{{ nextSite.page | url }}{% if nextSite.recordingId %}?recording={{ nextSite.recordingId | urlencode }}{% endif %}" data-survey-next>Next site <span aria-hidden="true" data-survey-arrow>&rarr;</span><span aria-hidden="true" data-survey-go>Go</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span></span></a>
+        <button type="button" data-survey-repeat aria-pressed="false" aria-label="Repeat all surveys" disabled>Repeat site</button>
+        <span data-survey-playlist-status role="status" class="sr-only"></span>
+        {% endif %}
+        {% if site.cell %}<span> · L13 {{ site.cell }}</span>{% endif %}
       </nav>
       <h1 class="sv-loc-title" id="scene-title">{{ sceneName }}</h1>
       <div class="sv-loc-controls">
@@ -304,20 +317,118 @@ layout: survey.njk
         <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-share>Share <span aria-hidden="true">↗</span></button>
         {% if view.canCompare and view.recordings.length > 1 %}<button type="button" class="sv-btn sv-btn--small" data-open-compare data-compare-toggle>Compare</button>{% endif %}
         <span class="sv-share-status sv-mono" data-share-status role="status" aria-live="polite"></span>
-        {% for rec in view.recordings %}
-          <span class="sv-mono sv-loc-meta" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>{{ rec.when.date }} · {{ rec.when.minutes }} min{% if rec.build %} · pipeline <code>{{ rec.build }}</code>{% endif %}</span>
-        {% endfor %}
       </div>
-      {# A chip over the 3D scene; open in full where there is no scene to cover. #}
-      <details class="sv-preview"{% if not view.hasPlayback %} open{% endif %}>
-        <summary><span class="sv-preview__glyph" aria-hidden="true">◐</span> Research preview</summary>
-        <p>These measurements come from a LiDAR perception pipeline that still splits some tracks and produces unstable trails. Read them as a working view, not a finished traffic study.</p>
-      </details>
-      {% if view.hasPlayback %}<div data-lens-mobile-tools></div>{% endif %}
+      {% if view.hasPlayback %}
+      <div class="scene-stage__tools" role="group" aria-label="Viewport controls" data-scene-tools data-single-only{% if not latest.hasPlayback %} hidden{% endif %}>
+        <div class="scene-stage__tool-row">
+        <details class="scene-stage__controls sv-lens__layers">
+          <summary><span aria-hidden="true">◫</span> Layers</summary>
+          <fieldset class="scene-stage__switches" aria-label="Survey layers">
+            <legend class="sr-only">Survey layers</legend>
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-background" role="switch">
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Background</span>
+          </label>
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-grid" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Ground</span>
+          </label>
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-boxes" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Boxes</span>
+          </label>
+          <label class="scene-switch scene-switch--sub">
+            <input type="checkbox" id="scene-trails" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Trails</span>
+          </label>
+          {% if view.hasVectors %}
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-vectors" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Street geometry</span>
+          </label>
+          {% if googleSceneryEnabled %}
+          <label class="scene-switch scene-switch--sub" hidden>
+            <input type="checkbox" id="scene-lanes" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Lane geometry</span>
+          </label>
+          {% endif %}
+          {% endif %}
+          {% if view.hasPointCloud %}
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-lidar" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>LiDAR</span>
+          </label>
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-loop-opening" role="switch" aria-describedby="scene-loop-opening-help">
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Loop opening</span>
+          </label>
+          <span class="sr-only" id="scene-loop-opening-help">Turn on to loop the opening LiDAR segment; turn off for the full recording.</span>
+          {% endif %}
+          {% if googleSceneryEnabled %}
+          <label class="scene-switch" hidden>
+            <input type="checkbox" id="scene-control-points" role="switch">
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Independent control points</span>
+          </label>
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-google-imagery" role="switch" aria-describedby="scene-scenery-status" autocomplete="off" disabled>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Google 3D imagery</span>
+          </label>
+          <label class="scene-switch scene-switch--sub">
+            <input type="checkbox" id="scene-google-cutaway" role="switch" autocomplete="off" disabled>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Aerial cutaway</span>
+          </label>
+          <button type="button" class="sv-linkbtn" id="scene-scenery-revoke" data-scenery-revoke disabled>Reset imagery permission</button>
+          {% endif %}
+          </fieldset>
+        </details>
+          <button
+            type="button"
+            class="scene-chip scene-chip--fly"
+            id="scene-fly"
+            role="switch"
+            aria-label="Fly"
+            aria-checked="true"
+          >Fly</button>
+          {% if googleSceneryEnabled %}
+          <label class="scene-camera-picker">
+            <span class="sr-only">Camera</span>
+            <select class="scene-chip scene-camera-picker__select" id="scene-scenery-camera" data-scenery-camera aria-label="Camera" disabled>
+              <option value="aerial">Aerial</option>
+              <option value="ortho">Overhead</option>
+              <option value="street">Street level</option>
+              <option value="chase">Chase</option>
+            </select>
+          </label>
+          {% endif %}
+          <button type="button" class="scene-chip sv-lens__fullscreen" data-lens-fullscreen aria-label="Full screen" aria-pressed="false" hidden><span aria-hidden="true">⤢</span></button>
+        </div>
+        <p class="scene-stage__tip" id="scene-fly-tip">
+          Drag to rotate<br>
+          <span class="scene-stage__tip-mobile">Two fingers to pan<br>Pinch to zoom</span>
+          <span class="scene-stage__tip-desktop">Shift + drag to pan<br>Ctrl + scroll to zoom</span>
+        </p>
+        <button type="button" class="scene-chip scene-chip--ghost" id="scene-capture" hidden>Copy this view</button>
+      </div>
+      <div class="sv-flight-map-slot" data-flight-map-slot></div>
+      {% endif %}
+      {% if not view.hasPlayback or view.showResearchWithoutScene %}
+      {{ researchPreview(true) }}
+      {% endif %}
     </header>
 
     {% if view.hasPlayback %}
-    <section class="scene-hero sv-lens__evidence" id="evidence" aria-labelledby="evidence-title" data-single-only>
+    <section class="scene-hero sv-lens__evidence" id="evidence" aria-labelledby="evidence-title" data-single-only{% if not latest.hasPlayback %} hidden{% endif %}>
       <h2 class="sr-only" id="evidence-title">3D playback</h2>
 
       <div class="scene-stage">
@@ -348,16 +459,17 @@ layout: survey.njk
               <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps">
               <small data-scenery-credits></small>
             </div>
+            <p id="scene-scenery-status" class="scene-scenery-status" role="status" data-scenery-status hidden>Google 3D imagery is off.</p>
             {% endif %}
             <div class="scene-stage__notes">
               <p id="scene-gap-warning" class="scene-stage__build scene-stage__build--warning" title="Some of this recording is missing from this copy, so playback skips it." hidden>
                 <span aria-hidden="true">&#9888;&#xFE0E;</span>
                 <span class="sr-only">Some of this recording is missing from this copy, so playback skips it.</span>
               </p>
-              <p class="scene-stage__build" data-scene-generator hidden>
-                pipeline <span data-scene-generator-version></span>
+              <p class="scene-stage__build" data-scene-generator{% if not latest.build %} hidden{% endif %}>
+                pipeline <span data-scene-generator-version>{{ latest.build or "" }}</span>
               </p>
-              <div data-lens-mobile-research></div>
+              {{ researchPreview(false) }}
             </div>
           </div>
 
@@ -379,15 +491,15 @@ layout: survey.njk
           {% for rec in view.recordings %}{% if rec.speed %}
           <div class="sv-lens__headline" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
             <div class="sv-lens__lead">
-              <p class="sv-lens__eyebrow sv-mono">Median · P50</p>
+              <p class="sv-lens__eyebrow sv-mono"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">Median · P50</span></p>
               {% if rec.speed.p50 !== null %}
-              <p class="sv-lens__big"><span>{{ rec.medianParts[0] }}<span data-median-tone="{{ rec.medianTone }}">.</span>{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
+              <p class="sv-lens__big"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">{{ rec.medianParts[0] }}.{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
               {% endif %}
             </div>
             <dl class="sv-lens__stats">
               <div class="sv-lens__over"><dt class="sv-mono">&gt; {{ view.speedThresholdMph }} mph</dt><dd>{{ rec.aboveThresholdText }}</dd></div>
-              <div class="sv-lens__p85"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 if rec.speed.p85 !== null else "—" }}</dd></div>
-              <div class="sv-lens__p98"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 if rec.speed.p98 !== null else "—" }}</dd></div>
+              <div class="sv-lens__p85" data-speed-tone="{{ rec.speedTones.p85 }}"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 | fixed1 }}</dd></div>
+              <div class="sv-lens__p98" data-speed-tone="{{ rec.speedTones.p98 }}"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 | fixed1 }}</dd></div>
             </dl>
           </div>
           {% endif %}{% endfor %}
@@ -410,102 +522,7 @@ layout: survey.njk
               </div>
             </section>
             {% endif %}{% endfor %}
-            <div class="scene-stage__tools" role="group" aria-label="Viewport controls">
-              <div class="scene-stage__tool-row">
-              <details class="scene-stage__controls sv-lens__layers">
-                <summary><span aria-hidden="true">◫</span> Layers</summary>
-                <fieldset class="scene-stage__switches" aria-label="Survey layers">
-                  <legend class="sr-only">Survey layers</legend>
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-background" role="switch">
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Background</span>
-                </label>
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-grid" role="switch" checked>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Ground</span>
-                </label>
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-boxes" role="switch" checked>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Boxes</span>
-                </label>
-                <label class="scene-switch scene-switch--sub">
-                  <input type="checkbox" id="scene-trails" role="switch" checked>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Trails</span>
-                </label>
-                {% if view.hasVectors %}
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-vectors" role="switch" checked>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Street geometry</span>
-                </label>
-                {% if googleSceneryEnabled %}
-                <label class="scene-switch scene-switch--sub" hidden>
-                  <input type="checkbox" id="scene-lanes" role="switch" checked>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Lane geometry</span>
-                </label>
-                {% endif %}
-                {% endif %}
-                {% if view.hasPointCloud %}
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-lidar" role="switch" checked>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>LiDAR</span>
-                </label>
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-loop-opening" role="switch" aria-describedby="scene-loop-opening-help">
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Loop opening</span>
-                </label>
-                <span class="sr-only" id="scene-loop-opening-help">Turn on to loop the opening LiDAR segment; turn off for the full recording.</span>
-                {% endif %}
-                {% if googleSceneryEnabled %}
-                <label class="scene-switch" hidden>
-                  <input type="checkbox" id="scene-control-points" role="switch">
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Independent control points</span>
-                </label>
-                <label class="scene-switch">
-                  <input type="checkbox" id="scene-google-imagery" role="switch" aria-describedby="scene-scenery-status" autocomplete="off" disabled>
-                  <span class="scene-switch__track" aria-hidden="true"></span>
-                  <span>Google 3D imagery</span>
-                </label>
-                <button type="button" class="sv-linkbtn" id="scene-scenery-revoke" data-scenery-revoke disabled>Reset imagery permission</button>
-                {% endif %}
-                </fieldset>
-              </details>
-                <button
-                  type="button"
-                  class="scene-chip scene-chip--fly"
-                  id="scene-fly"
-                  role="switch"
-                  aria-label="Fly"
-                  aria-checked="true"
-                >Fly</button>
-                {% if googleSceneryEnabled %}
-                <label class="scene-camera-picker">
-                  <span class="sr-only">Camera</span>
-                  <select class="scene-chip scene-camera-picker__select" id="scene-scenery-camera" data-scenery-camera aria-label="Camera" disabled>
-                    <option value="aerial">Aerial</option>
-                    <option value="ortho">Overhead</option>
-                    <option value="street">Street level</option>
-                    <option value="chase">Chase</option>
-                  </select>
-                </label>
-                {% endif %}
-                <button type="button" class="scene-chip sv-lens__fullscreen" data-lens-fullscreen aria-label="Full screen" aria-pressed="false" hidden><span aria-hidden="true">⤢</span></button>
-              </div>
-              <p class="scene-stage__tip" id="scene-fly-tip">
-                Drag to rotate<br>
-                <span class="scene-stage__tip-mobile">Two fingers to pan<br>Pinch to zoom</span>
-                <span class="scene-stage__tip-desktop">Shift + drag to pan<br>Ctrl + scroll to zoom</span>
-              </p>
-              <button type="button" class="scene-chip scene-chip--ghost" id="scene-capture" hidden>Copy this view</button>
-            </div>
+
           </div>
           </div>
           <div class="sv-lens__timeline">
@@ -525,7 +542,7 @@ layout: survey.njk
               height="76"
               tabindex="0"
               role="slider"
-              aria-label="Traffic over time. Motor vehicle bar colours show the fastest recorded car. Click or drag to seek; arrow keys step, Home and End jump."
+              aria-label="Traffic over time. Vehicle counts are stacked by speed band. Click or drag to seek; arrow keys step, Home and End jump."
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="0"
@@ -537,8 +554,8 @@ layout: survey.njk
               <select id="scene-rate" aria-label="Playback speed">
                 <option value="1">1&times;</option>
                 <option value="2">2&times;</option>
-                <option value="4">4&times;</option>
-                <option value="8" selected>8&times;</option>
+                <option value="4" selected>4&times;</option>
+                <option value="8">8&times;</option>
                 <option value="16">16&times;</option>
               </select>
             </label>
@@ -548,9 +565,9 @@ layout: survey.njk
           </div>
           <div class="scene-timeline__key" id="scene-timeline-key">
             <span class="scene-timeline__axis">Above</span>
-            <span><i style="background:var(--scene-survey-car-slow)"></i>Cars below {{ view.speedThresholdMph }} mph</span>
-            <span><i style="background:var(--scene-survey-car-fast)"></i>Cars from {{ view.speedThresholdMph }} mph to P98</span>
-            <span><i style="background:var(--scene-speed-p98)"></i>Cars at P98 or above</span>
+            {% for band in surveys.speedBands | reverse %}
+            <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
+            {% endfor %}
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
             <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>
@@ -680,7 +697,6 @@ layout: survey.njk
 
           {% if googleSceneryEnabled %}
           <div class="scene-scenery" id="scene-scenery" data-key="{{ mapsBrowserKey | escape }}">
-            <p id="scene-scenery-status" class="sv-note" role="status" data-scenery-status>Google 3D imagery is off.</p>
             {% include "survey/google-scenery-consent.njk" %}
           </div>
           {% endif %}
@@ -752,8 +768,6 @@ layout: survey.njk
 {# The site list travels in a script block, not an attribute, so a title with
    an apostrophe cannot end the attribute early. #}
 <script type="application/json" id="survey-data">{{ view.client | dump | replace("<", "\\u003c") | safe }}</script>
-<script type="module" src="{{ modulesBase }}/js/survey-page.js"></script>
-
 {% if view.hasPlayback %}
 {# Everything survey-site.js needs that is not in #survey-data. The survey
    picker reads the same block when it swaps this page in without a reload. #}
@@ -761,14 +775,20 @@ layout: survey.njk
 {% set playerConfig = {
   siteId: sceneId,
   prefix: sitePrefix,
+  playlist: surveys.playbackSites,
+  citySites: surveys.picker,
+  coastlineURL: '/img/maps/sf-coastline.geojson.gz' | url,
   orbitElevationDeg: sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else null,
   gridAzimuthDeg: gridAzimuthDeg if gridAzimuthDeg is number else null,
   northAzimuthDeg: northAzimuthDeg if northAzimuthDeg is number else null,
   googleScenery: true if googleSceneryEnabled else false
 } %}
 <script type="application/json" id="survey-player-config">{{ playerConfig | dump | replace("<", "\\u003c") | safe }}</script>
+</div></div>
 <script type="module">
-  import { mountSurveySite } from "{{ (modulesBase + '/js/survey-site.js') | url }}";
-  mountSurveySite();
+  import { mountSurveyPlaylist } from "{{ (modulesBase + '/js/survey-playlist.js') | url }}";
+  mountSurveyPlaylist(document.querySelector("[data-survey-host]"));
 </script>
+{% else %}
+<script type="module" src="{{ modulesBase }}/js/survey-page.js"></script>
 {% endif %}

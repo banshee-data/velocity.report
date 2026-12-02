@@ -2,14 +2,20 @@
 // registered scene frame, so the marks orbit and tilt with the street.
 import { horizonBasis } from "./scene-horizon.js";
 
-const ASHBURY_COLOURS = new Map([
-  ["NE", 0x5ee2cf],
-  ["SW", 0xffb879],
-  ["S", 0xb8a8ff],
-]);
+const LANE_AXIS_COLOURS = [
+  0xf6db55, // N/S, yellow
+  0xf47cbb, // NE/SW, pink
+  0xa06f56, // E/W, brown
+  0xece1bd, // SE/NW, ivory
+];
 const CHEVRON_GREY = 0xaeb7c2;
 const LANE_WIDTH = 0.23;
 const MAX_LANE_SEAM_METRES = 0.75;
+
+export function laneAxisColour(bearing) {
+  const axis = ((Math.round(bearing / 45) % 4) + 4) % 4;
+  return LANE_AXIS_COLOURS[axis];
+}
 
 export function ashburyLaneStyleEnabled(collection) {
   return (
@@ -98,30 +104,36 @@ function joinLaneEnds(out, ends) {
 }
 
 function chevrons(out, points) {
-  let distance = 0;
-  let next = 4;
-  const lengths = points.slice(1).map((b, i) => length(points[i], b));
-  const total = lengths.reduce((sum, d) => sum + d, 0);
-  for (const [i, d] of lengths.entries()) {
-    if (d <= 1e-6) continue;
-    const a = points[i];
-    const b = points[i + 1];
-    const x = (b[0] - a[0]) / d;
-    const y = (b[1] - a[1]) / d;
-    const z = (b[2] - a[2]) / d;
-    while (next <= distance + d && next < total - 0.9) {
-      const t = next - distance;
-      const point = (forward, side) => [
-        a[0] + (t + forward) * x + side * z,
-        a[1] + (t + forward) * y + 0.035,
-        a[2] + (t + forward) * z - side * x,
-      ];
-      const tip = point(0.38, 0);
-      stroke(out, point(-0.58, -0.45), tip, 0.18);
-      stroke(out, tip, point(-0.58, 0.45), 0.18);
-      next += 7;
-    }
-    distance += d;
+  let total = 0;
+  const segments = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const span = length(a, b);
+    if (span <= 1e-6) continue;
+    segments.push({ a, b, start: total, span });
+    total += span;
+  }
+  let index = 0;
+  // Both the tail midpoint and tip lie on the saved centreline, even when an
+  // arrow spans a bend or a join between densely sampled road segments.
+  const pointAt = (distance) => {
+    while (distance > segments[index].start + segments[index].span) index++;
+    const { a, b, start, span } = segments[index];
+    return a.map((v, axis) => v + ((distance - start) / span) * (b[axis] - v));
+  };
+  for (let distance = 4; distance < total - 0.9; distance += 7) {
+    const tail = pointAt(distance - 0.58);
+    const tip = pointAt(distance + 0.38);
+    const [dx, dz] = direction(tail, tip);
+    tip[1] += 0.035;
+    const end = (side) => [
+      tail[0] + side * dz,
+      tail[1] + 0.035,
+      tail[2] - side * dx,
+    ];
+    stroke(out, end(-0.45), tip, 0.18);
+    stroke(out, tip, end(0.45), 0.18);
   }
 }
 
@@ -147,13 +159,23 @@ export function ashburyLaneStrokes(collection) {
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const colour = ASHBURY_COLOURS.get(bound) ?? 0x4ce4ea;
-    if (!marks.has(colour)) marks.set(colour, []);
     const points = coordinates.map(([x, y, z = 0]) => {
       const p = basis.toLevel([x, z, -y]);
       p[1] += 0.1;
       return p;
     });
+    const [a, b] = [points[0], points.at(-1)];
+    const azimuth =
+      (typeof bearing === "number" || typeof bearing === "string") &&
+      String(bearing).trim() !== ""
+        ? Number(bearing)
+        : NaN;
+    const hasBearing =
+      Number.isFinite(azimuth) && azimuth >= 0 && azimuth <= 360;
+    const chordBearing =
+      heading + (Math.atan2(b[0] - a[0], a[2] - b[2]) * 180) / Math.PI;
+    const colour = laneAxisColour(hasBearing ? azimuth : chordBearing);
+    if (!marks.has(colour)) marks.set(colour, []);
     const vertices = marks.get(colour);
     for (let i = 1; i < points.length; i++) {
       stroke(vertices, points[i - 1], points[i], LANE_WIDTH);
@@ -171,16 +193,9 @@ export function ashburyLaneStrokes(collection) {
         );
     }
 
-    if (
-      (typeof bearing !== "number" && typeof bearing !== "string") ||
-      String(bearing).trim() === ""
-    )
-      continue;
-    const azimuth = Number(bearing);
-    if (!Number.isFinite(azimuth) || azimuth < 0 || azimuth > 360) continue;
+    if (!hasBearing) continue;
     // Exported coordinates may run opposite to travel. Heading is the
     // clockwise bearing of sensor +Y; the level frame retains that heading.
-    const [a, b] = [points[0], points.at(-1)];
     const angle = ((azimuth - heading) * Math.PI) / 180;
     const alignment =
       (b[0] - a[0]) * Math.sin(angle) - (b[2] - a[2]) * Math.cos(angle);

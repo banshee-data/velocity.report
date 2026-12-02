@@ -1,0 +1,1 @@
+- Reviewed the [intersection stop measurement plan](../../plans/lidar-variable-cadence-stop-measurement-plan.md) and scoped three 0.5.3 deliverables covering cadence evidence, independent reference admission and an offline minimum-speed and stationary-dwell prototype.

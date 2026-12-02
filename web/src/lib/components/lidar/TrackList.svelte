@@ -153,11 +153,11 @@
 			<div class="mt-2">
 				<div class="text-surface-content/70 mb-1 flex items-center justify-between text-xs">
 					<span>Labelling Progress</span>
-					<span
-						>{labellingProgress.labelled} / {labellingProgress.total} ({labellingProgress.progress_pct.toFixed(
+					<span>
+						{labellingProgress.labelled} / {labellingProgress.total} ({labellingProgress.progress_pct.toFixed(
 							0
-						)}%)</span
-					>
+						)}%)
+					</span>
 				</div>
 				<div class="bg-surface-200 h-2 overflow-hidden rounded-full">
 					<div
@@ -173,9 +173,9 @@
 	<div class="border-surface-content/10 space-y-3 border-b px-4 py-3">
 		<!-- Class Filter -->
 		<div>
-			<label for="class-filter" class="text-surface-content/70 mb-1 block text-xs font-medium"
-				>Class</label
-			>
+			<label for="class-filter" class="text-surface-content/70 mb-1 block text-xs font-medium">
+				Class
+			</label>
 			<select
 				id="class-filter"
 				bind:value={classFilter}
@@ -193,9 +193,9 @@
 
 		<!-- State Filter -->
 		<div>
-			<label for="state-filter" class="text-surface-content/70 mb-1 block text-xs font-medium"
-				>State</label
-			>
+			<label for="state-filter" class="text-surface-content/70 mb-1 block text-xs font-medium">
+				State
+			</label>
 			<select
 				id="state-filter"
 				bind:value={stateFilter}
@@ -210,9 +210,9 @@
 		<!-- Label Filter (only show when in labelling mode) -->
 		{#if runId}
 			<div>
-				<label for="label-filter" class="text-surface-content/70 mb-1 block text-xs font-medium"
-					>Label</label
-				>
+				<label for="label-filter" class="text-surface-content/70 mb-1 block text-xs font-medium">
+					Label
+				</label>
 				<select
 					id="label-filter"
 					bind:value={labelFilter}
@@ -242,9 +242,9 @@
 
 		<!-- Minimum Observations Filter -->
 		<div>
-			<label for="min-obs" class="text-surface-content/70 mb-1 block text-xs font-medium"
-				>Min Observations</label
-			>
+			<label for="min-obs" class="text-surface-content/70 mb-1 block text-xs font-medium">
+				Min Observations
+			</label>
 			<select
 				id="min-obs"
 				bind:value={minObservations}
@@ -260,9 +260,9 @@
 
 		<!-- Sort By -->
 		<div>
-			<label for="sort-by" class="text-surface-content/70 mb-1 block text-xs font-medium"
-				>Sort By</label
-			>
+			<label for="sort-by" class="text-surface-content/70 mb-1 block text-xs font-medium">
+				Sort By
+			</label>
 			<select
 				id="sort-by"
 				bind:value={sortBy}

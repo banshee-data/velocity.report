@@ -1,0 +1,1 @@
+- Replaced the survey playlist's zoom-and-cut with a 4.2-second city flight between mapped surveys, aligned to the two site orbits and landed into the warmed replay.

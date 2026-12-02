@@ -110,8 +110,10 @@
 								<tr class="border-surface-content/10 border-b">
 									<th
 										scope="col"
-										class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">Name</th
+										class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
 									>
+										Name
+									</th>
 									<th
 										scope="col"
 										class="text-surface-content/70 hidden px-4 py-3 text-left text-sm font-medium sm:table-cell"
@@ -121,8 +123,9 @@
 									<th
 										scope="col"
 										class="text-surface-content/70 px-4 py-3 text-center text-sm font-medium"
-										>Actions</th
 									>
+										Actions
+									</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -133,11 +136,12 @@
 										<th
 											scope="row"
 											class="text-surface-content px-4 py-3 text-left text-sm font-medium"
-											>{site.name}</th
 										>
-										<td class="text-surface-content/70 hidden px-4 py-3 text-sm sm:table-cell"
-											>{site.location}</td
-										>
+											{site.name}
+										</th>
+										<td class="text-surface-content/70 hidden px-4 py-3 text-sm sm:table-cell">
+											{site.location}
+										</td>
 										<td class="px-4 py-3 text-center">
 											<div class="flex justify-center gap-2">
 												<Button

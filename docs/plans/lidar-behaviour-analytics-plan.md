@@ -93,6 +93,11 @@ measurement**: passing clearance around cyclists, yielding at crossings, post-en
 conflict points. Those are geometric quantities, measurable in a ten-second window, that mobile
 telemetry measures poorly or not at all.
 
+The [driving-behaviour benchmark validation plan](lidar-driving-behaviour-benchmark-validation-plan.md)
+adds a frozen reference and perturbation protocol, kinematic derivative scoring and offline
+interaction sensitivity in 05x, then portable transfer and intervention comparisons in 06x.
+It does not change this plan's metric definitions, promotion gates or deferred 07x conflict scope.
+
 ## 1. Core design principle
 
 Model observables, not verdicts.
@@ -892,15 +897,19 @@ the geometry and the outcome; let a human apply the law.
 
 ### 8.11 Stop behaviour
 
-| Feature                  | Definition                                                                      | Units | Scope  | Map | RS   | Bench                | Form |
-| ------------------------ | ------------------------------------------------------------------------------- | ----- | ------ | --- | ---- | -------------------- | ---- |
-| `approach_speed_stop`    | Speed at a stated distance upstream                                             | m/s   | single | yes | high | `local_distribution` | E    |
-| `braking_onset_distance` | Distance from the stop line at braking onset                                    | m     | single | yes | high | n/a                  | E    |
-| `min_speed`              | Minimum speed over the approach                                                 | m/s   | single | no  | high | n/a                  | E    |
-| `stop_position`          | Signed distance of the vehicle's front face from the stop line at minimum speed | m     | single | yes | high | `legal`              | E    |
-| `stop_duration`          | Time below a stated speed epsilon                                               | s     | single | no  | high | `legal`              | E    |
-| `crossing_speed`         | Speed at the stop line                                                          | m/s   | single | yes | high | n/a                  | E    |
-| `stop_outcome`           | `full_stop`, `rolling_stop`, `no_stop`                                          | enum  | single | yes | high | `legal`              | E    |
+The 0.5.3 S-MET prototype pairs minimum ground speed with contiguous stationary dwell for
+one directed approach. Geometry, cadence, censoring and release acceptance are specified in the
+[LiDAR variable cadence and stop measurement plan](lidar-variable-cadence-stop-measurement-plan.md).
+
+| Feature                  | Definition                                                                             | Units | Scope  | Map | RS   | Bench                | Form |
+| ------------------------ | -------------------------------------------------------------------------------------- | ----- | ------ | --- | ---- | -------------------- | ---- |
+| `approach_speed_stop`    | Speed at a stated distance upstream                                                    | m/s   | single | yes | high | `local_distribution` | E    |
+| `braking_onset_distance` | Distance from the stop line at braking onset                                           | m     | single | yes | high | n/a                  | E    |
+| `min_speed`              | Minimum speed over the approach                                                        | m/s   | single | no  | high | n/a                  | E    |
+| `stop_position`          | Signed distance of the vehicle's front face from the stop line at minimum speed        | m     | single | yes | high | `legal`              | E    |
+| `stop_duration`          | Time below a stated speed epsilon                                                      | s     | single | no  | high | `legal`              | E    |
+| `crossing_speed`         | Speed at the stop line                                                                 | m/s   | single | yes | high | n/a                  | E    |
+| `stop_outcome`           | `full_stop`, `rolling_stop`, `no_stop`, or indeterminate when evidence is insufficient | enum  | single | yes | high | `legal`              | E    |
 
 **Physical cessation and legal compliance are separate.** `min_speed` below an epsilon is a
 physical fact with a measurement uncertainty. Whether it satisfies a jurisdiction's
@@ -1767,6 +1776,12 @@ document, that is stated at the point of use.
   Section 8.2, lags that knee by the threshold over the jerk. Nothing adopted. Open: Q1
   (crossing recall per lane before the demand card publishes flows) and Q2 (`braking_onset` as a
   fitted knee, and the onset `response_latency` in Section 8.12 runs to).
+- [November 30, 2026 research briefing](../lidar/operations/brief/research-briefing-2026-11-30.md):
+  a roadside LiDAR placement study (RSLaA) whose detector-free labels give boxes fitted to one
+  window's points a mean IoU of 0.33 to 0.41 and a bottom-centre error of 0.31 to 0.45 m in
+  simulation, which Section 8.3's temporal extent rule already answers, and a spinning LiDAR
+  codec whose 2 cm bound the capture export plan's rule 6 excludes from the raw tier. Nothing
+  adopted. Open: Q1 (a degraded-sensor replay input, plan not yet chosen).
 
 **Roadside LiDAR perception**
 

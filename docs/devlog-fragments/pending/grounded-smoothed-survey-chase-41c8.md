@@ -1,0 +1,1 @@
+- Moved the survey Chase camera farther back and smoothed its path from the registered vehicle positions, holding the view through brief tracking gaps.

@@ -836,9 +836,9 @@
 					{/if}
 
 					{#if activeRoot?.last_scan_state === SCAN_UNREACHABLE}
-						<span class="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700"
-							>volume unreachable</span
-						>
+						<span class="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">
+							volume unreachable
+						</span>
 					{:else if activeRoot?.last_scan_state === SCAN_NEVER}
 						<span class="bg-surface-200 text-surface-content/60 rounded px-2 py-0.5 text-xs">
 							never scanned
@@ -944,9 +944,11 @@
 						{/if}
 						{#if scanView && (scanView.probed > 0 || scanView.failed > 0)}
 							<p class="text-surface-content/50 mt-1 text-xs">
-								{scanView.probed} probed so far{#if scanView.failed > 0}, <span class="text-red-600"
-										>{scanView.failed} could not be</span
-									>{/if}. Sessions are rebuilt from them when the probe ends.
+								{scanView.probed} probed so far{#if scanView.failed > 0}, <span
+										class="text-red-600"
+									>
+										{scanView.failed} could not be
+									</span>{/if}. Sessions are rebuilt from them when the probe ends.
 							</p>
 						{/if}
 						{#if scanPollError}
@@ -1156,26 +1158,28 @@
 										<span
 											class="mr-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800"
 											title="Static periods of at least {MIN_LOCATABLE_SECONDS} s with no location"
-											>{unlocatedBySession[s.session_id]} to locate</span
 										>
+											{unlocatedBySession[s.session_id]} to locate
+										</span>
 									{/if}
 									{s.label || s.session_id}
-									{#if s.label}<span class="text-surface-content/40 ml-2 font-mono text-xs"
-											>{s.session_id}</span
-										>{/if}
+									{#if s.label}<span class="text-surface-content/40 ml-2 font-mono text-xs">
+											{s.session_id}
+										</span>{/if}
 									{#if folderBySession[s.session_id]}<span
 											class="text-surface-content/50 ml-2 font-mono text-xs"
 											title="The folder these captures sit in"
-											>{folderBySession[s.session_id]}/</span
-										>{/if}
+										>
+											{folderBySession[s.session_id]}/
+										</span>{/if}
 								</span>
 								<span class="text-surface-content/70 w-44 font-mono text-xs">
 									{formatWindow(s.start_ns, s.end_ns)}
 								</span>
 								<span class="text-surface-content/70 w-16 text-right text-xs">{s.file_count}</span>
-								<span class="text-surface-content/70 w-20 text-right text-xs"
-									>{formatSize(s.size_bytes)}</span
-								>
+								<span class="text-surface-content/70 w-20 text-right text-xs">
+									{formatSize(s.size_bytes)}
+								</span>
 								<span class="w-24 text-right text-xs">
 									{#if share.staticSecs > 0}
 										<span class="text-emerald-700">{formatDuration(share.staticSecs)}</span>
@@ -1208,9 +1212,9 @@
 											class="text-surface-content/50 mt-1 flex justify-between font-mono text-xs"
 										>
 											<span>{formatClock(s.start_ns, true)}</span>
-											<span
-												>{formatDuration((s.end_ns - s.start_ns) / 1_000_000_000)} continuous</span
-											>
+											<span>
+												{formatDuration((s.end_ns - s.start_ns) / 1_000_000_000)} continuous
+											</span>
 											<span>{formatClock(s.end_ns, true)}</span>
 										</div>
 										<div class="mt-2"><MotionLegend /></div>
@@ -1263,9 +1267,9 @@
 																on:click={() => togglePeriod(p)}
 															>
 																{p.label}
-																<span class="opacity-60"
-																	>{formatDuration(p.duration_ns / 1_000_000_000)}</span
-																>
+																<span class="opacity-60">
+																	{formatDuration(p.duration_ns / 1_000_000_000)}
+																</span>
 																{#if pc}<span title="Already cut as a clip">✂</span>{/if}
 																{#if pc?.located}<span title="Located">📍</span>{/if}
 															</button>
@@ -1278,9 +1282,9 @@
 																)} · the sensor was moving, so no clip includes this period"
 															>
 																{p.label}
-																<span class="opacity-60"
-																	>{formatDuration(p.duration_ns / 1_000_000_000)}</span
-																>
+																<span class="opacity-60">
+																	{formatDuration(p.duration_ns / 1_000_000_000)}
+																</span>
 															</span>
 														{/if}
 														{#if p.type === 'static' && expandedSessionId}
@@ -1288,8 +1292,9 @@
 															<a
 																class="text-primary text-xs hover:underline"
 																href={`${resolve('/lidar/locate')}?${locateQuery(expandedSessionId, p.period_id)}`}
-																>{pc?.located ? 'Adjust on map' : 'Locate on map'}</a
 															>
+																{pc?.located ? 'Adjust on map' : 'Locate on map'}
+															</a>
 															<!-- eslint-enable svelte/no-navigation-without-resolve -->
 														{/if}
 													</span>
@@ -1310,28 +1315,31 @@
 														</h3>
 														<button
 															class="text-surface-content/60 hover:text-surface-content text-xs"
-															on:click={clearPeriodSelection}>Clear</button
+															on:click={clearPeriodSelection}
 														>
+															Clear
+														</button>
 													</div>
 													<ul class="space-y-2">
 														{#each periodPlanRows as row (row.key)}
 															<li class="text-xs">
 																<div class="flex flex-wrap items-center gap-2">
-																	<span class="text-surface-content font-mono"
-																		>{row.plan.periods.map((p) => p.label).join(' + ')}</span
-																	>
-																	<span class="text-surface-content/60"
-																		>{clipDurationText(row.plan.durationSecs)}{row.window
+																	<span class="text-surface-content font-mono">
+																		{row.plan.periods.map((p) => p.label).join(' + ')}
+																	</span>
+																	<span class="text-surface-content/60">
+																		{clipDurationText(row.plan.durationSecs)}{row.window
 																			? ` across ${row.window.files.length} capture${row.window.files.length === 1 ? '' : 's'}`
-																			: ''}</span
-																	>
+																			: ''}
+																	</span>
 																	{#if row.window}
 																		<button
 																			class="text-primary hover:underline"
 																			title="Load this clip into the capture form below, to set its location, publishing or trim"
 																			on:click={() => openPlanInForm(row.plan, row.description)}
-																			>Open in form</button
 																		>
+																			Open in form
+																		</button>
 																	{/if}
 																</div>
 																{#if !row.window}
@@ -1360,8 +1368,9 @@
 																			<a
 																				class="text-primary hover:underline"
 																				href={`${resolve('/lidar/clips')}?${clipQuery(clipId)}`}
-																				>{clipId.substring(0, 8)}</a
-																			>{i < row.existing.length - 1 ? ', ' : ''}
+																			>
+																				{clipId.substring(0, 8)}
+																			</a>{i < row.existing.length - 1 ? ', ' : ''}
 																			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 																		{/each}; making it adds another clip over the same stretch.
 																	</p>
@@ -1400,8 +1409,9 @@
 																<a
 																	class="text-primary hover:underline"
 																	href={`${resolve('/lidar/clips')}?${clipQuery(made.clip_id)}`}
-																	>{made.description || made.clip_id.substring(0, 8)}</a
-																>{i < madePeriodClips.length - 1 ? ', ' : ''}
+																>
+																	{made.description || made.clip_id.substring(0, 8)}
+																</a>{i < madePeriodClips.length - 1 ? ', ' : ''}
 																<!-- eslint-enable svelte/no-navigation-without-resolve -->
 															{/each}
 														</p>
@@ -1429,9 +1439,9 @@
 														disabled={f.probe_state !== PROBE_OK}
 														on:change={() => toggleFile(f.capture_file_id)}
 													/>
-													<span class="text-surface-content flex-1 truncate font-mono"
-														>{f.rel_path}</span
-													>
+													<span class="text-surface-content flex-1 truncate font-mono">
+														{f.rel_path}
+													</span>
 													<span class="text-surface-content/60 w-24 font-mono">
 														{f.first_packet_ns ? formatClock(f.first_packet_ns, true) : '—'}
 													</span>
@@ -1442,9 +1452,9 @@
 																)
 															: '—'}
 													</span>
-													<span class="text-surface-content/60 w-20 text-right"
-														>{formatSize(f.size_bytes)}</span
-													>
+													<span class="text-surface-content/60 w-20 text-right">
+														{formatSize(f.size_bytes)}
+													</span>
 													<span class="w-20 {probeTone(f.probe_state)}">
 														{f.probe_state === PROBE_PENDING ? 'not probed' : f.probe_state}
 													</span>
@@ -1598,8 +1608,10 @@
 														<!-- eslint-disable svelte/no-navigation-without-resolve -->
 														<a
 															href={`${resolve('/lidar/clips')}?${clipQuery(createdClipId)}`}
-															class="ml-1 underline">Open clip →</a
+															class="ml-1 underline"
 														>
+															Open clip →
+														</a>
 														<!-- eslint-enable svelte/no-navigation-without-resolve -->
 													{/if}
 												</p>

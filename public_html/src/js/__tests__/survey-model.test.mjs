@@ -17,6 +17,7 @@ import {
   speedFinding,
   surveySpeedText,
   surveySpeedTier,
+  MPS_TO_MPH,
   summariseSpeed,
   validLimit,
 } from "../survey-model.js";
@@ -67,14 +68,47 @@ test("speed summary rounds percentiles and turns counts into shares", () => {
   assert.equal(summariseSpeed(null), null);
 });
 
-test("median and labels truncate at the hard 20 mph cutoff", () => {
-  assert.equal(summariseSpeed({ ...RAW, p50: 19.99 }).p50, 19.9);
-  assert.equal(summariseSpeed({ ...RAW, p50: 20 }).p50, 20);
-  assert.equal(surveySpeedTier(19.99, 28.21), "under");
-  assert.equal(surveySpeedTier(20, 28.21), "over");
-  assert.equal(surveySpeedText(19.99, 28.21), "19.9 mph");
-  assert.equal(surveySpeedText(20, 28.21), "20.0 mph");
-  assert.equal(surveySpeedText(28.21, 28.21), "28.21 mph");
+test("fixed speed colours and displayed values agree at all three band edges", () => {
+  for (const [mph, tier, label] of [
+    [19.99, "under", "19.9 mph"],
+    [20, "over", "20.0 mph"],
+    [29.99, "over", "29.9 mph"],
+    [30, "high", "30.0 mph"],
+    [39.99, "high", "39.9 mph"],
+    [40, "extreme", "40.0 mph"],
+  ]) {
+    assert.equal(surveySpeedTier(mph), tier);
+    assert.equal(surveySpeedTier(mph / MPS_TO_MPH, MPS_TO_MPH), tier);
+    assert.equal(surveySpeedText(mph), label);
+  }
+  const speed = summariseSpeed({
+    ...RAW,
+    p50: 19.99,
+    p85: 29.99,
+    p98: 39.99,
+    max: 40,
+  });
+  assert.deepEqual(
+    [speed.p50, speed.p85, speed.p98, speed.max],
+    [19.9, 29.9, 39.9, 40],
+  );
+});
+
+test("the listing uses the recorded 30 mph boundary before display rounding", () => {
+  const report = {
+    track_count: 3,
+    histogram: [
+      { start_mph: 25, count: 1 },
+      { start_mph: 30, count: 2 },
+    ],
+    track_peaks: [29.99, 30, 30.01].map((mph) => ({ mph })),
+    p98: 30.01,
+  };
+  const speed = summariseSpeed(report);
+  assert.equal(speed.p98, 30);
+  assert.equal(speed.p98Above30, true);
+  assert.equal(shareAbove(speed, 30), 1 / 3);
+  assert.equal(summariseSpeed({ ...report, p98: 30 }).p98Above30, false);
 });
 
 test("strict speed shares count recorded peaks beyond each threshold, excluding equality", () => {

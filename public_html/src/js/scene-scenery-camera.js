@@ -1,40 +1,51 @@
 import * as THREE from "../vendor/three/three.module.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
+import { CHASE_HISTORY_SECONDS, createChaseRig } from "./scene-chase.js";
 
-export function createSceneryCamera(orbit, controls) {
+export function createSceneryCamera(orbit, controls, grounding) {
   const orthographic = new THREE.OrthographicCamera();
   const perspective = new THREE.PerspectiveCamera();
   const up = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const target = new THREE.Vector3();
   const forward = new THREE.Vector3();
-  let track = null;
-  let part = -1;
+  const chase = createChaseRig(controls.upSensor, grounding);
   let mode = "aerial";
 
   return {
     setMode(next) {
+      if (mode !== next) chase.reset(true);
       mode = next;
     },
     get mode() {
       return mode;
     },
-    observe(tracks, partIndex) {
-      if (mode !== "chase") return;
-      const vehicle = (t) =>
-        ["car", "bus", "truck", "motorcyclist"].includes(t.c) &&
-        [t.x, t.y, t.z, t.hdg].every(Number.isFinite) &&
-        t.spd > 1;
-      const previous =
-        part === partIndex &&
-        tracks.find((t) => t.id === track?.id && vehicle(t));
-      track = previous || tracks.find(vehicle) || null;
-      part = partIndex;
+    get historySeconds() {
+      return mode === "chase" ? CHASE_HISTORY_SECONDS : 0;
+    },
+    observe(frame, partIndex, history, mask, playback) {
+      if (mode === "chase")
+        chase.observe(frame, partIndex, history, mask, playback);
+    },
+    advance(seconds) {
+      return mode === "chase" && chase.advance(seconds);
+    },
+    reset() {
+      chase.reset();
     },
     current() {
-      if (mode === "aerial" || (mode === "chase" && !track)) return orbit;
+      if (mode === "aerial") return orbit;
       const [x, y, z] = controls.upSensor;
       up.set(toSceneX(x), toSceneY(z), toSceneZ(y));
+      if (mode === "chase") {
+        const view = chase.view;
+        if (!view) return orbit;
+        perspective.copy(orbit);
+        perspective.position.copy(view.eye);
+        perspective.up.copy(up);
+        perspective.lookAt(view.target);
+        return perspective;
+      }
       target.set(...controls.groundPoint);
       forward
         .set(0, 0, -1)
@@ -64,18 +75,8 @@ export function createSceneryCamera(orbit, controls) {
         return orthographic;
       }
 
-      if (mode === "chase") {
-        target.set(toSceneX(track.x), toSceneY(track.z), toSceneZ(track.y));
-        forward
-          .set(Math.cos(track.hdg), 0, -Math.sin(track.hdg))
-          .projectOnPlane(up)
-          .normalize();
-        eye.copy(target).addScaledVector(up, 3.4).addScaledVector(forward, -7);
-        target.addScaledVector(up, 1.4).addScaledVector(forward, 7);
-      } else {
-        eye.copy(target).addScaledVector(up, 1.65);
-        target.copy(eye).addScaledVector(forward, 30);
-      }
+      eye.copy(target).addScaledVector(up, 1.65);
+      target.copy(eye).addScaledVector(forward, 30);
       perspective.copy(orbit);
       perspective.position.copy(eye);
       perspective.up.copy(up);
