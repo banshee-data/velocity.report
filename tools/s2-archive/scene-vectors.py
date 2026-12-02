@@ -131,6 +131,12 @@ LANE_PROPERTIES = (
 # lane_markings layer; its sensor and correction marks are about the
 # registration, not the street.
 OBSERVED_KINDS = ("kerb", "facade")
+OPERATOR_SOURCE = {
+    "id": "operator",
+    "kind": "operator",
+    "name": "Travel lanes marked or approved in the Gerardus street painter",
+    "terms": "not yet set",
+}
 # Gerardus's source words, as the ids of the sources member.
 SOURCE_WORDS = {
     "registered-scans": "scans",
@@ -303,14 +309,7 @@ def site_sources(l16, base=None):
         }
         # An omitted member means not recorded, never empty.
         sources[source_id] = {k: v for k, v in entry.items() if v}
-    sources["operator"] = {
-        "id": "operator",
-        "kind": "operator",
-        "name": "Travel lanes marked by the operator in the street painter, many"
-        " approved from proposals Gerardus read from where vehicles were tracked,"
-        " each with its posted limit as signed",
-        "terms": "not yet set",
-    }
+    sources["operator"] = OPERATOR_SOURCE
     sources["scans"] = {
         "id": "scans",
         "kind": "sensor",

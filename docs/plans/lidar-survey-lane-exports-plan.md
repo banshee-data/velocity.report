@@ -252,8 +252,8 @@ For illustration only, one proposed fragment in the web sensor frame could be:
 
 The property names above are a proposed contract, not a shipped schema. The existing scene vectors
 already retain some travel-lane lines, but omit row IDs, use a 90 m vertex-based selection and the
-player has no style for the layer. In this checkout, 24 scenes have vector sidecars and only
-Ashbury at Downey's sidecar currently contains travel-lane features: 11 features, not necessarily
+player has no style for the layer. At the start of this work, 24 scenes had vector sidecars and only
+Ashbury at Downey's sidecar contained travel-lane features: 11 features, not necessarily
 11 distinct physical lanes. This is an inventory of existing exported files, not a claim that the
 other sites have no saved lanes in Gerardus. Refresh the saved rows from Gerardus for each site;
 for sites with no saved lane yet, show that the lane layer is unavailable or awaiting review.
@@ -266,9 +266,10 @@ segment identities from citywide lane review when available and retain the linea
 
 The [native fitting and release audit](../lidar/operations/survey-box-lifecycle-audit.md#native-fits-for-the-24-surveys)
 records the observed proposal geometry, scoped placements and outstanding approaches for the
-24-survey review.
+24-survey review. The [saved lane inventory](../lidar/operations/survey-box-lifecycle-audit.md#saved-lanes-in-the-public-survey-corpus)
+records the 103 lanes included in the survey previews and the approach checks still needed.
 
-The checked-in Ashbury at Downey vector sidecar contains 11 authored travel-lane features and
+The original Ashbury at Downey vector sidecar contains 11 authored travel-lane features and
 five distinct directed polylines. Grouping by identical exported XYZ vertices in travel order
 and by identical exported properties gives the following review candidates. Lengths are measured
 along the exported 3D lines.

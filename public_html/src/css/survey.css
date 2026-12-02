@@ -1296,6 +1296,28 @@ body:has(.sv-shell) {
   line-height: 1.6;
 }
 
+.sv-list__featured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--em-3);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.sv-list__featured h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+.sv-list__featured p {
+  margin: 0;
+  color: var(--soft);
+}
+
 .sv-filters {
   display: flex;
   flex-wrap: wrap;

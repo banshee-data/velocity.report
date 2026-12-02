@@ -63,6 +63,9 @@ A moving vehicle's trail stays connected through recorded stops and keeps its cu
 sample speed for ribbon colouring. Missing frames and changes in track identity still
 leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
 records the checked crossings and exact-zero samples.
+Marina–Broderick is the featured survey. Its overlay includes four Marina Boulevard through
+lanes, the observed turn into Broderick Street and both directions on Broderick. All 24 street
+surveys carry saved lane overlays from the same Visualiser and Gerardus workflow.
 The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
 proposes stable peak cues, density and turns by approach, and stacked speed distributions.
 

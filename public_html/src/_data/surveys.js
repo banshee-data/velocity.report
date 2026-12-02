@@ -442,6 +442,7 @@ async function loadSurveys({
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),
     sensors: model.SENSORS,
     sites,
+    featuredSite: sceneSites.find(({ id }) => id === "marina-broderick"),
     sceneSites,
     playbackSites,
     nextPlaybackSite: Object.fromEntries(

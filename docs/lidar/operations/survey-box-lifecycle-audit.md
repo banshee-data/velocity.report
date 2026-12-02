@@ -618,6 +618,98 @@ respectively.
 | `staged/measured-readback.json`      | `0a266f5e91d9d2144b74f06b11b8004b5d7112314edac79c63d702fb7a7a761a` |
 | `staged/web/preview-receipt.json`    | `fc8238d90c4dd6d6b93994732c2694858c6df02df42f4a138ebe66165903b5e5` |
 
+### Broderick approaches and the featured survey
+
+The corrected full-capture Visualiser fit found two Broderick Street centrelines south
+of Marina Boulevard. The painter returned both with their original fitted direction,
+width and endpoints. Applied track measurements in each direction covered both ends
+of the saved line in three separate capture windows. The southbound line shares the
+entry corridor with the measured westbound turn connector. The northbound line ends
+at the junction where the observed paths branch towards Marina Boulevard.
+
+| Broderick direction |  Length | Fitted width | Windows with both ends and at least 80% of the saved line | Along-line coverage in those windows |
+| ------------------- | ------: | -----------: | --------------------------------------------------------: | -----------------------------------: |
+| Northbound          | 24.16 m |       2.40 m |                                                         3 |                           95.6–98.8% |
+| Southbound          | 23.16 m |       2.49 m |                                                         3 |                           92.2–95.9% |
+
+The lane review checked the exact stop frame and the moving frames on each side against
+the saved centrelines. The source positions stayed in one directed lane throughout each
+excerpt, using that lane's fitted half-width. Each excerpt used one original part-local
+tracker ID and retained measured positions through zero. Two excerpts establish continuity
+for the reviewed cars in this capture.
+
+| Track | Lane                   | Replay excerpt (seconds) | Stop (seconds) | Applied samples | Farthest centreline distance |
+| ----- | ---------------------- | -----------------------: | -------------: | --------------: | ---------------------------: |
+| `3p`  | Marina eastbound outer |            94.024–98.424 |         96.224 |              23 |                      0.587 m |
+| `1cy` | Marina westbound outer |      1,092.123–1,097.124 |      1,095.124 |              26 |                      0.197 m |
+
+The separate [stop-review build](https://github.com/banshee-data/velocity.report/pull/1395)
+was exercised with the final lane overlay. Scrubbing both selected tracks displayed the
+same ID before, at and after zero, with a continuous trail across those frames. Track
+`3p` also reports zero as its in-zone minimum. The stop for `1cy` is outside the
+review's minimum-speed zone and is visible by scrubbing its full track chart.
+
+The featured survey publishes the seven lane paths with the revised walls, ground and
+placement sidecar. Its placement record is `gms:01M8W5Y49HY92RYPMT2V2EE57R`. The lane
+limits remain unspecified. The page retains the posted limit already recorded for the
+survey itself. The local painter read-back lives under `staged/broderick-directions/` in
+the attached Marina review. Its `summary.json` SHA-256 is
+`491d4b68a75703b2edc1b19833da4b9bbe93040b361b68be2c5a0bf965afa588`.
+
+### Saved lanes in the public survey corpus
+
+The public exports carry 103 saved lanes across the 24 street surveys. The export read-back
+matched the original frozen painter selection and the later exact saved revisions. Each
+centreline uses the site's registered sensor frame and metres. The scene metadata carries
+the recording date, source list, placement and inferred evidence status. The Web files
+carry lane geometry and measurement context. The painter logs and measured tracks stay on
+the directly attached evidence volume. Ashbury–Downey's five distinct geometries and
+attributes are preserved after collapsing six identical rows. The separate SoMa calibration
+scene is outside this street-survey corpus.
+
+| Street survey         | Saved lanes |
+| --------------------- | ----------: |
+| 1st–Mission           |           4 |
+| 3rd–Folsom            |           4 |
+| Ashbury–Downey        |           5 |
+| Broadway–Franklin     |           5 |
+| Bush–Powell           |           5 |
+| California–Leon Baker |           2 |
+| Columbus–Broadway     |          14 |
+| Columbus–North Point  |           1 |
+| Embarcadero–Bay       |           3 |
+| Embarcadero–Broadway  |           1 |
+| Embarcadero–Bryant    |           2 |
+| Embarcadero–Folsom    |           7 |
+| Franklin–McAllister   |           6 |
+| Fulton–Divisadero     |           6 |
+| Haight–Divisadero     |           1 |
+| Howard–6th            |           4 |
+| Hyde–O’Farrell        |           4 |
+| Laguna–Eddy           |           1 |
+| Lombard–Broderick     |           6 |
+| Lombard–Laguna        |           8 |
+| Marina–Broderick      |           7 |
+| Marina–Webster–Beach  |           2 |
+| Pierce–Haight         |           2 |
+| Van Ness–Sacramento   |           3 |
+| **Total**             |     **103** |
+
+Repeat the Marina review on each approach using the same Visualiser passage population,
+Gerardus fit and painter read-back. Validate the pose against independent static windows.
+For a through lane, use repeated directed support near both ends and across the junction.
+For a turn or short approach, compare the measured path across independent windows. Check
+against kerbs, walls, road paint and continuous measured ground, with local review where
+the frozen map and measured scene disagree. Use the accepted width and path of each lane.
+At a stop, carry the same observed track through the stationary samples and use its moving
+samples on either side to check the lane direction. A tracker ID change or a gap requires
+its own review. The public lane geometry checks exercise the same rendering contract at
+every included survey.
+
+Coverage follows the reviewed recording. Missing directions, unresolved placement windows
+and unsupported lane ends remain open in the corpus review. Measuring classification
+precision and recall still needs independent vehicle labels.
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
