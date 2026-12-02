@@ -39,6 +39,75 @@ const esc = (s) =>
       ],
   );
 
+function compareApproachRate(label, count, sample, overall, total) {
+  const change = (100 * (count / sample - overall / total)).toFixed(1);
+  return `<li><strong>${label}</strong> ${pct(count / sample)} vs ${pct(overall / total)} (${Number(change) > 0 ? "+" : ""}${change} percentage points)</li>`;
+}
+
+export function renderApproachComparison(recording, group, limit) {
+  if (!group) return "";
+  const other = `<p class="sv-note">${group.otherMotor} other motor-vehicle tracks and ${group.unclassified} unclassified moving tracks with this origin are outside the car distribution.</p>`;
+  if (!group.speed)
+    return `<p class="sv-note">No car tracks had a confirmed ${esc(group.label)} origin.</p>${other}`;
+  const baseline = recording.speed;
+  const selected = group.speed;
+  const all = recording.approachProfile.overall;
+  const chart = {
+    width: 480,
+    height: 200,
+    limit,
+    scale: speedScale([baseline, selected], limit),
+    ymax: shareCeiling([baseline, selected]),
+  };
+  return `<div class="sv-approach__charts">
+    <figure><figcaption>${esc(group.label)} · ${selected.count} car tracks</figcaption>${histogramSvg(selected, { ...chart, label: `${group.label} car speeds` })}</figure>
+    <figure><figcaption>Recording-wide baseline · ${baseline.count} car tracks</figcaption>${histogramSvg(baseline, { ...chart, label: "Recording-wide car speeds" })}</figure>
+  </div><ul class="sv-approach__rates">
+    ${group.rates.aboveLimit === null ? "" : compareApproachRate(`Above ${limit} mph posted limit`, group.rates.aboveLimit, selected.count, all.aboveLimit, baseline.count)}
+    ${compareApproachRate("30 mph and above", group.rates.atLeast30, selected.count, all.atLeast30, baseline.count)}
+    <li><strong>P85</strong> ${mph(selected.p85)} mph vs ${mph(baseline.p85)} mph</li>
+  </ul>${selected.count < 20 ? '<p class="sv-note">Small directional sample.</p>' : ""}${other}`;
+}
+
+function connectApproachProfile(root, recording, limit, signal) {
+  const card = [...root.querySelectorAll('[data-family="speed"]')].find(
+    (el) => el.id === `family-speed-${recording.id}`,
+  );
+  const panel = card?.querySelector("[data-approach-panel]");
+  if (!panel) return;
+  const output = panel.querySelector("[data-approach-comparison]");
+  const buttons = [...panel.querySelectorAll("[data-approach]")];
+  const groups = new Map(
+    recording.approachProfile.groups.map((group) => [group.key, group]),
+  );
+  function choose(key) {
+    if (key && !groups.has(key)) return;
+    for (const button of buttons)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.approach === key),
+      );
+    output.innerHTML = renderApproachComparison(
+      recording,
+      groups.get(key),
+      limit,
+    );
+  }
+  for (const button of buttons)
+    button.addEventListener("click", () => choose(button.dataset.approach), {
+      signal,
+    });
+  root.addEventListener(
+    "survey-approach-select",
+    (event) => {
+      if (!groups.has(event.detail)) return;
+      choose(event.detail);
+      panel.scrollIntoView({ block: "nearest" });
+    },
+    { signal },
+  );
+}
+
 /** Label for one speed band, e.g. "20–25 mph". */
 export function bandLabel(bin) {
   return `${bin.from}–${bin.to} mph`;
@@ -569,6 +638,8 @@ function initLocation(root, signal, doc = document, search = location.search) {
   const state = readSurveyState(dataEl, search);
   const { data, recording, compare } = state;
   initLens(root, signal);
+  if (!compare && recording?.approachProfile)
+    connectApproachProfile(root, recording, data.limit, signal);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {

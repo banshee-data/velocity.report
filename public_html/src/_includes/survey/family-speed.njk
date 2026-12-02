@@ -55,6 +55,22 @@
     </div>
   </div>
 
+  {% if rec.approachProfile %}
+    <section class="sv-stack sv-approach" data-approach-panel aria-labelledby="approach-title-{{ rec.id }}">
+      <h3 id="approach-title-{{ rec.id }}">Speed by approach</h3>
+      <p class="sv-note">Choose a direction here or click a travel lane in the 3D view.</p>
+      {% if rec.approachProfile.preview %}<p class="sv-note">Local preview using an earlier lane review.</p>{% endif %}
+      <div class="sv-approach__choices" role="group" aria-label="Travel direction">
+        <button class="sv-btn sv-btn--small" type="button" data-approach="" aria-pressed="true">All approaches</button>
+        {% for approach in rec.approachProfile.groups %}
+          <button class="sv-btn sv-btn--small" type="button" data-approach="{{ approach.key | escape }}" aria-pressed="false">{{ approach.label | escape }}</button>
+        {% endfor %}
+      </div>
+      <p class="sv-note">{{ rec.approachProfile.unassigned }} of {{ rec.speed.count }} car tracks have no confirmed origin. The recording-wide baseline includes them.</p>
+      <div data-approach-comparison aria-live="polite"></div>
+    </section>
+  {% endif %}
+
   <dl class="sv-keynums">
     {% for p in [["p50", "P50", "Median"], ["p85", "P85", "85th pct."], ["p98", "P98", "98th pct."], ["max", "MAX", "Fastest"]] %}
       <div class="sv-keynums__cell sv-keynums__cell--{{ p[0] }}" data-speed-tone="{{ rec.speedTones[p[0]] }}">

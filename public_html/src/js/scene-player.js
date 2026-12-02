@@ -86,7 +86,12 @@ import {
 
 import { createBuildingMask } from "./scene-buildings.js";
 import { horizonBasis } from "./scene-horizon.js";
-import { fitReviewedRoad } from "./scene-road-alignment.js";
+import {
+  fitReviewedRoad,
+  isSavedTravelLane,
+  LANE_CLEARANCE_M,
+} from "./scene-road-alignment.js";
+import { approachKey, pointSegmentDistance } from "./survey-approaches.js";
 
 const VERTICAL = new THREE.Vector3(0, 1, 0);
 const SPEED_BEAM_DASH_SPACING = 8;
@@ -1223,6 +1228,7 @@ export async function mountScenePlayer({
   let vectorGroup = null;
   let vectorsPlacement = null;
   let roadAlignment = null;
+  let approachLines = [];
   if (ui.vectorsURL) {
     const collection = await loadVectors(ui.vectorsURL).catch((err) => {
       console.warn(
@@ -1253,6 +1259,29 @@ export async function mountScenePlayer({
           : null;
       roadAlignment = fitted?.imagery;
       const display = fitted?.collection ?? collection;
+      if (ui.approachKeys?.length) {
+        const keys = new Set(ui.approachKeys);
+        const { up } = horizonBasis(vectorsPlacement?.up_sensor);
+        const clearance = new THREE.Vector3(...up).multiplyScalar(
+          LANE_CLEARANCE_M,
+        );
+        approachLines = display.features
+          .filter(isSavedTravelLane)
+          .flatMap((feature) => {
+            const key = approachKey(feature);
+            if (!keys.has(key)) return [];
+            return [
+              {
+                key,
+                points: feature.geometry.coordinates.map(([x, y, z = 0]) =>
+                  new THREE.Vector3(toSceneX(x), toSceneY(z), toSceneZ(y)).add(
+                    clearance,
+                  ),
+                ),
+              },
+            ];
+          });
+      }
       vectorGroup = createVectorGroup(
         surveyTraffic
           ? {
@@ -2624,6 +2653,67 @@ export async function mountScenePlayer({
   }
 
   session.interaction = { trackAt, groundAt, setRegions };
+
+  if (approachLines.length) {
+    let press;
+    on(canvas, "pointerdown", (event) => {
+      press =
+        event.isPrimary &&
+        event.button === 0 &&
+        !event.shiftKey &&
+        !event.ctrlKey
+          ? [event.clientX, event.clientY]
+          : null;
+    });
+    on(canvas, "pointercancel", () => {
+      press = null;
+    });
+    on(canvas, "pointerup", (event) => {
+      const start = press;
+      press = null;
+      if (
+        !event.isPrimary ||
+        !contextAvailable ||
+        !lanesToggle?.checked ||
+        !start ||
+        Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 5
+      )
+        return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const distances = new Map();
+      for (const { key, points } of approachLines) {
+        let previous;
+        for (const point of points) {
+          const projected = point.clone().project(renderedCamera);
+          const here =
+            projected.z >= -1 && projected.z <= 1
+              ? {
+                  x: ((projected.x + 1) * rect.width) / 2,
+                  y: ((1 - projected.y) * rect.height) / 2,
+                }
+              : null;
+          if (previous && here) {
+            const distance = pointSegmentDistance(x, y, previous, here);
+            distances.set(
+              key,
+              Math.min(distances.get(key) ?? Infinity, distance),
+            );
+          }
+          previous = here;
+        }
+      }
+      const [first, second] = [...distances].sort((a, b) => a[1] - b[1]);
+      if (first && first[1] <= 10 && (!second || second[1] - first[1] >= 2))
+        canvas.dispatchEvent(
+          new CustomEvent("survey-approach-select", {
+            bubbles: true,
+            detail: first[0],
+          }),
+        );
+    });
+  }
 
   // Highlighting the tracks behind one histogram bucket, for the survey page.
   // Dimming rather than recolouring keeps each box in its class colour.
