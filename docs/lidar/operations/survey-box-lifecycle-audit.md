@@ -192,9 +192,10 @@ classifier accuracy and identity continuity.
 
 The first preview staged 72 selected directed corridors in 40 windows across 24 surveys.
 Selected Web traces supplied the window evidence, and the browser hid the layer outside those
-windows. This pilot helped check placement and playback. The publication branch now uses the
-same saved lane input as Ashbury–Downey, with the 24 provisional overlays held in the local
-review batch.
+windows. All 72 exported geometries matched their saved rows. Ashbury accounted for the six
+unselected duplicate records, and the other sites retained every row in their pilot snapshots.
+The differences lay in the evidence used for review and when the overlay appeared. The public
+branch reads the standard saved lane layer and keeps the pilot overlays in the local review batch.
 
 VelocityVisualiser gets the whole recording's field from the velocity.report lane-field route.
 Its upload sends that field and both halves through the accepted pose. The headless command and
@@ -216,6 +217,40 @@ recording headers.
 The route and CLI regression compares the same stored run byte for byte. That establishes the
 shared calculation and the saved-mark export. Corpus qualification also needs paired full
 recording and app review under the [survey lane export plan](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
+
+### Full-recording field check
+
+The local `visualiser-lane-parity-20261202a` batch used the archived one-pass lane-field CLI,
+stamped `v0.5.1-pre52` at `b5a55a8e7` with the reader optimisation subsequently recorded in
+`e58fb6b04`. It matched each recording's source fingerprint against the Web header before
+reading it. The field reader scans the complete recording and applies the same confirmation,
+measurement and privacy rules as the Visualiser route. These figures count all class groups.
+
+| Survey             | Source rotations | Full-run cells | Contributing tracks |
+| ------------------ | ---------------: | -------------: | ------------------: |
+| Ashbury–Downey     |           12,273 |         11,737 |                 138 |
+| Columbus–Broadway  |           20,330 |         96,330 |               2,360 |
+| 3rd–Folsom         |           12,016 |         56,762 |               1,282 |
+| Embarcadero–Folsom |           12,128 |         53,241 |               1,067 |
+| Lombard–Broderick  |           12,018 |         59,986 |               1,256 |
+
+The batch accounted for all 24 surveys with a verified whole-recording field. It read nine
+complete source recordings, including the five in the table, and verified the exact matching
+archived fields for the other 15. The five whole fields in the table reproduced their archived
+digests, and each has both half fields for the native review. The four newly completed whole
+fields are 1st–Mission (70,586 cells), Embarcadero–Broadway (65,733), Lombard–Laguna (68,862)
+and Van Ness–Sacramento (56,758). The attached batch's `status.ndjson` records the exact source
+and field digests for all 24, with SHA-256
+`6b9d97522a45268cbc899fd593a29c71a34f28eb15d310ab37ca092e9e4512f7`.
+
+The historical Ashbury proposal
+field and the published-recording rerun have different counts. Use the saved Ashbury rows as
+reference and compare fitting methods with identical field, pose, map and solver versions.
+Whole-run fields for surveys with multiple stationary placements still need capture-valid
+poses for the respective windows before Gerardus can use them. Proposal grades, lane geometry
+agreement and lane approval each have their own review evidence.
+
+### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The
 replay uses instantaneous speeds from the frames the viewer can actually show. A running
