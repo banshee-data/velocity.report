@@ -402,12 +402,12 @@ def match_item(
 
 def resolve(url: str) -> dict[str, Any]:
     parsed = urlparse(url)
-    host = parsed.netloc.lower()
-    if host.endswith("podcasts.apple.com"):
+    host = parsed.hostname or ""
+    if host == "podcasts.apple.com" or host.endswith(".podcasts.apple.com"):
         episode = resolve_apple(url)
-    elif host.endswith("castro.fm"):
+    elif host == "castro.fm" or host.endswith(".castro.fm"):
         episode = resolve_castro(url)
-    elif host.endswith("spotify.com"):
+    elif host == "spotify.com" or host.endswith(".spotify.com"):
         if "/episode/" not in parsed.path:
             raise SystemExit(
                 "Spotify link is not an episode (expected open.spotify.com/episode/…)"
