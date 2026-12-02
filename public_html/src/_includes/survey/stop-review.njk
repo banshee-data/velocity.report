@@ -1,6 +1,6 @@
-  <section class="sv-lens__card stop-review__tracks" id="lens-summary" aria-labelledby="stop-tracks-title" data-stop-review>
-    <div class="sv-lens__card-head">
-      <h2 id="stop-tracks-title">Tracks</h2>
+  <section class="stop-review__tracks" id="lens-summary" aria-labelledby="stop-tracks-title" data-stop-review>
+    <h2 class="sr-only" id="stop-tracks-title">Tracks</h2>
+    <div class="stop-review__toolbar">
       <div class="stop-review__options">
         <details class="stop-review__filter" data-stop-filter>
           <summary>Track types</summary>
@@ -17,21 +17,26 @@
           <option value="minimum-desc">Highest min speed</option>
         </select>
       </div>
+      <div class="stop-review__actions" role="group" aria-label="Track playback">
+        <button type="button" class="scene-chip" data-stop-loop aria-pressed="false" disabled>Loop track</button>
+        <button type="button" class="scene-chip" data-stop-play aria-pressed="false" disabled>Play list</button>
+        <button type="button" class="scene-chip" data-stop-previous aria-label="Previous track in list" disabled>←</button>
+        <button type="button" class="scene-chip" data-stop-next aria-label="Next track in list" disabled>→</button>
+      </div>
     </div>
     <p class="stop-review__note" data-stop-status role="status">Loading tracks…</p>
-    <div class="stop-review__actions" role="group" aria-label="Track playback">
-      <button type="button" class="scene-chip" data-stop-loop aria-pressed="false" disabled>Loop track</button>
-      <button type="button" class="scene-chip" data-stop-play aria-pressed="false" disabled>Play list</button>
-      <button type="button" class="scene-chip" data-stop-previous aria-label="Previous track in list" disabled>←</button>
-      <button type="button" class="scene-chip" data-stop-next aria-label="Next track in list" disabled>→</button>
+    <div class="stop-review__columns">
+      <section class="stop-review__plot" aria-labelledby="stop-plot-title">
+        <h3 id="stop-plot-title" data-stop-chart-title>Track speed</h3>
+        <div data-stop-chart></div>
+        <p class="stop-review__note" data-stop-chart-summary hidden>Speed unavailable</p>
+      </section>
+      <div class="stop-review__list">
+        <div class="stop-review__list-head" aria-hidden="true"><span>Type</span><span>Min speed</span></div>
+        <div class="stop-review__scroller" data-stop-scroller>
+          <ul class="stop-review__rows" data-stop-rows></ul>
+          <button class="scene-chip stop-review__more" type="button" data-stop-more hidden>Show more tracks</button>
+        </div>
+      </div>
     </div>
-    <div class="stop-review__scroller" data-stop-scroller>
-      <ul class="stop-review__rows" data-stop-rows></ul>
-      <button class="scene-chip stop-review__more" type="button" data-stop-more hidden>Show more tracks</button>
-    </div>
-    <section class="stop-review__plot" aria-labelledby="stop-plot-title">
-      <h3 id="stop-plot-title" data-stop-chart-title>Track speed</h3>
-      <div data-stop-chart></div>
-      <p class="stop-review__note" data-stop-chart-summary hidden>Speed unavailable</p>
-    </section>
   </section>

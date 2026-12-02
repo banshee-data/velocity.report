@@ -116,10 +116,10 @@ fragmentation, speed error, track recall, and runtime on the target hardware.
 Report detection and association separately alongside any aggregate metric.
 [HOTA and its detection and association components](https://doi.org/10.1007/s11263-020-01375-2)
 
-The public preview screens for a continuous single-ID passage, at least four
-seconds and 12 m of movement, and a speed estimate in the junction area. It
-offers one example per group of four eligible car tracks and includes the
-highest sampled minimum in that eligible set. The capture yields 107 clean
-tracks under this screen, including 38 labelled cars. The ten examples have
-sampled minima from 0 to 7.58 mph. A future replay comparison should preserve
-the complete unscreened output for diagnosing the tracker.
+The preview screen requires a continuous single-ID passage, at least four
+seconds and 12 m of movement, and a speed estimate in the junction area. The
+capture yields 107 clean tracks under this screen, including 38 labelled cars.
+The original ten examples had sampled minima from 0 to 7.58 mph. Continuous
+playback now highlights the four eligible cars with sampled minima of at least
+5 mph as they pass. A future replay comparison should preserve the complete
+unscreened output for diagnosing the tracker.

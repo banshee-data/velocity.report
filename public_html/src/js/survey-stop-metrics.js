@@ -1,3 +1,5 @@
+import { MPS_TO_MPH } from "./survey-model.js";
+
 // Marina–Broderick's DataSF centreline junction in the published sensor frame.
 // The circle is a review area for the spike. A directed surveyed stop line
 // and observed/coasted state are required for a stop-outcome classification.
@@ -227,27 +229,19 @@ export function nearbyCleanTracks(tracks, seconds) {
     .map(({ track }) => track);
 }
 
-export function previewPassages(tracks) {
-  const cars = tracks
-    .filter((track) => track.clean && track.classification === "car")
-    .sort((a, b) => a.start - b.start);
-  const fastest = cars.reduce(
-    (best, track) =>
-      !best || track.minimum.speed > best.minimum.speed ? track : best,
-    null,
-  );
-  const preview = [];
-  for (let i = 0; i < cars.length; i += 4) {
-    const group = cars.slice(i, i + 4);
-    group.sort((a, b) => a.minimum.speed - b.minimum.speed);
-    const rank = [0, 1, 1 / 3, 2 / 3][preview.length % 4];
-    preview.push(
-      group.includes(fastest)
-        ? fastest
-        : group[Math.round((group.length - 1) * rank)],
+export function highMinimumPassages(tracks) {
+  return tracks
+    .filter(
+      (track) =>
+        track.clean &&
+        track.classification === "car" &&
+        track.minimum.speed >= 5 / MPS_TO_MPH,
+    )
+    .sort(
+      (a, b) =>
+        b.minimum.speed - a.minimum.speed ||
+        b.end - b.start - (a.end - a.start),
     );
-  }
-  return preview;
 }
 
 export function sortStopCandidates(candidates, order) {
