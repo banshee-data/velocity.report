@@ -500,6 +500,13 @@ body:has(.sv-shell) {
   stroke: #4f6a78;
   stroke-width: 0.8;
 }
+.sv-flight-map__arterials {
+  fill: none;
+  stroke: #547184;
+  stroke-width: 0.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .sv-flight-map__north {
   fill: var(--soft);
   font: 10px monospace;
@@ -542,7 +549,7 @@ body:has(.sv-shell) {
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line-2);
-  white-space: normal;
+  white-space: pre-line;
   width: max-content;
   max-width: 92%;
   text-align: center;

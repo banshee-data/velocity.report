@@ -1,10 +1,21 @@
 import { surveyPinColour } from "./scene-colours.js";
 import { loadMapLines } from "./survey-city-scene.js";
-import { cityXY, pickerSiteLabel } from "./survey-picker-model.js";
+import { cityXY } from "./survey-picker-model.js";
 
 const WIDTH = 270;
 const HEIGHT = 195;
 const INSET = 24;
+
+function tooltipTitle(name) {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return (
+    rest.length === 4
+      ? [first, rest.slice(0, 2).join(" "), rest.slice(2).join(" ")]
+      : [first, rest.join(" ")]
+  )
+    .filter(Boolean)
+    .join("\n");
+}
 
 function svgElement(name, attributes) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -15,7 +26,7 @@ function svgElement(name, attributes) {
 
 export function mountSurveyFlightMap(
   host,
-  { sites, coastlineURL, linkFor, select, signal },
+  { sites, coastlineURL, arterialsURL, linkFor, select, signal },
 ) {
   const x = sites.map((site) => site.x);
   const y = sites.map((site) => site.y);
@@ -36,34 +47,36 @@ export function mountSurveyFlightMap(
     viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
     role: "group",
   });
-  const coast = svgElement("path", {
-    class: "sv-flight-map__coast",
-    "aria-hidden": "true",
-  });
-  map.append(coast);
-  void loadMapLines(coastlineURL, signal).then((rings) => {
-    if (signal.aborted) return;
-    coast.setAttribute(
-      "d",
-      rings
-        .map((ring) =>
-          ring
-            .map(([lon, lat], i) => {
-              const [x, y] = project(cityXY(lat, lon));
-              return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-            })
-            .join(""),
-        )
-        .join(""),
-    );
-  });
+  function addMapLines(url, className) {
+    const path = svgElement("path", {
+      class: className,
+      "aria-hidden": "true",
+    });
+    map.append(path);
+    void loadMapLines(url, signal).then((lines) => {
+      if (signal.aborted) return;
+      path.setAttribute(
+        "d",
+        lines
+          .map((line) =>
+            line
+              .map(([lon, lat], i) => {
+                const [x, y] = project(cityXY(lat, lon));
+                return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+              })
+              .join(""),
+          )
+          .join(""),
+      );
+    });
+  }
+  addMapLines(coastlineURL, "sv-flight-map__coast");
+  addMapLines(arterialsURL, "sv-flight-map__arterials");
   const label = document.createElement("div");
   label.className = "sv-picker3d__label sv-flight-map__label";
   label.hidden = true;
   const title = document.createElement("strong");
-  const meta = document.createElement("span");
-  meta.className = "sv-mono";
-  label.append(title, meta);
+  label.append(title);
 
   const pins = new Map();
   const heightScale = 18 / Math.max(1, ...sites.map((site) => site.height));
@@ -73,7 +86,7 @@ export function mountSurveyFlightMap(
     const height = Math.max(3, site.height * heightScale);
     const pin = svgElement(href ? "a" : "g", {
       "data-flight-site": site.id,
-      "aria-label": `${site.title}, ${pickerSiteLabel(site)}`,
+      "aria-label": site.title,
       transform: `translate(${px} ${py})`,
     });
     if (href) pin.setAttribute("href", href);
@@ -85,8 +98,7 @@ export function mountSurveyFlightMap(
       svgElement("circle", { r: 8, class: "sv-flight-map__hit" }),
     );
     const show = () => {
-      title.textContent = site.title;
-      meta.textContent = pickerSiteLabel(site);
+      title.textContent = tooltipTitle(site.title);
       label.style.left = `${Math.min(66, Math.max(34, (px / WIDTH) * 100))}%`;
       const below = py - height < 48;
       label.toggleAttribute("data-below", below);

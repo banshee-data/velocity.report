@@ -320,7 +320,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await page.addInitScript(() => {
     // This checks consent and attribution, so a smaller framebuffer is enough
     // and keeps repeated renders within the software WebGL CI budget.
-    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
     localStorage.setItem("velocity.scene-map.tile-consent", "accepted");
     localStorage.setItem("velocity.report.osmConsent", "allowed");
   });
@@ -533,6 +533,12 @@ test("Fly retains the framed angle and distance and camera debug collapses", asy
     viewport: { width: 1100, height: 760 },
   });
   const trace = await intercept(context, server);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
   const page = await context.newPage();
   await openScene(page, server.url + first + "?debug-true");
   await pauseViewer(page);
@@ -588,11 +594,8 @@ test("survey presets use physical metres and opt-in cutaway defaults", async (t)
     viewport: { width: 400, height: 800 },
   });
   await context.addInitScript(() => {
-    Object.defineProperty(window, "devicePixelRatio", { value: 0.5 });
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
   });
-  await context.route("**/background/background.json.gz", (route) =>
-    route.abort(),
-  );
   let tiles;
   const trace = await intercept(context, server, (route, url) => {
     if (url.pathname.endsWith("root.json"))
@@ -601,6 +604,9 @@ test("survey presets use physical metres and opt-in cutaway defaults", async (t)
       return route.fulfill({ json: tiles.site });
     return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
   });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
   const presets = [
     ["columbus-broadway", 25, 100, false],
     ["1st-mission", 25, 100, true],
@@ -625,6 +631,7 @@ test("survey presets use physical metres and opt-in cutaway defaults", async (t)
         id,
       );
       assert.equal(trace.requests.length, requestsBefore, id);
+      await pauseViewer(page);
       const cutawayControl = page.locator(cutaway);
       assert.equal(await cutawayControl.isChecked(), false, id);
       assert.equal(await cutawayControl.isDisabled(), true, id);
@@ -1389,6 +1396,14 @@ test("the angle review shares one opted-in imagery session across visible previe
       ? route.fulfill({ json: fixture.site })
       : route.fulfill({ body: fixture.glb, contentType: "model/gltf-binary" });
   });
+  // Shared session and credit checks do not need a full-resolution framebuffer
+  // or background point clouds in every open preview.
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.35 });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
   consoleError(page);

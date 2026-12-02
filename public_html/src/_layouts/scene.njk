@@ -791,6 +791,7 @@ layout: survey.njk
   playlist: surveys.playbackSites,
   citySites: surveys.picker,
   coastlineURL: '/img/maps/sf-coastline.geojson.gz' | url,
+  arterialsURL: '/img/maps/sf-survey-arterials.geojson' | url,
   orbitElevationDeg: sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else surveyViewerDefaults.elevationDeg,
   orbitDistanceM: cameraSiteDefaults.distanceM if cameraSiteDefaults.distanceM is number else surveyViewerDefaults.distanceM,
   cutawayDefaultOn: true if cameraSiteDefaults.cutaway else false,

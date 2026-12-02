@@ -326,8 +326,32 @@ test("the playlist warms the incoming recording before routing inside full scree
   );
   const mapPose = await currentPin.getAttribute("transform");
   const targetPin = map.locator(`[data-flight-site="${nextId}"]`);
+  const mapTooltip = map.locator(".sv-flight-map__label");
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".sv-flight-map__arterials")
+      ?.getAttribute("d")
+      ?.startsWith("M"),
+  );
+  await map
+    .getByRole("link", { name: "Marina at Broderick", exact: true })
+    .focus();
+  assert.equal(await mapTooltip.innerText(), "Marina\nat Broderick");
+  await map
+    .getByRole("link", {
+      name: "Marina between Webster and Beach",
+      exact: true,
+    })
+    .focus();
+  assert.equal(
+    await mapTooltip.innerText(),
+    "Marina\nbetween Webster\nand Beach",
+  );
   await targetPin.focus();
-  assert.match(await map.locator(".sv-flight-map__label").textContent(), /P50/);
+  assert.equal(
+    (await mapTooltip.innerText()).replace(/\n/g, " "),
+    await targetPin.getAttribute("aria-label"),
+  );
   assert.equal(await currentPin.getAttribute("transform"), mapPose);
   // Next site must still depart after a reader has stopped Fly to inspect a frame.
   assert.equal(await fly.getAttribute("aria-checked"), "true");

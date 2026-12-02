@@ -537,6 +537,7 @@ export async function mountSurveyPlaylist(
     flightMap ??= mountSurveyFlightMap(slot, {
       sites: citySites,
       coastlineURL: config.coastlineURL,
+      arterialsURL: config.arterialsURL,
       linkFor: ({ id }) => {
         const site = playlistById.get(id);
         return site ? urlFor(site).href : null;
