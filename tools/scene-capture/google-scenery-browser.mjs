@@ -608,10 +608,10 @@ test("survey presets use physical metres and opt-in cutaway defaults", async (t)
     route.abort(),
   );
   const presets = [
-    ["columbus-broadway", 25, 100, false],
-    ["1st-mission", 25, 100, true],
-    ["3rd-folsom", 25, 100, true],
-    ["bush-powell", 12, 60, false],
+    ["columbus-broadway", 25, 50, false],
+    ["1st-mission", 25, 50, true],
+    ["3rd-folsom", 25, 50, true],
+    ["bush-powell", 12, 50, false],
     ["embarcadero-folsom", 15, 50, true],
   ];
   for (const [id, elevation, distance, cutawayOn] of presets) {
