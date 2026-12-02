@@ -831,9 +831,7 @@ body:has(.sv-shell) {
 }
 
 .sv-approach {
-  margin-block: 1rem;
-  padding-block: 1rem;
-  border-block: 1px solid var(--line);
+  margin-block: 0.75rem;
 }
 .sv-approach__choices {
   display: flex;
@@ -844,19 +842,25 @@ body:has(.sv-shell) {
   border-color: currentColor;
   font-weight: 700;
 }
-.sv-approach__charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: 0.75rem;
-  margin-block-start: 0.75rem;
+.sv-approach__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 10px;
+  color: var(--soft);
 }
-.sv-approach__charts figure {
-  min-width: 0;
-  margin: 0;
+.sv-approach__legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border-radius: 1px;
+  background: var(--scene-survey-car-slow);
+  opacity: 0.7;
 }
-.sv-approach__charts svg {
-  width: 100%;
-  height: auto;
+.sv-approach__legend [data-approach-overall]::before {
+  opacity: 0.34;
 }
 .sv-approach__rates {
   margin-block: 0.5rem;

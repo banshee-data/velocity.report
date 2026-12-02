@@ -77,14 +77,14 @@ test("an early supported origin survives later lane changes, with unresolved and
   assert.equal(south.otherMotor, 1);
   assert.equal(profile.unassigned, 1);
   assert.deepEqual(profile.overall, { aboveLimit: 1, atLeast30: 1 });
-  const charts = renderApproachComparison(
+  const summary = renderApproachComparison(
     { speed: { ...south.speed, count: 2 }, approachProfile: profile },
     south,
     25,
   );
-  assert.match(charts, /Southbound Van Ness Ave/);
-  assert.match(charts, /\+50\.0 percentage points/);
-  assert.match(charts, /Small directional sample/);
+  assert.match(summary, /\+50\.0 percentage points/);
+  assert.match(summary, /Small directional sample/);
+  assert.doesNotMatch(summary, /<svg/);
 });
 
 test("late, opposite-direction and ambiguous matches fail closed; a missing export suppresses the comparison", () => {

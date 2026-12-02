@@ -12,6 +12,7 @@ import {
   shareCeiling,
   sparklineSvg,
   speedScale,
+  surveyHistogramSvg,
 } from "../survey-charts.js";
 
 const speed = summariseSpeed({
@@ -64,6 +65,40 @@ test("mobile hero labels mark the limit and three percentiles without showing a 
   const labelX = (label) =>
     Number(svg.match(new RegExp(`<text x="([0-9.]+)"[^>]*>${label}<`))?.[1]);
   assert.ok(labelX("P98") - labelX("P85") >= 25);
+});
+
+test("approach histograms pair a darker overall bar with the selected share inside each speed bin", () => {
+  const selection = summariseSpeed({
+    track_count: 4,
+    histogram: [{ start_mph: 20, count: 4 }],
+  });
+  const svg = surveyHistogramSvg(selection, "lensMini", {
+    overall: speed,
+    approachLabel: "Southbound Van Ness Ave",
+  });
+  const bar = (role) => {
+    const [, x, width, height, opacity] = svg.match(
+      new RegExp(
+        `<rect data-band="20"[^>]*data-speed-series="${role}" x="([\\d.]+)"[^>]*width="([\\d.]+)" height="([\\d.]+)"[^>]*opacity="([\\d.]+)"`,
+      ),
+    );
+    return { x: +x, width: +width, height: +height, opacity: +opacity };
+  };
+  const overall = bar("overall");
+  const approach = bar("approach");
+  assert.ok(overall.x + overall.width < approach.x);
+  assert.ok(Math.abs(overall.width - approach.width) <= 0.1);
+  assert.ok(Math.abs(overall.height / approach.height - 0.6) < 0.01);
+  assert.ok(overall.opacity < approach.opacity);
+  assert.match(
+    svg,
+    /Southbound Van Ness Ave 100\.0% \(4 tracks\), overall 60\.0% \(6 tracks\)/,
+  );
+  assert.match(
+    svg,
+    /Southbound Van Ness Ave 0\.0% \(0 tracks\), overall 30\.0% \(3 tracks\)/,
+  );
+  assert.doesNotMatch(svg, /data-band="15"[^>]*data-speed-series="approach"/);
 });
 
 test("the shared scale and ceiling cover every recording", () => {

@@ -1,8 +1,8 @@
 # Survey speed by approach
 
 Choose a road and direction to compare its car speeds with the whole recording. The survey viewer
-accepts a click on a drawn lane or a direction button in the Vehicle speed card. All approaches
-returns to the recording-wide view.
+accepts a click on a drawn lane or a direction button in the Vehicle speed card. Both existing
+histograms update in place. **All approaches** returns to the recording-wide view.
 
 ## Traffic and data
 
@@ -17,7 +17,9 @@ entrances, turns and short track fragments is needed to measure origin assignmen
 
 The comparison uses one peak per car track from the recording's existing speed summary. Car tracks
 with unknown origins stay in the recording-wide denominator. Direction percentages use the number
-of assigned car tracks in that direction. The charts share axes and 5 mph speed bins. The readout
+of assigned car tracks in that direction. Each 5 mph bin places the darker recording-wide bar
+beside the selected direction on the same percentage scale. The bar tooltip gives both shares
+and counts. Percentile markers within the charts refer to the selected direction. The readout
 shows the posted-limit exceedance rate where a limit is recorded, the share reaching 30 mph, and
 P85 alongside the recording-wide figures. The 30 mph band compares speed tails. It is a screening
 threshold for review. A traffic safety assessment also needs the road context and enough passages.

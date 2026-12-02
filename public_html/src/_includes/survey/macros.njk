@@ -23,3 +23,10 @@
 {% macro chart(wide, narrow, cls = "") -%}
 <div class="sv-chart {{ cls }}"><div class="sv-chart__wide">{{ wide | safe }}</div><div class="sv-chart__narrow">{{ narrow | safe }}</div></div>
 {%- endmacro %}
+
+{% macro approachLegend() -%}
+<div class="sv-approach__legend sv-mono" data-approach-legend hidden>
+  <span data-approach-overall></span>
+  <span data-approach-selected></span>
+</div>
+{%- endmacro %}

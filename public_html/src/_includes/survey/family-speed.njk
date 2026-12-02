@@ -15,14 +15,27 @@
     <span class="sv-mono sv-hide-narrow">{{ family.definition }}</span>
   </div>
 
+  {% if rec.approachProfile %}
+    <div class="sv-approach" data-approach-panel>
+      <div class="sv-approach__choices" role="group" aria-label="Speed by approach">
+        <button class="sv-btn sv-btn--small" type="button" data-approach="" aria-pressed="true">All approaches</button>
+        {% for approach in rec.approachProfile.groups %}
+          <button class="sv-btn sv-btn--small" type="button" data-approach="{{ approach.key | escape }}" aria-pressed="false">{{ approach.label | escape }}</button>
+        {% endfor %}
+      </div>
+      {% if rec.approachProfile.preview %}<p class="sv-note">Local preview using an earlier lane review.</p>{% endif %}
+    </div>
+  {% endif %}
+
   <div class="sv-speed__body" data-speed-body>
     <figure class="sv-speed__chart">
       {{ sv.chart(rec.charts.wide, rec.charts.narrow, "sv-chart--histogram") }}
+      {% if rec.approachProfile %}{{ sv.approachLegend() }}{% endif %}
       <figcaption class="sv-legend">
         {% for band in surveys.speedBands %}
           <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
         {% endfor %}
-        <span>{{ rec.aboveThresholdText }} above {{ view.speedThresholdMph }} mph</span>
+        <span>{{ rec.aboveThresholdText }} overall above {{ view.speedThresholdMph }} mph</span>
         <span>share of vehicles · {{ rec.speed.bucketSize }} mph bins</span>
       </figcaption>
     </figure>
@@ -56,19 +69,10 @@
   </div>
 
   {% if rec.approachProfile %}
-    <section class="sv-stack sv-approach" data-approach-panel aria-labelledby="approach-title-{{ rec.id }}">
-      <h3 id="approach-title-{{ rec.id }}">Speed by approach</h3>
-      <p class="sv-note">Choose a direction here or click a travel lane in the 3D view.</p>
-      {% if rec.approachProfile.preview %}<p class="sv-note">Local preview using an earlier lane review.</p>{% endif %}
-      <div class="sv-approach__choices" role="group" aria-label="Travel direction">
-        <button class="sv-btn sv-btn--small" type="button" data-approach="" aria-pressed="true">All approaches</button>
-        {% for approach in rec.approachProfile.groups %}
-          <button class="sv-btn sv-btn--small" type="button" data-approach="{{ approach.key | escape }}" aria-pressed="false">{{ approach.label | escape }}</button>
-        {% endfor %}
-      </div>
+    <div class="sv-approach">
       <p class="sv-note">{{ rec.approachProfile.unassigned }} of {{ rec.speed.count }} car tracks have no confirmed origin. The recording-wide baseline includes them.</p>
       <div data-approach-comparison aria-live="polite"></div>
-    </section>
+    </div>
   {% endif %}
 
   <dl class="sv-keynums">
