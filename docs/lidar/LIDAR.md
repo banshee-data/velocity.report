@@ -124,6 +124,9 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Geometry data purpose     | [../geometry-priors-data-purpose.md](../geometry-priors-data-purpose.md)                           |
 | Backlog                   | [../BACKLOG.md](../BACKLOG.md)                                                                     |
 
+The [Marina identity spike](../plans/lidar-marina-identity-spike-plan.md) tracks the
+[passage-error measurements](operations/marina-identity-spike.md).
+
 The [October near-edge campaign report](operations/near-edge-campaign-2026-10.md) preserves the
 completed experiment's per-case findings, methods, uncertainty limits, and follow-up decisions.
 Raw replay outputs remain local. The [update cost profile](operations/near-edge-update-cost-profile-2026-10.md) answers
