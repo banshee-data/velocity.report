@@ -75,6 +75,46 @@ test("all 24 street surveys ship placed, drawable travel lanes", async () => {
       id,
     );
 
+    const directed = (street, bound) =>
+      lanes.filter(
+        ({ properties: p }) => p.street === street && p.bound === bound,
+      );
+    const joins = (outgoing, incoming) =>
+      outgoing !== incoming &&
+      Math.hypot(...incoming[0].map((v, i) => v - outgoing.at(-1)[i])) <= 0.75;
+
+    if (id === "embarcadero-broadway") {
+      const northwest = directed("THE EMBARCADERO", "NW").map(
+        ({ geometry }) => geometry.coordinates,
+      );
+      assert.ok(northwest.length >= 6);
+      const crossing = northwest.filter(
+        (line) =>
+          northwest.some((a) => joins(a, line)) &&
+          northwest.some((b) => joins(line, b)),
+      );
+      assert.ok(
+        crossing.length >= 2,
+        "both northwest paths cross the junction",
+      );
+      assert.ok(directed("THE EMBARCADERO", "SE").length >= 2);
+      assert.ok(directed("BROADWAY", "NE").length >= 1);
+      assert.ok(directed("BROADWAY", "SW").length >= 1);
+    }
+
+    if (id === "columbus-north-point") {
+      assert.ok(directed("NORTH POINT ST", "E").length >= 2);
+      assert.ok(directed("NORTH POINT ST", "W").length >= 2);
+      assert.ok(directed("COLUMBUS AVE", "SE").length >= 1);
+      const northbound = directed("COLUMBUS AVE", "NW").map(
+        ({ geometry }) => geometry.coordinates,
+      );
+      assert.ok(
+        northbound.some((a) => northbound.some((b) => joins(a, b))),
+        "the northbound Columbus lane continues across the junction",
+      );
+    }
+
     if (id === surveys.featuredSite.id) {
       const directions = lanes.map(({ properties: p }) =>
         p.lane_type === "turn" ? "turn" : `${p.street} ${p.bound}`,

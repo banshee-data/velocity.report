@@ -267,7 +267,7 @@ segment identities from citywide lane review when available and retain the linea
 The [native fitting and release audit](../lidar/operations/survey-box-lifecycle-audit.md#native-fits-for-the-24-surveys)
 records the observed proposal geometry, scoped placements and outstanding approaches for the
 24-survey review. The [saved lane inventory](../lidar/operations/survey-box-lifecycle-audit.md#saved-lanes-in-the-public-survey-corpus)
-records the 103 lanes included in the survey previews and the approach checks still needed.
+records the initial published lane coverage. The [junction follow-up](../lidar/operations/survey-box-lifecycle-audit.md#priority-junction-gap-review) extends the checked approaches and records the evidence still needed for release.
 
 The original Ashbury at Downey vector sidecar contains 11 authored travel-lane features and
 five distinct directed polylines. Grouping by identical exported XYZ vertices in travel order

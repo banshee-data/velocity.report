@@ -658,7 +658,7 @@ the attached Marina review. Its `summary.json` SHA-256 is
 
 ### Saved lanes in the public survey corpus
 
-The public exports carry 103 saved lanes across the 24 street surveys. The export read-back
+Before the priority junction review, the public exports carried 103 saved lanes across the 24 street surveys. The export read-back
 matched the original frozen painter selection and the later exact saved revisions. Each
 centreline uses the site's registered sensor frame and metres. The scene metadata carries
 the recording date, source list, placement and inferred evidence status. The Web files
@@ -724,6 +724,73 @@ every included survey.
 Coverage follows the reviewed recording. Missing directions, unresolved placement windows
 and unsupported lane ends remain open in the corpus review. Measuring classification
 precision and recall still needs independent vehicle labels.
+
+### Priority junction gap review
+
+The follow-up used the same whole-capture and independent-half Visualiser fits, followed by
+Gerardus painter review and read-back. The source check joined the exact part-local track IDs
+and frame times to applied tracker measurements. It matched 47,290 source measurements at
+Embarcadero–Broadway and 21,125 at Columbus–North Point. The painter review used the saved
+centreline, local kerbs, walls, paint where available and repeated directed passages. A proposed
+span needed support in at least two capture windows, with five or more measured tracks in each.
+
+At Embarcadero–Broadway, the prepared reference restored active Embarcadero segments `12554101`
+and `12554201`. The complete fit on that reference produced eleven proposals. The two high-grade
+southeast proposals had at least 89% bidirectional overlap with both half fits within 0.20 m.
+Both lines originally touched a mapped edge at the start. The reviewed paths begin 8 m later,
+where original passages support the full corridor. The painter saved two southeast and two
+northwest approaches south of Broadway, both directions on Broadway, and two northwest paths
+north of the junction, including the revision of the original mark. Two northwest connections through the junction measure 33.0 and 25.7 m. Each had a single-car
+forward passage covering over 90% of its length in every one of the four supported windows.
+
+At Columbus–North Point, the four North Point Street approaches across the two blocks now have
+reviewed spans in both directions. Five paint measurements on the west leg gave a 3.49 m median
+width. On Columbus Avenue, the northwest approach continues across North Point on the matching
+measured path. The existing fit supplies the southeast lane south of the junction. The southeast
+approach north of North Point has only one window with five measured passages along the reviewed
+extent, and remains pending. The relative-placement screen failed its injected-angle
+control for the first-window anchor. The reviewed marks stay in the published site placement,
+with exact local lane support verified separately across the capture windows.
+
+The two further approved proposals cover 21.1 m westbound on Broadway at Columbus and
+28.0 m northwest on Third Street at Folsom. The Broadway span passed in eight original
+stationary windows. The Third Street span passed in three.
+
+| Survey               | Marks before | Marks after | Moving samples | Aligned before | Aligned after | Road-direction cues before | Road-direction cues after |
+| -------------------- | -----------: | ----------: | -------------: | -------------: | ------------: | -------------------------: | ------------------------: |
+| Embarcadero–Broadway |            1 |          10 |         49,566 |           3.2% |         53.1% |                          6 |                         6 |
+| Columbus–North Point |            1 |           7 |         21,587 |           4.6% |         48.1% |                          9 |                         8 |
+| Columbus–Broadway    |           14 |          15 |         87,577 |          51.0% |         52.0% |                         10 |                        10 |
+| 3rd–Folsom           |            4 |           5 |         52,138 |          42.1% |         46.6% |                          5 |                         5 |
+| **All 24 surveys**   |      **103** |     **120** |    **967,389** |      **40.7%** |     **44.6%** |                    **127** |                   **126** |
+
+Both previews rendered their saved lane layers at the existing published poses. The replay
+agreement audit used the same moving rows and speed and heading rules as the preceding corpus
+comparison. The road-direction screen ranks overlapping trail runs outside saved corridors.
+A cue can describe an uncovered end, a separate lane, a turn or an ambiguous alignment. The
+Ashbury–Downey control still has two cues. Verify each candidate against the scene and its
+original passage evidence before approving it.
+
+The native corpus recheck found recurrent replay support for 77 proposals. Nine also cleared
+that screen's independent-half, mapped-edge and overlap checks. The candidates at
+Embarcadero–Bryant, Lombard–Laguna and Van Ness–Sacramento still need their capture-window
+placements resolved. The remaining corpus review is open.
+
+The attached `release-gap-review-20261202` directory retains the native fits, source replay
+joins, painter revisions, export hashes and audit receipts. The fit and audits used the published
+placement sidecars at the preceding PR revision `dad4b600c`. The lane audit ran at velocity.report
+revision `8f6f93403`. The isolated painter and native fit reported Gerardus `0.2.0+683b09dac4bc`.
+
+| Attached receipt                           | SHA-256                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| `embarcadero-broadway/refit-status.json`   | `52406b6706b481acb98f3c6fd0eb4ca1001b6d3faccd78ab1e9b5bae9d268644` |
+| `embarcadero-broadway/saved/after.geojson` | `257a5f06acfb4525c7ec9dda4e40d526019ed56a073d46199d7f017dd6008a75` |
+| `columbus-north-point/saved/after.geojson` | `57056be5abddfd1e02e6cf2520301007426f7848a8f4ce5ae39a57b8a87fca91` |
+| `columbus-broadway/saved/after.geojson`    | `351bb5ddcde75d96e1ac56af950058c27e55a3372fee0c153a7e8664e385c72d` |
+| `3rd-folsom/saved/after.geojson`           | `edf5fb275da55f57348d956ad386000c1b37ab6fdc4ab5df0f7304415b0b1ef0` |
+| `new-overlay-agreement.json`               | `e126f5d539ba0d42a2461470e88e1841ee65ca02607ca75c61bef4d169d8e1cd` |
+| `new-overlay-open-directions.json`         | `49bd26e178fd3740c60a09bdc97cb19df6dbd63f2328edbd7305391c7e454235` |
+| `native-corpus-screen.json`                | `efca2d5ef7a55ceedef6f8aa7c2918bb20df56b3f3c53d6f259ecd95201a5a4b` |
 
 ### Peak speed in the replay
 
