@@ -893,6 +893,17 @@ comparison receipts (`viewer-agreement-follow-up.json`) have SHA-256
 `d8c7dd535fa26aa5c75d958949a70fd5617f0e1766d5797e1f18fe551f3fcf8a` for Lombard and
 `bba2cc95c996c89adc5d5a16bdebdb91da5404f9bcca4547353042181fd9e58d` for Van Ness.
 
+The final corpus pass counted 125 saved paths across 24 surveys. On the same 967,389
+moving rows, 438,306 (45.31%) aligned to a saved corridor and its heading. The 120-path
+export aligned 44.6%. The road-direction screen returned 125 cues, down from 126. Ashbury–Downey
+aligned 67.58% of its 8,418 moving rows and returned two cues. Differences in road layout,
+turns and the visible extent of the recording make these screening counts a triage measure.
+The remaining cues still require the Visualiser review.
+
+The final corpus agreement and direction receipts have SHA-256
+`08248b8c8857376194345a456f56145eff4563d349f7f50b87460369c5bdc792` and
+`a230893cbab70620b67d7e09cb857cab7c605bbab85eee4517ecc9a031f7e258`.
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The

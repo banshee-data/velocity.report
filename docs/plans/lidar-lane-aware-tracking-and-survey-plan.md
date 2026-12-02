@@ -177,3 +177,7 @@ for shared geometry and thresholded aggregates.
 - Agree the minimum observation support and error margins before comparing tracker arms.
 - Choose the first two approaches and the listing split rule on frozen development data.
 - Confirm which public replay product can carry an approach-to-object link under D-34.
+
+The [Marina–Broderick continuity audit](../lidar/operations/marina-broderick-track-continuity-audit.md)
+provides exact-replay cases for comparing lane-aware association with cluster and
+box stability changes.

@@ -125,6 +125,32 @@ test("track handoff holds through a stop and a brief gap, then blends without a 
   near(rig.view.eye.x, -14);
 });
 
+test("a selected Chase subject stays locked through stops, missing samples, and loop rewinds", () => {
+  const rig = createChaseRig(upSensor);
+  const other = track("other", 0, 90);
+  const subject = track("subject", 4, 0, { spd: 0 });
+  rig.observe(frame(0, other, subject), 0);
+  near(rig.view.target.z, -90);
+
+  const selection = { subjectIds: new Set([subject.id]) };
+  rig.observe(frame(0, other, subject), 0, [], null, selection);
+  near(rig.view.eye.x, -10);
+  near(rig.view.target.z, 0);
+  rig.observe(frame(4_000_000, other), 0, [], null, selection);
+  settle(rig);
+  near(rig.view.target.z, 0);
+
+  const rejoin = frame(4_200_000, other, { ...subject, x: 5, c: "unknown" });
+  rig.observe(rejoin, 0, [], null, selection);
+  settle(rig);
+  near(rig.view.eye.x, -9);
+  rig.observe(frame(0, other, subject), 0, [], null, selection);
+  near(rig.view.eye.x, -10);
+
+  rig.observe(frame(0, other, subject), 0);
+  near(rig.view.target.z, -90);
+});
+
 test("settling follows elapsed time rather than the number of draw calls", () => {
   const tick = (interval) => {
     const rig = createChaseRig(upSensor);

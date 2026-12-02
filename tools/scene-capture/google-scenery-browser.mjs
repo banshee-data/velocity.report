@@ -6,6 +6,7 @@ import {
   GOOGLE_ACK_KEY,
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
+import { MPS_TO_MPH } from "../../public_html/src/js/survey-model.js";
 import {
   cutaway,
   imagery,
@@ -1103,6 +1104,327 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     trace.requests.filter((url) => url.pathname.endsWith("/root.json")).length,
     1,
   );
+});
+
+test("Marina track review uses mph and trail colours and filters playback by track type", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+  await intercept(context, server);
+  const track = (id, c, spd) => ({ id, c, spd, x: 6.16, y: 14.08, z: 0 });
+  const frames = [12, 0, 2, 7, 12, 25, 35, 45, 8, 6].map((mph, i) => ({
+    t: i === 9 ? 5_000_000 : i * 200_000,
+    tr: [
+      {
+        ...track("car-a", "car", mph / MPS_TO_MPH),
+        x: 12,
+        l: 5,
+        w: 2.2,
+        h: 1.6,
+        support: i === 8 ? "coasted" : "observed",
+      },
+      track("bike-a", "motorcyclist", 2),
+      track("walker-a", "pedestrian", 0.3),
+    ],
+  }));
+  await context.route("**/assets/part-000/header.json", async (route) => {
+    const header = await (await route.fetch()).json();
+    await route.fulfill({
+      json: {
+        ...header,
+        duration_sec: frames.at(-1).t / 1e6,
+        frame_count: frames.length,
+      },
+    });
+  });
+  await context.route("**/assets/part-000/index.json", (route) =>
+    route.fulfill({
+      json: {
+        chunks: [{ c: 0, n: frames.length, t0: 0, t1: frames.at(-1).t }],
+      },
+    }),
+  );
+  await context.route(
+    "**/assets/part-000/frames/chunk_0000.ndjson.gz",
+    (route) =>
+      route.fulfill({
+        body: frames.map((frame) => JSON.stringify(frame)).join("\n"),
+      }),
+  );
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  consoleError(page);
+  await page.goto(server.url + "/surveys/marina-broderick/", {
+    waitUntil: "domcontentloaded",
+  });
+  const car = page.getByRole("button", {
+    name: "Track car-a, Car, minimum speed 0 mph",
+  });
+  await page.getByLabel("Track list order").selectOption("minimum");
+  await car.waitFor({ state: "visible" });
+  await pauseViewer(page);
+  await page.locator("#scene-timeline").press("Home");
+  const walker = page.getByRole("button", {
+    name: /^Track walker-a,/,
+  });
+  await walker.press("Enter");
+  assert.equal(await walker.getAttribute("aria-pressed"), "true");
+  const carSpeed = page.locator(".scene-label").filter({
+    hasText: /^12\.0 mph$/,
+  });
+  await carSpeed.waitFor({ state: "visible" });
+  assert.ok(
+    await carSpeed.evaluate((label) => Number(label.style.opacity) < 0.25),
+  );
+  const roof = await carSpeed.boundingBox();
+  await page.mouse.click(roof.x + roof.width / 2, roof.y + roof.height + 3);
+  assert.equal(await car.getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await page.locator("#scene-timeline").getAttribute("aria-valuenow"),
+    "0",
+  );
+  const viewport = page.locator("#scene-canvas");
+  const viewBounds = await viewport.boundingBox();
+  const panX = viewBounds.x + viewBounds.width / 2;
+  const panY = viewBounds.y + viewBounds.height / 2;
+  await page.mouse.move(panX, panY);
+  await page.keyboard.down("Shift");
+  await page.mouse.down();
+  await page.mouse.move(panX + 24, panY + 8);
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  assert.equal(
+    await viewport.evaluate((canvas) => canvas === document.activeElement),
+    true,
+  );
+  const timeline = page.locator("#scene-timeline");
+  const time = async () => Number(await timeline.getAttribute("aria-valuenow"));
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await time(), 2);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await time(), 0);
+  assert.equal(await car.getAttribute("aria-pressed"), "true");
+  await page.getByLabel("Playback speed").selectOption("1");
+  await viewport.press("Space");
+  const transport = page.locator("#scene-play");
+  assert.equal(await transport.getAttribute("aria-label"), "Pause");
+  await viewport.press("Space");
+  assert.equal(await transport.getAttribute("aria-label"), "Play");
+  await car.press("Enter");
+  const camera = page.getByRole("combobox", { name: "Camera", exact: true });
+  await camera.selectOption("chase");
+  const selectedCarInCentre = () => {
+    const label = [...document.querySelectorAll(".scene-label")].find((node) =>
+      node.textContent.startsWith("Track car-a ·"),
+    );
+    if (!label || label.style.visibility === "hidden") return false;
+    const canvas = document.querySelector("#scene-canvas");
+    return (
+      Math.abs(Number.parseFloat(label.style.left) - canvas.clientWidth / 2) <
+      20
+    );
+  };
+  await page.waitForFunction(selectedCarInCentre);
+  const loopTrack = page.getByRole("button", { name: "Loop track" });
+  await loopTrack.press("Enter");
+  await page.waitForFunction(selectedCarInCentre);
+  await loopTrack.press("Enter");
+  await camera.selectOption("aerial");
+  const chart = page.getByRole("img", {
+    name: "Selected track speed over time",
+  });
+  assert.ok(await chart.getByText("mph", { exact: true }).isVisible());
+  const panel = page.getByRole("region", { name: "Tracks", exact: true });
+  assert.equal(
+    await panel
+      .getByRole("img", { name: "Selected track speed over time" })
+      .count(),
+    1,
+  );
+  const legend = page.locator("#scene-timeline-key");
+  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(
+    await page
+      .getByRole("slider", { name: /Track counts by speed/ })
+      .isVisible(),
+  );
+  const bounds = await panel.boundingBox();
+  assert.ok(bounds.x > 1000 && bounds.height < 315, JSON.stringify(bounds));
+  const survey = page.locator("[data-lens-recording] .sv-recchip");
+  await survey
+    .getByText("SURVEY", { exact: true })
+    .waitFor({ state: "visible" });
+  const map = page.locator(".sv-flight-map");
+  await map.waitFor({ state: "visible" });
+  const [surveyBounds, mapBounds, layersBounds] = await Promise.all([
+    survey.boundingBox(),
+    map.boundingBox(),
+    page.locator(".sv-lens__layers summary").boundingBox(),
+  ]);
+  for (const control of [mapBounds, layersBounds]) {
+    assert.ok(Math.abs(control.x - surveyBounds.x) < 1);
+    assert.ok(Math.abs(control.width - surveyBounds.width) < 1);
+  }
+  assert.ok(surveyBounds.y < mapBounds.y && mapBounds.y < layersBounds.y);
+  assert.equal(
+    await page
+      .locator("#scene-fly-tip")
+      .evaluate((tip) => getComputedStyle(tip).textAlign),
+    "left",
+  );
+  assert.equal(
+    await page.locator("[data-survey-repeat] + [data-survey-next]").count(),
+    1,
+  );
+  const segments = await chart
+    .locator(".stop-series")
+    .evaluateAll((paths) =>
+      paths.map((element) => [
+        element.dataset.stopSpeedTier,
+        element.getAttribute("stroke"),
+        element.getAttribute("d"),
+      ]),
+    );
+  assert.deepEqual(
+    segments.map(([tier, colour]) => [tier, colour]),
+    [
+      ["near-stop", "#86efac"],
+      ["slow", "#10b981"],
+      ["moderate", "#bc98f2"],
+      ["under", "#38bdf8"],
+      ["over", "#dc7840"],
+      ["high", "#f25f5c"],
+      ["extreme", "#ffffff"],
+    ],
+  );
+  assert.equal(
+    segments.reduce(
+      (count, [, , trace]) => count + trace.split("L").length - 1,
+      0,
+    ),
+    7,
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await chart.waitFor({ state: "visible" });
+  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.equal((await panel.boundingBox()).width, 300);
+  const filter = page.locator("[data-stop-filter] summary");
+  await filter.click();
+  const cars = page.getByRole("checkbox", { name: "Cars" });
+  const bikes = page.getByRole("checkbox", { name: "Bikes" });
+  const other = page.getByRole("checkbox", { name: "Other tracks" });
+  assert.ok(
+    (await cars.isChecked()) &&
+      (await bikes.isChecked()) &&
+      (await other.isChecked()),
+  );
+  const rows = page.locator("[data-stop-candidate]");
+  const ids = () =>
+    rows.evaluateAll((buttons) =>
+      buttons.map((button) => button.dataset.stopCandidate),
+    );
+  assert.deepEqual(await ids(), ["car-a", "walker-a", "bike-a"]);
+  await bikes.uncheck();
+  assert.deepEqual(await ids(), ["car-a", "walker-a"]);
+  await other.uncheck();
+  assert.deepEqual(await ids(), ["car-a"]);
+  await filter.press("Escape");
+  assert.equal(await cars.isVisible(), false);
+  await page.getByLabel("Playback speed").selectOption("1");
+  const list = page.getByRole("button", { name: "Play list" });
+  await list.press("Enter");
+  assert.equal(await list.getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await page.getByRole("button", { name: "Next track in list" }).isEnabled(),
+    false,
+  );
+  await filter.press("Enter");
+  await cars.uncheck();
+  assert.deepEqual(await ids(), []);
+  assert.ok(
+    await page.getByText("No tracks match the selected types.").isVisible(),
+  );
+  assert.equal(await list.getAttribute("aria-pressed"), "false");
+  assert.equal(await list.isEnabled(), false);
+  assert.equal(await chart.isVisible(), false);
+  await bikes.check();
+  assert.deepEqual(await ids(), ["bike-a"]);
+  assert.equal(await rows.first().getAttribute("aria-pressed"), "true");
+  assert.equal(await list.isEnabled(), true);
+});
+
+test("Marina timeline seeks update the nearby list and normal play advances through the shortlist", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    reducedMotion: "reduce",
+    viewport: { width: 1440, height: 900 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  page.setDefaultTimeout(25_000);
+  consoleError(page);
+  await page.goto(server.url + "/surveys/marina-broderick/", {
+    waitUntil: "domcontentloaded",
+  });
+  const rows = page.locator("[data-stop-candidate]");
+  await rows.first().waitFor({ state: "visible" });
+  await pauseViewer(page);
+  const timeline = page.locator("#scene-timeline");
+  const firstTrack = () => rows.first().getAttribute("data-stop-candidate");
+  await timeline.press("Home");
+  const early = await firstTrack();
+  await timeline.press("End");
+  assert.notEqual(await firstTrack(), early);
+  await timeline.press("Home");
+  assert.equal(await firstTrack(), early);
+  await page.locator("#scene-play").press("Enter");
+  const selected = page.locator("[data-stop-candidate][aria-pressed=true]");
+  const firstPass = await selected.getAttribute("data-stop-candidate");
+  const next = page.getByRole("button", { name: "Next track in list" });
+  assert.ok(await next.isEnabled());
+  await next.press("Enter");
+  assert.notEqual(
+    await selected.getAttribute("data-stop-candidate"),
+    firstPass,
+  );
+  assert.ok(Number(await timeline.getAttribute("aria-valuenow")) >= 30);
+  await timeline.press("Home");
+  assert.equal(await firstTrack(), early);
+  assert.equal(
+    await page.locator("#scene-play").getAttribute("aria-label"),
+    "Play",
+  );
+
+  // Pick another passage and scrub its chart, then play that passage in place.
+  await page.getByLabel("Playback speed").selectOption("1");
+  const inspect = rows.nth(3);
+  const inspectedId = await inspect.getAttribute("data-stop-candidate");
+  assert.notEqual(inspectedId, firstPass);
+  await inspect.press("Enter");
+  const chart = page.getByRole("img", {
+    name: "Selected track speed over time",
+  });
+  const chartPoint = await chart.evaluate((svg) => {
+    const { x, y } = new DOMPoint(190, 54).matrixTransform(svg.getScreenCTM());
+    return { x, y };
+  });
+  await page.mouse.click(chartPoint.x, chartPoint.y);
+  const fromChart = Number(await timeline.getAttribute("aria-valuenow"));
+  await page.locator("#scene-play").press("Enter");
+  assert.equal(await selected.getAttribute("data-stop-candidate"), inspectedId);
+  assert.ok(
+    Math.abs(
+      Number(await timeline.getAttribute("aria-valuenow")) - fromChart,
+    ) <= 1,
+  );
+  assert.equal(await next.isEnabled(), false);
+  await page.getByLabel("Playback speed").selectOption("16");
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  assert.equal(await selected.getAttribute("data-stop-candidate"), inspectedId);
 });
 
 test("the angle review shares one opted-in imagery session across visible previews", async (t) => {

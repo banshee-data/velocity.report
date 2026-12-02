@@ -16,6 +16,7 @@ layout: survey.njk
 {% set site = surveys.byId[sceneId] %}
 {% set view = site | surveyView(site.speedLimitMph) %}
 {% set latest = view.latest %}
+{% set stopReview = site.trackSpeedReview and view.hasPlayback %}
 
 <style>
   .scene-dev[hidden], #scene-capture[hidden] { display: none; }
@@ -269,15 +270,15 @@ layout: survey.njk
 {% endmacro %}
 
 {% if view.hasPlayback %}<div data-survey-host><div data-survey-route>{% endif %}
-<div class="scene-page" data-survey-page>
+<div class="scene-page{% if stopReview %} scene-page--stop-review{% endif %}" data-survey-page>
   <div class="sv-lens{% if view.hasPlayback %} sv-lens--scene{% endif %}" data-lens>
     <header class="sv-loc-head sv-lens__head">
       <nav class="sv-crumb" aria-label="Breadcrumb">
         <a href="{{ '/surveys/' | url }}" data-survey-back><span aria-hidden="true">&larr;</span> Surveys</a>
         {% set nextSite = surveys.nextPlaybackSite[site.id] %}
         {% if view.hasPlayback and nextSite %}
-        <a href="{{ nextSite.page | url }}{% if nextSite.recordingId %}?recording={{ nextSite.recordingId | urlencode }}{% endif %}" data-survey-next>Next site <span aria-hidden="true" data-survey-arrow>&rarr;</span><span aria-hidden="true" data-survey-go>Go</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span></span></a>
         <button type="button" data-survey-repeat aria-pressed="false" aria-label="Repeat all surveys" disabled>Repeat site</button>
+        <a href="{{ nextSite.page | url }}{% if nextSite.recordingId %}?recording={{ nextSite.recordingId | urlencode }}{% endif %}" data-survey-next>Next site <span aria-hidden="true" data-survey-arrow>&rarr;</span><span aria-hidden="true" data-survey-go>Go</span><span class="sv-survey-countdown" data-survey-countdown aria-hidden="true" hidden><span></span></span></a>
         <span data-survey-playlist-status role="status" class="sr-only"></span>
         {% endif %}
         {% if site.cell %}<span> · L13 {{ site.cell }}</span>{% endif %}
@@ -288,7 +289,7 @@ layout: survey.njk
           {% if view.recordings.length > 1 %}
             <div class="sv-recselect" data-recselect>
               <button type="button" class="sv-recselect__button" aria-expanded="false" aria-controls="recselect-menu" data-recselect-button>
-                <span class="sv-mono">RECORDING</span>
+                <span class="sv-mono">{% if stopReview %}SURVEY{% else %}RECORDING{% endif %}</span>
                 <b data-recselect-label>{{ latest.label }}</b>
                 <span class="sv-mono sv-em" data-recselect-latest>LATEST</span>
                 <span aria-hidden="true" class="sv-muted">▾</span>
@@ -311,14 +312,14 @@ layout: survey.njk
               </div>
             </div>
           {% elif latest %}
-            <span class="sv-recchip"><span class="sv-mono">RECORDING</span><b>{{ latest.label }}</b>{{ sv.sensorTag(latest.sensor, surveys.sensors) }}</span>
+            <span class="sv-recchip"><span class="sv-mono">{% if stopReview %}SURVEY{% else %}RECORDING{% endif %}</span><b>{{ latest.label }}</b>{{ sv.sensorTag(latest.sensor, surveys.sensors) }}</span>
           {% endif %}
         </div>
         <button type="button" class="sv-btn sv-btn--small sv-btn--primary" data-share>Share <span aria-hidden="true">↗</span></button>
         {% if view.canCompare and view.recordings.length > 1 %}<button type="button" class="sv-btn sv-btn--small" data-open-compare data-compare-toggle>Compare</button>{% endif %}
         <span class="sv-share-status sv-mono" data-share-status role="status" aria-live="polite"></span>
       </div>
-      {% if view.hasPlayback %}
+      {% if view.hasPlayback and not stopReview %}
       <div class="sv-flight-map-slot" data-flight-map-slot></div>
       {% endif %}
       {% if not view.hasPlayback or view.showResearchWithoutScene %}
@@ -337,7 +338,7 @@ layout: survey.njk
           width="960"
           height="540"
           tabindex="0"
-          aria-label="3D street survey. Drag to rotate, Shift-drag or use two fingers to pan, pinch or scroll to zoom, or use the arrow keys."
+          aria-label="3D street survey. Drag to rotate, Shift-drag or use two fingers to pan, pinch or scroll to zoom. Space plays or pauses, and Left and Right skip two seconds."
         ></canvas>
 
         <div class="scene-stage__labels" id="scene-labels" aria-hidden="true"></div>
@@ -399,6 +400,9 @@ layout: survey.njk
           </button>
         </div>
         <div class="sv-lens__panel" id="lens-panel" data-lens-panel>
+          {% if stopReview %}
+          {% include "survey/stop-review.njk" %}
+          {% else %}
           <div class="sv-lens__summary" id="lens-summary">
           {% for rec in view.recordings %}{% if rec.speed %}
           <div class="sv-lens__headline" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
@@ -436,6 +440,7 @@ layout: survey.njk
 
           </div>
           </div>
+          {% endif %}
           <div class="sv-lens__timeline">
           <div class="sv-lens__transport">
           <div class="scene-transport">
@@ -453,7 +458,7 @@ layout: survey.njk
               height="76"
               tabindex="0"
               role="slider"
-              aria-label="Traffic over time. Vehicle counts are stacked by speed band. Click or drag to seek; arrow keys step, Home and End jump."
+              aria-label="{% if stopReview %}Track counts by speed over time. Motor vehicles above the line, people and bikes below. Each classified track is counted once per interval in its highest recorded speed band.{% else %}Traffic over time. Vehicle counts are stacked by speed band.{% endif %} Click or drag to seek; arrow keys step, Home and End jump."
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="0"
@@ -470,11 +475,20 @@ layout: survey.njk
                 <option value="16">16&times;</option>
               </select>
             </label>
+            {% if not stopReview %}
             <button type="button" class="scene-transport__button sv-lens__collapse" data-lens-collapse aria-expanded="true" aria-controls="lens-summary" aria-label="Collapse to the timeline">
               <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M2 2 L8 8 L14 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
+            {% endif %}
           </div>
           <div class="scene-timeline__key" id="scene-timeline-key">
+            {% if stopReview %}
+            <span class="scene-timeline__axis">mph</span>
+            {% for band in surveys.trackSpeedBands %}
+            <span><i aria-hidden="true" style="background:{{ band.css }}"></i>{{ band.label | escape }}</span>
+            {% endfor %}
+            <span class="scene-timeline__axis">↑ Motor vehicles · ↓ People and bikes</span>
+            {% else %}
             <span class="scene-timeline__axis">Above</span>
             {% for band in surveys.speedBands | reverse %}
             <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
@@ -482,6 +496,7 @@ layout: survey.njk
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
             <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>
+            {% endif %}
           </div>
           <p id="scene-stats" class="scene-transport__stats"></p>
           </div>
@@ -492,6 +507,7 @@ layout: survey.njk
 
     </section>
       <div class="scene-stage__tools" role="group" aria-label="Viewport controls" data-scene-tools data-single-only{% if not latest.hasPlayback %} hidden{% endif %}>
+        {% if stopReview %}<div class="sv-flight-map-slot" data-flight-map-slot></div>{% endif %}
         <div class="scene-stage__tool-row">
         <details class="scene-stage__controls sv-lens__layers">
           <summary><span aria-hidden="true">◫</span> Layers</summary>
@@ -600,10 +616,10 @@ layout: survey.njk
       <h2 class="sv-eyebrow">On this page</h2>
       <ul class="sv-toc">
         {% if view.hasPlayback %}<li data-single-only data-evidence-link><a href="#evidence">3D playback</a></li>{% endif %}
-        {% for family in surveys.families %}{% if family.id in site.families %}
+        {% if not stopReview %}{% for family in surveys.families %}{% if family.id in site.families %}
           {# Each recording has its own card; survey-page.js retargets the link when another recording or the compare view is shown. #}
           <li><a href="#family-{{ family.id }}-{{ latest.id }}" data-family-link="{{ family.id }}">{{ family.name }}</a></li>
-        {% endif %}{% endfor %}
+        {% endif %}{% endfor %}{% endif %}
         {% if site.experimentalDRAC %}<li><a href="#experimental-drac">Experimental DRAC</a></li>{% endif %}
         <li><a href="#methods">Data &amp; methods</a></li>
       </ul>
@@ -658,6 +674,7 @@ layout: survey.njk
     {# The measurement cards, side by side so they fit about one screen:
        speed and methods, and a third column on very wide displays. #}
     <div class="sv-board">
+      {% if not stopReview %}
       <div class="sv-board__speed">
         {% for rec in view.recordings %}
           <div class="sv-recording" data-recording="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
@@ -674,6 +691,7 @@ layout: survey.njk
         {% endfor %}
 
       </div>
+      {% endif %}
       <div class="sv-board__extra">
         {% if site.experimentalDRAC %}
           {% include "survey/experimental-drac.njk" %}
@@ -755,10 +773,19 @@ layout: survey.njk
               turn at a perfectly fixed rate.
             </p>
             <p>
+              {% if stopReview %}
+              Minimum speeds use retained LiDAR estimates within 18 m of the mapped junction.
+              The timeline counts each track ID once per interval, in the band of its highest retained speed estimate.
+              The recording was captured at about 10 Hz and retained at about 5 Hz. The solid
+              minimum-speed whisker shows export rounding. When sample coverage allows, the dotted
+              extension illustrates a possible dip between samples under a 3 m/s² acceleration
+              bound. That bound has not been validated for this recording.
+              {% else %}
               The speed figures are computed from the same tracks: each vehicle track above
               5 mph counts once, at its highest observed speed. In the replay, a vehicle’s label
               and speed colour use its peak across the shown recording. Trails show speed as it
               changed along the path.
+              {% endif %}
             </p>
             {% if view.hasPlayback %}
             <p>

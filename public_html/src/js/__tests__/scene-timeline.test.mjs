@@ -5,6 +5,8 @@ import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { createTimelineStrip } from "../scene-timeline.js";
+import { MPS_TO_MPH } from "../survey-model.js";
+import { trackSpeedBand, trackSpeedCounts } from "../survey-track-speed.js";
 
 /** A canvas stand-in that lets tests fire events and read attributes. */
 function fakeCanvas({ width = 600 } = {}) {
@@ -329,5 +331,93 @@ test("the timeline stacks vehicle counts white, red, orange, blue and uses grey 
       ["#8899a6", 50, 21, 17],
     ],
   );
+  strip.dispose();
+});
+
+test("the track palette has the same boundaries in mph and recorded units", () => {
+  const boundaries = [
+    [0, "near-stop", "#86efac"],
+    [0.5, "slow", "#10b981"],
+    [5, "moderate", "#bc98f2"],
+    [10, "under", "#38bdf8"],
+    [20, "over", "#dc7840"],
+    [30, "high", "#f25f5c"],
+    [40, "extreme", "#ffffff"],
+  ];
+  boundaries.forEach(([mph, key, css], i) => {
+    assert.equal(trackSpeedBand(mph).css, css);
+    assert.equal(trackSpeedBand(mph / MPS_TO_MPH, MPS_TO_MPH).key, key);
+    if (i > 0)
+      assert.equal(trackSpeedBand(mph - 0.01).key, boundaries[i - 1][1]);
+  });
+  assert.equal(trackSpeedBand(-1), null);
+  assert.equal(trackSpeedBand(undefined), null);
+});
+
+test("the speed timeline counts each ID once at its peak, on the side of its prevailing mode", () => {
+  const sample = (id, mph, c) => ({ id, c, spd: mph / MPS_TO_MPH });
+  const summary = {
+    bucket_seconds: 5,
+    buckets: [{ n: 3, veh: 9, ped: 9, cyc: 9 }, { n: 1 }, { n: 2 }],
+  };
+  const bands = trackSpeedCounts(
+    [
+      {
+        t: 0,
+        tr: [
+          sample("a", 0, "car"),
+          sample("b", 7),
+          sample("c", 1, "cyclist"),
+          sample("d", 2, "pedestrian"),
+          sample("e", 12, "car"),
+        ],
+      },
+      {
+        t: 200_000,
+        tr: [
+          sample("a", 7, "pedestrian"),
+          sample("b", 6, "unknown"),
+          sample("c", 25, "cyclist"),
+          sample("e", 12, "pedestrian"),
+        ],
+      },
+      { t: 400_000, tr: [sample("a", 2, "car"), { id: "d", spd: null }] },
+      { t: 5_000_000, tr: [sample("a", 3, "pedestrian")] },
+      { t: 10_000_000, tr: [sample("a", 3, "pedestrian")] },
+    ],
+    summary,
+  );
+  const nonzero = (band) =>
+    Object.fromEntries(Object.entries(band).filter(([, count]) => count));
+  assert.deepEqual(nonzero(bands[0].vehicles), { moderate: 1 });
+  assert.deepEqual(nonzero(bands[0].walkingCycling), { slow: 1, over: 1 });
+  assert.deepEqual(nonzero(bands[1].vehicles), {});
+  assert.deepEqual(nonzero(bands[1].walkingCycling), { slow: 1 });
+  assert.equal(bands[2], null);
+
+  const canvas = fakeCanvas({ width: 150 });
+  const strip = createTimelineStrip({
+    canvas,
+    summary,
+    trackTimelineBands: bands,
+    duration: 15,
+  });
+  assert.deepEqual(
+    canvas.paint.fills.map(({ colour, x, y, height }) => [
+      colour,
+      x,
+      y,
+      height,
+    ]),
+    [
+      ["#10b981", 0, 38, 17],
+      ["#bc98f2", 0, 21, 17],
+      ["#dc7840", 0, 55, 17],
+      ["#10b981", 50, 38, 17],
+    ],
+  );
+  canvas.fire("pointermove", { clientX: 25, buttons: 0 });
+  assert.match(canvas.title, /People and bikes · 20–<30 mph · 1/);
+  assert.match(canvas.title, /Motor vehicles · 5–<10 mph · 1/);
   strip.dispose();
 });

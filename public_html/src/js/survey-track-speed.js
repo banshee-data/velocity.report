@@ -1,0 +1,63 @@
+import { roadUserKind, SCENE_COLOURS } from "./scene-colours.js";
+import { MPS_TO_MPH } from "./survey-model.js";
+
+export const TRACK_SPEED_BANDS = [
+  ["near-stop", 0, "0–<0.5", 0x86efac],
+  ["slow", 0.5, "0.5–<5", SCENE_COLOURS.walking],
+  ["moderate", 5, "5–<10", SCENE_COLOURS.surveyCycle],
+  ["under", 10, "10–<20", SCENE_COLOURS.surveyCarSlow],
+  ["over", 20, "20–<30", SCENE_COLOURS.surveyCarFast],
+  ["high", 30, "30–<40", SCENE_COLOURS.surveyCarHigh],
+  ["extreme", 40, "40+", SCENE_COLOURS.surveyCarExtreme],
+].map(([key, from, label, colour]) => ({
+  key,
+  from,
+  label,
+  colour,
+  css: `#${colour.toString(16).padStart(6, "0")}`,
+}));
+
+export function trackSpeedBand(speed, mphPerUnit = 1) {
+  if (!Number.isFinite(speed) || speed < 0) return null;
+  return TRACK_SPEED_BANDS.findLast(({ from }) => speed >= from / mphPerUnit);
+}
+
+/** Count one ID per interval, using its highest speed and prevailing mode. */
+export function trackSpeedCounts(frames, { buckets, bucket_seconds: seconds }) {
+  const intervals = buckets.map(() => ({ frames: 0, peaks: new Map() }));
+  for (const frame of frames) {
+    const interval = intervals[Math.floor(frame.t / 1e6 / seconds)];
+    if (!interval) continue;
+    interval.frames++;
+    for (const { id, spd, c } of frame.tr ?? []) {
+      if (id == null) continue;
+      const track = interval.peaks.get(id) ?? {
+        speed: -1,
+        vehicles: 0,
+        walkingCycling: 0,
+      };
+      if (Number.isFinite(spd)) track.speed = Math.max(track.speed, spd);
+      const kind = roadUserKind(c);
+      if (kind === "vehicle") track.vehicles++;
+      else if (kind === "walking" || kind === "cycle") track.walkingCycling++;
+      interval.peaks.set(id, track);
+    }
+  }
+  return intervals.map(({ frames: retained, peaks }, i) => {
+    if (
+      !retained ||
+      (Number.isFinite(buckets[i].n) && retained !== buckets[i].n)
+    )
+      return null;
+    const emptyBands = () =>
+      Object.fromEntries(TRACK_SPEED_BANDS.map(({ key }) => [key, 0]));
+    const counts = { vehicles: emptyBands(), walkingCycling: emptyBands() };
+    for (const { speed, vehicles, walkingCycling } of peaks.values()) {
+      const band = trackSpeedBand(speed, MPS_TO_MPH);
+      if (!band || vehicles === walkingCycling) continue;
+      const side = vehicles > walkingCycling ? "vehicles" : "walkingCycling";
+      counts[side][band.key]++;
+    }
+    return counts;
+  });
+}
