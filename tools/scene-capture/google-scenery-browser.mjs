@@ -2,157 +2,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
-import { sceneGeography } from "../../public_html/src/js/scene-geography.js";
 import {
   GOOGLE_ACK_KEY,
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
-import { startServer } from "./server.mjs";
+import {
+  cutaway,
+  imagery,
+  intercept,
+  mockTiles,
+  openScene,
+  pauseViewer,
+  root,
+  testBrowser,
+} from "./survey-browser-fixtures.mjs";
 
-const root = path.resolve(process.env.SCENERY_TEST_SITE || "public_html/_site");
 const site = "columbus-broadway";
 const first = `/surveys/${site}/`;
 const second = "/surveys/ashbury-downey/";
-const imagery = "#scene-google-imagery";
-const cutaway = "#scene-google-cutaway";
 const status = "[data-scenery-status]";
 const consoleError = (page) =>
   page.on("pageerror", (error) => {
     throw error;
   });
-
-async function mockTiles(siteId = site) {
-  // Use a real survey's own placed origin for culling. All streamed content
-  // is generated here, including the GLB and its fictitious provider credit.
-  const placement = JSON.parse(
-    await readFile(path.join(root, "surveys", siteId, "assets/placement.json")),
-  );
-  const matrix = sceneGeography(placement, placement.record, siteId).sceneToEcef
-    .elements;
-  const localSphere = [0, 0, 0, 60];
-  const rootSphere = [...matrix.slice(12, 15), 60];
-  const tileset = (sphere, uri, transform) => ({
-    asset: { version: "1.1" },
-    geometricError: 100,
-    root: {
-      boundingVolume: { sphere },
-      geometricError: 0,
-      refine: "REPLACE",
-      content: { uri },
-      transform,
-    },
-  });
-  const positions = Buffer.alloc(36);
-  [-12, -4, 0, 12, -4, 0, 0, 9, 0].forEach((value, index) =>
-    positions.writeFloatLE(value, 4 * index),
-  );
-  const gltf = JSON.stringify({
-    asset: { version: "2.0", copyright: "Mock Aerial Survey;Mock Geodata" },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-    accessors: [
-      {
-        bufferView: 0,
-        componentType: 5126,
-        count: 3,
-        type: "VEC3",
-        min: [-12, -4, 0],
-        max: [12, 9, 0],
-      },
-    ],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
-    buffers: [{ byteLength: positions.length }],
-  });
-  const json = Buffer.from(gltf.padEnd(Math.ceil(gltf.length / 4) * 4));
-  const glb = Buffer.alloc(28 + json.length + positions.length);
-  glb.write("glTF", 0);
-  glb.writeUInt32LE(2, 4);
-  glb.writeUInt32LE(glb.length, 8);
-  glb.writeUInt32LE(json.length, 12);
-  glb.write("JSON", 16);
-  json.copy(glb, 20);
-  glb.writeUInt32LE(positions.length, 20 + json.length);
-  glb.write("BIN\0", 24 + json.length);
-  positions.copy(glb, 28 + json.length);
-  return {
-    root: tileset(
-      rootSphere,
-      "/v1/3dtiles/datasets/mock/site.json?session=mock-session",
-    ),
-    site: tileset(localSphere, "leaf.glb", matrix),
-    glb,
-  };
-}
-
-async function testBrowser(t) {
-  const server = await startServer([{ prefix: "/", root }]);
-  let browser;
-  t.after(async () => {
-    try {
-      await browser?.close();
-    } finally {
-      await server.close();
-    }
-  });
-  browser = await chromium.launch({
-    channel: "chromium",
-    executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
-    args: [
-      "--enable-unsafe-swiftshader",
-      ...(process.platform === "linux" ? ["--use-angle=swiftshader"] : []),
-    ],
-  });
-  return { server, browser };
-}
-
-async function intercept(context, server, handleGoogle) {
-  const requests = [];
-  const modules = [];
-  await context.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.origin === server.url) {
-      if (url.pathname.endsWith("/scenery/google-tiles.js"))
-        modules.push(url.pathname);
-      return route.continue();
-    }
-    if (
-      !/(^|\.)(googleapis\.com|google\.com|gstatic\.com|googleusercontent\.com)$/.test(
-        url.hostname,
-      )
-    ) {
-      return route.abort();
-    }
-    requests.push(url);
-    if (url.origin === "https://tile.googleapis.com" && handleGoogle)
-      return handleGoogle(route, url);
-    return route.abort();
-  });
-  return { requests, modules };
-}
-
-async function openScene(page, url) {
-  page.setDefaultTimeout(12_000);
-  await page.goto(`${url}#evidence`, { waitUntil: "domcontentloaded" });
-  const controls = page.locator(".scene-stage__controls");
-  if (!(await controls.evaluate((element) => element.open))) {
-    await controls.locator("summary").press("Enter");
-  }
-  await page.waitForFunction(
-    (selector) => document.querySelector(selector)?.disabled === false,
-    imagery,
-  );
-}
-
-async function pauseViewer(page) {
-  const fly = page.locator("#scene-fly");
-  if ((await fly.getAttribute("aria-checked")) === "true")
-    await fly.press("Enter");
-  const pause = page.getByRole("button", { name: "Pause", exact: true });
-  if (await pause.count()) await pause.press("Enter");
-}
 
 async function copyCameraView(page) {
   const output = page.locator("#scene-capture-out");
@@ -525,129 +397,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     await page.getByRole("dialog", { name: /enable google/i }).isVisible(),
   );
   assert.equal(trace.requests.length, beforeReload);
-});
-
-test("Fly retains the framed angle and distance and camera debug collapses", async (t) => {
-  const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext({
-    viewport: { width: 1100, height: 760 },
-  });
-  const trace = await intercept(context, server);
-  await context.addInitScript(() => {
-    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
-  });
-  await context.route("**/background/background.json.gz", (route) =>
-    route.abort(),
-  );
-  const page = await context.newPage();
-  await openScene(page, server.url + first + "?debug-true");
-  await pauseViewer(page);
-  const panel = page.locator("#scene-camera-debug");
-  await panel.waitFor();
-  const elevation = panel.locator("[data-camera-elevation]");
-  const distance = panel.locator("[data-camera-distance]");
-  const canvas = page.locator("#scene-canvas");
-  const prior = [await elevation.textContent(), await distance.textContent()];
-  await canvas.press("ArrowDown");
-  await canvas.press("Equal");
-  await page.waitForFunction(([angle, range]) => {
-    return (
-      document.querySelector("[data-camera-elevation]").textContent !== angle &&
-      document.querySelector("[data-camera-distance]").textContent !== range
-    );
-  }, prior);
-  const custom = [await elevation.textContent(), await distance.textContent()];
-  const before = await page
-    .locator("[data-compass-bearing]")
-    .getAttribute("transform");
-  await page.getByRole("switch", { name: "Fly", exact: true }).press("Enter");
-  await page.waitForFunction((bearing) => {
-    return (
-      document
-        .querySelector("[data-compass-bearing]")
-        .getAttribute("transform") !== bearing
-    );
-  }, before);
-  await page.waitForTimeout(1400);
-  assert.deepEqual(
-    [await elevation.textContent(), await distance.textContent()],
-    custom,
-  );
-
-  const toggle = panel.locator("summary");
-  await toggle.press("Enter");
-  assert.equal(await elevation.isVisible(), false);
-  assert.equal(await toggle.isVisible(), true);
-  await toggle.press("Enter");
-  assert.ok(await elevation.isVisible());
-  assert.equal(trace.requests.length, 0);
-  assert.ok(
-    new URL(
-      await page.getByRole("link", { name: "Next site" }).getAttribute("href"),
-    ).searchParams.has("debug"),
-  );
-});
-
-test("survey presets use physical metres and opt-in cutaway defaults", async (t) => {
-  const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext({
-    viewport: { width: 400, height: 800 },
-  });
-  await context.addInitScript(() => {
-    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
-  });
-  let tiles;
-  const trace = await intercept(context, server, (route, url) => {
-    if (url.pathname.endsWith("root.json"))
-      return route.fulfill({ json: tiles.root });
-    if (url.pathname.endsWith("site.json"))
-      return route.fulfill({ json: tiles.site });
-    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
-  });
-  await context.route("**/background/background.json.gz", (route) =>
-    route.abort(),
-  );
-  const presets = [
-    ["columbus-broadway", 25, 50, false],
-    ["1st-mission", 25, 50, true],
-    ["3rd-folsom", 25, 50, true],
-    ["bush-powell", 12, 50, false],
-    ["embarcadero-folsom", 15, 50, true],
-  ];
-  for (const [id, elevation, distance, cutawayOn] of presets) {
-    tiles = await mockTiles(id);
-    const page = await context.newPage();
-    try {
-      const requestsBefore = trace.requests.length;
-      await openScene(page, `${server.url}/surveys/${id}/?debug=true`);
-      assert.equal(
-        await page.locator("[data-camera-elevation]").textContent(),
-        `${elevation.toFixed(1)}°`,
-        id,
-      );
-      assert.equal(
-        await page.locator("[data-camera-distance]").textContent(),
-        `${distance.toFixed(1)} m`,
-        id,
-      );
-      assert.equal(trace.requests.length, requestsBefore, id);
-      await pauseViewer(page);
-      const cutawayControl = page.locator(cutaway);
-      assert.equal(await cutawayControl.isChecked(), false, id);
-      assert.equal(await cutawayControl.isDisabled(), true, id);
-      await page.locator(imagery).press("Space");
-      await page.locator("[data-scenery-allow]").press("Enter");
-      await page.waitForFunction(
-        (selector) => !document.querySelector(selector).disabled,
-        cutaway,
-      );
-      assert.equal(await cutawayControl.isChecked(), cutawayOn, id);
-      await cutawayControl.press("Space");
-      assert.equal(await cutawayControl.isChecked(), !cutawayOn, id);
-    } finally {
-      await page.close();
-    }
-  }
 });
 
 test("disable aborts a pending root and service failures leave playback available", async (t) => {
