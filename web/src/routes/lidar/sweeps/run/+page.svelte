@@ -493,8 +493,10 @@
 					class="rounded px-3 py-1 text-sm {form.mode === m.value
 						? 'bg-primary text-primary-content'
 						: 'bg-surface-200 text-surface-content/70 disabled:opacity-40'}"
-					onclick={() => setMode(m.value)}>{m.label}</button
+					onclick={() => setMode(m.value)}
 				>
+					{m.label}
+				</button>
 			{/each}
 		</div>
 	</div>
@@ -510,8 +512,10 @@
 					<button
 						type="button"
 						class="ml-2 font-semibold underline"
-						onclick={() => handleResume(suspended?.sweep_id)}>Resume</button
+						onclick={() => handleResume(suspended?.sweep_id)}
 					>
+						Resume
+					</button>
 				</div>
 			{/if}
 			{#if error}
@@ -527,9 +531,9 @@
 								{setupOpen ? 'Close JSON' : 'Edit as JSON'}
 							</Button>
 							<Button variant="outline" size="sm" on:click={saveSetup}>Save setup</Button>
-							<Button variant="outline" size="sm" on:click={() => setupFileInput?.click()}
-								>Load setup</Button
-							>
+							<Button variant="outline" size="sm" on:click={() => setupFileInput?.click()}>
+								Load setup
+							</Button>
 							<input
 								bind:this={setupFileInput}
 								type="file"
@@ -538,9 +542,9 @@
 								aria-label="Sweep setup file"
 								onchange={loadSetupFile}
 							/>
-							<Button variant="outline" size="sm" on:click={addRow} disabled={running}
-								>Add parameter</Button
-							>
+							<Button variant="outline" size="sm" on:click={addRow} disabled={running}>
+								Add parameter
+							</Button>
 						</div>
 					</div>
 					{#if form.mode === 'hint'}
@@ -560,9 +564,9 @@
 							class="vr-input mb-2 h-64 w-full font-mono text-xs"
 							spellcheck="false"
 							bind:value={setupJSON}></textarea>
-						<Button variant="fill" color="primary" size="sm" on:click={applySetup}
-							>Load into form</Button
-						>
+						<Button variant="fill" color="primary" size="sm" on:click={applySetup}>
+							Load into form
+						</Button>
 					{/if}
 
 					<div class="space-y-3">
@@ -616,11 +620,11 @@
 									{/if}
 									{#if schema && form.mode === 'manual'}
 										<label class="vr-field min-w-40 flex-1">
-											<span
-												>{schema.type === 'bool' || schema.type === 'string'
+											<span>
+												{schema.type === 'bool' || schema.type === 'string'
 													? 'Values'
-													: 'Values (override the range)'}</span
-											>
+													: 'Values (override the range)'}
+											</span>
 											<input
 												class="vr-input"
 												placeholder={schema.type === 'string'
@@ -634,8 +638,10 @@
 										type="button"
 										class="text-surface-content/50 hover:text-surface-content px-2 pb-1 text-lg"
 										aria-label="Remove {schema?.label ?? 'parameter'}"
-										onclick={() => removeRow(i)}>×</button
+										onclick={() => removeRow(i)}
 									>
+										×
+									</button>
 								</div>
 								{#if schema}
 									<p class="text-surface-content/50 mt-1 text-xs">{schema.desc}</p>
@@ -697,8 +703,10 @@
 											variant="outline"
 											size="sm"
 											on:click={applyClipParams}
-											disabled={running}>Apply the clip's stored parameters</Button
+											disabled={running}
 										>
+											Apply the clip's stored parameters
+										</Button>
 										{#if clipMessage}<span class="text-xs">{clipMessage}</span>{/if}
 									</div>
 								{/if}
@@ -930,9 +938,9 @@
 
 						{#if form.mode !== 'hint' && runStatus && runStatus.status !== 'idle'}
 							<div class="text-sm">
-								<span class="bg-surface-200 rounded px-2 py-0.5 text-xs font-medium"
-									>{runStatus.status}</span
-								>
+								<span class="bg-surface-200 rounded px-2 py-0.5 text-xs font-medium">
+									{runStatus.status}
+								</span>
 								{#if runStatus.total_rounds}
 									Round {runStatus.round || 1}/{runStatus.total_rounds} —
 								{/if}
@@ -959,9 +967,9 @@
 							{/if}
 							{#if runStatus.warnings?.length}
 								<details>
-									<summary class="text-surface-content/60 cursor-pointer text-xs"
-										>Warnings ({runStatus.warnings.length})</summary
-									>
+									<summary class="text-surface-content/60 cursor-pointer text-xs">
+										Warnings ({runStatus.warnings.length})
+									</summary>
 									<ul class="text-surface-content/60 mt-1 list-disc pl-4 text-xs">
 										{#each runStatus.warnings as w, i (i)}<li>{w}</li>{/each}
 									</ul>
@@ -972,18 +980,18 @@
 						{#if form.mode === 'hint' && hint && hint.status !== 'idle'}
 							<div class="text-sm">
 								<strong>Round {hint.current_round} / {hint.total_rounds}</strong> —
-								<span class="bg-surface-200 rounded px-2 py-0.5 text-xs font-medium"
-									>{hint.status.replace(/_/g, ' ')}</span
-								>
+								<span class="bg-surface-200 rounded px-2 py-0.5 text-xs font-medium">
+									{hint.status.replace(/_/g, ' ')}
+								</span>
 							</div>
 							{#if hint.status === 'awaiting_labels'}
 								{@const pctDone = hint.label_progress?.progress_pct ?? 0}
 								{@const gates = hintGates(hint)}
 								<div>
 									<div class="text-surface-content/60 mb-1 flex justify-between text-xs">
-										<span
-											>{hint.label_progress?.labelled ?? 0}/{hint.label_progress?.total ?? 0} labelled</span
-										>
+										<span>
+											{hint.label_progress?.labelled ?? 0}/{hint.label_progress?.total ?? 0} labelled
+										</span>
 										<span>{pctDone.toFixed(1)}%</span>
 									</div>
 									<div class="bg-surface-200 relative h-2 rounded">
@@ -1010,8 +1018,10 @@
 									<!-- eslint-disable svelte/no-navigation-without-resolve -->
 									<a
 										href={`${resolve('/lidar/runs')}?${runQuery(hint.reference_run_id)}`}
-										class="text-primary text-sm underline">Open the reference run to label →</a
+										class="text-primary text-sm underline"
 									>
+										Open the reference run to label →
+									</a>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								{/if}
 								<div class="flex flex-wrap items-end gap-3">
@@ -1027,8 +1037,10 @@
 										color="primary"
 										size="sm"
 										on:click={handleContinue}
-										disabled={!gates[0].met}>Continue to sweep</Button
+										disabled={!gates[0].met}
 									>
+										Continue to sweep
+									</Button>
 								</div>
 								{#if continueMessage}<p class="text-xs">{continueMessage}</p>{/if}
 							{:else if hint.status === 'running_sweep'}
@@ -1053,8 +1065,10 @@
 												<!-- eslint-disable svelte/no-navigation-without-resolve -->
 												<a
 													href={`${resolve('/lidar/runs')}?${runQuery(rnd.reference_run_id)}`}
-													class="text-primary underline">run →</a
+													class="text-primary underline"
 												>
+													run →
+												</a>
 												<!-- eslint-enable svelte/no-navigation-without-resolve -->
 											{/if}
 										</li>
@@ -1074,9 +1088,9 @@
 						<h2 class="text-surface-content text-lg font-semibold">Recommendation</h2>
 						<div class="flex items-center gap-3">
 							{#if applyMessage}<span class="text-xs">{applyMessage}</span>{/if}
-							<Button variant="fill" color="primary" size="sm" on:click={applyRecommendation}
-								>Apply to the running pipeline</Button
-							>
+							<Button variant="fill" color="primary" size="sm" on:click={applyRecommendation}>
+								Apply to the running pipeline
+							</Button>
 						</div>
 					</div>
 					{#if metrics.length > 0}
@@ -1094,11 +1108,11 @@
 							{#each Object.entries(params).filter(([k]) => !RECOMMENDATION_METRIC_KEYS.has(k)) as [key, value] (key)}
 								<tr>
 									<td class="text-surface-content/70 py-0.5 pr-4">{paramLabel(key)}</td>
-									<td class="py-0.5 font-mono"
-										>{typeof value === 'number' && !Number.isInteger(value)
+									<td class="py-0.5 font-mono">
+										{typeof value === 'number' && !Number.isInteger(value)
 											? value.toFixed(4)
-											: String(value)}</td
-									>
+											: String(value)}
+									</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -1146,8 +1160,9 @@
 								variant="outline"
 								size="sm"
 								on:click={() => download('sweep-results.csv', 'text/csv', resultsCsv(results))}
-								>Download CSV</Button
 							>
+								Download CSV
+							</Button>
 						{/if}
 					</div>
 					<SweepResults {results} />
@@ -1160,9 +1175,9 @@
 					<div class="flex gap-3 text-sm">
 						<Button variant="outline" size="sm" on:click={loadParams}>Refresh</Button>
 						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a href={resolve('/lidar/status')} class="text-primary self-center underline"
-							>Edit on the Status page</a
-						>
+						<a href={resolve('/lidar/status')} class="text-primary self-center underline">
+							Edit on the Status page
+						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</div>
 				</div>

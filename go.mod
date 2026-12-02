@@ -1,6 +1,6 @@
 module github.com/banshee-data/velocity.report
 
-go 1.27.1
+go 1.27.4
 
 require (
 	github.com/Dadido3/go-typst v0.11.0
@@ -18,8 +18,8 @@ require (
 	golang.org/x/sys v0.50.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
-	modernc.org/sqlite v1.62.0
-	tailscale.com v1.105.0-pre
+	modernc.org/sqlite v1.63.0
+	tailscale.com v1.107.0-pre
 )
 
 require (
@@ -34,7 +34,7 @@ require (
 	github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3 // indirect
 	github.com/hdevalence/ed25519consensus v0.2.0 // indirect
 	github.com/jsimonetti/rtnetlink v1.4.2 // indirect
-	github.com/klauspost/compress v1.20.0 // indirect
+	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mdlayher/netlink v1.11.2 // indirect
 	github.com/mdlayher/socket v0.7.0 // indirect

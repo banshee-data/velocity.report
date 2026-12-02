@@ -399,9 +399,9 @@
 					<a href={resolve('/lidar/captures')} class="text-primary hover:underline">Captures</a>
 					or from a ranked window on
 					<a href={resolve('/lidar/windows')} class="text-primary hover:underline">Windows</a>;
-					<a href={resolve('/lidar/clip-locations')} class="text-primary hover:underline"
-						>Locations</a
-					>
+					<a href={resolve('/lidar/clip-locations')} class="text-primary hover:underline">
+						Locations
+					</a>
 					shows where the located ones were captured.
 				</p>
 			</div>
@@ -422,8 +422,9 @@
 					href={resolve('/lidar/captures')}
 					class="bg-primary text-primary-content inline-flex items-center rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
 					title="Make clips from a capture session's static periods, or from captures you pick"
-					>Make clips on Captures →</a
 				>
+					Make clips on Captures →
+				</a>
 			</div>
 		</div>
 	</div>
@@ -541,9 +542,9 @@
 											</td>
 											<td class="px-3 py-2 text-right">
 												{#if file.in_use}
-													<span class="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700"
-														>In Use</span
-													>
+													<span class="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700">
+														In Use
+													</span>
 												{:else}
 													<span class="text-surface-content/40 text-xs">Available</span>
 												{/if}
@@ -574,29 +575,33 @@
 					<table class="w-full">
 						<thead>
 							<tr class="border-surface-content/10 border-b">
-								<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-									>Description</th
-								>
-								<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-									>PCAP File</th
-								>
-								<th class="text-surface-content/70 px-4 py-3 text-right text-sm font-medium"
-									>Files</th
-								>
+								<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">
+									Description
+								</th>
+								<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">
+									PCAP File
+								</th>
+								<th class="text-surface-content/70 px-4 py-3 text-right text-sm font-medium">
+									Files
+								</th>
 								<th
 									class="text-surface-content/70 px-4 py-3 text-center text-sm font-medium"
-									title="An accepted pose in Gerardus places the clip">Registered</th
+									title="An accepted pose in Gerardus places the clip"
 								>
+									Registered
+								</th>
 								<th
 									class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-									title="Lane proposals derived by Gerardus from this clip's lane fields">Lanes</th
+									title="Lane proposals derived by Gerardus from this clip's lane fields"
 								>
-								<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-									>Created</th
-								>
-								<th class="text-surface-content/70 px-4 py-3 text-right text-sm font-medium"
-									>Actions</th
-								>
+									Lanes
+								</th>
+								<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">
+									Created
+								</th>
+								<th class="text-surface-content/70 px-4 py-3 text-right text-sm font-medium">
+									Actions
+								</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -652,9 +657,9 @@
 														style="width: {Math.max(4, Math.round((lane.fraction ?? 0) * 100))}%"
 													></div>
 												</div>
-												<span class="text-surface-content/60 truncate text-xs"
-													>{lane.detail || lane.label}</span
-												>
+												<span class="text-surface-content/60 truncate text-xs">
+													{lane.detail || lane.label}
+												</span>
 											</div>
 										{:else if lane.kind === 'current'}
 											<span class="text-emerald-700">{lane.label}</span>
@@ -723,13 +728,16 @@
 							sensorId: selectedScene.sensor_id,
 							clipId: selectedScene.clip_id
 						})}`}
-						class="text-primary hover:underline">Open in Tracks →</a
+						class="text-primary hover:underline"
 					>
+						Open in Tracks →
+					</a>
 					<a
 						href={`${resolve('/lidar/locate')}?${new URLSearchParams({ clip: selectedScene.clip_id })}`}
 						class="text-primary ml-3 hover:underline"
-						>{selectedScene.location ? 'Check alignment on map →' : 'Locate on map →'}</a
 					>
+						{selectedScene.location ? 'Check alignment on map →' : 'Locate on map →'}
+					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</div>
 
@@ -739,9 +747,9 @@
 
 				<div class="space-y-4">
 					<div>
-						<label for="edit-desc" class="text-surface-content/70 mb-1 block text-sm font-medium"
-							>Description</label
-						>
+						<label for="edit-desc" class="text-surface-content/70 mb-1 block text-sm font-medium">
+							Description
+						</label>
 						<textarea
 							id="edit-desc"
 							bind:value={editDescription}
@@ -751,9 +759,9 @@
 					</div>
 
 					<div>
-						<label for="edit-pcap" class="text-surface-content/70 mb-1 block text-sm font-medium"
-							>Captures, in replay order</label
-						>
+						<label for="edit-pcap" class="text-surface-content/70 mb-1 block text-sm font-medium">
+							Captures, in replay order
+						</label>
 						<textarea
 							id="edit-pcap"
 							bind:value={editCaptureFiles}
@@ -772,8 +780,10 @@
 								<span>Captured at</span>
 								<a
 									href={resolve('/lidar/clip-locations')}
-									class="text-primary text-xs font-normal hover:underline">Locations →</a
+									class="text-primary text-xs font-normal hover:underline"
 								>
+									Locations →
+								</a>
 							</div>
 							<div
 								class="text-surface-content/60 bg-surface-200 rounded px-3 py-2 font-mono text-xs"
@@ -791,9 +801,9 @@
 					<ClipPublishingPanel clip={selectedScene} onChange={publishingSaved} />
 
 					<div>
-						<label for="edit-sensor" class="text-surface-content/70 mb-1 block text-sm font-medium"
-							>Sensor</label
-						>
+						<label for="edit-sensor" class="text-surface-content/70 mb-1 block text-sm font-medium">
+							Sensor
+						</label>
 						<div class="text-surface-content/60 bg-surface-200 rounded px-3 py-2 font-mono text-sm">
 							{selectedScene.sensor_id}
 						</div>
@@ -801,9 +811,12 @@
 
 					<div class="grid grid-cols-2 gap-4">
 						<div>
-							<label for="edit-start" class="text-surface-content/70 mb-1 block text-sm font-medium"
-								>Start (seconds)</label
+							<label
+								for="edit-start"
+								class="text-surface-content/70 mb-1 block text-sm font-medium"
 							>
+								Start (seconds)
+							</label>
 							<input
 								id="edit-start"
 								type="text"
@@ -816,8 +829,9 @@
 							<label
 								for="edit-duration"
 								class="text-surface-content/70 mb-1 block text-sm font-medium"
-								>Duration (seconds)</label
 							>
+								Duration (seconds)
+							</label>
 							<input
 								id="edit-duration"
 								type="text"
@@ -829,9 +843,9 @@
 					</div>
 
 					<div>
-						<label for="edit-params" class="text-surface-content/70 mb-1 block text-sm font-medium"
-							>Recommended Parameters (JSON)</label
-						>
+						<label for="edit-params" class="text-surface-content/70 mb-1 block text-sm font-medium">
+							Recommended Parameters (JSON)
+						</label>
 						<textarea
 							id="edit-params"
 							bind:value={editOptimalParams}

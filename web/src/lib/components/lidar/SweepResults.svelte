@@ -58,9 +58,9 @@
 				<thead>
 					<tr class="border-surface-content/10 border-b">
 						{#each tableColumns as col, i (`${col.key}-${i}`)}
-							<th class="text-surface-content/70 px-2 py-1 text-left whitespace-nowrap"
-								>{col.header}</th
-							>
+							<th class="text-surface-content/70 px-2 py-1 text-left whitespace-nowrap">
+								{col.header}
+							</th>
 						{/each}
 					</tr>
 				</thead>
