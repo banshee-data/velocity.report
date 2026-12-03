@@ -1,2 +1,3 @@
 - Scored four trackers on 41 complete [Marina passages](../../lidar/operations/marina-identity-spike.md#reserved-comparison). Student-t had one affected passage, Gaussian two and each control six. The comparison includes the checked-in Student-t setting, capture-bound labels and a check for alternating IDs.
 - Verified all 60 Kirk0 frames preserve tracker decisions when coasts acquire more specific labels. Registered the [three-arm development-site comparison](../../../data/experiments/l5id/l5id0025.md).
+- On [Haight–Divisadero](../../lidar/operations/marina-identity-spike.md#pilot-at-haight-and-divisadero), Student-t with and without containment each reduced overlapping pair-frames from 137 to 15 while retaining 99.26% of observed vehicle-sized rows.

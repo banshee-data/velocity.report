@@ -342,3 +342,31 @@ shorter coasts separately against passage labels.
 The [development-site screen](../../../data/experiments/l5id/l5id0025.md) compares Student-t
 alone on the shipped geometry, Student-t with containment and the shipped baseline. All use
 the same coasting policy.
+
+## Pilot at Haight and Divisadero
+
+The first development-site check asked whether the extra solid-body settings were necessary
+for Student-t's overlap result. The three parameter sets and the screening rule were pinned at
+`208d22cfd` before the pilot. The first Haight–Divisadero segment matched the development
+cohort's SHA-256, `3e92f3723bd8131d6e0c6865d00517df7c2f634856f2ac0cd2c8fd2fd463bb28`.
+All three local replays used the same stamped evaluator, `0.5.1-pre52 d2e970a42`, UDP 2369,
+a 40 s warm-up and 120 s of scoring with a settled background. Each produced 1,200 scored
+rotations and 46 confirmed tracks. The pilot retained box summaries on the attached LiDAR volume.
+
+| Arm (tuning fingerprint)                    | Vehicle-sized tracks | Observed vehicle-sized rows | Predicted vehicle-sized rows | Overlapping pairs | Overlapping pair-frames |
+| ------------------------------------------- | -------------------: | --------------------------: | ---------------------------: | ----------------: | ----------------------: |
+| Baseline (`ab0c4035780d`)                   |                   23 |                       1,882 |                          690 |                 3 |                     137 |
+| Student-t alone (`0cf5a46d7b9f`)            |                   20 |                       1,868 |                          417 |                 1 |                      15 |
+| Student-t with containment (`68239850a5cc`) |                   20 |                       1,868 |                          417 |                 1 |                      15 |
+
+Both candidates retained 99.26% of the baseline's observed vehicle-sized rows. Overlapping
+pair-frames fell by 89.05%. With the expiry policy fixed, there were 273 fewer predicted
+vehicle-sized rows and 14 fewer observed rows. Both arms pass this site's observed-row floor.
+Their aggregate counts agree, but this window has no independent passage labels to establish
+which individual road users kept an ID. The simpler geometry remains a candidate for the
+remaining sites and a labelled comparison.
+
+In order, the local replays took 135, 223 and 235 seconds alongside other validation work.
+The overnight budget needs a timed case on the worker with its evidence database enabled.
+The [screen specification](../../../data/experiments/l5id/l5id0025.md#worker-and-pilot) records
+the worker toolchain, disk requirement and verified Ashbury capture path.

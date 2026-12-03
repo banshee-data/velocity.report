@@ -4,7 +4,7 @@ Find the lowest measured passage error among a bounded set of tracker changes du
 24-hour investigation. The target is the Marina–Broderick capture. Deployment at other sites
 requires a separate comparison.
 
-- **Status:** Four association arms scored on the reserved Marina windows
+- **Status:** Four association arms scored on the reserved Marina windows. [Haight–Divisadero pilot completed](../lidar/operations/marina-identity-spike.md#pilot-at-haight-and-divisadero)
 - **Next comparison:** [Student-t on shipped geometry and with containment across 18 development sites](../../data/experiments/l5id/l5id0025.md)
 - **Evidence:** [Passage results and provenance](../lidar/operations/marina-identity-spike.md#reserved-comparison)
 
