@@ -73,11 +73,7 @@ enum CaptureStorage {
     }
 }
 
-struct CaptureError: LocalizedError {
-    let errorDescription: String?
-
-    init(_ message: String) { errorDescription = message }
-
+extension CaptureError {
     static func system(_ operation: String) -> CaptureError {
         CaptureError("\(operation): \(String(cString: strerror(errno)))")
     }

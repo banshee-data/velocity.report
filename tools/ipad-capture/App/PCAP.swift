@@ -1,5 +1,11 @@
 import Foundation
 
+struct CaptureError: LocalizedError {
+    let errorDescription: String?
+
+    init(_ message: String) { errorDescription = message }
+}
+
 enum Pandar40P {
     static let reportPort: UInt16 = 2369
     static let factoryPort: UInt16 = 2368
@@ -201,6 +207,20 @@ struct CaptureInput {
 }
 
 extension PCAP {
+    static func inspectExternal(_ url: URL) throws -> PCAPSummary {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Use the coordinated URL once and keep only the summary after access ends.
+        var coordinationError: NSError?
+        var result: Result<PCAPSummary, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
+            result = Result { try PCAP.inspect(readable) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw CaptureError("The file provider could not open this capture.") }
+        return try result.get()
+    }
+
     static func inspect(_ url: URL, recorderFormatOnly: Bool = false) throws -> PCAPSummary {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }

@@ -19,7 +19,7 @@ enum PCAPNGSmoke {
         fixture += lastBlock
 
         try fixture.write(to: file)
-        let validated = try PCAP.inspect(file)
+        let validated = try PCAP.inspectExternal(file)
         precondition(validated.format == .pcapng && !validated.hasIncompleteTail)
         precondition(
             validated.packetCount == 4 && validated.timedPacketCount == 3

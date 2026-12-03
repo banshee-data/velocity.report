@@ -1,0 +1,30 @@
+name: VelocityPerception
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  VelocityPerception:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - ../ipad-capture/App/PCAP.swift
+      - ../ipad-capture/App/PCAPNG.swift
+      - ../ipad-capture/App/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: report.velocity.perception
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: velocity.report Perception
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown
+        MARKETING_VERSION: 0.1
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  VelocityPerception:
+    build:
+      targets:
+        VelocityPerception: all

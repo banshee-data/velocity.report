@@ -12,17 +12,7 @@ struct CaptureFile: Hashable, Identifiable, Sendable {
 
     func inspect() throws -> PCAPSummary {
         if !external { return try PCAP.inspect(url, recorderFormatOnly: isPartial) }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        // Use the coordinated URL once and keep only the summary after access ends.
-        var coordinationError: NSError?
-        var result: Result<PCAPSummary, Error>?
-        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
-            result = Result { try PCAP.inspect(readable) }
-        }
-        if let coordinationError { throw coordinationError }
-        guard let result else { throw CaptureError("The file provider could not open this capture.") }
-        return try result.get()
+        return try PCAP.inspectExternal(url)
     }
 }
 
