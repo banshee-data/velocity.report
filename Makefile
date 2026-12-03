@@ -114,6 +114,10 @@ help:
 	@echo ""
 	@echo "MACOS VISUALISER:"
 	@echo "  build-mac            Build macOS LiDAR visualiser (Xcode)"
+	@echo "  build-ios            Build the unsigned velocity.report iPad simulator app"
+	@echo "  test-ios             Test the iPad recorder on macOS loopback"
+	@echo "  archive-ios          Archive a signed velocity.report iPad build"
+	@echo "  testflight-ios       Archive and upload an internal-only iPad build"
 	@echo "  dmg-mac              Create versioned DMG (includes git SHA)"
 	@echo "  dmg-mac-release      Create release DMG (version only, no SHA)"
 	@echo "  sign-mac             Codesign .app with Developer ID (Hardened Runtime)"
@@ -833,6 +837,31 @@ wiring:
 	$(VENV_PYTHON) tools/connector-pinouts/generate-connector-pinouts.py
 	wireviz -f sp $(WIRING_SRC)
 	@echo "✓ Wiring diagram: $(dir $(WIRING_SRC))radar-wiring.{svg,png}"
+
+# iPad field recorder (requires macOS and Xcode).
+IOS_DIR := tools/ipad-capture
+IOS_BUILD_DIR ?= $(IOS_DIR)/.build
+
+.PHONY: build-ios test-ios archive-ios testflight-ios
+build-ios:
+	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+		-configuration Release -destination 'generic/platform=iOS Simulator' \
+		-derivedDataPath "$(IOS_BUILD_DIR)" CODE_SIGNING_ALLOWED=NO \
+		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" \
+		VELOCITY_REPO_VERSION="$(VERSION)" VELOCITY_GIT_SHA="$(GIT_SHA_SHORT)" \
+		VELOCITY_BUILD_UTC="$(BUILD_TIME)" build
+
+test-ios:
+	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
+		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift \
+			$(IOS_DIR)/App/UDPRecorder.swift $(IOS_DIR)/Tests/RecorderSmoke.swift \
+			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
+
+archive-ios:
+	bash $(IOS_DIR)/scripts/testflight.sh "$(VERSION)" archive
+
+testflight-ios:
+	bash $(IOS_DIR)/scripts/testflight.sh "$(VERSION)" upload
 
 # Build macOS LiDAR visualiser (requires macOS and Xcode)
 VISUALISER_DIR = tools/visualiser-macos

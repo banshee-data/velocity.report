@@ -1,0 +1,43 @@
+name: iPad capture CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "tools/ipad-capture/**"
+      - ".github/workflows/ipad-capture-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-capture-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unsigned-smoke:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)"
+          if [[ -n "$xcode" ]]; then
+            echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+      - name: Test UDP loopback and compile the unsigned iPad app
+        run: |
+          xcodebuild -version
+          make test-ios build-ios
+      - name: Check embedded provenance
+        shell: bash
+        run: |
+          app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/VelocityReport.app
+          info="$app/Info.plist"
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityGitSHA' "$info")" == "$(git rev-parse HEAD | cut -c1-7)" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityRepoVersion' "$info")" == "$(sed -n 's/^VERSION := //p' Makefile)" ]]
+          utc="$(/usr/libexec/PlistBuddy -c 'Print :VelocityBuildUTC' "$info")"
+          [[ "$utc" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
