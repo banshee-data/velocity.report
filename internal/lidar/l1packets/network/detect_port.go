@@ -4,7 +4,9 @@
 package network
 
 import (
+	"errors"
 	"fmt"
+	"io"
 
 	"github.com/google/gopacket"
 	"github.com/google/gopacket/layers"
@@ -31,15 +33,20 @@ func DetectUDPPort(pcapFile string) (int, error) {
 	counts := make(map[int]int)
 	source := gopacket.NewPacketSource(handle, handle.LinkType())
 	scanned := 0
-	for packet := range source.Packets() {
+	for scanned < detectPortScanLimit {
+		packet, err := source.NextPacket()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return 0, fmt.Errorf("read pcap: %w", err)
+		}
 		udp, ok := packet.Layer(layers.LayerTypeUDP).(*layers.UDP)
 		if !ok {
 			continue
 		}
 		counts[int(udp.DstPort)]++
-		if scanned++; scanned >= detectPortScanLimit {
-			break
-		}
+		scanned++
 	}
 	if len(counts) == 0 {
 		return 0, fmt.Errorf("no UDP packets found in %s", pcapFile)

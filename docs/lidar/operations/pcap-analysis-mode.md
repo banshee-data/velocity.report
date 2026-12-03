@@ -4,6 +4,13 @@ PCAP analysis mode replays captured packet data through the LiDAR pipeline while
 
 ## Overview
 
+For acquisition checks, run `velocity lidar pcap-analyse --pcap FILE --reference BASELINE`.
+It reports numbered packet continuity, azimuth steps, complete rotations, and separate
+capture-clock and sensor-clock timing for each UDP stream. Repeat `--pcap` for independent files.
+Use `--pipeline` to include the Mac benchmark's perception results in the same report, or
+`--json` for machine-readable output. See the [iPad capture fidelity audit](ipad-capture-fidelity.md)
+for the comparison method and the evidence needed to attribute a gap to the recorder.
+
 For isolated headless evaluation, `velocity lidar pcap-replay` does not start the server or
 use its saved grid. `--start-seconds` alone skips packets and does not warm anything.
 Use `--warmup-seconds` to process a same-capture prefix before the scoring start, with

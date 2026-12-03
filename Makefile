@@ -2969,7 +2969,7 @@ profile-macos-lidar:
 		--sensor $${SENSOR:-hesai-pandar40p} \
 		--base-url $${BASE_URL:-http://127.0.0.1:8080}
 
-# PCAP capture statistics — frame rate, RPM, duration, track counts
+# PCAP capture statistics — packet continuity, rotation timing and receipt jitter
 # Accepts a single file or a directory (recursively finds .pcap/.pcapng)
 # Usage:
 #   make run-pcap-stats PCAP=capture.pcap
@@ -2983,7 +2983,7 @@ run-pcap-stats:
 		exit 1; \
 	fi
 	@if [ -d "$(PCAP)" ]; then \
-		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) | sort); \
+		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) ! -name '._*' | sort); \
 		if [ -z "$$files" ]; then \
 			echo "No .pcap/.pcapng files found in $(PCAP)"; \
 			exit 1; \
@@ -3013,7 +3013,7 @@ run-pcap-stats-10s:
 		exit 1; \
 	fi
 	@if [ -d "$(PCAP)" ]; then \
-		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) | sort); \
+		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) ! -name '._*' | sort); \
 		if [ -z "$$files" ]; then \
 			echo "No .pcap/.pcapng files found in $(PCAP)"; \
 			exit 1; \
