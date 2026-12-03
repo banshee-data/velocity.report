@@ -7,6 +7,7 @@ requires a separate comparison.
 - **Status:** Four association arms scored on the reserved Marina windows. [Haight–Divisadero pilot completed](../lidar/operations/marina-identity-spike.md#pilot-at-haight-and-divisadero)
 - **Next comparison:** [Student-t on shipped geometry and with containment across 18 development sites](../../data/experiments/l5id/l5id0025.md)
 - **Evidence:** [Passage results and provenance](../lidar/operations/marina-identity-spike.md#reserved-comparison)
+- **Labelling:** [Foreground proposal coverage and occlusion evidence](../lidar/operations/marina-identity-spike.md#foreground-labelling-baseline)
 
 ## Score a passage
 
