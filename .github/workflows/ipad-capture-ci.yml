@@ -25,9 +25,11 @@ jobs:
         shell: bash
         run: |
           xcode="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)"
-          if [[ -n "$xcode" ]]; then
-            echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          if [[ -z "$xcode" ]]; then
+            echo "::error::Xcode 26 is required for iOS capture CI but was not found in /Applications."
+            exit 1
           fi
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
       - name: Test UDP loopback and compile the unsigned iOS app
         run: |
           xcodebuild -version
