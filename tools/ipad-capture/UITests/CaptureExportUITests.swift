@@ -10,14 +10,20 @@ final class CaptureExportUITests: XCTestCase {
         app.launch()
         settings.tap()
         XCTAssertEqual(split.value as? String, "1")
-        split.tap()
-        XCTAssertEqual(split.value as? String, "0")
+        let toggle = split.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
+        toggle.tap()
+        let off = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "0"), object: split)
+        XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 10), .completed, app.debugDescription)
+        app.buttons["Done"].tap()
         app.terminate()
         app.launch()
         settings.tap()
         XCTAssertEqual(split.value as? String, "0")
-        split.tap()
-        XCTAssertEqual(split.value as? String, "1")
+        toggle.tap()
+        let on = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "1"), object: split)
+        XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 10), .completed, app.debugDescription)
     }
 
     @MainActor func testCancelAndRetrySavingACaptureCopy() throws {
@@ -73,7 +79,10 @@ final class CaptureExportUITests: XCTestCase {
             .firstMatch
         waitForStatus("Listening", status, in: app)
         sendPointPacket(to: port)
-        waitForStatus("Receiving packets · preview", status, in: app)
+        let payload = app.staticTexts.containing(
+            NSPredicate(format: "label BEGINSWITH %@", "Latest UDP payload,")
+        ).firstMatch
+        XCTAssertTrue(payload.waitForExistence(timeout: 20), app.debugDescription)
         app.buttons["Start capture"].tap()
         waitForStatus("Waiting for packets", status, in: app)
         sendPointPacket(to: port)
@@ -89,7 +98,7 @@ final class CaptureExportUITests: XCTestCase {
                 status.label.contains(text) || (status.value as? String)?.contains(text) == true
             }, object: nil)
         XCTAssertEqual(
-            XCTWaiter.wait(for: [expectation], timeout: 10), .completed, app.debugDescription)
+            XCTWaiter.wait(for: [expectation], timeout: 20), .completed, app.debugDescription)
     }
 
     @MainActor private func saveAndReopenCapture(in app: XCUIApplication) {

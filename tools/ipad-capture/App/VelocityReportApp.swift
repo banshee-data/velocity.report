@@ -53,6 +53,9 @@ struct CaptureScreen: View {
                         Label(notice, systemImage: "exclamationmark.triangle")
                             .accessibilityIdentifier("capture-interruption")
                     }
+                    if let message = model.message, message != model.activity?.notice {
+                        Text(message).foregroundStyle(.secondary)
+                    }
                 } header: {
                     Text("Pandar40P capture")
                 } footer: {
@@ -74,7 +77,6 @@ struct CaptureScreen: View {
                     )
                     LabeledContent("Numbered packets", value: model.stats.sequence.numbered.formatted())
                     LabeledContent("Non-forward sequences", value: model.stats.sequence.nonForward.formatted())
-                    if let message = model.message, message != model.activity?.notice { Text(message).foregroundStyle(.secondary) }
                 }
                 Section("Captures") {
                     Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
