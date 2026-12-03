@@ -196,17 +196,17 @@ See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-
 ### Reviewing track low points at Marina–Broderick
 
 Open `/surveys/marina-broderick/` to see the mph chart and the type and minimum-speed
-list in the timeline card. Choose a row to seek to its sampled minimum near the
-junction. Hover over a trail or box for its speed chart, or click to keep it selected.
+list in the timeline card. The chart's horizontal gridlines are 5 mph apart.
+Choose a row to seek to its sampled minimum near the junction. Hover over a trail or box for its speed chart, or click to keep it selected.
 Play advances along the recording. As they pass, it highlights continuous car
 tracks whose lowest sampled speed near the junction was at least 5 mph. Scrub
 the timeline to see clean tracks near the new playhead position.
 With the 3D view focused, Space plays or pauses and Left and Right step two seconds.
 Chase follows the inspected or looping track. Other camera views keep surrounding
 boxes and trails at 70% opacity while a track is highlighted.
-Open **Track types** to show or hide cars, bikes, or other tracks in the list.
-Sort by minimum speed to include short and discontinuous tracks. Loop one track
-or play the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
+Open **Types** to show or hide cars, bikes, or other tracks and to change their
+order. Sort by minimum speed to include short and discontinuous tracks. Use
+**Loop** for one track or **Playlist** for the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
 describes the screen and the tracker changes to evaluate.
 
 The legend applies to every track, including unclassified tracks. The boxes,
