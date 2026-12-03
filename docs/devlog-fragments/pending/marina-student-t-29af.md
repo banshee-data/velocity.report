@@ -1,1 +1,1 @@
-- Added a checked-in Student-t association setting for the [Marina tracker comparison](../../lidar/operations/marina-identity-spike.md) and tested its equivalence to the existing replay experiment.
+- Scored four trackers on 41 complete [Marina passages](../../lidar/operations/marina-identity-spike.md#reserved-comparison). Student-t had one affected passage, Gaussian two and each control six. The comparison includes the checked-in Student-t setting, capture-bound labels and a check for alternating IDs.

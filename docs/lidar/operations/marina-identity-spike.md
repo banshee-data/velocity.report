@@ -1,8 +1,13 @@
 # Marina tracker identity measurements
 
-This is the initial evidence for the [24-hour Marina–Broderick tracker spike](../../plans/lidar-marina-identity-spike-plan.md).
+This report records the evidence for the [24-hour Marina–Broderick tracker spike](../../plans/lidar-marina-identity-spike-plan.md).
 The screen measures discontinuities in stored tracker estimates. Independent passage-level
 review supplies the denominator for a physical error rate.
+
+**Student-t had the lowest measured passage error in the three reserved Marina windows.**
+It affected 1 of 41 complete passages (2.4%), Gaussian affected 2 (4.9%) and each control
+affected 6 (14.6%). One encounter separates the likelihood scorers. See the
+[reserved comparison](#reserved-comparison) for the paired result and its limits.
 
 ## Discovery screen
 
@@ -179,7 +184,7 @@ third rotation. All 900 grids were readable, 300 per window including context. F
 cell with returns on at least ten grids, compare its height to the 20th percentile of its
 observed heights in that window. Flag cells at least 0.4 m above that background inside the disc.
 Inspect time–position strips and clusters of at least six such cells more than 3.8 m from
-every reference centre. A three-cell dilation joins neighbouring cells before counting them.
+every reference centre. A 3 × 3 cell dilation joins neighbouring cells before counting them.
 
 There were no six-cell exceptions during the three core minutes. Nine grid observations in
 the second window's trailing context passed the screen, at 925.1–926.6 s and 934.1–934.7 s.
@@ -233,3 +238,83 @@ Only bridge between its first and last supporting observations in such a window 
 only while the reference remains visible. This admits interleaved updates to the same
 body and leaves a clean handoff between two IDs as a split. The original five-consecutive
 score remains the primary comparison. Report both on the same frozen references.
+
+## Reserved comparison
+
+Replay the same packet capture from its start, with a 40 s warm-up, 1,156 s scored,
+UDP port 2369 and `-variants none`. All four runs produced 11,559 scored rotations. Their
+published rows aligned to every one of the 2,700 reference rotations, including context.
+The two controls and Gaussian used the baseline evaluator build recorded above. Student-t
+used the build that exposes its existing likelihood through a checked-in configuration.
+The four arms ran end to end, including feedback from tracking into later detections.
+
+| Association arm             | 630–690 s (14) | 860–920 s (10) | 1120–1180 s (17) | Affected / complete | Observed reference rotations |
+| --------------------------- | -------------: | -------------: | ---------------: | ------------------: | ---------------------------: |
+| Original baseline           |              0 |              2 |                4 |      6 / 41 (14.6%) |       3,150 / 3,202 (98.38%) |
+| Matched containment control |              0 |              2 |                4 |      6 / 41 (14.6%) |       3,150 / 3,202 (98.38%) |
+| Gaussian                    |              0 |              2 |                0 |       2 / 41 (4.9%) |       3,176 / 3,202 (99.19%) |
+| Student-t                   |              0 |              1 |                0 |       1 / 41 (2.4%) |       3,181 / 3,202 (99.34%) |
+
+| Association arm             | No sustained ID | Split | Duplicate | Shared ID | Affected with recurrent support |
+| --------------------------- | --------------: | ----: | --------: | --------: | ------------------------------: |
+| Original baseline           |               2 |     3 |         1 |         0 |                          7 / 41 |
+| Matched containment control |               2 |     3 |         1 |         0 |                          7 / 41 |
+| Gaussian                    |               0 |     2 |         1 |         0 |                          2 / 41 |
+| Student-t                   |               0 |     1 |         1 |         0 |                          1 / 41 |
+
+Failure types can overlap. The remaining Student-t split and duplicate affected the same
+passage. The ordering held at 1.5, 2.5 and 3.0 m. At the tightest gate each control had
+five affected passages. Gaussian had two and Student-t one at every gate. Each arm had one
+sustained unmatched track across the three core minutes (0.33 per minute) at the primary gate.
+The censored entrant had observations on all 275 in-area rotations from entry to the end of
+the original context, with one stable identity under each arm.
+
+On paired passages, Gaussian resolved five matched-control errors and introduced one.
+Student-t resolved the same five and introduced none. Relative to Gaussian, Student-t was
+better on one passage, tied on 40 and worse on none. Its lead was 2.44 percentage points.
+Resampling three whole windows with replacement gives 27 ordered draws. The Student-t
+minus Gaussian rate difference runs from −10 to 0 points across those draws. With three
+windows and one discordant passage, the capture supports taking Student-t forward for
+independent replication. A general advantage over Gaussian remains unestablished.
+
+### Which passages changed
+
+These are all the passages affected by any arm under either support rule. The entry times
+locate them on the recording clock. Each control produced the same case decisions.
+
+| Reference   | Entry (s) | Each control                           | Gaussian            | Student-t           |
+| ----------- | --------: | -------------------------------------- | ------------------- | ------------------- |
+| `w860p46`   |   881.924 | Clear                                  | Split               | Clear               |
+| `w860p63`   |   892.424 | Alternating IDs, no sustained ID       | Clear               | Clear               |
+| `w860p69`   |   896.124 | Duplicate                              | Split and duplicate | Split and duplicate |
+| `w860p67`   |   898.024 | Duplicate under recurrent support only | Clear               | Clear               |
+| `w1120p81`  |  1158.124 | Split                                  | Clear               | Clear               |
+| `w1120p92`  |  1167.323 | Split                                  | Clear               | Clear               |
+| `w1120p105` |  1171.723 | Alternating IDs, no sustained ID       | Clear               | Clear               |
+| `w1120p120` |  1177.124 | Split                                  | Clear               | Clear               |
+
+**The deciding encounter was the parallel pair around 887 s.** Gaussian last updated its
+first sustained ID on the eastern body at 887.124 s. A new ID took over at 887.524 s.
+Those two IDs covered 50 and 59 rotations. Student-t retained one ID for 112 observed
+rotations, from 881.924 through 893.324 s. Both arms retained one sustained ID on the
+western neighbour for 66 rotations. Each also produced a one-rotation ID on the eastern
+body at 887.124 s. The two independent point surfaces remain visible across the handoff.
+
+**The outstanding failure is a duplicate on `w860p69`.** Student-t assigned 41 rotations
+to one ID and 45 to another. They both received updates on ten rotations between 898.524
+and 899.624 s. The nearest other reviewed road user was at least 6.03 m away on those
+rotations. This is a target for testing whether new track creation admits a fragment of
+a body that already has an owner.
+
+Across the full replay the original baseline, matched control, Gaussian and Student-t
+produced 716, 716, 713 and 715 confirmed tracks respectively. Their overlap screening
+totals were 4,667, 4,667, 1,127 and 1,101 pair-frames. Only the reserved passages have
+an independent denominator. The runs shared a busy evidence drive and overlapped in wall
+time, so these runs do not measure relative processing speed. The reference has no
+adjudicated lane crossings or independent speed measurements.
+
+The local `frozen-v1/deciding-pair.png` shows the two point surfaces and the supported
+centres on five rotations across the Gaussian handoff. The associated tests for Student-t
+configuration, live-to-replay mapping and likelihood costs on Kirk0 passed. A broader
+replay test, `TestOcclusionContinuityExperimentsOnKirk0`, reported a coast-support frame
+mismatch. The same check failed with the pre-spike Go sources from `50b6ee3f0`.
