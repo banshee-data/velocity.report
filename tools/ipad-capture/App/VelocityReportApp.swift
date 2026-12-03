@@ -16,8 +16,10 @@ struct CaptureScreen: View {
     @AppStorage("captureAddressSelection") private var addressSelection = CaptureAddress.automatic
     @AppStorage("pointPort") private var port = Int(Pandar40P.reportPort)
     @AppStorage("showCaptureStorage") private var showStorage = false
+    @AppStorage("splitCaptureFiles") private var splitCaptureFiles = true
     @StateObject private var model = CaptureModel()
     @State private var filePicker = false
+    @State private var showingSettings = false
     @State private var packetInterval = PacketInterval.five
     @State private var sizeFilter = PacketSizeFilter.all
     @FocusState private var editingAddress: Bool
@@ -40,7 +42,7 @@ struct CaptureScreen: View {
                     } else {
                         Button("Start capture") {
                             editingAddress = false
-                            model.start()
+                            model.start(splitFiles: splitCaptureFiles)
                         }
                         .disabled(!model.previewReady)
                         if model.canRetryPreview {
@@ -62,6 +64,9 @@ struct CaptureScreen: View {
                     LabeledContent("Point packets/s", value: model.stats.packetsPerSecond.formatted())
                     LabeledContent("Received / written", value: "\(model.stats.received) / \(model.stats.written)")
                     LabeledContent("Checkpointed packets", value: model.stats.checkpointed.formatted())
+                    if model.stats.completedParts > 0 {
+                        LabeledContent("Files saved", value: model.stats.completedParts.formatted())
+                    }
                     LabeledContent("Ignored datagrams", value: model.stats.ignored.formatted())
                     LabeledContent(
                         "Forward sequence gaps",
@@ -73,17 +78,8 @@ struct CaptureScreen: View {
                 }
                 Section("Captures") {
                     Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
-                    ForEach(model.files) { file in
-                        NavigationLink(value: file) {
-                            Label {
-                                VStack(alignment: .leading) {
-                                    Text(file.url.lastPathComponent)
-                                    if file.isPartial { Text("Interrupted capture").font(.caption).foregroundStyle(.secondary) }
-                                }
-                            } icon: {
-                                Image(systemName: file.isPartial ? "exclamationmark.triangle" : "doc")
-                            }
-                        }
+                    ForEach(model.captures) { capture in
+                        NavigationLink(value: destination(for: capture)) { CaptureLibraryRow(capture: capture) }
                     }
                 }
                 .disabled(model.busy)
@@ -96,13 +92,45 @@ struct CaptureScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("velocity.report")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingSettings = true } label: { Label("Capture settings", systemImage: "gearshape") }
+                        .disabled(model.busy)
+                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { editingAddress = false }
                 }
             }
-            .navigationDestination(for: CaptureFile.self) { file in
-                CaptureDetail(file: file, onRecovery: model.refreshLibrary)
+            .navigationDestination(for: CaptureDestination.self) { target in
+                switch target {
+                case .file(let file):
+                    CaptureDetail(file: file, onRecovery: model.refreshLibrary)
+                case .run(let id, let notice):
+                    if let capture = model.captures.first(where: { $0.id == id }) {
+                        CaptureParts(capture: capture, notice: notice)
+                    } else {
+                        ContentUnavailableView("Capture unavailable", systemImage: "doc")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingSettings) {
+                NavigationStack {
+                    Form {
+                        Section {
+                            Toggle("Split every five minutes", isOn: $splitCaptureFiles)
+                                .accessibilityIdentifier("split-capture-files")
+                        } footer: {
+                            Text("When off, one file grows until you stop or reach the storage reserve. Opening or transferring very large files can hit memory or file-size limits.")
+                        }
+                    }
+                    .navigationTitle("Capture settings")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingSettings = false }
+                        }
+                    }
+                }
             }
             .fileImporter(isPresented: $filePicker, allowedContentTypes: [.data]) { result in
                 model.openFile(result)
@@ -126,6 +154,11 @@ struct CaptureScreen: View {
         .onChange(of: model.stats.monitor.filters) { _, filters in
             if !filters.contains(sizeFilter) { sizeFilter = .all }
         }
+    }
+
+    private func destination(for capture: CaptureLibraryEntry) -> CaptureDestination {
+        if !capture.showsParts, let onlyFile = capture.files.first { return .file(CaptureFile(url: onlyFile)) }
+        return .run(capture.id)
     }
 
     private var clientAddress: String? {
@@ -226,6 +259,11 @@ private struct CaptureEndpoint: Equatable {
     let port: UInt16
 }
 
+enum CaptureDestination: Hashable {
+    case file(CaptureFile)
+    case run(String, notice: String? = nil)
+}
+
 @MainActor
 final class CaptureModel: ObservableObject {
     @Published private(set) var status = "Ready"
@@ -235,11 +273,11 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var canRetryPreview = false
     @Published private(set) var stats = CaptureStats()
     @Published private(set) var message: String?
-    @Published private(set) var files: [CaptureFile] = []
+    @Published private(set) var captures: [CaptureLibraryEntry] = []
     @Published private(set) var interfaces: [CaptureInterface] = []
     @Published private(set) var wiredInterfaces: Set<String> = []
     @Published private(set) var activity: CaptureActivity?
-    @Published var path: [CaptureFile] = []
+    @Published var path: [CaptureDestination] = []
     private var recorder: UDPRecorder?
     private var endpoint: CaptureEndpoint?
     private var boundEndpoint: CaptureEndpoint?
@@ -272,10 +310,11 @@ final class CaptureModel: ObservableObject {
         guard !busy else { return }
         do {
             try CaptureStorage.prepare(directory)
-            files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            let files = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
+            )
                 .filter { ["pcap", "pcapng"].contains($0.pathExtension.lowercased()) || CaptureFile(url: $0).isPartial }
-                .sorted { $0.lastPathComponent > $1.lastPathComponent }
-                .map { CaptureFile(url: $0) }
+            captures = CaptureLibraryEntry.group(files)
             let available = try? CaptureStorage.capacity(at: directory)
             stats.freeBytes = available
             stats.writableBytes = available.map(CaptureStorage.usableBytes)
@@ -285,7 +324,7 @@ final class CaptureModel: ObservableObject {
     func openFile(_ result: Result<URL, Error>) {
         guard !busy else { return }
         switch result {
-        case .success(let url): path = [CaptureFile(url: url, external: true)]
+        case .success(let url): path = [.file(CaptureFile(url: url, external: true))]
         case .failure(let error): message = "Could not open file: \(error.localizedDescription)"
         }
     }
@@ -335,7 +374,7 @@ final class CaptureModel: ObservableObject {
         recorder.watch(ip: desired.ip, port: desired.port)
     }
 
-    func start() {
+    func start(splitFiles: Bool) {
         guard !busy, previewReady, let recorder else { return }
         busy = true
         previewReady = false
@@ -347,7 +386,7 @@ final class CaptureModel: ObservableObject {
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish capture file") { [weak self] in
             self?.endBackgroundTask()
         }
-        recorder.startRecording(in: directory)
+        recorder.startRecording(in: directory, splitFiles: splitFiles)
     }
 
     func stop(interrupted: Bool = false) {
@@ -402,7 +441,6 @@ final class CaptureModel: ObservableObject {
             if let url {
                 let file = CaptureFile(url: url, notice: message)
                 status = file.isPartial ? "Interrupted capture" : "Saved"
-                if UIApplication.shared.applicationState == .active { path = [file] }
             } else {
                 status = stats.received == 0 && stats.writableBytes != nil ? "No capture saved" : "Capture failed"
             }
@@ -411,6 +449,13 @@ final class CaptureModel: ObservableObject {
             if activity == .recording { setActivity(nil) }
             endBackgroundTask()
             refreshLibrary()
+            if let url, UIApplication.shared.applicationState == .active {
+                if let capture = captures.first(where: { $0.files.contains(url) }), capture.showsParts {
+                    path = [.run(capture.id, notice: message)]
+                } else {
+                    path = [.file(CaptureFile(url: url, notice: message))]
+                }
+            }
             updatePreview()
         }
     }

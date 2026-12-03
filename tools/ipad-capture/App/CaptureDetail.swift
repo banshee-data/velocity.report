@@ -16,6 +16,84 @@ struct CaptureFile: Hashable, Identifiable, Sendable {
     }
 }
 
+struct CaptureLibraryRow: View {
+    let capture: CaptureLibraryEntry
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 3) {
+                if let start = capture.runStart, capture.showsParts {
+                    Text(start, format: .dateTime.year().month().day().hour().minute().second())
+                } else if let first = capture.files.first {
+                    Text(first.lastPathComponent)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if capture.runStart != nil { CaptureDuration(capture: capture) }
+                if capture.missingParts { Text("Missing parts").font(.caption).foregroundStyle(.secondary) }
+                if capture.isInterrupted { Text("Interrupted capture").font(.caption).foregroundStyle(.secondary) }
+            }
+        } icon: {
+            Image(systemName: capture.isInterrupted || capture.missingParts ? "exclamationmark.triangle" : (capture.showsParts ? "doc.on.doc" : "doc"))
+        }
+    }
+}
+
+struct CaptureParts: View {
+    let capture: CaptureLibraryEntry
+    let notice: String?
+
+    var body: some View {
+        List {
+            Section {
+                CaptureDuration(capture: capture)
+                if capture.missingParts { Label("Missing parts", systemImage: "exclamationmark.triangle") }
+                if let notice { Text(notice).foregroundStyle(.secondary) }
+            }
+            Section("Files in recording order") {
+                ForEach(capture.files, id: \.self) { url in
+                    let file = CaptureFile(url: url)
+                    NavigationLink(value: CaptureDestination.file(file)) {
+                        VStack(alignment: .leading) {
+                            if let part = CapturePartName(url: url) {
+                                Text("Part \(part.number)")
+                            }
+                            Text(url.lastPathComponent).font(.caption).foregroundStyle(.secondary)
+                            if file.isPartial { Text("Interrupted capture").font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Capture parts")
+    }
+}
+
+private struct CaptureDuration: View {
+    let capture: CaptureLibraryEntry
+
+    var body: some View {
+        HStack {
+            Text("\(capture.files.count) file\(capture.files.count == 1 ? "" : "s")")
+            if let seconds = capture.duration {
+                Text("·")
+                Text(capture.estimatedDuration ? "About \(duration(seconds))" : duration(seconds))
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func duration(_ seconds: TimeInterval) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour, .minute, .second]
+        formatter.unitsStyle = .abbreviated
+        formatter.zeroFormattingBehavior = .dropLeading
+        return formatter.string(from: seconds.rounded(.up)) ?? ""
+    }
+}
+
 struct CaptureDetail: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

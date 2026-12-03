@@ -94,7 +94,7 @@ enum RecorderSmoke {
         precondition(observed.wait(timeout: .now() + 5) == .success)
         recorder.stop()
         precondition(finished.wait(timeout: .now() + 5) == .success)
-        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let files = try visibleFiles(in: directory)
         precondition(files.count == 1)
 
         let secondReady = DispatchSemaphore(value: 0)
@@ -149,10 +149,12 @@ enum RecorderSmoke {
         precondition(fullFinished.wait(timeout: .now() + 5) == .success)
 
         try validatePreview(in: directory, payloads: payloads, destination: &destination, peer: peer)
+        try validateSplit(in: directory, payloads: payloads, destination: &destination, peer: peer, splitFiles: true)
+        try validateSplit(in: directory, payloads: payloads, destination: &destination, peer: peer, splitFiles: false)
         try validateFiles(in: directory, payload: payloads[0])
         try PCAPNGSmoke.validate(in: directory)
         try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
-        print("UDP preview, Pandar loopback, checkpoints, storage cutoff, background save, PCAP and PCAPNG validation, timeline and process-death recovery passed.")
+        print("UDP preview, five-minute splitting, capture grouping, Pandar loopback, checkpoints, storage cutoff, background save, PCAP/PCAPNG validation, timeline and process-death recovery passed.")
     }
 
     private static func validateFieldControls() {
@@ -256,8 +258,89 @@ enum RecorderSmoke {
         precondition(recording.wait(timeout: .now() + 5) == .success)
         recorder.stop()
         precondition(finished.wait(timeout: .now() + 5) == .success)
-        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let files = try visibleFiles(in: directory)
         precondition(files.count == 1)
+    }
+
+    private static func validateSplit(
+        in root: URL, payloads: [[UInt8]], destination: inout sockaddr_in, peer: Int32, splitFiles: Bool
+    ) throws {
+        let directory = root.appendingPathComponent(splitFiles ? "split" : "continuous")
+        let clock = CaptureTestClock()
+        let ready = DispatchSemaphore(value: 0)
+        let first = DispatchSemaphore(value: 0)
+        let remainder = DispatchSemaphore(value: 0)
+        let closed = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        let recorder = UDPRecorder(uptime: { clock.now() }) { update in
+            switch update {
+            case .preview: preconditionFailure("Direct capture should not enter preview")
+            case .listening: ready.signal()
+            case .statistics(let stats):
+                if stats.written == 1 { first.signal() }
+                if stats.written == 3 { remainder.signal() }
+                if stats.completedParts == 2 { closed.signal() }
+            case .finished(let stats, let output, let message):
+                precondition(message == nil && output != nil)
+                precondition(stats.written == 3 && stats.checkpointed == 3)
+                precondition(stats.sequence.numbered == 3 && stats.sequence.forwardGaps == 1)
+                precondition(stats.completedParts == (splitFiles ? 2 : 1))
+                finished.signal()
+            }
+        }
+        recorder.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory, splitFiles: splitFiles)
+        precondition(ready.wait(timeout: .now() + 5) == .success)
+        clock.advance(by: 299)
+        send(payloads[0], to: &destination, on: peer)
+        precondition(first.wait(timeout: .now() + 5) == .success)
+        let firstFiles = try visibleFiles(in: directory)
+        precondition(firstFiles.count == 1 && firstFiles[0].pathExtension == "partial")
+        clock.advance(by: 1)
+        for packet in payloads.dropFirst() { send(packet, to: &destination, on: peer) }
+        precondition(remainder.wait(timeout: .now() + 5) == .success)
+        let ongoing = try visibleFiles(in: directory)
+        precondition(ongoing.count == (splitFiles ? 2 : 1))
+        precondition(ongoing.filter { $0.pathExtension == "pcap" }.count == (splitFiles ? 1 : 0))
+        clock.advance(by: 300)
+        if splitFiles {
+            precondition(closed.wait(timeout: .now() + 5) == .success)
+            let silent = try visibleFiles(in: directory)
+            precondition(silent.count == 2 && silent.allSatisfy { $0.pathExtension == "pcap" })
+        }
+        clock.advance(by: 90)
+        recorder.stop()
+        precondition(finished.wait(timeout: .now() + 5) == .success)
+        let files = try visibleFiles(in: directory)
+        let groups = CaptureLibraryEntry.group(Array(files.reversed()))
+        precondition(groups.count == 1)
+        let group = groups[0]
+        precondition(group.duration == 690 && !group.estimatedDuration && !group.missingParts)
+        precondition(group.showsParts == splitFiles && !group.isInterrupted)
+        let parts = group.files.compactMap(CapturePartName.init(url:))
+        precondition(parts.map(\.number) == (splitFiles ? [1, 2] : [1]))
+        let sizes = try group.files.map { try PCAP.inspect($0).packetCount }
+        precondition(sizes == (splitFiles ? [1, 2] : [3]))
+        let records = try group.files.flatMap { file in
+            let data = try Data(contentsOf: file)
+            let recordSize = PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + Pandar40P.sequencedLength
+            return stride(from: PCAP.header.count, to: data.count, by: recordSize).map { offset in
+                Array(data[(offset + PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize)..<(offset + recordSize)])
+            }
+        }
+        precondition(records == payloads)
+        if splitFiles {
+            precondition(CaptureLibraryEntry.group(Array(group.files.dropLast()))[0].missingParts)
+            let run = parts[0].run
+            let partial = run.part(3, in: directory)
+            try Data(contentsOf: group.files[0]).write(to: partial)
+            let recovered = try CaptureStorage.recover(partial).0
+            precondition(CapturePartName(url: recovered)?.run.id == run.id)
+            precondition(CapturePartName(url: recovered)?.number == 3)
+        }
+    }
+
+    private static func visibleFiles(in directory: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
     }
 
     private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
@@ -348,7 +431,22 @@ enum RecorderSmoke {
         precondition(process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGKILL)
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let partial = files.first { $0.pathExtension == "partial" }!
-        let (_, recovered) = try CaptureStorage.recover(partial)
+        let interrupted = CaptureLibraryEntry.group([partial])[0]
+        precondition(interrupted.estimatedDuration && interrupted.isInterrupted && interrupted.duration != nil)
+        let (recoveredURL, recovered) = try CaptureStorage.recover(partial)
         precondition(recovered.packetCount > 0 && !recovered.hasIncompleteTail)
+        let restored = CaptureLibraryEntry.group([recoveredURL])[0]
+        precondition(restored.id == interrupted.id && restored.estimatedDuration && !restored.isInterrupted)
+    }
+}
+
+private final class CaptureTestClock {
+    private let lock = NSLock()
+    private var ticks: UInt64 = 0
+
+    func now() -> UInt64 { lock.withLock { ticks } }
+
+    func advance(by seconds: UInt64) {
+        lock.withLock { ticks += seconds * 1_000_000_000 }
     }
 }

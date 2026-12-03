@@ -72,8 +72,9 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
    point packets in small batches to its **Captures** folder on the device’s internal storage.
    The chart filter affects the preview display only. You can start without selecting a folder.
    Allow Local Network access if iOS or iPadOS prompts.
-3. Tap **Stop and save**. The app closes the file and checks the PCAP. Tap **Save a Copy to Files…**
-   in Capture details, choose a destination, and tap **Save**. The original stays in **Captures**.
+3. Tap **Stop and save**. Open a part from the saved run if the app created multiple files.
+   Capture details checks the PCAP. Tap **Save a Copy to Files…**, choose a destination,
+   and tap **Save**. The original stays in **Captures**.
    If the export is cancelled or the destination fails, reopen the capture and try again.
    You can also copy it directly in Files from **On My iPhone** or **On My iPad** → the recorder’s
    app folder → **Captures**. [Finder File Sharing](https://support.apple.com/en-gb/119585) can copy
@@ -84,6 +85,14 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
 
 ## Storage, interrupted recordings and validation
 
+- By default, the app closes each PCAP part after five minutes while the same UDP listener keeps
+  running. The next part starts with the next valid packet, so quiet periods do not create empty
+  files. **Captures** groups the numbered parts under one run and shows the elapsed time from Start
+  to Stop. Open the group to inspect, recover or export its parts in order. The list marks known
+  missing parts and estimates the duration if an interruption prevented saving the final duration.
+  To make one continuous file, turn off **Split every five minutes** in **Capture settings** before
+  you start. The file then grows until you stop or reach the storage reserve, and opening or
+  transferring a very large file can hit memory or file-size limits.
 - The app requests that the display stay awake while it is in the foreground, on external power
   or battery, including when Low Power Mode is enabled. It releases that request when backgrounded.
   Test display behaviour on the actual device in Low Power Mode before a field session.
@@ -132,3 +141,4 @@ Compare the last checkpoint shown on screen, the
 recovered packet count and final timestamp against the mirror. Record the interruption method
 alongside the result. An orderly background save and a sudden power interruption exercise
 different paths.
+For split recordings, compare sequence numbers across each file boundary as well as within parts.

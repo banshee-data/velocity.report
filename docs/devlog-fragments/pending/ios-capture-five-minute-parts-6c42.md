@@ -1,0 +1,1 @@
+- Split [field recordings](../../../tools/ipad-capture/README.md) into five-minute PCAP parts by default and grouped the parts by capture with the overall run duration. The same listener stays open across boundaries, and Capture settings allow one continuous file.

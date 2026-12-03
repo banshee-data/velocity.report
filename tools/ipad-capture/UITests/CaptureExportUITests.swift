@@ -2,6 +2,24 @@ import Darwin
 import XCTest
 
 final class CaptureExportUITests: XCTestCase {
+    @MainActor func testSplitSettingPersistsAcrossRelaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let settings = app.buttons["Capture settings"]
+        let split = app.switches["split-capture-files"]
+        app.launch()
+        settings.tap()
+        XCTAssertEqual(split.value as? String, "1")
+        split.tap()
+        XCTAssertEqual(split.value as? String, "0")
+        app.terminate()
+        app.launch()
+        settings.tap()
+        XCTAssertEqual(split.value as? String, "0")
+        split.tap()
+        XCTAssertEqual(split.value as? String, "1")
+    }
+
     @MainActor func testCancelAndRetrySavingACaptureCopy() throws {
         continueAfterFailure = false
         let app = try recordOnePacket()
