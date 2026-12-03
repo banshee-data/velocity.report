@@ -1,0 +1,1 @@
+- Made more space in the Marina–Broderick Tracks view with a vertical speed key, a single row for camera controls, and a shorter track toolbar. Kept Recording and Share on phones and set the track chart grid to 5 mph intervals.

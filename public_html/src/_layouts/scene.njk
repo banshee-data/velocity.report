@@ -480,14 +480,8 @@ layout: survey.njk
             </button>
             {% endif %}
           </div>
+          {% if not stopReview %}
           <div class="scene-timeline__key" id="scene-timeline-key">
-            {% if stopReview %}
-            <span class="scene-timeline__axis">mph</span>
-            {% for band in surveys.trackSpeedBands %}
-            <span><i aria-hidden="true" style="background:{{ band.css }}"></i>{{ band.label | escape }}</span>
-            {% endfor %}
-            <span class="scene-timeline__axis">↑ Motor vehicles · ↓ People and bikes</span>
-            {% else %}
             <span class="scene-timeline__axis">Above</span>
             {% for band in surveys.speedBands | reverse %}
             <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
@@ -495,8 +489,8 @@ layout: survey.njk
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
             <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>
-            {% endif %}
           </div>
+          {% endif %}
           <p id="scene-stats" class="scene-transport__stats"></p>
           {% if stopReview %}{% include "survey/stop-review.njk" %}{% endif %}
           </div>
