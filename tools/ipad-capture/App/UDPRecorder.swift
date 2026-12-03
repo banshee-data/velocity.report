@@ -13,10 +13,11 @@ struct CaptureStats {
     var writableBytes: UInt64?
     var timeToStop: TimeInterval?
     var sequence = SequenceStats()
-    var arrivalTimeline = PacketTimeline()
+    var monitor = PacketMonitor()
 }
 
 enum CaptureUpdate {
+    case preview(CaptureStats)
     case listening(CaptureStats)
     case statistics(CaptureStats)
     case finished(CaptureStats, URL?, String?)
@@ -32,6 +33,7 @@ final class UDPRecorder {
     private var socketFD: Int32?
     private var timer: DispatchSourceTimer?
     private var file: FileHandle?
+    private var directory: URL?
     private var partial: URL?
     private var final: URL?
     private var stats = CaptureStats()
@@ -40,19 +42,42 @@ final class UDPRecorder {
     private var lastBytes = 0
     private var budget: UInt64 = 0
     private var sensor: UInt32?
-    private var buffer = [UInt8](repeating: 0, count: 2048)
+    private var buffer = [UInt8](repeating: 0, count: 65_507) // Maximum IPv4 UDP payload.
     private var batch = Data()
     private var finished = false
 
-    init(capacity: @escaping (URL) throws -> UInt64 = CaptureStorage.capacity, report: @escaping (CaptureUpdate) -> Void) {
+    init(
+        capacity: @escaping (URL) throws -> UInt64 = CaptureStorage.capacity,
+        monitor: PacketMonitor = PacketMonitor(), report: @escaping (CaptureUpdate) -> Void
+    ) {
         self.report = report
         self.capacity = capacity
+        stats.monitor = monitor
         batch.reserveCapacity(128 * Int(Self.maximumRecordBytes))
     }
 
     func start(ip: String, port: UInt16, directory: URL) {
         queue.async {
-            do { try self.begin(ip: ip, port: port, directory: directory) }
+            do {
+                try self.openSocket(ip: ip, port: port)
+                try self.prepareCapture(directory)
+            } catch { self.finish(failure: error.localizedDescription) }
+        }
+    }
+
+    func watch(ip: String, port: UInt16) {
+        queue.async {
+            do {
+                try self.openSocket(ip: ip, port: port)
+                self.report(.preview(self.stats))
+            } catch { self.finish(failure: error.localizedDescription) }
+        }
+    }
+
+    func startRecording(in directory: URL) {
+        queue.async {
+            guard !self.finished, self.socketFD != nil, self.file == nil else { return }
+            do { try self.prepareCapture(directory) }
             catch { self.finish(failure: error.localizedDescription) }
         }
     }
@@ -63,7 +88,7 @@ final class UDPRecorder {
         }
     }
 
-    private func begin(ip: String, port: UInt16, directory: URL) throws {
+    private func openSocket(ip: String, port: UInt16) throws {
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
@@ -95,6 +120,23 @@ final class UDPRecorder {
         }
         guard bound == 0 else { throw CaptureError.system("Bind \(ip):\(port)") }
 
+        let ipValue = UInt32(bigEndian: address.sin_addr.s_addr)
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        source.setEventHandler { [weak self] in self?.receive(fd: fd, destination: ipValue, port: port) }
+        reader = source
+        socketFD = fd
+        handedOff = true
+        source.resume()
+
+        stats.monitor.advance(to: Date())
+        let ticker = DispatchSource.makeTimerSource(queue: queue)
+        ticker.schedule(deadline: .now() + .seconds(1), repeating: .seconds(1))
+        ticker.setEventHandler { [weak self] in self?.sample() }
+        timer = ticker
+        ticker.resume()
+    }
+
+    private func prepareCapture(_ directory: URL) throws {
         try CaptureStorage.prepare(directory)
         let available = try capacity(directory)
         budget = CaptureStorage.usableBytes(available)
@@ -119,28 +161,14 @@ final class UDPRecorder {
         try handle.seekToEnd()
         try CaptureStorage.checkpoint(handle)
         try CaptureStorage.syncDirectory(directory)
-
-        let ipValue = UInt32(bigEndian: address.sin_addr.s_addr)
-        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
-        source.setEventHandler { [weak self] in self?.receive(fd: fd, destination: ipValue, port: port) }
-        reader = source
-        socketFD = fd
-        handedOff = true
-        source.resume()
-
+        self.directory = directory
         lastSample = DispatchTime.now().uptimeNanoseconds
-        stats.arrivalTimeline.add(seconds: Int64(Date().timeIntervalSince1970), count: 0)
-        let ticker = DispatchSource.makeTimerSource(queue: queue)
-        ticker.schedule(deadline: .now() + .seconds(1), repeating: .seconds(1))
-        ticker.setEventHandler { [weak self] in self?.checkpointAndSample(directory: directory) }
-        timer = ticker
-        ticker.resume()
         report(.listening(stats))
     }
 
     private func receive(fd: Int32, destination: UInt32, port: UInt16) {
-        guard let file, !finished else { return }
-        let packetLimit = Int(min(128, budget / Self.maximumRecordBytes))
+        guard !finished else { return }
+        let packetLimit = file == nil ? 128 : Int(min(128, budget / Self.maximumRecordBytes))
         guard packetLimit > 0 else {
             finish(note: "Capture stopped at the storage reserve.")
             return
@@ -165,17 +193,19 @@ final class UDPRecorder {
                 }
                 break
             }
+            var arrival = timeval()
+            gettimeofday(&arrival, nil)
+            let timestamp = Date(timeIntervalSince1970: Double(arrival.tv_sec) + Double(arrival.tv_usec) / 1_000_000)
+            stats.monitor.observe(bytes: size, at: timestamp, recording: file != nil)
+            guard file != nil else { continue }
             guard Pandar40P.isPointPacket(buffer, count: size),
                 sensor == nil || sensor == sender.sin_addr.s_addr
             else {
                 stats.ignored += 1
                 continue
             }
-            var arrival = timeval()
-            gettimeofday(&arrival, nil)
             sensor = sender.sin_addr.s_addr
             stats.received += 1
-            stats.arrivalTimeline.add(seconds: Int64(arrival.tv_sec))
             stats.sequence.observe(Pandar40P.sequence(buffer, count: size))
             PCAP.append(
                 to: &batch, payload: buffer[..<size],
@@ -185,7 +215,7 @@ final class UDPRecorder {
             )
             pending += 1
         }
-        guard pending > 0 else { return }
+        guard let file, pending > 0 else { return }
         do {
             try file.write(contentsOf: batch)
             budget -= UInt64(batch.count)
@@ -201,8 +231,13 @@ final class UDPRecorder {
         }
     }
 
-    private func checkpointAndSample(directory: URL) {
-        guard let file, !finished else { return }
+    private func sample() {
+        guard !finished else { return }
+        stats.monitor.advance(to: Date())
+        guard let file, let directory else {
+            report(.preview(stats))
+            return
+        }
         do {
             if stats.written != stats.checkpointed {
                 try CaptureStorage.checkpoint(file)
@@ -221,7 +256,6 @@ final class UDPRecorder {
         stats.packetsPerSecond = Int((Double(stats.received - lastCount) / seconds).rounded())
         stats.writableBytes = budget
         stats.timeToStop = bytesPerSecond > 0 ? Double(budget) / bytesPerSecond : nil
-        stats.arrivalTimeline.add(seconds: Int64(Date().timeIntervalSince1970), count: 0)
         lastSample = now
         lastCount = stats.received
         lastBytes = stats.bytes
@@ -237,7 +271,7 @@ final class UDPRecorder {
         finished = true
         timer?.cancel()
         timer = nil
-        if file != nil { stats.arrivalTimeline.add(seconds: Int64(Date().timeIntervalSince1970), count: 0) }
+        stats.monitor.advance(to: Date())
 
         var error = failure
         if let file {

@@ -14,6 +14,9 @@ final class CaptureExportUITests: XCTestCase {
         let app = try recordOnePacket()
         XCTAssertTrue(
             app.staticTexts["Packet arrival rate"].firstMatch.exists, app.debugDescription)
+        let interval = app.segmentedControls["packet-interval"].buttons["10 s"]
+        interval.tap()
+        XCTAssertTrue(interval.isSelected)
 
         if !app.staticTexts.containing(
             NSPredicate(format: "label BEGINSWITH %@", "Device free space")
@@ -48,30 +51,33 @@ final class CaptureExportUITests: XCTestCase {
         ]
         app.launch()
 
-        app.buttons["Start capture"].tap()
         let status = app.descendants(matching: .any).matching(identifier: "capture-status")
             .firstMatch
-        let listening = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                status.label.contains("Waiting for packets")
-                    || (status.value as? String)?.contains("Waiting for packets") == true
-            }, object: nil)
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [listening], timeout: 10), .completed, app.debugDescription)
+        waitForStatus("Listening", status, in: app)
         sendPointPacket(to: port)
-        let recording = XCTNSPredicateExpectation(
+        waitForStatus("Receiving packets · preview", status, in: app)
+        app.buttons["Start capture"].tap()
+        waitForStatus("Waiting for packets", status, in: app)
+        sendPointPacket(to: port)
+        waitForStatus("Recording", status, in: app)
+        return app
+    }
+
+    @MainActor private func waitForStatus(
+        _ text: String, _ status: XCUIElement, in app: XCUIApplication
+    ) {
+        let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
-                status.label.contains("Recording")
-                    || (status.value as? String)?.contains("Recording") == true
+                status.label.contains(text) || (status.value as? String)?.contains(text) == true
             }, object: nil)
         XCTAssertEqual(
-            XCTWaiter.wait(for: [recording], timeout: 10), .completed, app.debugDescription)
-        return app
+            XCTWaiter.wait(for: [expectation], timeout: 10), .completed, app.debugDescription)
     }
 
     @MainActor private func saveAndReopenCapture(in app: XCUIApplication) {
         let saveCopy = app.buttons["capture-export"]
         XCTAssertTrue(saveCopy.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Packets, 1"].exists, app.debugDescription)
         let original = app.staticTexts.containing(
             NSPredicate(format: "label MATCHES %@", "hesai-.*\\.pcap")
         ).firstMatch.label

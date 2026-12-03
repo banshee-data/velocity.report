@@ -18,6 +18,8 @@ struct CaptureScreen: View {
     @AppStorage("showCaptureStorage") private var showStorage = false
     @StateObject private var model = CaptureModel()
     @State private var filePicker = false
+    @State private var packetInterval = PacketInterval.five
+    @State private var sizeFilter = PacketSizeFilter.all
     @FocusState private var editingAddress: Bool
 
     var body: some View {
@@ -37,11 +39,13 @@ struct CaptureScreen: View {
                             .disabled(model.finalising)
                     } else {
                         Button("Start capture") {
-                            guard let clientAddress else { return }
                             editingAddress = false
-                            model.start(ip: clientAddress, port: UInt16(clamping: port))
+                            model.start()
                         }
-                        .disabled(clientAddress == nil)
+                        .disabled(!model.previewReady)
+                        if model.canRetryPreview {
+                            Button("Retry listener") { model.retryPreview() }
+                        }
                     }
                     if let notice = model.activity?.notice {
                         Label(notice, systemImage: "exclamationmark.triangle")
@@ -52,18 +56,8 @@ struct CaptureScreen: View {
                 } footer: {
                     Text("Recordings save to Captures on this device. Keep the app in the foreground while recording.")
                 }
+                liveSection
                 storageSection
-                if !model.stats.arrivalTimeline.isEmpty {
-                    Section {
-                        PacketRateChart(timeline: model.stats.arrivalTimeline)
-                            .frame(height: 160)
-                            .accessibilityIdentifier("live-arrival-rate")
-                    } header: {
-                        Text("Packet arrival rate")
-                    } footer: {
-                        Text("Accepted point packets per second, averaged over \(model.stats.arrivalTimeline.width) s intervals.")
-                    }
-                }
                 Section("Current run") {
                     LabeledContent("Point packets/s", value: model.stats.packetsPerSecond.formatted())
                     LabeledContent("Received / written", value: "\(model.stats.received) / \(model.stats.written)")
@@ -118,17 +112,29 @@ struct CaptureScreen: View {
             model.refreshNetwork()
             model.refreshLibrary()
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { model.stop(interrupted: true) }
+        .onChange(of: endpoint, initial: true) { _, endpoint in
+            model.select(endpoint)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { model.setForeground(false) }
             if phase == .active {
+                model.setForeground(true)
                 model.refreshNetwork()
                 model.refreshLibrary()
             }
+        }
+        .onChange(of: model.stats.monitor.filters) { _, filters in
+            if !filters.contains(sizeFilter) { sizeFilter = .all }
         }
     }
 
     private var clientAddress: String? {
         CaptureAddress.resolve(addressSelection, manual: ip, interfaces: model.interfaces, wired: model.wiredInterfaces)
+    }
+
+    private var endpoint: CaptureEndpoint? {
+        guard let clientAddress else { return nil }
+        return CaptureEndpoint(ip: clientAddress, port: UInt16(clamping: port))
     }
 
     @ViewBuilder
@@ -162,6 +168,33 @@ struct CaptureScreen: View {
         }
     }
 
+    private var liveSection: some View {
+        Section {
+            Picker("Interval", selection: $packetInterval) {
+                ForEach(PacketInterval.allCases, id: \.self) { interval in
+                    Text(interval.label).tag(interval)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("packet-interval")
+            Picker("UDP payload size", selection: $sizeFilter) {
+                ForEach(model.stats.monitor.filters, id: \.self) { filter in
+                    Text(filter.label).tag(filter)
+                }
+            }
+            if let bytes = model.stats.monitor.lastPayloadBytes {
+                LabeledContent("Latest UDP payload", value: "\(bytes.formatted()) B")
+            }
+            LivePacketChart(bins: model.stats.monitor.bins(interval: packetInterval, filter: sizeFilter))
+                .frame(height: 170)
+                .accessibilityIdentifier("live-arrival-rate")
+        } header: {
+            Text("Packet arrival rate")
+        } footer: {
+            Text("Destination UDP \(port.formatted(.number.grouping(.never))). Packet size filters this chart. Captures save valid Pandar40P point packets.")
+        }
+    }
+
     private var storageSection: some View {
         Section {
             DisclosureGroup("Storage", isExpanded: $showStorage) {
@@ -188,11 +221,18 @@ struct CaptureScreen: View {
     }
 }
 
+private struct CaptureEndpoint: Equatable {
+    let ip: String
+    let port: UInt16
+}
+
 @MainActor
 final class CaptureModel: ObservableObject {
     @Published private(set) var status = "Ready"
     @Published private(set) var busy = false
     @Published private(set) var finalising = false
+    @Published private(set) var previewReady = false
+    @Published private(set) var canRetryPreview = false
     @Published private(set) var stats = CaptureStats()
     @Published private(set) var message: String?
     @Published private(set) var files: [CaptureFile] = []
@@ -201,6 +241,10 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var activity: CaptureActivity?
     @Published var path: [CaptureFile] = []
     private var recorder: UDPRecorder?
+    private var endpoint: CaptureEndpoint?
+    private var boundEndpoint: CaptureEndpoint?
+    private var foreground = false
+    private var closingPreview = false
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private let directory = URL.documentsDirectory.appendingPathComponent("Captures", isDirectory: true)
     private let ethernet = NWPathMonitor(requiredInterfaceType: .wiredEthernet)
@@ -246,23 +290,64 @@ final class CaptureModel: ObservableObject {
         }
     }
 
-    func start(ip: String, port: UInt16) {
+    fileprivate func select(_ endpoint: CaptureEndpoint?) {
+        self.endpoint = endpoint
+        updatePreview()
+    }
+
+    func setForeground(_ foreground: Bool) {
+        self.foreground = foreground
+        UIApplication.shared.isIdleTimerDisabled = foreground
+        if !foreground && busy { stop(interrupted: true) }
+        updatePreview()
+    }
+
+    func retryPreview() { updatePreview() }
+
+    private func updatePreview() {
         guard !busy else { return }
-        busy = true
-        finalising = false
-        status = "Opening socket"
-        message = nil
-        stats = CaptureStats()
-        setActivity(.recording)
-        UIApplication.shared.isIdleTimerDisabled = true
-        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish capture file") { [weak self] in
-            self?.endBackgroundTask()
+        let desired = foreground ? endpoint : nil
+        if let recorder {
+            if boundEndpoint != desired && !closingPreview {
+                closingPreview = true
+                previewReady = false
+                recorder.stop()
+            }
+            return
         }
-        let recorder = UDPRecorder { [weak self] update in
+        guard let desired else {
+            canRetryPreview = false
+            if foreground {
+                status = "Select a client IPv4 address"
+                stats.monitor = PacketMonitor()
+                boundEndpoint = nil
+            }
+            return
+        }
+        if boundEndpoint != desired { stats.monitor = PacketMonitor() }
+        boundEndpoint = desired
+        canRetryPreview = false
+        status = "Opening UDP listener"
+        let recorder = UDPRecorder(monitor: stats.monitor) { [weak self] update in
             DispatchQueue.main.async { self?.apply(update) }
         }
         self.recorder = recorder
-        recorder.start(ip: ip, port: port, directory: directory)
+        recorder.watch(ip: desired.ip, port: desired.port)
+    }
+
+    func start() {
+        guard !busy, previewReady, let recorder else { return }
+        busy = true
+        previewReady = false
+        finalising = false
+        status = "Preparing capture"
+        message = nil
+        stats = CaptureStats(monitor: stats.monitor)
+        setActivity(.recording)
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish capture file") { [weak self] in
+            self?.endBackgroundTask()
+        }
+        recorder.startRecording(in: directory)
     }
 
     func stop(interrupted: Bool = false) {
@@ -286,6 +371,11 @@ final class CaptureModel: ObservableObject {
 
     private func apply(_ update: CaptureUpdate) {
         switch update {
+        case .preview(let stats):
+            guard !busy, !closingPreview else { return }
+            self.stats.monitor = stats.monitor
+            previewReady = true
+            status = stats.monitor.hasRecentPackets ? "Receiving packets · preview" : "Listening · no recent packets"
         case .listening(let stats):
             self.stats = stats
             if !finalising { status = "Waiting for packets" }
@@ -295,6 +385,18 @@ final class CaptureModel: ObservableObject {
                 status = stats.packetsPerSecond == 0 ? "Recording · no recent packets" : "Recording"
             }
         case .finished(let stats, let url, let message):
+            recorder = nil
+            previewReady = false
+            if !busy {
+                let replacing = closingPreview
+                closingPreview = false
+                if replacing { updatePreview() }
+                else {
+                    status = message ?? "UDP listener stopped"
+                    canRetryPreview = foreground && endpoint != nil
+                }
+                return
+            }
             self.stats = stats
             self.message = message
             if let url {
@@ -307,10 +409,9 @@ final class CaptureModel: ObservableObject {
             busy = false
             finalising = false
             if activity == .recording { setActivity(nil) }
-            UIApplication.shared.isIdleTimerDisabled = false
-            recorder = nil
             endBackgroundTask()
             refreshLibrary()
+            updatePreview()
         }
     }
 }

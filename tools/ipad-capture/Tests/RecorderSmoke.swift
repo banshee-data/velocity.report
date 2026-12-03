@@ -50,14 +50,16 @@ enum RecorderSmoke {
         let finished = DispatchSemaphore(value: 0)
         let recorder = UDPRecorder { update in
             switch update {
+            case .preview: preconditionFailure("Direct capture should not enter preview")
             case .listening(let stats):
                 precondition(stats.freeBytes != nil && stats.bytes == PCAP.header.count)
-                precondition(stats.arrivalTimeline.bins.count == 1 && stats.arrivalTimeline.bins[0].rate == 0)
+                precondition(stats.monitor.bins(interval: .five, filter: .all).allSatisfy { $0.recordingRate == 0 })
                 listening.signal()
             case .statistics(let stats):
                 if stats.received == payloads.count && stats.ignored == 1, let time = stats.timeToStop {
                     precondition(stats.checkpointed == payloads.count && time > 0)
-                    precondition(stats.arrivalTimeline.bins.reduce(0) { $0 + $1.count } == payloads.count)
+                    let bins = stats.monitor.bins(interval: .five, filter: .bytes(Pandar40P.sequencedLength))
+                    precondition(bins.reduce(0) { $0 + $1.counts.recording } == payloads.count)
                     precondition(stats.freeBytes! - stats.writableBytes! == CaptureStorage.reserveBytes)
                     observed.signal()
                 }
@@ -100,6 +102,7 @@ enum RecorderSmoke {
         let secondFinished = DispatchSemaphore(value: 0)
         let interrupted = UDPRecorder { update in
             switch update {
+            case .preview: preconditionFailure("Direct capture should not enter preview")
             case .listening: secondReady.signal()
             case .statistics(let stats): if stats.written > 0 { secondObserved.signal() }
             case .finished(let stats, let output, let message):
@@ -120,6 +123,7 @@ enum RecorderSmoke {
         let lowCapacity = CaptureStorage.reserveBytes + UInt64(PCAP.header.count) + 2 * recordSize
         let low = UDPRecorder(capacity: { _ in lowCapacity }) { update in
             switch update {
+            case .preview: preconditionFailure("Direct capture should not enter preview")
             case .listening: lowReady.signal()
             case .statistics: break
             case .finished(let stats, let output, let message):
@@ -144,10 +148,11 @@ enum RecorderSmoke {
         full.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
         precondition(fullFinished.wait(timeout: .now() + 5) == .success)
 
+        try validatePreview(in: directory, payloads: payloads, destination: &destination, peer: peer)
         try validateFiles(in: directory, payload: payloads[0])
         try PCAPNGSmoke.validate(in: directory)
         try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
-        print("Pandar loopback, checkpoints, storage cutoff, background save, PCAP and PCAPNG validation, timeline and process-death recovery passed.")
+        print("UDP preview, Pandar loopback, checkpoints, storage cutoff, background save, PCAP and PCAPNG validation, timeline and process-death recovery passed.")
     }
 
     private static func validateFieldControls() {
@@ -171,6 +176,88 @@ enum RecorderSmoke {
         precondition(timeline.bins.map(\.count) == [0, 1, 0, 0])
         timeline.add(seconds: 1000, count: 0)
         precondition(timeline.width > 1 && timeline.bins.reduce(0) { $0 + $1.count } == 1)
+
+        var monitor = PacketMonitor()
+        monitor.advance(to: Date(timeIntervalSince1970: 100.25))
+        monitor.observe(bytes: 1262, at: Date(timeIntervalSince1970: 104.9), recording: false)
+        monitor.observe(bytes: 1262, at: Date(timeIntervalSince1970: 105), recording: true)
+        monitor.observe(bytes: 4096, at: Date(timeIntervalSince1970: 105.1), recording: true)
+        monitor.advance(to: Date(timeIntervalSince1970: 109))
+        let five = monitor.bins(interval: .five, filter: .bytes(1262))
+        precondition(five.suffix(2).map(\.id) == [100, 105])
+        precondition(five.suffix(2).map(\.counts.preview) == [1, 0])
+        precondition(five.suffix(2).map(\.counts.recording) == [0, 1])
+        precondition(five.last?.recordingRate == 0.25)
+        let ten = monitor.bins(interval: .ten, filter: .all)
+        precondition(ten.last?.id == 100 && ten.last?.counts.preview == 1 && ten.last?.counts.recording == 2)
+        precondition(monitor.filters.contains(.bytes(4096)))
+        for size in 0..<20 { monitor.observe(bytes: size, at: Date(timeIntervalSince1970: 109), recording: false) }
+        precondition(monitor.sizes.count == 16)
+        precondition(monitor.bins(interval: .ten, filter: .other).last?.counts.preview == 7)
+        monitor.advance(to: Date(timeIntervalSince1970: 240))
+        precondition(monitor.bins(interval: .ten, filter: .all).allSatisfy { $0.previewRate == 0 && $0.recordingRate == 0 })
+        precondition(!monitor.hasRecentPackets)
+    }
+
+    private static func validatePreview(in root: URL, payloads: [[UInt8]], destination: inout sockaddr_in, peer: Int32) throws {
+        let directory = root.appendingPathComponent("preview-transition")
+        let ready = DispatchSemaphore(value: 0)
+        let previewed = DispatchSemaphore(value: 0)
+        let recording = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        let recorder = UDPRecorder { update in
+            switch update {
+            case .preview(let stats):
+                ready.signal()
+                let bins = stats.monitor.bins(interval: .five, filter: .all)
+                if bins.reduce(0, { $0 + $1.counts.preview }) == 2 {
+                    precondition(stats.monitor.filters.contains(.bytes(4096)))
+                    precondition(stats.written == 0 && stats.bytes == 0)
+                    previewed.signal()
+                }
+            case .listening(let stats):
+                precondition(stats.received == 0 && stats.written == 0)
+                recording.signal()
+            case .statistics(let stats):
+                if stats.written == 1 { recording.signal() }
+            case .finished(let stats, let url, let message):
+                precondition(message == nil && stats.written == 1)
+                let bins = stats.monitor.bins(interval: .ten, filter: .all)
+                precondition(bins.reduce(0, { $0 + $1.counts.preview }) == 2)
+                precondition(bins.reduce(0, { $0 + $1.counts.recording }) == 1)
+                let data = try! Data(contentsOf: url!)
+                precondition(data.suffix(Pandar40P.sequencedLength).elementsEqual(payloads[1]))
+                precondition((try! PCAP.inspect(url!)).packetCount == 1)
+                finished.signal()
+            }
+        }
+        recorder.watch(ip: "127.0.0.1", port: Pandar40P.factoryPort)
+        precondition(ready.wait(timeout: .now() + 5) == .success)
+        var otherEndpoint = destination
+        otherEndpoint.sin_port = 0
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let otherSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        precondition(otherSocket >= 0)
+        defer { _ = Darwin.close(otherSocket) }
+        withUnsafeMutablePointer(to: &otherEndpoint) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                precondition(bind(otherSocket, $0, length) == 0)
+                precondition(getsockname(otherSocket, $0, &length) == 0)
+            }
+        }
+        send(payloads[2], to: &otherEndpoint, on: peer)
+        send(payloads[0], to: &destination, on: peer)
+        send([UInt8](repeating: 0, count: 4096), to: &destination, on: peer)
+        precondition(previewed.wait(timeout: .now() + 5) == .success)
+        precondition(!FileManager.default.fileExists(atPath: directory.path))
+        recorder.startRecording(in: directory)
+        precondition(recording.wait(timeout: .now() + 5) == .success)
+        send(payloads[1], to: &destination, on: peer)
+        precondition(recording.wait(timeout: .now() + 5) == .success)
+        recorder.stop()
+        precondition(finished.wait(timeout: .now() + 5) == .success)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        precondition(files.count == 1)
     }
 
     private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
