@@ -1,0 +1,1 @@
+- Replaced the homepage illustration with the Marina–Broderick LiDAR replay, adding per-track minimum-speed labels, scroll-driven camera views, and click-to-load Google scenery.

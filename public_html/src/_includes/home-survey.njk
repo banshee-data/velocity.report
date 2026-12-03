@@ -1,0 +1,49 @@
+<section class="home-survey" data-home-survey data-assets="{{ homepageSurvey.assets | url }}" aria-labelledby="home-survey-title">
+  <figure class="home-survey__sticky" data-home-sticky>
+    <div class="home-survey__stage">
+      <canvas data-home-canvas aria-label="LiDAR replay at Marina Boulevard and Broderick Street"></canvas>
+      <div class="home-survey__labels" data-home-labels aria-hidden="true"></div>
+      <p class="home-survey__message" data-home-loading>Loading the Marina–Broderick replay…</p>
+      <p class="home-survey__message" data-home-status role="status" hidden></p>
+      <noscript><p class="home-survey__message">This LiDAR replay needs JavaScript.</p></noscript>
+      {% if googleSceneryEnabled and mapsBrowserKey %}
+      <div class="home-survey__credits" data-home-credits hidden>
+        <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">
+        <small data-scenery-credits></small>
+      </div>
+      {% endif %}
+    </div>
+    <figcaption class="home-survey__caption">
+      <div class="home-survey__meta">
+        <div>
+          <h2 id="home-survey-title">Marina Boulevard &amp; Broderick Street</h2>
+          <p>San Francisco LiDAR replay. Labels show the lowest usable speed estimate per track.</p>
+        </div>
+        {% if googleSceneryEnabled and mapsBrowserKey %}
+        <button type="button" class="hc-btn ghost home-survey__google" data-home-google-toggle aria-pressed="false" aria-describedby="home-google-disclosure" disabled>Google 3D imagery</button>
+        {% endif %}
+      </div>
+      {% if googleSceneryEnabled and mapsBrowserKey %}
+      <div data-home-google data-key="{{ mapsBrowserKey | escape }}">
+        <p id="home-google-disclosure" class="home-survey__privacy">Choosing Google 3D imagery sends requests directly to Google, which can see your IP address and the area you’re viewing. The imagery is for visualisation. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Google Maps terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy policy</a></p>
+        <p class="home-survey__status" data-home-google-status role="status" hidden></p>
+      </div>
+      {% endif %}
+    </figcaption>
+  </figure>
+  <details class="home-survey__debug" data-home-debug hidden open>
+    <summary>Camera debug</summary>
+    <p>Drag or use the arrow keys to orbit, Shift-drag to pan, and scroll to zoom. Copy the camera view to save this angle.</p>
+    <dl>
+      <div><dt>Camera position (scene metres)</dt><dd data-camera-position></dd></div>
+      <div><dt>Target position (scene metres)</dt><dd data-camera-target></dd></div>
+      <div><dt>Azimuth and look vector</dt><dd data-camera-bearing></dd></div>
+      <div><dt>Downward tilt</dt><dd data-camera-elevation></dd></div>
+      <div><dt>Distance from scene centre</dt><dd data-camera-distance></dd></div>
+    </dl>
+    <label for="home-camera-view">Camera view JSON</label>
+    <textarea id="home-camera-view" data-camera-view readonly rows="8"></textarea>
+    <button type="button" class="hc-btn ghost" data-home-copy-view>Copy camera view</button>
+  </details>
+  <script type="application/json" data-home-config>{{ homepageSurvey | dump | safe }}</script>
+</section>

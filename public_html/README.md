@@ -234,6 +234,22 @@ Google 3D imagery toggle. Opting in applies the layer to visible previews with a
 placement and shares a single root session across those previews. The original Soma
 recording has no accepted placement and uses the independent preview.
 
+### Setting the homepage camera
+
+Open the homepage with `?debug=true`. Drag to orbit, Shift-drag to pan, and scroll to zoom.
+The **Camera debug** panel shows scene-local position and target, azimuth, downward tilt,
+and distance to the scene centre. Copy the camera view JSON into either entry in
+[`src/_data/homepageSurvey.js`](src/_data/homepageSurvey.js). Visitors scroll between the two
+entries. A reduced-motion preference keeps the initial view still.
+
+The homepage labels use the lowest usable sampled tracker speed for each exported Marina–Broderick
+track ID. The legacy data starts tracks with zero velocity and has no sample-support field.
+The homepage excludes those initial zeros and retains zero samples after a positive tracked peak.
+Each minimum describes the published samples for that track. It cannot confirm a complete stop.
+
+The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
+feature flag, browser key, and attribution. The toggle starts off on each visit.
+
 ## San Francisco driving game
 
 `/sf/` streams the existing S2 L13 city tiles. The default self-driving delivery route

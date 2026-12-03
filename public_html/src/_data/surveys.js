@@ -478,3 +478,4 @@ async function loadSurveys({
 module.exports = () => loadSurveys();
 module.exports.loadSurveys = loadSurveys;
 module.exports.readSurveyDRAC = readSurveyDRAC;
+module.exports.timelineFrames = timelineFrames;

@@ -47,6 +47,126 @@ async function waitStatus(page, pattern) {
   );
 }
 
+test("the homepage scrolls a fixed-camera replay and opts into Google on click", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1000, height: 800 },
+    serviceWorkers: "block",
+  });
+  const tiles = await mockTiles("marina-broderick");
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  const seenVideo = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname.endsWith("youtube-nocookie.com"))
+      seenVideo.push(request.url());
+  });
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  const toggle = page.getByRole("button", { name: "Google 3D imagery" });
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-home-google-toggle]")?.disabled === false,
+  );
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(
+    await page.getByRole("switch", { name: "Fly", exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .locator("[data-home-canvas]")
+      .evaluate((canvas) => getComputedStyle(canvas).pointerEvents),
+    "none",
+  );
+  assert.equal(await page.locator("[data-home-debug]").isVisible(), false);
+  assert.equal(
+    await page
+      .locator("[data-home-survey]")
+      .evaluate((node) => node.classList.contains("home-survey--scroll")),
+    true,
+  );
+  assert.equal(trace.requests.length, 0);
+  assert.equal(trace.modules.length, 0);
+  assert.equal(seenVideo.length, 0);
+  const stage = page.locator("[data-home-sticky]");
+  const stickyTop = await stage.evaluate((element) => {
+    const top = Number.parseFloat(getComputedStyle(element).top);
+    window.scrollBy({
+      top: element.getBoundingClientRect().top - top + 80,
+      behavior: "instant",
+    });
+    return top;
+  });
+  await page.waitForFunction(
+    (top) =>
+      Math.abs(
+        document.querySelector("[data-home-sticky]").getBoundingClientRect()
+          .top - top,
+      ) < 2,
+    stickyTop,
+  );
+
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await page.locator("[data-home-credits]").waitFor();
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    1,
+  );
+  assert.match(
+    await page.locator("[data-home-credits]").textContent(),
+    /Mock Aerial Survey/,
+  );
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  await page.locator("[data-home-credits]").waitFor({ state: "hidden" });
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    null,
+  );
+  await page.goto(server.url + "/?debug=true", {
+    waitUntil: "domcontentloaded",
+  });
+  const debug = page.locator("[data-home-debug]");
+  await debug.waitFor();
+  const view = debug.getByRole("textbox", { name: "Camera view JSON" });
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector("[data-camera-view]")?.value),
+  );
+  const start = JSON.parse(await view.inputValue());
+  assert.equal(start.distance_m, 80);
+  assert.match(
+    await debug.locator("[data-camera-distance]").textContent(),
+    / m$/,
+  );
+  await page.locator("[data-home-canvas]").press("ArrowRight");
+  await page.waitForFunction(
+    (angle) =>
+      JSON.parse(document.querySelector("[data-camera-view]").value)
+        .azimuth_deg !== angle,
+    start.azimuth_deg,
+  );
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    1,
+  );
+  assert.equal(seenVideo.length, 0);
+});
+
 test("the survey flight keeps the active imagery and one Google root", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
