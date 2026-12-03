@@ -98,10 +98,14 @@ function connectApproachProfile(root, recording, { limit, scale }, signal) {
       approachLabel: group?.label,
       ymax: shareCeiling([recording.speed, speed]),
     };
-    for (const { layout, el, original } of charts)
+    for (const { layout, el, original } of charts) {
       el.innerHTML = group
         ? surveyHistogramSvg(speed, layout, options)
         : original;
+      el.dispatchEvent(
+        new Event("survey-histogram-rendered", { bubbles: true }),
+      );
+    }
     for (const legend of legends) {
       legend.hidden = !group;
       if (!group) continue;
@@ -188,14 +192,14 @@ export function connectSpeedBands(root, session, recording) {
   }
   if (buttons.size === 0) return null;
 
-  function select(from) {
-    if (!highlight.setSpeedBand(from)) return;
+  function renderSelection() {
     const selected = highlight.selected();
     for (const [start, button] of buttons)
       button.setAttribute("aria-pressed", String(start === selected));
     for (const rect of figure.querySelectorAll("rect[data-band]")) {
       const bin = bins.find((b) => b.from === Number(rect.dataset.band));
       if (!bin) continue;
+      if (buttons.has(bin.from)) rect.style.cursor = "pointer";
       const style = bandBarStyle(
         bin,
         selected,
@@ -209,14 +213,16 @@ export function connectSpeedBands(root, session, recording) {
     note.textContent = bandNote(bins, selected);
   }
 
+  function select(from) {
+    if (highlight.setSpeedBand(from)) renderSelection();
+  }
+
   figure.addEventListener("click", (event) => {
     const rect = event.target.closest?.("rect[data-band]");
     buttons.get(Number(rect?.dataset.band))?.click();
   });
-  for (const rect of figure.querySelectorAll("rect[data-band]"))
-    if (buttons.has(Number(rect.dataset.band))) rect.style.cursor = "pointer";
-
-  note.textContent = bandNote(bins, null);
+  figure.addEventListener("survey-histogram-rendered", renderSelection);
+  renderSelection();
   figure.append(group, note);
   return { select };
 }

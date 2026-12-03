@@ -66,6 +66,64 @@ test("the root address serves the product homepage", async (t) => {
   );
 });
 
+test("the Lens keeps an active speed band when switching approach charts", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  await offline(context, server);
+  const page = await context.newPage();
+  await page.goto(`${server.url}/surveys/${site}/`);
+  const panel = page.locator("[data-approach-panel]:visible");
+  const figure = page.locator("[data-speed-bands-for]").first();
+  // Mount the band controls with a test player while survey playback keeps
+  // them disabled pending reliable track continuity.
+  const band = await figure.evaluate(async (lens) => {
+    const module = performance
+      .getEntriesByType("resource")
+      .find(({ name }) => name.endsWith("/js/survey-page.js"));
+    const { connectSpeedBands } = await import(module.name);
+    const recording = JSON.parse(
+      document.querySelector("#survey-data").textContent,
+    ).recordings.find(({ id }) => id === lens.dataset.speedBandsFor);
+    const start = recording.speed.bins.find(({ count }) => count > 0).from;
+    let selected = null;
+    connectSpeedBands(
+      lens.closest("[data-survey-page]"),
+      {
+        highlight: {
+          available: () => true,
+          count: (from) => Number(from === start),
+          selected: () => selected,
+          setSpeedBand(from) {
+            selected = from;
+            return true;
+          },
+        },
+      },
+      recording,
+    );
+    return start;
+  });
+  const button = figure.locator(`button[data-band="${band}"]`);
+  const bar = figure.locator(`rect[data-band="${band}"]`).first();
+  const initialOpacity = await bar.getAttribute("opacity");
+  await button.evaluate((el) => el.click());
+  assert.equal(await bar.getAttribute("opacity"), "0.95");
+  await panel
+    .locator('button[data-approach]:not([data-approach=""])')
+    .first()
+    .click();
+  const overall = figure
+    .locator(`rect[data-band="${band}"][data-speed-series="overall"]`)
+    .first();
+  assert.equal(Number(await overall.getAttribute("opacity")), 0.95 * 0.48);
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  await panel.getByRole("button", { name: "All approaches" }).click();
+  assert.equal(await bar.getAttribute("opacity"), "0.95");
+  await button.evaluate((el) => el.click());
+  assert.equal(await bar.getAttribute("opacity"), initialOpacity);
+  assert.equal(await button.getAttribute("aria-pressed"), "false");
+});
+
 test("a site opens in place and Back and Forward follow it", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
