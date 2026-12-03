@@ -9,13 +9,15 @@ struct CaptureStats {
     var bytes = 0
     var packetsPerSecond = 0
     var checkpointed = 0
+    var freeBytes: UInt64?
     var writableBytes: UInt64?
     var timeToStop: TimeInterval?
     var sequence = SequenceStats()
+    var arrivalTimeline = PacketTimeline()
 }
 
 enum CaptureUpdate {
-    case listening
+    case listening(CaptureStats)
     case statistics(CaptureStats)
     case finished(CaptureStats, URL?, String?)
 }
@@ -57,7 +59,7 @@ final class UDPRecorder {
 
     func stop(interrupted: Bool = false) {
         queue.async {
-            self.finish(note: interrupted ? "Capture stopped when the app went to the background." : nil)
+            self.finish(note: interrupted ? CaptureActivity.background.notice : nil)
         }
     }
 
@@ -94,7 +96,8 @@ final class UDPRecorder {
         guard bound == 0 else { throw CaptureError.system("Bind \(ip):\(port)") }
 
         try CaptureStorage.prepare(directory)
-        budget = CaptureStorage.usableBytes(try capacity(directory))
+        let available = try capacity(directory)
+        budget = CaptureStorage.usableBytes(available)
         let headerSize = UInt64(PCAP.header.count)
         guard budget >= headerSize + Self.maximumRecordBytes else {
             throw CaptureError("Free more device storage before starting a capture.")
@@ -107,6 +110,7 @@ final class UDPRecorder {
         stats.bytes = PCAP.header.count
         lastBytes = stats.bytes
         budget -= headerSize
+        stats.freeBytes = available - headerSize
         stats.writableBytes = budget
         partial = temp
         final = destination
@@ -125,12 +129,13 @@ final class UDPRecorder {
         source.resume()
 
         lastSample = DispatchTime.now().uptimeNanoseconds
+        stats.arrivalTimeline.add(seconds: Int64(Date().timeIntervalSince1970), count: 0)
         let ticker = DispatchSource.makeTimerSource(queue: queue)
         ticker.schedule(deadline: .now() + .seconds(1), repeating: .seconds(1))
         ticker.setEventHandler { [weak self] in self?.checkpointAndSample(directory: directory) }
         timer = ticker
         ticker.resume()
-        report(.listening)
+        report(.listening(stats))
     }
 
     private func receive(fd: Int32, destination: UInt32, port: UInt16) {
@@ -170,6 +175,7 @@ final class UDPRecorder {
             gettimeofday(&arrival, nil)
             sensor = sender.sin_addr.s_addr
             stats.received += 1
+            stats.arrivalTimeline.add(seconds: Int64(arrival.tv_sec))
             stats.sequence.observe(Pandar40P.sequence(buffer, count: size))
             PCAP.append(
                 to: &batch, payload: buffer[..<size],
@@ -183,6 +189,7 @@ final class UDPRecorder {
         do {
             try file.write(contentsOf: batch)
             budget -= UInt64(batch.count)
+            stats.freeBytes = stats.freeBytes.map { $0 - min($0, UInt64(batch.count)) }
             stats.bytes += batch.count
             stats.written += pending
             if budget < Self.maximumRecordBytes {
@@ -201,7 +208,9 @@ final class UDPRecorder {
                 try CaptureStorage.checkpoint(file)
                 stats.checkpointed = stats.written
             }
-            budget = CaptureStorage.usableBytes(try capacity(directory))
+            let available = try capacity(directory)
+            stats.freeBytes = available
+            budget = CaptureStorage.usableBytes(available)
         } catch {
             finish(failure: error.localizedDescription)
             return
@@ -212,6 +221,7 @@ final class UDPRecorder {
         stats.packetsPerSecond = Int((Double(stats.received - lastCount) / seconds).rounded())
         stats.writableBytes = budget
         stats.timeToStop = bytesPerSecond > 0 ? Double(budget) / bytesPerSecond : nil
+        stats.arrivalTimeline.add(seconds: Int64(Date().timeIntervalSince1970), count: 0)
         lastSample = now
         lastCount = stats.received
         lastBytes = stats.bytes
@@ -227,6 +237,7 @@ final class UDPRecorder {
         finished = true
         timer?.cancel()
         timer = nil
+        if file != nil { stats.arrivalTimeline.add(seconds: Int64(Date().timeIntervalSince1970), count: 0) }
 
         var error = failure
         if let file {

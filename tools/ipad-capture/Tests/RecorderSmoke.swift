@@ -22,6 +22,7 @@ enum RecorderSmoke {
             sequence.observe(value)
         }
         precondition(sequence.numbered == 6 && sequence.forwardGaps == 1 && sequence.nonForward == 2)
+        validateFieldControls()
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -49,10 +50,15 @@ enum RecorderSmoke {
         let finished = DispatchSemaphore(value: 0)
         let recorder = UDPRecorder { update in
             switch update {
-            case .listening: listening.signal()
+            case .listening(let stats):
+                precondition(stats.freeBytes != nil && stats.bytes == PCAP.header.count)
+                precondition(stats.arrivalTimeline.bins.count == 1 && stats.arrivalTimeline.bins[0].rate == 0)
+                listening.signal()
             case .statistics(let stats):
                 if stats.received == payloads.count && stats.ignored == 1, let time = stats.timeToStop {
                     precondition(stats.checkpointed == payloads.count && time > 0)
+                    precondition(stats.arrivalTimeline.bins.reduce(0) { $0 + $1.count } == payloads.count)
+                    precondition(stats.freeBytes! - stats.writableBytes! == CaptureStorage.reserveBytes)
                     observed.signal()
                 }
             case .finished(let stats, let output, let error):
@@ -118,6 +124,7 @@ enum RecorderSmoke {
             case .statistics: break
             case .finished(let stats, let output, let message):
                 precondition(stats.checkpointed == 2 && stats.writableBytes == 0 && stats.timeToStop == nil)
+                precondition(stats.freeBytes == CaptureStorage.reserveBytes)
                 precondition(message?.contains("storage reserve") == true)
                 precondition((try! PCAP.inspect(output!)).packetCount == 2)
                 lowFinished.signal()
@@ -141,6 +148,29 @@ enum RecorderSmoke {
         try PCAPNGSmoke.validate(in: directory)
         try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
         print("Pandar loopback, checkpoints, storage cutoff, background save, PCAP and PCAPNG validation, timeline and process-death recovery passed.")
+    }
+
+    private static func validateFieldControls() {
+        let wifi = CaptureInterface(name: "en0", address: "192.168.0.2")
+        let wired = CaptureInterface(name: "en5", address: "192.168.1.10")
+        let secondary = CaptureInterface(name: "en5", address: "169.254.1.8")
+        precondition(CaptureAddress.resolve(CaptureAddress.automatic, manual: "", interfaces: [wifi, wired], wired: [wired.name]) == wired.address)
+        precondition(CaptureAddress.resolve(CaptureAddress.automatic, manual: wired.address, interfaces: [wifi], wired: []) == nil)
+        precondition(CaptureAddress.resolve(CaptureAddress.automatic, manual: "", interfaces: [wifi, wired, secondary], wired: [wired.name]) == nil)
+        precondition(CaptureAddress.resolve(wired.id, manual: "", interfaces: [wifi, wired], wired: []) == wired.address)
+        precondition(CaptureAddress.resolve(wired.id, manual: "", interfaces: [wifi], wired: []) == nil)
+        precondition(CaptureAddress.resolve(CaptureAddress.manual, manual: " \(wired.address)\n", interfaces: [], wired: []) == wired.address)
+        precondition(CaptureActivity.recording.afterRelaunch == .interrupted)
+        precondition(CaptureActivity.background.afterRelaunch.notice?.contains("background") == true)
+
+        var timeline = PacketTimeline()
+        precondition(timeline.isEmpty)
+        timeline.add(seconds: 100, count: 0)
+        timeline.add(seconds: 101)
+        timeline.add(seconds: 103, count: 0)
+        precondition(timeline.bins.map(\.count) == [0, 1, 0, 0])
+        timeline.add(seconds: 1000, count: 0)
+        precondition(timeline.width > 1 && timeline.bins.reduce(0) { $0 + $1.count } == 1)
     }
 
     private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {

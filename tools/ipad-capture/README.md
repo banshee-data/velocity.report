@@ -19,6 +19,7 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 | Target                | Result                                             |
 | --------------------- | -------------------------------------------------- |
 | `make test-ios`       | Native macOS UDP loopback, PCAP and PCAPNG checks  |
+| `make test-ios-ui`    | iPad simulator capture and Files export test       |
 | `make build-ios`      | Unsigned iPhone and iPad simulator build           |
 | `make archive-ios`    | Signed release archive without upload              |
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
@@ -47,30 +48,39 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
 ## First wired capture
 
 1. Power the sensor separately. Connect the iPhone or iPad through a compatible wired
-   Ethernet adaptor. Set a static Ethernet IPv4 address on the sensor subnet and enter it in the app.
-   Set the Pandar40P's unicast destination to this IP. Match the sensor's point UDP port:
+   Ethernet adaptor. Set a static Ethernet IPv4 address on the sensor subnet. **Automatic Ethernet**
+   selects the address when iOS identifies a wired interface with one IPv4 address. If the direct
+   link is unclassified or has multiple addresses, pick the device’s wired address from **Client IPv4**.
+   Use **Refresh Addresses** after connecting the adaptor or **Enter manually** to type the address.
+   Set the Pandar40P’s unicast destination to this IP. Match the sensor’s point UDP port:
    2369 for the usual velocity.report setup or 2368 for the Hesai factory default.
-2. Tap **Start capture** and check the receive and write counters. The app writes in small
+2. Tap **Start capture** and check the live **Packet arrival rate** chart and the receive and write
+   counters. The app writes in small
    batches to its own **Captures** folder on the device’s internal storage. You can start without
    selecting a folder. Stay in the foreground and allow Local Network access if iPadOS prompts.
    The app prevents auto-lock while recording.
-3. Tap **Stop and save**. The app closes the file and checks the PCAP. Tap **Export PCAP…**
-   in Capture details to share it or save a copy to a location in Files. You can also copy it
-   from **On My iPhone** or **On My iPad** → velocity.report → Captures.
+3. Tap **Stop and save**. The app closes the file and checks the PCAP. Tap **Save a Copy to Files…**
+   in Capture details, choose a destination, and tap **Save**. The original stays in **Captures**.
+   If the export is cancelled or the destination fails, reopen the capture and try again.
+   You can also copy it directly in Files from **On My iPhone** or **On My iPad** → the recorder’s
+   app folder → **Captures**. [Finder File Sharing](https://support.apple.com/en-gb/119585) can copy
+   the same folder over USB.
 4. Replay the file in velocity.report on the matching UDP port. Headers are reconstructed
    Ethernet/IPv4/UDP. The PCAP records userspace receive times and preserves UDP payloads,
    including sensor timestamps and optional sequence bytes.
 
 ## Storage, interrupted recordings and validation
 
-- **Time to storage stop** estimates the remaining time from the most recent measured write rate.
+- Expand **Storage** to see device free space, capture size, space before cutoff and **Time to storage stop**.
+  The estimate uses the most recent measured write rate.
   It appears once packets arrive and varies with the rate and other device storage activity.
   The recorder targets a 128 MiB free-space reserve and saves automatically when the next packet
   would reach it. Free space can change between checks. If a write fails, look for the interrupted
   recording in **Captures**.
 - The recorder requests a storage flush about once per second when new packets have been written.
   **Checkpointed packets** counts the records covered by the last successful flush. Moving the app
-  to the background requests an orderly save. After a crash or power loss, open the interrupted
+  to the background stops the foreground capture and requests an orderly save. The main screen keeps
+  the interruption notice across relaunches. Start a new capture on return. After a crash or power loss, open the interrupted
   recording and tap **Recover complete packets…** to turn its readable prefix into a recovered
   PCAP. Recovery removes an unfinished final record and preserves complete records. Apple describes
   [forced flushes as best effort](https://developer.apple.com/documentation/xcode/reducing-disk-writes).

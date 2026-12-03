@@ -137,8 +137,9 @@ struct PacketTimeline: Sendable {
     private var counts: [Int64: Int] = [:]
     private var earliest = Int64.max
     private var latest = Int64.min
+    var isEmpty: Bool { counts.isEmpty }
 
-    mutating func add(seconds: Int64) {
+    mutating func add(seconds: Int64, count: Int = 1) {
         earliest = min(earliest, seconds)
         latest = max(latest, seconds)
         // Aligned bins combine without losing packets when a long capture needs coarser resolution.
@@ -148,7 +149,7 @@ struct PacketTimeline: Sendable {
             counts = combined
             width *= 2
         }
-        counts[binIndex(seconds, width: width), default: 0] += 1
+        counts[binIndex(seconds, width: width), default: 0] += count
     }
 
     var bins: [Bin] {

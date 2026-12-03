@@ -116,6 +116,7 @@ help:
 	@echo "  build-mac            Build macOS LiDAR visualiser (Xcode)"
 	@echo "  build-ios            Build the unsigned iPhone and iPad simulator app"
 	@echo "  test-ios             Test the iOS recorder on macOS loopback"
+	@echo "  test-ios-ui          Test capture and Files export on an iPad simulator"
 	@echo "  archive-ios          Archive a signed iPhone and iPad build"
 	@echo "  testflight-ios       Archive and upload an internal-only iOS build"
 	@echo "  dmg-mac              Create versioned DMG (includes git SHA)"
@@ -841,8 +842,9 @@ wiring:
 # iPhone and iPad field recorder (requires macOS and Xcode).
 IOS_DIR := tools/ipad-capture
 IOS_BUILD_DIR ?= $(IOS_DIR)/.build
+IOS_TEST_DESTINATION ?= platform=iOS Simulator,name=iPad (A16)
 
-.PHONY: build-ios test-ios archive-ios testflight-ios
+.PHONY: build-ios test-ios test-ios-ui archive-ios testflight-ios
 build-ios:
 	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
 		-configuration Release -destination 'generic/platform=iOS Simulator' \
@@ -854,9 +856,14 @@ build-ios:
 test-ios:
 	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
 		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
-			$(IOS_DIR)/App/CaptureStorage.swift $(IOS_DIR)/App/UDPRecorder.swift \
+			$(IOS_DIR)/App/CaptureStorage.swift $(IOS_DIR)/App/CaptureNetwork.swift $(IOS_DIR)/App/UDPRecorder.swift \
 			$(IOS_DIR)/Tests/RecorderSmoke.swift $(IOS_DIR)/Tests/PCAPNGSmoke.swift \
 			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
+
+test-ios-ui:
+	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+		-destination "$(IOS_TEST_DESTINATION)" -derivedDataPath "$(IOS_BUILD_DIR)" \
+		-parallel-testing-enabled NO ONLY_ACTIVE_ARCH=YES test
 
 archive-ios:
 	bash $(IOS_DIR)/scripts/testflight.sh "$(VERSION)" archive

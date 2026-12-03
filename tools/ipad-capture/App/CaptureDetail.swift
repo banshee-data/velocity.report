@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import UIKit
 
 struct CaptureFile: Hashable, Identifiable, Sendable {
     let url: URL
@@ -34,6 +35,8 @@ struct CaptureDetail: View {
     @State private var error: String?
     @State private var confirmRecovery = false
     @State private var recovering = false
+    @State private var exporting = false
+    @State private var exportResult: CaptureExportResult?
 
     var body: some View {
         Form {
@@ -51,9 +54,20 @@ struct CaptureDetail: View {
                         timestampRow("Last packet (UTC)", date: last)
                     }
                     if !file.external && !file.isPartial && !summary.hasIncompleteTail {
-                        ShareLink(item: file.url) {
-                            Label(summary.format == .pcapng ? "Export PCAPNG…" : "Export PCAP…", systemImage: "square.and.arrow.up")
+                        Button {
+                            guard FileManager.default.isReadableFile(atPath: file.url.path) else {
+                                exportResult = .unavailable
+                                return
+                            }
+                            exportResult = nil
+                            exporting = true
+                        } label: {
+                            Label("Save a Copy to Files…", systemImage: "folder")
                         }
+                        .accessibilityIdentifier("capture-export")
+                        if let exportResult { Text(exportResult.message).foregroundStyle(.secondary) }
+                        Text("You can also copy the original from Files → \(filesLocation) → \(BuildIdentity.appName) → Captures.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                     if file.isPartial && summary.packetCount > 0 {
                         Button("Recover complete packets…") { confirmRecovery = true }.disabled(recovering)
@@ -66,18 +80,7 @@ struct CaptureDetail: View {
             }
             if let summary, summary.timedPacketCount > 0 {
                 Section {
-                    Chart(summary.timeline.bins) { bin in
-                        BarMark(
-                            xStart: .value("From", bin.start), xEnd: .value("To", bin.end),
-                            y: .value("Packets per second", bin.rate)
-                        )
-                    }
-                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: horizontalSizeClass == .compact ? 3 : 6)) }
-                    .chartXAxisLabel("Packet arrival time (UTC)")
-                    .chartYAxisLabel("Packets/s")
-                    .environment(\.timeZone, .gmt)
-                    .accessibilityLabel("Packet arrival rate over time")
-                    .frame(height: 240)
+                    PacketRateChart(timeline: summary.timeline).frame(height: 240)
                 } header: {
                     Text("Packet arrival rate")
                 } footer: {
@@ -87,12 +90,24 @@ struct CaptureDetail: View {
         }
         .navigationTitle("Capture details")
         .task { await validate() }
+        .fullScreenCover(isPresented: $exporting, onDismiss: {
+            if exportResult == nil { exportResult = .cancelled }
+        }) {
+            CaptureExportPicker(source: file.url) { result in
+                exportResult = result
+                exporting = false
+            }
+            .ignoresSafeArea()
+            .interactiveDismissDisabled()
+        }
         .confirmationDialog("Recover this recording?", isPresented: $confirmRecovery, titleVisibility: .visible) {
             Button("Recover complete packets") { Task { await recover() } }
         } message: {
             Text("The app will remove any unfinished final record and save the complete packets as a recovered PCAP.")
         }
     }
+
+    private var filesLocation: String { UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone" }
 
     private func validation(_ summary: PCAPSummary) -> String {
         if summary.hasIncompleteTail { return summary.format == .pcapng ? "Incomplete final block" : "Incomplete final packet" }
@@ -139,5 +154,64 @@ struct CaptureDetail: View {
             file = CaptureFile(url: recovered)
             self.summary = summary
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct PacketRateChart: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    let timeline: PacketTimeline
+
+    var body: some View {
+        Chart(timeline.bins) { bin in
+            BarMark(
+                xStart: .value("From", bin.start), xEnd: .value("To", bin.end),
+                y: .value("Packets per second", bin.rate)
+            )
+        }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: horizontalSizeClass == .compact ? 3 : 6)) }
+        .chartXAxisLabel("Packet arrival time (UTC)")
+        .chartYAxisLabel("Packets/s")
+        .environment(\.timeZone, .gmt)
+        .accessibilityLabel("Packet arrival rate over time")
+    }
+}
+
+private enum CaptureExportResult {
+    case copied, cancelled, failed, unavailable
+
+    var message: String {
+        switch self {
+        case .copied: return "Copy saved. The original is in Captures."
+        case .cancelled: return "Export cancelled. You can try again from Captures."
+        case .failed: return "Files didn’t confirm the copy. The original is in Captures."
+        case .unavailable: return "This capture is no longer readable. Check its location in Files."
+        }
+    }
+}
+
+private struct CaptureExportPicker: UIViewControllerRepresentable {
+    let source: URL
+    let finish: (CaptureExportResult) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: [source], asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let finish: (CaptureExportResult) -> Void
+
+        init(finish: @escaping (CaptureExportResult) -> Void) { self.finish = finish }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finish(urls.isEmpty ? .failed : .copied)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(.cancelled) }
     }
 }
