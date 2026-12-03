@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "tools/ipad-capture/**"
+      - "tools/ios-perception/**"
+      - "Makefile"
       - ".github/workflows/ipad-capture-ci.yml"
   workflow_dispatch:
 
@@ -30,14 +32,17 @@ jobs:
             exit 1
           fi
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
-      - name: Test UDP loopback and compile the unsigned iOS app
+      - name: Test capture and file inspection, then build both unsigned iOS apps
         run: |
           xcodebuild -version
-          make test-ios build-ios
+          make test-ios test-ios-perception build-ios build-ios-perception
       - name: Check supported devices and embedded provenance
         shell: bash
         run: |
           app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/VelocityReport.app
+          perception=tools/ios-perception/.build/Build/Products/Release-iphoneos/VelocityPerception.app/Info.plist
+          [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$perception")" == '[1,2]' ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$perception")" == "report.velocity.perception" ]]
           info="$app/Info.plist"
           [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityGitSHA' "$info")" == "$(git rev-parse HEAD | cut -c1-7)" ]]

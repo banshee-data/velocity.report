@@ -841,6 +841,8 @@ wiring:
 
 # iPhone and iPad field recorder (requires macOS and Xcode).
 IOS_DIR := tools/ipad-capture
+IOS_PERCEPTION_DIR ?= tools/ios-perception
+IOS_PERCEPTION_BUILD_DIR ?= $(IOS_PERCEPTION_DIR)/.build
 IOS_BUILD_DIR ?= $(IOS_DIR)/.build
 IOS_TEST_DESTINATION ?= platform=iOS Simulator,name=iPad (A16)
 
@@ -854,12 +856,18 @@ build-ios:
 		VELOCITY_BUILD_UTC="$(BUILD_TIME)" build
 
 # Foreground file-inspection shell for the separate perception app.
-.PHONY: build-ios-perception
+.PHONY: build-ios-perception test-ios-perception
 build-ios-perception:
-	xcodebuild -project tools/ios-perception/VelocityPerception.xcodeproj -scheme VelocityPerception \
+	xcodebuild -project "$(IOS_PERCEPTION_DIR)/VelocityPerception.xcodeproj" -scheme VelocityPerception \
 		-configuration Release -destination 'generic/platform=iOS' \
-		-derivedDataPath "tools/ios-perception/.build" CODE_SIGNING_ALLOWED=NO \
+		-derivedDataPath "$(IOS_PERCEPTION_BUILD_DIR)" CODE_SIGNING_ALLOWED=NO \
 		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" build
+
+test-ios-perception:
+	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
+		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
+			"$(IOS_PERCEPTION_DIR)/App/ReplayCaptureReader.swift" "$(IOS_PERCEPTION_DIR)/Tests/InspectionSmoke.swift" \
+			-o "$$scratch/inspection-smoke"; "$$scratch/inspection-smoke"
 
 test-ios:
 	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \

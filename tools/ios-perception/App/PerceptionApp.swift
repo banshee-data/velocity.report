@@ -10,7 +10,8 @@ struct PerceptionApp: App {
 
 private struct ReplayView: View {
     @State private var selecting = false
-    @State private var inspecting = false
+    @State private var pendingInspection: URL?
+    @State private var reader = ReplayCaptureReader()
     @State private var name: String?
     @State private var summary: PCAPSummary?
     @State private var failure: String?
@@ -20,7 +21,7 @@ private struct ReplayView: View {
             Form {
                 Section {
                     Button("Open capture…") { selecting = true }
-                        .disabled(inspecting)
+                        .disabled(pendingInspection != nil)
                 } footer: {
                     Text("Open a PCAP or PCAPNG from Files. This build inspects the recording. Perception replay is pending iPhone validation.")
                 }
@@ -28,7 +29,13 @@ private struct ReplayView: View {
                 if let name {
                     Section("Recording") {
                         Text(name)
-                        if inspecting { ProgressView("Reading capture…") }
+                        if pendingInspection != nil {
+                            ProgressView("Reading capture…")
+                            Button("Cancel reading", role: .cancel) {
+                                pendingInspection = nil
+                                self.name = nil
+                            }
+                        }
                         if let summary {
                             LabeledContent("Format", value: summary.format.rawValue)
                             LabeledContent("Complete packets", value: summary.packetCount.formatted())
@@ -47,30 +54,29 @@ private struct ReplayView: View {
             .fileImporter(isPresented: $selecting, allowedContentTypes: [.data]) { result in
                 switch result {
                 case .success(let url):
-                    inspect(url)
+                    name = url.lastPathComponent
+                    failure = nil
+                    summary = nil
+                    pendingInspection = url
                 case .failure(let error):
                     if (error as NSError).domain == NSCocoaErrorDomain,
                        (error as NSError).code == NSUserCancelledError { return }
                     failure = error.localizedDescription
                 }
             }
-        }
-    }
-
-    private func inspect(_ url: URL) {
-        name = url.lastPathComponent
-        summary = nil
-        failure = nil
-        inspecting = true
-        Task { @MainActor in
-            do {
-                summary = try await Task.detached(priority: .userInitiated) {
-                    try PCAP.inspectExternal(url)
-                }.value
-            } catch {
-                failure = error.localizedDescription
+            .task(id: pendingInspection) {
+                guard let url = pendingInspection else { return }
+                do {
+                    let result = try await reader.inspect(url)
+                    try Task.checkCancellation()
+                    guard pendingInspection == url else { return }
+                    summary = result
+                } catch {
+                    guard !Task.isCancelled, pendingInspection == url else { return }
+                    failure = error.localizedDescription
+                }
+                pendingInspection = nil
             }
-            inspecting = false
         }
     }
 }

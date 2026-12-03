@@ -10,6 +10,7 @@ targets:
       - App
       - ../ipad-capture/App/PCAP.swift
       - ../ipad-capture/App/PCAPNG.swift
+      - ../ipad-capture/App/Assets.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: report.velocity.perception

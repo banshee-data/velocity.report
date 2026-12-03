@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		284A8A556E8B884F7A962025 /* PCAP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A3577463645509D6053E03 /* PCAP.swift */; };
 		7903B5CE40EE443197B21CF5 /* PCAPNG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB365DAEA107EC7813D1194 /* PCAPNG.swift */; };
+		8A9B4CAB8A08A4C55BE63C90 /* ReplayCaptureReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3DD08FC2EB8D974C82F6F52 /* ReplayCaptureReader.swift */; };
+		D72355A027232C285E7ABF27 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FC872C61368FC63CD2A6A604 /* Assets.xcassets */; };
 		DFCBDF92540E444DEB20EFC4 /* PerceptionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F07545455587E34E6ABB33C /* PerceptionApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -17,6 +19,8 @@
 		1F07545455587E34E6ABB33C /* PerceptionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerceptionApp.swift; sourceTree = "<group>"; };
 		20A3577463645509D6053E03 /* PCAP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCAP.swift; sourceTree = "<group>"; };
 		8EB365DAEA107EC7813D1194 /* PCAPNG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCAPNG.swift; sourceTree = "<group>"; };
+		B3DD08FC2EB8D974C82F6F52 /* ReplayCaptureReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplayCaptureReader.swift; sourceTree = "<group>"; };
+		FC872C61368FC63CD2A6A604 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -33,6 +37,7 @@
 			isa = PBXGroup;
 			children = (
 				1F07545455587E34E6ABB33C /* PerceptionApp.swift */,
+				B3DD08FC2EB8D974C82F6F52 /* ReplayCaptureReader.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -40,6 +45,7 @@
 		51C192683A02794DC28A804A /* App */ = {
 			isa = PBXGroup;
 			children = (
+				FC872C61368FC63CD2A6A604 /* Assets.xcassets */,
 				20A3577463645509D6053E03 /* PCAP.swift */,
 				8EB365DAEA107EC7813D1194 /* PCAPNG.swift */,
 			);
@@ -63,6 +69,7 @@
 			buildConfigurationList = 5E2FB726F8FF18EC3DAFB367 /* Build configuration list for PBXNativeTarget "VelocityPerception" */;
 			buildPhases = (
 				290B58F43010CAFB51B45D21 /* Sources */,
+				59700FFFD90A3E5E50BD75F7 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -105,6 +112,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		59700FFFD90A3E5E50BD75F7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D72355A027232C285E7ABF27 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		290B58F43010CAFB51B45D21 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -113,6 +131,7 @@
 				284A8A556E8B884F7A962025 /* PCAP.swift in Sources */,
 				7903B5CE40EE443197B21CF5 /* PCAPNG.swift in Sources */,
 				DFCBDF92540E444DEB20EFC4 /* PerceptionApp.swift in Sources */,
+				8A9B4CAB8A08A4C55BE63C90 /* ReplayCaptureReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
