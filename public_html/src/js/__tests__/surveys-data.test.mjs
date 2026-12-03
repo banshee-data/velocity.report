@@ -38,12 +38,11 @@ test("all 24 street surveys ship placed, drawable travel lanes", async () => {
       id,
     );
     assert.equal(collection.units.length, "m", id);
-    assert.ok(
-      collection.sources.some(
-        (s) => s.id === "operator" && s.kind === "operator",
-      ),
-      id,
-    );
+    const laneSource =
+      id === "lombard-laguna" ? "survey-repeat-passes" : "operator";
+    const source = collection.sources.find((s) => s.id === laneSource);
+    assert.ok(source, id);
+    if (laneSource === "operator") assert.equal(source.kind, "operator", id);
 
     const lanes = collection.features.filter(isSavedTravelLane);
     assert.ok(lanes.length > 0, id);
@@ -51,7 +50,7 @@ test("all 24 street surveys ship placed, drawable travel lanes", async () => {
     assert.equal(new Set(lanes.map((f) => f.id)).size, lanes.length, id);
     for (const { geometry, properties: p } of lanes) {
       assert.equal(p.evidence_status, "inferred", id);
-      assert.deepEqual(p.source_ids, ["operator"], id);
+      assert.deepEqual(p.source_ids, [laneSource], id);
       assert.ok(
         Number.isFinite(Number(p.width_m)) && Number(p.width_m) > 0,
         id,

@@ -28,6 +28,7 @@ import {
   recordingColour,
   shareCeiling,
   speedScale,
+  surveyHistogramSvg,
 } from "./survey-charts.js";
 
 const esc = (s) =>
@@ -38,6 +39,93 @@ const esc = (s) =>
         c
       ],
   );
+
+function compareApproachRate(label, count, sample, overall, total) {
+  const change = (100 * (count / sample - overall / total)).toFixed(1);
+  return `<li><strong>${label}</strong> ${pct(count / sample)} vs ${pct(overall / total)} (${Number(change) > 0 ? "+" : ""}${change} percentage points)</li>`;
+}
+
+export function renderApproachComparison(recording, group, limit) {
+  if (!group) return "";
+  const other = `<p class="sv-note">${group.otherMotor} other motor-vehicle tracks and ${group.unclassified} unclassified moving tracks with this origin are outside the car distribution.</p>`;
+  if (!group.speed)
+    return `<p class="sv-note">No car tracks had a confirmed ${esc(group.label)} origin.</p>${other}`;
+  const baseline = recording.speed;
+  const selected = group.speed;
+  const all = recording.approachProfile.overall;
+  return `<ul class="sv-approach__rates">
+    ${group.rates.aboveLimit === null ? "" : compareApproachRate(`Above ${limit} mph posted limit`, group.rates.aboveLimit, selected.count, all.aboveLimit, baseline.count)}
+    ${compareApproachRate("30 mph and above", group.rates.atLeast30, selected.count, all.atLeast30, baseline.count)}
+    <li><strong>P85</strong> ${mph(selected.p85)} mph vs ${mph(baseline.p85)} mph</li>
+  </ul>${selected.count < 20 ? '<p class="sv-note">Small directional sample.</p>' : ""}${other}`;
+}
+
+function connectApproachProfile(root, recording, { limit, scale }, signal) {
+  const id = CSS.escape(recording.id);
+  const card = root.querySelector(`#family-speed-${id}`);
+  const panel = card?.querySelector("[data-approach-panel]");
+  if (!panel) return;
+  const output = card.querySelector("[data-approach-comparison]");
+  const buttons = [...panel.querySelectorAll("[data-approach]")];
+  const lens = root.querySelector(`[data-speed-bands-for="${id}"]`);
+  const charts = [
+    ["wide", card.querySelector(".sv-chart--histogram .sv-chart__wide")],
+    ["narrow", card.querySelector(".sv-chart--histogram .sv-chart__narrow")],
+    ["lens", lens?.querySelector(".sv-lens__chart-wide")],
+    ["lensMini", lens?.querySelector(".sv-lens__chart-narrow")],
+  ]
+    .filter(([, el]) => el)
+    .map(([layout, el]) => ({ layout, el, original: el.innerHTML }));
+  const legends = [card, lens].flatMap((el) => [
+    ...(el?.querySelectorAll("[data-approach-legend]") ?? []),
+  ]);
+  const groups = new Map(
+    recording.approachProfile.groups.map((group) => [group.key, group]),
+  );
+  function choose(key) {
+    if (key && !groups.has(key)) return;
+    for (const button of buttons)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.approach === key),
+      );
+    const group = groups.get(key);
+    const speed = group?.speed ?? { count: 0, bins: [] };
+    const options = {
+      limit,
+      scale,
+      overall: recording.speed,
+      approachLabel: group?.label,
+      ymax: shareCeiling([recording.speed, speed]),
+    };
+    for (const { layout, el, original } of charts) {
+      el.innerHTML = group
+        ? surveyHistogramSvg(speed, layout, options)
+        : original;
+      el.dispatchEvent(
+        new Event("survey-histogram-rendered", { bubbles: true }),
+      );
+    }
+    for (const legend of legends) {
+      legend.hidden = !group;
+      if (!group) continue;
+      legend.querySelector("[data-approach-overall]").textContent =
+        `Overall · ${recording.speed.count}`;
+      legend.querySelector("[data-approach-selected]").textContent =
+        `${group.label} · ${speed.count}`;
+    }
+    output.innerHTML = renderApproachComparison(recording, group, limit);
+  }
+  for (const button of buttons)
+    button.addEventListener("click", () => choose(button.dataset.approach), {
+      signal,
+    });
+  root.addEventListener(
+    "survey-approach-select",
+    (event) => choose(event.detail),
+    { signal },
+  );
+}
 
 /** Label for one speed band, e.g. "20–25 mph". */
 export function bandLabel(bin) {
@@ -104,15 +192,20 @@ export function connectSpeedBands(root, session, recording) {
   }
   if (buttons.size === 0) return null;
 
-  function select(from) {
-    if (!highlight.setSpeedBand(from)) return;
+  function renderSelection() {
     const selected = highlight.selected();
     for (const [start, button] of buttons)
       button.setAttribute("aria-pressed", String(start === selected));
     for (const rect of figure.querySelectorAll("rect[data-band]")) {
       const bin = bins.find((b) => b.from === Number(rect.dataset.band));
       if (!bin) continue;
-      const style = bandBarStyle(bin, selected, rect.dataset.speedTier);
+      if (buttons.has(bin.from)) rect.style.cursor = "pointer";
+      const style = bandBarStyle(
+        bin,
+        selected,
+        rect.dataset.speedTier,
+        rect.dataset.speedSeries,
+      );
       rect.setAttribute("opacity", String(style.opacity));
       if (style.stroke) rect.setAttribute("stroke", style.stroke);
       else rect.removeAttribute("stroke");
@@ -120,14 +213,16 @@ export function connectSpeedBands(root, session, recording) {
     note.textContent = bandNote(bins, selected);
   }
 
+  function select(from) {
+    if (highlight.setSpeedBand(from)) renderSelection();
+  }
+
   figure.addEventListener("click", (event) => {
     const rect = event.target.closest?.("rect[data-band]");
     buttons.get(Number(rect?.dataset.band))?.click();
   });
-  for (const rect of figure.querySelectorAll("rect[data-band]"))
-    if (buttons.has(Number(rect.dataset.band))) rect.style.cursor = "pointer";
-
-  note.textContent = bandNote(bins, null);
+  figure.addEventListener("survey-histogram-rendered", renderSelection);
+  renderSelection();
   figure.append(group, note);
   return { select };
 }
@@ -569,6 +664,8 @@ function initLocation(root, signal, doc = document, search = location.search) {
   const state = readSurveyState(dataEl, search);
   const { data, recording, compare } = state;
   initLens(root, signal);
+  if (!compare && recording?.approachProfile)
+    connectApproachProfile(root, recording, data, signal);
 
   // Recording: show its block, its header meta and its provenance.
   if (recording) {
@@ -657,7 +754,13 @@ function initLocation(root, signal, doc = document, search = location.search) {
     );
     if (!svg) return;
     const rec = recording;
-    const caption = `${data.title} · ${rec.label} · n=${rec.speed?.count ?? "?"} tracks${data.limit ? ` · limit ${data.limit} mph` : ""}${rec.build ? ` · pipeline ${rec.build}` : ""} · velocity.report/surveys/${data.id}/`;
+    const direction = card.querySelector(
+      "[data-approach-legend]:not([hidden]) [data-approach-selected]",
+    );
+    const series = direction
+      ? ` · ${direction.textContent} (bright), overall (dark)`
+      : "";
+    const caption = `${data.title} · ${rec.label} · n=${rec.speed?.count ?? "?"} tracks${series}${data.limit ? ` · limit ${data.limit} mph` : ""}${rec.build ? ` · pipeline ${rec.build}` : ""} · velocity.report/surveys/${data.id}/`;
     void saveChartPNG(
       svg,
       save.dataset.chartName || `${data.id}-speed`,

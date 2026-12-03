@@ -394,6 +394,9 @@ are still pending. Both export adapters consume the same selected lane geometry 
   data continue to play; state whether lanes are unavailable or coverage is unknown. Update the
   survey provenance copy and the shared scene-player tests. Do not claim that a missing line
   means no lane exists.
+- **Directional speed:** the [survey approach comparison](../ui/survey-approach-speed.md) groups
+  saved lanes by road and travel direction and compares peak car speeds with the recording-wide
+  baseline. Confirm the assignment coverage and independent passage accuracy as native exports land.
 - **Game:** target the [SF driving view](../ui/sf-driving-view.md#survey-traffic-replay) with a
   versioned lane sidecar derived from the same source fragments and segment IDs as the web
   vectors. Use the game's EPSG:7131 frame and NAVD88 heights. Reuse its accepted-pose placement

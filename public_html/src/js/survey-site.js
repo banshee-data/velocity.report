@@ -122,6 +122,9 @@ export async function mountSurveySite(
           : null,
         vectorsToggle: byId("scene-vectors"),
         lanesToggle: byId("scene-lanes"),
+        approachKeys: survey.recording.approachProfile?.groups.map(
+          ({ key }) => key,
+        ),
         scenery:
           config.googleScenery && !captureView
             ? {

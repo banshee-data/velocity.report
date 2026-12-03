@@ -1,6 +1,7 @@
 // The saved-lane strokes used at Ashbury–Downey. Coordinates stay in the
 // registered scene frame, so the marks orbit and tilt with the street.
 import { horizonBasis } from "./scene-horizon.js";
+import { isSavedTravelLane, LANE_CLEARANCE_M } from "./scene-road-alignment.js";
 
 const LANE_AXIS_COLOURS = [
   0xf6db55, // N/S, yellow
@@ -21,15 +22,7 @@ export function savedLaneStyleEnabled(collection) {
   return Number.isFinite(collection?.placement?.heading_deg);
 }
 
-export function isSavedTravelLane(feature) {
-  const p = feature.properties;
-  return (
-    p?.layer === "street_use" &&
-    p.kind === "travel_lane" &&
-    feature.geometry?.type === "LineString" &&
-    feature.geometry.coordinates.length > 1
-  );
-}
+export { isSavedTravelLane };
 
 function length(a, b) {
   return Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -158,7 +151,7 @@ export function savedLaneStrokes(collection) {
 
     const points = coordinates.map(([x, y, z = 0]) => {
       const p = basis.toLevel([x, z, -y]);
-      p[1] += 0.1;
+      p[1] += collection.surfaceAligned ? LANE_CLEARANCE_M : 0.1;
       return p;
     });
     const [a, b] = [points[0], points.at(-1)];

@@ -1,0 +1,1 @@
+- Fitted reviewed lane marks to the published survey ground and added a display-only height correction and dashed guides for hidden lanes in Google 3D imagery. Checked all 24 sites and recorded the remaining mesh occlusions in the [survey imagery review](../../ui/google-3d-scenery.md#reviewed-lane-height-and-visibility).
