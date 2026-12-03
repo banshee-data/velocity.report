@@ -5,17 +5,23 @@ socket to the iPad's wired address and the selected sensor point port, accepts P
 point packets from one sender, and writes batched classic PCAP internally. No server,
 sensor control, GPS packet capture, arbitrary interface sniffing, or external-drive
 streaming. The SwiftUI shell stays separate from the UDP recorder and PCAP encoding.
+The Captures directory is excluded from device backups; export files you want to keep.
+
+The product is the velocity.report field app, not a fork of VelocityVisualiser. A future
+embedded analysis engine and a user-controlled server should process the same captures and
+produce the same review artifacts. First qualify capture, then measure replay parity on a
+real iPad before running the tracker alongside capture.
 
 ## Build and TestFlight
 
 Open the shared **VelocityReport** scheme in Xcode, or run these from the repository root:
 
-| Target                 | Result                                            |
-| ---------------------- | ------------------------------------------------- |
-| `make test-ios`        | Native macOS UDP loopback and PCAP checks          |
-| `make build-ios`       | Unsigned iPad simulator build                     |
-| `make archive-ios`     | Signed release archive without upload             |
-| `make testflight-ios`  | Signed archive and internal-only TestFlight upload |
+| Target                | Result                                             |
+| --------------------- | -------------------------------------------------- |
+| `make test-ios`       | Native macOS UDP loopback and PCAP checks          |
+| `make build-ios`      | Unsigned iPad simulator build                      |
+| `make archive-ios`    | Signed release archive without upload              |
+| `make testflight-ios` | Signed archive and internal-only TestFlight upload |
 
 For signing, use Xcode 26 or newer. Register the explicit bundle ID **`report.velocity`**
 (or choose another and pass it consistently) and create the matching iOS app record in

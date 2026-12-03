@@ -86,6 +86,12 @@ final class UDPRecorder {
         guard bound == 0 else { throw systemError("Bind \(ip):\(port)") }
 
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+            var captureDirectory = directory
+            var resourceValues = URLResourceValues()
+            resourceValues.isExcludedFromBackup = true
+            try captureDirectory.setResourceValues(resourceValues)
+        #endif
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
         let name = "hesai-\(stamp)-\(UUID().uuidString.prefix(8))"
         let destination = directory.appendingPathComponent("\(name).pcap")
