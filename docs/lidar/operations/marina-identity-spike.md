@@ -476,3 +476,37 @@ contains 7,202 returns over those same samples, 799–816. In top and side views
 798, 799, 807, 816 and 817, the supported surfaces are consistent with a single body that
 remains visible. This is a candidate to join to the saved mask sequence. The comparison and
 per-pack census are stored beside the local review packs.
+
+### Draft queue for operator review
+
+Revision 3 of each label set corrects the missing algorithm provenance on the imported
+objects and masks. The correction identifies component propagation, residual component
+linking and sensor-fixed occupancy by their original method. The same revision queues the
+native proposal layers as saved draft masks. Their original algorithm names and versions
+remain attached. The 7,202 returns in the checked 18-frame bridge are now queued on
+`w860p100` as draft membership.
+
+The 860–920 s pack gained 10,715 further returns. Each was within 0.48 m of the same draft
+object, with two supporting neighbours in the same scan and corroboration within 0.42 m in
+an adjacent scan after translating by the object's observed centre. A competing nearby
+object prevented assignment.
+
+The 630–690 s pack gained 1,906 returns by that rule, 2,405 corroborated by the settled
+snapshot in force and one other snapshot, and 7,702 supported by recurrence. The recurrence
+pass requires support within 0.22 m in at least three of six neighbouring scans, including
+support before and after the current scan. It keeps returns away from already assigned
+surfaces and groups them into short spatial patches. The scene-supported patches have
+unknown class and await inspection alongside the road-user masks.
+
+| Pack centre interval (s) | Draft returns saved for review | All foreground returns | Draft coverage |
+| ------------------------ | -----------------------------: | ---------------------: | -------------: |
+| 630–690                  |                        835,437 |                847,632 |         98.56% |
+| 860–920                  |                      1,341,791 |              1,366,140 |         98.22% |
+| 1120–1180                |                      1,371,331 |              1,393,043 |         98.44% |
+| **Combined**             |                  **3,548,559** |          **3,606,815** |     **98.38%** |
+
+An independent census of the saved ranges checked for duplicate claims and confirmed the
+draft status and algorithm provenance on every object and mask. All three journals replayed
+through revision 3. The revised masks are available in the Visualiser's Objects list. The
+operator's second-view confirmation governs the reviewed coverage, which starts at zero
+for this queue.
