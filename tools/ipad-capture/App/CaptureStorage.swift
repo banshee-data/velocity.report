@@ -1,6 +1,18 @@
 import Darwin
 import Foundation
 
+struct CaptureCapacity {
+    let recordingBytes: UInt64
+    let fileSystemBytes: UInt64?
+
+    static func resolve(importantUsageBytes: Int64?, fileSystemBytes: UInt64?) -> Self? {
+        // A valid system estimate can be higher or lower than the raw free blocks.
+        let important = importantUsageBytes.flatMap { UInt64(exactly: $0) }
+        guard let recordingBytes = important ?? fileSystemBytes else { return nil }
+        return Self(recordingBytes: recordingBytes, fileSystemBytes: fileSystemBytes)
+    }
+}
+
 enum CaptureStorage {
     static let reserveBytes: UInt64 = 128 * 1024 * 1024
 
@@ -17,10 +29,17 @@ enum CaptureStorage {
         #endif
     }
 
-    static func capacity(at directory: URL) throws -> UInt64 {
+    static func capacity(at directory: URL) throws -> CaptureCapacity {
+        // Construct a fresh URL so periodic checks do not reuse cached resource values.
+        let target = URL(fileURLWithPath: directory.path, isDirectory: true)
+        let values = try? target.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         var space = statfs()
-        guard statfs(directory.path, &space) == 0 else { throw CaptureError.system("Check available storage") }
-        return UInt64(space.f_bsize) * UInt64(space.f_bavail)
+        let freeBlocks = statfs(directory.path, &space) == 0 ? UInt64(space.f_bsize) * UInt64(space.f_bavail) : nil
+        let statError = freeBlocks == nil ? CaptureError.system("Check available storage") : nil
+        guard let capacity = CaptureCapacity.resolve(
+            importantUsageBytes: values?.volumeAvailableCapacityForImportantUsage, fileSystemBytes: freeBlocks
+        ) else { throw statError ?? CaptureError("Storage capacity unavailable.") }
+        return capacity
     }
 
     static func usableBytes(_ capacity: UInt64) -> UInt64 {

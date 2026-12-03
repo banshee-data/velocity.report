@@ -233,12 +233,17 @@ struct CaptureScreen: View {
     private var storageSection: some View {
         Section {
             DisclosureGroup("Storage", isExpanded: $showStorage) {
-                LabeledContent("Device free space", value: storageSize(model.stats.freeBytes))
+                LabeledContent("Available for recording", value: storageSize(model.stats.availableToRecordBytes))
+                LabeledContent("Filesystem free space", value: storageSize(model.stats.fileSystemFreeBytes))
                 LabeledContent("Capture size", value: storageSize(UInt64(model.stats.bytes)))
                 LabeledContent("Space before cutoff", value: storageSize(model.stats.writableBytes))
                 LabeledContent("Time to storage stop", value: timeToStop).monospacedDigit()
             }
             .accessibilityIdentifier("capture-storage")
+        } footer: {
+            if showStorage {
+                Text("The system estimates the space available for recordings. The cutoff keeps 128 MiB in reserve.")
+            }
         }
     }
 
@@ -317,9 +322,7 @@ final class CaptureModel: ObservableObject {
             )
                 .filter { ["pcap", "pcapng"].contains($0.pathExtension.lowercased()) || CaptureFile(url: $0).isPartial }
             captures = CaptureLibraryEntry.group(files)
-            let available = try? CaptureStorage.capacity(at: directory)
-            stats.freeBytes = available
-            stats.writableBytes = available.map(CaptureStorage.usableBytes)
+            stats.updateStorage(try? CaptureStorage.capacity(at: directory))
         } catch { message = "Could not read Captures: \(error.localizedDescription)" }
     }
 

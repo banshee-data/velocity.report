@@ -43,11 +43,11 @@ final class CaptureExportUITests: XCTestCase {
         XCTAssertTrue(interval.isSelected)
 
         if !app.staticTexts.containing(
-            NSPredicate(format: "label BEGINSWITH %@", "Device free space")
+            NSPredicate(format: "label BEGINSWITH %@", "Available for recording")
         ).firstMatch.exists {
             app.buttons["capture-storage"].firstMatch.tap()
         }
-        for title in ["Device free space", "Capture size", "Time to storage stop"] {
+        for title in ["Available for recording", "Filesystem free space", "Capture size", "Time to storage stop"] {
             let row = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", title))
                 .firstMatch
             XCTAssertTrue(row.exists, app.debugDescription)

@@ -10,11 +10,18 @@ struct CaptureStats {
     var packetsPerSecond = 0
     var checkpointed = 0
     var completedParts = 0
-    var freeBytes: UInt64?
+    var availableToRecordBytes: UInt64?
+    var fileSystemFreeBytes: UInt64?
     var writableBytes: UInt64?
     var timeToStop: TimeInterval?
     var sequence = SequenceStats()
     var monitor = PacketMonitor()
+
+    mutating func updateStorage(_ capacity: CaptureCapacity?, bytesWrittenSinceQuery: UInt64 = 0) {
+        availableToRecordBytes = capacity.map { $0.recordingBytes - min($0.recordingBytes, bytesWrittenSinceQuery) }
+        fileSystemFreeBytes = capacity?.fileSystemBytes
+        writableBytes = availableToRecordBytes.map(CaptureStorage.usableBytes)
+    }
 }
 
 enum CaptureUpdate {
@@ -37,8 +44,9 @@ final class UDPRecorder {
     private static let storageStop = "Capture stopped at the storage reserve."
     private static let maximumRecordBytes = UInt64(PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + Pandar40P.sequencedLength)
     private let queue = DispatchQueue(label: "report.velocity.udp-capture", qos: .userInitiated)
+    private let storageQueue = DispatchQueue(label: "report.velocity.capture-capacity", qos: .utility)
     private let report: (CaptureUpdate) -> Void
-    private let capacity: (URL) throws -> UInt64
+    private let capacity: (URL) throws -> CaptureCapacity
     private let uptime: () -> UInt64
     private var reader: DispatchSourceRead?
     private var socketFD: Int32?
@@ -55,13 +63,15 @@ final class UDPRecorder {
     private var lastCount = 0
     private var lastBytes = 0
     private var budget: UInt64 = 0
+    private var storageQueryPending = false
+    private var allocatedBytes: UInt64 = 0
     private var sensor: UInt32?
     private var buffer = [UInt8](repeating: 0, count: 65_507) // Maximum IPv4 UDP payload.
     private var batch = Data()
     private var finished = false
 
     init(
-        capacity: @escaping (URL) throws -> UInt64 = CaptureStorage.capacity,
+        capacity: @escaping (URL) throws -> CaptureCapacity = CaptureStorage.capacity,
         monitor: PacketMonitor = PacketMonitor(),
         uptime: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
         report: @escaping (CaptureUpdate) -> Void
@@ -155,12 +165,11 @@ final class UDPRecorder {
 
     private func prepareCapture(_ directory: URL, splitFiles: Bool) throws {
         try CaptureStorage.prepare(directory)
-        let available = try capacity(directory)
-        budget = CaptureStorage.usableBytes(available)
+        stats.updateStorage(try capacity(directory))
+        budget = stats.writableBytes ?? 0
         guard budget >= UInt64(PCAP.header.count) + Self.maximumRecordBytes else {
             throw CaptureError("Free more device storage before starting a capture.")
         }
-        stats.freeBytes = available
         let now = uptime()
         let run = CaptureRunName(startedAt: Date())
         self.run = run
@@ -209,7 +218,7 @@ final class UDPRecorder {
             try FileManager.default.removeItem(at: part.url)
             stats.bytes -= PCAP.header.count
             budget += UInt64(PCAP.header.count)
-            stats.freeBytes = stats.freeBytes.map { $0 + UInt64(PCAP.header.count) }
+            stats.availableToRecordBytes = stats.availableToRecordBytes.map { $0 + UInt64(PCAP.header.count) }
             stats.writableBytes = budget
         }
         unfinishedFile = nil
@@ -299,7 +308,8 @@ final class UDPRecorder {
 
     private func accountForWrite(_ bytes: Int) {
         budget -= UInt64(bytes)
-        stats.freeBytes = stats.freeBytes.map { $0 - min($0, UInt64(bytes)) }
+        allocatedBytes += UInt64(bytes)
+        stats.availableToRecordBytes = stats.availableToRecordBytes.map { $0 - min($0, UInt64(bytes)) }
         stats.bytes += bytes
         stats.writableBytes = budget
     }
@@ -317,13 +327,11 @@ final class UDPRecorder {
                 try CaptureStorage.checkpoint(part.handle)
                 stats.checkpointed = stats.written
             }
-            let available = try capacity(directory)
-            stats.freeBytes = available
-            budget = CaptureStorage.usableBytes(available)
         } catch {
             finish(failure: error.localizedDescription)
             return
         }
+        refreshCapacity(in: directory)
         let now = DispatchTime.now().uptimeNanoseconds
         let seconds = Double(now - lastSample) / 1_000_000_000
         let bytesPerSecond = Double(max(0, stats.bytes - lastBytes)) / seconds
@@ -338,6 +346,29 @@ final class UDPRecorder {
             return
         }
         report(.statistics(stats))
+    }
+
+    private func refreshCapacity(in directory: URL) {
+        guard !storageQueryPending else { return }
+        storageQueryPending = true
+        let allocatedBeforeQuery = allocatedBytes
+        // The system capacity query can block. Keep it off the socket queue.
+        storageQueue.async { [weak self, capacity] in
+            let result = Result { try capacity(directory) }
+            self?.queue.async { [weak self] in
+                guard let self, !self.finished else { return }
+                self.storageQueryPending = false
+                switch result {
+                case .success(let reading):
+                    // Charge subsequent writes even if the reading already includes some of them.
+                    self.stats.updateStorage(reading, bytesWrittenSinceQuery: self.allocatedBytes - allocatedBeforeQuery)
+                    self.budget = self.stats.writableBytes ?? 0
+                    if self.budget < Self.maximumRecordBytes { self.finish(note: Self.storageStop) }
+                case .failure(let error):
+                    self.finish(failure: error.localizedDescription)
+                }
+            }
+        }
     }
 
     private func finish(note: String? = nil, failure: String? = nil) {

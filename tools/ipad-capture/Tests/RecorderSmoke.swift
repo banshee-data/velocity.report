@@ -52,7 +52,7 @@ enum RecorderSmoke {
             switch update {
             case .preview: preconditionFailure("Direct capture should not enter preview")
             case .listening(let stats):
-                precondition(stats.freeBytes != nil && stats.bytes == PCAP.header.count)
+                precondition(stats.availableToRecordBytes != nil && stats.bytes == PCAP.header.count)
                 precondition(stats.monitor.bins(interval: .five, filter: .all).allSatisfy { $0.recordingRate == 0 })
                 listening.signal()
             case .statistics(let stats):
@@ -60,7 +60,7 @@ enum RecorderSmoke {
                     precondition(stats.checkpointed == payloads.count && time > 0)
                     let bins = stats.monitor.bins(interval: .five, filter: .bytes(Pandar40P.sequencedLength))
                     precondition(bins.reduce(0) { $0 + $1.counts.recording } == payloads.count)
-                    precondition(stats.freeBytes! - stats.writableBytes! == CaptureStorage.reserveBytes)
+                    precondition(stats.availableToRecordBytes! - stats.writableBytes! == CaptureStorage.reserveBytes)
                     observed.signal()
                 }
             case .finished(let stats, let output, let error):
@@ -121,14 +121,16 @@ enum RecorderSmoke {
         let lowFinished = DispatchSemaphore(value: 0)
         let recordSize = UInt64(PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + Pandar40P.sequencedLength)
         let lowCapacity = CaptureStorage.reserveBytes + UInt64(PCAP.header.count) + 2 * recordSize
-        let low = UDPRecorder(capacity: { _ in lowCapacity }) { update in
+        let rawBelowReserve: UInt64 = 16 * 1024 * 1024
+        let low = UDPRecorder(capacity: { _ in CaptureCapacity(recordingBytes: lowCapacity, fileSystemBytes: rawBelowReserve) }) { update in
             switch update {
             case .preview: preconditionFailure("Direct capture should not enter preview")
             case .listening: lowReady.signal()
             case .statistics: break
             case .finished(let stats, let output, let message):
                 precondition(stats.checkpointed == 2 && stats.writableBytes == 0 && stats.timeToStop == nil)
-                precondition(stats.freeBytes == CaptureStorage.reserveBytes)
+                precondition(stats.availableToRecordBytes == CaptureStorage.reserveBytes)
+                precondition(stats.fileSystemFreeBytes == rawBelowReserve)
                 precondition(message?.contains("storage reserve") == true)
                 precondition((try! PCAP.inspect(output!)).packetCount == 2)
                 lowFinished.signal()
@@ -140,7 +142,9 @@ enum RecorderSmoke {
         precondition(lowFinished.wait(timeout: .now() + 5) == .success)
 
         let fullFinished = DispatchSemaphore(value: 0)
-        let full = UDPRecorder(capacity: { _ in CaptureStorage.reserveBytes }) { update in
+        let full = UDPRecorder(capacity: { _ in
+            CaptureCapacity.resolve(importantUsageBytes: Int64(CaptureStorage.reserveBytes), fileSystemBytes: 512_000_000_000)!
+        }) { update in
             guard case .finished(_, let output, let message) = update else { preconditionFailure("Unexpected capture start") }
             precondition(output == nil && message?.contains("Free more") == true)
             fullFinished.signal()
@@ -148,13 +152,14 @@ enum RecorderSmoke {
         full.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
         precondition(fullFinished.wait(timeout: .now() + 5) == .success)
 
+        validateCapacityRecheck(in: directory, payload: payloads[0], destination: &destination, peer: peer)
         try validatePreview(in: directory, payloads: payloads, destination: &destination, peer: peer)
         try validateSplit(in: directory, payloads: payloads, destination: &destination, peer: peer, splitFiles: true)
         try validateSplit(in: directory, payloads: payloads, destination: &destination, peer: peer, splitFiles: false)
         try validateFiles(in: directory, payload: payloads[0])
         try PCAPNGSmoke.validate(in: directory)
         try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
-        print("UDP preview, five-minute splitting, capture grouping, Pandar loopback, checkpoints, storage cutoff, background save, PCAP/PCAPNG validation, timeline and process-death recovery passed.")
+        print("UDP preview, five-minute splitting, capture grouping, Pandar loopback, checkpoints, storage estimates and cutoff, background save, PCAP/PCAPNG validation, timeline and process-death recovery passed.")
     }
 
     private static func validateFieldControls() {
@@ -199,6 +204,56 @@ enum RecorderSmoke {
         monitor.advance(to: Date(timeIntervalSince1970: 240))
         precondition(monitor.bins(interval: .ten, filter: .all).allSatisfy { $0.previewRate == 0 && $0.recordingRate == 0 })
         precondition(!monitor.hasRecentPackets)
+
+        let raw: UInt64 = 28_000_000_000
+        let preferred = CaptureCapacity.resolve(importantUsageBytes: 512_000_000_000, fileSystemBytes: raw)
+        precondition(preferred?.recordingBytes == 512_000_000_000 && preferred?.fileSystemBytes == raw)
+        precondition(CaptureCapacity.resolve(importantUsageBytes: nil, fileSystemBytes: raw)?.recordingBytes == raw)
+        precondition(CaptureCapacity.resolve(importantUsageBytes: -1, fileSystemBytes: raw)?.recordingBytes == raw)
+        precondition(CaptureCapacity.resolve(importantUsageBytes: 0, fileSystemBytes: raw)?.recordingBytes == 0)
+        precondition(CaptureCapacity.resolve(importantUsageBytes: 1_000, fileSystemBytes: nil)?.recordingBytes == 1_000)
+        precondition(CaptureCapacity.resolve(importantUsageBytes: nil, fileSystemBytes: nil) == nil)
+    }
+
+    private static func validateCapacityRecheck(
+        in root: URL, payload: [UInt8], destination: inout sockaddr_in, peer: Int32
+    ) {
+        let queryLock = NSLock()
+        var initialQuery = true
+        let queryStarted = DispatchSemaphore(value: 0)
+        let completeQuery = DispatchSemaphore(value: 0)
+        let packetWritten = DispatchSemaphore(value: 0)
+        let stopped = DispatchSemaphore(value: 0)
+        let recordSize = UInt64(PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + payload.count)
+        let recorder = UDPRecorder(capacity: { _ in
+            let isInitial = queryLock.withLock {
+                defer { initialQuery = false }
+                return initialQuery
+            }
+            if isInitial {
+                return CaptureCapacity(recordingBytes: 512_000_000_000, fileSystemBytes: 28_000_000_000)
+            }
+            queryStarted.signal()
+            precondition(completeQuery.wait(timeout: .now() + 10) == .success)
+            return CaptureCapacity(recordingBytes: CaptureStorage.reserveBytes + recordSize, fileSystemBytes: nil)
+        }) { update in
+            switch update {
+            case .statistics(let stats):
+                if stats.written == 1 { packetWritten.signal() }
+            case .finished(let stats, let output, let message):
+                precondition(stats.checkpointed == 1 && stats.writableBytes == 0 && stats.timeToStop == nil)
+                precondition(message == "Capture stopped at the storage reserve.")
+                precondition((try! PCAP.inspect(output!)).packetCount == 1)
+                stopped.signal()
+            case .preview, .listening: break
+            }
+        }
+        recorder.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: root.appendingPathComponent("capacity-check"))
+        precondition(queryStarted.wait(timeout: .now() + 5) == .success)
+        send(payload, to: &destination, on: peer)
+        precondition(packetWritten.wait(timeout: .now() + 5) == .success)
+        completeQuery.signal()
+        precondition(stopped.wait(timeout: .now() + 5) == .success)
     }
 
     private static func validatePreview(in root: URL, payloads: [[UInt8]], destination: inout sockaddr_in, peer: Int32) throws {

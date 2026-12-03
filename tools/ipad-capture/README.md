@@ -96,12 +96,14 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
 - The app requests that the display stay awake while it is in the foreground, on external power
   or battery, including when Low Power Mode is enabled. It releases that request when backgrounded.
   Test display behaviour on the actual device in Low Power Mode before a field session.
-- Expand **Storage** to see device free space, capture size, space before cutoff and **Time to storage stop**.
-  The estimate uses the most recent measured write rate.
-  It appears once packets arrive and varies with the rate and other device storage activity.
-  The recorder targets a 128 MiB free-space reserve and saves automatically when the next packet
-  would reach it. Free space can change between checks. If a write fails, look for the interrupted
-  recording in **Captures**.
+- Expand **Storage** to compare **Available for recording** with **Filesystem free space**.
+  The first figure is Apple's volume estimate for user-requested writes to the Captures folder.
+  The second reports free blocks on that filesystem. The figures can differ as the system
+  manages storage. The recorder falls back to the filesystem reading when the estimate is unavailable.
+  [Apple's guidance on checking volume capacity](https://developer.apple.com/documentation/foundation/checking-volume-storage-capacity)
+  **Space before cutoff** excludes a 128 MiB reserve. **Time to storage stop** uses the most recent
+  measured write rate and appears once packets arrive. Storage can change between checks, and a
+  write can fail before the estimate reaches zero. Look in **Captures** for an interrupted recording.
 - The recorder requests a storage flush about once per second when new packets have been written.
   **Checkpointed packets** counts the records covered by the last successful flush. Moving the app
   to the background stops the listener and requests an orderly save if recording. The main screen keeps
