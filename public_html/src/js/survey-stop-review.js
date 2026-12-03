@@ -148,7 +148,13 @@ function candidateRow(track, active, hovered, suggested) {
   return item;
 }
 
-export function mountStopReview(root, session) {
+export function mountStopReview(
+  root,
+  session,
+  canvas = root.querySelector(
+    "#scene-canvas, [data-survey-staged-id='scene-canvas']",
+  ),
+) {
   const review = root.querySelector("[data-stop-review]");
   if (!review) return () => {};
   const controller = new AbortController();
@@ -167,9 +173,6 @@ export function mountStopReview(root, session) {
   const plot = find("chart");
   const plotTitle = find("chart-title");
   const plotSummary = find("chart-summary");
-  const canvas = root.querySelector(
-    "#scene-canvas, [data-survey-staged-id='scene-canvas']",
-  );
   const part = session.parts[0];
   const cadence = captureCadence(part.header);
   let candidates = null;

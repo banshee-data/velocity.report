@@ -11,8 +11,22 @@ module.exports = async () => {
     assets: `${site.page}assets`,
     northAzimuthDeg: site.north_azimuth_deg,
     vantages: [
-      { azimuth_deg: 42, polar_deg: 57, distance_m: 80 },
-      { azimuth_deg: 115, polar_deg: 64, distance_m: 72 },
+      {
+        azimuth_deg: 164.45182377811557,
+        polar_deg: 67.88619810748558,
+        zoom: 0.23698385792002744,
+        offset_x: 2.4670879639129155,
+        offset_y: -18.867837758227914,
+        distance_m: 42.515280000000004,
+      },
+      {
+        azimuth_deg: 90.88941436264719,
+        polar_deg: 65.02140913183145,
+        zoom: 0.23698385792002744,
+        offset_x: 2.672044228790863,
+        offset_y: -16.148413410871765,
+        distance_m: 42.515280000000004,
+      },
     ],
     minimumSpeeds: [...minimumTrackSpeeds(timelineFrames(dir))],
   };

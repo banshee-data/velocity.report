@@ -1,29 +1,14 @@
 ---
 layout: homepage.njk
-title: "velocity.report: Measure Traffic Speeds, Demand Safer Streets"
+title: "velocity.report — Is it safe for granny to cross here?"
 description: "Open-source radar speed monitoring and an experimental LiDAR pipeline. Measure traffic on your street and take evidence to City Hall."
 og_image: /img/stack.png
 ---
 
+    {% include "home-survey.njk" %}
+
     <section class="hero hero-cloud">
       <div class="wrap hero-content">
-        <div class="copy home-intro">
-          <h1>
-            <span class="row">Measure traffic speeds.</span>
-            <span class="row second">Demand safer streets.</span>
-          </h1>
-          <p class="lede">Open-source speed monitoring for neighbourhood streets.</p>
-          <div class="ctas">
-            <a class="hc-btn primary" href="{{ release.rpi_image.url }}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 11l6 6 6-6M5 21h14"/></svg>
-              Download
-            </a>
-            <a class="hc-btn ghost" href="/guides/setup/">Setup guide →</a>
-          </div>
-        </div>
-
-        {% include "home-survey.njk" %}
-
         <div class="hero-grid">
           <div class="copy home-evidence">
             <p class="body">
@@ -32,6 +17,13 @@ og_image: /img/stack.png
               street, and generate a PDF you can take to City Hall: no cameras, no licence plates,
               no cloud accounts.
             </p>
+            <div class="ctas">
+              <a class="hc-btn primary" href="{{ release.rpi_image.url }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 11l6 6 6-6M5 21h14"/></svg>
+                Download
+              </a>
+              <a class="hc-btn ghost" href="/guides/setup/">Setup guide →</a>
+            </div>
             <div class="bullets">
               <div class="item">
                 <span class="marker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg></span>
@@ -57,15 +49,6 @@ og_image: /img/stack.png
             <a class="stack-caption" href="https://banshee-data.com/velocity.reports/2026-01-19_velocity.report_Clarendon-Avenue-San-Francisco.pdf" target="_blank" rel="noopener noreferrer">Sample Report <span class="arrow">→</span></a>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="hero-tagline-bar">
-      <div class="wrap tagline">
-        <span>Raspberry Pi + radar sensor</span><span class="dot"></span>
-        <span>Local-only data</span><span class="dot"></span>
-        <span>Open source</span><span class="dot"></span>
-        <span>Audit-friendly PDFs</span>
       </div>
     </section>
 

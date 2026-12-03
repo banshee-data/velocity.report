@@ -73,6 +73,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.getByRole("button", { name: "Google 3D imagery" });
+  const tracks = page.getByRole("region", { name: "Tracks", exact: true });
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
@@ -85,8 +86,20 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(
     await page
       .locator("[data-home-canvas]")
-      .evaluate((canvas) => getComputedStyle(canvas).pointerEvents),
-    "none",
+      .evaluate((canvas) => getComputedStyle(canvas).touchAction),
+    "auto",
+  );
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "Is it safe for granny to cross here?" })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await toggle.evaluate((button) =>
+      Boolean(button.closest(".home-survey__stage")),
+    ),
+    true,
   );
   assert.equal(await page.locator("[data-home-debug]").isVisible(), false);
   assert.equal(
@@ -102,7 +115,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const stickyTop = await stage.evaluate((element) => {
     const top = Number.parseFloat(getComputedStyle(element).top);
     window.scrollBy({
-      top: element.getBoundingClientRect().top - top + 80,
+      top: element.getBoundingClientRect().top - top + 950,
       behavior: "instant",
     });
     return top;
@@ -115,6 +128,14 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       ) < 2,
     stickyTop,
   );
+  await page.evaluate(() => window.scrollBy({ top: 150, behavior: "instant" }));
+  await page.waitForFunction(
+    (top) =>
+      document.querySelector("[data-home-sticky]").getBoundingClientRect().top <
+      top - 40,
+    stickyTop,
+  );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
@@ -136,6 +157,24 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     null,
   );
+  await tracks.getByLabel("Track list order").selectOption("minimum");
+  await tracks
+    .getByRole("button", { name: /minimum speed.*track/ })
+    .first()
+    .click();
+  await tracks
+    .getByRole("img", { name: "Selected track speed over time" })
+    .waitFor();
+  assert.equal(
+    await tracks.getByRole("button", { name: "Loop track" }).isEnabled(),
+    true,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await tracks.isVisible(), true);
+  assert.equal(
+    await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    true,
+  );
   await page.goto(server.url + "/?debug=true", {
     waitUntil: "domcontentloaded",
   });
@@ -146,7 +185,9 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     Boolean(document.querySelector("[data-camera-view]")?.value),
   );
   const start = JSON.parse(await view.inputValue());
-  assert.equal(start.distance_m, 80);
+  assert.equal(start.distance_m, 42.515280000000004);
+  assert.ok(Math.abs(start.azimuth_deg - 164.45182377811557) < 1e-9);
+  assert.ok(Math.abs(start.offset_y - -18.867837758227914) < 1e-9);
   assert.match(
     await debug.locator("[data-camera-distance]").textContent(),
     / m$/,

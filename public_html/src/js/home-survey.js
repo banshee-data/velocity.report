@@ -1,5 +1,6 @@
 import { mountScenePlayer } from "./scene-player.js";
 import { homeCameraVantage } from "./home-survey-model.js";
+import { mountStopReview } from "./survey-stop-review.js";
 
 const video = document.querySelector("[data-home-video]");
 video?.querySelector("button").addEventListener("click", () => {
@@ -43,6 +44,7 @@ async function mountHomeSurvey(root) {
         startSeconds: 18,
         wireframe: true,
         surveyTraffic: true,
+        trackSpeedReview: true,
         minimumSpeeds: new Map(minimumSpeeds),
         cameraDebug: debug ? find("debug") : null,
         backgroundURL: `${assets}/background/background.json.gz`,
@@ -71,10 +73,11 @@ async function mountHomeSurvey(root) {
 
   const controller = new AbortController();
   const { signal } = controller;
+  const disposeTracks = mountStopReview(root, session, canvas);
   const stage = find("sticky");
   const header = document.querySelector(".site-header");
   let visible = false;
-  let playing = false;
+  let resumePlayback = !debug && !reducedMotion.matches;
   let redraw = 0;
   let lastProgress;
 
@@ -83,11 +86,6 @@ async function mountHomeSurvey(root) {
       "home-survey--scroll",
       !debug && !reducedMotion.matches,
     );
-    const nextPlaying = visible && !debug && !reducedMotion.matches;
-    if (playing !== nextPlaying) {
-      session.playback.setPlaying(nextPlaying);
-      playing = nextPlaying;
-    }
     if (debug || redraw) return;
     redraw = requestAnimationFrame(() => {
       redraw = 0;
@@ -108,13 +106,32 @@ async function mountHomeSurvey(root) {
   }
 
   const observer = new IntersectionObserver(([entry]) => {
+    if (visible === entry.isIntersecting) return;
     visible = entry.isIntersecting;
-    syncMotion();
+    if (visible) {
+      if (resumePlayback && !reducedMotion.matches)
+        session.playback.setPlaying(true);
+    } else {
+      resumePlayback = session.playback.snapshot().playing;
+      session.playback.setPlaying(false);
+    }
   });
-  observer.observe(canvas);
+  observer.observe(stage);
   window.addEventListener("scroll", syncMotion, { passive: true, signal });
   window.addEventListener("resize", syncMotion, { signal });
-  reducedMotion.addEventListener("change", syncMotion, { signal });
+  reducedMotion.addEventListener(
+    "change",
+    () => {
+      if (reducedMotion.matches && session.playback.snapshot().playing) {
+        resumePlayback = true;
+        session.playback.setPlaying(false);
+      } else if (!reducedMotion.matches && visible && resumePlayback) {
+        session.playback.setPlaying(true);
+      }
+      syncMotion();
+    },
+    { signal },
+  );
   syncMotion();
 
   const copy = find("copy-view");
@@ -141,6 +158,7 @@ async function mountHomeSurvey(root) {
       controller.abort();
       observer.disconnect();
       cancelAnimationFrame(redraw);
+      disposeTracks();
       session.dispose({ releaseContext: true });
     },
     { signal },
