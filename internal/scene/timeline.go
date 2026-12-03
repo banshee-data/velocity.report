@@ -41,6 +41,7 @@ type timelineAccumulator struct {
 	bucketSeconds float64
 	buckets       map[int]*bucketTally
 	carTrackMax   map[string]float64
+	replayTracks  map[string]replayTrackSpeed
 	maxOffsetUs   int64
 	// cars holds what directions need of each track, in memory only: its
 	// maximum, its mean heading while moving and, with lanes, its instants.
@@ -52,6 +53,11 @@ type timelineAccumulator struct {
 	sensorYBearing *float64
 	firstNs        int64
 	lastNs         int64
+}
+
+type replayTrackSpeed struct {
+	peakMPS float64
+	vehicle bool
 }
 
 type bucketTally struct {
@@ -69,6 +75,7 @@ func newTimelineAccumulator(bucketSeconds float64) *timelineAccumulator {
 		bucketSeconds: bucketSeconds,
 		buckets:       map[int]*bucketTally{},
 		carTrackMax:   map[string]float64{},
+		replayTracks:  map[string]replayTrackSpeed{},
 		cars:          map[string]*carTrack{},
 		isCar:         map[string]bool{},
 	}
@@ -136,7 +143,14 @@ func (a *timelineAccumulator) observe(f Frame) {
 				b.maximumDRAC = &x
 			}
 		}
-		switch modeOf(t.Class) {
+		mode := modeOf(t.Class)
+		if t.ID != "" && t.Speed >= 0 && !math.IsInf(t.Speed, 0) {
+			peak := a.replayTracks[t.ID]
+			peak.peakMPS = max(peak.peakMPS, t.Speed)
+			peak.vehicle = peak.vehicle || mode == "vehicle"
+			a.replayTracks[t.ID] = peak
+		}
+		switch mode {
 		case "vehicle":
 			b.vehicle++
 		case "person":
@@ -241,6 +255,12 @@ func (a *timelineAccumulator) summary() TimelineSummary {
 	}
 	if len(a.buckets) == 0 {
 		return out
+	}
+	out.ReplayVehiclePeaksMPS = make(map[string]float64)
+	for id, peak := range a.replayTracks {
+		if peak.vehicle {
+			out.ReplayVehiclePeaksMPS[id] = peak.peakMPS
+		}
 	}
 
 	highest := 0

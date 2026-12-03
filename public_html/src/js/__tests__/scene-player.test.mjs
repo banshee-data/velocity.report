@@ -21,6 +21,7 @@ import {
   SPEED_BAND_DIM_OPACITY,
   speedBandOpacity,
   speedBandTracks,
+  surveyReplaySpeed,
 } from "../scene-player.js";
 import { toSceneY } from "../scene-coords.js";
 import { SCENE_COLOURS, surveyTrackColour } from "../scene-colours.js";
@@ -532,7 +533,7 @@ describe("capture-time trail segments", () => {
       assert.equal(buildTrailSegments(frames, ["a"]).get("a").length, 0);
     }
   });
-  test("hides paths below 1 mph and starts a fresh trail when a track moves", () => {
+  test("keeps the movement threshold for non-survey trails", () => {
     const oneMph = 1 / MPS_TO_MPH;
     const samples = [
       frame(0, [track(0, { c: "car", spd: oneMph })]),
@@ -541,29 +542,94 @@ describe("capture-time trail segments", () => {
       frame(300000, [track(3, { c: "car", spd: oneMph })]),
       frame(400000, [track(4, { c: "car", spd: oneMph })]),
     ];
-    for (const carRibbons of [false, true]) {
-      const build = (length) =>
-        buildTrailSegments(
-          samples.slice(0, length),
-          ["a"],
-          null,
-          undefined,
-          carRibbons,
-        ).get("a");
-      assert.equal(build(2).length, 1);
-      assert.deepEqual(build(3), []);
-      assert.deepEqual(build(4), []);
-      const [edge] = build(5);
-      assert.deepEqual(
-        edge.points.map((point) => point[0]),
-        [3, 4],
-      );
-      if (carRibbons)
-        assert.deepEqual(
-          edge.rear.map((part) => part.time),
-          [300000, 400000],
-        );
-    }
+    const build = (length) =>
+      buildTrailSegments(samples.slice(0, length), ["a"]).get("a");
+    assert.equal(build(2).length, 1);
+    assert.deepEqual(build(3), []);
+    assert.deepEqual(build(4), []);
+    const [edge] = build(5);
+    assert.deepEqual(
+      edge.points.map((point) => point[0]),
+      [3, 4],
+    );
+  });
+  test("keeps a survey car's observed trail through a stop and restart", () => {
+    const car = (x, extra = {}) =>
+      track(x, { c: "car", bh: 0, hdg: Math.PI, spd: 4, ...extra });
+    const samples = [
+      frame(0, [car(7)]),
+      frame(100000, [car(6)]),
+      frame(200000, [car(5, { spd: 0.15, hdg: 0 })]),
+      frame(300000, [car(5, { c: "dynamic", spd: 0, hdg: 0 })]),
+      frame(400000, [car(5, { c: "pedestrian", spd: 0, hdg: 0 })]),
+      frame(500000, [car(4)]),
+    ];
+    const build = (frames) =>
+      buildTrailSegments(frames, ["a"], null, undefined, true).get("a");
+    const stopped = build(samples.slice(0, 5));
+    assert.equal(stopped.length, 4);
+    assert.equal(stopped.at(-1).rear[1].mph, 0);
+    // The stationary estimate can drop the heading to the box axis.
+    assert.deepEqual(stopped.at(-1).rear[1].ends, stopped[1].rear[1].ends);
+    const resumed = build(samples);
+    assert.deepEqual(
+      resumed.map(({ rear }) => rear.map((sample) => sample.time)),
+      [
+        [0, 100000],
+        [100000, 200000],
+        [200000, 300000],
+        [300000, 400000],
+        [400000, 500000],
+      ],
+    );
+    assert.equal(resumed[3].rear[1], resumed[4].rear[0]);
+    assert.deepEqual(build(samples.slice(2, 5)), []);
+  });
+  test("keeps observed zero-speed samples in stop review without joining predictions", () => {
+    const review = (frames) =>
+      buildTrailSegments(
+        frames,
+        ["a"],
+        null,
+        undefined,
+        true,
+        null,
+        new Set(["a"]),
+        true,
+      ).get("a");
+    const stopped = [
+      frame(0, [track(0, { c: "dynamic", spd: 0 })]),
+      frame(100000, [track(0, { c: "dynamic", spd: 0 })]),
+    ];
+    assert.equal(review(stopped).length, 1);
+    assert.ok(Number.isFinite(review(stopped)[0].colour));
+    assert.deepEqual(
+      review([
+        ...stopped,
+        frame(200000, [track(0, { spd: 0, support: "coasted" })]),
+        frame(300000, [track(0, { spd: 0 })]),
+      ]),
+      [],
+    );
+  });
+  test("keeps the gap when the survey track is missing during a stop", () => {
+    const samples = [
+      frame(0, [track(0, { c: "car", spd: 4 })]),
+      frame(100000, [track(1, { c: "car", spd: 0 })]),
+      frame(200000, []),
+      frame(300000, [track(2, { c: "car", spd: 0 })]),
+      frame(400000, [track(3, { c: "car", spd: 4 })]),
+    ];
+    const edges = buildTrailSegments(samples, ["a"], null, undefined, true).get(
+      "a",
+    );
+    assert.deepEqual(
+      edges.map(({ rear }) => rear.map((sample) => sample.time)),
+      [
+        [0, 100000],
+        [300000, 400000],
+      ],
+    );
   });
   test("replaces older geometry on revision, stage, source and anchor changes", () => {
     for (const change of [
@@ -1040,4 +1106,46 @@ test("the 40 mph accent stays visible through a smooth, sub-1 Hz brightness puls
     Math.abs(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS / 2) - 0.88) < 1e-12,
   );
   assert.equal(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS), 1);
+});
+
+describe("survey replay speed", () => {
+  test("stays at its part peak from the first unresolved frame through later seeks", () => {
+    const peaks = { x: 26.02 / MPS_TO_MPH };
+    for (const [c, spd] of [
+      ["dynamic", 1],
+      ["car", 7],
+      ["car", peaks.x],
+      [undefined, 3],
+    ]) {
+      const sample = surveyReplaySpeed({ id: "x", c, spd }, peaks);
+      assert.equal(sample.label, "26.0 mph");
+      assert.equal(sample.speed, peaks.x);
+      assert.equal(sample.vehicle, true);
+    }
+    assert.equal(
+      surveyReplaySpeed({ id: "x", c: "car" }, { x: 2 }).label,
+      "4.4 mph",
+    );
+  });
+
+  test("preserves explicitly recorded non-motor classes and older exports", () => {
+    for (const c of ["cyclist", "pedestrian", "noise"]) {
+      assert.deepEqual(surveyReplaySpeed({ id: "x", c }, { x: 12 }), {
+        vehicle: false,
+        speed: null,
+        label: "",
+      });
+    }
+    assert.deepEqual(surveyReplaySpeed({ id: "x", c: "dynamic" }, {}), {
+      vehicle: false,
+      speed: null,
+      label: "",
+    });
+    assert.equal(
+      surveyReplaySpeed({ id: "x", c: "car", spd: 7 }, {}).speed,
+      null,
+    );
+    const older = surveyReplaySpeed({ id: "x", c: "truck", spd: 7 }, null);
+    assert.deepEqual(older, { vehicle: true, speed: 7, label: null });
+  });
 });

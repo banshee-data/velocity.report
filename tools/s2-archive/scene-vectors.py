@@ -64,6 +64,7 @@ import gzip
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,6 +73,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -131,6 +133,12 @@ LANE_PROPERTIES = (
 # lane_markings layer; its sensor and correction marks are about the
 # registration, not the street.
 OBSERVED_KINDS = ("kerb", "facade")
+OPERATOR_SOURCE = {
+    "id": "operator",
+    "kind": "operator",
+    "name": "Travel lanes marked or approved in the Gerardus street painter",
+    "terms": "not yet set",
+}
 # Gerardus's source words, as the ids of the sources member.
 SOURCE_WORDS = {
     "registered-scans": "scans",
@@ -241,8 +249,11 @@ def wanted_layers(served):
 
     Building walls raised to the roofline replace the boxes' walls.
     Footprints remain as mask data even where their outlines are not drawn.
+    The public export uses saved street-use lanes from the painter.
     """
-    layers = [layer for layer in LAYERS if layer in served]
+    layers = [
+        layer for layer in LAYERS if layer in served and layer != "lane_proposals"
+    ]
     if "wall_surfaces" in layers and "box_walls" in layers:
         layers.remove("box_walls")
     # Keep footprints for the player's building-interior mask, even with walls.
@@ -300,14 +311,7 @@ def site_sources(l16, base=None):
         }
         # An omitted member means not recorded, never empty.
         sources[source_id] = {k: v for k, v in entry.items() if v}
-    sources["operator"] = {
-        "id": "operator",
-        "kind": "operator",
-        "name": "Travel lanes marked by the operator in the street painter, many"
-        " approved from proposals Gerardus read from where vehicles were tracked,"
-        " each with its posted limit as signed",
-        "terms": "not yet set",
-    }
+    sources["operator"] = OPERATOR_SOURCE
     sources["scans"] = {
         "id": "scans",
         "kind": "sensor",
@@ -427,7 +431,7 @@ def tree_centre(props, coordinates, apply):
 
 
 def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=False):
-    """The features within radius_m of the sensor, in its frame, properties pared."""
+    """Place whole saved lanes and radius-limited street context in the sensor frame."""
     kept = []
     for feature in collection.get("features", []):
         props = feature.get("properties", {})
@@ -465,7 +469,10 @@ def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=Fa
             if layer in BUILDING_LAYERS and not include_registration
             else radius_m
         )
-        if not any(math.hypot(p[0], p[1]) <= clip for p in positions(coordinates)):
+        if layer == "street_use":
+            if geometry["type"] != "LineString" or len(coordinates) < 2:
+                continue
+        elif not any(math.hypot(p[0], p[1]) <= clip for p in positions(coordinates)):
             continue
         out = {
             "layer": layer,
@@ -659,6 +666,100 @@ def ground_mesh(grid, apply, radius_m=RADIUS_M):
     }
 
 
+REVIEWED_LANE_WINDOWS = "reviewed_lane_windows"
+WINDOW_KEYS = ("source_vrlog_sha256", "part_start_ns", "start_ns", "end_ns")
+REVIEWED_LANE_IDENTITY = ("layer", "kind", "lane_type", "width_m", "street", "bound")
+
+
+def lane_review_features(receipt):
+    """Flatten a frozen reviewed_lane_scope_v1 receipt by saved feature ID."""
+    review = receipt["reviewed_travel_lanes"]
+    if review["schema"] != "reviewed_lane_scope_v1":
+        raise ValueError("unsupported reviewed lane receipt")
+    features = {}
+    for feature in review["features"]:
+        identifier = feature["id"]
+        if identifier in features:
+            raise ValueError(f"duplicate reviewed lane {identifier}")
+        features[identifier] = {
+            **feature,
+            "properties": {**feature["properties"], REVIEWED_LANE_WINDOWS: []},
+        }
+    for group in review["scopes"]:
+        window = {key: group[key] for key in WINDOW_KEYS}
+        for identifier in group["feature_ids"]:
+            if identifier not in features:
+                raise ValueError(f"review window names unknown lane {identifier}")
+            features[identifier]["properties"][REVIEWED_LANE_WINDOWS].append(window)
+    return {**receipt, "features": list(features.values())}
+
+
+def retain_reviewed_lane_windows(collection, previous, assets):
+    """Carry verified windows across exports with identical placement and lanes."""
+    site = collection["site"]
+    if previous["site"] != site:
+        raise ValueError(f"{site}: lane review belongs to another site")
+    record_id = collection["placement"].get("record_id")
+    if not record_id or record_id != previous["placement"].get("record_id"):
+        return 0
+
+    references = {
+        f["id"]: f
+        for f in previous["features"]
+        if REVIEWED_LANE_WINDOWS in f["properties"]
+    }
+    if not references:
+        return 0
+    parts = set()
+    for header_path in Path(assets).glob("part-[0-9][0-9][0-9]/header.json"):
+        header = json.loads(header_path.read_bytes())
+        if header["site"] != site:
+            raise ValueError(f"{header_path}: recording belongs to another site")
+        parts.add((header.get("source_vrlog_sha256"), header.get("start_ns")))
+
+    preserved = []
+    for feature in collection["features"]:
+        properties = feature["properties"]
+        if (properties.get("layer"), properties.get("kind")) != (
+            "street_use",
+            "travel_lane",
+        ):
+            continue
+        reference = references.get(feature["id"])
+        if not reference or reference["geometry"] != feature["geometry"]:
+            continue
+        original = reference["properties"]
+        if any(
+            properties.get(key) != original.get(key) for key in REVIEWED_LANE_IDENTITY
+        ):
+            continue
+        windows = []
+        for window in original[REVIEWED_LANE_WINDOWS]:
+            sha, part_start, start, end = (window[key] for key in WINDOW_KEYS)
+            times = (part_start, start, end)
+            if not (
+                isinstance(sha, str)
+                and re.fullmatch(r"[0-9a-f]{64}", sha)
+                and all(
+                    isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,18}", value)
+                    for value in times
+                )
+                and int(start) < int(end)
+            ):
+                raise ValueError(
+                    f"{site}: invalid reviewed lane window for {feature['id']}"
+                )
+            if (sha, part_start) in parts:
+                public_window = {key: window[key] for key in WINDOW_KEYS}
+                if public_window not in windows:
+                    windows.append(public_window)
+        preserved.append((properties, windows))
+
+    for properties, windows in preserved:
+        properties[REVIEWED_LANE_WINDOWS] = windows
+    return len(preserved)
+
+
 def build_collection(
     site,
     title,
@@ -751,7 +852,7 @@ def build_collection(
     for f in features:
         layer = f["properties"]["layer"]
         counts[layer] = counts.get(layer, 0) + 1
-    return {
+    result = {
         "type": "FeatureCollection",
         "version": VERSION,
         "export": "vectors",
@@ -789,6 +890,10 @@ def build_collection(
         "ground": ground,
         "features": features,
     }
+    previous_path = os.path.join(assets, OUT_DIR, OUT_FILE)
+    if os.path.isfile(previous_path):
+        retain_reviewed_lane_windows(result, read_background(previous_path), assets)
+    return result
 
 
 def write_collection(collection, assets):
@@ -1148,7 +1253,28 @@ def main():
         help="write only assets/placement.json, from the record the scene's"
         " vectors were placed by (no geometry is fetched or rewritten)",
     )
+    parser.add_argument(
+        "--lane-review",
+        type=Path,
+        help="attach one verified lane review to the existing site vectors",
+    )
     args = parser.parse_args()
+
+    if args.lane_review:
+        if len(args.sites) != 1 or args.status or args.placement or args.scan:
+            parser.error("--lane-review needs one site and an existing vector export")
+        site = args.sites[0]
+        if site not in dict(published_sites()):
+            parser.error(f"no published scene: {site}")
+        assets = os.path.join(SCENES, site, "assets")
+        path = os.path.join(assets, OUT_DIR, OUT_FILE)
+        vectors = read_background(path)
+        reference = lane_review_features(json.loads(args.lane_review.read_bytes()))
+        count = retain_reviewed_lane_windows(vectors, reference, assets)
+        if count:
+            write_collection(vectors, assets)
+        log(f"  {site}: reviewed windows retained on {count} lane features")
+        return 0
 
     known = dict(published_sites())
     wanted = args.sites or list(known)

@@ -261,6 +261,25 @@ and `SCENE_SPEED_MODE` if an experiment needs different ones.
 
 ### Street geometry from Gerardus
 
+A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
+`python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
+carries review windows forward when the placement record, saved lane geometry and recording
+part match. The `reviewed_lane_windows` array uses half-open Unix nanosecond intervals as
+decimal strings. Each interval includes the part's start and recording SHA-256. An empty array
+indicates supplied lane review metadata with no verified window for the exported recording.
+
+The public survey overlay reads the saved `street_use` travel lanes used by the
+VelocityVisualiser painter. Generate lane evidence from the complete recording with
+`velocity lidar lane-field --recording ABSOLUTE_VRLOG --run SITE --out EVIDENCE_DIR`.
+This uses the existing reducer for the whole recording and its halves. Gerardus fits
+proposals from the placed fields. Review them over the complete trail inventory in the
+painter, then export the saved revisions using `scene-vectors.py`. Keep each saved line's
+full directed geometry and record intervals of observed support separately.
+
+For the player, `backfill-track-peaks.py --replay --check public_html/src/scenes/*/assets`
+checks peaks against the retained instantaneous frame speeds. Each scene part has its own
+track IDs and peak table. The backfill preserves existing histogram and direction data.
+
 Where a site has a pose an operator accepted in Gerardus, a rebuilt scene also
 carries Gerardus's street geometry, `assets/vectors/vectors.geojson.gz`: kerbs,
 building walls and roof planes where the site's bundle has them, building

@@ -125,6 +125,34 @@ export function speedBandTracks(summary) {
   return bands.size ? bands : null;
 }
 
+/** Part-local speed for the replay, independent of its histogram. */
+export function surveyReplaySpeed(track, peaks) {
+  const recordedVehicle = roadUserKind(track.c) === "vehicle";
+  if (!peaks)
+    return { vehicle: recordedVehicle, speed: track.spd, label: null };
+  const peak = Object.hasOwn(peaks, track.id) ? peaks[track.id] : null;
+  const unresolved = !track.c || track.c === "dynamic";
+  const speed =
+    (recordedVehicle || unresolved) && Number.isFinite(peak) && peak >= 0
+      ? peak
+      : null;
+  // The part indexes only tracks with a recorded motor-vehicle class.
+  const vehicle = recordedVehicle || (unresolved && speed !== null);
+  const label =
+    speed >= MIN_TRAIL_SPEED_MPS ? surveySpeedText(speed * MPS_TO_MPH) : "";
+  return { vehicle, speed, label };
+}
+
+async function fetchOptionalJSON(url) {
+  if (!url) return null;
+  try {
+    const response = await fetch(url);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Box opacity for one track under the current band selection. */
 export function speedBandOpacity(id, members) {
   if (!members) return 1;
@@ -274,6 +302,7 @@ export function buildTrailSegments(
         continue;
       }
       seen.add(t.id);
+      const prior = previous.get(t.id);
       const pose = grounding?.pose(t);
       const point = sceneTrailPoint(t, pose);
       const underReview = reviewTracks?.has(t.id);
@@ -286,7 +315,7 @@ export function buildTrailSegments(
         (trackSpeedReview && !speedBand) ||
         (underReview
           ? t.support != null && t.support !== "observed"
-          : (!trackSpeedReview && belowTrailSpeed(t)) || buildingMask?.hides(t))
+          : buildingMask?.hides(t))
       ) {
         segments.length = 0;
         previous.delete(t.id);
@@ -303,21 +332,35 @@ export function buildTrailSegments(
         t.estimate_revision ?? "",
         anchor,
       ]);
-      const rear =
-        vehicleRibbons && roadUserKind(t.c) === "vehicle"
-          ? vehicleRearSection(t, frame.t, pose, grounding)
-          : null;
-      const prior = previous.get(t.id);
       if (prior && (prior.key !== key || frame.t <= prior.time))
         segments.length = 0;
-      if (
+      const joined =
         prior &&
         prior.key === key &&
         prior.index === index - 1 &&
         frame.t > prior.time &&
         frame.t - prior.time <= maxGapUs &&
-        !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t))
-      ) {
+        !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t));
+      const slow = belowTrailSpeed(t);
+      const retainLowSpeed = trackSpeedReview || underReview;
+      const vehicle =
+        vehicleRibbons &&
+        (roadUserKind(t.c) === "vehicle" ||
+          (joined && prior.vehicle && (slow || !t.c || t.c === "dynamic")));
+      if (slow && !vehicle && !retainLowSpeed) {
+        segments.length = 0;
+        previous.delete(t.id);
+        continue;
+      }
+      // A stopped box can retain its axis while its directed motion is unknown.
+      const heading =
+        slow && joined && prior.vehicle ? (prior.heading ?? t.hdg) : t.hdg;
+      const rear = vehicle
+        ? vehicleRearSection(t, frame.t, pose, grounding, heading)
+        : null;
+      // Suppress a stationary-only run while retaining stops on a moving trail.
+      const hasMoved = retainLowSpeed || !slow || (joined && prior.hasMoved);
+      if (joined && hasMoved) {
         const style = trailStyle(prior.track, t);
         segments.push({
           style,
@@ -332,7 +375,17 @@ export function buildTrailSegments(
       // Bound memory even for imported histories with unreasonable sample rates.
       if (segments.length > TRAIL_MAX_POINTS)
         segments.splice(0, segments.length - TRAIL_MAX_POINTS);
-      previous.set(t.id, { track: t, point, rear, time: frame.t, index, key });
+      previous.set(t.id, {
+        track: t,
+        point,
+        rear,
+        time: frame.t,
+        index,
+        key,
+        vehicle,
+        heading,
+        hasMoved,
+      });
     }
   }
   return histories;
@@ -1220,6 +1273,15 @@ export async function mountScenePlayer({
   const colourForVehicleSpeed = trackSpeedReview
     ? (mph) => trackSpeedBand(mph)?.colour
     : (mph) => surveyTrackColour("car", mph);
+  const partSummaryRequests = surveyTraffic
+    ? session.parts.map((part, i) =>
+        fetchOptionalJSON(
+          (i === 0 && ui.timelineURL) ||
+            (part.baseURL && `${part.baseURL}timeline.json`),
+        ),
+      )
+    : [];
+  let partReplayPeaks = [];
   renderFollowingStats(ui.followingStats, session.parts[0]?.header?.following);
   if (ui.timelineKey) ui.timelineKey.hidden = followingReview;
   if (ui.generatorVersions && generatorVersions.length) {
@@ -1316,7 +1378,16 @@ export async function mountScenePlayer({
           o.material?.dispose();
         }),
       );
-      vectorGroup = createVectorGroup(collection);
+      vectorGroup = createVectorGroup(
+        surveyTraffic
+          ? {
+              ...collection,
+              features: collection.features.filter(
+                (feature) => feature.properties?.layer !== "lane_proposals",
+              ),
+            }
+          : collection,
+      );
       scene.add(vectorGroup);
       teardown.onDispose(() =>
         vectorGroup.traverse((o) => {
@@ -1330,7 +1401,7 @@ export async function mountScenePlayer({
   if (groundLabel) groundLabel.hidden = groundGroup.children.length === 0;
   const vectorsLabel = ui.vectorsToggle?.closest("label");
   if (vectorsLabel) vectorsLabel.hidden = !vectorGroup;
-  const lanesToggle = ui.scenery?.lanesToggle;
+  const lanesToggle = ui.lanesToggle;
   const lanes = lanesToggle
     ? (vectorGroup?.children.filter((object) =>
         /^(?:street_use|lane_proposals):/.test(object.name),
@@ -1471,6 +1542,7 @@ export async function mountScenePlayer({
     if (!el) {
       el = document.createElement("span");
       el.className = "scene-label";
+      el.dataset.trackId = id;
       el.style.visibility = "hidden";
       ui.labelLayer.appendChild(el);
       labels.set(id, el);
@@ -1613,16 +1685,23 @@ export async function mountScenePlayer({
       const reviewing = reviewTracks.has(t.id);
       if (!reviewing && contextAvailable && buildingMask.hides(t)) continue;
       seen.add(t.id);
-      const currentMph = t.spd * MPS_TO_MPH;
+      const replaySpeed =
+        surveyTraffic && !trackSpeedReview && !reviewing
+          ? surveyReplaySpeed(
+              t,
+              contextAvailable ? partReplayPeaks[partIndex] : null,
+            )
+          : null;
       const speedCodedVehicle =
-        surveyTraffic && roadUserKind(t.c) === "vehicle";
+        replaySpeed?.vehicle ??
+        (surveyTraffic && roadUserKind(t.c) === "vehicle");
       const speedBand = trackSpeedReview
         ? trackSpeedBand(t.spd, MPS_TO_MPH)
         : null;
       const speedTier = trackSpeedReview
         ? speedBand?.key
         : speedCodedVehicle && !reviewing
-          ? surveySpeedTier(t.spd, MPS_TO_MPH)
+          ? surveySpeedTier(replaySpeed?.speed ?? t.spd, MPS_TO_MPH)
           : null;
       const band =
         followingReview || (!surveyTraffic && followingLabel(t))
@@ -1633,7 +1712,8 @@ export async function mountScenePlayer({
         : reviewing
           ? 0x56d5e8
           : surveyTraffic
-            ? surveyTrackColour(t.c, t.spd, MPS_TO_MPH)
+            ? (SURVEY_CAR_COLOURS[speedTier] ??
+              surveyTrackColour(t.c, replaySpeed?.speed ?? t.spd, MPS_TO_MPH))
             : band
               ? Number.parseInt(band.colour.slice(1), 16)
               : followingReview
@@ -1644,12 +1724,14 @@ export async function mountScenePlayer({
         v = new TrackVisual(scene, colour);
         visuals.set(t.id, v);
       }
-      // Class and speed can change while the same track stays visible.
+      // The recorded class can change while the same track stays visible.
       v.setColour(colour);
       const pose = surveyGrounding?.pose(t);
       v.update(t, pose);
       const bandMembers =
-        selectedBand === null ? null : (bandTracks?.get(selectedBand) ?? null);
+        selectedBand === null || partIndex !== 0
+          ? null
+          : (bandTracks?.get(selectedBand) ?? null);
       const opacity = dimmedBySelection
         ? isHighlighted(t.id)
           ? 1
@@ -1660,10 +1742,7 @@ export async function mountScenePlayer({
       v.setOpacity(opacity);
       v.setVisible(state.boxesVisible, speedCodedVehicle && !reviewing);
       v.setTrailVisible(state.trailsVisible);
-      const trail =
-        !trackSpeedReview && !reviewing && belowTrailSpeed(t)
-          ? []
-          : (trailsByTrack?.get(t.id) ?? []);
+      const trail = trailsByTrack?.get(t.id) ?? [];
       if (
         speedCodedVehicle &&
         (trackSpeedReview ? trail.at(-1)?.rear : !reviewing)
@@ -1691,12 +1770,10 @@ export async function mountScenePlayer({
         hasExtremeBeam ||= showBeam && speedTier === "extreme";
       }
 
-      // Speed labels remain vehicle-only. Exact following estimates are
-      // visible even when the recording's per-frame class differs; displaying
-      // that evidence never changes the recorded class.
+      // Unresolved samples can display the track's recorded motor-vehicle peak.
       if (ui.labelLayer) {
         const mph = surveyTraffic
-          ? currentMph
+          ? (replaySpeed ? (replaySpeed.speed ?? NaN) : t.spd) * MPS_TO_MPH
           : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
         const speedText = surveyTraffic ? surveySpeedText(mph) : undefined;
         const reviewedSpeed =
@@ -1706,11 +1783,26 @@ export async function mountScenePlayer({
               ? speedText
               : `${t.spd.toFixed(2)} m/s`
             : "speed unavailable";
-        const text = reviewing
-          ? `Track ${t.id} · ${reviewedSpeed}`
-          : contextAvailable
-            ? sceneTrackLabel(t, mph, followingReview, speedText)
-            : `${t.id} · excluded review period`;
+        let text;
+        if (reviewing) {
+          text = `Track ${t.id} · ${reviewedSpeed}`;
+        } else if (!contextAvailable) {
+          text = `${t.id} · excluded review period`;
+        } else if (replaySpeed?.label && !roadUserKind(t.c)) {
+          text = [
+            replaySpeed.label,
+            sceneTrackLabel(t, mph, followingReview, speedText),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+        } else {
+          text = sceneTrackLabel(
+            t,
+            mph,
+            followingReview,
+            replaySpeed?.label ?? speedText,
+          );
+        }
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
@@ -1718,7 +1810,7 @@ export async function mountScenePlayer({
           // paint the highest speed above any slower label it overlaps.
           label.style.zIndex = reviewing
             ? "999999"
-            : String(Math.round(mph * 1000));
+            : String(Math.round((Number.isFinite(mph) ? mph : 0) * 1000));
           label.style.color = trackSpeedReview
             ? speedTier === "extreme"
               ? "#000"
@@ -1735,7 +1827,9 @@ export async function mountScenePlayer({
             ? "Outside catalogued stationary review coverage"
             : t.following
               ? `Follower ${t.id} → leader ${t.following.leader_id || "unavailable"}; DRAC: ${t.following.drac_status ?? "unavailable"}; follower ${t.following.follower_speed_mps ?? "?"} m/s, leader ${t.following.leader_speed_mps ?? "?"} m/s; ${coverage.scoped ? "minimum within review coverage" : "whole-track minimum"} net time gap ${t.following.track_minimum_time_gap_s ?? "unavailable"} s (includes later evidence)`
-              : "";
+              : replaySpeed?.label
+                ? "Peak speed within this replay"
+                : "";
         }
       }
     }
@@ -2514,11 +2608,16 @@ export async function mountScenePlayer({
 
   // --- timeline annotation -------------------------------------------------
 
+  const partSummaries = await Promise.all(partSummaryRequests);
+  partReplayPeaks = partSummaries.map(
+    (summary) => summary?.replay_vehicle_peaks_mps,
+  );
   if (ui.timelineCanvas && ui.timelineURL) {
     try {
-      const res = await fetch(ui.timelineURL);
-      if (res.ok) {
-        const summary = await res.json();
+      const summary = surveyTraffic
+        ? partSummaries[0]
+        : await fetchOptionalJSON(ui.timelineURL);
+      if (summary) {
         bandTracks = speedBandTracks(summary);
         renderSceneSpeedStats(ui.speedStats, summary);
         strip = createTimelineStrip({

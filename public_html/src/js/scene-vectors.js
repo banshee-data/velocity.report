@@ -17,9 +17,9 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 import * as THREE from "../vendor/three/three.module.js";
 import { horizonBasis } from "./scene-horizon.js";
 import {
-  ashburyLaneStrokes,
-  ashburyLaneStyleEnabled,
-  isAshburyLane,
+  savedLaneStrokes,
+  savedLaneStyleEnabled,
+  isSavedTravelLane,
 } from "./scene-lane-markings.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 
@@ -252,13 +252,13 @@ function linesOf(geometry) {
  */
 export function vectorLayers(collection) {
   const layers = new Map();
-  const ashburyLanes = ashburyLaneStyleEnabled(collection);
+  const styledLanes = savedLaneStyleEnabled(collection);
   const basis = horizonBasis(collection?.placement?.up_sensor);
   for (const f of collection?.features ?? []) {
     const props = f.properties ?? {};
     const style = VECTOR_STYLE[props.layer];
     if (!style || !f.geometry) continue;
-    if (ashburyLanes && isAshburyLane(f)) continue;
+    if (styledLanes && isSavedTravelLane(f)) continue;
     if (props.layer === "observed" && props.kind === "facade") continue;
     if (
       props.layer === "footprints" &&
@@ -378,7 +378,7 @@ export function createVectorGroup(collection) {
       group.add(lines);
     }
   }
-  for (const { kind, colour, positions } of ashburyLaneStrokes(collection)) {
+  for (const { kind, colour, positions } of savedLaneStrokes(collection)) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const marks = new THREE.Mesh(

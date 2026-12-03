@@ -53,11 +53,17 @@ export function vehicleRibbonMaterial(pulse, sceneryContrast) {
 
 // An upright section through the rear centreline, from ground to the roof edge.
 // A box heading describes an axis; use travel to find the rear face.
-export function vehicleRearSection(track, time, pose, grounding) {
+export function vehicleRearSection(
+  track,
+  time,
+  pose,
+  grounding,
+  travelHeading = track.hdg,
+) {
   const [cx, cy] = trackBoxAnchor(track);
   const [length, height] = trackBoxSize(track);
   const yaw = track.bh ?? track.hdg ?? 0;
-  const heading = track.hdg ?? yaw;
+  const heading = travelHeading ?? yaw;
   if (![cx, cy, track.z, length, height, yaw, heading].every(Number.isFinite))
     return null;
   const dir = Math.cos(yaw - heading) < 0 ? -1 : 1;

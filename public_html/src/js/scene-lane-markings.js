@@ -1,4 +1,4 @@
-// A vector-only rendering of Ashbury's saved lanes. Coordinates stay in the
+// The saved-lane strokes used at Ashbury–Downey. Coordinates stay in the
 // registered scene frame, so the marks orbit and tilt with the street.
 import { horizonBasis } from "./scene-horizon.js";
 
@@ -17,14 +17,11 @@ export function laneAxisColour(bearing) {
   return LANE_AXIS_COLOURS[axis];
 }
 
-export function ashburyLaneStyleEnabled(collection) {
-  return (
-    collection?.site === "ashbury-downey" &&
-    Number.isFinite(collection.placement?.heading_deg)
-  );
+export function savedLaneStyleEnabled(collection) {
+  return Number.isFinite(collection?.placement?.heading_deg);
 }
 
-export function isAshburyLane(feature) {
+export function isSavedTravelLane(feature) {
   const p = feature.properties;
   return (
     p?.layer === "street_use" &&
@@ -137,8 +134,8 @@ function chevrons(out, points) {
   }
 }
 
-export function ashburyLaneStrokes(collection) {
-  if (!ashburyLaneStyleEnabled(collection)) return [];
+export function savedLaneStrokes(collection) {
+  if (!savedLaneStyleEnabled(collection)) return [];
   const { up_sensor: up, heading_deg: heading } = collection.placement;
   const basis = horizonBasis(up);
   const seen = new Set();
@@ -146,7 +143,7 @@ export function ashburyLaneStrokes(collection) {
   const laneEnds = new Map();
   const arrows = [];
   for (const feature of collection.features ?? []) {
-    if (!isAshburyLane(feature)) continue;
+    if (!isSavedTravelLane(feature)) continue;
     const {
       bound,
       street,

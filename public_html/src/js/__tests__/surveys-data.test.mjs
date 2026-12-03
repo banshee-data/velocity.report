@@ -4,15 +4,133 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
+import { gzipSync, gunzipSync } from "node:zlib";
 
 import { MPS_TO_MPH } from "../survey-model.js";
+import { isSavedTravelLane, savedLaneStrokes } from "../scene-lane-markings.js";
 
 const require = createRequire(import.meta.url);
 const { loadSurveys, readSurveyDRAC } = require("../../_data/surveys.js");
 const { marks } = require("../../../../tools/s2-archive/map-marks.json");
 const markLimit = new Map(marks.map((m) => [m.id, m.speed_limit_mph]));
 const markById = new Map(marks.map((m) => [m.id, m]));
+
+test("all 24 street surveys ship placed, drawable travel lanes", async () => {
+  const surveys = await loadSurveys();
+  const streets = surveys.sceneSites.filter(({ id }) => id !== "soma1");
+  assert.ok(streets.length >= 24);
+  assert.equal(surveys.featuredSite.id, "marina-broderick");
+  assert.equal(surveys.featuredSite.page, "/surveys/marina-broderick/");
+
+  for (const { id } of streets) {
+    const assets = new URL(`../../scenes/${id}/assets/`, import.meta.url);
+    const collection = JSON.parse(
+      gunzipSync(
+        fs.readFileSync(new URL("vectors/vectors.geojson.gz", assets)),
+      ),
+    );
+    const placement = JSON.parse(
+      fs.readFileSync(new URL("placement.json", assets), "utf8"),
+    );
+    assert.equal(
+      collection.placement.record_id,
+      placement.record.record_id,
+      id,
+    );
+    assert.equal(collection.units.length, "m", id);
+    assert.ok(
+      collection.sources.some(
+        (s) => s.id === "operator" && s.kind === "operator",
+      ),
+      id,
+    );
+
+    const lanes = collection.features.filter(isSavedTravelLane);
+    assert.ok(lanes.length > 0, id);
+    assert.equal(lanes.length, collection.layers.street_use, id);
+    assert.equal(new Set(lanes.map((f) => f.id)).size, lanes.length, id);
+    for (const { geometry, properties: p } of lanes) {
+      assert.equal(p.evidence_status, "inferred", id);
+      assert.deepEqual(p.source_ids, ["operator"], id);
+      assert.ok(
+        Number.isFinite(Number(p.width_m)) && Number(p.width_m) > 0,
+        id,
+      );
+      assert.ok(
+        Number.isFinite(Number(p.bearing_deg)) && p.bearing_deg !== "",
+        id,
+      );
+      assert.match(p.bound, /^(N|NE|E|SE|S|SW|W|NW)$/);
+      assert.ok(
+        geometry.coordinates.every(
+          (xyz) => xyz.length === 3 && xyz.every(Number.isFinite),
+        ),
+        id,
+      );
+    }
+    assert.ok(
+      savedLaneStrokes(collection).some(
+        ({ kind, positions }) => kind === "chevrons" && positions.length > 0,
+      ),
+      id,
+    );
+
+    const directed = (street, bound) =>
+      lanes.filter(
+        ({ properties: p }) => p.street === street && p.bound === bound,
+      );
+    const joins = (outgoing, incoming) =>
+      outgoing !== incoming &&
+      Math.hypot(...incoming[0].map((v, i) => v - outgoing.at(-1)[i])) <= 0.75;
+
+    if (id === "embarcadero-broadway") {
+      const northwest = directed("THE EMBARCADERO", "NW").map(
+        ({ geometry }) => geometry.coordinates,
+      );
+      assert.ok(northwest.length >= 6);
+      const crossing = northwest.filter(
+        (line) =>
+          northwest.some((a) => joins(a, line)) &&
+          northwest.some((b) => joins(line, b)),
+      );
+      assert.ok(
+        crossing.length >= 2,
+        "both northwest paths cross the junction",
+      );
+      assert.ok(directed("THE EMBARCADERO", "SE").length >= 2);
+      assert.ok(directed("BROADWAY", "NE").length >= 1);
+      assert.ok(directed("BROADWAY", "SW").length >= 1);
+    }
+
+    if (id === "columbus-north-point") {
+      assert.ok(directed("NORTH POINT ST", "E").length >= 2);
+      assert.ok(directed("NORTH POINT ST", "W").length >= 2);
+      assert.ok(directed("COLUMBUS AVE", "SE").length >= 1);
+      const northbound = directed("COLUMBUS AVE", "NW").map(
+        ({ geometry }) => geometry.coordinates,
+      );
+      assert.ok(
+        northbound.some((a) => northbound.some((b) => joins(a, b))),
+        "the northbound Columbus lane continues across the junction",
+      );
+    }
+
+    if (id === surveys.featuredSite.id) {
+      const directions = lanes.map(({ properties: p }) =>
+        p.lane_type === "turn" ? "turn" : `${p.street} ${p.bound}`,
+      );
+      assert.deepEqual(directions.sort(), [
+        "BRODERICK ST N",
+        "BRODERICK ST S",
+        "MARINA BLVD E",
+        "MARINA BLVD E",
+        "MARINA BLVD W",
+        "MARINA BLVD W",
+        "turn",
+      ]);
+    }
+  }
+});
 
 // The build-time data file reads the published scene assets, so this test
 // holds the conventions it relies on against the real tree.
