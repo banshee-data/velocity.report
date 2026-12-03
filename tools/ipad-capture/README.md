@@ -27,10 +27,11 @@ For signing, use Xcode 26 or newer. Register the explicit bundle ID **`report.ve
 (or choose another and pass it consistently) and create the matching iOS app record in
 App Store Connect. Sign into the correct developer team in Xcode, or provide an approved
 App Store Connect team key through `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID`.
-Keep the private key outside Git and out of chat. Run from a clean checkout:
+The signing target defaults to developer team `5S9QWG46BV`. Set `APPLE_TEAM_ID` to use a
+different team. Keep the private key outside Git and out of chat. Run from a clean checkout:
 
 ```sh
-IOS_BUNDLE_ID=report.velocity APPLE_TEAM_ID=YOURTEAMID make testflight-ios
+IOS_BUNDLE_ID=report.velocity make testflight-ios
 ```
 
 The build screen and archive contain the full repository version, seven-character commit SHA,

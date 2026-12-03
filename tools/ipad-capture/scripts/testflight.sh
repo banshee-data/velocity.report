@@ -5,10 +5,11 @@ project="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$(git -C "$project" rev-parse --show-toplevel)"
 version="${1:?Pass the repository version}"
 mode="${2:-upload}"
+APPLE_TEAM_ID="${APPLE_TEAM_ID:-5S9QWG46BV}"
 
 [[ "$mode" == upload || "$mode" == archive ]] || { echo "Expected upload or archive." >&2; exit 2; }
 if [[ ! "${IOS_BUNDLE_ID:-}" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ||
-      ! "${APPLE_TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]]; then
+      ! "${APPLE_TEAM_ID}" =~ ^[A-Z0-9]{10}$ ]]; then
     echo "Set IOS_BUNDLE_ID to the registered bundle ID and APPLE_TEAM_ID to its Apple developer team." >&2
     exit 2
 fi
