@@ -377,3 +377,136 @@ In order, the local replays took 135, 223 and 235 seconds alongside other valida
 The overnight budget needs a timed case on the worker with its evidence database enabled.
 The [screen specification](../../../data/experiments/l5id/l5id0025.md#worker-and-pilot) records
 the worker toolchain, disk requirement and verified Ashbury capture path.
+
+## Foreground labelling baseline
+
+The follow-up measured how much foreground could be assigned to a point-only draft across
+the same three native packs. The denominator includes every foreground return in each 90 s
+pack, including the 15 s on either side of each core minute. The capture and run are recorded
+under [Provenance](#provenance). The frozen passage reference has SHA-256
+`33b028e1abbbe81fb743d391bf17c4333dd1ec3ee1b08309b791a4435812dcb5`.
+
+The first pass expanded the sparse anchors of the 41 complete passages using the original
+point-component memberships. The second included independently traced context identities.
+Both passes used the same frozen reference clocks and pack digests. They retained returns
+within 2.8 m of the visible reference centre and checked that the component's robust
+centre matched the frozen one within 0.08 m. At the close parallel encounter around
+886 s, they kept the reviewed lateral partition. They discarded contested claims unless a
+single existing anchor resolved ownership. During a fully hidden interval they wrote no
+point membership.
+
+| Pack centre interval (s) | Native returns | Sparse anchors | Complete passages |  With context | Proposed coverage |
+| ------------------------ | -------------: | -------------: | ----------------: | ------------: | ----------------: |
+| 630–690                  |        847,632 |         17,779 |           419,123 |       715,487 |            84.41% |
+| 860–920                  |      1,366,140 |         19,340 |           471,641 |     1,099,517 |            80.48% |
+| 1120–1180                |      1,393,043 |         27,790 |           739,627 |     1,209,953 |            86.86% |
+| **Total**                |  **3,606,815** |     **64,909** |     **1,630,391** | **3,024,957** |        **83.87%** |
+
+Core-minute proposal coverage was 1,752,979 of 2,057,011 returns (85.22%). All new masks are
+partial proposals. Of the 581,858 returns
+still unassigned, 385,318 were outside the 35 m proposal search radius and 56,692 were
+inside the central 18 m review disc. The busiest central residual seconds were 632,
+934 and 1190 s in the three packs respectively. The last two are in trailing context.
+
+Two more passes worked only on unclaimed returns. The moving component pass grouped
+returns in 3D with a range-aware radius. It kept mutually nearest, unambiguous links, at
+least eight consecutive observed rotations and at least 2 m of movement. The stationary
+pass used 0.35 m voxels occupied in at least 240 rotations, with at least 45 hits in both
+the first and last 150 rotations. It retained one fixed support group for foreground
+review. Both passes left class and physical identity pending.
+
+| Pack centre interval (s) | Extra moving proposals | Extra stationary proposals | Combined proposed returns | Proposed coverage |
+| ------------------------ | ---------------------: | -------------------------: | ------------------------: | ----------------: |
+| 630–690                  |                 67,833 |                          0 |                   783,320 |            92.41% |
+| 860–920                  |                133,643 |                          0 |                 1,233,160 |            90.27% |
+| 1120–1180                |                 75,635 |                     15,600 |                 1,301,188 |            93.41% |
+| **Total**                |            **277,111** |                 **15,600** |             **3,317,668** |        **91.98%** |
+
+There are 289,147 returns without proposals. Reaching 98% of these three packs requires
+217,011 further assignments. The four passes added zero reviewed returns. They cover
+270 s of the capture and leave the full-recording point coverage unmeasured.
+
+Within the existing 18 m passage review disc, the same union covers 2,161,560 of 2,182,875
+foreground returns (99.02%). For the three core minutes inside that disc it covers 1,246,915
+of 1,251,293 returns (99.65%). These local figures are proposal coverage. The union census
+verified that each assigned return had one proposed owner.
+
+Tracker observation coverage uses visible reference object-rotations as its denominator.
+In the point-only inspection of native samples 419, 421, 424, 426 and 429 of `reserved-860`,
+the adjacent eastern and western masks stayed spatially distinct. At 887.424 s both surfaces
+were visible. The Gaussian replay missed the eastern body
+on that rotation and returned with a new ID. Student-t carried the same eastern ID through
+the encounter. This event identifies a specific continuity failure to inspect and supplies
+no identity evidence for intervals where both bodies are fully hidden.
+
+The captures, native draft packs and per-window receipts live on the attached drive in
+`/Volumes/lidar/evidence/marina-foreground-review-20261202`. The draft packs reuse the
+source point data and have separate capture-bound label journals. Open `reserved-860` in the
+Visualiser Annotation window for the close parallel case. The original frozen reference
+and its sparse masks remain in the identity spike evidence directory.
+
+### Native Visualiser review
+
+After granting the Visualiser access to the generated capture-label folder, all three packs
+opened with their revision 2 label sets. The Visualiser's native proposer generated additional
+point masks for the uncovered foreground. The census took the union in each sample, checked
+every point index against that sample and verified that its proposals did not overlap each
+other or the saved masks. The denominator still includes every recorded foreground return.
+
+| Pack centre interval (s) | Additional native draft returns | Combined draft returns | Draft coverage | More returns needed for 98% |
+| ------------------------ | ------------------------------: | ---------------------: | -------------: | --------------------------: |
+| 630–690                  |                          40,104 |                823,424 |         97.14% |                       7,256 |
+| 860–920                  |                          97,916 |              1,331,076 |         97.43% |                       7,742 |
+| 1120–1180                |                          70,143 |              1,371,331 |         98.44% |                           0 |
+| **Combined**             |                     **208,163** |          **3,525,831** |     **97.75%** |                   **8,848** |
+
+The combined target is 3,534,679 of 3,606,815 returns. Meeting 98% in each pack requires a
+further 14,998 assignments across the first two packs. Before review, 248 saved objects and
+17,691 saved masks all have proposed status. The native proposal layers have proposed status
+as well. The reviewed return count is zero.
+
+The progress ring showed 96%, 93% and 95% “agreed” for the three packs. The imported masks
+lacked an algorithm name in their provenance, so the ring treated their saved points as
+hand-labelled. Its denominator also excludes returns outside the tracker's height band.
+The reviewed coverage comes from saved objects and masks carrying the reviewed status after
+an operator has checked ownership in another view.
+
+In `reserved-860`, the Checks panel flagged an 18-frame gap for `w860p100`. Native proposal 2
+contains 7,202 returns over those same samples, 799–816. In top and side views of samples
+798, 799, 807, 816 and 817, the supported surfaces are consistent with a single body that
+remains visible. This is a candidate to join to the saved mask sequence. The comparison and
+per-pack census are stored beside the local review packs.
+
+### Draft queue for operator review
+
+Revision 3 of each label set corrects the missing algorithm provenance on the imported
+objects and masks. The correction identifies component propagation, residual component
+linking and sensor-fixed occupancy by their original method. The same revision queues the
+native proposal layers as saved draft masks. Their original algorithm names and versions
+remain attached. The 7,202 returns in the checked 18-frame bridge are now queued on
+`w860p100` as draft membership.
+
+The 860–920 s pack gained 10,715 further returns. Each was within 0.48 m of the same draft
+object, with two supporting neighbours in the same scan and corroboration within 0.42 m in
+an adjacent scan after translating by the object's observed centre. A competing nearby
+object prevented assignment.
+
+The 630–690 s pack gained 1,906 returns by that rule, 2,405 corroborated by the settled
+snapshot in force and one other snapshot, and 7,702 supported by recurrence. The recurrence
+pass requires support within 0.22 m in at least three of six neighbouring scans, including
+support before and after the current scan. It keeps returns away from already assigned
+surfaces and groups them into short spatial patches. The scene-supported patches have
+unknown class and await inspection alongside the road-user masks.
+
+| Pack centre interval (s) | Draft returns saved for review | All foreground returns | Draft coverage |
+| ------------------------ | -----------------------------: | ---------------------: | -------------: |
+| 630–690                  |                        835,437 |                847,632 |         98.56% |
+| 860–920                  |                      1,341,791 |              1,366,140 |         98.22% |
+| 1120–1180                |                      1,371,331 |              1,393,043 |         98.44% |
+| **Combined**             |                  **3,548,559** |          **3,606,815** |     **98.38%** |
+
+An independent census of the saved ranges checked for duplicate claims and confirmed the
+draft status and algorithm provenance on every object and mask. All three journals replayed
+through revision 3. The revised masks are available in the Visualiser's Objects list. The
+operator's second-view confirmation governs the reviewed coverage, which starts at zero
+for this queue.
