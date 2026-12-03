@@ -1749,7 +1749,7 @@ export async function mountScenePlayer({
             : "speed unavailable";
         const text = ui.minimumSpeeds
           ? Number.isFinite(mph)
-            ? `Min ${speedText}`
+            ? `Min ${mph > 0 && mph < 0.1 ? "<0.1 mph" : speedText}`
             : ""
           : reviewing
             ? `Track ${t.id} · ${reviewedSpeed}`

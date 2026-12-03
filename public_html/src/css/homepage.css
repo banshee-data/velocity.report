@@ -1448,6 +1448,7 @@ section {
 
 .hero-cloud {
   padding: var(--d-hero-pad) 0 56px;
+  overflow: visible;
 }
 .hero-cloud .home-intro {
   margin-bottom: 1.25rem;
@@ -1456,6 +1457,7 @@ section {
   margin-bottom: 0.5rem;
 }
 .hero-cloud .home-intro .ctas {
+  justify-content: flex-start;
   margin-bottom: 0;
 }
 .hero-cloud .home-evidence {
