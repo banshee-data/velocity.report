@@ -5,6 +5,7 @@ Find the lowest measured passage error among a bounded set of tracker changes du
 requires a separate comparison.
 
 - **Status:** Four association arms scored on the reserved Marina windows
+- **Next comparison:** [Student-t on shipped geometry and with containment across 18 development sites](../../data/experiments/l5id/l5id0025.md)
 - **Evidence:** [Passage results and provenance](../lidar/operations/marina-identity-spike.md#reserved-comparison)
 
 ## Score a passage

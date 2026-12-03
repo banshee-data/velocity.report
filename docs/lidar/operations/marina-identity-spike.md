@@ -314,7 +314,31 @@ time, so these runs do not measure relative processing speed. The reference has 
 adjudicated lane crossings or independent speed measurements.
 
 The local `frozen-v1/deciding-pair.png` shows the two point surfaces and the supported
-centres on five rotations across the Gaussian handoff. The associated tests for Student-t
-configuration, live-to-replay mapping and likelihood costs on Kirk0 passed. A broader
-replay test, `TestOcclusionContinuityExperimentsOnKirk0`, reported a coast-support frame
-mismatch. The same check failed with the pre-spike Go sources from `50b6ee3f0`.
+centres on five rotations across the Gaussian handoff. The Student-t configuration and association tests passed on Kirk0.
+
+## What the Kirk0 coast test measures
+
+The six-second Kirk0 window (70–76 s, six seconds of warm-up) exercises a different part
+of the tracker. With absence explanation enabled, 59 of 60 recorded frame comparisons changed.
+The first difference was two predicted trail points marked `missed_unknown`. Grouping the
+three specific absence reasons under `coasted` for comparison left all 60 frames identical,
+including position, covariance, lifecycle and the distinction between prediction and observation.
+The tracking summary was byte-identical. The pre-spike sources at `50b6ee3f0` failed the old
+comparison too.
+
+| Kirk0 measure      | Default | Absence explanation | Full continuity policy |
+| ------------------ | ------: | ------------------: | ---------------------: |
+| Observed instants  |     429 |                 429 |                    429 |
+| Predicted instants |     379 |                 379 |                    245 |
+| Tracks born        |      13 |                  13 |                     18 |
+| Reacquisitions     |      33 |                  33 |                     28 |
+
+Absence explanation attributed 94 predictions to inferred occlusion and 285 to an unknown
+miss. The full continuity policy shortened prediction and started five more tracks. The
+capture window has no reviewed ownership in this comparison to tell whether those starts
+corrected a mistaken rejoin or split one road user. Keep the recorded reasons and evaluate
+shorter coasts separately against passage labels.
+
+The [development-site screen](../../../data/experiments/l5id/l5id0025.md) compares Student-t
+alone on the shipped geometry, Student-t with containment and the shipped baseline. All use
+the same coasting policy.

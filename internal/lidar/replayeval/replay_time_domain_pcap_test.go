@@ -46,6 +46,11 @@ func kirk0GapWindow(t *testing.T, outDir string) Config {
 // the adapter publishes tracks in map order.
 func trackFingerprint(t *testing.T, dir string) (frames []string, trackFrames int) {
 	t.Helper()
+	return trackFingerprintWithSupport(t, dir, nil)
+}
+
+func trackFingerprintWithSupport(t *testing.T, dir string, project func(string) string) (frames []string, trackFrames int) {
+	t.Helper()
 	reader, err := recorder.NewReplayer(dir)
 	if err != nil {
 		t.Fatalf("open recording %s: %v", dir, err)
@@ -67,6 +72,11 @@ func trackFingerprint(t *testing.T, dir string) (frames []string, trackFrames in
 				trackFrames++
 			}
 			for _, trail := range frame.Tracks.Trails {
+				if project != nil {
+					for i := range trail.Points {
+						trail.Points[i].Support = project(trail.Points[i].Support)
+					}
+				}
 				entries = append(entries, fmt.Sprintf("trail%+v", trail.Points))
 			}
 		}
