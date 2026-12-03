@@ -1,0 +1,1 @@
+- Refit the Lombard–Laguna Web lane guides from [repeat vehicle passages](../../ui/survey-approach-speed.md#lombardlaguna-lane-review), with held-out track checks and local heading checks for approach matching.

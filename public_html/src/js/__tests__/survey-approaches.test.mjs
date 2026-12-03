@@ -119,6 +119,33 @@ test("late, opposite-direction and ambiguous matches fail closed; a missing expo
   assert.equal(pointSegmentDistance(5, 2, { x: 0, y: 0 }, { x: 10, y: 0 }), 2);
 });
 
+test("origin matching follows the local segment instead of the road's overall bearing", () => {
+  const feature = lane("VAN NESS AVE", 0);
+  feature.geometry.coordinates = [
+    [12, -12, 0],
+    [0, 0, 0],
+    [0, 40, 0],
+  ];
+  const profiler = createApproachProfiler(
+    { ...road, features: [feature] },
+    raw,
+    25,
+  );
+  for (let i = 0; i < 3; i++) {
+    profiler.observe({
+      t: i * 250000,
+      tr: [
+        { ...track("turning", 4 + 2 * i, -4 - 2 * i, "car"), vx: 10 },
+        track("outside", 6, -4 - 2 * i, "car"),
+      ],
+    });
+  }
+  const profile = profiler.finish();
+  assert.equal(profile.unassigned, 1);
+  assert.equal(profile.groups[0].speed.count, 1);
+  assert.equal(profile.groups[0].speed.max, 32);
+});
+
 test("approach matching only uses windows from the current recording part", () => {
   const header = {
     start_ns: "1000000000",

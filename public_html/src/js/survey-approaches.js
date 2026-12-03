@@ -74,21 +74,27 @@ function laneEvidence(collection, header) {
     )
       return [];
     const angle = ((bearing - heading) * Math.PI) / 180;
-    const direction = [Math.sin(angle), Math.cos(angle)];
     const points = feature.geometry.coordinates;
+    const [first, last] = [points[0], points.at(-1)];
+    // The saved bearing orients the path. Measured heading must agree with
+    // the segment alongside the vehicle, including on a curved approach.
+    const order = Math.sign(
+      (last[0] - first[0]) * Math.sin(angle) +
+        (last[1] - first[1]) * Math.cos(angle),
+    );
     const segments = [];
     for (let i = 1; i < points.length; i++) {
       const [x, y] = points[i - 1];
       const dx = points[i][0] - x;
       const dy = points[i][1] - y;
-      if (Number.isFinite(x) && Number.isFinite(y) && Math.hypot(dx, dy) > 0.1)
-        segments.push({ x, y, dx, dy, squaredLength: dx * dx + dy * dy });
+      const length = Math.hypot(dx, dy);
+      if (order && Number.isFinite(x) && Number.isFinite(y) && length > 0.1)
+        segments.push({ x, y, dx, dy, length, order });
     }
     return segments.length
       ? [
           {
             key,
-            direction,
             width,
             segments,
             windows,
@@ -102,28 +108,32 @@ function laneEvidence(collection, header) {
   });
 }
 
-function distanceToLane(track, lane) {
-  let distance = Infinity;
-  for (const { x, y, dx, dy, squaredLength } of lane.segments) {
+function laneScore(track, lane, speed) {
+  let best = Infinity;
+  for (const { x, y, dx, dy, length, order } of lane.segments) {
+    const forward =
+      (order * (track.vx * dx + track.vy * dy)) / (speed * length);
+    if (forward < MIN_FORWARD_COSINE) continue;
     const vx = track.x - x;
     const vy = track.y - y;
-    const along = Math.max(0, Math.min(1, (vx * dx + vy * dy) / squaredLength));
-    distance = Math.min(distance, Math.hypot(vx - along * dx, vy - along * dy));
+    const along = Math.max(
+      0,
+      Math.min(1, (vx * dx + vy * dy) / (length * length)),
+    );
+    const distance = Math.hypot(vx - along * dx, vy - along * dy);
+    if (distance <= lane.width / 2 + 0.5)
+      best = Math.min(best, distance + (1 - forward) * 2);
   }
-  return distance;
+  return best;
 }
 
 function candidate(track, lanes, at, speed) {
   const choices = new Map();
   for (const lane of lanes) {
     if (!laneWindowContains(lane.windows, at)) continue;
-    const forward =
-      (track.vx * lane.direction[0] + track.vy * lane.direction[1]) / speed;
-    if (forward < MIN_FORWARD_COSINE) continue;
-    const distance = distanceToLane(track, lane);
-    if (distance > lane.width / 2 + 0.5) continue;
-    const score = distance + (1 - forward) * 2;
-    choices.set(lane.key, Math.min(choices.get(lane.key) ?? Infinity, score));
+    const score = laneScore(track, lane, speed);
+    if (Number.isFinite(score))
+      choices.set(lane.key, Math.min(choices.get(lane.key) ?? Infinity, score));
   }
   const [first, second] = [...choices].sort((a, b) => a[1] - b[1]);
   return first && (!second || second[1] - first[1] >= 0.35) ? first[0] : null;

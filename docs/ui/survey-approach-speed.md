@@ -8,7 +8,7 @@ histograms update in place. **All approaches** returns to the recording-wide vie
 
 An approach groups the saved Gerardus travel lanes with the same street and direction. The Web
 build uses their sensor-frame positions, widths and bearings. It looks for repeated positions
-with compatible motion near a lane during the first five seconds of a track's movement. An
+with motion along the nearby lane segment during the first five seconds of a track's movement. An
 assignment requires at least 2.5 m of progress over a minimum of 0.4 seconds. Similar matches
 from different approaches are treated as ambiguous. The build uses the recording's available
 placement coverage and retains the first supported origin through subsequent turns and lane
@@ -19,22 +19,6 @@ Drawing, clicking and origin matching share each lane's reviewed windows in the 
 export. A window applies to the named recording part and includes its start up to its end time.
 An explicitly empty window list hides the lane and excludes it from matching. Exports from
 before reviewed windows were introduced still use their recording-level placement coverage.
-
-In the Lombard–Laguna preview (`2026-09-02T1758Z`), Chromium displayed four of eight saved
-paths at 03:35. A click on an inactive path left the direction clear. A click on an active path
-selected eastbound Lombard. Seeking to 05:05 displayed the next window's one path, and 10:00.6
-cleared the overlay after that window ended.
-
-At the same Lombard–Laguna frame, toggling the mapped street-centreline layer reproduced the
-X independently of the four reviewed lane strokes. DataSF segments `8456101`, `8456201`,
-`8457101` and `8457201` join at one basemap node. The public survey renderer excludes mapped
-centrelines and lane proposals. It draws saved lanes within their reviewed windows, including
-any gaps between approved approaches. [DataSF street centrelines](https://data.sfgov.org/d/3psu-pn9h)
-
-In the first reviewed window, 1,550 of 1,749 moving car-labelled samples within 14 m of that
-node had velocity within 20° of the local Lombard axis. These are replay samples, with multiple
-samples per track. They describe the dominant movement through the junction. Reviewing individual
-turns or extending a saved lane across a gap requires passage evidence.
 
 The comparison uses one peak per car track from the recording's existing speed summary. Car tracks
 with unknown origins stay in the recording-wide denominator. Direction percentages use the number
@@ -50,6 +34,53 @@ same origin rules support them. Lane association alone is weak evidence for obje
 these tracks with the tracker classifications and observed passages before proposing label changes.
 The public page carries aggregate statistics. It uses the same part and cohort as the existing
 recording histogram.
+
+## Lombard–Laguna lane review
+
+At 03:35 in recording `2026-09-02T1758Z`, four active path sections form two observed Lombard
+through guides. Their playback windows retain the reviewed source part and time intervals. Each pair
+meets at a station crossed by the same through movements. Laguna turns and lane changes remain
+visible in the vehicle trails. The published vector asset contains no DataSF street centrelines.
+
+The older DataSF segments `8456101`, `8456201`, `8457101` and `8457201` converged at
+one street-network node. Gerardus's original lane fitter built stations along those mapped
+segments and placed each lane at an offset perpendicular to the station tangent. The saved
+operator revisions inherited the angled ends. Removing the city layer removed the mapped X,
+while the approved sections still retained the bends. Four original segments disagreed with
+the median nearby vehicle heading by 31–34° in the first reviewed window. A whole-path bearing
+and a whole-window review could pass despite these local errors.
+[DataSF street centrelines](https://data.sfgov.org/d/3psu-pn9h)
+
+The survey asset was refitted in sensor metres using repeat measured motor-vehicle passages in
+the six reviewed time intervals. The recording SHA-256 is
+`a9e3cb82316e03bae6fe9126ef2b8d8e2aec9536a9356256df12e9ce8af25a33`.
+The input is the frozen `placement-release-20261202` measured-track support from that recording.
+The velocity and position observations were accepted only along uninterrupted longitudinal
+movement at 2.5 m/s or more. Each distinct track contributed at most one position per 2 m
+cross-section. A hash of track identity reserved about one third of tracks for checking.
+The fit used lateral medians from the remaining tracks, weighted towards the reviewed interval,
+with continuous piecewise-linear sections and heights from the existing road surface.
+It used the saved lane labels, widths and time intervals as review metadata.
+
+The table compares absolute lateral residuals against the same held-out passages at stations
+covered by both versions. A vehicle can contribute at several stations. The last column is the
+90th percentile, which describes fit to the observed passages.
+
+| First-window section                       | Held-out vehicle crossings at sampled stations | 90th-percentile residual, original → refitted |
+| ------------------------------------------ | ---------------------------------------------: | --------------------------------------------: |
+| Eastbound, east of the junction (`TCJB0N`) |                                            143 |                               3.45 m → 0.24 m |
+| Westbound, east of the junction (`87C08Q`) |                                             24 |                               1.70 m → 0.42 m |
+| Eastbound, west of the junction (`CMXPY9`) |                                            177 |                               2.34 m → 0.30 m |
+| Westbound, west of the junction (`X0WZXZ`) |                                            204 |                               0.58 m → 0.45 m |
+
+Across the nine refitted sections the peak departure from the sensor's longitudinal axis was
+5.8°. The later eastbound section ending in `NJRY13` traded a 0.29 m held-out residual at the
+90th percentile for 0.62 m after the refit. The shorter, smoother section stays within those
+passages. The public test checks every released section for the observed longitudinal shape,
+dataset provenance, and recording scope and checks that the active pairs meet at 03:35. The
+speed comparison also checks vehicle motion against the local lane segment. These are checks on
+tracked movements and public geometry. Painted lane boundaries and additional turn movements
+require separate field or passage evidence.
 
 ## Local preview and release coverage
 
