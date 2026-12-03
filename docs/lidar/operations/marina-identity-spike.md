@@ -444,3 +444,35 @@ The captures, native draft packs and per-window receipts live on the attached dr
 source point data and have separate capture-bound label journals. Open `reserved-860` in the
 Visualiser Annotation window for the close parallel case. The original frozen reference
 and its sparse masks remain in the identity spike evidence directory.
+
+### Native Visualiser review
+
+After granting the Visualiser access to the generated capture-label folder, all three packs
+opened with their revision 2 label sets. The Visualiser's native proposer generated additional
+point masks for the uncovered foreground. The census took the union in each sample, checked
+every point index against that sample and verified that its proposals did not overlap each
+other or the saved masks. The denominator still includes every recorded foreground return.
+
+| Pack centre interval (s) | Additional native draft returns | Combined draft returns | Draft coverage | More returns needed for 98% |
+| ------------------------ | ------------------------------: | ---------------------: | -------------: | --------------------------: |
+| 630–690                  |                          40,104 |                823,424 |         97.14% |                       7,256 |
+| 860–920                  |                          97,916 |              1,331,076 |         97.43% |                       7,742 |
+| 1120–1180                |                          70,143 |              1,371,331 |         98.44% |                           0 |
+| **Combined**             |                     **208,163** |          **3,525,831** |     **97.75%** |                   **8,848** |
+
+The combined target is 3,534,679 of 3,606,815 returns. Meeting 98% in each pack requires a
+further 14,998 assignments across the first two packs. Before review, 248 saved objects and
+17,691 saved masks all have proposed status. The native proposal layers have proposed status
+as well. The reviewed return count is zero.
+
+The progress ring showed 96%, 93% and 95% “agreed” for the three packs. The imported masks
+lacked an algorithm name in their provenance, so the ring treated their saved points as
+hand-labelled. Its denominator also excludes returns outside the tracker's height band.
+The reviewed coverage comes from saved objects and masks carrying the reviewed status after
+an operator has checked ownership in another view.
+
+In `reserved-860`, the Checks panel flagged an 18-frame gap for `w860p100`. Native proposal 2
+contains 7,202 returns over those same samples, 799–816. In top and side views of samples
+798, 799, 807, 816 and 817, the supported surfaces are consistent with a single body that
+remains visible. This is a candidate to join to the saved mask sequence. The comparison and
+per-pack census are stored beside the local review packs.
