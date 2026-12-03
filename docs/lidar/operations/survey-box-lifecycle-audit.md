@@ -904,6 +904,9 @@ The final corpus agreement and direction receipts have SHA-256
 `08248b8c8857376194345a456f56145eff4563d349f7f50b87460369c5bdc792` and
 `a230893cbab70620b67d7e09cb857cab7c605bbab85eee4517ecc9a031f7e258`.
 
+The [24-survey lane review completion plan](../../plans/lidar-survey-lane-review-completion-plan.md)
+uses this frozen corpus to set the review standard and the follow-up queue for each site.
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The

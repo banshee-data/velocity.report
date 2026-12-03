@@ -15,6 +15,9 @@ that frozen geometry for tracker confidence and interactive survey approach view
 - **Companion plans:** [lane review across the city](lidar-lane-review-citywide-plan.md), [lane snapshot and attribution](lidar-lane-snapshot-and-attribution-plan.md), [web scene export](lidar-web-scene-export-plan.md), [city view](lidar-city-view-plan.md), [SF layered roads](ui-sf-layered-roads-plan.md); Gerardus [lane proposals](https://github.com/banshee-data/gerardus/blob/main/docs/plans/LANE-PROPOSALS.md), [road surface](https://github.com/banshee-data/gerardus/blob/main/docs/plans/ROAD-SURFACE.md) and [road client interface](https://github.com/banshee-data/gerardus/blob/main/docs/INTERFACE-ROAD-CLIENT.md)
 - **Canonical:** [vector scene map](../lidar/architecture/vector-scene-map.md)
 
+The [24-survey lane review completion plan](lidar-survey-lane-review-completion-plan.md) tracks
+what is saved, which paths have verified playback windows, and the remaining review by site.
+
 ## Motivation
 
 An operator can settle lanes in the visualiser, yet those decisions are not consistently visible
