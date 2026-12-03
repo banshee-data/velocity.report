@@ -323,3 +323,7 @@ Historical schema inventories describe their original state; implementation foll
 [D-31 cutovers](platform-vocabulary-and-data-model-plan.md#phase-1-under-d-31-three-renames)
 and the [compatibility register](../platform/operations/compatibility-register.md).
 New storage relationships remain Phase 2.
+
+The [roadside background tree audit](../lidar/operations/survey-background-tree-audit.md)
+checks the link from settled grid returns to Gerardus registration targets and
+the survey vectors.

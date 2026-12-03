@@ -4,8 +4,8 @@ import { trackSpeedBand } from "./survey-track-speed.js";
 import {
   analyseStopFrames,
   captureCadence,
+  highMinimumPassages,
   nearbyCleanTracks,
-  previewPassages,
   sortStopCandidates,
   SPEED_ROUNDING,
 } from "./survey-stop-metrics.js";
@@ -18,8 +18,8 @@ function speedText(mph) {
   return `${mph === 0 ? "0" : n(truncateMph(mph, 2))} mph`;
 }
 
-function chart(content, label, height) {
-  return `<svg class="stop-review__chart" viewBox="0 0 352 ${height}" role="img" aria-label="${label}">${content}</svg>`;
+function chart(content, label, width) {
+  return `<svg class="stop-review__chart" viewBox="0 0 ${width} 117" role="img" aria-label="${label}">${content}</svg>`;
 }
 
 function line(x1, y1, x2, y2, attributes = "") {
@@ -51,7 +51,7 @@ function minimumMarker(minimum, start, x, y, allowance) {
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Minimum ${speedText(mph)} at ${n(time - start, 1)} s into the track</title>${marks}</g>`;
 }
 
-function timeChart(track) {
+function timeChart(track, width) {
   const samples = track.samples.filter((row) => row.usable);
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const { start, end, minimum, samplingAllowance } = track;
@@ -60,7 +60,9 @@ function timeChart(track) {
     (max, row) => Math.max(max, (row.speed + SPEED_ROUNDING) * MPS_TO_MPH),
     2,
   );
-  const x = (time) => 37 + ((time - start) * 301) / duration;
+  const left = 34;
+  const right = width - 16;
+  const x = (time) => left + ((time - start) * (right - left)) / duration;
   const y = (mph) => 95 - (mph * 74) / upper;
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
@@ -76,11 +78,11 @@ function timeChart(track) {
   let marks = [0, upper / 2, upper]
     .map(
       (speed) =>
-        line(37, y(speed), 338, y(speed), 'class="stop-grid"') +
-        `<text x="32" y="${n(y(speed) + 3, 1)}" text-anchor="end">${n(speed, 1)}</text>`,
+        line(left, y(speed), right, y(speed), 'class="stop-grid"') +
+        `<text x="${left - 5}" y="${n(y(speed) + 3, 1)}" text-anchor="end">${n(speed, 1)}</text>`,
     )
     .join("");
-  marks += '<text x="37" y="12">mph</text>';
+  marks += `<text x="${left}" y="12">mph</text>`;
   for (const time of [start, start + duration / 2, end])
     marks += `<text x="${n(x(time), 1)}" y="110" text-anchor="middle">${n(time - start, 1)} s</text>`;
   for (const [band, segments] of traces)
@@ -94,11 +96,11 @@ function timeChart(track) {
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
   return {
-    html: chart(marks, "Selected track speed over time", 117),
+    html: chart(marks, "Selected track speed over time", width),
     x: (time) => (time >= start && time <= end ? x(time) : null),
     timeAt: (pixel) =>
-      pixel >= 37 && pixel <= 338
-        ? start + ((pixel - 37) * duration) / 301
+      pixel >= left && pixel <= right
+        ? start + ((pixel - left) * duration) / (right - left)
         : null,
   };
 }
@@ -108,25 +110,30 @@ function trackType(classification) {
   return roadUserKind(classification) === "cycle" ? "bike" : "other";
 }
 
-function candidateRow(track, active) {
+function kindLabel(classification) {
+  if (classification === "unclassified") return "Unknown";
+  return trackType(classification) === "bike"
+    ? "Cycle"
+    : classification.charAt(0).toUpperCase() + classification.slice(1);
+}
+
+function candidateRow(track, active, hovered, suggested) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
   button.className = "stop-review__row";
   button.dataset.stopCandidate = track.id;
   button.setAttribute("aria-pressed", String(track === active));
+  button.toggleAttribute("data-stop-hovered", track === hovered);
+  button.toggleAttribute(
+    "data-stop-highlight",
+    track === suggested && track === active,
+  );
 
-  const title = document.createElement("span");
   const kind = document.createElement("span");
   const minimum = document.createElement("span");
-  title.textContent = `Track ${track.id}`;
-  if (track.ids.length > 1) title.title = `Linked IDs: ${track.ids.join(", ")}`;
   kind.className = "stop-review__type";
-  kind.textContent =
-    trackType(track.classification) === "bike"
-      ? "Cycle"
-      : track.classification.charAt(0).toUpperCase() +
-        track.classification.slice(1);
+  kind.textContent = kindLabel(track.classification);
   minimum.className = "stop-review__minimum";
   const mph = track.minimum ? track.minimum.speed * MPS_TO_MPH : null;
   minimum.textContent = speedText(mph);
@@ -134,9 +141,9 @@ function candidateRow(track, active) {
   if (band) minimum.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${title.textContent}, ${kind.textContent}, minimum speed ${mph == null ? "unavailable" : minimum.textContent}`,
+    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : minimum.textContent}, track ${track.id}`,
   );
-  button.append(title, kind, minimum);
+  button.append(kind, minimum);
   item.append(button);
   return item;
 }
@@ -169,8 +176,11 @@ export function mountStopReview(root, session) {
   let unavailable = 0;
   let byId = new Map();
   let filtered = [];
+  let highMinimum = [];
   let ordered = [];
   let active;
+  let suggested;
+  let hovered;
   let pinned = false;
   let positionBin = null;
   let displayed = PAGE;
@@ -180,15 +190,22 @@ export function mountStopReview(root, session) {
   let timeToX;
   let xToTime;
   let playhead;
+  let chartWidth;
 
   function redraw() {
-    plotTitle.textContent = active ? `Track ${active.id} speed` : "Track speed";
-    const result = active ? timeChart(active) : { html: "" };
+    const track = hovered ?? active;
+    chartWidth = plot.clientWidth;
+    plotTitle.textContent = track
+      ? `${kindLabel(track.classification)} speed`
+      : "Track speed";
+    const result = track
+      ? timeChart(track, Math.max(112, chartWidth))
+      : { html: "" };
     plot.innerHTML = result.html;
     timeToX = result.x;
     xToTime = result.timeAt;
     playhead = plot.querySelector("[data-stop-playhead]");
-    plotSummary.textContent = active
+    plotSummary.textContent = track
       ? "Speed unavailable"
       : "No track selected.";
     plotSummary.hidden = Boolean(result.html);
@@ -205,11 +222,30 @@ export function mountStopReview(root, session) {
     }
   }
 
-  function tick({ seconds }) {
+  const observer = new ResizeObserver(() => {
+    if (plot.clientWidth !== chartWidth) redraw();
+  });
+  observer.observe(plot);
+
+  function suggestionAt(seconds) {
+    const visible = (track) => seconds >= track.start && seconds <= track.end;
+    if (suggested && highMinimum.includes(suggested) && visible(suggested))
+      return suggested;
+    return highMinimum.find(visible);
+  }
+
+  function tick({ seconds, playing }) {
+    const leftTrack =
+      playing &&
+      pinned &&
+      !mode &&
+      (seconds < active.start - 0.5 || seconds > active.end + 0.2);
+    if (leftTrack) pinned = false;
     if (
       candidates &&
-      sort.value === "nearby" &&
-      Math.floor(seconds / 5) !== positionBin
+      (leftTrack ||
+        suggested !== suggestionAt(seconds) ||
+        (sort.value === "nearby" && Math.floor(seconds / 5) !== positionBin))
     )
       refreshAt(seconds);
     updatePlayhead(seconds);
@@ -219,15 +255,23 @@ export function mountStopReview(root, session) {
     rows.replaceChildren(
       ...ordered
         .slice(0, displayed)
-        .map((track) => candidateRow(track, active)),
+        .map((track) => candidateRow(track, active, hovered, suggested)),
     );
     more.hidden = displayed >= ordered.length;
   }
 
   function syncTrackFocus() {
     session.interaction.setReviewTracks(active?.ids ?? [], {
-      focused: pinned || Boolean(mode),
+      focused:
+        pinned || Boolean(mode) || (active != null && active === suggested),
+      hoverIds: hovered?.ids ?? null,
     });
+  }
+
+  function rowFor(track) {
+    return [...rows.querySelectorAll("[data-stop-candidate]")].find(
+      (entry) => entry.dataset.stopCandidate === track?.id,
+    );
   }
 
   function select(track, seek) {
@@ -235,10 +279,7 @@ export function mountStopReview(root, session) {
     syncTrackFocus();
     const old = rows.querySelector('[aria-pressed="true"]');
     old?.setAttribute("aria-pressed", "false");
-    const button = [...rows.querySelectorAll("[data-stop-candidate]")].find(
-      (entry) => entry.dataset.stopCandidate === track?.id,
-    );
-    button?.setAttribute("aria-pressed", "true");
+    rowFor(track)?.setAttribute("aria-pressed", "true");
     if (track && seek)
       session.playback.seek(track.minimum?.time ?? track.start, {
         fromTrackReview: true,
@@ -252,10 +293,12 @@ export function mountStopReview(root, session) {
     ordered = nearby
       ? nearbyCleanTracks(filtered, seconds)
       : sortStopCandidates(filtered, sort.value);
+    suggested = suggestionAt(seconds);
     const nextTrack =
-      pinned || mode || (!nearby && ordered.includes(active))
+      pinned || mode
         ? active
-        : ordered[0];
+        : (suggested ??
+          (!nearby && ordered.includes(active) ? active : ordered[0]));
     if (
       filtered.includes(nextTrack) &&
       !ordered.slice(0, PAGE).includes(nextTrack)
@@ -269,6 +312,8 @@ export function mountStopReview(root, session) {
       scroller.scrollTop = 0;
     }
     renderRows();
+    if (suggested && active === suggested && !pinned && !mode)
+      revealSelectedRow();
     let message = unavailable ? "Some track data is unavailable." : "";
     if (!candidates.length) message = "No tracks available.";
     else if (!filtered.length && !ordered.length)
@@ -291,6 +336,7 @@ export function mountStopReview(root, session) {
     filtered = candidates.filter(({ classification }) =>
       types.has(trackType(classification)),
     );
+    highMinimum = highMinimumPassages(filtered);
     if (!filtered.includes(active)) pinned = false;
     refreshAt(session.playback.snapshot().seconds, true);
   }
@@ -306,7 +352,7 @@ export function mountStopReview(root, session) {
     syncTrackFocus();
   }
 
-  function playTrack(track, from = 0) {
+  function playTrack(track) {
     select(track, false);
     const start = Math.max(0, track.start - 0.5);
     const end = Math.min(session.duration, track.end + 0.5);
@@ -319,9 +365,8 @@ export function mountStopReview(root, session) {
         else endMode();
       },
     });
-    const entry = from >= start && from < end ? from : start;
-    if (session.playback.snapshot().seconds !== entry)
-      session.playback.seek(entry);
+    if (session.playback.snapshot().seconds !== start)
+      session.playback.seek(start);
     session.playback.setPlaying(true);
   }
 
@@ -337,31 +382,14 @@ export function mountStopReview(root, session) {
     }
   }
 
-  function playEntry(index, from) {
+  function playEntry(index) {
     queueIndex = index;
     const track = queue[index];
-    playTrack(track, from);
+    playTrack(track);
     refreshAt(session.playback.snapshot().seconds);
     revealSelectedRow();
     previous.disabled = index === 0;
     next.disabled = index === queue.length - 1;
-  }
-
-  function playReview() {
-    if (mode) return false;
-    const { seconds } = session.playback.snapshot();
-    if (pinned && active) {
-      mode = "track";
-      playTrack(active, seconds);
-      return true;
-    }
-    const preview = previewPassages(filtered);
-    if (!preview.length) return false;
-    const nextPass = preview.findIndex((track) => seconds < track.end);
-    mode = "preview";
-    queue = preview;
-    playEntry(Math.max(0, nextPass), nextPass < 0 ? 0 : seconds);
-    return true;
   }
 
   function selectManually(track, seek) {
@@ -374,10 +402,46 @@ export function mountStopReview(root, session) {
     revealSelectedRow();
   }
 
+  function trackAt(x, y) {
+    const id = session.interaction.trackAt(x, y, { includeTrails: true });
+    return id == null ? undefined : byId.get(String(id));
+  }
+
+  function setHover(track) {
+    if (track === hovered) return;
+    rowFor(hovered)?.removeAttribute("data-stop-hovered");
+    hovered = track;
+    rowFor(hovered)?.setAttribute("data-stop-hovered", "");
+    syncTrackFocus();
+    redraw();
+  }
+
+  let hoverPoint;
+  let hoverFrame = 0;
+  let lastPick = -Infinity;
+  function sampleHover(now) {
+    hoverFrame = 0;
+    if (!hoverPoint) return;
+    if (now - lastPick >= 80) {
+      lastPick = now;
+      setHover(trackAt(hoverPoint.x, hoverPoint.y));
+    }
+    hoverFrame = requestAnimationFrame(sampleHover);
+  }
+
+  function clearHover() {
+    hoverPoint = undefined;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    lastPick = -Infinity;
+    setHover(undefined);
+  }
+
   let down = null;
   canvas?.addEventListener(
     "pointerdown",
     (event) => {
+      clearHover();
       down =
         event.isPrimary && event.button === 0
           ? { id: event.pointerId, x: event.clientX, y: event.clientY }
@@ -393,6 +457,9 @@ export function mountStopReview(root, session) {
         Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6
       )
         down = null;
+      if (event.pointerType === "touch" || event.buttons) return;
+      hoverPoint = { x: event.clientX, y: event.clientY };
+      if (!hoverFrame) hoverFrame = requestAnimationFrame(sampleHover);
     },
     { signal },
   );
@@ -400,9 +467,11 @@ export function mountStopReview(root, session) {
     "pointercancel",
     () => {
       down = null;
+      clearHover();
     },
     { signal },
   );
+  canvas?.addEventListener("pointerleave", clearHover, { signal });
   canvas?.addEventListener(
     "pointerup",
     (event) => {
@@ -411,10 +480,7 @@ export function mountStopReview(root, session) {
         Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 6;
       down = null;
       if (!tap) return;
-      const id = session.interaction.trackAt(event.clientX, event.clientY, {
-        includeTrails: true,
-      });
-      if (id != null) selectManually(byId.get(String(id)), false);
+      selectManually(trackAt(event.clientX, event.clientY), false);
     },
     { signal },
   );
@@ -478,9 +544,12 @@ export function mountStopReview(root, session) {
     if (point.y < 20 || point.y > 95) return;
     const time = xToTime?.(point.x);
     if (time == null) return;
+    const track = hovered ?? active;
+    if (!track) return;
+    clearHover();
     endMode();
     pinned = true;
-    syncTrackFocus();
+    select(track, false);
     session.playback.setPlaying(false);
     session.playback.seek(Math.max(active.start, Math.min(active.end, time)), {
       fromTrackReview: true,
@@ -524,16 +593,14 @@ export function mountStopReview(root, session) {
     signal,
   });
   next.addEventListener("click", () => playEntry(queueIndex + 1), { signal });
-  let scrubbed = false;
   session.playback.setReviewControls({
-    play: playReview,
     seek(seconds, { keepTrack = false } = {}) {
-      scrubbed = true;
+      clearHover();
       endMode();
       session.playback.setPlaying(false);
       if (!keepTrack) pinned = false;
       session.playback.seek(seconds, { fromTrackReview: true });
-      if (candidates && sort.value === "nearby") refreshAt(seconds, true);
+      if (candidates) refreshAt(seconds, true);
     },
   });
   const detach = session.playback.onChange(tick);
@@ -555,7 +622,6 @@ export function mountStopReview(root, session) {
       candidates.flatMap((track) => track.ids.map((id) => [id, track])),
     );
     refreshTracks();
-    if (!scrubbed && session.playback.snapshot().playing) playReview();
   })().catch(() => {
     if (signal.aborted) return;
     status.hidden = false;
@@ -564,6 +630,8 @@ export function mountStopReview(root, session) {
 
   return () => {
     controller.abort();
+    cancelAnimationFrame(hoverFrame);
+    observer.disconnect();
     detach();
     session.playback.setReviewControls(null);
   };

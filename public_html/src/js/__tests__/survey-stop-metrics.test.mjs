@@ -4,7 +4,7 @@ import {
   analyseStopFrames,
   captureCadence,
   nearbyCleanTracks,
-  previewPassages,
+  highMinimumPassages,
   sortStopCandidates,
 } from "../survey-stop-metrics.js";
 
@@ -137,28 +137,26 @@ test("the nearby list screens short, jumping, and discontinuous tracks and follo
   );
 });
 
-test("the default play shortlist samples one clean car per four and includes contrasting speeds", () => {
-  const tracks = Array.from({ length: 9 }, (_, i) => ({
-    start: 10 * i,
-    minimum: { speed: i % 4 },
+test("automatic highlights select clean cars with higher sampled minima and favour the longer tie", () => {
+  const passage = (id, speed, overrides = {}) => ({
+    id,
+    start: 0,
+    end: 10,
+    minimum: { speed },
     classification: "car",
     clean: true,
-  }));
-  const shortlist = previewPassages([
-    ...tracks,
-    { start: 7, minimum: { speed: 20 }, classification: "car", clean: false },
-    {
-      start: 8,
-      minimum: { speed: 20 },
-      classification: "cyclist",
-      clean: true,
-    },
+    ...overrides,
+  });
+  const highlighted = highMinimumPassages([
+    passage("rolling", 3),
+    passage("long", 3, { end: 18 }),
+    passage("fastest", 4),
+    passage("slow", 2),
+    passage("jumping", 20, { clean: false }),
+    passage("cycle", 20, { classification: "cyclist" }),
   ]);
-  assert.equal(shortlist.length, 3);
-  assert.ok(shortlist.some(({ minimum }) => minimum.speed === 0));
-  assert.ok(shortlist.some(({ minimum }) => minimum.speed === 3));
   assert.deepEqual(
-    shortlist.map(({ start }) => Math.floor(start / 40)),
-    [0, 1, 2],
+    highlighted.map(({ id }) => id),
+    ["fastest", "long", "rolling"],
   );
 });

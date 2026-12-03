@@ -400,9 +400,7 @@ layout: survey.njk
           </button>
         </div>
         <div class="sv-lens__panel" id="lens-panel" data-lens-panel>
-          {% if stopReview %}
-          {% include "survey/stop-review.njk" %}
-          {% else %}
+          {% if not stopReview %}
           <div class="sv-lens__summary" id="lens-summary">
           {% for rec in view.recordings %}{% if rec.speed %}
           <div class="sv-lens__headline" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
@@ -499,6 +497,7 @@ layout: survey.njk
             {% endif %}
           </div>
           <p id="scene-stats" class="scene-transport__stats"></p>
+          {% if stopReview %}{% include "survey/stop-review.njk" %}{% endif %}
           </div>
           </div>
         </div>

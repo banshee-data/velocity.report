@@ -2553,23 +2553,53 @@ body:has(.sv-shell) {
 .scene-page--stop-review .scene-stage__tip {
   text-align: left;
 }
-.stop-review__tracks {
-  position: absolute;
-  z-index: 3;
-  top: 20px;
-  right: var(--lens-sidebar-inset);
-  width: min(320px, calc(100% - 2 * var(--lens-sidebar-inset)));
-  gap: 5px;
-  padding: 8px;
+.scene-page--stop-review .sv-lens .sv-lens__timeline {
+  display: block;
+  grid-area: 3 / 1;
+  position: relative;
+  z-index: 2;
+  margin: 4px var(--lens-inline-inset) 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--lens-card-radius);
+  background: var(--lens-hud);
 }
-.stop-review__tracks .sv-lens__card-head {
+.scene-page--stop-review .sv-lens .sv-lens__transport {
+  padding: 6px 8px;
+}
+.stop-review__tracks {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__toolbar {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 5px;
+}
+.stop-review__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(112px, 1fr);
   gap: 8px;
+}
+.stop-review__list {
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-2);
+}
+.stop-review__list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 5px 3px;
+  color: var(--mute);
+  font-size: 0.72rem;
 }
 .stop-review__options {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 5px;
 }
 .stop-review__options select,
@@ -2586,7 +2616,7 @@ body:has(.sv-shell) {
   position: relative;
 }
 .stop-review__options select {
-  max-width: 132px;
+  max-width: 148px;
 }
 .stop-review__filter summary {
   cursor: pointer;
@@ -2595,7 +2625,7 @@ body:has(.sv-shell) {
 .stop-review__filter fieldset {
   position: absolute;
   z-index: 1;
-  inset: calc(100% + 4px) 0 auto auto;
+  inset: auto auto calc(100% + 4px) 0;
   min-width: max-content;
   margin: 0;
   padding: 4px 8px;
@@ -2634,6 +2664,7 @@ body:has(.sv-shell) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line-2) transparent;
+  scrollbar-width: thin;
 }
 .stop-review__rows {
   list-style: none;
@@ -2645,7 +2676,7 @@ body:has(.sv-shell) {
 }
 .stop-review__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   width: 100%;
   padding: 2px 5px;
   min-height: 25px;
@@ -2660,7 +2691,8 @@ body:has(.sv-shell) {
   cursor: pointer;
 }
 .stop-review__row:hover,
-.stop-review__row[aria-pressed="true"] {
+.stop-review__row[aria-pressed="true"],
+.stop-review__row[data-stop-hovered] {
   background: rgb(75 192 217 / 15%);
 }
 .stop-review__row[aria-pressed="true"] {
@@ -2668,6 +2700,9 @@ body:has(.sv-shell) {
 }
 .stop-review__type {
   color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .stop-review__minimum {
   color: var(--mute);
@@ -2675,13 +2710,14 @@ body:has(.sv-shell) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.stop-review__row[data-stop-highlight] .stop-review__minimum {
+  font-weight: 700;
+}
 .stop-review__more {
   margin-top: 4px;
 }
 .stop-review__plot {
   min-width: 0;
-  border-top: 1px solid var(--line-2);
-  padding-top: 4px;
 }
 .stop-review__plot h3 {
   margin: 0 0 2px;
@@ -2690,7 +2726,7 @@ body:has(.sv-shell) {
 }
 .stop-review__chart {
   width: 100%;
-  max-height: 100px;
+  height: 102px;
   display: block;
   overflow: visible;
   color: var(--text);
@@ -2722,29 +2758,19 @@ body:has(.sv-shell) {
     top: 110px;
     top: calc(anchor(--survey-heading bottom, 126px) - 16px);
   }
-  .scene-page--stop-review .sv-lens__panel {
+  .scene-page--stop-review .sv-lens .sv-lens__panel {
     display: contents;
-  }
-  .scene-page--stop-review .stop-review__tracks {
-    display: grid;
-    top: 190px;
-    top: calc(anchor(--survey-heading bottom, 122px) + 68px);
-    width: min(300px, calc(100% - 2 * var(--lens-sidebar-inset)));
-  }
-  .scene-page--stop-review .stop-review__tracks .sv-lens__card-head {
-    display: flex;
   }
   .stop-review__scroller {
     max-height: 95px;
   }
-  .scene-page--stop-review .sv-lens__timeline {
-    grid-area: 3 / 1;
-    position: relative;
-    z-index: 2;
-    margin: 4px var(--lens-inline-inset) 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--lens-card-radius);
-    background: var(--lens-hud);
+  .stop-review__columns {
+    grid-template-columns: minmax(0, 1.4fr) minmax(132px, 1fr);
+  }
+  .stop-review__row {
+    padding-inline: 4px;
+    gap: 4px;
+    font-size: 0.74rem;
   }
   .scene-page--stop-review .sv-lens__transport .scene-timeline__key {
     display: flex;

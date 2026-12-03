@@ -221,6 +221,48 @@ class FeaturesTest(unittest.TestCase):
             collection, scene_vectors.into_sensor(self.pose), radius
         )
 
+    def test_roadside_tree_keeps_trunk_and_transformed_canopy(self):
+        tree = feature(
+            "trees",
+            {
+                "type": "LineString",
+                "coordinates": [[12, -19, 20], [12.3, -19, 23]],
+            },
+            kind="tree",
+            source="registered-scans",
+            state="proposed",
+            row_id="gms:revision",
+            tree_method="roadside-background-v1",
+            dbh_m=0.38,
+            height_m=7,
+            crown_base_m=3,
+            crown_radius_m=1.5,
+            crown_x_m=13,
+            crown_y_m=-18,
+            crown_base_source="background-grid",
+        )
+        (exported,) = self.features({"features": [tree]})
+        props = exported["properties"]
+        expected = self.features(
+            {
+                "features": [
+                    feature(
+                        "trees",
+                        {
+                            "type": "LineString",
+                            "coordinates": [[13, -18, 25], [13, -18, 26]],
+                        },
+                    )
+                ]
+            }
+        )[0]["geometry"]["coordinates"][0]
+        self.assertEqual(props["crown_centre_sensor_m"], expected)
+        self.assertEqual(props["source_ids"], ["scans"])
+        self.assertEqual(props["dbh_m"], 0.38)
+        self.assertEqual(props["tree_method"], "roadside-background-v1")
+        self.assertNotIn("row_id", props)
+        self.assertNotIn("crown_x_m", props)
+
     def test_coordinates_come_back_in_the_sensor_frame_rounded(self):
         line = {
             "type": "LineString",
