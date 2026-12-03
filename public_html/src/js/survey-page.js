@@ -196,7 +196,12 @@ export function connectSpeedBands(root, session, recording) {
     for (const rect of figure.querySelectorAll("rect[data-band]")) {
       const bin = bins.find((b) => b.from === Number(rect.dataset.band));
       if (!bin) continue;
-      const style = bandBarStyle(bin, selected, rect.dataset.speedTier);
+      const style = bandBarStyle(
+        bin,
+        selected,
+        rect.dataset.speedTier,
+        rect.dataset.speedSeries,
+      );
       rect.setAttribute("opacity", String(style.opacity));
       if (style.stroke) rect.setAttribute("stroke", style.stroke);
       else rect.removeAttribute("stroke");

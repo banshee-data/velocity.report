@@ -217,8 +217,7 @@ export function histogramSvg(speed, opts = {}) {
         x(b.from) + 1 + offset + ((mph - b.from) / (b.to - b.from)) * barWidth;
       for (const { start, end, tier } of paints) {
         const left = n(barX(start));
-        const opacity =
-          histogramOpacity(tier) * (role === "overall" ? overallOpacity : 1);
+        const { opacity } = bandBarStyle(b, null, tier, role);
         out.push(
           `<rect data-band="${b.from}" data-speed-tier="${tier}"${role ? ` data-speed-series="${role}"` : ""} x="${left}" y="${n(top)}" width="${n(barX(end) - left)}" height="${n(pt + ih - top)}" rx="${paints.length === 1 ? 1.5 : 0}" fill="${C[tier]}" opacity="${opacity}"><title>${title}</title></rect>`,
         );
@@ -501,11 +500,16 @@ export function sparklineSvg(speed, opts = {}) {
  * selected every bar returns to the static chart's opacity, so the PNG export
  * of a cleared chart matches the build-time one.
  */
-export function bandBarStyle(bin, selected, tier = surveySpeedTier(bin.from)) {
-  const base = histogramOpacity(tier);
+export function bandBarStyle(
+  bin,
+  selected,
+  tier = surveySpeedTier(bin.from),
+  series,
+) {
+  const multiplier = series === "overall" ? overallOpacity : 1;
   if (selected === null || selected === undefined)
-    return { opacity: base, stroke: null };
+    return { opacity: histogramOpacity(tier) * multiplier, stroke: null };
   return bin.from === selected
-    ? { opacity: 0.95, stroke: C.text }
-    : { opacity: 0.25, stroke: null };
+    ? { opacity: 0.95 * multiplier, stroke: C.text }
+    : { opacity: 0.25 * multiplier, stroke: null };
 }
