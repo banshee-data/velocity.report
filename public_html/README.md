@@ -72,6 +72,9 @@ describes the replay, survey placement and speed-card data.
 `/surveys/` (`src/scenes/index.njk`) lists every survey site; each site page uses
 `src/_layouts/scene.njk`. Both use the dark `survey.njk` layout and `src/css/survey.css`.
 
+The [roadside tree audit](../docs/lidar/operations/survey-background-tree-audit.md)
+checks the fitted trunk and canopy measurements carried by the survey exports.
+
 The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
 browser-key configuration, registration provenance and five-site validation procedure.
 

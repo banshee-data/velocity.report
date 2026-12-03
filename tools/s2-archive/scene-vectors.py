@@ -409,6 +409,23 @@ def number(value):
     return v if math.isfinite(v) else None
 
 
+def tree_centre(props, coordinates, apply):
+    """Place the fitted canopy centroid at its vertical midpoint."""
+    x, y, bottom, top = (
+        number(props.get(key))
+        for key in ("crown_x_m", "crown_y_m", "crown_base_m", "height_m")
+    )
+    if (
+        None in (x, y, bottom, top)
+        or not 0 <= bottom < top
+        or not coordinates
+        or any(len(p) != 3 for p in coordinates)
+    ):
+        return None
+    base = min(coordinates, key=lambda p: p[2])
+    return map_coordinates([x, y, base[2] + (bottom + top) / 2], apply)
+
+
 def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=False):
     """The features within radius_m of the sensor, in its frame, properties pared."""
     kept = []
@@ -462,6 +479,16 @@ def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=Fa
             v = number(props.get(key))
             if v is not None:
                 out[key] = round(v, 2)
+        if layer == "trees" and geometry["type"] == "LineString":
+            if props.get("tree_method") == "roadside-background-v1":
+                out["tree_method"] = props["tree_method"]
+            elif props.get("source") == "registered-scans":
+                out["source_ids"] = ["3dep", "scans"]
+            centre = tree_centre(props, geometry.get("coordinates", []), apply)
+            if centre:
+                out["crown_centre_sensor_m"] = centre
+            if props.get("crown_base_source") in ("3dep", "scans", "background-grid"):
+                out["crown_base_source"] = props["crown_base_source"]
         if layer in ("street_use", "lane_proposals"):
             keys = LANE_PROPERTIES + (
                 ("confidence", "spread_m", "windows_agree_m", "field_ids")
@@ -632,7 +659,17 @@ def ground_mesh(grid, apply, radius_m=RADIUS_M):
     }
 
 
-def build_collection(site, title, assets, base=None, scan_id=None, radius_m=RADIUS_M):
+def build_collection(
+    site,
+    title,
+    assets,
+    base=None,
+    scan_id=None,
+    radius_m=RADIUS_M,
+    *,
+    snapshot=None,
+    record_id=None,
+):
     """The scene's vectors, or NoPose when the site has no accepted pose."""
     l16, _ = scene_cell(site)
     if not l16:
@@ -640,11 +677,11 @@ def build_collection(site, title, assets, base=None, scan_id=None, radius_m=RADI
     served = served_layers(l16, base)
     if served is None:
         raise NoPose(f"Gerardus does not serve {l16}")
-    model, scan, record = accepted_scan(l16, scan_id, base)
+    model, scan, record = accepted_scan(l16, scan_id, base, record_id=record_id)
     pose = scan["pose"]
     gerardus_site, sources = site_sources(l16, base)
     layers = wanted_layers(served)
-    collection = site_geometry(l16, layers, base)
+    collection = snapshot if snapshot is not None else site_geometry(l16, layers, base)
     features = scene_features(collection, into_sensor(pose), radius_m)
 
     background_path = os.path.join(assets, "background", "background.json.gz")
@@ -928,7 +965,7 @@ def not_placed(site, entry, reason):
     return placement
 
 
-def build_placement(site, assets, base=None):
+def build_placement(site, assets, base=None, *, vector_placement=None):
     """The scene's placement sidecar, from the record its vectors were placed by.
 
     A scene is placed only when its vectors carry a pose that passed the
@@ -943,7 +980,9 @@ def build_placement(site, assets, base=None):
     token = (((entry or {}).get("cells") or {}).get("site") or {}).get("token")
     if not token:
         return not_placed(site, entry, "the scene is not located; it has no S2 cell")
-    vectors = vectors_placement(assets)
+    vectors = (
+        vector_placement if vector_placement is not None else vectors_placement(assets)
+    )
     if not vectors or not vectors.get("record_id"):
         return not_placed(
             site, entry, "the scene has no vectors placed by an accepted pose"
