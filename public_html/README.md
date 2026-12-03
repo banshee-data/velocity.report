@@ -59,6 +59,13 @@ replay seeks for changing class and speed labels, plus a read-only check of the 
 The replay reads each part's `replay_vehicle_peaks_mps` at load time. It shows that peak from
 first appearance and applies the corresponding speed colour on vehicle boxes. Trails use the
 speed at each displayed sample. The car histogram has its own recorded population and peak table.
+A moving vehicle's trail stays connected through recorded stops and keeps its current
+sample speed for ribbon colouring. Missing frames and changes in track identity still
+leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
+records the checked crossings and exact-zero samples.
+Marina–Broderick is the featured survey. Its overlay includes four Marina Boulevard through
+lanes, the observed turn into Broderick Street and both directions on Broderick. All 24 street
+surveys carry saved lane overlays from the same Visualiser and Gerardus workflow.
 The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
 proposes stable peak cues, density and turns by approach, and stacked speed distributions.
 
@@ -74,6 +81,9 @@ describes the replay, survey placement and speed-card data.
 
 `/surveys/` (`src/scenes/index.njk`) lists every survey site; each site page uses
 `src/_layouts/scene.njk`. Both use the dark `survey.njk` layout and `src/css/survey.css`.
+
+The [roadside tree audit](../docs/lidar/operations/survey-background-tree-audit.md)
+checks the fitted trunk and canopy measurements carried by the survey exports.
 
 The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
 browser-key configuration, registration provenance and five-site validation procedure.
@@ -161,11 +171,11 @@ The scene badge shows only the recording's pipeline version. Data & methods incl
 both pipeline and Makefile-owned viewer versions, plus complete tuning and source
 hashes on desktop (ellipsis is restricted to mobile). The timeline shows traffic counts by mode.
 The speed histograms, car boxes and ribbons use blue below 20 mph, orange from
-20 mph to below the recording's P98, and red at P98 or above. Each timeline
-bucket uses the fastest recorded car in that interval for colour and retains its
-mean concurrent motor-vehicle count for height. The red vertical marker follows
-a visible car while its recorded speed is at or above P98. Survey car boxes use
-coloured outlines. Median speeds and on-screen speed labels truncate their display
+20 to under 30 mph, red from 30 to under 40 mph, and white from 40 mph.
+Each timeline bucket uses the fastest recorded car in that interval for colour
+and retains its mean concurrent motor-vehicle count for height. The vertical
+speed marker follows a visible car at 30 mph or more and uses the same colour
+as its outline. Median speeds and on-screen speed labels truncate their display
 precision so a sub-threshold value never rounds across the 20 mph boundary.
 Purple marks cyclists and motorcyclists, and birds and unclassified tracks
 use different shades of grey. The Trails switch shows a translucent ribbon
@@ -182,6 +192,34 @@ building footprints mask boxes inside buildings and break trails at their bounda
 this presentation filter leaves the survey's aggregate statistics unchanged. Its
 coverage is limited by the available footprints and their accepted registration.
 See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-gerardus).
+
+### Reviewing track low points at Marina–Broderick
+
+Open `/surveys/marina-broderick/` to see the mph chart and the type and minimum-speed
+list in the timeline card. Choose a row to seek to its sampled minimum near the
+junction. Hover over a trail or box for its speed chart, or click to keep it selected.
+Play advances along the recording. As they pass, it highlights continuous car
+tracks whose lowest sampled speed near the junction was at least 5 mph. Scrub
+the timeline to see clean tracks near the new playhead position.
+With the 3D view focused, Space plays or pauses and Left and Right step two seconds.
+Chase follows the inspected or looping track. Other camera views keep surrounding
+boxes and trails at 70% opacity while a track is highlighted.
+Open **Track types** to show or hide cars, bikes, or other tracks in the list.
+Sort by minimum speed to include short and discontinuous tracks. Loop one track
+or play the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
+describes the screen and the tracker changes to evaluate.
+
+The legend applies to every track, including unclassified tracks. The boxes,
+trails, track chart, and timeline use bright green below 0.5 mph, green from 0.5
+to under 5 mph, purple from 5 to under 10 mph, blue from 10 to under 20 mph,
+orange from 20 to under 30 mph, red from 30 to under 40 mph, and white from
+40 mph. The timeline counts each track ID with a prevailing mode once per
+interval in the band of its highest retained speed estimate. Motor vehicles
+appear above the line, with people and bikes below it.
+
+The roughly 10 Hz capture was retained at roughly 5 Hz. The minimum-speed whisker
+shows export rounding, with a dotted extension for the illustrative between-sample
+allowance when sample coverage permits.
 
 ### Reviewing steady orbit elevations
 

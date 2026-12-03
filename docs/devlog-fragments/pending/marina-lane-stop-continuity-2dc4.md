@@ -1,0 +1,1 @@
+- Kept vehicle trails connected through recorded stops in the survey viewer and checked the Marina–Broderick lanes against original measured passages. The [Marina review](../../lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement) records the two exact-zero replays and the lane reference recovery.

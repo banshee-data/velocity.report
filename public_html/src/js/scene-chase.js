@@ -57,6 +57,7 @@ export function createChaseRig(upSensor, grounding) {
   let tracking = false;
   let visible = false;
   let id = null;
+  let focusedIds = null;
   let part = null;
   let frameTime = -Infinity;
   let trackTime = -Infinity;
@@ -175,6 +176,59 @@ export function createChaseRig(upSensor, grounding) {
     if (forgetView) visible = false;
   }
 
+  function automaticSubject(frame, mask, { rate, playing, readAhead }) {
+    const runs = lookahead.runs(frame.t, rate, readAhead, mask);
+    if (frame.t === frameTime && (tracking || !runs)) return;
+    const available = new Map(
+      (frame.tr ?? [])
+        .filter((track) => isChaseVehicle(track, mask))
+        .map((track) => [track.id, track]),
+    );
+    const previous = available.get(id);
+    if (playing && stagedStart !== null && frame.t < stagedStart) return;
+    stagedStart = null;
+    if (previous?.spd > 1) lastMoving = frame.t;
+    const continuing = runs?.some(
+      (run) => run.track.id === id && run.start <= frame.t && run.end > frame.t,
+    );
+    let next = previous;
+    if (runs && !continuing && frame.t - lastMoving > MAX_CHASE_STOP_US)
+      next = null;
+    const idleUs = CHASE_IDLE_SECONDS * rate * 1e6;
+    acquisitionStart ??= frame.t;
+    if (
+      !tracking &&
+      readAhead &&
+      playing &&
+      !runs &&
+      frame.t - acquisitionStart < idleUs
+    )
+      return;
+    if (!next && tracking && frame.t - trackTime < idleUs) return;
+    if (!next && runs) {
+      const planned = selectChaseRun(runs, available, frame.t, rate, playing);
+      if (planned) {
+        next = planned.track;
+        if (planned.start > frame.t) stagedStart = planned.start;
+      }
+    }
+    // An unavailable lookahead must not leave Chase stranded. Use the
+    // closest moving subject until the recorded run lengths are known.
+    if (!next) {
+      let closest = Infinity;
+      for (const candidate of available.values()) {
+        if (!(candidate.spd > 1)) continue;
+        const distance = tracking
+          ? baseOf(candidate).distanceToSquared(goal)
+          : 0;
+        if (distance >= closest) continue;
+        closest = distance;
+        next = candidate;
+      }
+    }
+    return next;
+  }
+
   return {
     get view() {
       return visible ? view : null;
@@ -185,62 +239,24 @@ export function createChaseRig(upSensor, grounding) {
       partIndex,
       history = [],
       mask,
-      { rate = 1, playing = true, readAhead } = {},
+      { rate = 1, playing = true, readAhead, subjectIds = null } = {},
     ) {
       if (!Number.isFinite(frame.t)) return;
-      if (part !== partIndex || frame.t < frameTime) reset();
-      part = partIndex;
-      const runs = lookahead.runs(frame.t, rate, readAhead, mask);
-      if (frame.t === frameTime && (tracking || !runs)) return;
-      frameTime = frame.t;
-      const available = new Map(
-        (frame.tr ?? [])
-          .filter((track) => isChaseVehicle(track, mask))
-          .map((track) => [track.id, track]),
-      );
-      const previous = available.get(id);
-      if (playing && stagedStart !== null && frame.t < stagedStart) return;
-      stagedStart = null;
-      if (previous?.spd > 1) lastMoving = frame.t;
-      const continuing = runs?.some(
-        (run) =>
-          run.track.id === id && run.start <= frame.t && run.end > frame.t,
-      );
-      let next = previous;
-      if (runs && !continuing && frame.t - lastMoving > MAX_CHASE_STOP_US)
-        next = null;
-      const idleUs = CHASE_IDLE_SECONDS * rate * 1e6;
-      acquisitionStart ??= frame.t;
       if (
-        !tracking &&
-        readAhead &&
-        playing &&
-        !runs &&
-        frame.t - acquisitionStart < idleUs
+        part !== partIndex ||
+        frame.t < frameTime ||
+        focusedIds !== subjectIds
       )
-        return;
-      if (!next && tracking && frame.t - trackTime < idleUs) return;
-      if (!next && runs) {
-        const planned = selectChaseRun(runs, available, frame.t, rate, playing);
-        if (planned) {
-          next = planned.track;
-          if (planned.start > frame.t) stagedStart = planned.start;
-        }
-      }
-      // An unavailable lookahead must not leave Chase stranded. Use the
-      // closest moving subject until the recorded run lengths are known.
-      if (!next) {
-        let closest = Infinity;
-        for (const candidate of available.values()) {
-          if (!(candidate.spd > 1)) continue;
-          const distance = tracking
-            ? baseOf(candidate).distanceToSquared(goal)
-            : 0;
-          if (distance >= closest) continue;
-          closest = distance;
-          next = candidate;
-        }
-      }
+        reset();
+      focusedIds = subjectIds;
+      part = partIndex;
+      const next = subjectIds
+        ? frame.t !== frameTime &&
+          frame.tr?.find(
+            (track) => subjectIds.has(track.id) && hasChasePosition(track),
+          )
+        : automaticSubject(frame, mask, { rate, playing, readAhead });
+      frameTime = frame.t;
       if (!next) return;
       const changed = next.id !== id || stagedStart !== null;
       if (next.spd > 1) lastMoving = frame.t;

@@ -380,3 +380,37 @@ test("tree trunk and crown are gravitropic in a tilted sensor frame", () => {
   assert.ok(Math.abs(Math.min(...heights) - baseHeight - 3) < 1e-6);
   assert.ok(Math.abs(Math.max(...heights) - baseHeight - 11) < 1e-6);
 });
+
+test("draws the fitted trunk diameter and the off-axis canopy centroid", () => {
+  const [tree] = vectorLayers({
+    placement: { up_sensor: [0, 0, 1] },
+    features: [
+      feature(
+        "trees",
+        {
+          type: "LineString",
+          coordinates: [
+            [1, 2, 0],
+            [1.4, 2, 3],
+          ],
+        },
+        {
+          tree_method: "roadside-background-v1",
+          dbh_m: 0.4,
+          crown_radius_m: 2,
+          crown_base_m: 3,
+          height_m: 8,
+          crown_centre_sensor_m: [2, 3, 5.5],
+        },
+      ),
+    ],
+  });
+  const widthAtBase = Array.from(tree.trunks).filter(
+    (_, i) => i % 3 === 0 && tree.trunks[i + 1] === 0,
+  );
+  assert.ok(
+    Math.abs(Math.max(...widthAtBase) - Math.min(...widthAtBase) - 0.4) < 1e-6,
+  );
+  assert.ok(Math.abs(tree.trunks[3] - 1.4) < 1e-6);
+  assert.deepEqual(Array.from(tree.fill.positions.slice(0, 3)), [2, 8, -3]);
+});

@@ -1333,6 +1333,28 @@ body:has(.sv-shell) {
   line-height: 1.6;
 }
 
+.sv-list__featured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--em-3);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.sv-list__featured h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+.sv-list__featured p {
+  margin: 0;
+  color: var(--soft);
+}
+
 .sv-filters {
   display: flex;
   flex-wrap: wrap;
@@ -2512,4 +2534,291 @@ body:has(.sv-shell) {
 .sv-picker3d__label .sv-mono {
   font-size: 10px;
   color: var(--soft);
+}
+
+/* Marina–Broderick stop review, inside the shared survey Lens. */
+.scene-page--stop-review {
+  --survey-controls-width: min(260px, calc(100vw - 100px));
+}
+.scene-page--stop-review [data-lens-recording],
+.scene-page--stop-review .scene-stage__tools {
+  width: var(--survey-controls-width);
+}
+.scene-page--stop-review
+  [data-lens-recording]
+  :is(.sv-recchip, .sv-recselect__button) {
+  width: 100%;
+  padding-inline: 10px;
+  gap: 6px;
+}
+.scene-page--stop-review [data-lens-recording] b {
+  margin-inline-end: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scene-page--stop-review .sv-lens .scene-stage__tools:not([hidden]) {
+  right: auto;
+  left: var(--lens-inline-inset);
+  top: 142px;
+  top: calc(anchor(--survey-heading bottom, 134px) + 8px);
+  align-items: flex-start;
+}
+.scene-page--stop-review .scene-stage__tools > .sv-flight-map-slot {
+  width: 100%;
+}
+.scene-page--stop-review .scene-stage__tool-row {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.scene-page--stop-review .sv-lens .sv-lens__layers {
+  position: relative;
+  flex: 0 0 100%;
+}
+.scene-page--stop-review .sv-lens__layers summary {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 7px;
+}
+.scene-page--stop-review .sv-lens .scene-stage__switches {
+  right: auto;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.scene-page--stop-review .scene-stage__tip {
+  text-align: left;
+}
+.scene-page--stop-review .sv-lens .sv-lens__timeline {
+  display: block;
+  grid-area: 3 / 1;
+  position: relative;
+  z-index: 2;
+  margin: 4px var(--lens-inline-inset) 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--lens-card-radius);
+  background: var(--lens-hud);
+}
+.scene-page--stop-review .sv-lens .sv-lens__transport {
+  padding: 6px 8px;
+}
+.stop-review__tracks {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px;
+}
+.stop-review__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(112px, 1fr);
+  gap: 8px;
+}
+.stop-review__list {
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-2);
+}
+.stop-review__list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 5px 3px;
+  color: var(--mute);
+  font-size: 0.72rem;
+}
+.stop-review__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.stop-review__options select,
+.stop-review__filter summary {
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+}
+.stop-review__filter {
+  position: relative;
+}
+.stop-review__options select {
+  max-width: 148px;
+}
+.stop-review__filter summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stop-review__filter fieldset {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto calc(100% + 4px) 0;
+  min-width: max-content;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.stop-review__filter label {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.stop-review__filter input {
+  accent-color: var(--em-fg);
+}
+.stop-review__note {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.stop-review__actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.stop-review__actions [data-stop-previous] {
+  margin-inline-start: auto;
+}
+.stop-review__scroller {
+  max-height: 110px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line-2) transparent;
+  scrollbar-width: thin;
+}
+.stop-review__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stop-review__rows li + li {
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 2px 5px;
+  min-height: 25px;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.stop-review__row:hover,
+.stop-review__row[aria-pressed="true"],
+.stop-review__row[data-stop-hovered] {
+  background: rgb(75 192 217 / 15%);
+}
+.stop-review__row[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--em-fg);
+}
+.stop-review__type {
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stop-review__minimum {
+  color: var(--mute);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stop-review__row[data-stop-highlight] .stop-review__minimum {
+  font-weight: 700;
+}
+.stop-review__more {
+  margin-top: 4px;
+}
+.stop-review__plot {
+  min-width: 0;
+}
+.stop-review__plot h3 {
+  margin: 0 0 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.stop-review__chart {
+  width: 100%;
+  height: 102px;
+  display: block;
+  overflow: visible;
+  color: var(--text);
+}
+.stop-review__chart text {
+  fill: var(--mute);
+  font: 10px var(--mono);
+}
+.stop-review__chart .stop-grid {
+  stroke: var(--line-2);
+}
+.stop-review__chart .stop-current {
+  stroke: var(--text);
+  stroke-dasharray: 2 3;
+}
+.stop-review__chart .stop-series {
+  fill: none;
+  stroke-width: 1.6px;
+}
+@media (max-width: 767px) {
+  .scene-page--stop-review
+    .sv-lens__head
+    [data-lens-recording]
+    .sv-mono:first-child {
+    display: inline;
+  }
+  .scene-page--stop-review .sv-lens .scene-stage__tools:not([hidden]) {
+    left: 14px;
+    top: 110px;
+    top: calc(anchor(--survey-heading bottom, 126px) - 16px);
+  }
+  .scene-page--stop-review .sv-lens .sv-lens__panel {
+    display: contents;
+  }
+  .stop-review__scroller {
+    max-height: 95px;
+  }
+  .stop-review__columns {
+    grid-template-columns: minmax(0, 1.4fr) minmax(132px, 1fr);
+  }
+  .stop-review__row {
+    padding-inline: 4px;
+    gap: 4px;
+    font-size: 0.74rem;
+  }
+  .scene-page--stop-review .sv-lens__transport .scene-timeline__key {
+    display: flex;
+    gap: 3px 8px;
+    font-size: 0.65rem;
+  }
+}
+.scene-page--stop-review .sv-board {
+  grid-template-areas: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.scene-page--stop-review .sv-board > * {
+  grid-area: auto;
 }

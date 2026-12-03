@@ -1,0 +1,1 @@
+- Extended the reviewed survey overlays at Embarcadero–Broadway, Columbus–North Point, Columbus–Broadway and 3rd–Folsom. Added both northwest connections through the Embarcadero junction and recorded the original passage and all-site coverage checks in the [junction gap review](../../lidar/operations/survey-box-lifecycle-audit.md#priority-junction-gap-review).

@@ -530,6 +530,383 @@ and `5201aca9a202d9e4d26516a85bac394296f954f3fab4df32287aa5720949a542`.
 Release still requires reviewed references, capture-valid placement and coverage for the
 remaining directions. The outstanding checks follow the [corpus review](../../plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser).
 
+### Marina–Broderick stop continuity and lane placement
+
+**Data and UI.** The September 2 Marina recording contains 6,011 Web frames. Reviewing
+the 338 part-local tracks assigned a motor-vehicle class during their lifetime found
+43 continuous stop-and-restart cases. Each had at least two consecutive samples under
+1 mph with faster travel on both sides. The original filter archive has an applied
+measurement at 42 of the 43 sampled minima. Two cars recorded 0 mph, one at
+96.224 s and one at 1,095.124 s. Both retained the same track identity across the
+crossing, and all 13 and 17 respective low-speed samples had applied measurements.
+Within the 18 m intersection review area, one motor track's last applied sample
+was below 1 mph. No other motor track started within 1.6 m and 1.5 s of that endpoint.
+The endpoint screen found no candidate identity handoff at a stop under those bounds.
+
+The normal survey player cleared the trail at the 1 mph display threshold. It now
+keeps the connected path through stopped samples, holds the last travel direction
+for the rear of a stationary box, and resumes from the same sequence. A stationary-only
+history draws no ribbon until the vehicle moves. Sample gaps, changed identities,
+invalid anchors and discontinuous estimates still break the rendered path. The track
+review in [PR #1395](https://github.com/banshee-data/velocity.report/pull/1395) uses the
+same capture-time samples and defines its own reported minimum.
+
+**World.** The older prepared reference omitted both active Marina Boulevard segments
+west of Broderick, `8708101` and `8708201`. The offline Gerardus refresh preserved the
+measured aerial cut and restored both. The native submissions using the published
+anchor and the full field then produced 15 proposals, up from 12 at the old reference.
+Seven of the 15 name a restored segment. Both independent half fits returned proposals
+on those segments. These fits include alternatives attached to the two city axes of
+the same divided road.
+
+A native placement refinement from one early static block improved all seven held-out
+blocks. Their native point-to-plane RMSE fell from 0.266–0.284 m to 0.207–0.233 m.
+Inlier fractions improved in each block. The isolated painter accepted that pose as
+a new revision of the same capture scan. The published registration remains the frozen
+comparison. The settled export's aggregate wall check has weak discrimination here.
+The alignment review also used separate blocks and the measured road paint and ground
+across the junction.
+
+The corrected placement resolved four repeated through paths. The painter renewed the
+three existing through marks, added the missing inner westbound mark and saved each
+through lane as one continuous line across the junction. Independent scans and paint
+support the directions and widths. The native Lane Centre tool measured 3.17–3.23 m
+between paired eastbound outer markings and 3.14–3.20 m on the east side of the
+westbound outer lane. The inner widths use the repeated fits and adjacent-lane spacing.
+DataSF kerb `2067` crosses the westbound paint corridor on the map. The aerial ground
+samples show a continuous slope there. The first painter save snapped the outer
+centreline to that mapped edge. A checked revision kept the line on the measured
+corridor, and its read-back cleared the mapped-edge crossing check.
+
+| Saved through lane |  Length |  Width | Original tracks measured across the junction |
+| ------------------ | ------: | -----: | -------------------------------------------: |
+| Eastbound outer    | 126.6 m | 3.21 m |                                           57 |
+| Eastbound inner    | 126.6 m | 3.05 m |                                           43 |
+| Westbound inner    | 131.7 m | 3.05 m |                                           27 |
+| Westbound outer    | 146.9 m | 3.18 m |                                           49 |
+
+All four lane crossings have original applied samples from all four capture windows.
+Every line also has samples near its farthest saved end in at least two windows.
+
+Three westbound tracks turned south into Broderick from the inner westbound path.
+One provided applied samples across the full 24.4 m turn, and two in another window
+covered a combined 92.1% of it, including both ends. The painter saved that branch
+as a turn connector. The measured through paths and paint support four parallel lanes
+on the approaches. The turning path branches inside the junction, where it crosses
+the eastbound paths. The painter reports a missing lane speed limit on all five marks.
+
+The canonical scene exporter produced the five saved lanes with the same recalibrated
+walls, ground and placement sidecar for the local hero preview. The placement check
+evaluated 8,000 wall and kerb samples. The accepted pose scored 0.017, compared with
+0.013 for the best displaced pose. The corrected native full and half reruns also
+reproduced eastbound and westbound candidates west of Broderick. The through joins
+and turn connector come from the painter review of the original passages.
+
+The attached `individual-lane-review-20261202/marina-broderick` directory retains the
+frozen native and original-measurement receipts. The reference reset and native refit
+receipts are `prepared-reference-receipt.json` and `refit-status.json`, with SHA-256
+`43d88ee9e25e5cea99d3ec6d01dc69162c9e0c92d579ae34aab499f5e5fcfa91`
+and `b2b185b5e5e6002a1134f221f75602b0b02c599a16a65721d031e1e9accc1077`,
+respectively.
+
+| Receipt                              | SHA-256                                                            |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `marina-measured-track-support.json` | `c29a4dbec3d5aa599e3929ae4eb5421307972acad24cf50626c1fbdafbb764b5` |
+| `stop-endpoint-cues.json`            | `e4aae6f4c805144f49edf3730ed57971295f35c27d66ee9654281ecf572fee72` |
+| `isolated-placement-revision.json`   | `fe4b8854f2b025db45d22e4effbc6d56850222cf9a3a5ab706b484dd59f6fb0a` |
+| `corrected-fit/refit-status.json`    | `2466c807d4298627417390b676d40f6c2619951312ea744a670b2f93223e508a` |
+| `staged/measured-readback.json`      | `0a266f5e91d9d2144b74f06b11b8004b5d7112314edac79c63d702fb7a7a761a` |
+| `staged/web/preview-receipt.json`    | `fc8238d90c4dd6d6b93994732c2694858c6df02df42f4a138ebe66165903b5e5` |
+
+### Broderick approaches and the featured survey
+
+The corrected full-capture Visualiser fit found two Broderick Street centrelines south
+of Marina Boulevard. The painter returned both with their original fitted direction,
+width and endpoints. Applied track measurements in each direction covered both ends
+of the saved line in three separate capture windows. The southbound line shares the
+entry corridor with the measured westbound turn connector. The northbound line ends
+at the junction where the observed paths branch towards Marina Boulevard.
+
+| Broderick direction |  Length | Fitted width | Windows with both ends and at least 80% of the saved line | Along-line coverage in those windows |
+| ------------------- | ------: | -----------: | --------------------------------------------------------: | -----------------------------------: |
+| Northbound          | 24.16 m |       2.40 m |                                                         3 |                           95.6–98.8% |
+| Southbound          | 23.16 m |       2.49 m |                                                         3 |                           92.2–95.9% |
+
+The lane review checked the exact stop frame and the moving frames on each side against
+the saved centrelines. The source positions stayed in one directed lane throughout each
+excerpt, using that lane's fitted half-width. Each excerpt used one original part-local
+tracker ID and retained measured positions through zero. Two excerpts establish continuity
+for the reviewed cars in this capture.
+
+| Track | Lane                   | Replay excerpt (seconds) | Stop (seconds) | Applied samples | Farthest centreline distance |
+| ----- | ---------------------- | -----------------------: | -------------: | --------------: | ---------------------------: |
+| `3p`  | Marina eastbound outer |            94.024–98.424 |         96.224 |              23 |                      0.587 m |
+| `1cy` | Marina westbound outer |      1,092.123–1,097.124 |      1,095.124 |              26 |                      0.197 m |
+
+The separate [stop-review build](https://github.com/banshee-data/velocity.report/pull/1395)
+was exercised with the final lane overlay. Scrubbing both selected tracks displayed the
+same ID before, at and after zero, with a continuous trail across those frames. Track
+`3p` also reports zero as its in-zone minimum. The stop for `1cy` is outside the
+review's minimum-speed zone and is visible by scrubbing its full track chart.
+
+The featured survey publishes the seven lane paths with the revised walls, ground and
+placement sidecar. Its placement record is `gms:01M8W5Y49HY92RYPMT2V2EE57R`. The lane
+limits remain unspecified. The page retains the posted limit already recorded for the
+survey itself. The local painter read-back lives under `staged/broderick-directions/` in
+the attached Marina review. Its `summary.json` SHA-256 is
+`491d4b68a75703b2edc1b19833da4b9bbe93040b361b68be2c5a0bf965afa588`.
+
+### Saved lanes in the public survey corpus
+
+Before the priority junction review, the public exports carried 103 saved lanes across the 24 street surveys. The export read-back
+matched the original frozen painter selection and the later exact saved revisions. Each
+centreline uses the site's registered sensor frame and metres. The scene metadata carries
+the recording date, source list, placement and inferred evidence status. The Web files
+carry lane geometry and measurement context. The painter logs and measured tracks stay on
+the directly attached evidence volume. Ashbury–Downey's five distinct geometries and
+attributes are preserved after collapsing six identical rows. The separate SoMa calibration
+scene is outside this street-survey corpus.
+
+The existing lane audit compared the frozen 72-line review with the final 103-line overlay
+on 967,389 moving rows in stationary capture windows. Both arms read the same 154,370
+published frames and used the same lane-width and heading rules. A row counted as aligned
+when it fell inside exactly one direction-compatible corridor. The later arm also used the
+refined placement at Marina–Broderick. The table measures geometric agreement of replay
+tracks, with coverage bounded to the saved corridors.
+
+| Street survey         | Saved lanes | Moving rows | Aligned before | Aligned after |
+| --------------------- | ----------: | ----------: | -------------: | ------------: |
+| 1st–Mission           |           4 |      52,225 |          10.9% |         27.2% |
+| 3rd–Folsom            |           4 |      52,138 |          28.3% |         42.1% |
+| Ashbury–Downey        |           5 |       8,418 |          67.6% |         67.6% |
+| Broadway–Franklin     |           5 |      28,601 |          48.3% |         48.3% |
+| Bush–Powell           |           5 |      39,790 |          50.0% |         65.8% |
+| California–Leon Baker |           2 |       7,478 |          49.7% |         49.7% |
+| Columbus–Broadway     |          14 |      87,577 |          25.3% |         51.0% |
+| Columbus–North Point  |           1 |      21,587 |           4.6% |          4.6% |
+| Embarcadero–Bay       |           3 |      36,470 |           6.8% |         16.1% |
+| Embarcadero–Broadway  |           1 |      49,566 |           3.2% |          3.2% |
+| Embarcadero–Bryant    |           2 |      68,652 |          23.3% |         23.3% |
+| Embarcadero–Folsom    |           7 |      45,342 |          16.8% |         41.3% |
+| Franklin–McAllister   |           6 |      55,183 |          58.7% |         58.7% |
+| Fulton–Divisadero     |           6 |      34,445 |          43.8% |         43.8% |
+| Haight–Divisadero     |           1 |       7,325 |          34.6% |         34.6% |
+| Howard–6th            |           4 |      36,683 |          15.9% |         27.9% |
+| Hyde–O’Farrell        |           4 |      25,872 |          10.6% |         40.9% |
+| Laguna–Eddy           |           1 |      15,608 |           7.7% |          7.7% |
+| Lombard–Broderick     |           6 |      88,145 |          49.5% |         51.8% |
+| Lombard–Laguna        |           8 |     111,762 |          55.6% |         55.6% |
+| Marina–Broderick      |           7 |      39,438 |          32.6% |         64.7% |
+| Marina–Webster–Beach  |           2 |      25,266 |          28.5% |         28.5% |
+| Pierce–Haight         |           2 |      12,947 |          23.2% |         23.2% |
+| Van Ness–Sacramento   |           3 |      16,871 |          30.3% |         30.3% |
+| **Total**             |     **103** | **967,389** |      **31.8%** |     **40.7%** |
+
+The final overlay aligned 85,910 more rows. Ten sites gained aligned rows and fourteen
+retained their previous counts. The audit queued 802 unresolved tracks with vehicle-sized
+boxes and predominantly aligned rows, up from 655. Their classes still need review.
+The attached `corpus-export-1396-522cf557` receipts were generated by
+`lidar-survey-lane-audit` at revision `8f6f93403`. Their SHA-256 digests are
+`c66cac92df70ecef38d8d4639bf380fc6905f5f2ae6a2f28143ae421ddef5e85` for `baseline.json`
+and `d954b6fe30b9ef462730493891d24542ecc6a0572371c0d30fcd97e65033cd10` for `reviewed.json`.
+
+Repeat the Marina review on each approach using the same Visualiser passage population,
+Gerardus fit and painter read-back. Validate the pose against independent static windows.
+For a through lane, use repeated directed support near both ends and across the junction.
+For a turn or short approach, compare the measured path across independent windows. Check
+against kerbs, walls, road paint and continuous measured ground, with local review where
+the frozen map and measured scene disagree. Use the accepted width and path of each lane.
+At a stop, carry the same observed track through the stationary samples and use its moving
+samples on either side to check the lane direction. A tracker ID change or a gap requires
+its own review. The public lane geometry checks exercise the same rendering contract at
+every included survey.
+
+Coverage follows the reviewed recording. Missing directions, unresolved placement windows
+and unsupported lane ends remain open in the corpus review. Measuring classification
+precision and recall still needs independent vehicle labels.
+
+### Priority junction gap review
+
+The follow-up used the same whole-capture and independent-half Visualiser fits, followed by
+Gerardus painter review and read-back. The source check joined the exact part-local track IDs
+and frame times to applied tracker measurements. It matched 47,290 source measurements at
+Embarcadero–Broadway and 21,125 at Columbus–North Point. The painter review used the saved
+centreline, local kerbs, walls, paint where available and repeated directed passages. A proposed
+span needed support in at least two capture windows, with five or more measured tracks in each.
+
+At Embarcadero–Broadway, the prepared reference restored active Embarcadero segments `12554101`
+and `12554201`. The complete fit on that reference produced eleven proposals. The two high-grade
+southeast proposals had at least 89% bidirectional overlap with both half fits within 0.20 m.
+Both lines originally touched a mapped edge at the start. The reviewed paths begin 8 m later,
+where original passages support the full corridor. The painter saved two southeast and two
+northwest approaches south of Broadway, both directions on Broadway, and two northwest paths
+north of the junction, including the revision of the original mark. Two northwest connections through the junction measure 33.0 and 25.7 m. Each had a single-car
+forward passage covering over 90% of its length in every one of the four supported windows.
+
+At Columbus–North Point, the four North Point Street approaches across the two blocks now have
+reviewed spans in both directions. Five paint measurements on the west leg gave a 3.49 m median
+width. On Columbus Avenue, the northwest approach continues across North Point on the matching
+measured path. The existing fit supplies the southeast lane south of the junction. The southeast
+approach north of North Point has only one window with five measured passages along the reviewed
+extent, and remains pending. The relative-placement screen failed its injected-angle
+control for the first-window anchor. The reviewed marks stay in the published site placement,
+with exact local lane support verified separately across the capture windows.
+
+The two further approved proposals cover 21.1 m westbound on Broadway at Columbus and
+28.0 m northwest on Third Street at Folsom. The Broadway span passed in eight original
+stationary windows. The Third Street span passed in three.
+
+| Survey               | Marks before | Marks after | Moving samples | Aligned before | Aligned after | Road-direction cues before | Road-direction cues after |
+| -------------------- | -----------: | ----------: | -------------: | -------------: | ------------: | -------------------------: | ------------------------: |
+| Embarcadero–Broadway |            1 |          10 |         49,566 |           3.2% |         53.1% |                          6 |                         6 |
+| Columbus–North Point |            1 |           7 |         21,587 |           4.6% |         48.1% |                          9 |                         8 |
+| Columbus–Broadway    |           14 |          15 |         87,577 |          51.0% |         52.0% |                         10 |                        10 |
+| 3rd–Folsom           |            4 |           5 |         52,138 |          42.1% |         46.6% |                          5 |                         5 |
+| **All 24 surveys**   |      **103** |     **120** |    **967,389** |      **40.7%** |     **44.6%** |                    **127** |                   **126** |
+
+Both previews rendered their saved lane layers at the existing published poses. The replay
+agreement audit used the same moving rows and speed and heading rules as the preceding corpus
+comparison. The road-direction screen ranks overlapping trail runs outside saved corridors.
+A cue can describe an uncovered end, a separate lane, a turn or an ambiguous alignment. The
+Ashbury–Downey control still has two cues. Verify each candidate against the scene and its
+original passage evidence before approving it.
+
+The native corpus recheck found recurrent replay support for 77 proposals. Nine also cleared
+that screen's independent-half, mapped-edge and overlap checks. The candidates at
+Embarcadero–Bryant, Lombard–Laguna and Van Ness–Sacramento still need their capture-window
+placements resolved. The remaining corpus review is open.
+
+The attached `release-gap-review-20261202` directory retains the native fits, source replay
+joins, painter revisions, export hashes and audit receipts. The fit and audits used the published
+placement sidecars at the preceding PR revision `dad4b600c`. The lane audit ran at velocity.report
+revision `8f6f93403`. The isolated painter and native fit reported Gerardus `0.2.0+683b09dac4bc`.
+
+| Attached receipt                           | SHA-256                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| `embarcadero-broadway/refit-status.json`   | `52406b6706b481acb98f3c6fd0eb4ca1001b6d3faccd78ab1e9b5bae9d268644` |
+| `embarcadero-broadway/saved/after.geojson` | `257a5f06acfb4525c7ec9dda4e40d526019ed56a073d46199d7f017dd6008a75` |
+| `columbus-north-point/saved/after.geojson` | `57056be5abddfd1e02e6cf2520301007426f7848a8f4ce5ae39a57b8a87fca91` |
+| `columbus-broadway/saved/after.geojson`    | `351bb5ddcde75d96e1ac56af950058c27e55a3372fee0c153a7e8664e385c72d` |
+| `3rd-folsom/saved/after.geojson`           | `edf5fb275da55f57348d956ad386000c1b37ab6fdc4ab5df0f7304415b0b1ef0` |
+| `new-overlay-agreement.json`               | `e126f5d539ba0d42a2461470e88e1841ee65ca02607ca75c61bef4d169d8e1cd` |
+| `new-overlay-open-directions.json`         | `49bd26e178fd3740c60a09bdc97cb19df6dbd63f2328edbd7305391c7e454235` |
+| `native-corpus-screen.json`                | `efca2d5ef7a55ceedef6f8aa7c2918bb20df56b3f3c53d6f259ecd95201a5a4b` |
+
+### Capture-window placement at three priority sites
+
+The placement follow-up joined the archived packets to the published recording by exact packet
+keys. Each static block used ten rotations from the early or late part of a stationary window.
+The candidate from the first early block was scored against all other blocks. Every stationary
+window also had an independent test of its own early candidate on its late block. Both residual
+RMSE and inlier fraction had to improve on the held-out block. The Gerardus registration and
+lane-field fit used the same local service build as the preceding painter review.
+
+| Survey              | Held-out blocks improved by a shared pose | Held-out windows improved by their own pose |
+| ------------------- | ----------------------------------------: | ------------------------------------------: |
+| Embarcadero–Bryant  |                                       4/9 |                            4/5 (1, 2, 4, 5) |
+| Lombard–Laguna      |                                      5/15 |                                  2/8 (1, 8) |
+| Van Ness–Sacramento |                                       5/5 |                                         3/3 |
+
+Embarcadero–Bryant retained its published anchor. Four stationary windows now have separate
+accepted placement records in the isolated review store. In window 3, the inlier fraction rose
+from 76.76% to 78.01%, with RMSE effectively flat at 0.26392 m versus 0.26394 m. That result left
+window 3 out of the corrected-window refit. The existing reviewed lanes retain their original
+geometry and saved playback windows.
+
+Lombard–Laguna also retained its published anchor. The early and late static checks put the
+relative displacement of windows 1–7 within 0.042 m at 55 m. Window 8 reached 0.286 m. The local
+review saved a separate pose for window 8, with a 0.383° rotation and a 0.037 m translation
+relative to the published anchor. Its late-block RMSE fell from 0.28566 m to 0.28259 m and its inlier
+fraction rose from 69.60% to 75.00%. The eight frozen lane windows in the public export remain
+bound to the accepted original placement. At 03:35 in the 2026-09-02T1758Z recording, four
+paths are active by the saved window metadata.
+
+Van Ness–Sacramento supported one corrected placement across its three windows. The
+0.326° rotation and 0.145 m translation improved the static RMSE by 0.0035–0.0156 m and
+the inlier fraction by 0.96–4.84 percentage points across the five held-out blocks. The three
+saved lanes preserved the required measured support in their original review windows after
+reprojection. In the separate directed-passage check across all three stationary windows, the
+existing three paths matched 3,455 of 9,329 moving observations at the corrected pose, compared
+with 3,473 at the original pose. The settled-background edge check still passed at both poses
+and fell from 5.0% to 4.7% at the corrected pose. Static improvement alone provides insufficient
+evidence for widening the coverage or replacing the public overlay.
+
+The Visualiser painter saved one northbound path at Embarcadero–Bryant and one path in each
+direction at Van Ness–Sacramento. The saved centreline matched both independent native fit
+halves and had qualifying measured forward passages after the painter read-back. Bryant's
+52.1 m path cleared windows 1, 2, 4 and 5. A proposed southbound path overlapped an existing
+mark by 75% and stayed in review. The Van Ness paths measure 42.1 m northbound and 55.5 m
+southbound. Each cleared windows 1 and 2. Their added coverage improved measured agreement
+with the corrected Van Ness pose in the published scene. The existing Bryant street context
+kept its original placement. Van Ness retained its published reference geometry and ground
+triangles, reprojected to the corrected frame, so the lane update did not replace the newer
+public reference bundle with an older local copy.
+
+| Survey              | Saved paths | Directed observations | Geometry matches before → after | Matches with reviewed windows before → after |
+| ------------------- | ----------: | --------------------: | ------------------------------: | -------------------------------------------: |
+| Embarcadero–Bryant  |       2 → 3 |                26,490 |                 12,504 → 13,510 |                                2,777 → 3,667 |
+| Van Ness–Sacramento |       3 → 5 |                 9,329 |                   3,473 → 4,922 |                                1,000 → 2,235 |
+
+Geometry matches used the same measured observations inside the stationary windows. An
+observation matched when it was inside a saved corridor and its velocity agreed with the
+lane heading within 45°. The second comparison also applied each path's saved playback
+windows. The count describes agreement with reviewed lane corridors. It does not measure
+whole-survey vehicle classification accuracy. Both local previews loaded the updated assets
+and rendered the lane layer.
+
+A follow-up in the corrected Lombard–Laguna fit found a 17.4 m common westbound section
+within 0.20 m of both independently fitted paths. The painter saved the section after
+qualifying passages in windows 2, 3 and 6. It stays outside the 03:35 playback window,
+where the same four previously reviewed paths remain active. The complete eastbound
+proposal remained in review for its approach layout and playback scope. At Van Ness,
+trimming five metres from the unsupported end of the remaining southbound proposal left a
+40.5 m path with qualifying passages in windows 1 and 2. The painter preserved its measured
+width, street, heading and extent on read-back.
+
+| Survey              | Saved paths | Directed observations | Geometry matches before → after | Matches with reviewed windows before → after |
+| ------------------- | ----------: | --------------------: | ------------------------------: | -------------------------------------------: |
+| Lombard–Laguna      |       8 → 9 |                59,303 |                 39,554 → 40,087 |                                5,550 → 5,781 |
+| Van Ness–Sacramento |       5 → 6 |                 9,329 |                   4,922 → 5,661 |                                2,235 → 2,756 |
+
+The attached `placement-release-20261202` evidence retains exact static block identifiers,
+local placement revisions and the Van Ness lane recheck joined to the original filter trace.
+These are replay measurements of placement and trajectory agreement. Physical lane location
+and coverage still depend on the reviewed street edges, paint and passages available in each
+scene.
+
+| Survey              | Held-out static receipt SHA-256                                    | Placement revision receipt SHA-256                                 |
+| ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Embarcadero–Bryant  | `8c61ddb1aacdd61ba07d51bdb99af37f456648923789ba514d0941ccb636e915` | `2b62ae3f78c696b0a31b7b5711ada3f35772540f02e0e3a750c29c4ef55b7a86` |
+| Lombard–Laguna      | `b3183e09a296fea4a53de0501d4004ea482d4a56b3e7dc41f09b8abb515e796d` | `ffdb48d62488a4a23af36c4e762a4d2a6eada32f858cffb32afdf75af26e4515` |
+| Van Ness–Sacramento | `09dfba4c5180b0d8c1a99a875093aa9d4ebe56828b6d5bcaa91e30c5f2f08fd4` | `0d97fe96c67a5f6bec11d886cd67def5dd99c81444fb287c90690a20097e8dbc` |
+
+The joined Van Ness overlay recheck (`corrected-overlay-recheck.json`) has SHA-256
+`a4551498ce49890f5dc955d0158e1e8adefe9131d5499de6243e03b8c9428f4e`.
+
+The published-overlay comparison receipts (`viewer-agreement.json`) have SHA-256
+`ac3335b788bd3de336ee4b71b64f931b443a6cf0b02d712b896f7b6e7a9f116a` for Bryant and
+`a65f241b39a3a42a3e35ed4850cf32062aca9360924bff8b99fbf048ba7e3a04` for Van Ness.
+
+The Lombard native fit summary (`placed-native-fits/fit-status.json`) has SHA-256
+`89d8adb67ed9618ff56da43a7d19e5de2875007b36fd779039dc4536ed90e0ba`. The follow-up
+comparison receipts (`viewer-agreement-follow-up.json`) have SHA-256
+`d8c7dd535fa26aa5c75d958949a70fd5617f0e1766d5797e1f18fe551f3fcf8a` for Lombard and
+`bba2cc95c996c89adc5d5a16bdebdb91da5404f9bcca4547353042181fd9e58d` for Van Ness.
+
+The final corpus pass counted 125 saved paths across 24 surveys. On the same 967,389
+moving rows, 438,306 (45.31%) aligned to a saved corridor and its heading. The 120-path
+export aligned 44.6%. The road-direction screen returned 125 cues, down from 126. Ashbury–Downey
+aligned 67.58% of its 8,418 moving rows and returned two cues. Differences in road layout,
+turns and the visible extent of the recording make these screening counts a triage measure.
+The remaining cues still require the Visualiser review.
+
+The final corpus agreement and direction receipts have SHA-256
+`08248b8c8857376194345a456f56145eff4563d349f7f50b87460369c5bdc792` and
+`a230893cbab70620b67d7e09cb857cab7c605bbab85eee4517ecc9a031f7e258`.
+
+The [24-survey lane review completion plan](../../plans/lidar-survey-lane-review-completion-plan.md)
+uses this frozen corpus to set the review standard and the follow-up queue for each site.
+
 ### Peak speed in the replay
 
 Each replay part supplies one peak for each track with a recorded motor-vehicle class. The

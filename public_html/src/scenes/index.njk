@@ -22,6 +22,16 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
     {% if surveys.pipeline.build %}<p class="sv-mono sv-list__pipeline">pipeline <span class="sv-em">{{ surveys.pipeline.build }}</span></p>{% endif %}
   </header>
 
+  {% if surveys.featuredSite %}
+    <section class="sv-list__featured" aria-labelledby="featured-survey-title">
+      <div class="sv-stack">
+        <h2 id="featured-survey-title">{{ surveys.featuredSite.title }}</h2>
+        <p>Follow LiDAR vehicle trails across the junction, with lane overlays on Marina Boulevard and Broderick Street.</p>
+      </div>
+      <a class="sv-btn sv-btn--accent" href="{{ surveys.featuredSite.page | url }}">Open featured survey <span aria-hidden="true">→</span></a>
+    </section>
+  {% endif %}
+
   <figure class="sv-list__map">
     <div class="sv-picker3d" data-survey-picker role="group" aria-label="San Francisco survey map">
       <svg class="sv-picker3d__fallback" data-picker-fallback viewBox="{{ surveys.pickerMap.viewBox }}" role="img" aria-label="North-up map of San Francisco survey sites">
