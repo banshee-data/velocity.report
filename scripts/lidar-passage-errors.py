@@ -3,7 +3,7 @@
 
 import argparse
 from bisect import bisect_left
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 import itertools
 import json
@@ -34,27 +34,69 @@ def recurrent(frames, minimum):
     return active
 
 
-def read_rows(path, windows):
-    """Match rotations by recording clock. Never interpolate a tracker observation."""
-    times = sorted(t for w in windows for t in w["times_ns"])
+def read_rows(path, windows, summary_path=None):
+    """Bind scored rotations to the reference clock, including empty tracker frames."""
+    if not windows or any(not w["times_ns"] for w in windows):
+        raise ValueError("reference contains no rotations in one or more windows")
+    times = sorted({t for w in windows for t in w["times_ns"]})
+
+    summary = {}
+    if summary_path is not None or path.with_suffix(".json").is_file():
+        summary = json.loads((summary_path or path.with_suffix(".json")).read_text())
+    clock = summary.get("row_frames")
+    if summary_path is not None and clock is None:
+        raise ValueError("specified replay summary has no row_frames clock")
+
+    def reference_time(t):
+        i = bisect_left(times, t)
+        nearest = min(times[max(0, i - 1) : i + 1], key=lambda ts: abs(ts - t))
+        return nearest if abs(nearest - t) <= 25_000_000 else None
+
+    counts = Counter()
     rows = defaultdict(list)
-    first, last = None, None
     with path.open(newline="") as stream:
-        for row in csv.DictReader(stream):
+        reader = csv.DictReader(stream)
+        required = {"variant", "track", "t_ns", "x", "y", "points"}
+        if not required.issubset(reader.fieldnames or ()):
+            raise ValueError("tracker CSV lacks published-row columns")
+        for row in reader:
             if row["variant"] != "published":
                 continue
             t = int(row["t_ns"])
-            first = min(t, first) if first is not None else t
-            last = max(t, last) if last is not None else t
-            i = bisect_left(times, t)
-            nearest = min(times[max(0, i - 1) : i + 1], key=lambda ts: abs(ts - t))
-            if abs(nearest - t) <= 25_000_000:
+            counts[t] += 1
+            nearest = reference_time(t)
+            if nearest is not None:
                 rows[nearest].append(
                     (row["track"], float(row["x"]), float(row["y"]), int(row["points"]))
                 )
-    if first is None or first > times[0] or last < times[-1]:
+
+    frame_times = counts.keys()
+    if clock is not None:
+        expected = {f["t_ns"]: f["published_rows"] for f in clock}
+        if len(expected) != len(clock) or len(clock) != summary["scored_frames"]:
+            raise ValueError("incomplete or duplicate replay frame clock")
+        if (
+            any(n < 0 for n in expected.values())
+            or {t: n for t, n in expected.items() if n} != counts
+        ):
+            raise ValueError("tracker CSV does not match the replay frame counts")
+        frame_times = expected.keys()
+
+    matched = set()
+    for t in frame_times:
+        nearest = reference_time(t)
+        if nearest is not None:
+            if nearest in matched:
+                raise ValueError(
+                    "multiple tracker rotations match one reference rotation"
+                )
+            matched.add(nearest)
+            rows.setdefault(nearest, [])
+    if len(matched) != len(times):
         raise ValueError(
-            "tracker export does not cover the complete reference and context"
+            f"tracker export does not cover the complete reference and context "
+            f"({len(matched)}/{len(times)} rotations). Sparse CSVs require the "
+            "matching lidar-box-eval summary with row_frames."
         )
     return rows
 
@@ -69,9 +111,9 @@ def score(
     visible = defaultdict(set)
     unmatched = defaultdict(set)
     aligned = sum(t in rows for t in times)
-    if aligned < 0.8 * len(times):
+    if aligned != len(times):
         raise ValueError(
-            f"too few corresponding tracker frames ({aligned}/{len(times)}), check clocks"
+            f"incomplete replay clock ({aligned}/{len(times)} reference rotations)"
         )
     if len(times) != len(window["frames"]):
         raise ValueError("each reference rotation must have its own frame")
@@ -144,6 +186,11 @@ def main():
     parser.add_argument("reference", type=Path)
     parser.add_argument("rows", type=Path)
     parser.add_argument(
+        "--summary",
+        type=Path,
+        help="matching lidar-box-eval summary (default: CSV basename with .json)",
+    )
+    parser.add_argument(
         "--gate", type=float, default=2.5, help="maximum horizontal distance in metres"
     )
     parser.add_argument(
@@ -160,7 +207,7 @@ def main():
     if not math.isfinite(args.gate) or args.gate <= 0:
         parser.error("gate must be a positive finite distance")
     windows = json.loads(args.reference.read_text())["windows"]
-    rows = read_rows(args.rows, windows)
+    rows = read_rows(args.rows, windows, args.summary)
     print(
         json.dumps(
             [

@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -97,8 +98,86 @@ class PassageErrorsTest(unittest.TestCase):
                 + "published,far,150000000,1,2,3\n"
                 + "hypothesis,off,200000000,0,0,1\npublished,end,300000000,0,0,0\n"
             )
+            with self.assertRaisesRegex(ValueError, "does not cover"):
+                passage.read_rows(path, windows)
+            with path.open("a") as stream:
+                stream.write("published,second,200000000,3,4,5\n")
             rows = passage.read_rows(path, windows)
-            self.assertEqual(dict(rows), {100000000: [("yes", 2.0, 3.0, 4)]})
+            self.assertEqual(rows[100000000], [("yes", 2.0, 3.0, 4)])
+            self.assertEqual(rows[200000000], [("second", 3.0, 4.0, 5)])
+
+    def test_empty_rotations_are_scored_from_replay_clock(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "rows.csv"
+            header = "variant,track,t_ns,x,y,points\n"
+            path.write_text(header)
+            times = [100000000 * i for i in range(1, 9)]
+            window = dict(
+                times_ns=times,
+                frames=[{"a": [5, 14]}] * len(times),
+                start_ns=times[0],
+                end_ns=times[-1] + 1,
+                scored=["a"],
+            )
+            clock = [{"t_ns": t + 1000, "published_rows": 0} for t in times]
+            summary = path.with_suffix(".json")
+
+            def write_clock():
+                summary.write_text(
+                    json.dumps({"scored_frames": len(times), "row_frames": clock})
+                )
+
+            write_clock()
+            rows = passage.read_rows(path, [window])
+            result = passage.score(window, rows)
+            self.assertEqual(result["aligned"], len(times))
+            self.assertTrue(result["cases"]["a"]["missed"])
+            self.assertEqual(result["cases"]["a"]["covered"], 0)
+
+            clock[3]["published_rows"] = 1
+            write_clock()
+            with self.assertRaisesRegex(ValueError, "frame counts"):
+                passage.read_rows(path, [window], summary)
+            path.write_text(header + f"published,only,{clock[3]['t_ns']},5,14,1\n")
+            rows = passage.read_rows(path, [window], summary)
+            self.assertEqual(passage.score(window, rows)["cases"]["a"]["covered"], 1)
+
+            clock[-1]["t_ns"] += 40000000
+            write_clock()
+            with self.assertRaisesRegex(ValueError, "does not cover"):
+                passage.read_rows(path, [window])
+            clock.pop()
+            write_clock()
+            with self.assertRaisesRegex(ValueError, "incomplete or duplicate"):
+                passage.read_rows(path, [window])
+
+    def test_clock_binding_refuses_unusable_exports(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "rows.csv"
+            summary = Path(folder) / "different-name.json"
+            windows = [{"times_ns": [100_000_000]}]
+            with self.assertRaisesRegex(ValueError, "no rotations"):
+                passage.read_rows(path, [])
+            with self.assertRaisesRegex(ValueError, "no rotations"):
+                passage.read_rows(path, [*windows, {"times_ns": []}])
+            path.write_text("track,t_ns\n")
+            with self.assertRaisesRegex(ValueError, "columns"):
+                passage.read_rows(path, windows)
+            summary.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "no row_frames"):
+                passage.read_rows(path, windows, summary)
+            path.write_text("variant,track,t_ns,x,y,points\n")
+            clock = [
+                {"t_ns": 99_000_000, "published_rows": 0},
+                {"t_ns": 101_000_000, "published_rows": 0},
+            ]
+            summary.write_text(json.dumps({"scored_frames": 2, "row_frames": clock}))
+            with self.assertRaisesRegex(ValueError, "multiple tracker rotations"):
+                passage.read_rows(path, windows, summary)
+            with self.assertRaisesRegex(ValueError, "incomplete replay clock"):
+                passage.score(dict(times_ns=[5]), {})
+            with self.assertRaisesRegex(ValueError, "each reference rotation"):
+                passage.score(dict(times_ns=[5], frames=[]), {5: []})
 
     def test_only_consecutive_support_counts(self):
         self.assertEqual(passage.sustained([0, 2, 4, 5, 8], 3), set())

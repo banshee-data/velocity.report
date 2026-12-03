@@ -223,6 +223,13 @@ python3 scripts/lidar-passage-errors.py "$evidence/frozen-v1/passage-reference.j
   "$evidence/blind-association-student-t.csv"
 ```
 
+When `lidar-box-eval` writes a rows CSV, its summary now records the clock and published-row
+count for every scored rotation, including rotations without confirmed tracks. Keep the matching
+summary alongside the CSV, or pass it with `--summary`. A processed rotation with no track
+counts as zero observed coverage. A missing rotation or incomplete CSV fails the comparison.
+The four original exports predate the clock field. Each has a published row corresponding to
+every reference rotation, so the full window can also be verified from those files.
+
 ### Alternating updates in the matched control
 
 The first completed arm had 6 affected passages out of 41 (14.6%). Its two apparent
