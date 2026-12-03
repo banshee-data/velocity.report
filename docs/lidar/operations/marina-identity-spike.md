@@ -217,3 +217,19 @@ evidence=/Volumes/lidar/evidence/marina-identity-spike-20261202
 python3 scripts/lidar-passage-errors.py "$evidence/frozen-v1/passage-reference.json" \
   "$evidence/blind-association-student-t.csv"
 ```
+
+### Alternating updates in the matched control
+
+The first completed arm had 6 affected passages out of 41 (14.6%). Its two apparent
+misses each had an accepted observation on **every** labelled in-area rotation. At
+892.424 s two IDs divided 85 rotations 44:41. Neither owned more than three in a row.
+At 1171.723 s two IDs divided 75 rotations 38:37, with a longest run of two. Both
+failures concern identity continuity. Calling either a disappearance would give the
+wrong account of what the sensor saw.
+
+Before opening the Gaussian or Student-t passage scores, add a diagnostic for this
+failure mode. With `--recurrent-support`, an ID can also qualify on five of ten rotations.
+Only bridge between its first and last supporting observations in such a window and
+only while the reference remains visible. This admits interleaved updates to the same
+body and leaves a clean handoff between two IDs as a split. The original five-consecutive
+score remains the primary comparison. Report both on the same frozen references.

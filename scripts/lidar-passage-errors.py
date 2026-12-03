@@ -23,6 +23,17 @@ def sustained(frames, minimum):
     return kept
 
 
+def recurrent(frames, minimum):
+    """Bridge observations only between five actual hits in ten rotations."""
+    ordered = sorted(frames)
+    active = set()
+    for i in range(minimum - 1, len(ordered)):
+        start, end = ordered[i - minimum + 1], ordered[i]
+        if end - start < 2 * minimum:
+            active.update(range(start, end + 1))
+    return active
+
+
 def read_rows(path, windows):
     """Match rotations by recording clock. Never interpolate a tracker observation."""
     times = sorted(t for w in windows for t in w["times_ns"])
@@ -48,7 +59,9 @@ def read_rows(path, windows):
     return rows
 
 
-def score(window, rows, gate=2.5, minimum=5, include_censored=False):
+def score(
+    window, rows, gate=2.5, minimum=5, include_censored=False, recurrent_support=False
+):
     centre = (6.16, 14.08)
     times = window["times_ns"]
     observed = defaultdict(lambda: defaultdict(set))
@@ -87,7 +100,10 @@ def score(window, rows, gate=2.5, minimum=5, include_censored=False):
     for obj, tracks in observed.items():
         stable[obj] = {}
         for track, seen in tracks.items():
-            kept = sustained(seen, minimum)
+            if recurrent_support:
+                kept = recurrent(seen, minimum) & visible[obj]
+            else:
+                kept = sustained(seen, minimum)
             if kept:
                 stable[obj][track] = kept
                 owners[track].add(obj)
@@ -135,6 +151,11 @@ def main():
         action="store_true",
         help="also score available in-area support on incomplete passages",
     )
+    parser.add_argument(
+        "--recurrent-support",
+        action="store_true",
+        help="also admit repeated updates to one ID on five of ten rotations",
+    )
     args = parser.parse_args()
     if not math.isfinite(args.gate) or args.gate <= 0:
         parser.error("gate must be a positive finite distance")
@@ -143,7 +164,13 @@ def main():
     print(
         json.dumps(
             [
-                score(w, rows, args.gate, include_censored=args.include_censored)
+                score(
+                    w,
+                    rows,
+                    args.gate,
+                    include_censored=args.include_censored,
+                    recurrent_support=args.recurrent_support,
+                )
                 for w in windows
             ],
             sort_keys=True,

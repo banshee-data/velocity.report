@@ -57,6 +57,31 @@ class PassageErrorsTest(unittest.TestCase):
             "miss", passage.score(window, rows, include_censored=True)["cases"]
         )
 
+    def test_alternating_support_and_clean_handoff(self):
+        times = list(range(32))
+        frame = {"alternating": [5, 14], "handoff": [12, 14]}
+        window = dict(
+            times_ns=times,
+            frames=[frame] * len(times),
+            start_ns=0,
+            end_ns=32,
+            scored=list(frame),
+        )
+        rows = {
+            t: [(str(t % 2), 5, 14, 5), (str(2 + int(t >= 16)), 12, 14, 5)]
+            for t in times
+        }
+        strict = passage.score(window, rows)["cases"]["alternating"]
+        self.assertTrue(strict["missed"])
+        self.assertEqual(strict["covered"], 32)
+        cases = passage.score(window, rows, recurrent_support=True)["cases"]
+        self.assertTrue(cases["alternating"]["duplicate"])
+        self.assertFalse(cases["alternating"]["missed"])
+        self.assertFalse(cases["alternating"]["split"])
+        self.assertTrue(cases["handoff"]["split"])
+        self.assertFalse(cases["handoff"]["duplicate"])
+        self.assertEqual(passage.recurrent([1, 3, 5, 7, 15], 5), set())
+
     def test_recording_clock_and_incomplete_export(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "rows.csv"
