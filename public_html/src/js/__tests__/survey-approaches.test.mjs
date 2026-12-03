@@ -96,6 +96,45 @@ test("an early supported origin survives later lane changes, with unresolved and
   assert.doesNotMatch(summary, /<svg/);
 });
 
+test("approach percentiles use the same observed ranks as the overall survey", () => {
+  const profiler = createApproachProfiler(
+    road,
+    {
+      ...raw,
+      histogram: [
+        { start_mph: 10, count: 1 },
+        { start_mph: 40, count: 1 },
+      ],
+      track_peaks: [
+        { id: "turning", mph: 40, start_mph: 40 },
+        { id: "outside", mph: 10, start_mph: 10 },
+      ],
+    },
+    25,
+  );
+  for (let i = 0; i < 3; i++)
+    profiler.observe({
+      t: i * 250000,
+      tr: [
+        track("turning", 0, 8 - i * 2.5, "car"),
+        track("outside", 3, 8 - i * 2.5, "car"),
+      ],
+    });
+  const south = profiler
+    .finish()
+    .groups.find(({ key }) => key === "VAN NESS AVE|S");
+  const { p50, p85, p98, count } = south.speed;
+  assert.deepEqual(
+    { p50, p85, p98, count },
+    {
+      p50: 10,
+      p85: 40,
+      p98: 40,
+      count: 2,
+    },
+  );
+});
+
 test("late, opposite-direction and ambiguous matches fail closed; a missing export suppresses the comparison", () => {
   const ambiguous = {
     ...road,

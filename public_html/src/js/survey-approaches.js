@@ -145,18 +145,16 @@ function distribution(peaks, minimum, bucketSize) {
   const counts = new Map();
   for (const peak of peaks)
     counts.set(peak.start_mph, (counts.get(peak.start_mph) ?? 0) + 1);
-  function percentile(q) {
-    const index = q * (sorted.length - 1);
-    const before = sorted[Math.floor(index)];
-    return before + (sorted[Math.ceil(index)] - before) * (index % 1);
-  }
+  // Match the recording-wide nearest ranks. Multiply by the integer
+  // percentile before dividing to keep exact ranks on their boundary.
+  const percentile = (p) => sorted[Math.ceil((p * sorted.length) / 100) - 1];
   return summariseSpeed({
     minimum_speed: minimum,
     bucket_size: bucketSize,
     track_count: peaks.length,
-    p50: percentile(0.5),
-    p85: percentile(0.85),
-    p98: percentile(0.98),
+    p50: percentile(50),
+    p85: percentile(85),
+    p98: percentile(98),
     max: sorted.at(-1),
     histogram: [...counts].map(([start_mph, count]) => ({ start_mph, count })),
   });
