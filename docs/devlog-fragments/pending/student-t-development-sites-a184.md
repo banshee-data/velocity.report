@@ -1,0 +1,1 @@
+- [Replayed Student-t across 18 development sites](../../lidar/operations/student-t-development-sites-2026-12.md). With and without containment, it reduced overlapping pair-frames from 7,801 to 2,264 and affected one of 41 independently reviewed Marina passages.
