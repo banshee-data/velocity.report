@@ -830,6 +830,43 @@ body:has(.sv-shell) {
   text-align: right;
 }
 
+.sv-approach {
+  margin-block: 0.75rem;
+}
+.sv-approach__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sv-approach__choices button[aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+.sv-approach__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 10px;
+  color: var(--soft);
+}
+.sv-approach__legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border-radius: 1px;
+  background: var(--scene-survey-car-slow);
+  opacity: 0.7;
+}
+.sv-approach__legend [data-approach-overall]::before {
+  opacity: 0.34;
+}
+.sv-approach__rates {
+  margin-block: 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+
 .sv-keynums {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

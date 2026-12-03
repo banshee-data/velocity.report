@@ -148,6 +148,62 @@ describe("vectorLayers", () => {
 });
 
 describe("createVectorGroup", () => {
+  test("the public replay draws saved lanes and kerbs without mapped junction arms or proposals", () => {
+    const line = (coordinates) => ({ type: "LineString", coordinates });
+    const collection = {
+      features: [
+        feature(
+          "city_streets",
+          line([
+            [-10, -10, 0],
+            [0, 0, 0],
+            [10, 10, 0],
+          ]),
+        ),
+        feature(
+          "city_streets",
+          line([
+            [-10, 10, 0],
+            [0, 0, 0],
+            [10, -10, 0],
+          ]),
+        ),
+        feature(
+          "lane_proposals",
+          line([
+            [-8, 0, 0],
+            [8, 0, 0],
+          ]),
+        ),
+        feature(
+          "street_use",
+          line([
+            [-8, 1, 0],
+            [8, 1, 0],
+          ]),
+          { kind: "travel_lane" },
+        ),
+        feature(
+          "observed",
+          line([
+            [-8, 3, 0],
+            [8, 3, 0],
+          ]),
+          { kind: "kerb" },
+        ),
+      ],
+    };
+    assert.deepEqual(
+      createVectorGroup(collection, { publicSurvey: true }).children.map(
+        (child) => child.name,
+      ),
+      ["street_use:lines", "observed:lines"],
+    );
+    assert.ok(
+      createVectorGroup(collection).getObjectByName("city_streets:lines"),
+    );
+  });
+
   test("draws fills and lines under the boxes, writing no depth", () => {
     const group = createVectorGroup({
       features: [

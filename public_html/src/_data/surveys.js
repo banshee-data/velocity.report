@@ -172,16 +172,35 @@ function startTime(dir, summary, header) {
 
 // Mirror the export's mean concurrent vehicle counts, split by each vehicle's
 // speed in the sampled frame. The timeline summary alone has only a total.
-function vehicleTimelineBands(
+function readVehicleTimeline(
   dir,
   timeline,
-  { MPS_TO_MPH, SURVEY_SPEED_BANDS, surveySpeedTier },
+  {
+    MPS_TO_MPH,
+    SURVEY_SPEED_BANDS,
+    surveySpeedTier,
+    createApproachProfiler,
+    followingScopeAt,
+  },
+  header,
+  speedLimit,
 ) {
   const bucketSeconds = timeline?.bucket_seconds;
-  if (!(bucketSeconds > 0) || !timeline.buckets?.length) return null;
+  if (!(bucketSeconds > 0) || !timeline.buckets?.length) return {};
   const part = path.join(dir, "part-000");
   const index = readJSON(path.join(part, "index.json"));
-  if (!index?.chunks?.length) return null;
+  if (!index?.chunks?.length) return {};
+  const vectorFile = path.join(dir, "vectors", "vectors.geojson.gz");
+  const profiler =
+    timeline.vehicle_speed?.track_peaks?.length && fs.existsSync(vectorFile)
+      ? createApproachProfiler(
+          JSON.parse(gunzipSync(fs.readFileSync(vectorFile))),
+          timeline.vehicle_speed,
+          speedLimit,
+          header,
+        )
+      : null;
+  let complete = true;
   const counts = timeline.buckets.map(() => ({
     frames: 0,
     missingSpeed: false,
@@ -193,12 +212,17 @@ function vehicleTimelineBands(
       "frames",
       `chunk_${String(c).padStart(4, "0")}.ndjson.gz`,
     );
-    if (!fs.existsSync(file)) continue;
+    if (!fs.existsSync(file)) {
+      complete = false;
+      continue;
+    }
     for (const line of gunzipSync(fs.readFileSync(file))
       .toString("utf8")
       .split("\n")) {
       if (!line.trim()) continue;
       const frame = JSON.parse(line);
+      if (profiler)
+        profiler.observe(frame, followingScopeAt(header, frame.t).available);
       const bucket = Math.floor(frame.t / 1e6 / bucketSeconds);
       const count = counts[bucket];
       if (!count) continue;
@@ -212,18 +236,24 @@ function vehicleTimelineBands(
       }
     }
   }
-  return counts.map(({ frames, missingSpeed, ...bands }, i) => {
-    const expected = timeline.buckets[i].n;
-    if (
-      !frames ||
-      missingSpeed ||
-      (Number.isFinite(expected) && frames !== expected)
-    )
-      return null;
-    return Object.fromEntries(
-      Object.entries(bands).map(([tier, value]) => [tier, value / frames]),
-    );
-  });
+  const vehicleTimelineBands = counts.map(
+    ({ frames, missingSpeed, ...bands }, i) => {
+      const expected = timeline.buckets[i].n;
+      if (
+        !frames ||
+        missingSpeed ||
+        (Number.isFinite(expected) && frames !== expected)
+      )
+        return null;
+      return Object.fromEntries(
+        Object.entries(bands).map(([tier, value]) => [tier, value / frames]),
+      );
+    },
+  );
+  return {
+    vehicleTimelineBands,
+    approachProfile: complete ? profiler?.finish() : null,
+  };
 }
 
 /**
@@ -279,9 +309,9 @@ function loadRecording(
       ? "speed summary"
       : "speed summary and traffic timeline",
     hasPlayback,
-    vehicleTimelineBands: hasPlayback
-      ? vehicleTimelineBands(dir, timeline, model)
-      : null,
+    vehicleTimelineBands: null,
+    ...(hasPlayback &&
+      readVehicleTimeline(dir, timeline, model, header, speedLimit)),
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
     hasVantages: fs.existsSync(path.join(dir, "vantages.json")),
     // Gerardus's street geometry, written only where the site's pose is
@@ -323,7 +353,16 @@ async function loadSurveys({
   drac = readSurveyDRAC(fs.readFileSync(DRAC_REPORT, "utf8")),
   warn = (message) => console.warn(`[surveys] ${message}`),
 } = {}) {
-  const model = await import("../js/survey-model.js");
+  const [speedModel, approaches, following] = await Promise.all([
+    import("../js/survey-model.js"),
+    import("../js/survey-approaches.js"),
+    import("../js/scene-following.js"),
+  ]);
+  const model = {
+    ...speedModel,
+    ...approaches,
+    followingScopeAt: following.followingScopeAt,
+  };
   const dataset = index.dataset ?? null;
 
   const sites = index.sites

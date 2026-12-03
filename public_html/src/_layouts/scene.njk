@@ -425,6 +425,7 @@ layout: survey.njk
               <figure class="sv-lens__chart" data-speed-bands-for="{{ rec.id }}">
                 <div class="sv-lens__chart-wide">{{ rec.charts.lens | safe }}</div>
                 <div class="sv-lens__chart-narrow">{{ rec.charts.lensMini | safe }}</div>
+                {% if rec.approachProfile %}{{ sv.approachLegend() }}{% endif %}
                 <figcaption class="sv-mono">share of vehicles · {{ rec.speed.bucketSize }} mph bins</figcaption>
               </figure>
               <div class="sv-lens__links">
