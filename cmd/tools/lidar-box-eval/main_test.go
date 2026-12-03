@@ -1,11 +1,16 @@
 package main
 
 import (
+	"encoding/csv"
+	"io"
 	"math"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l4perception"
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
+	"github.com/banshee-data/velocity.report/internal/lidar/replayeval"
 )
 
 func TestVisibleTurnDiscountsOnlyALabelSwap(t *testing.T) {
@@ -213,5 +218,31 @@ func TestScoreVerticalMeasuresTheDrawnBaseFrameToFrame(t *testing.T) {
 	}
 	if rms(agg.baseStep) != 0 || rms(agg.heightStep) != 0 || agg.lowAbove != 2 {
 		t.Fatalf("anchored: base RMS %.3f, height RMS %.3f, %d above; want 0, 0 and 2", rms(agg.baseStep), rms(agg.heightStep), agg.lowAbove)
+	}
+}
+
+func TestRowExportClockIncludesRotationsWithoutConfirmedTracks(t *testing.T) {
+	s := newScorer(nil, 0.1)
+	s.rows = csv.NewWriter(io.Discard)
+	f := replayeval.TrackerTapFrame{At: time.Unix(0, 100)}
+	s.frame(f) // warm-up
+	f.Scored = true
+	f.At = time.Unix(0, 200)
+	s.frame(f)
+	f.Tracks = []*l5tracks.TrackedObject{{TrackID: "first", TrackState: l5tracks.TrackTentative}}
+	f.At = time.Unix(0, 300)
+	s.frame(f)
+	f.Tracks[0].TrackState = l5tracks.TrackConfirmed
+	f.At = time.Unix(0, 400)
+	s.frame(f)
+	got := s.summary()
+	want := []rowFrame{{200, 0}, {300, 0}, {400, 1}}
+	if got.Frames != len(want) || !slices.Equal(got.RowFrames, want) {
+		t.Fatalf("scored %d frames, row clock %+v, want %+v", got.Frames, got.RowFrames, want)
+	}
+	plain := newScorer(nil, 0.1)
+	plain.frame(f)
+	if plain.summary().RowFrames != nil {
+		t.Fatal("recorded a row export clock without a CSV")
 	}
 }
