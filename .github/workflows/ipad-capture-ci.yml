@@ -1,4 +1,4 @@
-name: iPad capture CI
+name: iOS capture CI
 
 on:
   pull_request:
@@ -28,15 +28,16 @@ jobs:
           if [[ -n "$xcode" ]]; then
             echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
           fi
-      - name: Test UDP loopback and compile the unsigned iPad app
+      - name: Test UDP loopback and compile the unsigned iOS app
         run: |
           xcodebuild -version
           make test-ios build-ios
-      - name: Check embedded provenance
+      - name: Check supported devices and embedded provenance
         shell: bash
         run: |
           app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/VelocityReport.app
           info="$app/Info.plist"
+          [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityGitSHA' "$info")" == "$(git rev-parse HEAD | cut -c1-7)" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityRepoVersion' "$info")" == "$(sed -n 's/^VERSION := //p' Makefile)" ]]
           utc="$(/usr/libexec/PlistBuddy -c 'Print :VelocityBuildUTC' "$info")"

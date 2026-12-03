@@ -52,7 +52,7 @@ enum CaptureStorage {
 
     static func recover(_ partial: URL) throws -> (URL, PCAPSummary) {
         guard partial.lastPathComponent.hasPrefix("hesai-"), partial.pathExtension == "partial" else {
-            throw CaptureError("Select an interrupted recording from this iPad’s capture library.")
+            throw CaptureError("Select an interrupted recording from this device’s capture library.")
         }
         let final = partial.deletingPathExtension().appendingPathExtension("recovered.pcap")
         guard !FileManager.default.fileExists(atPath: final.path) else {

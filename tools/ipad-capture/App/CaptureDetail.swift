@@ -26,6 +26,8 @@ struct CaptureFile: Hashable, Identifiable, Sendable {
 }
 
 struct CaptureDetail: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State var file: CaptureFile
     let onRecovery: () -> Void
     @State private var summary: PCAPSummary?
@@ -42,8 +44,8 @@ struct CaptureDetail: View {
                     LabeledContent("Validation", value: validation(summary))
                     LabeledContent("Packets", value: summary.packetCount.formatted()).monospacedDigit()
                     if let first = summary.firstPacket, let last = summary.lastPacket {
-                        LabeledContent("First packet (UTC)", value: timestamp(first))
-                        LabeledContent("Last packet (UTC)", value: timestamp(last))
+                        timestampRow("First packet (UTC)", date: first)
+                        timestampRow("Last packet (UTC)", date: last)
                     }
                     if !file.external && !file.isPartial && !summary.hasIncompleteTail {
                         ShareLink(item: file.url) { Label("Export PCAP…", systemImage: "square.and.arrow.up") }
@@ -65,6 +67,7 @@ struct CaptureDetail: View {
                             y: .value("Packets per second", bin.rate)
                         )
                     }
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: horizontalSizeClass == .compact ? 3 : 6)) }
                     .chartXAxisLabel("Packet arrival time (UTC)")
                     .chartYAxisLabel("Packets/s")
                     .environment(\.timeZone, .gmt)
@@ -92,8 +95,18 @@ struct CaptureDetail: View {
         return "Valid classic PCAP"
     }
 
-    private func timestamp(_ date: Date) -> String {
-        date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+    @ViewBuilder
+    private func timestampRow(_ title: LocalizedStringKey, date: Date) -> some View {
+        let value = date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        if horizontalSizeClass == .compact || dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text(value).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent(title, value: value).monospacedDigit()
+        }
     }
 
     private func validate() async {

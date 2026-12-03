@@ -84,6 +84,10 @@ assert_stamp CFBundleVersion "$build"
 assert_stamp VelocityRepoVersion "$version"
 assert_stamp VelocityGitSHA "$sha"
 assert_stamp VelocityBuildUTC "$utc"
+[[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]] || {
+    echo "Archive must support both iPhone and iPad." >&2
+    exit 1
+}
 
 if [[ "$mode" == upload ]]; then
     xcodebuild -exportArchive -archivePath "$archive" -exportPath "$output/export" \

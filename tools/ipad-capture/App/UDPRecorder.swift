@@ -68,7 +68,7 @@ final class UDPRecorder {
         address.sin_port = port.bigEndian
         guard inet_pton(AF_INET, ip, &address.sin_addr) == 1,
             address.sin_addr.s_addr != 0
-        else { throw CaptureError("Enter the iPad’s wired IPv4 address.") }
+        else { throw CaptureError("Enter this device’s wired IPv4 address.") }
 
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard fd >= 0 else { throw CaptureError.system("Open UDP socket") }
@@ -97,7 +97,7 @@ final class UDPRecorder {
         budget = CaptureStorage.usableBytes(try capacity(directory))
         let headerSize = UInt64(PCAP.header.count)
         guard budget >= headerSize + Self.maximumRecordBytes else {
-            throw CaptureError("Free more iPad storage before starting a capture.")
+            throw CaptureError("Free more device storage before starting a capture.")
         }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
         let name = "hesai-\(stamp)-\(UUID().uuidString.prefix(8))"
@@ -137,7 +137,7 @@ final class UDPRecorder {
         guard let file, !finished else { return }
         let packetLimit = Int(min(128, budget / Self.maximumRecordBytes))
         guard packetLimit > 0 else {
-            finish(note: "Capture stopped at the iPad storage reserve.")
+            finish(note: "Capture stopped at the storage reserve.")
             return
         }
         batch.removeAll(keepingCapacity: true)
@@ -187,7 +187,7 @@ final class UDPRecorder {
             stats.written += pending
             if budget < Self.maximumRecordBytes {
                 stats.writableBytes = budget
-                finish(note: "Capture stopped at the iPad storage reserve.")
+                finish(note: "Capture stopped at the storage reserve.")
             }
         } catch {
             finish(failure: "Write failed: \(error.localizedDescription)")
@@ -216,7 +216,7 @@ final class UDPRecorder {
         lastCount = stats.received
         lastBytes = stats.bytes
         if budget < Self.maximumRecordBytes {
-            finish(note: "Capture stopped at the iPad storage reserve.")
+            finish(note: "Capture stopped at the storage reserve.")
             return
         }
         report(.statistics(stats))

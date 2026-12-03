@@ -15,15 +15,18 @@ struct CaptureScreen: View {
     @AppStorage("pointPort") private var port = Int(Pandar40P.reportPort)
     @StateObject private var model = CaptureModel()
     @State private var filePicker = false
+    @FocusState private var editingAddress: Bool
 
     var body: some View {
         NavigationStack(path: $model.path) {
             Form {
                 Section {
-                    TextField("iPad wired IPv4 address", text: $ip)
+                    TextField("Wired IPv4 address", text: $ip)
                         .keyboardType(.numbersAndPunctuation)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .focused($editingAddress)
+                        .onSubmit { editingAddress = false }
                         .disabled(model.busy)
                     Picker("UDP port", selection: $port) {
                         Text("2369 (velocity.report)").tag(Int(Pandar40P.reportPort))
@@ -37,6 +40,7 @@ struct CaptureScreen: View {
                             .disabled(model.finalising)
                     } else {
                         Button("Start capture") {
+                            editingAddress = false
                             model.start(ip: ip.trimmingCharacters(in: .whitespaces), port: UInt16(clamping: port))
                         }
                             .disabled(ip.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -44,11 +48,11 @@ struct CaptureScreen: View {
                 } header: {
                     Text("Pandar40P capture")
                 } footer: {
-                    Text("Recordings save to Captures on this iPad. Keep the app in the foreground while recording.")
+                    Text("Recordings save to Captures on this device. Keep the app in the foreground while recording.")
                 }
                 Section("Current run") {
                     if model.busy {
-                        LabeledContent("Estimated time until storage stop", value: timeToStop)
+                        LabeledContent("Time to storage stop", value: timeToStop)
                             .monospacedDigit()
                         if let bytes = model.stats.writableBytes {
                             LabeledContent("Space for this capture", value: ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file))
@@ -89,7 +93,14 @@ struct CaptureScreen: View {
                         .textSelection(.enabled)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("velocity.report")
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { editingAddress = false }
+                }
+            }
             .navigationDestination(for: CaptureFile.self) { file in
                 CaptureDetail(file: file, onRecovery: model.refreshLibrary)
             }
@@ -105,7 +116,7 @@ struct CaptureScreen: View {
     }
 
     private var timeToStop: String {
-        guard let seconds = model.stats.timeToStop else { return "Waiting for packet rate" }
+        guard let seconds = model.stats.timeToStop else { return "Measuring rate…" }
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = seconds < 3600 ? [.minute, .second] : [.hour, .minute]
         formatter.unitsStyle = .abbreviated

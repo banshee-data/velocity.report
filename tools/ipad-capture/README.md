@@ -1,7 +1,7 @@
-# velocity.report for iPad
+# velocity.report for iPhone and iPad
 
-A foreground field recorder for the Hesai Pandar40P. It binds an IPv4 UDP
-socket to the iPad's wired address and the selected sensor point port, accepts Pandar40P
+A foreground field recorder for the Hesai Pandar40P on iOS and iPadOS 17 or later. It binds
+an IPv4 UDP socket to the device’s wired address and the selected sensor point port, accepts Pandar40P
 point packets from one sender, and writes batched classic PCAP internally. No server,
 sensor control, GPS packet capture, arbitrary interface sniffing, or external-drive
 streaming. The SwiftUI shell stays separate from the UDP recorder and PCAP encoding.
@@ -10,7 +10,7 @@ The Captures directory is excluded from device backups. Export files you want to
 The product is the velocity.report field app, not a fork of VelocityVisualiser. A future
 embedded analysis engine and a user-controlled server should process the same captures and
 produce the same review artifacts. First qualify capture, then measure replay parity on a
-real iPad before running the tracker alongside capture.
+physical device before running the tracker alongside capture.
 
 ## Build and TestFlight
 
@@ -19,11 +19,12 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 | Target                | Result                                             |
 | --------------------- | -------------------------------------------------- |
 | `make test-ios`       | Native macOS UDP loopback and PCAP checks          |
-| `make build-ios`      | Unsigned iPad simulator build                      |
+| `make build-ios`      | Unsigned iPhone and iPad simulator build           |
 | `make archive-ios`    | Signed release archive without upload              |
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
 
-For signing, use Xcode 26 or newer. Register the explicit bundle ID **`report.velocity`**
+The **VelocityReport** target builds one app for both device families. For signing, use
+Xcode 26 or newer. Register the explicit bundle ID **`report.velocity`**
 (or choose another and pass it consistently) and create the matching iOS app record in
 App Store Connect. Sign into the correct developer team in Xcode, or provide an approved
 App Store Connect team key through `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID`.
@@ -45,25 +46,25 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
 
 ## First wired capture
 
-1. Power the sensor separately. Connect the iPad through a USB-C Ethernet adaptor; set a
-   static iPad Ethernet IPv4 on the sensor subnet (and enter that same address in the app).
+1. Power the sensor separately. Connect the iPhone or iPad through a compatible wired
+   Ethernet adaptor. Set a static Ethernet IPv4 address on the sensor subnet and enter it in the app.
    Set the Pandar40P's unicast destination to this IP. Match the sensor's point UDP port:
    2369 for the usual velocity.report setup or 2368 for the Hesai factory default.
 2. Tap **Start capture** and check the receive and write counters. The app writes in small
-   batches to its own **Captures** folder on the iPad’s internal storage. You can start without
+   batches to its own **Captures** folder on the device’s internal storage. You can start without
    selecting a folder. Stay in the foreground and allow Local Network access if iPadOS prompts.
    The app prevents auto-lock while recording.
 3. Tap **Stop and save**. The app closes the file and checks the PCAP. Tap **Export PCAP…**
    in Capture details to share it or save a copy to a location in Files. You can also copy it
-   from On My iPad → velocity.report → Captures.
+   from **On My iPhone** or **On My iPad** → velocity.report → Captures.
 4. Replay the file in velocity.report on the matching UDP port. Headers are reconstructed
-   Ethernet/IPv4/UDP, not wire evidence. The PCAP timestamp is iPad userspace receive time;
-   payloads, including sensor timestamps and optional sequence bytes, are unchanged.
+   Ethernet/IPv4/UDP. The PCAP records userspace receive times and preserves UDP payloads,
+   including sensor timestamps and optional sequence bytes.
 
 ## Storage, interrupted recordings and validation
 
-- **Estimated time until storage stop** uses the most recent measured write rate. It appears
-  once packets arrive and changes with the rate and with other storage activity on the iPad.
+- **Time to storage stop** estimates the remaining time from the most recent measured write rate.
+  It appears once packets arrive and varies with the rate and other device storage activity.
   The recorder targets a 128 MiB free-space reserve and saves automatically when the next packet
   would reach it. Free space can change between checks. If a write fails, look for the interrupted
   recording in **Captures**.
@@ -73,7 +74,7 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
   recording and tap **Recover complete packets…** to turn its readable prefix into a recovered
   PCAP. Recovery removes an unfinished final record and preserves complete records. Apple describes
   [forced flushes as best effort](https://developer.apple.com/documentation/xcode/reducing-disk-writes).
-  The time between checkpoints is a target for reducing loss. The loss window on an iPad during a
+  The time between checkpoints is a target for reducing loss. The loss window during a physical
   power interruption still needs bench measurement.
 - Open a saved capture or tap **Open PCAP from Files…** to inspect an existing file in place.
   Validation checks classic PCAP headers, record lengths and timestamps, and flags an incomplete
@@ -100,7 +101,8 @@ same first-to-last sequence span: count missing, duplicate and out-of-order pack
 compare UDP payload bytes for matched sequences. Do not line up on host timestamps.
 The app's forward-gap counter is a live hint, not a reconciled loss measure; duplicate and
 late packets both increment the non-forward counter. Unnumbered packets cannot prove delivery.
-Include an interrupted run on the test iPad. Compare the last checkpoint shown on screen, the
+Include an interrupted run on each device and adaptor combination you plan to use in the field.
+Compare the last checkpoint shown on screen, the
 recovered packet count and final timestamp against the mirror. Record the interruption method
 alongside the result. An orderly background save and a sudden power interruption exercise
 different paths.

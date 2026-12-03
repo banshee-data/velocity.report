@@ -114,10 +114,10 @@ help:
 	@echo ""
 	@echo "MACOS VISUALISER:"
 	@echo "  build-mac            Build macOS LiDAR visualiser (Xcode)"
-	@echo "  build-ios            Build the unsigned velocity.report iPad simulator app"
-	@echo "  test-ios             Test the iPad recorder on macOS loopback"
-	@echo "  archive-ios          Archive a signed velocity.report iPad build"
-	@echo "  testflight-ios       Archive and upload an internal-only iPad build"
+	@echo "  build-ios            Build the unsigned iPhone and iPad simulator app"
+	@echo "  test-ios             Test the iOS recorder on macOS loopback"
+	@echo "  archive-ios          Archive a signed iPhone and iPad build"
+	@echo "  testflight-ios       Archive and upload an internal-only iOS build"
 	@echo "  dmg-mac              Create versioned DMG (includes git SHA)"
 	@echo "  dmg-mac-release      Create release DMG (version only, no SHA)"
 	@echo "  sign-mac             Codesign .app with Developer ID (Hardened Runtime)"
@@ -838,7 +838,7 @@ wiring:
 	wireviz -f sp $(WIRING_SRC)
 	@echo "✓ Wiring diagram: $(dir $(WIRING_SRC))radar-wiring.{svg,png}"
 
-# iPad field recorder (requires macOS and Xcode).
+# iPhone and iPad field recorder (requires macOS and Xcode).
 IOS_DIR := tools/ipad-capture
 IOS_BUILD_DIR ?= $(IOS_DIR)/.build
 
