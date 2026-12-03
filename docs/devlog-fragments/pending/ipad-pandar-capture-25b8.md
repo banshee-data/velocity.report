@@ -1,0 +1,1 @@
+- Added a foreground [velocity.report iPad recorder](../../../tools/ipad-capture/README.md) for wired Pandar40P point packets, with local PCAP export, sequence counters and an internal TestFlight target. The macOS loopback check does not qualify wired packet delivery; the guide specifies a mirrored reference test at both scan rates.
