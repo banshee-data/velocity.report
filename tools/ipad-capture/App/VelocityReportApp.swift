@@ -12,85 +12,30 @@ struct VelocityReportApp: App {
 
 struct CaptureScreen: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("wiredIPv4") private var ip = ""
     @AppStorage("captureAddressSelection") private var addressSelection = CaptureAddress.automatic
-    @AppStorage("pointPort") private var port = Int(Pandar40P.reportPort)
+    @AppStorage("pointPort") private var firstPort = Int(Pandar40P.reportPort)
+    @AppStorage("listenerLastPort") private var lastPort = 0
+    @AppStorage("captureDestinationPort") private var selectedPort = 0
+    @AppStorage("captureSourceIPv4") private var sourceIPv4 = ""
+    @AppStorage("capturePayloadMode") private var payloadMode = CapturePayloadMode.pandar40P
     @AppStorage("showCaptureStorage") private var showStorage = false
     @AppStorage("splitCaptureFiles") private var splitCaptureFiles = true
     @StateObject private var model = CaptureModel()
     @State private var filePicker = false
     @State private var showingSettings = false
-    @State private var packetInterval = PacketInterval.five
+    @State private var showingPorts = false
+    @State private var showingRecordingStream = false
+    @State private var partExport: CapturePartExport?
+    @State private var partExportResult: CaptureExportResult?
+    @State private var discoveryWindow = DiscoveryWindow.fiveSeconds
     @State private var sizeFilter = PacketSizeFilter.all
     @FocusState private var editingAddress: Bool
 
     var body: some View {
         NavigationStack(path: $model.path) {
-            Form {
-                Section {
-                    addressPicker
-                    Picker("UDP port", selection: $port) {
-                        Text("2369 (velocity.report)").tag(Int(Pandar40P.reportPort))
-                        Text("2368 (Hesai default)").tag(Int(Pandar40P.factoryPort))
-                    }
-                    .disabled(model.busy)
-                    LabeledContent("Status", value: model.status)
-                        .accessibilityIdentifier("capture-status")
-                    if model.busy {
-                        Button("Stop and save") { model.stop() }
-                            .disabled(model.finalising)
-                    } else {
-                        Button("Start capture") {
-                            editingAddress = false
-                            model.start(splitFiles: splitCaptureFiles)
-                        }
-                        .disabled(!model.previewReady)
-                        if model.canRetryPreview {
-                            Button("Retry listener") { model.retryPreview() }
-                        }
-                    }
-                    if let notice = model.activity?.notice {
-                        Label(notice, systemImage: "exclamationmark.triangle")
-                            .accessibilityIdentifier("capture-interruption")
-                    }
-                    if let message = model.message, message != model.activity?.notice {
-                        Text(message).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Pandar40P capture")
-                } footer: {
-                    Text("Recordings save to Captures on this device. Keep the app in the foreground while recording.")
-                }
-                liveSection
-                storageSection
-                Section("Current run") {
-                    LabeledContent("Point packets/s", value: model.stats.packetsPerSecond.formatted())
-                    LabeledContent("Received / written", value: "\(model.stats.received) / \(model.stats.written)")
-                    LabeledContent("Checkpointed packets", value: model.stats.checkpointed.formatted())
-                    if model.stats.completedParts > 0 {
-                        LabeledContent("Files saved", value: model.stats.completedParts.formatted())
-                    }
-                    LabeledContent("Ignored datagrams", value: model.stats.ignored.formatted())
-                    LabeledContent(
-                        "Forward sequence gaps",
-                        value: model.stats.sequence.numbered == 0 ? "Unavailable" : model.stats.sequence.forwardGaps.formatted()
-                    )
-                    LabeledContent("Numbered packets", value: model.stats.sequence.numbered.formatted())
-                    LabeledContent("Non-forward sequences", value: model.stats.sequence.nonForward.formatted())
-                }
-                Section("Captures") {
-                    Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
-                    ForEach(model.captures) { capture in
-                        NavigationLink(value: destination(for: capture)) { CaptureLibraryRow(capture: capture) }
-                    }
-                }
-                .disabled(model.busy)
-                Section {
-                    Text(BuildIdentity.label)
-                        .font(.footnote.monospaced())
-                        .textSelection(.enabled)
-                }
-            }
+            dashboardLayout
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("velocity.report")
             .toolbar {
@@ -134,6 +79,32 @@ struct CaptureScreen: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingPorts) {
+                ListeningPortsEditor(firstPort: firstPort, lastPort: lastPort, onApply: applyListeningRange)
+            }
+            .sheet(isPresented: $showingRecordingStream) {
+                RecordingStreamEditor(
+                    ports: model.stats.boundPorts,
+                    destination: destinationPort,
+                    singlePort: listeningRange?.ports.count == 1,
+                    source: sourceIPv4,
+                    mode: payloadMode
+                ) { port, source, mode in
+                    selectedPort = port
+                    sourceIPv4 = source
+                    payloadMode = mode
+                }
+            }
+            .fullScreenCover(item: $partExport, onDismiss: {
+                if partExportResult == nil { partExportResult = .cancelled }
+            }) { request in
+                CaptureExportPicker(sources: request.sources) { result in
+                    partExportResult = result
+                    partExport = nil
+                }
+                .ignoresSafeArea()
+                .interactiveDismissDisabled()
+            }
             .fileImporter(isPresented: $filePicker, allowedContentTypes: [.data]) { result in
                 model.openFile(result)
             }
@@ -144,6 +115,9 @@ struct CaptureScreen: View {
         }
         .onChange(of: endpoint, initial: true) { _, endpoint in
             model.select(endpoint)
+        }
+        .onChange(of: captureFilter, initial: true) { _, filter in
+            model.setPreviewFilter(filter)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .background { model.setForeground(false) }
@@ -158,6 +132,174 @@ struct CaptureScreen: View {
         }
     }
 
+    private var dashboardLayout: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                CaptureStageBanner(stage: captureStage)
+                if geometry.size.width >= 750 && !dynamicTypeSize.isAccessibilitySize {
+                    statusPanel
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                    HStack(spacing: 0) {
+                        Form {
+                            connectionSection
+                            completedPartsSection
+                            discoverySection
+                            librarySection
+                            buildSection
+                        }
+                        .frame(maxWidth: .infinity)
+                        Form {
+                            liveSection
+                            storageSection
+                            currentRunSection
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    Form {
+                        Section { statusPanel }
+                        completedPartsSection
+                        connectionSection
+                        discoverySection
+                        liveSection
+                        storageSection
+                        currentRunSection
+                        librarySection
+                        buildSection
+                    }
+                }
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+        }
+    }
+
+    private var captureStage: CaptureStage {
+        if model.finalising { return .saving }
+        if model.busy { return model.stats.recordingStartedAt == nil ? .preparing : .recording }
+        if model.activity?.notice != nil { return .interrupted }
+        if model.message != nil || (model.canRetryPreview && !canStart) { return .attention }
+        return canStart ? .armed : .waiting
+    }
+
+    private var statusNotice: String? {
+        guard let interruption = model.activity?.notice else { return model.message }
+        guard let message = model.message, message != interruption else { return interruption }
+        return "\(interruption)\n\(message)"
+    }
+
+    private var statusPanel: some View {
+        CaptureStatusPanel(
+            stage: captureStage,
+            detail: model.status,
+            notice: statusNotice,
+            beganAt: model.stats.recordingStartedAt,
+            health: model.stats.health,
+            canStart: canStart,
+            start: {
+                editingAddress = false
+                partExportResult = nil
+                model.start(splitFiles: splitCaptureFiles, filter: captureFilter, mode: payloadMode)
+            },
+            stop: { model.stop() },
+            retry: model.canRetryPreview ? { model.retryPreview() } : nil
+        )
+    }
+
+    @ViewBuilder
+    private var completedPartsSection: some View {
+        if !model.sealedParts.isEmpty {
+            CaptureInProgressParts(parts: model.sealedParts, exportResult: partExportResult, onExport: copyParts)
+        }
+    }
+
+    private func copyParts(_ parts: [InProgressCapturePart]) {
+        guard !parts.isEmpty, parts.allSatisfy({ part in
+            guard part.isVerified,
+                FileManager.default.isReadableFile(atPath: part.sealed.url.path),
+                let size = try? part.sealed.url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            else { return false }
+            return UInt64(exactly: size) == part.sealed.byteCount
+        }) else {
+            partExportResult = .unavailable
+            return
+        }
+        partExportResult = nil
+        partExport = CapturePartExport(sources: parts.map(\.sealed.url))
+    }
+
+    private var connectionSection: some View {
+        Section {
+            addressPicker
+            Button {
+                editingAddress = false
+                showingPorts = true
+            } label: {
+                LabeledContent("Listen on UDP", value: listeningRange?.label ?? "Set ports")
+            }
+            .accessibilityIdentifier("listen-ports")
+            .disabled(model.busy)
+            if !model.stats.unavailablePorts.isEmpty {
+                Text("Unavailable UDP ports \(model.stats.unavailablePorts.map(String.init).joined(separator: ", "))")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Button {
+                editingAddress = false
+                showingRecordingStream = true
+            } label: {
+                LabeledContent("Record from", value: streamSummary)
+            }
+            .accessibilityLabel("Record from")
+            .accessibilityValue(streamSummary)
+            .accessibilityIdentifier("recording-stream")
+            .disabled(model.busy)
+            LabeledContent("Packets to save", value: payloadMode.label)
+        } header: {
+            Text("UDP capture")
+        } footer: {
+            Text("Recordings save to Captures on this device. Keep the app in the foreground while recording.")
+        }
+    }
+
+    private var currentRunSection: some View {
+        Section("Current run") {
+            LabeledContent("Packets/s", value: model.stats.packetsPerSecond.formatted())
+            LabeledContent("Received / written", value: "\(model.stats.received) / \(model.stats.written)")
+            LabeledContent("Checkpointed packets", value: model.stats.checkpointed.formatted())
+            if model.stats.completedParts > 0 {
+                LabeledContent("Files saved", value: model.stats.completedParts.formatted())
+            }
+            LabeledContent("Ignored datagrams", value: model.stats.ignored.formatted())
+            if (model.runMode ?? payloadMode) == .pandar40P {
+                LabeledContent(
+                    "Forward sequence gaps",
+                    value: model.stats.sequence.numbered == 0 ? "Unavailable" : model.stats.sequence.forwardGaps.formatted()
+                )
+                LabeledContent("Numbered packets", value: model.stats.sequence.numbered.formatted())
+                LabeledContent("Non-forward sequences", value: model.stats.sequence.nonForward.formatted())
+            }
+        }
+    }
+
+    private var librarySection: some View {
+        Section("Captures") {
+            Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
+            ForEach(model.captures) { capture in
+                NavigationLink(value: destination(for: capture)) { CaptureLibraryRow(capture: capture) }
+            }
+        }
+        .disabled(model.busy)
+    }
+
+    private var buildSection: some View {
+        Section {
+            Text(BuildIdentity.label)
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
+        }
+    }
+
     private func destination(for capture: CaptureLibraryEntry) -> CaptureDestination {
         if !capture.showsParts, let onlyFile = capture.files.first { return .file(CaptureFile(url: onlyFile)) }
         return .run(capture.id)
@@ -168,8 +310,44 @@ struct CaptureScreen: View {
     }
 
     private var endpoint: CaptureEndpoint? {
-        guard let clientAddress else { return nil }
-        return CaptureEndpoint(ip: clientAddress, port: UInt16(clamping: port))
+        guard let clientAddress, let listeningRange else { return nil }
+        return CaptureEndpoint(ip: clientAddress, ports: listeningRange)
+    }
+
+    private var listeningRange: CapturePortRange? {
+        CapturePortRange(first: firstPort, last: lastPort == 0 ? nil : lastPort)
+    }
+
+    private var destinationPort: UInt16? {
+        guard let ports = listeningRange?.ports else { return nil }
+        if ports.lowerBound == ports.upperBound { return ports.lowerBound }
+        guard let selected = UInt16(exactly: selectedPort), ports.contains(selected) else { return nil }
+        return selected
+    }
+
+    private var captureFilter: CaptureFilter {
+        CaptureFilter(port: destinationPort, source: CaptureAddress.numericIPv4(sourceIPv4))
+    }
+
+    private var canStart: Bool {
+        guard model.previewReady, let port = destinationPort else { return false }
+        return model.stats.boundPorts.contains(port) && (sourceIPv4.isEmpty || captureFilter.source != nil)
+    }
+
+    private var streamSummary: String {
+        guard let destinationPort else { return "Choose a destination port" }
+        let source = sourceIPv4.isEmpty ? "First matching sender" : sourceIPv4
+        return "UDP \(destinationPort) · \(source)"
+    }
+
+    private func applyListeningRange(_ range: CapturePortRange) {
+        let lower = range.ports.lowerBound
+        let upper = range.ports.upperBound
+        firstPort = Int(lower)
+        lastPort = lower == upper ? 0 : Int(upper)
+        if let selected = UInt16(exactly: selectedPort), !range.ports.contains(selected) {
+            selectedPort = 0
+        }
     }
 
     @ViewBuilder
@@ -203,15 +381,52 @@ struct CaptureScreen: View {
         }
     }
 
-    private var liveSection: some View {
-        Section {
-            Picker("Interval", selection: $packetInterval) {
-                ForEach(PacketInterval.allCases, id: \.self) { interval in
-                    Text(interval.label).tag(interval)
+    private var discoverySection: some View {
+        let streams = model.stats.discovery.streams(since: Date().addingTimeInterval(-discoveryWindow.seconds))
+        return Section {
+            Picker("Traffic activity", selection: $discoveryWindow) {
+                ForEach(DiscoveryWindow.allCases, id: \.self) { window in
+                    Text(window.label).tag(window)
                 }
             }
             .pickerStyle(.segmented)
-            .accessibilityIdentifier("packet-interval")
+            .accessibilityIdentifier("discovery-window")
+            if streams.isEmpty {
+                Text("No UDP streams seen in this period.").foregroundStyle(.secondary)
+            }
+            ForEach(streams) { stream in
+                let selected = captureFilter == CaptureFilter(port: stream.port, source: stream.source)
+                Button {
+                    editingAddress = false
+                    selectedPort = Int(stream.port)
+                    sourceIPv4 = stream.address
+                } label: {
+                    HStack {
+                        LabeledContent(stream.address) {
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("UDP \(String(stream.port))")
+                                if let lastSeen = model.stats.discovery.lastSeen(stream) {
+                                    Text(lastSeen.formatted(.relative(presentation: .numeric)))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                    }
+                }
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("observed-stream-\(stream.address)-\(stream.port)")
+                .disabled(model.busy || !model.previewReady)
+            }
+        } header: {
+            Text("Observed UDP streams")
+        } footer: {
+            Text("Shows traffic received on listening ports. Tap a stream to select its source and destination.")
+        }
+    }
+
+    private var liveSection: some View {
+        Section {
             Picker("UDP payload size", selection: $sizeFilter) {
                 ForEach(model.stats.monitor.filters, id: \.self) { filter in
                     Text(filter.label).tag(filter)
@@ -220,13 +435,12 @@ struct CaptureScreen: View {
             if let bytes = model.stats.monitor.lastPayloadBytes {
                 LabeledContent("Latest UDP payload", value: "\(bytes.formatted()) B")
             }
-            LivePacketChart(bins: model.stats.monitor.bins(interval: packetInterval, filter: sizeFilter))
-                .frame(height: 170)
+            LiveCaptureGraph(feed: model.trafficFeed, filter: sizeFilter)
                 .accessibilityIdentifier("live-arrival-rate")
         } header: {
             Text("Packet arrival rate")
         } footer: {
-            Text("Destination UDP \(port.formatted(.number.grouping(.never))). Packet size filters this chart. Captures save valid Pandar40P point packets.")
+            Text("The chart shows matching UDP traffic over the last 5 seconds. Blank slots mark times when the app was not listening.")
         }
     }
 
@@ -263,7 +477,141 @@ struct CaptureScreen: View {
 
 private struct CaptureEndpoint: Equatable {
     let ip: String
-    let port: UInt16
+    let ports: CapturePortRange
+}
+
+private enum DiscoveryWindow: CaseIterable {
+    case fiveSeconds
+    case fiveMinutes
+
+    var seconds: TimeInterval { self == .fiveSeconds ? 5 : CaptureDiscovery.retentionSeconds }
+    var label: String { self == .fiveSeconds ? "Last 5 seconds" : "Last 5 minutes" }
+}
+
+private struct ListeningPortsEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var first: String
+    @State private var last: String
+    let onApply: (CapturePortRange) -> Void
+
+    init(firstPort: Int, lastPort: Int, onApply: @escaping (CapturePortRange) -> Void) {
+        _first = State(initialValue: String(firstPort))
+        _last = State(initialValue: lastPort == 0 ? "" : String(lastPort))
+        self.onApply = onApply
+    }
+
+    private var range: CapturePortRange? {
+        guard let lower = Int(first.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        let end = last.trimmingCharacters(in: .whitespacesAndNewlines)
+        if end.isEmpty { return CapturePortRange(first: lower) }
+        guard let upper = Int(end) else { return nil }
+        return CapturePortRange(first: lower, last: upper)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("First UDP port", text: $first)
+                        .keyboardType(.numberPad)
+                        .accessibilityIdentifier("udp-listen-from")
+                    TextField("Last UDP port (optional)", text: $last)
+                        .keyboardType(.numberPad)
+                        .accessibilityIdentifier("udp-listen-to")
+                } footer: {
+                    Text("Enter a port from 1 to 65535, or up to \(CapturePortRange.maximumPorts) consecutive ports. Leave the last port blank to listen on one port.")
+                }
+            }
+            .navigationTitle("UDP listening ports")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        guard let range else { return }
+                        onApply(range)
+                        dismiss()
+                    }
+                    .disabled(range == nil)
+                }
+            }
+        }
+    }
+}
+
+private struct RecordingStreamEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var destination: Int
+    @State private var source: String
+    @State private var mode: CapturePayloadMode
+    let ports: [UInt16]
+    let singlePort: Bool
+    let onApply: (Int, String, CapturePayloadMode) -> Void
+
+    init(
+        ports: [UInt16], destination: UInt16?, singlePort: Bool, source: String,
+        mode: CapturePayloadMode,
+        onApply: @escaping (Int, String, CapturePayloadMode) -> Void
+    ) {
+        _destination = State(initialValue: Int(destination ?? 0))
+        _source = State(initialValue: source)
+        _mode = State(initialValue: mode)
+        self.ports = ports
+        self.singlePort = singlePort
+        self.onApply = onApply
+    }
+
+    private var sourceAddress: String { source.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var sourceIsValid: Bool { sourceAddress.isEmpty || CaptureAddress.numericIPv4(sourceAddress) != nil }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if singlePort {
+                        LabeledContent("Destination UDP port", value: String(destination))
+                    } else {
+                        Picker("Destination UDP port", selection: $destination) {
+                            Text("Select a port").tag(0)
+                            ForEach(ports, id: \.self) { port in
+                                Text("UDP \(port)").tag(Int(port))
+                            }
+                            if destination != 0 && !ports.contains(where: { Int($0) == destination }) {
+                                Text("UDP \(String(destination)) is unavailable").tag(destination)
+                            }
+                        }
+                    }
+                    TextField("Source IPv4 (optional)", text: $source)
+                        .keyboardType(.numbersAndPunctuation)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Picker("Packets to save", selection: $mode) {
+                        ForEach(CapturePayloadMode.allCases, id: \.self) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                } footer: {
+                    Text("Leave Source IPv4 blank to record the first matching sender on the selected destination port.")
+                }
+            }
+            .navigationTitle("Recording stream")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        onApply(destination, sourceAddress, mode)
+                        dismiss()
+                    }
+                    .disabled(!sourceIsValid)
+                }
+            }
+        }
+    }
 }
 
 enum CaptureDestination: Hashable {
@@ -278,18 +626,30 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var finalising = false
     @Published private(set) var previewReady = false
     @Published private(set) var canRetryPreview = false
+    @Published private(set) var runMode: CapturePayloadMode?
     @Published private(set) var stats = CaptureStats()
     @Published private(set) var message: String?
     @Published private(set) var captures: [CaptureLibraryEntry] = []
     @Published private(set) var interfaces: [CaptureInterface] = []
     @Published private(set) var wiredInterfaces: Set<String> = []
     @Published private(set) var activity: CaptureActivity?
+    @Published private(set) var sealedParts: [InProgressCapturePart] = []
     @Published var path: [CaptureDestination] = []
+    let trafficFeed = CaptureTrafficFeed()
     private var recorder: UDPRecorder?
+    private var recorderIdentity: (id: UUID, filter: CaptureFilter)?
     private var endpoint: CaptureEndpoint?
     private var boundEndpoint: CaptureEndpoint?
+    private var previewFilter = CaptureFilter()
     private var foreground = false
     private var closingPreview = false
+    private var verificationRun: UUID?
+    private let verificationQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .utility
+        return queue
+    }()
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private let directory = URL.documentsDirectory.appendingPathComponent("Captures", isDirectory: true)
     private let ethernet = NWPathMonitor(requiredInterfaceType: .wiredEthernet)
@@ -309,7 +669,10 @@ final class CaptureModel: ObservableObject {
         ethernet.start(queue: DispatchQueue(label: "report.velocity.capture-network"))
     }
 
-    deinit { ethernet.cancel() }
+    deinit {
+        ethernet.cancel()
+        verificationQueue.cancelAllOperations()
+    }
 
     func refreshNetwork() { interfaces = CaptureInterface.localIPv4() }
 
@@ -346,7 +709,30 @@ final class CaptureModel: ObservableObject {
         updatePreview()
     }
 
-    func retryPreview() { updatePreview() }
+    func retryPreview() {
+        guard !busy, !closingPreview else { return }
+        if let recorder {
+            closingPreview = true
+            previewReady = false
+            canRetryPreview = false
+            recorder.stop()
+        } else {
+            updatePreview()
+        }
+    }
+
+    func setPreviewFilter(_ filter: CaptureFilter) {
+        guard filter != previewFilter else { return }
+        previewFilter = filter
+        guard !busy else { return }
+        if !closingPreview, let recorder {
+            recorderIdentity?.filter = filter
+            recorder.setPreviewFilter(filter)
+        } else {
+            stats.monitor = PacketMonitor()
+            trafficFeed.monitor = stats.monitor
+        }
+    }
 
     private func updatePreview() {
         guard !busy else { return }
@@ -362,36 +748,93 @@ final class CaptureModel: ObservableObject {
         guard let desired else {
             canRetryPreview = false
             if foreground {
-                status = "Select a client IPv4 address"
-                stats.monitor = PacketMonitor()
+                status = "Choose a client IPv4 address and listening port"
+                clearPreview()
                 boundEndpoint = nil
             }
             return
         }
-        if boundEndpoint != desired { stats.monitor = PacketMonitor() }
+        if boundEndpoint != desired { clearPreview() }
         boundEndpoint = desired
         canRetryPreview = false
         status = "Opening UDP listener"
-        let recorder = UDPRecorder(monitor: stats.monitor) { [weak self] update in
-            DispatchQueue.main.async { self?.apply(update) }
+        let recorderID = UUID()
+        let recorder = UDPRecorder(
+            monitor: stats.monitor,
+            discovery: stats.discovery,
+            initialFilter: previewFilter,
+            trafficReport: { [weak self] monitor in
+                DispatchQueue.main.async {
+                    guard let self, self.recorderIdentity?.id == recorderID, !self.closingPreview else { return }
+                    self.trafficFeed.monitor = monitor
+                }
+            },
+            sealedPartReport: { [weak self] part in
+                DispatchQueue.main.async {
+                    guard let self, self.recorderIdentity?.id == recorderID else { return }
+                    self.verifyPart(part)
+                }
+            }
+        ) { [weak self] update in
+            DispatchQueue.main.async {
+                guard let self, self.recorderIdentity?.id == recorderID else { return }
+                self.apply(update)
+            }
         }
+        recorderIdentity = (id: recorderID, filter: previewFilter)
         self.recorder = recorder
-        recorder.watch(ip: desired.ip, port: desired.port)
+        recorder.watch(ip: desired.ip, ports: desired.ports)
     }
 
-    func start(splitFiles: Bool) {
-        guard !busy, previewReady, let recorder else { return }
+    private func clearPreview() {
+        stats.monitor = PacketMonitor()
+        trafficFeed.monitor = stats.monitor
+        stats.discovery = CaptureDiscovery()
+        stats.boundPorts = []
+        stats.unavailablePorts = []
+    }
+
+    func start(splitFiles: Bool, filter: CaptureFilter, mode: CapturePayloadMode) {
+        guard !busy, previewReady, let recorder, let port = filter.port, stats.boundPorts.contains(port) else { return }
         busy = true
+        verificationQueue.cancelAllOperations()
+        verificationRun = UUID()
+        sealedParts = []
         previewReady = false
+        canRetryPreview = false
         finalising = false
+        runMode = mode
         status = "Preparing capture"
         message = nil
-        stats = CaptureStats(monitor: stats.monitor)
+        var runStats = CaptureStats(monitor: stats.monitor)
+        runStats.discovery = stats.discovery
+        runStats.boundPorts = stats.boundPorts
+        runStats.unavailablePorts = stats.unavailablePorts
+        stats = runStats
         setActivity(.recording)
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish capture file") { [weak self] in
             self?.endBackgroundTask()
         }
-        recorder.startRecording(in: directory, splitFiles: splitFiles)
+        recorder.startRecording(in: directory, splitFiles: splitFiles, filter: filter, mode: mode)
+    }
+
+    private func verifyPart(_ part: SealedCapturePart) {
+        guard busy, let run = verificationRun, !sealedParts.contains(where: { $0.id == part.id }) else { return }
+        sealedParts.append(InProgressCapturePart(sealed: part))
+        verificationQueue.addOperation { [weak self] in
+            let result: CapturePartVerification
+            do {
+                result = .verified(try CaptureStorage.verify(part))
+            } catch {
+                result = .failed(error.localizedDescription)
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.verificationRun == run,
+                    let index = self.sealedParts.firstIndex(where: { $0.id == part.id })
+                else { return }
+                self.sealedParts[index].verification = result
+            }
+        }
     }
 
     func stop(interrupted: Bool = false) {
@@ -418,7 +861,11 @@ final class CaptureModel: ObservableObject {
         case .preview(let stats):
             guard !busy, !closingPreview else { return }
             self.stats.monitor = stats.monitor
-            previewReady = true
+            self.stats.discovery = stats.discovery
+            self.stats.boundPorts = stats.boundPorts
+            self.stats.unavailablePorts = stats.unavailablePorts
+            previewReady = !stats.boundPorts.isEmpty
+            canRetryPreview = !stats.unavailablePorts.isEmpty
             status = stats.monitor.hasRecentPackets ? "Receiving packets · preview" : "Listening · no recent packets"
         case .listening(let stats):
             self.stats = stats
@@ -426,16 +873,23 @@ final class CaptureModel: ObservableObject {
         case .statistics(let stats):
             self.stats = stats
             if !finalising, stats.received > 0 {
-                status = stats.packetsPerSecond == 0 ? "Recording · no recent packets" : "Recording"
+                status = stats.health.isReceiving(at: Date()) ? "Recording" : "Recording · no recent packets"
             }
-        case .finished(let stats, let url, let message):
+        case .finished(var stats, let url, let message):
+            if recorderIdentity?.filter != previewFilter { stats.monitor = PacketMonitor() }
             recorder = nil
+            recorderIdentity = nil
             previewReady = false
+            trafficFeed.monitor = stats.monitor
             if !busy {
+                self.stats.monitor = stats.monitor
+                self.stats.discovery = stats.discovery
                 let replacing = closingPreview
                 closingPreview = false
                 if replacing { updatePreview() }
                 else {
+                    self.stats.boundPorts = []
+                    self.stats.unavailablePorts = stats.unavailablePorts
                     status = message ?? "UDP listener stopped"
                     canRetryPreview = foreground && endpoint != nil
                 }

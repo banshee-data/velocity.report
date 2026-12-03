@@ -8,7 +8,7 @@ struct CaptureFile: Hashable, Identifiable, Sendable {
     var notice: String? = nil
 
     var id: URL { url }
-    var isPartial: Bool { !external && url.pathExtension == "partial" && url.lastPathComponent.hasPrefix("hesai-") }
+    var isPartial: Bool { !external && url.pathExtension == "partial" && CaptureRunName.isRecorderName(url.lastPathComponent) }
 
     func inspect() throws -> PCAPSummary {
         if !external { return try PCAP.inspect(url, recorderFormatOnly: isPartial) }
@@ -161,7 +161,7 @@ struct CaptureDetail: View {
         .fullScreenCover(isPresented: $exporting, onDismiss: {
             if exportResult == nil { exportResult = .cancelled }
         }) {
-            CaptureExportPicker(source: file.url) { result in
+            CaptureExportPicker(sources: [file.url]) { result in
                 exportResult = result
                 exporting = false
             }
@@ -244,93 +244,7 @@ struct PacketRateChart: View {
     }
 }
 
-struct LivePacketChart: View {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var selectedTime: Date?
-    let bins: [PacketMonitor.Bin]
-
-    private let previewColor = Color.blue
-    private let recordColor = Color.red
-
-    var body: some View {
-        if let first = bins.first, let last = bins.last {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 16) {
-                    Label("Preview", systemImage: "circle.fill").foregroundStyle(previewColor)
-                    Label("While recording", systemImage: "circle.fill").foregroundStyle(recordColor)
-                }
-                .font(.caption)
-                chart(from: first, through: last)
-            }
-        } else {
-            ContentUnavailableView("Waiting for UDP listener", systemImage: "waveform")
-        }
-    }
-
-    private func chart(from first: PacketMonitor.Bin, through last: PacketMonitor.Bin) -> some View {
-        let maxRate = bins.reduce(1.0) { max($0, $1.previewRate + $1.recordingRate) }
-        return Chart {
-            ForEach(bins) { bin in bars(for: bin) }
-            if let selectedBin {
-                RuleMark(x: .value("Selected interval", selectedBin.start))
-                    .foregroundStyle(.secondary)
-                    .annotation(position: .top) {
-                        Text("\(selectedBin.counts.preview) preview · \(selectedBin.counts.recording) recording")
-                            .font(.caption)
-                            .padding(4)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
-                    }
-            }
-        }
-        .chartXScale(domain: first.start...last.end)
-        .chartYScale(domain: 0.0...maxRate)
-        .chartXSelection(value: $selectedTime)
-        .chartXAxis { timeAxis(binWidth: first.width) }
-        .chartXAxisLabel("Local time")
-        .chartYAxisLabel("Packets/s")
-        .accessibilityLabel("UDP packet arrival rate over time")
-    }
-
-    @ChartContentBuilder
-    private func bars(for bin: PacketMonitor.Bin) -> some ChartContent {
-        RectangleMark(
-            xStart: .value("Start", bin.start), xEnd: .value("End", bin.end),
-            yStart: .value("Baseline", 0.0), yEnd: .value("Preview packets/s", bin.previewRate)
-        )
-        .foregroundStyle(previewColor)
-        RectangleMark(
-            xStart: .value("Start", bin.start), xEnd: .value("End", bin.end),
-            yStart: .value("Preview packets/s", bin.previewRate),
-            yEnd: .value("Total packets/s", bin.previewRate + bin.recordingRate)
-        )
-        .foregroundStyle(recordColor)
-    }
-
-    private func timeAxis(binWidth: Int64) -> some AxisContent {
-        AxisMarks(values: bins.map(\.start)) { value in
-            AxisGridLine()
-            AxisTick()
-            if let time = value.as(Date.self), labels(time, binWidth: binWidth) {
-                AxisValueLabel {
-                    Text(time, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
-                        .monospacedDigit()
-                }
-            }
-        }
-    }
-
-    private var selectedBin: PacketMonitor.Bin? {
-        guard let selectedTime else { return nil }
-        return bins.first { $0.start <= selectedTime && selectedTime < $0.end }
-    }
-
-    private func labels(_ time: Date, binWidth: Int64) -> Bool {
-        let labelSpacing: Int64 = horizontalSizeClass == .compact ? 4 : 3
-        return Int64(time.timeIntervalSince1970).isMultiple(of: binWidth * labelSpacing)
-    }
-}
-
-private enum CaptureExportResult {
+enum CaptureExportResult {
     case copied, cancelled, failed, unavailable
 
     var message: String {
@@ -343,14 +257,14 @@ private enum CaptureExportResult {
     }
 }
 
-private struct CaptureExportPicker: UIViewControllerRepresentable {
-    let source: URL
+struct CaptureExportPicker: UIViewControllerRepresentable {
+    let sources: [URL]
     let finish: (CaptureExportResult) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+    func makeCoordinator() -> Coordinator { Coordinator(expectedCount: sources.count, finish: finish) }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forExporting: [source], asCopy: true)
+        let picker = UIDocumentPickerViewController(forExporting: sources, asCopy: true)
         picker.delegate = context.coordinator
         return picker
     }
@@ -358,12 +272,16 @@ private struct CaptureExportPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let expectedCount: Int
         let finish: (CaptureExportResult) -> Void
 
-        init(finish: @escaping (CaptureExportResult) -> Void) { self.finish = finish }
+        init(expectedCount: Int, finish: @escaping (CaptureExportResult) -> Void) {
+            self.expectedCount = expectedCount
+            self.finish = finish
+        }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            finish(urls.isEmpty ? .failed : .copied)
+            finish(urls.count == expectedCount ? .copied : .failed)
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(.cancelled) }

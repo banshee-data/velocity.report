@@ -13,6 +13,13 @@ struct CaptureCapacity {
     }
 }
 
+struct SealedCapturePart: Sendable, Hashable, Identifiable {
+    let url: URL
+    let byteCount: UInt64
+    let packetCount: Int
+    var id: URL { url }
+}
+
 enum CaptureStorage {
     static let reserveBytes: UInt64 = 128 * 1024 * 1024
 
@@ -69,8 +76,40 @@ enum CaptureStorage {
         }
     }
 
+    static func verify(_ part: SealedCapturePart) throws -> String {
+        try Task.checkCancellation()
+        guard part.url.isFileURL, part.url.pathExtension == "pcap" else {
+            throw CaptureError("Select a completed PCAP part to verify.")
+        }
+        let fd = open(part.url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw CaptureError.system("Open completed capture") }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+
+        var before = stat()
+        guard fstat(fd, &before) == 0 else { throw CaptureError.system("Read capture metadata") }
+        guard before.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) else {
+            throw CaptureError("The completed capture is not a regular file.")
+        }
+        let hash = try PCAP.verify(file, byteCount: part.byteCount, packetCount: part.packetCount)
+        var after = stat()
+        var currentPath = stat()
+        guard fstat(fd, &after) == 0, lstat(part.url.path, &currentPath) == 0,
+            sameFile(before, after), sameFile(after, currentPath)
+        else { throw CaptureError("The completed capture changed during verification.") }
+        return hash
+    }
+
+    private static func sameFile(_ first: stat, _ second: stat) -> Bool {
+        first.st_dev == second.st_dev && first.st_ino == second.st_ino && first.st_size == second.st_size
+            && first.st_mtimespec.tv_sec == second.st_mtimespec.tv_sec
+            && first.st_mtimespec.tv_nsec == second.st_mtimespec.tv_nsec
+            && first.st_ctimespec.tv_sec == second.st_ctimespec.tv_sec
+            && first.st_ctimespec.tv_nsec == second.st_ctimespec.tv_nsec
+    }
+
     static func recover(_ partial: URL) throws -> (URL, PCAPSummary) {
-        guard partial.lastPathComponent.hasPrefix("hesai-"), partial.pathExtension == "partial" else {
+        guard CaptureRunName.isRecorderName(partial.lastPathComponent), partial.pathExtension == "partial" else {
             throw CaptureError("Select an interrupted recording from this device’s capture library.")
         }
         let final = partial.deletingPathExtension().appendingPathExtension("recovered.pcap")
@@ -97,24 +136,30 @@ enum CaptureStorage {
 
 struct CaptureRunName {
     private static let stamp = Date.ISO8601FormatStyle(timeSeparator: .omitted)
+    private static let prefixes = ["hesai-", "udp-"]
 
     let id: String
     let startedAt: Date
 
-    init(startedAt: Date) {
+    init(startedAt: Date, mode: CapturePayloadMode = .pandar40P) {
         self.startedAt = startedAt
-        id = "hesai-\(startedAt.formatted(Self.stamp))-\(UUID().uuidString.lowercased())"
+        let prefix = mode == .pandar40P ? "hesai-" : "udp-"
+        id = "\(prefix)\(startedAt.formatted(Self.stamp))-\(UUID().uuidString.lowercased())"
     }
 
     init?(id: String) {
-        guard id.hasPrefix("hesai-") else { return nil }
-        let tail = id.dropFirst("hesai-".count)
+        guard let prefix = Self.prefixes.first(where: { id.hasPrefix($0) }) else { return nil }
+        let tail = id.dropFirst(prefix.count)
         guard tail.count == 55, tail.dropFirst(18).first == "-",
             UUID(uuidString: String(tail.dropFirst(19))) != nil,
             let startedAt = try? Self.stamp.parse(String(tail.prefix(18)))
         else { return nil }
         self.id = id
         self.startedAt = startedAt
+    }
+
+    static func isRecorderName(_ name: String) -> Bool {
+        prefixes.contains { name.hasPrefix($0) }
     }
 
     func part(_ number: Int, in directory: URL) -> URL {

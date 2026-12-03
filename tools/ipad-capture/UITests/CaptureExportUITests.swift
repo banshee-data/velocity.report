@@ -29,7 +29,13 @@ final class CaptureExportUITests: XCTestCase {
     @MainActor func testCancelAndRetrySavingACaptureCopy() throws {
         continueAfterFailure = false
         let app = try recordOnePacket()
-        app.buttons["Stop and save"].tap()
+        let stop = app.buttons["capture-stop"]
+        stop.tap()
+        let alert = app.alerts["Stop this capture?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["Keep recording"].tap()
+        XCTAssertTrue(stop.isEnabled)
+        confirmStop(in: app)
         saveAndReopenCapture(in: app)
     }
 
@@ -38,16 +44,20 @@ final class CaptureExportUITests: XCTestCase {
         let app = try recordOnePacket()
         XCTAssertTrue(
             app.staticTexts["Packet arrival rate"].firstMatch.exists, app.debugDescription)
-        let interval = app.segmentedControls["packet-interval"].buttons["10 s"]
-        interval.tap()
-        XCTAssertTrue(interval.isSelected)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["live-rate-gauge"].firstMatch.exists,
+            app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Recording"].firstMatch.exists)
 
         if !app.staticTexts.containing(
             NSPredicate(format: "label BEGINSWITH %@", "Available for recording")
         ).firstMatch.exists {
             app.buttons["capture-storage"].firstMatch.tap()
         }
-        for title in ["Available for recording", "Filesystem free space", "Capture size", "Time to storage stop"] {
+        for title in [
+            "Available for recording", "Filesystem free space", "Capture size",
+            "Time to storage stop",
+        ] {
             let row = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", title))
                 .firstMatch
             XCTAssertTrue(row.exists, app.debugDescription)
@@ -63,7 +73,47 @@ final class CaptureExportUITests: XCTestCase {
             identifier: "capture-interruption"
         ).firstMatch
         XCTAssertTrue(interruption.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.buttons["Start capture"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["capture-start"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testChooseOneStreamFromListeningRange() throws {
+        continueAfterFailure = false
+        let ports = try availableLoopbackRange()
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-captureAddressSelection", "manual", "-wiredIPv4", "127.0.0.1", "-pointPort",
+            String(ports.lowerBound), "-listenerLastPort", String(ports.upperBound),
+            "-capturePayloadMode", "udp",
+        ]
+        app.launch()
+        let status = app.descendants(matching: .any)["capture-status"].firstMatch
+        waitForStatus("Listening", status, in: app)
+        let longerWindow = app.segmentedControls["discovery-window"].buttons["Last 5 minutes"]
+        XCTAssertTrue(longerWindow.waitForExistence(timeout: 10), app.debugDescription)
+        longerWindow.tap()
+        sendPacket([1, 2, 3], to: ports.lowerBound)
+        sendPacket([4, 5, 6, 7], to: ports.upperBound)
+        for port in ports {
+            XCTAssertTrue(
+                app.buttons["observed-stream-127.0.0.1-\(port)"].waitForExistence(timeout: 10))
+        }
+
+        app.buttons["observed-stream-127.0.0.1-\(ports.upperBound)"].tap()
+        let stream = app.buttons["recording-stream"]
+        let selection = "UDP \(ports.upperBound) · 127.0.0.1"
+        XCTAssertEqual(stream.value as? String, selection)
+        app.terminate()
+        app.launch()
+        waitForStatus("Listening", status, in: app)
+        XCTAssertEqual(stream.value as? String, selection)
+        app.buttons["capture-start"].tap()
+        waitForStatus("Waiting for packets", status, in: app)
+        sendPacket([8], to: ports.lowerBound)
+        sendPacket([9, 10], to: ports.upperBound)
+        waitForStatus("Recording", status, in: app)
+        confirmStop(in: app)
+        XCTAssertTrue(
+            app.staticTexts["Packets, 1"].waitForExistence(timeout: 15), app.debugDescription)
     }
 
     @MainActor private func recordOnePacket() throws -> XCUIApplication {
@@ -83,11 +133,18 @@ final class CaptureExportUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "Latest UDP payload,")
         ).firstMatch
         XCTAssertTrue(payload.waitForExistence(timeout: 20), app.debugDescription)
-        app.buttons["Start capture"].tap()
+        app.buttons["capture-start"].tap()
         waitForStatus("Waiting for packets", status, in: app)
         sendPointPacket(to: port)
         waitForStatus("Recording", status, in: app)
         return app
+    }
+
+    @MainActor private func confirmStop(in app: XCUIApplication) {
+        app.buttons["capture-stop"].tap()
+        let action = app.alerts["Stop this capture?"].buttons["Stop and save"]
+        XCTAssertTrue(action.waitForExistence(timeout: 10), app.debugDescription)
+        action.tap()
     }
 
     @MainActor private func waitForStatus(
@@ -134,17 +191,31 @@ final class CaptureExportUITests: XCTestCase {
                 timeout: 15))
         app.navigationBars["Capture details"].buttons.firstMatch.tap()
         let originalInLibrary = app.staticTexts[original].firstMatch
-        for _ in 0..<4 where !originalInLibrary.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !originalInLibrary.isHittable {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.84))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.43))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
         XCTAssertTrue(originalInLibrary.isHittable)
         originalInLibrary.tap()
         XCTAssertTrue(saveCopy.waitForExistence(timeout: 10))
     }
 
-    private func availableLoopbackPort() throws -> UInt16 {
+    private func availableLoopbackRange() throws -> ClosedRange<UInt16> {
+        for _ in 0..<12 {
+            let port = try availableLoopbackPort()
+            if port < UInt16.max, let next = try? availableLoopbackPort(port + 1) {
+                return port...next
+            }
+        }
+        throw POSIXError(.EADDRINUSE)
+    }
+
+    private func availableLoopbackPort(_ requested: UInt16 = 0) throws -> UInt16 {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         XCTAssertGreaterThanOrEqual(fd, 0)
         defer { _ = Darwin.close(fd) }
-        var address = loopback(port: 0)
+        var address = loopback(port: requested)
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
         try withUnsafeMutablePointer(to: &address) { pointer in
             try pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
@@ -166,16 +237,19 @@ final class CaptureExportUITests: XCTestCase {
     }
 
     private func sendPointPacket(to port: UInt16) {
-        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        XCTAssertGreaterThanOrEqual(fd, 0)
-        defer { _ = Darwin.close(fd) }
-        var address = loopback(port: port)
-
         var packet = [UInt8](repeating: 0, count: 1262)
         for offset in stride(from: 0, to: 10 * 124, by: 124) {
             packet[offset] = 0xff
             packet[offset + 1] = 0xee
         }
+        sendPacket(packet, to: port)
+    }
+
+    private func sendPacket(_ packet: [UInt8], to port: UInt16) {
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        XCTAssertGreaterThanOrEqual(fd, 0)
+        defer { _ = Darwin.close(fd) }
+        var address = loopback(port: port)
         let length = socklen_t(MemoryLayout<sockaddr_in>.size)
         let sent = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in

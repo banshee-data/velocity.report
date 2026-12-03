@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct CaptureError: LocalizedError {
@@ -56,12 +57,18 @@ struct SequenceStats {
 enum PCAP {
     static let recordHeaderSize = 16
     static let ethernetUDPHeaderSize = 14 + 20 + 8
+    static let maximumUDPPayload = Int(UInt16.max) - 20 - 8
     // Classic microsecond PCAP, LINKTYPE_ETHERNET. UDP payloads are unchanged;
     // the Ethernet addresses and IPv4 header are reconstructed for replay.
     static let header = Data([
         0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0, 0, 1, 0, 0, 0,
     ])
+    // An Ethernet frame can exceed the IPv4 length field by its Ethernet header.
+    static let udpHeader =
+        Data(header.prefix(16))
+        + Data(littleEndian(UInt32(ethernetUDPHeaderSize + maximumUDPPayload)))
+        + Data(header.suffix(4))
 
     static func append(
         to batch: inout Data, payload: ArraySlice<UInt8>, seconds: UInt32, micros: UInt32,
@@ -179,16 +186,20 @@ enum CaptureByteOrder {
     }
 }
 
-/// Read the small headers and options needed for inspection. Packet bytes can be skipped by offset.
+/// Read the small headers and options needed for inspection. Sealed-file verification also hashes packet bytes.
 struct CaptureInput {
+    private static let chunkSize = 256 * 1024
     let file: FileHandle
     let length: UInt64
     private(set) var bytes = Data()
     private var start: UInt64 = 0
+    private var hash: SHA256?
+    private var hashedLength: UInt64 = 0
 
-    init(_ file: FileHandle) throws {
+    init(_ file: FileHandle, hashesBytes: Bool = false) throws {
         self.file = file
         length = try file.seekToEnd()
+        if hashesBytes { hash = SHA256() }
     }
 
     mutating func index(at offset: UInt64, count: Int) throws -> Int {
@@ -197,12 +208,33 @@ struct CaptureInput {
         }
         if offset < start || offset + UInt64(count) > start + UInt64(bytes.count) {
             try Task.checkCancellation()
-            try file.seek(toOffset: offset)
-            bytes = try file.read(upToCount: 256 * 1024) ?? Data()
-            start = offset
-            guard bytes.count >= count else { throw CaptureError("The capture changed while reading.") }
+            // In a recorder PCAP, the next header is at most one UDP frame away.
+            // Continue from the last hashed byte if that jump would skip data.
+            start = hash == nil ? offset : min(offset, hashedLength)
+            try file.seek(toOffset: start)
+            bytes = try file.read(upToCount: Int(min(UInt64(Self.chunkSize), length - start))) ?? Data()
+            guard offset + UInt64(count) <= start + UInt64(bytes.count) else {
+                throw CaptureError("The capture changed while reading.")
+            }
+            if hash != nil, hashedLength < start + UInt64(bytes.count) {
+                hash?.update(data: bytes.dropFirst(Int(hashedLength - start)))
+                hashedLength = start + UInt64(bytes.count)
+            }
         }
         return Int(offset - start)
+    }
+
+    mutating func finishHash() throws -> String {
+        try file.seek(toOffset: hashedLength)
+        while hashedLength < length {
+            try Task.checkCancellation()
+            let chunk = try file.read(upToCount: Int(min(UInt64(Self.chunkSize), length - hashedLength))) ?? Data()
+            guard !chunk.isEmpty else { throw CaptureError("The capture changed while reading.") }
+            hash?.update(data: chunk)
+            hashedLength += UInt64(chunk.count)
+        }
+        guard let digest = hash?.finalize() else { throw CaptureError("The capture hash was unavailable.") }
+        return digest.map { String(format: "%02x", $0) }.joined()
     }
 }
 
@@ -229,16 +261,32 @@ extension PCAP {
 
     static func inspect(_ file: FileHandle, recorderFormatOnly: Bool = false) throws -> PCAPSummary {
         var input = try CaptureInput(file)
-        let index = try input.index(at: 0, count: 4)
-        let magic = CaptureByteOrder.little.integer(UInt32.self, in: input.bytes, at: index)
-        let result: PCAPSummary
-        if magic == PCAPNG.sectionHeader, !recorderFormatOnly {
-            result = try PCAPNG.inspect(&input)
-        } else {
-            result = try inspectClassic(&input, magic: magic, recorderFormatOnly: recorderFormatOnly)
-        }
+        let result = try inspect(&input, recorderFormatOnly: recorderFormatOnly)
         guard try file.seekToEnd() == input.length else { throw CaptureError("The capture changed while reading.") }
         return result
+    }
+
+    static func verify(_ file: FileHandle, byteCount: UInt64, packetCount: Int) throws -> String {
+        try Task.checkCancellation()
+        var input = try CaptureInput(file, hashesBytes: true)
+        guard input.length == byteCount else { throw CaptureError("The capture size differs from the recorded size.") }
+        let result = try inspect(&input, recorderFormatOnly: true)
+        guard !result.hasIncompleteTail else { throw CaptureError("The capture ends with an incomplete packet.") }
+        guard packetCount > 0, result.packetCount == packetCount else {
+            throw CaptureError("The capture packet count differs from the recorded count.")
+        }
+        let hash = try input.finishHash()
+        guard try file.seekToEnd() == input.length else { throw CaptureError("The capture changed while reading.") }
+        return hash
+    }
+
+    private static func inspect(_ input: inout CaptureInput, recorderFormatOnly: Bool) throws -> PCAPSummary {
+        let index = try input.index(at: 0, count: 4)
+        let magic = CaptureByteOrder.little.integer(UInt32.self, in: input.bytes, at: index)
+        if magic == PCAPNG.sectionHeader, !recorderFormatOnly {
+            return try PCAPNG.inspect(&input)
+        }
+        return try inspectClassic(&input, magic: magic, recorderFormatOnly: recorderFormatOnly)
     }
 
     private static func inspectClassic(_ input: inout CaptureInput, magic: UInt32, recorderFormatOnly: Bool) throws -> PCAPSummary {
@@ -247,7 +295,9 @@ extension PCAP {
         }
         let headerIndex = try input.index(at: 0, count: header.count)
         let bytes = input.bytes
-        if recorderFormatOnly && !bytes[headerIndex..<(headerIndex + header.count)].elementsEqual(header) {
+        let fileHeader = bytes[headerIndex..<(headerIndex + header.count)]
+        let requiresPandarLengths = recorderFormatOnly && fileHeader.elementsEqual(header)
+        if recorderFormatOnly && !requiresPandarLengths && !fileHeader.elementsEqual(udpHeader) {
             throw CaptureError("This file does not have the recorder’s PCAP header.")
         }
         let order: CaptureByteOrder
@@ -281,9 +331,12 @@ extension PCAP {
             }
             if recorderFormatOnly {
                 let payloadLength = Int(captured) - ethernetUDPHeaderSize
-                guard captured == original,
-                    payloadLength == Pandar40P.payloadLength || payloadLength == Pandar40P.sequencedLength
-                else { throw CaptureError("Unexpected recorder packet length at byte \(offset).") }
+                let expectedLength = requiresPandarLengths
+                    ? payloadLength == Pandar40P.payloadLength || payloadLength == Pandar40P.sequencedLength
+                    : (0...maximumUDPPayload).contains(payloadLength)
+                guard captured == original, expectedLength else {
+                    throw CaptureError("Unexpected recorder packet length at byte \(offset).")
+                }
             }
             let recordLength = recordHeaderLength + UInt64(captured)
             guard recordLength <= input.length - offset else { break }
