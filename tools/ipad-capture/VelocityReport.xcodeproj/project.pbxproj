@@ -9,15 +9,21 @@
         000000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VelocityReportApp.swift; sourceTree = "<group>"; };
         000000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
         000000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        000000000000000000000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStorage.swift; sourceTree = "<group>"; };
+        00000000000000000000001A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureDetail.swift; sourceTree = "<group>"; };
+        00000000000000000000001B = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
         000000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = VelocityReport.app; sourceTree = BUILT_PRODUCTS_DIR; };
         000000000000000000000015 = {isa = PBXBuildFile; fileRef = 000000000000000000000010; };
         000000000000000000000016 = {isa = PBXBuildFile; fileRef = 000000000000000000000011; };
         000000000000000000000017 = {isa = PBXBuildFile; fileRef = 000000000000000000000012; };
         000000000000000000000018 = {isa = PBXBuildFile; fileRef = 000000000000000000000013; };
+        00000000000000000000001C = {isa = PBXBuildFile; fileRef = 000000000000000000000019; };
+        00000000000000000000001D = {isa = PBXBuildFile; fileRef = 00000000000000000000001A; };
+        00000000000000000000001E = {isa = PBXBuildFile; fileRef = 00000000000000000000001B; };
         000000000000000000000002 = {isa = PBXGroup; children = (000000000000000000000003, 000000000000000000000004,); sourceTree = "<group>"; };
         000000000000000000000003 = {
             isa = PBXGroup;
-            children = (000000000000000000000010, 000000000000000000000011, 000000000000000000000012, 000000000000000000000013, 000000000000000000000014,);
+            children = (000000000000000000000010, 000000000000000000000011, 000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000019, 00000000000000000000001A, 00000000000000000000001B,);
             path = App;
             sourceTree = "<group>";
         };
@@ -25,13 +31,13 @@
         000000000000000000000007 = {
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = (000000000000000000000015, 000000000000000000000016, 000000000000000000000017,);
+            files = (000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 00000000000000000000001C, 00000000000000000000001D,);
             runOnlyForDeploymentPostprocessing = 0;
         };
         000000000000000000000008 = {
             isa = PBXResourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = (000000000000000000000018,);
+            files = (000000000000000000000018, 00000000000000000000001E,);
             runOnlyForDeploymentPostprocessing = 0;
         };
         000000000000000000000009 = {

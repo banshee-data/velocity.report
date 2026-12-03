@@ -1,0 +1,125 @@
+import Charts
+import SwiftUI
+
+struct CaptureFile: Hashable, Identifiable, Sendable {
+    let url: URL
+    var external = false
+    var notice: String? = nil
+
+    var id: URL { url }
+    var isPartial: Bool { !external && url.pathExtension == "partial" && url.lastPathComponent.hasPrefix("hesai-") }
+
+    func inspect() throws -> PCAPSummary {
+        if !external { return try PCAP.inspect(url) }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Use the coordinated URL once and keep only the summary after access ends.
+        var coordinationError: NSError?
+        var result: Result<PCAPSummary, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
+            result = Result { try PCAP.inspect(readable) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw CaptureError("The file provider could not open this capture.") }
+        return try result.get()
+    }
+}
+
+struct CaptureDetail: View {
+    @State var file: CaptureFile
+    let onRecovery: () -> Void
+    @State private var summary: PCAPSummary?
+    @State private var error: String?
+    @State private var confirmRecovery = false
+    @State private var recovering = false
+
+    var body: some View {
+        Form {
+            Section("File") {
+                Text(file.url.lastPathComponent).textSelection(.enabled)
+                if let notice = file.notice { Text(notice).foregroundStyle(.secondary) }
+                if let summary {
+                    LabeledContent("Validation", value: validation(summary))
+                    LabeledContent("Packets", value: summary.packetCount.formatted()).monospacedDigit()
+                    if let first = summary.firstPacket, let last = summary.lastPacket {
+                        LabeledContent("First packet (UTC)", value: timestamp(first))
+                        LabeledContent("Last packet (UTC)", value: timestamp(last))
+                    }
+                    if !file.external && !file.isPartial && !summary.hasIncompleteTail {
+                        ShareLink(item: file.url) { Label("Export PCAP…", systemImage: "square.and.arrow.up") }
+                    }
+                    if file.isPartial && summary.packetCount > 0 {
+                        Button("Recover complete packets…") { confirmRecovery = true }.disabled(recovering)
+                    }
+                } else if error == nil {
+                    ProgressView("Validating PCAP…")
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+                if recovering { ProgressView("Recovering PCAP…") }
+            }
+            if let summary, summary.packetCount > 0 {
+                Section {
+                    Chart(summary.timeline.bins) { bin in
+                        BarMark(
+                            xStart: .value("From", bin.start), xEnd: .value("To", bin.end),
+                            y: .value("Packets per second", bin.rate)
+                        )
+                    }
+                    .chartXAxisLabel("Packet arrival time (UTC)")
+                    .chartYAxisLabel("Packets/s")
+                    .environment(\.timeZone, .gmt)
+                    .accessibilityLabel("Packet arrival rate over time")
+                    .frame(height: 240)
+                } header: {
+                    Text("Packet arrival rate")
+                } footer: {
+                    Text("Packets per second averaged over \(summary.timeline.width) s intervals. Timestamps come from the PCAP records.")
+                }
+            }
+        }
+        .navigationTitle("Capture details")
+        .task { await validate() }
+        .confirmationDialog("Recover this recording?", isPresented: $confirmRecovery, titleVisibility: .visible) {
+            Button("Recover complete packets") { Task { await recover() } }
+        } message: {
+            Text("The app will remove any unfinished final record and save the complete packets as a recovered PCAP.")
+        }
+    }
+
+    private func validation(_ summary: PCAPSummary) -> String {
+        if summary.hasIncompleteTail { return "Incomplete final packet" }
+        if file.isPartial { return "Interrupted · complete records" }
+        return "Valid classic PCAP"
+    }
+
+    private func timestamp(_ date: Date) -> String {
+        date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+    }
+
+    private func validate() async {
+        let file = self.file
+        let read = Task.detached(priority: .userInitiated) { try file.inspect() }
+        do {
+            let summary = try await withTaskCancellationHandler { try await read.value } onCancel: { read.cancel() }
+            if !Task.isCancelled { self.summary = summary }
+        } catch {
+            if !Task.isCancelled { self.error = error.localizedDescription }
+        }
+    }
+
+    private func recover() async {
+        guard !recovering else { return }
+        recovering = true
+        error = nil
+        defer {
+            recovering = false
+            onRecovery()
+        }
+        let url = file.url
+        do {
+            let (recovered, summary) = try await Task.detached(priority: .userInitiated) { try CaptureStorage.recover(url) }.value
+            file = CaptureFile(url: recovered)
+            self.summary = summary
+        } catch { self.error = error.localizedDescription }
+    }
+}

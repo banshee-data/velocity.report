@@ -48,6 +48,8 @@ struct SequenceStats {
 }
 
 enum PCAP {
+    static let recordHeaderSize = 16
+    static let ethernetUDPHeaderSize = 14 + 20 + 8
     // Classic microsecond PCAP, LINKTYPE_ETHERNET. UDP payloads are unchanged;
     // the Ethernet addresses and IPv4 header are reconstructed for replay.
     static let header = Data([
@@ -59,7 +61,7 @@ enum PCAP {
         to batch: inout Data, payload: ArraySlice<UInt8>, seconds: UInt32, micros: UInt32,
         source: UInt32, destination: UInt32, sourcePort: UInt16, destinationPort: UInt16
     ) {
-        let frameSize = UInt32(14 + 20 + 8 + payload.count)
+        let frameSize = UInt32(ethernetUDPHeaderSize + payload.count)
         for value in [seconds, micros, frameSize, frameSize] {
             batch.append(contentsOf: littleEndian(value))
         }
@@ -91,5 +93,131 @@ enum PCAP {
 
     private static func bigEndian(_ value: UInt16) -> [UInt8] {
         [UInt8(value >> 8), UInt8(truncatingIfNeeded: value)]
+    }
+}
+
+struct PCAPSummary: Sendable {
+    var firstPacket: Date?
+    var lastPacket: Date?
+    var packetCount = 0
+    var validLength = UInt64(PCAP.header.count)
+    var fileLength: UInt64
+    var hasIncompleteTail: Bool { validLength < fileLength }
+    var timeline = PacketTimeline()
+}
+
+struct PacketTimeline: Sendable {
+    struct Bin: Identifiable {
+        let id: Int64
+        let width: Int64
+        let count: Int
+
+        var start: Date { Date(timeIntervalSince1970: Double(id * width)) }
+        var end: Date { start.addingTimeInterval(Double(width)) }
+        var rate: Double { Double(count) / Double(width) }
+    }
+
+    private(set) var width: Int64 = 1
+    private var counts: [Int64: Int] = [:]
+    private var earliest = Int64.max
+    private var latest: Int64 = 0
+
+    mutating func add(seconds: UInt32) {
+        let time = Int64(seconds)
+        earliest = min(earliest, time)
+        latest = max(latest, time)
+        // Aligned bins combine without losing packets when a long capture needs coarser resolution.
+        while latest / width - earliest / width >= 120 {
+            var combined: [Int64: Int] = [:]
+            for (bin, count) in counts { combined[bin / 2, default: 0] += count }
+            counts = combined
+            width *= 2
+        }
+        counts[time / width, default: 0] += 1
+    }
+
+    var bins: [Bin] {
+        guard !counts.isEmpty else { return [] }
+        return (earliest / width...latest / width).map { Bin(id: $0, width: width, count: counts[$0, default: 0]) }
+    }
+}
+
+extension PCAP {
+    static func inspect(_ url: URL) throws -> PCAPSummary {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        return try inspect(file)
+    }
+
+    static func inspect(_ file: FileHandle, recorderFormatOnly: Bool = false) throws -> PCAPSummary {
+        let size = try file.seekToEnd()
+        try file.seek(toOffset: 0)
+        guard let headerData = try file.read(upToCount: header.count), headerData.count == header.count else {
+            throw CaptureError("The PCAP file header is incomplete.")
+        }
+        if recorderFormatOnly && headerData != header {
+            throw CaptureError("This file does not have the recorder’s PCAP header.")
+        }
+        let littleEndian: Bool
+        let fractionsPerSecond: UInt32
+        switch Array(headerData.prefix(4)) {
+        case [0xd4, 0xc3, 0xb2, 0xa1]: (littleEndian, fractionsPerSecond) = (true, 1_000_000)
+        case [0xa1, 0xb2, 0xc3, 0xd4]: (littleEndian, fractionsPerSecond) = (false, 1_000_000)
+        case [0x4d, 0x3c, 0xb2, 0xa1]: (littleEndian, fractionsPerSecond) = (true, 1_000_000_000)
+        case [0xa1, 0xb2, 0x3c, 0x4d]: (littleEndian, fractionsPerSecond) = (false, 1_000_000_000)
+        default: throw CaptureError("Unsupported format. Open a classic PCAP file.")
+        }
+        let version: [UInt8] = littleEndian ? [2, 0, 4, 0] : [0, 2, 0, 4]
+        let snapLength = readWord(headerData, at: 16, littleEndian: littleEndian)
+        guard headerData[4..<8].elementsEqual(version), snapLength > 0 else {
+            throw CaptureError("The PCAP version or snapshot length is invalid.")
+        }
+
+        var result = PCAPSummary(fileLength: size)
+        var chunkStart: UInt64 = 0
+        var chunk = Data()
+        let recordHeaderLength = UInt64(recordHeaderSize)
+        while size - result.validLength >= recordHeaderLength {
+            let offset = result.validLength
+            if offset + recordHeaderLength > chunkStart + UInt64(chunk.count) {
+                try Task.checkCancellation()
+                try file.seek(toOffset: offset)
+                chunk = try file.read(upToCount: 256 * 1024) ?? Data()
+                chunkStart = offset
+                guard chunk.count >= recordHeaderSize else { throw CaptureError("The PCAP changed while reading.") }
+            }
+            let index = Int(offset - chunkStart)
+            let seconds = readWord(chunk, at: index, littleEndian: littleEndian)
+            let fraction = readWord(chunk, at: index + 4, littleEndian: littleEndian)
+            let captured = readWord(chunk, at: index + 8, littleEndian: littleEndian)
+            let original = readWord(chunk, at: index + 12, littleEndian: littleEndian)
+            guard fraction < fractionsPerSecond, captured <= snapLength, captured <= original else {
+                throw CaptureError("Invalid packet header at byte \(offset).")
+            }
+            if recorderFormatOnly {
+                let payloadLength = Int(captured) - ethernetUDPHeaderSize
+                guard captured == original,
+                    payloadLength == Pandar40P.payloadLength || payloadLength == Pandar40P.sequencedLength
+                else { throw CaptureError("Unexpected recorder packet length at byte \(offset).") }
+            }
+            let recordLength = recordHeaderLength + UInt64(captured)
+            guard recordLength <= size - offset else { break }
+            let time = Date(timeIntervalSince1970: Double(seconds) + Double(fraction) / Double(fractionsPerSecond))
+            if result.firstPacket == nil { result.firstPacket = time }
+            result.lastPacket = time
+            result.packetCount += 1
+            result.timeline.add(seconds: seconds)
+            result.validLength += recordLength
+        }
+        guard try file.seekToEnd() == size else { throw CaptureError("The PCAP changed while reading.") }
+        return result
+    }
+
+    private static func readWord(_ data: Data, at index: Int, littleEndian: Bool) -> UInt32 {
+        let a = UInt32(data[index])
+        let b = UInt32(data[index + 1])
+        let c = UInt32(data[index + 2])
+        let d = UInt32(data[index + 3])
+        return littleEndian ? (a | b << 8 | c << 16 | d << 24) : (a << 24 | b << 16 | c << 8 | d)
     }
 }

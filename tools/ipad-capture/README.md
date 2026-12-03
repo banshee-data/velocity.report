@@ -1,11 +1,11 @@
 # velocity.report for iPad
 
-A foreground, one-screen field recorder for the Hesai Pandar40P. It binds an IPv4 UDP
+A foreground field recorder for the Hesai Pandar40P. It binds an IPv4 UDP
 socket to the iPad's wired address and the selected sensor point port, accepts Pandar40P
 point packets from one sender, and writes batched classic PCAP internally. No server,
 sensor control, GPS packet capture, arbitrary interface sniffing, or external-drive
 streaming. The SwiftUI shell stays separate from the UDP recorder and PCAP encoding.
-The Captures directory is excluded from device backups; export files you want to keep.
+The Captures directory is excluded from device backups. Export files you want to keep.
 
 The product is the velocity.report field app, not a fork of VelocityVisualiser. A future
 embedded analysis engine and a user-controlled server should process the same captures and
@@ -49,14 +49,38 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
    static iPad Ethernet IPv4 on the sensor subnet (and enter that same address in the app).
    Set the Pandar40P's unicast destination to this IP. Match the sensor's point UDP port:
    2369 for the usual velocity.report setup or 2368 for the Hesai factory default.
-2. Start capture and check the receive and write counters. Stay in the foreground. The app
-   prevents auto-lock while recording. Allow Local Network access if iPadOS prompts.
-3. Tap **Stop and save**. Only **Saved · file closed** means the file was flushed, closed and
-   renamed. Export with **Share saved PCAP**, or copy it from Files → On My iPad →
-   velocity.report → Captures. Failed or interrupted recordings retain a `.partial` suffix.
+2. Tap **Start capture** and check the receive and write counters. The app writes in small
+   batches to its own **Captures** folder on the iPad’s internal storage. You can start without
+   selecting a folder. Stay in the foreground and allow Local Network access if iPadOS prompts.
+   The app prevents auto-lock while recording.
+3. Tap **Stop and save**. The app closes the file and checks the PCAP. Tap **Export PCAP…**
+   in Capture details to share it or save a copy to a location in Files. You can also copy it
+   from On My iPad → velocity.report → Captures.
 4. Replay the file in velocity.report on the matching UDP port. Headers are reconstructed
    Ethernet/IPv4/UDP, not wire evidence. The PCAP timestamp is iPad userspace receive time;
    payloads, including sensor timestamps and optional sequence bytes, are unchanged.
+
+## Storage, interrupted recordings and validation
+
+- **Estimated time until storage stop** uses the most recent measured write rate. It appears
+  once packets arrive and changes with the rate and with other storage activity on the iPad.
+  The recorder targets a 128 MiB free-space reserve and saves automatically when the next packet
+  would reach it. Free space can change between checks. If a write fails, look for the interrupted
+  recording in **Captures**.
+- The recorder requests a storage flush about once per second when new packets have been written.
+  **Checkpointed packets** counts the records covered by the last successful flush. Moving the app
+  to the background requests an orderly save. After a crash or power loss, open the interrupted
+  recording and tap **Recover complete packets…** to turn its readable prefix into a recovered
+  PCAP. Recovery removes an unfinished final record and preserves complete records. Apple describes
+  [forced flushes as best effort](https://developer.apple.com/documentation/xcode/reducing-disk-writes).
+  The time between checkpoints is a target for reducing loss. The loss window on an iPad during a
+  power interruption still needs bench measurement.
+- Open a saved capture or tap **Open PCAP from Files…** to inspect an existing file in place.
+  Validation checks classic PCAP headers, record lengths and timestamps, and flags an incomplete
+  final record. Capture details show the first and last recorded packet times in UTC, a packet
+  count, and a packet-arrival rate chart. Chart bins widen for long captures and include empty
+  intervals. The checks establish file structure. Use the mirrored comparison below to measure
+  packet delivery.
 
 ## Prove packet delivery on the bench
 
@@ -76,4 +100,7 @@ same first-to-last sequence span: count missing, duplicate and out-of-order pack
 compare UDP payload bytes for matched sequences. Do not line up on host timestamps.
 The app's forward-gap counter is a live hint, not a reconciled loss measure; duplicate and
 late packets both increment the non-forward counter. Unnumbered packets cannot prove delivery.
-A nominally closed file or a successful loopback does not establish lossless field capture.
+Include an interrupted run on the test iPad. Compare the last checkpoint shown on screen, the
+recovered packet count and final timestamp against the mirror. Record the interruption method
+alongside the result. An orderly background save and a sudden power interruption exercise
+different paths.

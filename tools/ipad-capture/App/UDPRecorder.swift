@@ -8,6 +8,9 @@ struct CaptureStats {
     var ignored = 0
     var bytes = 0
     var packetsPerSecond = 0
+    var checkpointed = 0
+    var writableBytes: UInt64?
+    var timeToStop: TimeInterval?
     var sequence = SequenceStats()
 }
 
@@ -19,8 +22,10 @@ enum CaptureUpdate {
 
 /// One foreground run. All socket, file and counter access happens on one serial queue.
 final class UDPRecorder {
+    private static let maximumRecordBytes = UInt64(PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + Pandar40P.sequencedLength)
     private let queue = DispatchQueue(label: "report.velocity.udp-capture", qos: .userInitiated)
     private let report: (CaptureUpdate) -> Void
+    private let capacity: (URL) throws -> UInt64
     private var reader: DispatchSourceRead?
     private var socketFD: Int32?
     private var timer: DispatchSourceTimer?
@@ -30,26 +35,29 @@ final class UDPRecorder {
     private var stats = CaptureStats()
     private var lastSample = DispatchTime.now().uptimeNanoseconds
     private var lastCount = 0
+    private var lastBytes = 0
+    private var budget: UInt64 = 0
     private var sensor: UInt32?
     private var buffer = [UInt8](repeating: 0, count: 2048)
     private var batch = Data()
     private var finished = false
 
-    init(report: @escaping (CaptureUpdate) -> Void) {
+    init(capacity: @escaping (URL) throws -> UInt64 = CaptureStorage.capacity, report: @escaping (CaptureUpdate) -> Void) {
         self.report = report
-        batch.reserveCapacity(128 * 1340)
+        self.capacity = capacity
+        batch.reserveCapacity(128 * Int(Self.maximumRecordBytes))
     }
 
     func start(ip: String, port: UInt16, directory: URL) {
         queue.async {
             do { try self.begin(ip: ip, port: port, directory: directory) }
-            catch { self.finish(reason: error.localizedDescription) }
+            catch { self.finish(failure: error.localizedDescription) }
         }
     }
 
     func stop(interrupted: Bool = false) {
         queue.async {
-            self.finish(reason: interrupted ? "App left the foreground." : nil)
+            self.finish(note: interrupted ? "Capture stopped when the app went to the background." : nil)
         }
     }
 
@@ -63,11 +71,11 @@ final class UDPRecorder {
         else { throw CaptureError("Enter the iPad’s wired IPv4 address.") }
 
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        guard fd >= 0 else { throw systemError("Open UDP socket") }
+        guard fd >= 0 else { throw CaptureError.system("Open UDP socket") }
         var handedOff = false
         defer { if !handedOff { _ = Darwin.close(fd) } }
         guard fcntl(fd, F_SETFL, O_NONBLOCK) != -1 else {
-            throw systemError("Set nonblocking mode")
+            throw CaptureError.system("Set nonblocking mode")
         }
 
         // Darwin may cap SO_RCVBUF. Try progressively smaller grants; disk stalls
@@ -83,26 +91,30 @@ final class UDPRecorder {
                 bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        guard bound == 0 else { throw systemError("Bind \(ip):\(port)") }
+        guard bound == 0 else { throw CaptureError.system("Bind \(ip):\(port)") }
 
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        #if os(iOS)
-            var captureDirectory = directory
-            var resourceValues = URLResourceValues()
-            resourceValues.isExcludedFromBackup = true
-            try captureDirectory.setResourceValues(resourceValues)
-        #endif
+        try CaptureStorage.prepare(directory)
+        budget = CaptureStorage.usableBytes(try capacity(directory))
+        let headerSize = UInt64(PCAP.header.count)
+        guard budget >= headerSize + Self.maximumRecordBytes else {
+            throw CaptureError("Free more iPad storage before starting a capture.")
+        }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
         let name = "hesai-\(stamp)-\(UUID().uuidString.prefix(8))"
         let destination = directory.appendingPathComponent("\(name).pcap")
         let temp = directory.appendingPathComponent("\(name).partial")
         try PCAP.header.write(to: temp, options: .withoutOverwriting)
         stats.bytes = PCAP.header.count
+        lastBytes = stats.bytes
+        budget -= headerSize
+        stats.writableBytes = budget
         partial = temp
         final = destination
         let handle = try FileHandle(forWritingTo: temp)
         file = handle
         try handle.seekToEnd()
+        try CaptureStorage.checkpoint(handle)
+        try CaptureStorage.syncDirectory(directory)
 
         let ipValue = UInt32(bigEndian: address.sin_addr.s_addr)
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
@@ -115,7 +127,7 @@ final class UDPRecorder {
         lastSample = DispatchTime.now().uptimeNanoseconds
         let ticker = DispatchSource.makeTimerSource(queue: queue)
         ticker.schedule(deadline: .now() + .seconds(1), repeating: .seconds(1))
-        ticker.setEventHandler { [weak self] in self?.publishStats() }
+        ticker.setEventHandler { [weak self] in self?.checkpointAndSample(directory: directory) }
         timer = ticker
         ticker.resume()
         report(.listening)
@@ -123,9 +135,14 @@ final class UDPRecorder {
 
     private func receive(fd: Int32, destination: UInt32, port: UInt16) {
         guard let file, !finished else { return }
+        let packetLimit = Int(min(128, budget / Self.maximumRecordBytes))
+        guard packetLimit > 0 else {
+            finish(note: "Capture stopped at the iPad storage reserve.")
+            return
+        }
         batch.removeAll(keepingCapacity: true)
         var pending = 0
-        for _ in 0..<128 {
+        for _ in 0..<packetLimit {
             var sender = sockaddr_in()
             var length = socklen_t(MemoryLayout<sockaddr_in>.size)
             let size = withUnsafeMutablePointer(to: &sender) { senderPointer in
@@ -138,7 +155,7 @@ final class UDPRecorder {
             if size < 0 {
                 if errno == EINTR { continue }
                 if errno != EAGAIN && errno != EWOULDBLOCK {
-                    finish(reason: systemError("Receive UDP").localizedDescription)
+                    finish(failure: CaptureError.system("Receive UDP").localizedDescription)
                     return
                 }
                 break
@@ -165,31 +182,58 @@ final class UDPRecorder {
         guard pending > 0 else { return }
         do {
             try file.write(contentsOf: batch)
+            budget -= UInt64(batch.count)
             stats.bytes += batch.count
             stats.written += pending
+            if budget < Self.maximumRecordBytes {
+                stats.writableBytes = budget
+                finish(note: "Capture stopped at the iPad storage reserve.")
+            }
         } catch {
-            finish(reason: "Write failed: \(error.localizedDescription)")
+            finish(failure: "Write failed: \(error.localizedDescription)")
         }
     }
 
-    private func publishStats() {
+    private func checkpointAndSample(directory: URL) {
+        guard let file, !finished else { return }
+        do {
+            if stats.written != stats.checkpointed {
+                try CaptureStorage.checkpoint(file)
+                stats.checkpointed = stats.written
+            }
+            budget = CaptureStorage.usableBytes(try capacity(directory))
+        } catch {
+            finish(failure: error.localizedDescription)
+            return
+        }
         let now = DispatchTime.now().uptimeNanoseconds
         let seconds = Double(now - lastSample) / 1_000_000_000
+        let bytesPerSecond = Double(stats.bytes - lastBytes) / seconds
         stats.packetsPerSecond = Int((Double(stats.received - lastCount) / seconds).rounded())
+        stats.writableBytes = budget
+        stats.timeToStop = bytesPerSecond > 0 ? Double(budget) / bytesPerSecond : nil
         lastSample = now
         lastCount = stats.received
+        lastBytes = stats.bytes
+        if budget < Self.maximumRecordBytes {
+            finish(note: "Capture stopped at the iPad storage reserve.")
+            return
+        }
         report(.statistics(stats))
     }
 
-    private func finish(reason: String?) {
+    private func finish(note: String? = nil, failure: String? = nil) {
         guard !finished else { return }
         finished = true
         timer?.cancel()
         timer = nil
 
-        var error = reason
+        var error = failure
         if let file {
-            do { try file.synchronize() }
+            do {
+                try CaptureStorage.checkpoint(file)
+                stats.checkpointed = stats.written
+            }
             catch let flushError { error = error ?? "Flush failed: \(flushError.localizedDescription)" }
             do { try file.close() }
             catch let closeError { error = error ?? "Close failed: \(closeError.localizedDescription)" }
@@ -197,16 +241,24 @@ final class UDPRecorder {
         file = nil
 
         var output = partial
-        if error == nil, stats.written == 0 { error = "No Hesai point packets received." }
         if error == nil, let partial, let final {
             do {
-                try FileManager.default.moveItem(at: partial, to: final)
-                output = final
+                if stats.written == 0 {
+                    try FileManager.default.removeItem(at: partial)
+                    output = nil
+                    error = "No Hesai point packets received."
+                } else {
+                    try FileManager.default.moveItem(at: partial, to: final)
+                    output = final
+                }
+                try CaptureStorage.syncDirectory(final.deletingLastPathComponent())
             } catch let moveError {
                 error = "Could not finalise file: \(moveError.localizedDescription)"
             }
         }
-        let result = CaptureUpdate.finished(stats, output, error)
+        stats.packetsPerSecond = 0
+        stats.timeToStop = nil
+        let result = CaptureUpdate.finished(stats, output, error ?? note)
         if let reader, let socketFD {
             reader.setCancelHandler { [report] in
                 _ = Darwin.close(socketFD)
@@ -219,13 +271,4 @@ final class UDPRecorder {
             report(result)
         }
     }
-
-    private func systemError(_ operation: String) -> CaptureError {
-        CaptureError("\(operation): \(String(cString: strerror(errno)))")
-    }
-}
-
-private struct CaptureError: LocalizedError {
-    let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
 }

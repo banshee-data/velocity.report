@@ -5,6 +5,17 @@ import Foundation
 @main
 enum RecorderSmoke {
     static func main() throws {
+        if CommandLine.arguments.count == 2 {
+            let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+            let recorder = UDPRecorder { update in
+                if case .statistics(let stats) = update, stats.checkpointed > 0 {
+                    try! Data().write(to: directory.appendingPathComponent("checkpoint"), options: .atomic)
+                }
+            }
+            recorder.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
+            withExtendedLifetime(recorder) { dispatchMain() }
+        }
+
         var sequence = SequenceStats()
         let observations: [UInt32?] = [UInt32.max - 1, UInt32.max, 1, 0, 1, nil, 2]
         for value in observations {
@@ -40,11 +51,17 @@ enum RecorderSmoke {
             switch update {
             case .listening: listening.signal()
             case .statistics(let stats):
-                if stats.received == payloads.count && stats.ignored == 1 { observed.signal() }
+                if stats.received == payloads.count && stats.ignored == 1, let time = stats.timeToStop {
+                    precondition(stats.checkpointed == payloads.count && time > 0)
+                    observed.signal()
+                }
             case .finished(let stats, let output, let error):
                 precondition(error == nil, error ?? "")
                 precondition(stats.written == payloads.count && stats.sequence.forwardGaps == 1)
                 let data = try! Data(contentsOf: output!)
+                let summary = try! PCAP.inspect(output!)
+                precondition(summary.packetCount == payloads.count && !summary.hasIncompleteTail)
+                precondition(summary.firstPacket! <= summary.lastPacket!)
                 precondition(output?.pathExtension == "pcap")
                 precondition(data.prefix(24).elementsEqual(PCAP.header))
                 let record = 16 + 42 + Pandar40P.sequencedLength
@@ -65,16 +82,7 @@ enum RecorderSmoke {
         }
         recorder.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
         precondition(listening.wait(timeout: .now() + 5) == .success)
-        for packet in payloads + [[0]] {
-            let sent = withUnsafePointer(to: &destination) { pointer in
-                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
-                    packet.withUnsafeBytes {
-                        sendto(peer, $0.baseAddress, $0.count, 0, address, socklen_t(MemoryLayout<sockaddr_in>.size))
-                    }
-                }
-            }
-            precondition(sent == packet.count)
-        }
+        for packet in payloads + [[0]] { send(packet, to: &destination, on: peer) }
         precondition(observed.wait(timeout: .now() + 5) == .success)
         recorder.stop()
         precondition(finished.wait(timeout: .now() + 5) == .success)
@@ -82,20 +90,147 @@ enum RecorderSmoke {
         precondition(files.count == 1)
 
         let secondReady = DispatchSemaphore(value: 0)
+        let secondObserved = DispatchSemaphore(value: 0)
         let secondFinished = DispatchSemaphore(value: 0)
         let interrupted = UDPRecorder { update in
             switch update {
             case .listening: secondReady.signal()
-            case .statistics: break
-            case .finished(let stats, let output, let error):
-                precondition(stats.written == 0 && output?.pathExtension == "partial" && error != nil)
+            case .statistics(let stats): if stats.written > 0 { secondObserved.signal() }
+            case .finished(let stats, let output, let message):
+                precondition(stats.checkpointed == 1 && output?.pathExtension == "pcap" && message?.contains("background") == true)
                 secondFinished.signal()
             }
         }
         interrupted.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
         precondition(secondReady.wait(timeout: .now() + 5) == .success)
+        send(payloads[0], to: &destination, on: peer)
+        precondition(secondObserved.wait(timeout: .now() + 5) == .success)
         interrupted.stop(interrupted: true)
         precondition(secondFinished.wait(timeout: .now() + 5) == .success)
-        print("Pandar UDP loopback, sequence accounting, PCAP output and interrupted finalisation passed.")
+
+        let lowReady = DispatchSemaphore(value: 0)
+        let lowFinished = DispatchSemaphore(value: 0)
+        let recordSize = UInt64(PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + Pandar40P.sequencedLength)
+        let lowCapacity = CaptureStorage.reserveBytes + UInt64(PCAP.header.count) + 2 * recordSize
+        let low = UDPRecorder(capacity: { _ in lowCapacity }) { update in
+            switch update {
+            case .listening: lowReady.signal()
+            case .statistics: break
+            case .finished(let stats, let output, let message):
+                precondition(stats.checkpointed == 2 && stats.writableBytes == 0 && stats.timeToStop == nil)
+                precondition(message?.contains("storage reserve") == true)
+                precondition((try! PCAP.inspect(output!)).packetCount == 2)
+                lowFinished.signal()
+            }
+        }
+        low.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
+        precondition(lowReady.wait(timeout: .now() + 5) == .success)
+        for packet in payloads { send(packet, to: &destination, on: peer) }
+        precondition(lowFinished.wait(timeout: .now() + 5) == .success)
+
+        let fullFinished = DispatchSemaphore(value: 0)
+        let full = UDPRecorder(capacity: { _ in CaptureStorage.reserveBytes }) { update in
+            guard case .finished(_, let output, let message) = update else { preconditionFailure("Unexpected capture start") }
+            precondition(output == nil && message?.contains("Free more") == true)
+            fullFinished.signal()
+        }
+        full.start(ip: "127.0.0.1", port: Pandar40P.factoryPort, directory: directory)
+        precondition(fullFinished.wait(timeout: .now() + 5) == .success)
+
+        try validateFiles(in: directory, payload: payloads[0])
+        try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
+        print("Pandar loopback, checkpoints, storage cutoff, background save, PCAP validation, timeline and process-death recovery passed.")
+    }
+
+    private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
+        let sent = withUnsafePointer(to: &destination) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                packet.withUnsafeBytes {
+                    sendto(peer, $0.baseAddress, $0.count, 0, address, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+        }
+        precondition(sent == packet.count)
+    }
+
+    private static func validateFiles(in directory: URL, payload: [UInt8]) throws {
+        var first = PCAP.header
+        for _ in 0..<400 {
+            PCAP.append(to: &first, payload: payload[...], seconds: 100, micros: 125_000,
+                        source: 0, destination: 0, sourcePort: 2368, destinationPort: 2368)
+        }
+        var finalRecord = Data()
+        PCAP.append(to: &finalRecord, payload: payload[...], seconds: 1_200, micros: 500_000,
+                    source: 0, destination: 0, sourcePort: 2368, destinationPort: 2368)
+        let complete = first + finalRecord
+        let file = directory.appendingPathComponent("complete.pcap")
+        try complete.write(to: file)
+        let result = try PCAP.inspect(file)
+        precondition(result.packetCount == 401 && !result.hasIncompleteTail)
+        precondition(result.firstPacket == Date(timeIntervalSince1970: 100.125))
+        precondition(result.lastPacket == Date(timeIntervalSince1970: 1_200.5))
+        let bins = result.timeline.bins
+        precondition(bins.count <= 120 && result.timeline.width > 1)
+        precondition(bins.first?.count == 400 && bins.last?.count == 1 && bins.dropFirst().dropLast().allSatisfy { $0.rate == 0 })
+
+        // A power interruption can land in either a packet header or its payload.
+        for rememberedBytes in [7, 20, finalRecord.count] {
+            let partial = directory.appendingPathComponent("hesai-torn-\(rememberedBytes).partial")
+            try (first + finalRecord.prefix(rememberedBytes)).write(to: partial)
+            let interrupted = try PCAP.inspect(partial)
+            let isTorn = rememberedBytes < finalRecord.count
+            precondition(interrupted.hasIncompleteTail == isTorn)
+            let (recovered, summary) = try CaptureStorage.recover(partial)
+            let data = try Data(contentsOf: recovered)
+            precondition(!FileManager.default.fileExists(atPath: partial.path))
+            precondition(data == (isTorn ? first : complete) && !summary.hasIncompleteTail)
+            precondition((try! PCAP.inspect(recovered)).packetCount == (isTorn ? 400 : 401))
+        }
+
+        // Big-endian nanosecond PCAP from Files with a one-byte captured packet.
+        let foreign = Data([
+            0xa1, 0xb2, 0x3c, 0x4d, 0, 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0xff, 0xff, 0, 0, 0, 1,
+            0, 0, 0, 10, 0x1d, 0xcd, 0x65, 0, 0, 0, 0, 1, 0, 0, 0, 8, 0xff,
+        ])
+        try foreign.write(to: file)
+        let imported = try PCAP.inspect(file)
+        precondition(imported.packetCount == 1 && imported.firstPacket == Date(timeIntervalSince1970: 10.5))
+        var invalid = foreign
+        invalid[24 + 11] = 9 // Captured length exceeds the original length.
+        try invalid.write(to: file)
+        do {
+            _ = try PCAP.inspect(file)
+            preconditionFailure("Invalid packet length accepted")
+        } catch let error as CaptureError { precondition(error.localizedDescription.contains("Invalid packet header")) }
+    }
+
+    private static func validateAfterTermination(in directory: URL, payload: [UInt8], destination: inout sockaddr_in, peer: Int32) throws {
+        let directory = directory.appendingPathComponent("process-death", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let checkpoint = directory.appendingPathComponent("checkpoint")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        process.arguments = [directory.path]
+        try process.run()
+        defer {
+            if process.isRunning {
+                _ = kill(process.processIdentifier, SIGKILL)
+                process.waitUntilExit()
+            }
+        }
+        let deadline = DispatchTime.now() + .seconds(8)
+        while !FileManager.default.fileExists(atPath: checkpoint.path) {
+            guard process.isRunning, DispatchTime.now() < deadline else { throw CaptureError("Recorder child did not checkpoint a packet.") }
+            send(payload, to: &destination, on: peer)
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        precondition(kill(process.processIdentifier, SIGKILL) == 0)
+        process.waitUntilExit()
+        precondition(process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGKILL)
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let partial = files.first { $0.pathExtension == "partial" }!
+        let (_, recovered) = try CaptureStorage.recover(partial)
+        precondition(recovered.packetCount > 0 && !recovered.hasIncompleteTail)
     }
 }
