@@ -138,8 +138,9 @@ enum RecorderSmoke {
         precondition(fullFinished.wait(timeout: .now() + 5) == .success)
 
         try validateFiles(in: directory, payload: payloads[0])
+        try PCAPNGSmoke.validate(in: directory)
         try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
-        print("Pandar loopback, checkpoints, storage cutoff, background save, PCAP validation, timeline and process-death recovery passed.")
+        print("Pandar loopback, checkpoints, storage cutoff, background save, PCAP and PCAPNG validation, timeline and process-death recovery passed.")
     }
 
     private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
@@ -166,7 +167,7 @@ enum RecorderSmoke {
         let file = directory.appendingPathComponent("complete.pcap")
         try complete.write(to: file)
         let result = try PCAP.inspect(file)
-        precondition(result.packetCount == 401 && !result.hasIncompleteTail)
+        precondition(result.format == .pcap && result.packetCount == 401 && !result.hasIncompleteTail)
         precondition(result.firstPacket == Date(timeIntervalSince1970: 100.125))
         precondition(result.lastPacket == Date(timeIntervalSince1970: 1_200.5))
         let bins = result.timeline.bins

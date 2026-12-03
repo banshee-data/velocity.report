@@ -72,7 +72,7 @@ struct CaptureScreen: View {
                     if let message = model.message { Text(message).foregroundStyle(.secondary) }
                 }
                 Section("Captures") {
-                    Button { filePicker = true } label: { Label("Open PCAP from Files…", systemImage: "folder") }
+                    Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
                     ForEach(model.files) { file in
                         NavigationLink(value: file) {
                             Label {
@@ -142,7 +142,7 @@ final class CaptureModel: ObservableObject {
         do {
             try CaptureStorage.prepare(directory)
             files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-                .filter { $0.pathExtension.lowercased() == "pcap" || CaptureFile(url: $0).isPartial }
+                .filter { ["pcap", "pcapng"].contains($0.pathExtension.lowercased()) || CaptureFile(url: $0).isPartial }
                 .sorted { $0.lastPathComponent > $1.lastPathComponent }
                 .map { CaptureFile(url: $0) }
         } catch { message = "Could not read Captures: \(error.localizedDescription)" }

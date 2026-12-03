@@ -10,7 +10,7 @@ struct CaptureFile: Hashable, Identifiable, Sendable {
     var isPartial: Bool { !external && url.pathExtension == "partial" && url.lastPathComponent.hasPrefix("hesai-") }
 
     func inspect() throws -> PCAPSummary {
-        if !external { return try PCAP.inspect(url) }
+        if !external { return try PCAP.inspect(url, recorderFormatOnly: isPartial) }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         // Use the coordinated URL once and keep only the summary after access ends.
@@ -43,23 +43,28 @@ struct CaptureDetail: View {
                 if let summary {
                     LabeledContent("Validation", value: validation(summary))
                     LabeledContent("Packets", value: summary.packetCount.formatted()).monospacedDigit()
+                    if summary.untimedPacketCount > 0 {
+                        LabeledContent("Packets without timestamps", value: summary.untimedPacketCount.formatted())
+                    }
                     if let first = summary.firstPacket, let last = summary.lastPacket {
                         timestampRow("First packet (UTC)", date: first)
                         timestampRow("Last packet (UTC)", date: last)
                     }
                     if !file.external && !file.isPartial && !summary.hasIncompleteTail {
-                        ShareLink(item: file.url) { Label("Export PCAP…", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: file.url) {
+                            Label(summary.format == .pcapng ? "Export PCAPNG…" : "Export PCAP…", systemImage: "square.and.arrow.up")
+                        }
                     }
                     if file.isPartial && summary.packetCount > 0 {
                         Button("Recover complete packets…") { confirmRecovery = true }.disabled(recovering)
                     }
                 } else if error == nil {
-                    ProgressView("Validating PCAP…")
+                    ProgressView("Validating capture…")
                 }
                 if let error { Text(error).foregroundStyle(.red) }
                 if recovering { ProgressView("Recovering PCAP…") }
             }
-            if let summary, summary.packetCount > 0 {
+            if let summary, summary.timedPacketCount > 0 {
                 Section {
                     Chart(summary.timeline.bins) { bin in
                         BarMark(
@@ -76,7 +81,7 @@ struct CaptureDetail: View {
                 } header: {
                     Text("Packet arrival rate")
                 } footer: {
-                    Text("Packets per second averaged over \(summary.timeline.width) s intervals. Timestamps come from the PCAP records.")
+                    Text("Timestamped packets per second, averaged over \(summary.timeline.width) s intervals.")
                 }
             }
         }
@@ -90,9 +95,9 @@ struct CaptureDetail: View {
     }
 
     private func validation(_ summary: PCAPSummary) -> String {
-        if summary.hasIncompleteTail { return "Incomplete final packet" }
+        if summary.hasIncompleteTail { return summary.format == .pcapng ? "Incomplete final block" : "Incomplete final packet" }
         if file.isPartial { return "Interrupted · complete records" }
-        return "Valid classic PCAP"
+        return "Valid \(summary.format.rawValue)"
     }
 
     @ViewBuilder

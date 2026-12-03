@@ -853,8 +853,9 @@ build-ios:
 
 test-ios:
 	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
-		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/CaptureStorage.swift \
-			$(IOS_DIR)/App/UDPRecorder.swift $(IOS_DIR)/Tests/RecorderSmoke.swift \
+		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
+			$(IOS_DIR)/App/CaptureStorage.swift $(IOS_DIR)/App/UDPRecorder.swift \
+			$(IOS_DIR)/Tests/RecorderSmoke.swift $(IOS_DIR)/Tests/PCAPNGSmoke.swift \
 			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
 
 archive-ios:

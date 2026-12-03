@@ -18,7 +18,7 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 
 | Target                | Result                                             |
 | --------------------- | -------------------------------------------------- |
-| `make test-ios`       | Native macOS UDP loopback and PCAP checks          |
+| `make test-ios`       | Native macOS UDP loopback, PCAP and PCAPNG checks  |
 | `make build-ios`      | Unsigned iPhone and iPad simulator build           |
 | `make archive-ios`    | Signed release archive without upload              |
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
@@ -76,12 +76,12 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
   [forced flushes as best effort](https://developer.apple.com/documentation/xcode/reducing-disk-writes).
   The time between checkpoints is a target for reducing loss. The loss window during a physical
   power interruption still needs bench measurement.
-- Open a saved capture or tap **Open PCAP from Files…** to inspect an existing file in place.
-  Validation checks classic PCAP headers, record lengths and timestamps, and flags an incomplete
-  final record. Capture details show the first and last recorded packet times in UTC, a packet
-  count, and a packet-arrival rate chart. Chart bins widen for long captures and include empty
-  intervals. The checks establish file structure. Use the mirrored comparison below to measure
-  packet delivery.
+- Open a saved capture or tap **Open Capture from Files…** to inspect a classic `.pcap` or a
+  Wireshark `.pcapng` in place. Capture details show structural validation, the packet count,
+  the first and last packet timestamps in UTC, and a packet-arrival rate chart. PCAPNG files can
+  contain multiple interfaces with different timestamp resolutions. Packets without timestamps
+  count towards the total and are listed separately. Chart bins widen for long captures and
+  include empty intervals. Recordings made by the app save as classic `.pcap`.
 
 ## Prove packet delivery on the bench
 

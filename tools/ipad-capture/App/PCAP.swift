@@ -96,14 +96,30 @@ enum PCAP {
     }
 }
 
+enum CaptureFormat: String, Sendable {
+    case pcap = "classic PCAP"
+    case pcapng = "PCAPNG"
+}
+
 struct PCAPSummary: Sendable {
+    let format: CaptureFormat
+    var fileLength: UInt64
+    var validLength: UInt64
     var firstPacket: Date?
     var lastPacket: Date?
-    var packetCount = 0
-    var validLength = UInt64(PCAP.header.count)
-    var fileLength: UInt64
+    private(set) var timedPacketCount = 0
+    var untimedPacketCount = 0
+    var packetCount: Int { timedPacketCount + untimedPacketCount }
     var hasIncompleteTail: Bool { validLength < fileLength }
-    var timeline = PacketTimeline()
+    private(set) var timeline = PacketTimeline()
+
+    mutating func addPacket(seconds: Int64, fraction: Double) {
+        let timestamp = Date(timeIntervalSince1970: Double(seconds) + fraction)
+        if firstPacket == nil { firstPacket = timestamp }
+        lastPacket = timestamp
+        timedPacketCount += 1
+        timeline.add(seconds: seconds)
+    }
 }
 
 struct PacketTimeline: Sendable {
@@ -120,77 +136,125 @@ struct PacketTimeline: Sendable {
     private(set) var width: Int64 = 1
     private var counts: [Int64: Int] = [:]
     private var earliest = Int64.max
-    private var latest: Int64 = 0
+    private var latest = Int64.min
 
-    mutating func add(seconds: UInt32) {
-        let time = Int64(seconds)
-        earliest = min(earliest, time)
-        latest = max(latest, time)
+    mutating func add(seconds: Int64) {
+        earliest = min(earliest, seconds)
+        latest = max(latest, seconds)
         // Aligned bins combine without losing packets when a long capture needs coarser resolution.
-        while latest / width - earliest / width >= 120 {
+        while binIndex(latest, width: width) - binIndex(earliest, width: width) >= 120 {
             var combined: [Int64: Int] = [:]
-            for (bin, count) in counts { combined[bin / 2, default: 0] += count }
+            for (bin, count) in counts { combined[binIndex(bin, width: 2), default: 0] += count }
             counts = combined
             width *= 2
         }
-        counts[time / width, default: 0] += 1
+        counts[binIndex(seconds, width: width), default: 0] += 1
     }
 
     var bins: [Bin] {
         guard !counts.isEmpty else { return [] }
-        return (earliest / width...latest / width).map { Bin(id: $0, width: width, count: counts[$0, default: 0]) }
+        return (binIndex(earliest, width: width)...binIndex(latest, width: width)).map {
+            Bin(id: $0, width: width, count: counts[$0, default: 0])
+        }
+    }
+
+    private func binIndex(_ seconds: Int64, width: Int64) -> Int64 {
+        seconds / width - (seconds % width < 0 ? 1 : 0)
+    }
+}
+
+enum CaptureByteOrder {
+    case little, big
+
+    func integer<T: FixedWidthInteger>(_ type: T.Type, in bytes: Data, at index: Int) -> T {
+        let number = bytes.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: index, as: type) }
+        return self == .little ? T(littleEndian: number) : T(bigEndian: number)
+    }
+}
+
+/// Read the small headers and options needed for inspection. Packet bytes can be skipped by offset.
+struct CaptureInput {
+    let file: FileHandle
+    let length: UInt64
+    private(set) var bytes = Data()
+    private var start: UInt64 = 0
+
+    init(_ file: FileHandle) throws {
+        self.file = file
+        length = try file.seekToEnd()
+    }
+
+    mutating func index(at offset: UInt64, count: Int) throws -> Int {
+        guard offset <= length, UInt64(count) <= length - offset else {
+            throw CaptureError("Incomplete capture data at byte \(offset).")
+        }
+        if offset < start || offset + UInt64(count) > start + UInt64(bytes.count) {
+            try Task.checkCancellation()
+            try file.seek(toOffset: offset)
+            bytes = try file.read(upToCount: 256 * 1024) ?? Data()
+            start = offset
+            guard bytes.count >= count else { throw CaptureError("The capture changed while reading.") }
+        }
+        return Int(offset - start)
     }
 }
 
 extension PCAP {
-    static func inspect(_ url: URL) throws -> PCAPSummary {
+    static func inspect(_ url: URL, recorderFormatOnly: Bool = false) throws -> PCAPSummary {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
-        return try inspect(file)
+        return try inspect(file, recorderFormatOnly: recorderFormatOnly)
     }
 
     static func inspect(_ file: FileHandle, recorderFormatOnly: Bool = false) throws -> PCAPSummary {
-        let size = try file.seekToEnd()
-        try file.seek(toOffset: 0)
-        guard let headerData = try file.read(upToCount: header.count), headerData.count == header.count else {
+        var input = try CaptureInput(file)
+        let index = try input.index(at: 0, count: 4)
+        let magic = CaptureByteOrder.little.integer(UInt32.self, in: input.bytes, at: index)
+        let result: PCAPSummary
+        if magic == PCAPNG.sectionHeader, !recorderFormatOnly {
+            result = try PCAPNG.inspect(&input)
+        } else {
+            result = try inspectClassic(&input, magic: magic, recorderFormatOnly: recorderFormatOnly)
+        }
+        guard try file.seekToEnd() == input.length else { throw CaptureError("The capture changed while reading.") }
+        return result
+    }
+
+    private static func inspectClassic(_ input: inout CaptureInput, magic: UInt32, recorderFormatOnly: Bool) throws -> PCAPSummary {
+        guard input.length >= UInt64(header.count) else {
             throw CaptureError("The PCAP file header is incomplete.")
         }
-        if recorderFormatOnly && headerData != header {
+        let headerIndex = try input.index(at: 0, count: header.count)
+        let bytes = input.bytes
+        if recorderFormatOnly && !bytes[headerIndex..<(headerIndex + header.count)].elementsEqual(header) {
             throw CaptureError("This file does not have the recorder’s PCAP header.")
         }
-        let littleEndian: Bool
+        let order: CaptureByteOrder
         let fractionsPerSecond: UInt32
-        switch Array(headerData.prefix(4)) {
-        case [0xd4, 0xc3, 0xb2, 0xa1]: (littleEndian, fractionsPerSecond) = (true, 1_000_000)
-        case [0xa1, 0xb2, 0xc3, 0xd4]: (littleEndian, fractionsPerSecond) = (false, 1_000_000)
-        case [0x4d, 0x3c, 0xb2, 0xa1]: (littleEndian, fractionsPerSecond) = (true, 1_000_000_000)
-        case [0xa1, 0xb2, 0x3c, 0x4d]: (littleEndian, fractionsPerSecond) = (false, 1_000_000_000)
-        default: throw CaptureError("Unsupported format. Open a classic PCAP file.")
+        switch magic {
+        case 0xa1b2_c3d4: (order, fractionsPerSecond) = (.little, 1_000_000)
+        case 0xd4c3_b2a1: (order, fractionsPerSecond) = (.big, 1_000_000)
+        case 0xa1b2_3c4d: (order, fractionsPerSecond) = (.little, 1_000_000_000)
+        case 0x4d3c_b2a1: (order, fractionsPerSecond) = (.big, 1_000_000_000)
+        default: throw CaptureError("Unsupported format. Open a PCAP or PCAPNG file.")
         }
-        let version: [UInt8] = littleEndian ? [2, 0, 4, 0] : [0, 2, 0, 4]
-        let snapLength = readWord(headerData, at: 16, littleEndian: littleEndian)
-        guard headerData[4..<8].elementsEqual(version), snapLength > 0 else {
+        let snapLength = order.integer(UInt32.self, in: bytes, at: headerIndex + 16)
+        guard order.integer(UInt16.self, in: bytes, at: headerIndex + 4) == 2,
+            order.integer(UInt16.self, in: bytes, at: headerIndex + 6) == 4,
+            snapLength > 0
+        else {
             throw CaptureError("The PCAP version or snapshot length is invalid.")
         }
 
-        var result = PCAPSummary(fileLength: size)
-        var chunkStart: UInt64 = 0
-        var chunk = Data()
+        var result = PCAPSummary(format: .pcap, fileLength: input.length, validLength: UInt64(header.count))
         let recordHeaderLength = UInt64(recordHeaderSize)
-        while size - result.validLength >= recordHeaderLength {
+        while input.length - result.validLength >= recordHeaderLength {
             let offset = result.validLength
-            if offset + recordHeaderLength > chunkStart + UInt64(chunk.count) {
-                try Task.checkCancellation()
-                try file.seek(toOffset: offset)
-                chunk = try file.read(upToCount: 256 * 1024) ?? Data()
-                chunkStart = offset
-                guard chunk.count >= recordHeaderSize else { throw CaptureError("The PCAP changed while reading.") }
-            }
-            let index = Int(offset - chunkStart)
-            let seconds = readWord(chunk, at: index, littleEndian: littleEndian)
-            let fraction = readWord(chunk, at: index + 4, littleEndian: littleEndian)
-            let captured = readWord(chunk, at: index + 8, littleEndian: littleEndian)
-            let original = readWord(chunk, at: index + 12, littleEndian: littleEndian)
+            let index = try input.index(at: offset, count: recordHeaderSize)
+            let seconds = order.integer(UInt32.self, in: input.bytes, at: index)
+            let fraction = order.integer(UInt32.self, in: input.bytes, at: index + 4)
+            let captured = order.integer(UInt32.self, in: input.bytes, at: index + 8)
+            let original = order.integer(UInt32.self, in: input.bytes, at: index + 12)
             guard fraction < fractionsPerSecond, captured <= snapLength, captured <= original else {
                 throw CaptureError("Invalid packet header at byte \(offset).")
             }
@@ -201,23 +265,10 @@ extension PCAP {
                 else { throw CaptureError("Unexpected recorder packet length at byte \(offset).") }
             }
             let recordLength = recordHeaderLength + UInt64(captured)
-            guard recordLength <= size - offset else { break }
-            let time = Date(timeIntervalSince1970: Double(seconds) + Double(fraction) / Double(fractionsPerSecond))
-            if result.firstPacket == nil { result.firstPacket = time }
-            result.lastPacket = time
-            result.packetCount += 1
-            result.timeline.add(seconds: seconds)
+            guard recordLength <= input.length - offset else { break }
+            result.addPacket(seconds: Int64(seconds), fraction: Double(fraction) / Double(fractionsPerSecond))
             result.validLength += recordLength
         }
-        guard try file.seekToEnd() == size else { throw CaptureError("The PCAP changed while reading.") }
         return result
-    }
-
-    private static func readWord(_ data: Data, at index: Int, littleEndian: Bool) -> UInt32 {
-        let a = UInt32(data[index])
-        let b = UInt32(data[index + 1])
-        let c = UInt32(data[index + 2])
-        let d = UInt32(data[index + 3])
-        return littleEndian ? (a | b << 8 | c << 16 | d << 24) : (a << 24 | b << 16 | c << 8 | d)
     }
 }
