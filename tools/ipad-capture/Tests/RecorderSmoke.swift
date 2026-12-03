@@ -196,7 +196,7 @@ enum RecorderSmoke {
         let complete = first + finalRecord
         let file = directory.appendingPathComponent("complete.pcap")
         try complete.write(to: file)
-        let result = try PCAP.inspect(file)
+        let result = try PCAP.inspectExternal(file)
         precondition(result.format == .pcap && result.packetCount == 401 && !result.hasIncompleteTail)
         precondition(result.firstPacket == Date(timeIntervalSince1970: 100.125))
         precondition(result.lastPacket == Date(timeIntervalSince1970: 1_200.5))

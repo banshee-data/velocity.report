@@ -1,0 +1,9 @@
+# velocity.report Perception for iPhone and iPad
+
+This sibling target opens PCAP and PCAPNG files from Files, reads them in place and displays their format, count of complete packet records and incomplete-tail status. An imported file can be structurally valid and still lack a usable LiDAR rotation.
+
+## Build
+
+Open the shared **VelocityPerception** scheme in `VelocityPerception.xcodeproj` or run `make build-ios-perception` from the repository root for an unsigned arm64 device build. The target supports iOS and iPadOS 17 onwards. Its bundle identifier is `report.velocity.perception`. Signing and distribution are separate from [p-Capture](../ipad-capture/README.md). To regenerate the project after changing `project.yml`, run `xcodegen generate --spec tools/ios-perception/project.yml` from the repository root.
+
+The target compiles the same Swift capture inspector as the recorder. It has no UDP listener, capture recovery controls or Go framework. Real engine replay is pending the [physical iPhone acceptance runs](../../docs/plans/lidar-ios-perception-replay-plan.md). The [product decision](../../docs/ui/ios-capture-and-perception.md) and [job and packet contract](../../docs/lidar/architecture/mobile-replay-contract.md) describe the intended first replay release.

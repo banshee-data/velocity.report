@@ -10,6 +10,8 @@ A single authoritative layer model for LiDAR data processing in velocity.report.
 
 The design draws on established LiDAR/AV processing pipeline literature (see [§ Algorithm heritage](#algorithm-heritage-and-literature-alignment)) but is deliberately practical rather than academic. OSI is only a reference point; these layers match real code packages and real data flow.
 
+For mobile clients, see the [replay job and packet contract](mobile-replay-contract.md) and the [capture and perception app decision](../../ui/ios-capture-and-perception.md).
+
 ## Stability guarantee
 
 **Layer numbers L1–L10 are frozen.** Future capabilities extend existing layers or occupy reserved slots: they never renumber established layers. This ensures package names (`l1packets/`, `l2frames/`, … `l7scene/`) remain stable across years of evolution.

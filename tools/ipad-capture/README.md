@@ -7,10 +7,10 @@ sensor control, GPS packet capture, arbitrary interface sniffing, or external-dr
 streaming. The SwiftUI shell stays separate from the UDP recorder and PCAP encoding.
 The Captures directory is excluded from device backups. Export files you want to keep.
 
-The product is the velocity.report field app, not a fork of VelocityVisualiser. A future
-embedded analysis engine and a user-controlled server should process the same captures and
-produce the same review artifacts. First qualify capture, then measure replay parity on a
-physical device before running the tracker alongside capture.
+**velocity.report p-Capture** owns live recording. Open a closed capture in the
+[separate perception app](../ios-perception/README.md) for inspection. The
+[mobile architecture decision](../../docs/ui/ios-capture-and-perception.md) keeps the
+recorder independently installable and gates engine integration on physical iPhone replay.
 
 ## Build and TestFlight
 

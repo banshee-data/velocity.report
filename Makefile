@@ -853,6 +853,14 @@ build-ios:
 		VELOCITY_REPO_VERSION="$(VERSION)" VELOCITY_GIT_SHA="$(GIT_SHA_SHORT)" \
 		VELOCITY_BUILD_UTC="$(BUILD_TIME)" build
 
+# Foreground file-inspection shell for the separate perception app.
+.PHONY: build-ios-perception
+build-ios-perception:
+	xcodebuild -project tools/ios-perception/VelocityPerception.xcodeproj -scheme VelocityPerception \
+		-configuration Release -destination 'generic/platform=iOS' \
+		-derivedDataPath "tools/ios-perception/.build" CODE_SIGNING_ALLOWED=NO \
+		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" build
+
 test-ios:
 	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
 		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
