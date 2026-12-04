@@ -354,6 +354,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const page = await context.newPage();
   consoleError(page);
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   const card = page.locator('[data-track-card="2b"]');
   await card.click();
   await page.getByRole("heading", { name: "Track 2b", exact: true }).waitFor();
