@@ -1,4 +1,4 @@
-import { marinaCountedLane } from "./marina-stop-lanes.js";
+import { inMarinaMinimumBox, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
 import { hasSampledTrackSpeed } from "./survey-track-speed.js";
 
@@ -91,7 +91,8 @@ function joinUnambiguous(trails) {
 
 function continuity(rows, maxGap) {
   return rows.map((row, i) => {
-    const lane = marinaCountedLane(row);
+    const inMinimumBox = inMarinaMinimumBox(row);
+    const lane = inMinimumBox ? marinaLaneAt(row) : null;
     return {
       ...row,
       gap:
@@ -101,6 +102,7 @@ function continuity(rows, maxGap) {
           !rows[i - 1].usable ||
           row.time - rows[i - 1].time > maxGap),
       lane,
+      inMinimumBox,
       inZone: Boolean(lane),
     };
   });
@@ -190,7 +192,7 @@ export function analyseStopFrames(
           row.classification,
           (counts.get(row.classification) ?? 0) + 1,
         );
-      if (row.usable) {
+      if (row.usable && row.inMinimumBox) {
         if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
         if (row.inZone && (!minimum || row.speed < minimum.speed))
           minimum = row;

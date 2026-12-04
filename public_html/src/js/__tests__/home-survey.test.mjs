@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { homeCameraVantage } from "../home-survey-model.js";
-import { marinaCountedLane } from "../marina-stop-lanes.js";
+import {
+  inMarinaMinimumBox,
+  marinaLaneAt,
+  marinaMinimumBox,
+} from "../marina-stop-lanes.js";
 import {
   analyseStopFrames,
   sortStopCandidates,
@@ -13,12 +17,19 @@ const betweenLanes = { x: -8.25, y: 5.56 };
 
 import { timeChart } from "../survey-stop-review.js";
 
-test("minimum speed and ranking require an observed or usable sample in a counted junction lane", () => {
-  assert.equal(marinaCountedLane(inside), "Marina westbound outer");
-  assert.equal(marinaCountedLane(farAlongLane), null);
-  assert.equal(marinaCountedLane(betweenLanes), null);
-  assert.equal(marinaCountedLane({ x: 12, y: 22.9 }), "Marina westbound outer");
-  assert.equal(marinaCountedLane({ x: 12, y: 23.8 }), null);
+test("the scoring box includes both approach ends and their boundaries", () => {
+  assert.ok(inMarinaMinimumBox({ x: 12.53, y: 6.38 }));
+  assert.ok(inMarinaMinimumBox({ x: 0.25, y: 22.16 }));
+  assert.ok(!inMarinaMinimumBox({ x: 13.2, y: 5 }));
+  assert.ok(!inMarinaMinimumBox({ x: 12, y: 23.8 }));
+  assert.ok(marinaMinimumBox.every(([x, y]) => inMarinaMinimumBox({ x, y })));
+});
+
+test("track minima use usable samples inside the box and lane sorting also checks lane membership", () => {
+  assert.equal(marinaLaneAt(inside), "Marina westbound outer");
+  assert.ok(!inMarinaMinimumBox(farAlongLane));
+  assert.ok(inMarinaMinimumBox(betweenLanes));
+  assert.equal(marinaLaneAt(betweenLanes), null);
   const frame = (t, ...rows) => ({ t: t * 1e6, tr: rows });
   const a = { id: "a", ...inside };
   const b = { id: "b", ...inside };
@@ -47,9 +58,9 @@ test("minimum speed and ranking require an observed or usable sample in a counte
   );
   assert.deepEqual(
     tracks.map(({ trackMinimum }) => trackMinimum?.speed),
-    [0, 0.1, 0.1, 0],
+    [0, 0.2, undefined, 0],
   );
-  assert.equal(tracks[0].minimum.lane, marinaCountedLane(inside));
+  assert.equal(tracks[0].minimum.lane, marinaLaneAt(inside));
   assert.deepEqual(
     sortStopCandidates(tracks, "minimum").map(({ id }) => id),
     ["d", "a", "b", "c"],

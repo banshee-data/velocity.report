@@ -259,12 +259,14 @@ pedestrian track `13`. Switch **Loop** off to continue through the recording, or
 select **Granny** to return to her loop. The white outline
 marks the selected road user. Reduced motion keeps the camera still during page scrolling.
 
-Speed cards show the lowest usable sample from the whole individual track. The lane minimum
-shown separately in the graph and used for Marina survey sorting uses only samples in reviewed
-travel lanes within 4.5 m of the estimated junction. The plan shows where that sample was
-recorded. The footprint uses DataSF street axes and junction mouths. Lane widths and paths
-come from the independent Gerardus lane review in #1396. Uninitialised zero speeds and
-explicitly unsupported estimates do not contribute to either minimum.
+Speed cards show the lowest usable sample from the individual track inside the scoring box.
+The box is aligned with Marina Boulevard and extends 4.5 m before both approaches to the
+estimated junction. Its side clearance retains the previous 4.5 m margin. Camera debug draws
+its amber outline and lists the actual corners in sensor metres. The separate lane minimum
+used for Marina survey sorting also requires the sample to fall in a reviewed travel lane.
+The footprint uses DataSF street axes and junction mouths. Lane widths and paths come from
+the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly
+unsupported estimates do not contribute to either minimum.
 
 The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
 feature flag, browser key, and attribution. The button disappears during streaming. Reload

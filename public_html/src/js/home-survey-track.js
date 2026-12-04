@@ -1,8 +1,4 @@
-import {
-  MARINA_CAR_LENGTH_M,
-  marinaJunction,
-  marinaLanes,
-} from "./marina-stop-lanes.js";
+import { marinaLanes, marinaMinimumBox } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
 import { timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
@@ -10,24 +6,26 @@ import { formatTrackSpeed } from "./survey-track-speed.js";
 
 const mapPoint = ([x, y]) => `${y},${-x}`;
 
-function laneMap(minimum) {
-  const junction = marinaJunction.map(mapPoint).join(" ");
+function laneMap(track) {
+  const box = marinaMinimumBox.map(mapPoint).join(" ");
   const lanes = marinaLanes
     .map(
       ([, width, points]) =>
         `<polyline points="${points.map(mapPoint).join(" ")}" stroke-width="${width}" />`,
     )
     .join("");
-  const marker = minimum
-    ? `<circle cx="${minimum.y}" cy="${-minimum.x}" r="0.85" fill="#fff" stroke="#152026" stroke-width="0.25"><title>Minimum recorded in ${minimum.lane}</title></circle>`
-    : "";
-  return `<svg viewBox="0 -19 27 33" role="img" aria-label="Plan of counted lanes and minimum-speed sample">
-    <polygon points="${junction}" fill="#24363d" stroke="#24363d" stroke-linejoin="round" stroke-width="${MARINA_CAR_LENGTH_M * 2}"/>
+  const marker = (sample, fill, label) =>
+    sample
+      ? `<circle cx="${sample.y}" cy="${-sample.x}" r="0.85" fill="${fill}" stroke="#152026" stroke-width="0.25"><title>${label}</title></circle>`
+      : "";
+  return `<svg viewBox="0 -21 27 35" role="img" aria-label="Plan of the scoring box, counted lanes and minimum-speed samples">
+    <polygon points="${box}" fill="#24363d"/>
     <g fill="none" stroke="#387579" stroke-opacity="0.32" stroke-linejoin="round" stroke-linecap="round">${lanes}</g>
-    <mask id="home-counted-area"><polygon points="${junction}" fill="white" stroke="white" stroke-linejoin="round" stroke-width="${MARINA_CAR_LENGTH_M * 2}"/></mask>
-    <g fill="none" stroke="#66d9d0" stroke-opacity="0.72" stroke-linejoin="round" stroke-linecap="round" mask="url(#home-counted-area)">${lanes}</g>
-    <polygon points="${junction}" fill="none" stroke="#17262d" stroke-width="0.22" stroke-dasharray="0.45 0.4"/>
-    ${marker}<circle data-home-track-map-sample r="0.65" stroke="#111b20" stroke-width="0.3" visibility="hidden"/>
+    <clipPath id="home-counted-area"><polygon points="${box}"/></clipPath>
+    <g fill="none" stroke="#66d9d0" stroke-opacity="0.72" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#home-counted-area)">${lanes}</g>
+    <polygon points="${box}" fill="none" stroke="#ffc45c" stroke-width="0.32"/>
+    ${marker(track.minimum, "#63f0db", "Lane minimum")}${marker(track.trackMinimum, "#fff", "Track minimum inside the scoring box")}
+    <circle data-home-track-map-sample r="0.65" stroke="#111b20" stroke-width="0.3" visibility="hidden"/>
     </svg>`;
 }
 
@@ -81,7 +79,7 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     if (sample === shownSample) return;
     shownSample = sample;
     current.textContent = sample
-      ? `${sample.usable ? `Speed ${speed(sample)}` : "Speed unavailable"} · ${sample.lane ?? "Outside counted lanes"}`
+      ? `${sample.usable ? `Speed ${speed(sample)}` : "Speed unavailable"} · ${sample.lane ?? (sample.inMinimumBox ? "In scoring box" : "Outside scoring box")}`
       : "Track outside the current replay time";
     const marker = find("track-map-sample");
     marker.setAttribute("visibility", sample ? "visible" : "hidden");
@@ -90,14 +88,16 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
       marker.setAttribute("cy", -sample.x);
       marker.setAttribute(
         "fill",
-        sample.usable && sample.lane ? "#63f0db" : "#c8d2d7",
+        sample.usable && sample.inMinimumBox ? "#63f0db" : "#c8d2d7",
       );
     }
   }
 
   function drawChart() {
     if (!selected) return;
-    chart = timeChart(selected, Math.max(112, plot.clientWidth));
+    chart = timeChart(selected, Math.max(112, plot.clientWidth), {
+      markBox: true,
+    });
     plot.innerHTML = chart.html;
     playhead = plot.querySelector("[data-stop-playhead]");
     update(playback.snapshot());
@@ -114,12 +114,12 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     loopButton.disabled = !isGranny;
     minimum.textContent = track.trackMinimum
       ? `Track min ${speed(track.trackMinimum)}`
-      : "Track minimum unavailable";
+      : "Track min —";
     laneSpeed.textContent = track.minimum
       ? `Lane min ${speed(track.minimum)}`
       : "Lane min —";
     laneName.textContent = track.minimum ? ` · ${track.minimum.lane}` : "";
-    map.innerHTML = laneMap(track.minimum);
+    map.innerHTML = laneMap(track);
     interaction.setReviewTracks([track.id], { focused: true });
     drawChart();
   }

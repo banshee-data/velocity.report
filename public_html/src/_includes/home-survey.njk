@@ -41,7 +41,7 @@
         <div class="home-track__chart" data-home-track-chart></div>
         <figure class="home-track__map">
           <div data-home-track-map></div>
-          <figcaption>Teal marks the counted lanes within 4.5 m of the estimated junction outline. The white dot marks the lane minimum.</figcaption>
+          <figcaption>Amber outlines the scoring box. White marks the track minimum; teal marks the lane minimum when available.</figcaption>
         </figure>
       </section>
     </div>
@@ -55,6 +55,7 @@
       <div><dt>Azimuth and look vector</dt><dd data-camera-bearing></dd></div>
       <div><dt>Downward tilt</dt><dd data-camera-elevation></dd></div>
       <div><dt>Distance from scene centre</dt><dd data-camera-distance></dd></div>
+      <div><dt>Amber scoring box corners (sensor metres)</dt><dd data-home-minimum-box></dd></div>
     </dl>
     <label for="home-camera-view">Camera view JSON</label>
     <textarea id="home-camera-view" data-camera-view readonly rows="8"></textarea>
