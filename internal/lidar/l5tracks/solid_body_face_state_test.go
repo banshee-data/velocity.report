@@ -329,7 +329,7 @@ func TestFaceStateOptionsLeaveTheTrackedStateAlone(t *testing.T) {
 		withBody.SolidBody.SpanBoundsBelief = true
 		withBody.SolidBody.HeadingFaceNoise = true
 		withBody.SolidBody.AnisotropicReferenceBias = true
-		off, on := NewTracker(DefaultTrackerConfig()), NewTracker(withBody)
+		off, on := NewTracker(mahalanobisTrackerConfig()), NewTracker(withBody)
 		fixes := 0
 		for i, f := range frames {
 			off.Update(f.clusters, f.at)

@@ -17,7 +17,6 @@ import (
 
 func nearEdgeTrackingConfig() TrackerConfig {
 	cfg := solidBodyConfig()
-	cfg.RobustLikelihoodAssociationCost = false
 	cfg.NearEdgeTracking = true
 	return cfg
 }
