@@ -84,6 +84,21 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
+  const stoppedBadge = page.locator(
+    '[data-track-card="s"][data-track-zero-minimum]',
+  );
+  await stoppedBadge.waitFor();
+  assert.equal(await stoppedBadge.textContent(), "Min 0 mph");
+  const zeroOutline = page.locator("[data-zero-minimum-outline]");
+  assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
+  assert.ok(await zeroOutline.getAttribute("d"));
+  assert.equal(
+    await page
+      .locator("[data-track-zero-minimum]")
+      .filter({ hasText: "Min —" })
+      .count(),
+    0,
+  );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(
     await page.getByRole("switch", { name: "Fly", exact: true }).count(),
@@ -370,6 +385,25 @@ test("home speed cards show the individual track and can return to Granny", asyn
   consoleError(page);
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const grannyBadge = page.locator("[data-track-label-below]");
+  await grannyBadge.waitFor();
+  assert.ok(
+    await grannyBadge.evaluate((badge) => {
+      const layer = badge.parentElement;
+      const focusedOutline = layer.querySelector(".scene-review-outline path");
+      const corners = [
+        ...focusedOutline
+          .getAttribute("d")
+          .matchAll(/-?\d+\.?\d*,(-?\d+\.?\d*)/g),
+      ];
+      const lowestCorner = Math.max(...corners.map((pair) => Number(pair[1])));
+      return (
+        corners.length > 0 &&
+        badge.getBoundingClientRect().top - layer.getBoundingClientRect().top >=
+          lowestCorner + 3
+      );
+    }),
+  );
   const card = page.locator('[data-track-card="2a"]');
   await card.waitFor({ state: "visible" });
   await card.press("Enter");

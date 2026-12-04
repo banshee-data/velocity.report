@@ -1528,6 +1528,12 @@ section {
   font: 600 0.68rem/1.2 var(--mono);
   white-space: nowrap;
 }
+.home-survey__labels .scene-label[data-track-label-below] {
+  transform: translateX(-50%);
+}
+.home-survey__labels .scene-label[data-track-zero-minimum] {
+  box-shadow: 0 0 0 2px #ffc45c;
+}
 .home-survey__labels button.scene-label {
   pointer-events: auto;
   cursor: pointer;

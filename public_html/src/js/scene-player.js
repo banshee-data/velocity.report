@@ -479,13 +479,28 @@ const TRAIL_STYLES = {
   unknown: 0x94a3b8,
 };
 
-/** Projects the centre of the box's roof to the label anchor in NDC. */
-export function projectTrackLabel(projected, box, camera) {
+const ZERO_MINIMUM_OUTLINE = "#ffc45c";
+const labelCorner = new THREE.Vector3();
+
+/** Anchors a badge to the roof, or just below the lowest projected corner. */
+export function projectTrackLabel(projected, box, camera, below = false) {
   projected
-    .set(0, box.scale.y / 2, 0)
+    .set(0, below ? 0 : box.scale.y / 2, 0)
     .applyQuaternion(box.quaternion)
-    .add(box.position);
-  projected.project(camera);
+    .add(box.position)
+    .project(camera);
+  if (below) {
+    const edges = box.geometry.getAttribute("position");
+    for (let i = 0; i < edges.count; i++) {
+      labelCorner
+        .fromBufferAttribute(edges, i)
+        .multiply(box.scale)
+        .applyQuaternion(box.quaternion)
+        .add(box.position)
+        .project(camera);
+      projected.y = Math.min(projected.y, labelCorner.y);
+    }
+  }
   return (
     Math.abs(projected.x) <= 1 &&
     Math.abs(projected.y) <= 1 &&
@@ -1677,6 +1692,10 @@ export async function mountScenePlayer({
       if (ui.onTrackCard) {
         el.type = "button";
         el.dataset.trackCard = id;
+        el.toggleAttribute(
+          "data-track-label-below",
+          String(id) === ui.featuredTrackId,
+        );
         el.addEventListener("click", () => ui.onTrackCard(String(id)));
       }
       el.className = "scene-label";
@@ -1695,7 +1714,7 @@ export async function mountScenePlayer({
       : null;
   const outlinePaths =
     reviewOutline &&
-    [5, 1].map((width) => {
+    [5, 1, 3].map((width) => {
       const path = document.createElementNS(reviewOutline.namespaceURI, "path");
       path.setAttribute("stroke-width", width);
       path.setAttribute("stroke-linejoin", "round");
@@ -1706,6 +1725,8 @@ export async function mountScenePlayer({
     });
   if (reviewOutline) {
     outlinePaths[0].setAttribute("stroke", "#fff");
+    outlinePaths[2].setAttribute("stroke", ZERO_MINIMUM_OUTLINE);
+    outlinePaths[2].setAttribute("data-zero-minimum-outline", "");
     reviewOutline.setAttribute("class", "scene-review-outline");
     reviewOutline.setAttribute("aria-hidden", "true");
     ui.labelLayer.prepend(reviewOutline);
@@ -1714,13 +1735,18 @@ export async function mountScenePlayer({
 
   function positionReviewOutline(camera, width, height) {
     if (!outlinePaths) return;
-    let line = "";
+    let focusedLines = "";
+    let zeroLines = "";
     let colour = 0xffffff;
-    for (const id of focusedReviewTracks ?? []) {
+    const ids = ui.trackCards ? visuals.keys() : (focusedReviewTracks ?? []);
+    for (const id of ids) {
+      const zeroMinimum = ui.trackCards?.get(String(id))?.[2] === 0;
+      const focused = focusedReviewTracks?.has(id);
+      if (!zeroMinimum && !focused) continue;
       const visual = visuals.get(id);
       const box = visual?.edges;
       if (!box?.visible) continue;
-      colour = visual.colour;
+      let line = "";
       const position = box.geometry.getAttribute("position");
       for (let i = 0; i < position.count; i += 2) {
         const points = [i, i + 1].map((index) => {
@@ -1734,12 +1760,19 @@ export async function mountScenePlayer({
         });
         if (points.every(Boolean)) line += `M${points[0]}L${points[1]}`;
       }
+      if (zeroMinimum) zeroLines += line;
+      else {
+        colour = visual.colour;
+        focusedLines += line;
+      }
     }
+    outlinePaths[0].setAttribute("d", focusedLines);
+    outlinePaths[1].setAttribute("d", focusedLines);
     outlinePaths[1].setAttribute(
       "stroke",
       `#${colour.toString(16).padStart(6, "0")}`,
     );
-    for (const path of outlinePaths) path.setAttribute("d", line);
+    outlinePaths[2].setAttribute("d", zeroLines);
   }
 
   function positionLabels(camera, damp = false) {
@@ -1762,13 +1795,14 @@ export async function mountScenePlayer({
         box?.visible && el.textContent
           ? sceneRangeOpacity(box.position.length()) * (visual.opacity ?? 1)
           : 0;
-      if (opacity === 0 || !projectTrackLabel(projected, box, camera)) {
+      const below = el.hasAttribute("data-track-label-below");
+      if (opacity === 0 || !projectTrackLabel(projected, box, camera, below)) {
         el.style.visibility = "hidden";
         labelAnchors.delete(el);
         continue;
       }
       let x = ((projected.x + 1) / 2) * w;
-      let y = ((1 - projected.y) / 2) * h - 2;
+      let y = ((1 - projected.y) / 2) * h + (below ? 4 : -2);
       if (damp) {
         const anchor = labelAnchors.get(el);
         if (anchor) {
@@ -1975,9 +2009,9 @@ export async function mountScenePlayer({
               ? speedText
               : `${t.spd.toFixed(2)} m/s`
             : "speed unavailable";
+        const trackMinimum = ui.trackCards?.get(String(t.id))?.[2];
         let text;
         if (ui.trackCards) {
-          const trackMinimum = ui.trackCards.get(String(t.id))?.[2];
           const sampled = hasSampledTrackSpeed(t);
           const minimum =
             trackMinimum == null
@@ -2010,6 +2044,11 @@ export async function mountScenePlayer({
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
+          if (ui.trackCards)
+            label.toggleAttribute(
+              "data-track-zero-minimum",
+              trackMinimum === 0,
+            );
           if (ui.reviewOutline)
             label.toggleAttribute(
               "data-track-focused",
@@ -2017,8 +2056,9 @@ export async function mountScenePlayer({
             );
           // These labels share a stacking context. Keep their true anchors and
           // paint the highest speed above any slower label it overlaps.
-          const minimum = ui.trackCards?.get(String(t.id))?.[2];
-          const stackingMph = ui.trackCards ? (minimum ?? 0) * MPS_TO_MPH : mph;
+          const stackingMph = ui.trackCards
+            ? (trackMinimum ?? 0) * MPS_TO_MPH
+            : mph;
           label.style.zIndex = reviewing
             ? "999999"
             : String(
