@@ -179,13 +179,10 @@ function candidateRow(track, active, hovered, suggested) {
   return item;
 }
 
-export function mountStopReview(
-  root,
-  session,
-  canvas = root.querySelector(
+export function mountStopReview(root, session, { initialTrackId } = {}) {
+  const canvas = root.querySelector(
     "#scene-canvas, [data-survey-staged-id='scene-canvas']",
-  ),
-) {
+  );
   const review = root.querySelector("[data-stop-review]");
   if (!review) return () => {};
   const controller = new AbortController();
@@ -227,9 +224,11 @@ export function mountStopReview(
   function redraw() {
     const track = hovered ?? active;
     chartWidth = plot.clientWidth;
-    plotTitle.textContent = track
-      ? `${kindLabel(track.classification)} speed`
-      : "Track speed";
+    plotTitle.textContent = track?.ids.includes(initialTrackId)
+      ? "Granny’s speed"
+      : track
+        ? `${kindLabel(track.classification)} speed`
+        : "Track speed";
     const result = track
       ? timeChart(track, Math.max(112, chartWidth))
       : { html: "" };
@@ -628,6 +627,8 @@ export function mountStopReview(
       if (candidates) refreshAt(seconds, true);
     },
   });
+  if (initialTrackId)
+    session.interaction.setReviewTracks([initialTrackId], { focused: true });
   const detach = session.playback.onChange(tick);
 
   void (async () => {
@@ -646,6 +647,17 @@ export function mountStopReview(
     byId = new Map(
       candidates.flatMap((track) => track.ids.map((id) => [id, track])),
     );
+    const featured = byId.get(initialTrackId);
+    const { seconds, seekRevision } = session.playback.snapshot();
+    if (
+      !seekRevision &&
+      featured &&
+      seconds >= featured.start &&
+      seconds <= featured.end
+    ) {
+      pinned = true;
+      select(featured, false);
+    }
     refreshTracks();
   })().catch(() => {
     if (signal.aborted) return;

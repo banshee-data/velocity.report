@@ -578,7 +578,7 @@ layout: survey.njk
             id="scene-fly"
             role="switch"
             aria-label="Fly"
-            aria-checked="true"
+            aria-checked="false"
           >Fly</button>
           {% if googleSceneryEnabled %}
           <label class="scene-camera-picker">
@@ -810,6 +810,11 @@ layout: survey.njk
 {% set cameraSiteDefaults = surveyViewerDefaults.sites[sceneId] %}
 {% set playerConfig = {
   siteId: sceneId,
+  featuredTrack: {
+    id: homepageSurvey.featuredTrack.id,
+    start: homepageSurvey.featuredTrack.start,
+    assets: homepageSurvey.assets
+  } if sceneId == homepageSurvey.siteId else null,
   prefix: sitePrefix,
   playlist: surveys.playbackSites,
   citySites: surveys.picker,

@@ -182,7 +182,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.locator("[data-home-google]").waitFor({ state: "hidden" });
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
+    GOOGLE_ACK_VERSION,
   );
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
@@ -203,6 +203,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       name: "Plan of the scoring box, counted lanes and minimum-speed samples",
     })
     .waitFor();
+  assert.equal(
+    await tracks
+      .locator("[data-home-track-map] polygon[stroke]")
+      .getAttribute("stroke"),
+    "#63f0db",
+  );
   await page.waitForFunction(() =>
     Boolean(
       document.querySelector(".scene-review-outline path")?.getAttribute("d"),
@@ -247,6 +253,55 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
     true,
   );
+  const explore = page.getByRole("link", { name: "Explore the full survey" });
+  assert.equal(
+    await explore.getAttribute("href"),
+    "/surveys/marina-broderick/?track=13",
+  );
+  const grannyEnd = await page
+    .locator("[data-home-config]")
+    .evaluate((node) => JSON.parse(node.textContent).featuredTrack.end);
+  await explore.click();
+  await page.waitForURL("**/surveys/marina-broderick/?track=13");
+  await waitStatus(page, /imagery is visible/);
+  await page
+    .locator('[data-track-id="13"][data-track-focused]')
+    .filter({ hasText: /^Granny/ })
+    .waitFor();
+  assert.equal(
+    await page.locator("#scene-play").getAttribute("aria-label"),
+    "Pause",
+  );
+  assert.equal(
+    await page.locator("#scene-fly").getAttribute("aria-checked"),
+    "false",
+  );
+  assert.equal(
+    await page.locator("[data-stop-loop]").getAttribute("aria-pressed"),
+    "false",
+  );
+  const timeline = page.locator("#scene-timeline");
+  await page.locator("#scene-rate").selectOption("16");
+  await page.waitForFunction(
+    (end) =>
+      Number(
+        document.querySelector("#scene-timeline").getAttribute("aria-valuenow"),
+      ) >
+      end + 1,
+    grannyEnd,
+  );
+  // Exercise the regular playback wrap using the end of the real recording.
+  await timeline.press("End");
+  await timeline.press("PageUp");
+  await page.locator("#scene-play").press("Enter");
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("#scene-timeline").getAttribute("aria-valuenow"),
+      ) < 10,
+  );
+
+  rejectImagery = true;
   await page.goto(server.url + "/?debug=true", {
     waitUntil: "domcontentloaded",
   });
@@ -282,19 +337,16 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
         .azimuth_deg !== angle,
     start.azimuth_deg,
   );
-  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-  assert.equal(
-    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
-      .length,
-    1,
-  );
-  assert.equal(seenVideo.length, 0);
-  rejectImagery = true;
-  await toggle.click();
   await page
     .locator("[data-home-google-status]")
     .filter({ hasText: /denied.*HTTP 403/ })
     .waitFor();
+  assert.equal(seenVideo.length, 0);
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    3,
+  );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await toggle.isVisible(), true);
 });
@@ -514,7 +566,7 @@ test("the survey flight keeps the active imagery and one Google root", async (t)
   assert.equal(await page.locator(imagery).isChecked(), true);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
+    GOOGLE_ACK_VERSION,
   );
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
@@ -610,7 +662,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     .first()
     .textContent();
   await page.locator(imagery).press("Space");
-  await page.getByLabel("Remember my preference on this device").press("Space");
   await page
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
@@ -723,18 +774,23 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     speedCard,
   );
   const afterDisable = trace.requests.length;
+  const nextRoot = page.waitForRequest((request) =>
+    request.url().includes("/3dtiles/root.json"),
+  );
   await openScene(page, server.url + second);
+  await nextRoot;
+  assert.equal(await page.locator(imagery).isChecked(), true);
   assert.equal(await page.locator(cutaway).isChecked(), false);
   await openScene(page, server.url + first);
   await pauseViewer(page);
-  assert.equal(trace.requests.length, afterDisable);
-  assert.equal(trace.modules.length, 1);
+  await waitStatus(page, /imagery is visible/);
+  assert.ok(trace.requests.length > afterDisable);
+  assert.equal(trace.modules.length, 3);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     GOOGLE_ACK_VERSION,
   );
-  await page.locator(imagery).press("Space");
-  await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(imagery).isChecked(), true);
   assert.equal(await page.locator(cutaway).isChecked(), false);
   // A recorded settings change in another tab revokes the running layer too.
   const settingsTab = await context.newPage();
@@ -757,7 +813,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await waitStatus(page, /imagery is off/);
   assert.equal(await page.locator(imagery).isChecked(), false);
   await page.locator(imagery).press("Space");
-  await page.getByLabel("Remember my preference on this device").press("Space");
   await page
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
@@ -846,7 +901,7 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(trace.requests.length, 4);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
+    GOOGLE_ACK_VERSION,
   );
   assert.equal(await page.locator(imagery).isChecked(), false);
   assert.equal(await page.locator("#scene-loading").isVisible(), false);

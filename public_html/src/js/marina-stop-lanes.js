@@ -150,6 +150,7 @@ const scoringBoundary = [
   [near, -2.57],
 ];
 
+export const MARINA_MINIMUM_BOUNDARY_COLOUR = "#63f0db";
 export const marinaMinimumBoundary = scoringBoundary.map(
   ([station, offset]) => [
     offset * alongY + station * alongX,

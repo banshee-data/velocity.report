@@ -10,7 +10,8 @@ const LANE_AXIS_COLOURS = [
   0xece1bd, // SE/NW, ivory
 ];
 const CHEVRON_GREY = 0xaeb7c2;
-const LANE_WIDTH = 0.23;
+const LANE_WIDTH = 0.092;
+const CHEVRON_WIDTH = 0.072;
 const MAX_LANE_SEAM_METRES = 0.75;
 
 export function laneAxisColour(bearing) {
@@ -122,8 +123,8 @@ function chevrons(out, points) {
       tail[1] + 0.035,
       tail[2] - side * dx,
     ];
-    stroke(out, end(-0.45), tip, 0.18);
-    stroke(out, tip, end(0.45), 0.18);
+    stroke(out, end(-0.45), tip, CHEVRON_WIDTH);
+    stroke(out, tip, end(0.45), CHEVRON_WIDTH);
   }
 }
 

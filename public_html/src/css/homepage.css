@@ -1644,6 +1644,16 @@ section {
   flex-wrap: wrap;
   gap: 0.35rem;
 }
+.home-track .home-track__explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  text-decoration: none;
+}
+.home-track .home-track__explore:hover {
+  border-color: var(--scene-primary);
+}
 .home-track__details p,
 .home-track__map figcaption {
   margin: 0.35rem 0 0;

@@ -2011,17 +2011,15 @@ export async function mountScenePlayer({
             : "speed unavailable";
         const trackMinimum = ui.trackCards?.get(String(t.id))?.[2];
         let text;
-        if (ui.trackCards) {
-          const sampled = hasSampledTrackSpeed(t);
-          const minimum =
+        if (String(t.id) === ui.featuredTrackId) {
+          text = "Granny";
+          if (hasSampledTrackSpeed(t))
+            text += ` · ${formatTrackSpeed(t.spd * MPS_TO_MPH)}`;
+        } else if (ui.trackCards) {
+          text =
             trackMinimum == null
               ? "Min —"
               : `Min ${formatTrackSpeed(trackMinimum * MPS_TO_MPH)}`;
-          const shown =
-            String(t.id) === ui.featuredTrackId ? "Granny" : minimum;
-          text = shown;
-          if (sampled && String(t.id) === ui.featuredTrackId)
-            text += ` · ${formatTrackSpeed(t.spd * MPS_TO_MPH)}`;
         } else if (reviewing) {
           text = `Track ${t.id} · ${reviewedSpeed}`;
         } else if (!contextAvailable) {
@@ -2773,10 +2771,8 @@ export async function mountScenePlayer({
     on(ui.flyToggle, "click", () => setFlying(!flying));
   }
 
-  // The drone is on by default: a still three-quarter view of a junction says
-  // less than a slow circle of it, and nobody has to find a control to get
-  // it. Capture needs the opposite: a camera that never moves on its own.
-  if (canFly && !staged && (!capture || ui.orbitPreview)) {
+  // The angle-review panel explicitly asks each of its previews to orbit.
+  if (canFly && !staged && ui.orbitPreview) {
     flying = true;
     sceneCamera.lockOrbitToView();
     flightSeconds = 0;
@@ -3102,7 +3098,7 @@ export async function mountScenePlayer({
       const outline = new THREE.LineLoop(
         new THREE.BufferGeometry().setFromPoints(points),
         new THREE.LineBasicMaterial({
-          color: 0xffc45c,
+          color: region.colour ?? 0xffc45c,
           depthTest: false,
           depthWrite: false,
         }),
@@ -3314,6 +3310,7 @@ export async function mountScenePlayer({
           panel,
           toggle,
           clickThrough,
+          autoStart: !staged,
           cutawayToggle,
           cutawayDefaultOn,
           revoke,
@@ -3578,6 +3575,7 @@ export async function mountScenePlayer({
       return scenery?.transferTo(target);
     },
     activateStagedView(orbit) {
+      scenery?.enableRemembered();
       if (!orbit) return;
       setFlying(true);
       if (arrivalPhase !== undefined) flightSeconds = arrivalPhase;

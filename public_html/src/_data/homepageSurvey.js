@@ -31,6 +31,7 @@ module.exports = async () => {
     granny;
   return {
     siteId: site.id,
+    surveyPage: site.page,
     assets: `${site.page}assets`,
     northAzimuthDeg: site.north_azimuth_deg,
     vantages: [
