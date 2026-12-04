@@ -261,8 +261,11 @@ marks the selected road user. Reduced motion keeps the camera still during page 
 
 Speed cards show the lowest usable sample from the individual track inside the scoring box.
 The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
-estimated junction. It extends 4.5 m on either side across the road. Camera debug draws
-its amber outline and lists the actual corners in sensor metres. The separate lane minimum
+estimated junction. The north edge follows the kerb step in the registered 3DEP ground. The
+south edge follows the DataSF kerb returns (features 2072 and 4789), with the straight
+high-station section aligned to the ground step. The box includes the mouth of Broderick
+Street between the kerb returns. Camera debug draws its amber outline and lists the
+boundary vertices in sensor metres. The separate lane minimum
 used for Marina survey sorting also requires the sample to fall in a reviewed travel lane.
 The footprint uses DataSF street axes and junction mouths. Lane widths and paths come from
 the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly

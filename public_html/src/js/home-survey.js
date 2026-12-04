@@ -1,7 +1,7 @@
 import { mountScenePlayer } from "./scene-player.js";
 import { homeCameraVantage } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
-import { marinaMinimumBox } from "./marina-stop-lanes.js";
+import { marinaMinimumBoundary } from "./marina-stop-lanes.js";
 
 const video = document.querySelector("[data-home-video]");
 video?.querySelector("button")?.addEventListener("click", () => {
@@ -126,8 +126,8 @@ async function mountHomeSurvey(root) {
 
   const copy = find("copy-view");
   if (debug) {
-    session.interaction.setRegions([{ corners: marinaMinimumBox }]);
-    find("minimum-box").textContent = marinaMinimumBox
+    session.interaction.setRegions([{ corners: marinaMinimumBoundary }]);
+    find("minimum-box").textContent = marinaMinimumBoundary
       .map((point) => `(${point.map((m) => m.toFixed(2)).join(", ")})`)
       .join(" · ");
     copy.addEventListener(

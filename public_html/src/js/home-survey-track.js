@@ -1,10 +1,10 @@
-import { marinaLanes, marinaMinimumBox } from "./marina-stop-lanes.js";
+import { marinaLanes, marinaMinimumBoundary } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
 import { timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
 import { formatTrackSpeed } from "./survey-track-speed.js";
 
-const mapCorners = marinaMinimumBox.map(([x, y]) => [y, -x]);
+const mapCorners = marinaMinimumBoundary.map(([x, y]) => [y, -x]);
 const mapBox = mapCorners.join(" ");
 const [[mapLeft, mapRight], [mapTop, mapBottom]] = [0, 1].map((axis) => {
   const positions = mapCorners.map((point) => point[axis]);

@@ -1,1 +1,1 @@
-- Set the Marina homepage opening camera to the reviewed angle and extended the scoring box another 9 m along each Marina Boulevard approach. Kept the same cross-street limits and used reviewed lane paths across the extended area.
+- Set the Marina homepage opening camera to the reviewed angle and extended the scoring box another 9 m along each Marina Boulevard approach. Clipped the southern sidewalk at the kerb returns, aligned the north edge to the LiDAR kerb step, and kept the reviewed lane coverage.

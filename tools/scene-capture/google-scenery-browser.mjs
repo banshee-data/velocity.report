@@ -172,6 +172,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
   assert.equal(await tracks.getByRole("button").count(), 3);
+  assert.equal(
+    await tracks.locator("[data-home-track-minimum]").textContent(),
+    "Track min 0.02 mph",
+  );
   assert.match(
     await tracks.locator("[data-home-lane-minimum]").textContent(),
     /Lane min 3\.22 mph · Marina westbound outer/,
@@ -235,7 +239,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await debug.waitFor();
   await debug
     .locator("[data-home-minimum-box]")
-    .filter({ hasText: /^\(-11\.79, -3\.92\).*\(17\.81, 32\.72\)/ })
+    .filter({ hasText: /^\(16\.85, -2\.42\).*\(-12\.35, 6\.82\)/ })
     .waitFor();
   const view = debug.getByRole("textbox", { name: "Camera view JSON" });
   await page.waitForFunction(() =>

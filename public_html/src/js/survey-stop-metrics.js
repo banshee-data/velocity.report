@@ -1,4 +1,4 @@
-import { inMarinaMinimumBox, marinaLaneAt } from "./marina-stop-lanes.js";
+import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
 import { hasSampledTrackSpeed } from "./survey-track-speed.js";
 
@@ -91,7 +91,7 @@ function joinUnambiguous(trails) {
 
 function continuity(rows, maxGap) {
   return rows.map((row, i) => {
-    const inMinimumBox = inMarinaMinimumBox(row);
+    const inMinimumBox = inMarinaMinimumArea(row);
     const lane = inMinimumBox ? marinaLaneAt(row) : null;
     return {
       ...row,
