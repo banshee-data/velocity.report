@@ -24,6 +24,10 @@ layout: survey.njk
   .scene-dev label { display: block; margin: 0.5rem 0; }
   .scene-dev input { width: 7rem; color: #cfe3e8; background: #0b1013; border: 1px solid #2c4049; padding: 0.3rem; }
   .scene-dev p { font-size: 0.85rem; }
+  .scene-marina-review summary { cursor: pointer; margin: 0.65rem 0; }
+  .scene-marina-review svg { display: block; width: min(100%, 42rem); margin: 0.65rem 0; background: #0b1013; touch-action: none; cursor: crosshair; }
+  .scene-marina-review select { color-scheme: dark; }
+  .scene-marina-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   .scene-page__privacy {
     font-size: 0.9rem; line-height: 1.55; max-width: 62ch; opacity: 0.75;
     border-left: 2px solid currentColor; padding-left: 0.9rem; margin: 0.75rem 0 0;
@@ -735,6 +739,30 @@ layout: survey.njk
             <button type="button" class="scene-chip" data-action="save">Save to map marks…</button>
             <p>Save to <code>tools/s2-archive/map-marks.json</code>, then rebuild the scene index.</p>
             <output class="scene-vantage__output" aria-live="polite"></output>
+            {% if sceneId == "marina-broderick" %}
+            <details id="scene-marina-review" class="scene-marina-review">
+              <summary>Crosswalks and scoring outline</summary>
+              <p>Trace on the independent USGS 3DEP intensity view. Drag a handle or click one and enter its coordinates. Close the editor to see the published outline.</p>
+              <div class="scene-marina-controls">
+                <label>Outline <select data-marina-feature></select></label>
+                <button type="button" class="scene-chip" data-marina-add>New crosswalk</button>
+                <button type="button" class="scene-chip" data-marina-finish>Finish crosswalk</button>
+                <button type="button" class="scene-chip" data-marina-clear>Clear crosswalk</button>
+              </div>
+              <svg data-marina-map aria-label="Ground-classified USGS 3DEP intensity with editable outlines">
+                <g data-marina-shapes></g>
+              </svg>
+              <div class="scene-marina-controls">
+                <label>Sensor X (m) <input type="number" step="any" data-marina-x></label>
+                <label>Sensor Y (m) <input type="number" step="any" data-marina-y></label>
+                <button type="button" class="scene-chip" data-marina-insert>Insert vertex</button>
+                <button type="button" class="scene-chip" data-marina-remove>Remove vertex</button>
+                <button type="button" class="scene-chip" data-marina-reset>Reset draft</button>
+                <button type="button" class="scene-chip" data-marina-capture>Download geometry</button>
+              </div>
+              <output data-marina-status aria-live="polite"></output>
+            </details>
+            {% endif %}
             {% if googleSceneryEnabled %}
             <pre data-scenery-registration></pre>
             <pre data-scenery-stats></pre>

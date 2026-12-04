@@ -72,7 +72,7 @@ enum StreetUseTags {
     static let count = "count"
     static let timeLimit = "time_limit"
 
-    static let surfaces = ["carriageway", "sidewalk", "verge", "apron", "median"]
+    static let surfaces = ["carriageway", "sidewalk", "verge", "apron", "median", "crossing"]
     static let laneTypes = ["general", "bus", "bike", "turn"]
     static let spaceTypes = ["metered", "permit", "loading", "disabled", "free"]
 

@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import published from "../marina-review-geometry.json" with { type: "json" };
+import placement from "../../scenes/marina-broderick/assets/placement.json" with { type: "json" };
+import { marinaReviewRegions, validRing } from "../marina-review-editor.js";
+import { inMarinaMinimumArea, scoringArea } from "../marina-stop-lanes.js";
+
+test("published overlays share the validated Marina placement and scoring ring", () => {
+  assert.equal(published.placement, placement.record.record_id);
+  const [scoring, ...crosswalks] = marinaReviewRegions();
+  assert.ok(validRing(scoring.corners));
+  assert.ok(crosswalks.length);
+  assert.ok(crosswalks.every(({ corners }) => validRing(corners)));
+  assert.ok(scoring.corners.every(([x, y]) => inMarinaMinimumArea({ x, y })));
+});
+
+test("geometry accepts inserted edge points and rejects invalid outlines", () => {
+  assert.ok(
+    validRing([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+    ]),
+  );
+  assert.ok(
+    !validRing([
+      [0, 0],
+      [2, 2],
+      [2, 0],
+      [0, 2],
+    ]),
+  );
+  assert.ok(
+    !validRing([
+      [0, 0],
+      [1, 0],
+      [1, 0],
+      [0, 2],
+    ]),
+  );
+  assert.ok(
+    !validRing([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]),
+  );
+  assert.ok(
+    !validRing([
+      [0, 0],
+      [1, 0],
+      [NaN, 2],
+    ]),
+  );
+});
+
+test("moving a scoring vertex changes membership independently of clearing paint", () => {
+  const draft = {
+    ...published,
+    scoring: [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+    ],
+    crosswalks: [],
+  };
+  const sample = { x: 2.5, y: 1 };
+  assert.ok(!scoringArea(draft.scoring)(sample));
+  draft.scoring[1][0] = 4;
+  assert.ok(scoringArea(draft.scoring)(sample));
+  assert.equal(marinaReviewRegions(draft).length, 1);
+});
