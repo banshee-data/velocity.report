@@ -1,0 +1,1 @@
+- Reserved `report.velocity` for Perception and assigned `report.velocity.pcapture` to the standalone recorder. The [distribution plan](../../ui/ios-capture-and-perception.md#app-identities-and-distribution) covers provisioning, existing beta installs, and shared capture storage.

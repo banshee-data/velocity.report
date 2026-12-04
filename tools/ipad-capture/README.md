@@ -25,15 +25,19 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
 
 The **VelocityReport** target builds one app for both device families. For signing, use
-Xcode 26 or newer. Register the explicit bundle ID **`report.velocity`**
-(or choose another and pass it consistently) and create the matching iOS app record in
-App Store Connect. Sign into the correct developer team in Xcode, or provide an approved
+Xcode 26 or newer. Register the explicit bundle ID **`report.velocity.pcapture`**
+and create the matching iOS app record. The release script defaults to this ID.
+The [distribution plan](../../docs/ui/ios-capture-and-perception.md#app-identities-and-distribution)
+covers the cutover from earlier builds and the Perception record.
+Sign into the correct developer team in Xcode or provide an approved
 App Store Connect team key through `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID`.
 The signing target defaults to developer team `5S9QWG46BV`. Set `APPLE_TEAM_ID` to use a
-different team. Keep the private key outside Git and out of chat. Run from a clean checkout:
+different team. `IOS_BUNDLE_ID` can select a separately registered private build.
+`report.velocity` is reserved for Perception. Keep the private key outside Git and out
+of chat. Run this from a clean checkout.
 
 ```sh
-IOS_BUNDLE_ID=report.velocity make testflight-ios
+make testflight-ios
 ```
 
 The build screen and archive contain the full repository version, seven-character commit SHA,

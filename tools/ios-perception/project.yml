@@ -13,7 +13,7 @@ targets:
       - ../ipad-capture/App/Assets.xcassets
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: report.velocity.perception
+        PRODUCT_BUNDLE_IDENTIFIER: report.velocity
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: velocity.report Perception
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
