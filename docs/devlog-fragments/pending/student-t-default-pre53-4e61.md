@@ -1,0 +1,1 @@
+- Enabled the Student-t association score for the shipped tracker in 0.5.1-pre53 after the [Marina and development-site comparisons](../../lidar/operations/student-t-development-sites-2026-12.md).

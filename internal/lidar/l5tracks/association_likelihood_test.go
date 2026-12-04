@@ -80,7 +80,7 @@ func TestRobustLikelihoodCostIsTheSharedStudentT(t *testing.T) {
 // one outlier moves both identities; under the Student-t it is not
 // (3 ln 26 < 6 ln 7.25, in NLL).
 func outlierTracks(set func(*TrackerConfig)) (*Tracker, []WorldCluster) {
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	// The shipped gate (d² ≤ 36) refuses a 10-sigma pair outright; widen it
 	// so the pairing reaches the cost, which is what this test is about.
 	cfg.GatingDistanceSquared = 121
@@ -249,7 +249,7 @@ func TestRobustLikelihoodCostComposesWithTheOtherAssociationOptions(t *testing.T
 		{s3Cluster(10, 0), s3Cluster(10, 0.6), s3Cluster(10, 3.2)},
 	}
 	for name, set := range composites {
-		cfg := DefaultTrackerConfig()
+		cfg := mahalanobisTrackerConfig()
 		set(&cfg)
 		for _, misses := range []int{1, 3} {
 			tk, _, _ := s3Scene(t, cfg, 1.2, misses)
@@ -289,7 +289,7 @@ func TestRobustLikelihoodCostComposesWithTheOtherAssociationOptions(t *testing.T
 // the cluster stays with the live track. The two remedies agree. Admitted
 // costs stay finite and non-negative throughout.
 func TestRobustLikelihoodCostAndContestedRejoinAgreeOnS3(t *testing.T) {
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.OcclusionContinuity = DefaultOcclusionContinuity()
 	cfg.OcclusionContinuity.ContestedRejoin = true
 	dt := float32(s3FramePeriod.Seconds())
