@@ -95,7 +95,7 @@ export function timeChart(track, width) {
   );
   for (let second = 0; second < elapsed; second += 5) {
     const tickX = x(start + second);
-    marks += line(tickX, 95, tickX, 98, 'class="stop-grid"');
+    marks += line(tickX, 95, tickX, 98, 'stroke="var(--line-2)"');
     if (
       second === 0 ||
       ((second / 5) % labelEveryTick === 0 && x(end) - tickX >= 27)

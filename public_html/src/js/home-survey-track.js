@@ -147,6 +147,8 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     playing = false;
     syncPlayback();
     playback.setReviewRange(null);
+    loopButton.hidden = true;
+    grannyButton.setAttribute("aria-pressed", "false");
     current.textContent = `Loading track ${id}…`;
     const [start, end] = entry;
     try {
