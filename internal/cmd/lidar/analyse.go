@@ -37,7 +37,7 @@ func analyse(args []string, out, stderr io.Writer) int {
 	jsonOutput := flags.Bool("json", false, "Write the reports as a JSON array")
 	flags.Bool("stats", false, "Show capture health (default, retained for the Make target)")
 	buckets := flags.Bool("stats-10s", false, "Show azimuth wraps in 10-second capture-clock intervals")
-	pipeline := flags.Bool("pipeline", false, "Also run the Mac's LiDAR benchmark pipeline without writing a VRLOG")
+	pipeline := flags.Bool("pipeline", false, "Run the LiDAR benchmark pipeline on a single UDP flow per file")
 	tuningFile := flags.String("config", config.DefaultConfigPath, "Tuning config for --pipeline")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -71,6 +71,14 @@ func analyse(args []string, out, stderr io.Writer) int {
 		report.Reference = i == 0 && *reference != ""
 		entry := analysisReport{Report: report}
 		if *pipeline {
+			if len(report.Streams) != 1 {
+				fmt.Fprintf(stderr, "pcap-analyse: pipeline: %s: destination port %d has %d UDP flows; replay requires one flow per file\n", file, report.Port, len(report.Streams))
+				return 1
+			}
+			if report.Streams[0].Valid == 0 {
+				fmt.Fprintf(stderr, "pcap-analyse: pipeline: %s: no valid Pandar40P packets on destination port %d\n", file, report.Port)
+				return 1
+			}
 			bench, err := lidarbench.MeasureCapture(lidarbench.Config{
 				PCAPFile: file, UDPPort: report.Port, Tuning: tuning, SensorID: tuning.GetSensor(), Quiet: true,
 			})
@@ -120,7 +128,7 @@ func printCaptureHealth(out io.Writer, r pcapanalyse.Report) {
 		} else {
 			fmt.Fprintf(out, "  Sequence span unavailable (%d of %d packets numbered)\n", s.Numbered, s.Valid)
 		}
-		fmt.Fprintf(out, "  %d complete wraps, mean %.2f RPM, max azimuth step %.2f°, %d steps over 1°, %d backwards\n",
+		fmt.Fprintf(out, "  %d complete wraps, mean %.2f RPM, max azimuth step %.2f°, %d forward steps over 1°, %d backwards\n",
 			s.CompleteRotations, s.RPM.Mean, s.LargestAzimuthStepDeg, s.AzimuthStepsOverOneDeg, s.AzimuthBackwards)
 		fmt.Fprintf(out, "  Capture clock: %.3f ms max packet interval, %d gaps ≥10 ms, %.3f ms max rotation interval\n",
 			s.CapturePacketMS.Max, s.CaptureGaps10MS, s.CaptureRotationMS.Max)

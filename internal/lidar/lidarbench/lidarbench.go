@@ -62,6 +62,7 @@ type Config struct {
 	UDPPort         int
 	StartSeconds    float64
 	DurationSeconds float64
+	destinationOnly bool
 
 	// Tuning is the loaded tuning config (from -config); nil falls back to the
 	// embedded defaults, so the measured pipeline matches live observation.
@@ -356,9 +357,10 @@ func Run(cfg Config) int {
 	return handleBenchmarkOutput(cfg, res, metrics, spread)
 }
 
-// MeasureCapture runs the benchmark pipeline and returns its summary without
-// writing benchmark files or applying performance gates.
+// MeasureCapture replays datagrams addressed to the benchmark's UDP port and
+// returns a summary without writing benchmark files or applying performance gates.
 func MeasureCapture(cfg Config) (BenchmarkResult, error) {
+	cfg.destinationOnly = true
 	_, metrics, spread, err := runRepeated(cfg)
 	if err != nil {
 		return BenchmarkResult{}, err
@@ -467,11 +469,16 @@ func runBenchmark(cfg Config) (*result, *PerformanceMetrics, error) {
 	defer fb.closeClusterDump()
 
 	reader := wrapProgress(cfg, stats, "benchmark")
-	if err := network.ReadPCAPFile(
-		context.Background(), cfg.PCAPFile, cfg.UDPPort,
-		parser, fb, reader, nil, cfg.StartSeconds, cfg.DurationSeconds, 0, 0, nil,
-	); err != nil {
-		return nil, nil, fmt.Errorf("read PCAP: %w", err)
+	var replayErr error
+	if cfg.destinationOnly {
+		replayErr = network.ReadPCAPFileToPort(context.Background(), cfg.PCAPFile, cfg.UDPPort,
+			parser, fb, reader, cfg.StartSeconds, cfg.DurationSeconds)
+	} else {
+		replayErr = network.ReadPCAPFile(context.Background(), cfg.PCAPFile, cfg.UDPPort,
+			parser, fb, reader, nil, cfg.StartSeconds, cfg.DurationSeconds, 0, 0, nil)
+	}
+	if replayErr != nil {
+		return nil, nil, fmt.Errorf("read PCAP: %w", replayErr)
 	}
 	fb.finalise()
 	pipelineTimeMs := time.Since(parseStart).Milliseconds()
