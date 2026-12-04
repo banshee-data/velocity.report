@@ -1,0 +1,1 @@
+- Scoped [crosswalk and scoring outline editing](../../plans/lidar-visualiser-crosswalk-editing-plan.md) in the Street Painter and checked the existing Marina scoring boundary against its published track samples.
