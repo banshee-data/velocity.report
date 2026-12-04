@@ -319,7 +319,8 @@ test("home speed cards show the individual track and can return to Granny", asyn
   consoleError(page);
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   const card = page.locator('[data-track-card="2a"]');
-  await card.click();
+  await card.waitFor({ state: "visible" });
+  await card.press("Enter");
   await page
     .getByRole("heading", { name: "Track 2a · 24.6 seconds" })
     .waitFor();
@@ -1803,10 +1804,13 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
   await rate.selectOption("1");
   const duration = Number(await timeline.getAttribute("aria-valuemax"));
   const width = await timeline.evaluate((canvas) => canvas.clientWidth);
-  await timeline.click({ position: { x: (width * 164) / duration, y: 16 } });
-  assert.ok(Math.abs((await now()) - 164) <= 1);
+  // Seek into the passage and allow any overlapping highlight to finish.
+  const seek = 175.5;
+  await timeline.click({ position: { x: (width * seek) / duration, y: 16 } });
+  const fromTimeline = await now();
+  assert.ok(Math.abs(fromTimeline - seek) <= 1);
   await play.press("Enter");
-  assert.ok(Math.abs((await now()) - 164) <= 1);
+  assert.ok(Math.abs((await now()) - fromTimeline) <= 1);
   const selected = page.locator("[data-stop-candidate][aria-pressed=true]");
   await page
     .locator('[data-stop-candidate="7m"][data-stop-highlight]')
