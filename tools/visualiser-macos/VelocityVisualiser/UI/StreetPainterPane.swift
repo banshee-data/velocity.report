@@ -30,6 +30,9 @@ import SwiftUI
     @ObservedObject var painter: StreetPainterSession
     @ObservedObject var session: AlignmentSession
     @AppStorage(StreetPainterSession.authorKey) private var author = ""
+    @State private var zoneLane = ""
+    @State private var zoneCrossing = ""
+    @State private var zoneDepth = 4.5
     @State private var widthText = ""
 
     var body: some View {
@@ -113,9 +116,11 @@ import SwiftUI
     private var toolSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker("Tool", selection: $painter.tool) {
-                ForEach(StreetPaintTool.allCases) { tool in
-                    Image(systemName: tool.symbol).help(tool.label).tag(tool)
-                }
+                ForEach(
+                    StreetPaintTool.allCases.filter {
+                        $0 != .stopLine || (session.serverInfo?.streetUseRulesVersion ?? 0) >= 2
+                    }
+                ) { tool in Image(systemName: tool.symbol).help(tool.label).tag(tool) }
             }.pickerStyle(.segmented).labelsHidden()
             Text(painter.tool.label).font(.callout.weight(.medium))
             Text(painter.tool.hint).font(.caption2).foregroundStyle(.secondary).fixedSize(
@@ -182,6 +187,7 @@ import SwiftUI
                     "The row is drawn on the side of the kerb towards the nearest centreline; tick to draw it on the other side"
                 )
             }
+        case .stopLine: TextField("Measurement source", text: $painter.fields.sourceRef)
         case .driveway: EmptyView()
         }
     }
@@ -206,6 +212,34 @@ import SwiftUI
                 Text(provenance(mark)).font(.caption2).foregroundStyle(.secondary).textSelection(
                     .enabled)
                 selectedTags(mark)
+                if !mark.kind.closed && painter.tool == .select {
+                    HStack {
+                        Button("Move line") { painter.lineAction = .moveStart }
+                        if mark.kind == .travelLane {
+                            Button("Extend start") { painter.lineAction = .extendStart }
+                            Button("Extend end") { painter.lineAction = .extendEnd }
+                        }
+                    }
+                    if painter.lineAction != nil {
+                        Text("Click the target point for the endpoint.").font(.caption)
+                        Button("Cancel") { painter.lineAction = nil }
+                    }
+                }
+                if mark.kind == .stopZone || mark.kind == .travelLane {
+                    Picker("Add to selection", selection: $painter.mergeKey) {
+                        Text("None").tag(nil as String?)
+                        ForEach(
+                            painter.edit.marks.filter { $0.kind == mark.kind && $0.key != mark.key }
+                        ) { Text($0.featureID).tag(Optional($0.key)) }
+                    }
+                    if painter.mergeKey != nil {
+                        if painter.mergePreview != nil {
+                            Button("Apply merged preview") { painter.applyMerge() }
+                        } else {
+                            Text("These revisions cannot be merged.").font(.caption)
+                        }
+                    }
+                }
                 if mark.kind == .travelLane, let bearing = StreetGeometry.laneDirection(mark.plan) {
                     Text(String(format: "Travels towards %.0f°", bearing)).font(.caption)
                         .foregroundStyle(.secondary)
@@ -271,6 +305,29 @@ import SwiftUI
                 "Spaces: \(Int(mark.tags[StreetUseTags.count] ?? "") ?? 1)",
                 onIncrement: { stepCount(mark, by: 1) }, onDecrement: { stepCount(mark, by: -1) })
             TextField("Time limit", text: tag(StreetUseTags.timeLimit))
+        case .stopZone:
+            Text(
+                "Seed depth " + (mark.tags["length_m"] ?? "?")
+                    + " m · Edit upstream vertices to adjust the zone.")
+        case .stopLine:
+            TextField("Measurement source", text: tag("source_ref"))
+            Picker("Approach lane", selection: $zoneLane) {
+                Text("Select lane").tag("")
+                ForEach(painter.edit.marks.filter { $0.kind == .travelLane }) {
+                    Text($0.featureID).tag($0.key)
+                }
+            }
+            Picker("Crosswalk", selection: $zoneCrossing) {
+                Text("Select crossing").tag("")
+                ForEach(painter.edit.marks.filter { $0.tags["surface"] == "crossing" }) {
+                    Text($0.featureID).tag($0.key)
+                }
+            }
+            TextField("Initial depth (m)", value: $zoneDepth, format: .number)
+            Button("Create approach zone") {
+                painter.createStopZone(laneID: zoneLane, crossingID: zoneCrossing, depth: zoneDepth)
+            }.disabled(
+                painter.edit.isDirty || zoneLane.isEmpty || zoneCrossing.isEmpty || zoneDepth <= 0)
         case .driveway: EmptyView()
         }
     }
