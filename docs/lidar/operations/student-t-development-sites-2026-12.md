@@ -4,6 +4,9 @@ PR #1399 exposed Student-t association through a checked-in configuration. Its w
 Marina arm also enabled solid-body containment and full cluster membership. This follow-up
 replayed Student-t on the shipped geometry to isolate the effect of the association cost.
 
+The selected arm ships in `0.5.1-pre53`. See the [public survey refresh](student-t-survey-refresh.md)
+for its replay settings, per-site statistics and verification.
+
 ## Marina passage score
 
 The full Marina–Broderick capture was replayed with the merged executable at

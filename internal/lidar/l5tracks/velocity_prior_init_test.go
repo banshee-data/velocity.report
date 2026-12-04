@@ -136,11 +136,11 @@ func TestVelocityPriorInitOffKeepsTheShippedArithmetic(t *testing.T) {
 		}
 	}
 
-	off, _ := hygieneScenario(t, DefaultTrackerConfig())
+	off, _ := hygieneScenario(t, mahalanobisTrackerConfig())
 	if runtime.GOARCH == "amd64" && off != hygieneGoldenDefault {
 		t.Errorf("hygiene default digest %#x, want the shipped %#x", off, uint64(hygieneGoldenDefault))
 	}
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.VelocityPriorInit = true
 	if on, _ := hygieneScenario(t, cfg); on == off {
 		t.Error("the option did not change the hygiene scene")

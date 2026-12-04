@@ -20,7 +20,7 @@ func nearEdgeCommonGateOffScenarios() []solidBodyFingerprintScenario {
 		{
 			name:   "default_through_truck",
 			pass:   throughTruckPass,
-			config: DefaultTrackerConfig,
+			config: mahalanobisTrackerConfig,
 			golden: "585366e990c09e1a",
 		},
 		{

@@ -255,6 +255,7 @@ func TestKnownExperimentsIsSortedAndComplete(t *testing.T) {
 // kirk0 A/B shows an option changes a replay; this shows it is the right one.
 func TestTrackerExperimentsReachTheirOwnOption(t *testing.T) {
 	l5 := config.MustLoadDefaultConfig().L5.CvKfV1
+	l5.Association = nil
 	shipped := l5tracks.TrackerConfigFromTuning(l5)
 	got, err := trackerConfigFor(l5, "", nil, nil)
 	if err != nil {
@@ -800,6 +801,7 @@ func TestBirthGateNeedsTheOnBodyTest(t *testing.T) {
 // TrackerConfig.FragmentBirthGate alone.
 func TestRobustBirthGateNeedsALikelihoodCost(t *testing.T) {
 	l5 := config.MustLoadDefaultConfig().L5.CvKfV1
+	l5.Association = nil
 	_, err := trackerConfigFor(l5, "", []string{ExperimentRobustBirthGate}, nil)
 	if err == nil || !strings.Contains(err.Error(), ExperimentRobustLikelihoodCost) || !strings.Contains(err.Error(), ExperimentLikelihoodCost) {
 		t.Fatalf("robust_birth_gate without a likelihood cost gave %v, want the refusal naming both", err)
