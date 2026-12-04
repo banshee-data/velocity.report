@@ -18,7 +18,9 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         or collection.get("l16_token") != placement["frames"]["site"]["l16"]
         or geometry["placement"] != placement["record"]["record_id"]
     ):
-        raise ValueError("Gerardus, the review geometry and placement must describe Marina")
+        raise ValueError(
+            "Gerardus, the review geometry and placement must describe Marina"
+        )
     matches = [
         feature
         for feature in collection["features"]
@@ -35,7 +37,9 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     matrix = placement["sensor_to_site"]["matrix"]
     points = [
         [
-            sum(matrix[row][axis] * (position[row] - matrix[row][3]) for row in range(3))
+            sum(
+                matrix[row][axis] * (position[row] - matrix[row][3]) for row in range(3)
+            )
             for axis in range(2)
         ]
         for position in ring[:-1]
@@ -48,7 +52,9 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     }
     return {
         **geometry,
-        "crosswalks": [item for item in geometry["crosswalks"] if item["id"] != feature_id]
+        "crosswalks": [
+            item for item in geometry["crosswalks"] if item["id"] != feature_id
+        ]
         + [crossing],
     }
 
@@ -65,7 +71,14 @@ def main():
     url = f"{args.gerardus.rstrip('/')}/api/v1/sites/{token}/geojson?frame=site&layers=street_use"
     with urlopen(url, timeout=10) as response:
         collection = json.load(response)
-    print(json.dumps(capture_crosswalk(geometry, placement, collection, args.feature_id, args.label), indent=2))
+    print(
+        json.dumps(
+            capture_crosswalk(
+                geometry, placement, collection, args.feature_id, args.label
+            ),
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
