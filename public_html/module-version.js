@@ -15,7 +15,7 @@ const path = require("path");
 function moduleVersion(jsDir, threeVersion) {
   const hash = crypto.createHash("sha256").update(threeVersion);
   for (const file of fs.readdirSync(jsDir).sort()) {
-    if (!file.endsWith(".js")) continue;
+    if (!/\.(js|json)$/.test(file)) continue;
     hash.update(file).update(fs.readFileSync(path.join(jsDir, file)));
   }
   return hash.digest("hex").slice(0, 10);

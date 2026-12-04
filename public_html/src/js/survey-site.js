@@ -7,9 +7,9 @@
 import { mountScenePlayer } from "./scene-player.js";
 import { marinaTrackReview } from "./marina-track-review.js";
 import {
-  MARINA_MINIMUM_BOUNDARY_COLOUR,
-  marinaMinimumBoundary,
-} from "./marina-stop-lanes.js";
+  marinaReviewRegions,
+  mountMarinaReviewEditor,
+} from "./marina-review-editor.js";
 import { mountStopReview } from "./survey-stop-review.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
@@ -197,13 +197,16 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
-    if (config.featuredTrack && !captureView && !anglePreview)
-      session.interaction.setRegions([
-        {
-          corners: marinaMinimumBoundary,
-          colour: MARINA_MINIMUM_BOUNDARY_COLOUR,
-        },
-      ]);
+    const marinaReview =
+      config.siteId === "marina-broderick" && !captureView && !anglePreview;
+    if (marinaReview) session.interaction.setRegions(marinaReviewRegions());
+    const disposeMarinaEditor = marinaReview
+      ? mountMarinaReviewEditor(
+          byId("scene-marina-review"),
+          `${base}/review-intensity.png`,
+          session.interaction,
+        )
+      : null;
     const disposeStopReview =
       !captureView && !anglePreview
         ? mountStopReview(doc, session, { initialTrackId: granny?.id })
@@ -212,6 +215,7 @@ export async function mountSurveySite(
     return {
       session,
       dispose() {
+        disposeMarinaEditor?.();
         disposeStopReview?.();
         session.dispose?.({ releaseContext: true });
       },
