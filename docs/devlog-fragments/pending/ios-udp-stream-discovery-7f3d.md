@@ -1,0 +1,4 @@
+- Added passive UDP stream discovery, source IPv4 and destination-port selection, and general UDP recording to the [iPhone and iPad field recorder](../../../tools/ipad-capture/README.md). The app can listen across up to 32 consecutive ports and show traffic seen in the last five seconds or five minutes. It remembers one recording selection and defaults to the existing Pandar40P setup.
+- Kept capture state visible while scrolling and added elapsed time, recent packet timing, and a stop confirmation. The iPad layout uses two columns when space permits.
+- Changed the live graph to show five seconds of packet-arrival rates in completed 100 ms slots, with gaps for times when the recorder was unavailable and a separate rolling estimate for the current slot.
+- Added structural checks and SHA-256 for completed capture parts, and allowed copying verified parts to Files while the next part records.

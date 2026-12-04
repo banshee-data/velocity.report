@@ -8,19 +8,19 @@ module.exports = async () => {
     await import("../js/survey-stop-metrics.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
   const dir = path.join(__dirname, "../scenes", site.id, "assets");
-  const header = JSON.parse(
-    fs.readFileSync(path.join(dir, "part-000/header.json"), "utf8"),
-  );
+  const part = path.join(dir, "part-000");
+  const readPart = (name) =>
+    JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
   const tracks = analyseStopFrames(
-    timelineFrames(dir),
-    captureCadence(header),
-    {
-      joinFragments: false,
-    },
+    timelineFrames(part, readPart("index.json").chunks),
+    captureCadence(readPart("header.json")),
+    { joinFragments: false },
   );
-  const { samples, start, end, minimum } = tracks.find(
-    ({ id, classification }) => id === "13" && classification === "pedestrian",
-  );
+  const { id, samples, start, end, classification, minimum, trackMinimum } =
+    tracks.find(
+      ({ id, classification }) =>
+        id === "13" && classification === "pedestrian",
+    );
   return {
     siteId: site.id,
     assets: `${site.page}assets`,
@@ -44,7 +44,9 @@ module.exports = async () => {
       },
     ],
     featuredTrack: {
-      id: "13",
+      id,
+      classification,
+      trackMinimum,
       start,
       end,
       minimum,
@@ -58,8 +60,9 @@ module.exports = async () => {
         lane,
       })),
     },
-    minimumSpeeds: tracks.flatMap(({ id, minimum }) =>
-      minimum ? [[id, minimum.speed]] : [],
-    ),
+    trackCards: tracks.map(({ id, start, end, trackMinimum }) => [
+      id,
+      [start, end, trackMinimum?.speed ?? null],
+    ]),
   };
 };

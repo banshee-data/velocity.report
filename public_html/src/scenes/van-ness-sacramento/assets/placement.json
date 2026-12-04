@@ -5,25 +5,25 @@
   "state": "placed",
   "purpose": "Where this scene's sensor frame sits in its site frame and in the city frame of Gerardus's city tiles, from the pose an operator accepted for the site's scan. Placement and provenance only; the scene's own files stay in the sensor frame.",
   "record": {
-    "record_id": "gms:01M67AYXF4S3S8196GWNNHZKP9",
+    "record_id": "gms:01M8WF0QKMFDEW6BY639ZX3XTR",
     "registration_state": "manually_placed",
     "pose_source": "icp",
-    "model_id": "sha256:242e789906f025861a93260d473328aba9be6e8b676d42308a2ef6abc4a5517f",
-    "bundle_id": "sha256:9df36b8037aa446fe193c20674940c687d7989a5b0154211d5cfdfe266e9b511",
-    "reviewed_at": "2026-10-30T21:20:26.084499974Z",
-    "sigma_horizontal_m": 0.003,
-    "sigma_heading_deg": 0.004,
+    "model_id": "sha256:e41f40315a8ce09fc9fde69ca37f3fcb56222d34a2beba103d50864079715895",
+    "bundle_id": "sha256:3021fb3fbdffd93a7b5f941d134f79c16ffb39308ed4b4f2b8ba4da8a569959e",
+    "reviewed_at": "2026-12-02T22:46:46.697251Z",
+    "sigma_horizontal_m": 0.005,
+    "sigma_heading_deg": 0.005,
     "check": {
       "method": "share of wall and kerb edge samples with a settled-background point in the same or a neighbouring 0.25 m voxel, at the pose and at the pose moved 2 m or turned 5 degrees; the pose passes when it scores highest, on 50 samples or more",
       "samples": 8000,
-      "at_pose": 0.05,
+      "at_pose": 0.047,
       "moved": {
-        "+2m_e+0m_n+0deg": 0.023,
-        "-2m_e+0m_n+0deg": 0.017,
+        "+2m_e+0m_n+0deg": 0.022,
+        "-2m_e+0m_n+0deg": 0.018,
         "+0m_e+2m_n+0deg": 0.025,
-        "+0m_e-2m_n+0deg": 0.027,
+        "+0m_e-2m_n+0deg": 0.028,
         "+0m_e+0m_n+5deg": 0.007,
-        "+0m_e+0m_n-5deg": 0.014
+        "+0m_e+0m_n-5deg": 0.013
       },
       "passed": true
     }
@@ -61,34 +61,34 @@
   "matrix_layout": "4x4, row-major, metres: p_out = M[0:3][0:3] * p_in + M[0:3][3]; the last row is [0, 0, 0, 1]",
   "sensor_to_site": {
     "rotation_wxyz": [
-      0.039529155172,
-      -0.003343336629,
-      0.024949272066,
-      -0.998901297334
+      0.042129089544,
+      -0.004214852624,
+      0.024180799836,
+      -0.998810624568
     ],
     "translation_m": [
-      -48.959,
-      28.9804,
-      60.5148
+      -48.8567,
+      29.0751,
+      60.5552
     ],
     "matrix": [
       [
-        -0.996852535983,
-        0.078804621137,
-        0.008651773887,
-        -48.959
+        -0.996414749663,
+        0.083954127465,
+        0.010457109327,
+        -48.8567
       ],
       [
-        -0.079138276398,
-        -0.99562995943,
-        -0.049579401923,
-        28.9804
+        -0.084361801496,
+        -0.995280857467,
+        -0.047948943766,
+        29.0751
       ],
       [
-        0.004706879299,
-        -0.050108039012,
-        0.998732711847,
-        60.5148
+        0.006382249001,
+        -0.048659215381,
+        0.998795047873,
+        60.5552
       ],
       [
         0.0,
@@ -129,22 +129,22 @@
   "sensor_to_city": {
     "matrix": [
       [
-        -0.99683603767,
-        0.078984341965,
-        0.008909979083,
-        1540.8883
+        -0.996396825924,
+        0.084134141331,
+        0.010715015204,
+        1540.9906
       ],
       [
-        -0.079328019607,
-        -0.99564168363,
-        -0.049037772422,
-        3467.1269
+        -0.084550553624,
+        -0.995290805055,
+        -0.047406932569,
+        3467.2217
       ],
       [
-        0.004997930389,
-        -0.049589429753,
-        0.998757182276,
-        59.384
+        0.006676014544,
+        -0.048142077606,
+        0.998818187256,
+        59.4244
       ],
       [
         0.0,
@@ -154,18 +154,18 @@
       ]
     ]
   },
-  "heading_deg": 175.47,
+  "heading_deg": 175.18,
   "up_sensor": [
-    0.0047068793,
-    -0.050108039,
-    0.9987327118
+    0.006382249,
+    -0.0486592154,
+    0.9987950479
   ],
   "marker": {
     "source": "accepted_pose",
     "city_enu_m": [
-      1540.888,
-      3467.127,
-      59.384
+      1540.991,
+      3467.222,
+      59.424
     ]
   },
   "generated_by": "tools/s2-archive/scene-vectors.py"

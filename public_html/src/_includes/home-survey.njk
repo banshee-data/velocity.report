@@ -2,7 +2,7 @@
   <div class="home-survey__sticky" data-home-sticky>
     <div class="home-survey__stage">
       <canvas data-home-canvas aria-label="LiDAR replay at Marina Boulevard and Broderick Street"></canvas>
-      <div class="home-survey__labels" data-home-labels aria-hidden="true"></div>
+      <div class="home-survey__labels" data-home-labels role="group" aria-label="Track speed cards"></div>
       <p class="home-survey__message" data-home-loading>Loading the Marina–Broderick replay…</p>
       <p class="home-survey__message" data-home-status role="status" hidden></p>
       <noscript><p class="home-survey__message">This LiDAR replay needs JavaScript.</p></noscript>
@@ -25,15 +25,17 @@
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
         <div class="home-track__details">
-          <h2 id="home-track-title">Pedestrian · 63 seconds</h2>
+          <h2 id="home-track-title" data-home-track-title>Granny · 63 seconds</h2>
+          <button type="button" class="scene-chip" data-home-granny aria-pressed="true" disabled>Granny</button>
           <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Stop looping</button>
-          <p data-home-track-speed>Loading pedestrian track…</p>
+          <p data-home-track-speed>Loading track…</p>
           <p data-home-track-minimum></p>
+          <p data-home-lane-minimum></p>
         </div>
         <div class="home-track__chart" data-home-track-chart></div>
         <figure class="home-track__map">
           <div data-home-track-map></div>
-          <figcaption>Teal marks the counted lanes within 4.5 m of the estimated junction outline. The white dot marks the minimum.</figcaption>
+          <figcaption>Teal marks the counted lanes within 4.5 m of the estimated junction outline. The white dot marks the lane minimum.</figcaption>
         </figure>
       </section>
     </div>

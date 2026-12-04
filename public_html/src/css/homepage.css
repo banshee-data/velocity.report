@@ -1528,6 +1528,14 @@ section {
   font: 600 0.68rem/1.2 var(--mono);
   white-space: nowrap;
 }
+.home-survey__labels button.scene-label {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.home-survey__labels button.scene-label:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
 .home-survey__message {
   position: absolute;
   inset: 0;

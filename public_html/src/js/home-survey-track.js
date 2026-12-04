@@ -4,7 +4,9 @@ import {
   marinaLanes,
 } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
-import { speedText, timeChart } from "./survey-stop-review.js";
+import { timeChart } from "./survey-stop-review.js";
+import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
+import { formatTrackSpeed } from "./survey-track-speed.js";
 
 const mapPoint = ([x, y]) => `${y},${-x}`;
 
@@ -29,28 +31,37 @@ function laneMap(minimum) {
     </svg>`;
 }
 
-export function mountFeaturedTrack(find, session, track, signal) {
+export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   const loopButton = find("loop");
+  const grannyButton = find("granny");
+  const title = find("track-title");
   const current = find("track-speed");
   const minimum = find("track-minimum");
+  const laneMinimum = find("lane-minimum");
   const plot = find("track-chart");
   const map = find("track-map");
-  const { id, start, end, samples } = track;
   const { playback, interaction } = session;
-  let loop = true;
+  const part = session.parts[0];
+  const cadence = captureCadence(part.header);
+  let selected;
   let chart;
   let playhead;
-  let index = 0;
+  let index;
   let shownSample;
+  let request = 0;
+  let visible = false;
+  let loop = true;
+  let playing = true;
 
-  map.innerHTML = laneMap(track.minimum);
-  const mapSample = find("track-map-sample");
-  minimum.textContent = track.minimum
-    ? `Min ${speedText(track.minimum.speed * MPS_TO_MPH)} · ${track.minimum.lane}`
-    : "Minimum unavailable in counted lanes";
+  const speed = (sample) => formatTrackSpeed(sample?.speed * MPS_TO_MPH);
+
+  function syncPlayback() {
+    playback.setPlaying(visible && playing);
+  }
 
   function update({ seconds }) {
-    const inside = seconds >= start && seconds <= end;
+    if (!selected) return;
+    const { start, end, samples } = selected;
     const x = chart?.x?.(seconds);
     if (playhead) {
       playhead.setAttribute("visibility", x == null ? "hidden" : "visible");
@@ -62,61 +73,136 @@ export function mountFeaturedTrack(find, session, track, signal) {
     while (index > 0 && seconds < samples[index].time) index--;
     while (index + 1 < samples.length && seconds >= samples[index + 1].time)
       index++;
-    const sample = inside ? samples[index] : null;
+    const sample = seconds >= start && seconds <= end ? samples[index] : null;
     if (sample === shownSample) return;
     shownSample = sample;
-    const usable = sample?.usable;
-    const speed = usable
-      ? `Speed ${speedText(sample.speed * MPS_TO_MPH)}`
-      : "Speed unavailable";
     current.textContent = sample
-      ? `${speed} · ${sample.lane ?? "Outside counted lanes"}`
-      : "Pedestrian outside the current replay time";
-    mapSample.setAttribute("visibility", sample ? "visible" : "hidden");
+      ? `${sample.usable ? `Speed ${speed(sample)}` : "Speed unavailable"} · ${sample.lane ?? "Outside counted lanes"}`
+      : "Track outside the current replay time";
+    const marker = find("track-map-sample");
+    marker.setAttribute("visibility", sample ? "visible" : "hidden");
     if (sample) {
-      mapSample.setAttribute("cx", sample.y);
-      mapSample.setAttribute("cy", -sample.x);
-      mapSample.setAttribute(
+      marker.setAttribute("cx", sample.y);
+      marker.setAttribute("cy", -sample.x);
+      marker.setAttribute(
         "fill",
-        usable && sample.lane ? "#63f0db" : "#c8d2d7",
+        sample.usable && sample.lane ? "#63f0db" : "#c8d2d7",
       );
     }
   }
 
-  const observer = new ResizeObserver(() => {
-    chart = timeChart(track, Math.max(112, plot.clientWidth));
+  function drawChart() {
+    if (!selected) return;
+    chart = timeChart(selected, Math.max(112, plot.clientWidth));
     plot.innerHTML = chart.html;
     playhead = plot.querySelector("[data-stop-playhead]");
     update(playback.snapshot());
-  });
-  observer.observe(plot);
-  const removeListener = playback.onChange(update);
+  }
+
+  function showTrack(track) {
+    selected = track;
+    index = 0;
+    shownSample = undefined;
+    const isGranny = track.id === granny.id;
+    const name = isGranny ? "Granny" : `Track ${track.id}`;
+    title.textContent = `${name} · ${Number((track.end - track.start).toFixed(1))} seconds`;
+    grannyButton.setAttribute("aria-pressed", String(isGranny));
+    loopButton.hidden = !isGranny;
+    minimum.textContent = track.trackMinimum
+      ? `Track min ${speed(track.trackMinimum)}`
+      : "Track minimum unavailable";
+    laneMinimum.textContent = track.minimum
+      ? `Lane min ${speed(track.minimum)} · ${track.minimum.lane}`
+      : "No usable speed in counted lanes";
+    map.innerHTML = laneMap(track.minimum);
+    interaction.setReviewTracks([track.id], { focused: true });
+    drawChart();
+  }
 
   function rewind() {
-    playback.seek(start);
-    playback.setPlaying(true);
+    playback.seek(granny.start);
+    syncPlayback();
   }
 
-  const range = { start, end, onEnd: rewind };
-  function setLoop() {
-    loopButton.textContent = loop ? "Stop looping" : "Loop pedestrian again";
+  function setLoopRange() {
+    loopButton.textContent = loop ? "Stop looping" : "Loop Granny again";
     loopButton.setAttribute("aria-pressed", String(loop));
-    playback.setReviewRange(loop ? range : null);
-    interaction.setReviewTracks([id], { focused: true });
+    playback.setReviewRange(
+      loop ? { start: granny.start, end: granny.end, onEnd: rewind } : null,
+    );
   }
+
+  async function select(id) {
+    const revision = ++request;
+    if (id === granny.id) {
+      playing = true;
+      loop = true;
+      setLoopRange();
+      showTrack(granny);
+      rewind();
+      return;
+    }
+    const entry = trackCards.get(id);
+    if (!entry) return;
+    playing = false;
+    syncPlayback();
+    playback.setReviewRange(null);
+    current.textContent = `Loading track ${id}…`;
+    const [start, end] = entry;
+    try {
+      const frames = await part.framesInRange(
+        Math.round(start * 1e6),
+        Math.round(end * 1e6),
+      );
+      if (revision !== request || signal.aborted) return;
+      const [track] = analyseStopFrames(
+        frames.map(({ t, tr }) => ({
+          t,
+          tr: tr?.filter((row) => String(row.id) === id),
+        })),
+        cadence,
+        { joinFragments: false },
+      );
+      if (!track) throw new Error("Track samples unavailable");
+      const seconds = playback.snapshot().seconds;
+      showTrack(track);
+      if (seconds < start || seconds > end)
+        playback.seek(track.trackMinimum?.time ?? start);
+    } catch {
+      if (revision === request && !signal.aborted)
+        current.textContent = `Track ${id} is unavailable. Select Granny to resume the replay.`;
+    }
+  }
+
   loopButton.addEventListener(
     "click",
     () => {
       loop = !loop;
-      setLoop();
+      playing = true;
+      setLoopRange();
       if (loop) rewind();
+      else syncPlayback();
     },
     { signal },
   );
-  loopButton.disabled = false;
-  setLoop();
-  return () => {
-    observer.disconnect();
-    removeListener();
+  grannyButton.addEventListener("click", () => void select(granny.id), {
+    signal,
+  });
+  loopButton.disabled = grannyButton.disabled = false;
+  setLoopRange();
+  showTrack(granny);
+  const observer = new ResizeObserver(drawChart);
+  observer.observe(plot);
+  const removeListener = playback.onChange(update);
+  return {
+    select,
+    setVisible(isVisible) {
+      visible = isVisible;
+      syncPlayback();
+    },
+    dispose() {
+      observer.disconnect();
+      removeListener();
+    },
   };
 }

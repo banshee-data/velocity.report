@@ -224,3 +224,24 @@ func TestExportWritesTimelineSummary(t *testing.T) {
 		t.Errorf("first bucket vehicle = %v, want 3 (the fixture writes three cars)", got)
 	}
 }
+
+func TestReplayPeaksOnlyUseRetainedFrameSpeeds(t *testing.T) {
+	a := newTimelineAccumulator(2)
+	a.observe(Frame{Tracks: []TrackJSON{
+		{ID: "late-car", Speed: 12, MaxSpeed: 40},
+		{ID: "bus", Class: "bus", Speed: 1.5, MaxSpeed: 20},
+		{ID: "bike", Class: "cyclist", Speed: 8},
+	}})
+	a.observe(Frame{TimeUs: 100000, Tracks: []TrackJSON{
+		{ID: "late-car", Class: "car", Speed: 5, MaxSpeed: 40},
+		{ID: "stopped", Class: "truck", Speed: 0},
+	}})
+
+	peaks := a.summary().ReplayVehiclePeaksMPS
+	if len(peaks) != 3 || peaks["late-car"] != 12 || peaks["bus"] != 1.5 {
+		t.Fatalf("replay peaks = %v, want car 12, bus 1.5 and stopped truck 0", peaks)
+	}
+	if speed, ok := peaks["stopped"]; !ok || speed != 0 {
+		t.Errorf("stopped truck missing or moving: %v", peaks)
+	}
+}

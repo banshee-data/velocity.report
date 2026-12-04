@@ -170,16 +170,17 @@ function startTime(dir, summary, header) {
   return ms;
 }
 
-function* timelineFrames(dir) {
-  const part = path.join(dir, "part-000");
-  const index = readJSON(path.join(part, "index.json"));
-  for (const { c } of index?.chunks ?? []) {
+function* timelineFrames(part, chunks, onMissingChunk) {
+  for (const { c } of chunks) {
     const file = path.join(
       part,
       "frames",
       `chunk_${String(c).padStart(4, "0")}.ndjson.gz`,
     );
-    if (!fs.existsSync(file)) continue;
+    if (!fs.existsSync(file)) {
+      onMissingChunk?.();
+      continue;
+    }
     for (const line of gunzipSync(fs.readFileSync(file))
       .toString("utf8")
       .split("\n")) {
@@ -189,18 +190,48 @@ function* timelineFrames(dir) {
 }
 
 // Mirror the export's mean concurrent vehicle counts, split by each vehicle's
-// speed in the sampled frame. The timeline summary alone has only a total.
-function vehicleTimelineBands(
-  frames,
+// speed in the sampled frame. Read the same frames for approach attribution.
+function readVehicleTimeline(
+  part,
+  chunks,
   timeline,
-  { MPS_TO_MPH, SURVEY_SPEED_BANDS, surveySpeedTier },
+  {
+    MPS_TO_MPH,
+    SURVEY_SPEED_BANDS,
+    surveySpeedTier,
+    createApproachProfiler,
+    followingScopeAt,
+  },
+  header,
+  speedLimit,
 ) {
+  if (!chunks.length) return {};
+  const vectorFile = path.join(
+    path.dirname(part),
+    "vectors",
+    "vectors.geojson.gz",
+  );
+  const profiler =
+    timeline.vehicle_speed?.track_peaks?.length && fs.existsSync(vectorFile)
+      ? createApproachProfiler(
+          JSON.parse(gunzipSync(fs.readFileSync(vectorFile))),
+          timeline.vehicle_speed,
+          speedLimit,
+          header,
+        )
+      : null;
+  let complete = true;
   const counts = timeline.buckets.map(() => ({
     frames: 0,
     missingSpeed: false,
     ...Object.fromEntries(SURVEY_SPEED_BANDS.map(({ key }) => [key, 0])),
   }));
+  const frames = timelineFrames(part, chunks, () => {
+    complete = false;
+  });
   for (const frame of frames) {
+    if (profiler)
+      profiler.observe(frame, followingScopeAt(header, frame.t).available);
     const count = counts[Math.floor(frame.t / 1e6 / timeline.bucket_seconds)];
     if (!count) continue;
     count.frames++;
@@ -212,18 +243,24 @@ function vehicleTimelineBands(
       else count.missingSpeed = true;
     }
   }
-  return counts.map(({ frames, missingSpeed, ...bands }, i) => {
-    const expected = timeline.buckets[i].n;
-    if (
-      !frames ||
-      missingSpeed ||
-      (Number.isFinite(expected) && frames !== expected)
-    )
-      return null;
-    return Object.fromEntries(
-      Object.entries(bands).map(([tier, value]) => [tier, value / frames]),
-    );
-  });
+  const vehicleTimelineBands = counts.map(
+    ({ frames, missingSpeed, ...bands }, i) => {
+      const expected = timeline.buckets[i].n;
+      if (
+        !frames ||
+        missingSpeed ||
+        (Number.isFinite(expected) && frames !== expected)
+      )
+        return null;
+      return Object.fromEntries(
+        Object.entries(bands).map(([tier, value]) => [tier, value / frames]),
+      );
+    },
+  );
+  return {
+    vehicleTimelineBands,
+    approachProfile: complete ? profiler?.finish() : null,
+  };
 }
 
 /**
@@ -236,8 +273,9 @@ function loadRecording(
   { rawPath = null, dataset = null, speedLimit = null, countTracks = null },
 ) {
   const summary = readJSON(path.join(dir, "summary.json"));
-  const header = readJSON(path.join(dir, "part-000", "header.json"));
-  const timeline = readJSON(path.join(dir, "part-000", "timeline.json"));
+  const part = path.join(dir, "part-000");
+  const header = readJSON(path.join(part, "header.json"));
+  const timeline = readJSON(path.join(part, "timeline.json"));
   const source = summary ?? header;
   if (!source) return null;
 
@@ -253,6 +291,9 @@ function loadRecording(
   );
   const hasTimeline =
     hasPlayback && timeline?.bucket_seconds > 0 && timeline.buckets?.length;
+  const chunks = hasTimeline
+    ? (readJSON(path.join(part, "index.json"))?.chunks ?? [])
+    : [];
   const when = model.recordingWhen(startMs, durationSec);
   return {
     id: model.recordingId(startMs),
@@ -281,13 +322,13 @@ function loadRecording(
       ? "speed summary"
       : "speed summary and traffic timeline",
     hasPlayback,
-    vehicleTimelineBands:
-      hasTimeline && !countTracks
-        ? vehicleTimelineBands(timelineFrames(dir), timeline, model)
-        : null,
+    vehicleTimelineBands: null,
+    ...(hasTimeline &&
+      !countTracks &&
+      readVehicleTimeline(part, chunks, timeline, model, header, speedLimit)),
     trackTimelineBands:
       hasTimeline && countTracks
-        ? countTracks(timelineFrames(dir), timeline)
+        ? countTracks(timelineFrames(part, chunks), timeline)
         : null,
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
     hasVantages: fs.existsSync(path.join(dir, "vantages.json")),
@@ -330,9 +371,18 @@ async function loadSurveys({
   drac = readSurveyDRAC(fs.readFileSync(DRAC_REPORT, "utf8")),
   warn = (message) => console.warn(`[surveys] ${message}`),
 } = {}) {
-  const model = await import("../js/survey-model.js");
-  const { TRACK_SPEED_BANDS, trackSpeedCounts } =
-    await import("../js/survey-track-speed.js");
+  const [speedModel, approaches, following, trackSpeed] = await Promise.all([
+    import("../js/survey-model.js"),
+    import("../js/survey-approaches.js"),
+    import("../js/scene-following.js"),
+    import("../js/survey-track-speed.js"),
+  ]);
+  const model = {
+    ...speedModel,
+    createApproachProfiler: approaches.createApproachProfiler,
+    followingScopeAt: following.followingScopeAt,
+  };
+  const { TRACK_SPEED_BANDS, trackSpeedCounts } = trackSpeed;
   const dataset = index.dataset ?? null;
 
   const sites = index.sites
@@ -455,6 +505,7 @@ async function loadSurveys({
     familyById: Object.fromEntries(model.FAMILIES.map((f) => [f.id, f])),
     sensors: model.SENSORS,
     sites,
+    featuredSite: sceneSites.find(({ id }) => id === "marina-broderick"),
     sceneSites,
     playbackSites,
     nextPlaybackSite: Object.fromEntries(

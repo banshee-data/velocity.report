@@ -15,6 +15,9 @@ that frozen geometry for tracker confidence and interactive survey approach view
 - **Companion plans:** [lane review across the city](lidar-lane-review-citywide-plan.md), [lane snapshot and attribution](lidar-lane-snapshot-and-attribution-plan.md), [web scene export](lidar-web-scene-export-plan.md), [city view](lidar-city-view-plan.md), [SF layered roads](ui-sf-layered-roads-plan.md); Gerardus [lane proposals](https://github.com/banshee-data/gerardus/blob/main/docs/plans/LANE-PROPOSALS.md), [road surface](https://github.com/banshee-data/gerardus/blob/main/docs/plans/ROAD-SURFACE.md) and [road client interface](https://github.com/banshee-data/gerardus/blob/main/docs/INTERFACE-ROAD-CLIENT.md)
 - **Canonical:** [vector scene map](../lidar/architecture/vector-scene-map.md)
 
+The [24-survey lane review completion plan](lidar-survey-lane-review-completion-plan.md) tracks
+what is saved, which paths have verified playback windows, and the remaining review by site.
+
 ## Motivation
 
 An operator can settle lanes in the visualiser, yet those decisions are not consistently visible
@@ -252,8 +255,8 @@ For illustration only, one proposed fragment in the web sensor frame could be:
 
 The property names above are a proposed contract, not a shipped schema. The existing scene vectors
 already retain some travel-lane lines, but omit row IDs, use a 90 m vertex-based selection and the
-player has no style for the layer. In this checkout, 24 scenes have vector sidecars and only
-Ashbury at Downey's sidecar currently contains travel-lane features: 11 features, not necessarily
+player has no style for the layer. At the start of this work, 24 scenes had vector sidecars and only
+Ashbury at Downey's sidecar contained travel-lane features: 11 features, not necessarily
 11 distinct physical lanes. This is an inventory of existing exported files, not a claim that the
 other sites have no saved lanes in Gerardus. Refresh the saved rows from Gerardus for each site;
 for sites with no saved lane yet, show that the lane layer is unavailable or awaiting review.
@@ -264,7 +267,12 @@ segment identities from citywide lane review when available and retain the linea
 
 ### Ashbury pilot and corpus review in VelocityVisualiser
 
-The checked-in Ashbury at Downey vector sidecar contains 11 authored travel-lane features and
+The [native fitting and release audit](../lidar/operations/survey-box-lifecycle-audit.md#native-fits-for-the-24-surveys)
+records the observed proposal geometry, scoped placements and outstanding approaches for the
+24-survey review. The [saved lane inventory](../lidar/operations/survey-box-lifecycle-audit.md#saved-lanes-in-the-public-survey-corpus)
+records the initial published lane coverage. The [junction follow-up](../lidar/operations/survey-box-lifecycle-audit.md#priority-junction-gap-review) extends the checked approaches and records the evidence still needed for release.
+
+The original Ashbury at Downey vector sidecar contains 11 authored travel-lane features and
 five distinct directed polylines. Grouping by identical exported XYZ vertices in travel order
 and by identical exported properties gives the following review candidates. Lengths are measured
 along the exported 3D lines.
@@ -386,6 +394,9 @@ are still pending. Both export adapters consume the same selected lane geometry 
   data continue to play; state whether lanes are unavailable or coverage is unknown. Update the
   survey provenance copy and the shared scene-player tests. Do not claim that a missing line
   means no lane exists.
+- **Directional speed:** the [survey approach comparison](../ui/survey-approach-speed.md) groups
+  saved lanes by road and travel direction and compares peak car speeds with the recording-wide
+  baseline. Confirm the assignment coverage and independent passage accuracy as native exports land.
 - **Game:** target the [SF driving view](../ui/sf-driving-view.md#survey-traffic-replay) with a
   versioned lane sidecar derived from the same source fragments and segment IDs as the web
   vectors. Use the game's EPSG:7131 frame and NAVD88 heights. Reuse its accepted-pose placement

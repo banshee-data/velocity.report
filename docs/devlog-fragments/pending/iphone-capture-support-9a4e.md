@@ -1,0 +1,1 @@
+- Extended the [field recorder](../../../tools/ipad-capture/README.md) to iPhone and iPad in one TestFlight build. The compact layout stacks packet timestamps and gives the arrival chart fewer axis labels. CI and the archive check verify both device families.

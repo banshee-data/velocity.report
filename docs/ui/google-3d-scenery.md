@@ -155,6 +155,86 @@ streamed geometry can obstruct the view even while the track outlines remain vis
 comparisons are qualitative observations at selected frames. Lane offsets, wheel contact and
 vertical error still need independent control data.
 
+## Reviewed lane height and visibility
+
+Ashbury–Downey's low-angle preview showed the underside of the Google road mesh. The approved
+lane samples at Ashbury were already within about 8 cm of the independent survey surface before
+display fitting. The survey player now samples each reviewed line at intervals no longer than
+one metre and fits the display copy to the published survey ground along its up axis. It retains
+the source height at gaps and where the ground differs by more than 0.6 m. The 0.18 m display
+clearance keeps the solid marks above the independent surface. A low aerial camera with ground
+support stays at least 1.2 m above the same surface while imagery is active.
+
+The Google renderer uses a spread of supported lane stations as visual controls. It checks the
+loaded mesh within four metres either side of each control, filters steep faces and requires a
+consistent offset across at least 60% of the controls, with a minimum of five. It applies the
+height correction to the scenery render group in memory. Lane and replay data use the survey
+frame. A depth test shows solid marks where the lane is clear and dashes where a foreground
+surface hides it. Both forms follow the **Lane geometry** switch and the recording’s placement coverage.
+The **Developer alignment** panel shows whether the imagery found a usable fit and how many
+controls matched. Each fit is specific to a loaded set of tiles and a camera view.
+
+### Site checks
+
+The implementation uses saved `street_use` geometry from the native survey vector export.
+The table records the earlier pilot, when the reviewed lanes were carried in separate files.
+
+The earlier 24-site preview check used the `vectors.geojson.gz` and `reviewed-lanes.json` from
+`becbe1dd8`. All 4,602 sampled lane stations across 24 sites had compatible ground. The live
+check used the Google-enabled local preview in Chromium at 1,024 × 720 CSS pixels. Playback and
+Fly were paused, the preview’s **Next reviewed lane window** selected a reviewed passage, and Overhead and
+Street level were checked after tiles loaded. Ashbury used recording `2026-09-01T1925Z`.
+
+**Clear** means every control matched and no sampled mesh face sat above the lane mark in that
+view. **Partial** means some controls were unavailable. **Insufficient** means coverage or
+agreement was too low to fit the displayed mesh. **Occluded** means at least one matched control
+still had a face above the mark after registration. The counts are matched controls over the
+site total. The checks describe the displayed mesh at sampled points in those views. Buildings,
+parked vehicles, mesh artefacts and changes in tile detail can still cover parts of the solid
+line between the controls. Sites with a status other than Clear remain open for visual review.
+
+For the last column, the browser compared rendered pixels with **Lane geometry** off and on
+while live imagery remained active. The check looked for changes in the survey layer's lane
+colours. All 24 sites showed lane marks in at least one view. Three required an Overhead view
+centred on the reviewed approach. The comparison checks for visible lane marks and returns a
+result per view. It processes imagery in memory.
+
+| Site                  | Lane stations | Overhead           | Street level       | Lane display confirmed    |
+| --------------------- | ------------: | ------------------ | ------------------ | ------------------------- |
+| 1st–Mission           |            44 | Clear 7/7          | Clear 7/7          | Street level              |
+| 3rd–Folsom            |           235 | Insufficient 13/14 | Occluded 13/14     | Street level              |
+| Ashbury–Downey        |           228 | Insufficient 18/35 | Occluded 34/35     | Street level and Overhead |
+| Broadway–Franklin     |           155 | Occluded 35/35     | Occluded 35/35     | Overhead                  |
+| Bush–Powell           |           257 | Occluded 26/28     | Occluded 26/28     | Street level              |
+| California–Leon–Baker |           102 | Clear 14/14        | Clear 14/14        | Street level              |
+| Columbus–Broadway     |           294 | Occluded 40/42     | Occluded 39/42     | Overhead                  |
+| Columbus–North Point  |            34 | Occluded 6/7       | Occluded 6/7       | Centred overhead          |
+| Embarcadero–Bay       |            67 | Clear 7/7          | Clear 7/7          | Street level              |
+| Embarcadero–Broadway  |            35 | Clear 7/7          | Clear 7/7          | Centred overhead          |
+| Embarcadero–Bryant    |           222 | Occluded 14/14     | Occluded 14/14     | Overhead                  |
+| Embarcadero–Folsom    |           144 | Occluded 20/21     | Occluded 20/21     | Centred overhead          |
+| Franklin–McAllister   |           361 | Partial 41/42      | Partial 41/42      | Street level              |
+| Fulton–Divisadero     |           285 | Occluded 41/42     | Occluded 41/42     | Street level              |
+| Haight–Divisadero     |            52 | Clear 7/7          | Clear 7/7          | Overhead                  |
+| Howard–6th            |            97 | Occluded 6/7       | Occluded 6/7       | Street level              |
+| Hyde–O'Farrell        |            39 | Clear 7/7          | Clear 7/7          | Street level              |
+| Laguna–Eddy           |            29 | Occluded 6/7       | Occluded 6/7       | Street level              |
+| Lombard–Broderick     |           463 | Occluded 35/35     | Occluded 35/35     | Street level              |
+| Lombard–Laguna        |           613 | Insufficient 48/56 | Insufficient 48/56 | Street level              |
+| Marina–Broderick      |           307 | Insufficient 21/21 | Occluded 21/21     | Street level              |
+| Marina–Webster–Beach  |           307 | Clear 14/14        | Clear 14/14        | Street level              |
+| Pierce–Haight         |            58 | Insufficient 0/14  | Clear 14/14        | Street level              |
+| Van Ness–Sacramento   |           174 | Occluded 21/21     | Occluded 21/21     | Street level              |
+
+Seven sites passed both control checks. Fourteen had at least one sampled occlusion, including
+Ashbury–Downey, Columbus–Broadway, both Folsom sites and Lombard–Broderick. The other three had
+partial coverage or insufficient agreement. At Ashbury a second Overhead check matched 34 of
+35 controls and still found occlusion. Its lane marks were visible with imagery in both Street
+level and Overhead. The change in coverage illustrates the effect of tile detail on the check.
+Applying a larger blanket height adjustment would also move the surrounding scenery. Review
+the affected approaches and camera poses before using a site-specific correction. The dashed
+guide identifies the lane path where the mesh covers the solid mark.
+
 ## Configuration and quotas
 
 After human approval for live API use, have the project owner enable billing and Map Tiles API

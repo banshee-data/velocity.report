@@ -1,0 +1,1 @@
+- Added a westbound Lombard–Laguna section and a southbound Van Ness–Sacramento section after the Visualiser painter checks. The [placement audit](../../lidar/operations/survey-box-lifecycle-audit.md#capture-window-placement-at-three-priority-sites) records the independent fit, passage counts and unchanged set of active Lombard paths at 03:35.

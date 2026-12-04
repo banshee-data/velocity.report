@@ -122,6 +122,10 @@ export async function mountSurveySite(
           ? `${base}/vectors/vectors.geojson.gz`
           : null,
         vectorsToggle: byId("scene-vectors"),
+        lanesToggle: byId("scene-lanes"),
+        approachKeys: survey.recording.approachProfile?.groups.map(
+          ({ key }) => key,
+        ),
         scenery:
           config.googleScenery && !captureView
             ? {
@@ -134,7 +138,6 @@ export async function mountSurveySite(
                 revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
                 status: byId("scene-scenery-status"),
-                lanesToggle: byId("scene-lanes"),
                 controlPointsToggle: byId("scene-control-points"),
               }
             : undefined,

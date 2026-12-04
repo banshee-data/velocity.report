@@ -1,6 +1,7 @@
-// A vector-only rendering of Ashbury's saved lanes. Coordinates stay in the
+// The saved-lane strokes used at Ashbury–Downey. Coordinates stay in the
 // registered scene frame, so the marks orbit and tilt with the street.
 import { horizonBasis } from "./scene-horizon.js";
+import { isSavedTravelLane, LANE_CLEARANCE_M } from "./scene-road-alignment.js";
 
 const LANE_AXIS_COLOURS = [
   0xf6db55, // N/S, yellow
@@ -17,22 +18,11 @@ export function laneAxisColour(bearing) {
   return LANE_AXIS_COLOURS[axis];
 }
 
-export function ashburyLaneStyleEnabled(collection) {
-  return (
-    collection?.site === "ashbury-downey" &&
-    Number.isFinite(collection.placement?.heading_deg)
-  );
+export function savedLaneStyleEnabled(collection) {
+  return Number.isFinite(collection?.placement?.heading_deg);
 }
 
-export function isAshburyLane(feature) {
-  const p = feature.properties;
-  return (
-    p?.layer === "street_use" &&
-    p.kind === "travel_lane" &&
-    feature.geometry?.type === "LineString" &&
-    feature.geometry.coordinates.length > 1
-  );
-}
+export { isSavedTravelLane };
 
 function length(a, b) {
   return Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -137,8 +127,8 @@ function chevrons(out, points) {
   }
 }
 
-export function ashburyLaneStrokes(collection) {
-  if (!ashburyLaneStyleEnabled(collection)) return [];
+export function savedLaneStrokes(collection) {
+  if (!savedLaneStyleEnabled(collection)) return [];
   const { up_sensor: up, heading_deg: heading } = collection.placement;
   const basis = horizonBasis(up);
   const seen = new Set();
@@ -146,7 +136,7 @@ export function ashburyLaneStrokes(collection) {
   const laneEnds = new Map();
   const arrows = [];
   for (const feature of collection.features ?? []) {
-    if (!isAshburyLane(feature)) continue;
+    if (!isSavedTravelLane(feature)) continue;
     const {
       bound,
       street,
@@ -161,7 +151,7 @@ export function ashburyLaneStrokes(collection) {
 
     const points = coordinates.map(([x, y, z = 0]) => {
       const p = basis.toLevel([x, z, -y]);
-      p[1] += 0.1;
+      p[1] += collection.surfaceAligned ? LANE_CLEARANCE_M : 0.1;
       return p;
     });
     const [a, b] = [points[0], points.at(-1)];

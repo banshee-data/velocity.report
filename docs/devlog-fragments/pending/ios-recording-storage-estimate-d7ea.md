@@ -1,0 +1,1 @@
+- Changed the [field recorder](../../../tools/ipad-capture/README.md) to use the system's capacity estimate for user-requested writes. The Storage panel shows that estimate alongside filesystem free blocks, and capacity rechecks leave the UDP receive queue free to process packets.

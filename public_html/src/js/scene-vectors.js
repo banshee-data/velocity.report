@@ -17,11 +17,12 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 import * as THREE from "../vendor/three/three.module.js";
 import { horizonBasis } from "./scene-horizon.js";
 import {
-  ashburyLaneStrokes,
-  ashburyLaneStyleEnabled,
-  isAshburyLane,
+  savedLaneStrokes,
+  savedLaneStyleEnabled,
+  isSavedTravelLane,
 } from "./scene-lane-markings.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
+import { LANE_CLEARANCE_M } from "./scene-road-alignment.js";
 
 /**
  * How each layer is drawn. Colours avoid the class colours (vehicle red,
@@ -83,6 +84,16 @@ export const VECTOR_STYLE = {
 };
 
 const toScene = (p) => [toSceneX(p[0]), toSceneY(p[2] ?? 0), toSceneZ(p[1])];
+
+const hiddenLaneGuide = "street_use:occluded";
+
+function liftReviewedLane(p, { up }) {
+  return [
+    p[0] + up[0] * LANE_CLEARANCE_M,
+    p[1] - up[2] * LANE_CLEARANCE_M,
+    (p[2] ?? 0) + up[1] * LANE_CLEARANCE_M,
+  ];
+}
 
 /** A ring without its closing repeat. */
 function openRing(ring) {
@@ -252,13 +263,13 @@ function linesOf(geometry) {
  */
 export function vectorLayers(collection) {
   const layers = new Map();
-  const ashburyLanes = ashburyLaneStyleEnabled(collection);
+  const styledLanes = savedLaneStyleEnabled(collection);
   const basis = horizonBasis(collection?.placement?.up_sensor);
   for (const f of collection?.features ?? []) {
     const props = f.properties ?? {};
     const style = VECTOR_STYLE[props.layer];
     if (!style || !f.geometry) continue;
-    if (ashburyLanes && isAshburyLane(f)) continue;
+    if (styledLanes && isSavedTravelLane(f)) continue;
     if (props.layer === "observed" && props.kind === "facade") continue;
     if (
       props.layer === "footprints" &&
@@ -328,7 +339,22 @@ export function vectorLayers(collection) {
  * boxes and write no depth, so a wall never hides a car behind it; lines
  * test depth against nothing but each other for the same reason.
  */
-export function createVectorGroup(collection, { wireframe = false } = {}) {
+export function createVectorGroup(
+  collection,
+  { publicSurvey = false, wireframe = false } = {},
+) {
+  if (publicSurvey) {
+    // Basemap centrelines connect street-network nodes. Keep them out of the
+    // public replay, where their junction arms can be mistaken for lanes.
+    collection = {
+      ...collection,
+      features: collection.features.filter(
+        ({ properties }) =>
+          properties?.layer !== "city_streets" &&
+          properties?.layer !== "lane_proposals",
+      ),
+    };
+  }
   const group = new THREE.Group();
   group.name = "vectors";
   for (const l of vectorLayers(collection)) {
@@ -378,7 +404,7 @@ export function createVectorGroup(collection, { wireframe = false } = {}) {
       group.add(lines);
     }
   }
-  for (const { kind, colour, positions } of ashburyLaneStrokes(collection)) {
+  for (const { kind, colour, positions } of savedLaneStrokes(collection)) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const marks = new THREE.Mesh(
@@ -397,7 +423,52 @@ export function createVectorGroup(collection, { wireframe = false } = {}) {
     marks.renderOrder = kind === "chevrons" ? -0.25 : -0.5;
     group.add(marks);
   }
+  const saved = collection.surfaceAligned
+    ? collection.features.filter(isSavedTravelLane)
+    : [];
+  if (saved.length)
+    group.add(
+      createHiddenLaneGuide(
+        saved,
+        horizonBasis(collection.placement?.up_sensor),
+      ),
+    );
   return group;
+}
+
+function createHiddenLaneGuide(features, basis) {
+  const segments = [];
+  for (const { geometry } of features)
+    pushSegments(
+      segments,
+      geometry.coordinates.map((p) => liftReviewedLane(p, basis)),
+      false,
+    );
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(segments.flatMap(toScene), 3),
+  );
+  // The dashed guide renders only where another surface wins the depth test.
+  // The solid lane lines retain their normal depth and position.
+  const guide = new THREE.LineSegments(
+    geometry,
+    new THREE.LineDashedMaterial({
+      color: VECTOR_STYLE.street_use.colour,
+      dashSize: 0.9,
+      gapSize: 0.45,
+      transparent: true,
+      opacity: 0.9,
+      depthFunc: THREE.GreaterDepth,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  guide.computeLineDistances();
+  guide.name = hiddenLaneGuide;
+  guide.renderOrder = 0;
+  guide.visible = false;
+  return guide;
 }
 
 /** Ground at its registered heights, independent of the street-geometry switch. */

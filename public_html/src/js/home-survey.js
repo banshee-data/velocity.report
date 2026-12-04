@@ -21,9 +21,16 @@ async function mountHomeSurvey(root) {
   const params = new URLSearchParams(location.search);
   const debug = params.get("debug") === "true" || params.has("debug-true");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const { siteId, northAzimuthDeg, vantages, featuredTrack, minimumSpeeds } =
-    JSON.parse(find("config").textContent);
+  const {
+    siteId,
+    northAzimuthDeg,
+    vantages,
+    featuredTrack,
+    trackCards: cards,
+  } = JSON.parse(find("config").textContent);
   const [start, end] = vantages;
+  const trackCards = new Map(cards);
+  let tracks;
   const { assets } = root.dataset;
   if (debug) {
     root.classList.add("home-survey--debug");
@@ -46,7 +53,8 @@ async function mountHomeSurvey(root) {
         trackSpeedReview: true,
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
-        minimumSpeeds: new Map(minimumSpeeds),
+        trackCards,
+        onTrackCard: (id) => tracks?.select(id),
         cameraDebug: debug ? find("debug") : null,
         backgroundURL: `${assets}/background/background.json.gz`,
         vectorsURL: `${assets}/vectors/vectors.geojson.gz`,
@@ -74,16 +82,9 @@ async function mountHomeSurvey(root) {
 
   const controller = new AbortController();
   const { signal } = controller;
-  const disposeTracks = mountFeaturedTrack(
-    find,
-    session,
-    featuredTrack,
-    signal,
-  );
+  tracks = mountFeaturedTrack(find, session, featuredTrack, trackCards, signal);
   const stage = find("sticky");
   const header = document.querySelector(".site-header");
-  let visible = false;
-  let resumePlayback = !debug && !reducedMotion.matches;
   let redraw = 0;
   let lastProgress;
 
@@ -112,32 +113,14 @@ async function mountHomeSurvey(root) {
   }
 
   const observer = new IntersectionObserver(([entry]) => {
-    if (visible === entry.isIntersecting) return;
-    visible = entry.isIntersecting;
-    if (visible) {
-      if (resumePlayback && !reducedMotion.matches)
-        session.playback.setPlaying(true);
-    } else {
-      resumePlayback = session.playback.snapshot().playing;
-      session.playback.setPlaying(false);
-    }
+    tracks.setVisible(entry.isIntersecting);
   });
   observer.observe(stage);
+  const bounds = stage.getBoundingClientRect();
+  tracks.setVisible(bounds.bottom > 0 && bounds.top < window.innerHeight);
   window.addEventListener("scroll", syncMotion, { passive: true, signal });
   window.addEventListener("resize", syncMotion, { signal });
-  reducedMotion.addEventListener(
-    "change",
-    () => {
-      if (reducedMotion.matches && session.playback.snapshot().playing) {
-        resumePlayback = true;
-        session.playback.setPlaying(false);
-      } else if (!reducedMotion.matches && visible && resumePlayback) {
-        session.playback.setPlaying(true);
-      }
-      syncMotion();
-    },
-    { signal },
-  );
+  reducedMotion.addEventListener("change", syncMotion, { signal });
   syncMotion();
 
   const copy = find("copy-view");
@@ -164,7 +147,7 @@ async function mountHomeSurvey(root) {
       controller.abort();
       observer.disconnect();
       cancelAnimationFrame(redraw);
-      disposeTracks();
+      tracks.dispose();
       session.dispose({ releaseContext: true });
     },
     { signal },

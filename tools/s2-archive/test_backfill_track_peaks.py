@@ -121,5 +121,34 @@ class BackfillTest(unittest.TestCase):
             self.assertEqual(open(path).read(), compact)
 
 
+class ReplayPeaksTest(unittest.TestCase):
+    def test_backfill_uses_in_view_speeds_and_preserves_the_histogram(self):
+        frames = [
+            {"tr": [{"id": "a", "c": "dynamic", "spd": 12, "mspd": 35}]},
+            {
+                "tr": [
+                    {"id": "a", "c": "car", "spd": 4, "mspd": 35},
+                    {"id": "truck", "c": "truck", "spd": 1.5},
+                    {"id": "bicycle", "c": "cyclist", "spd": 8},
+                ]
+            },
+        ]
+        with tempfile.TemporaryDirectory() as root:
+            path = write_scene(root, frames, [(75, 1)], 1)
+            part = os.path.dirname(path)
+            with open(path, encoding="utf-8") as source:
+                before = json.load(source)
+            self.assertEqual(backfill.backfill_replay_part(part)[0], "added")
+            with open(path, encoding="utf-8") as source:
+                after = json.load(source)
+            self.assertEqual(
+                after.pop("replay_vehicle_peaks_mps"), {"a": 12, "truck": 1.5}
+            )
+            self.assertEqual(after, before)
+            self.assertEqual(
+                backfill.backfill_replay_part(part, check=True)[0], "present"
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

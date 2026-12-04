@@ -1,6 +1,6 @@
 import { roadUserKind } from "./scene-colours.js";
 import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
-import { trackSpeedBand } from "./survey-track-speed.js";
+import { formatTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
 import {
   analyseStopFrames,
   captureCadence,
@@ -11,11 +11,12 @@ import {
 } from "./survey-stop-metrics.js";
 
 const PAGE = 60;
+const SPEED_STEP_MPH = 5;
 const n = (value, digits = 2) => value.toFixed(digits);
 
-export function speedText(mph) {
+function speedValue(mph) {
   if (mph == null) return "—";
-  return `${mph === 0 ? "0" : n(truncateMph(mph, 2))} mph`;
+  return mph === 0 ? "0" : n(truncateMph(mph, 2));
 }
 
 function chart(content, label, width) {
@@ -48,7 +49,7 @@ function minimumMarker(minimum, start, x, y, allowance) {
       y(Math.max(0, low - allowance * MPS_TO_MPH)),
       'stroke-dasharray="2 2"',
     );
-  return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Minimum ${speedText(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
+  return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
 export function timeChart(track, width) {
@@ -56,10 +57,12 @@ export function timeChart(track, width) {
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const { start, end, minimum, samplingAllowance } = track;
   const duration = Math.max(0.2, end - start);
-  const upper = samples.reduce(
+  const peak = samples.reduce(
     (max, row) => Math.max(max, (row.speed + SPEED_ROUNDING) * MPS_TO_MPH),
-    2,
+    0,
   );
+  const steps = Math.max(1, Math.ceil(peak / SPEED_STEP_MPH));
+  const upper = steps * SPEED_STEP_MPH;
   const left = 34;
   const right = width - 16;
   const x = (time) => left + ((time - start) * (right - left)) / duration;
@@ -75,16 +78,34 @@ export function timeChart(track, width) {
     if (!traces.has(band)) traces.set(band, []);
     traces.get(band).push(`M${point(samples[i - 1])}L${point(newer)}`);
   }
-  let marks = [0, upper / 2, upper]
-    .map(
-      (speed) =>
-        line(left, y(speed), right, y(speed), 'class="stop-grid"') +
-        `<text x="${left - 5}" y="${n(y(speed) + 3, 1)}" text-anchor="end">${n(speed, 1)}</text>`,
-    )
-    .join("");
+  let marks = "";
+  const labelEvery = Math.ceil(steps / 10);
+  for (let step = 0; step <= steps; step++) {
+    const speed = step * SPEED_STEP_MPH;
+    const axisY = y(speed);
+    marks += line(left, axisY, right, axisY, 'class="stop-grid"');
+    if (step % labelEvery === 0)
+      marks += `<text class="stop-speed-tick" x="${left - 5}" y="${n(axisY + 3, 1)}" text-anchor="end">${speed}</text>`;
+  }
   marks += `<text x="${left}" y="12">mph</text>`;
-  for (const time of [start, start + duration / 2, end])
-    marks += `<text x="${n(x(time), 1)}" y="110" text-anchor="middle">${n(time - start, 1)} s</text>`;
+  const elapsed = end - start;
+  const labelEveryTick = Math.max(
+    1,
+    Math.ceil((elapsed * 25) / (5 * (right - left))),
+  );
+  for (let second = 0; second < elapsed; second += 5) {
+    const tickX = x(start + second);
+    marks += line(tickX, 95, tickX, 98, 'class="stop-grid"');
+    if (
+      second === 0 ||
+      ((second / 5) % labelEveryTick === 0 && x(end) - tickX >= 27)
+    ) {
+      marks += `<text class="stop-time-tick" x="${n(tickX, 1)}" y="110" text-anchor="${second === 0 ? "start" : "middle"}">${second}s</text>`;
+    }
+  }
+  const endpoint = Number(elapsed.toFixed(1));
+  if (!elapsed || x(end) - left >= 24)
+    marks += `<text class="stop-time-tick" x="${n(x(end), 1)}" y="110" text-anchor="end">${endpoint}s</text>`;
   for (const [band, segments] of traces)
     marks += `<path class="stop-series" data-stop-speed-tier="${band.key}" stroke="${band.css}" d="${segments.join(" ")}"/>`;
   if (!traces.size)
@@ -96,6 +117,11 @@ export function timeChart(track, width) {
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>Samples inside the counted lanes and within one car length of the junction</title></path>`;
   if (minimum) marks += minimumMarker(minimum, start, x, y, samplingAllowance);
+  if (track.trackMinimum) {
+    const { time, speed } = track.trackMinimum;
+    const mph = speed * MPS_TO_MPH;
+    marks += `<circle class="stop-track-minimum" cx="${n(x(time), 1)}" cy="${n(y(mph), 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+  }
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
   return {
@@ -139,12 +165,12 @@ function candidateRow(track, active, hovered, suggested) {
   kind.textContent = kindLabel(track.classification);
   minimum.className = "stop-review__minimum";
   const mph = track.minimum ? track.minimum.speed * MPS_TO_MPH : null;
-  minimum.textContent = speedText(mph);
+  minimum.textContent = speedValue(mph);
   const band = trackSpeedBand(track.minimum?.speed, MPS_TO_MPH);
   if (band) minimum.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : minimum.textContent}, track ${track.id}`,
+    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : `${minimum.textContent} mph`}, track ${track.id}`,
   );
   button.append(kind, minimum);
   item.append(button);
@@ -171,8 +197,6 @@ export function mountStopReview(
   const more = find("more");
   const loop = find("loop");
   const play = find("play");
-  const previous = find("previous");
-  const next = find("next");
   const plot = find("chart");
   const plotTitle = find("chart-title");
   const plotSummary = find("chart-summary");
@@ -212,7 +236,7 @@ export function mountStopReview(
     xToTime = result.timeAt;
     playhead = plot.querySelector("[data-stop-playhead]");
     plotSummary.textContent = track?.minimum
-      ? `${speedText(track.minimum.speed * MPS_TO_MPH)} minimum · ${track.minimum.lane} · ${n(track.minimum.time - track.start, 1)} s into track`
+      ? `${formatTrackSpeed(track.minimum.speed * MPS_TO_MPH)} minimum · ${track.minimum.lane} · ${n(track.minimum.time - track.start, 1)} s into track`
       : track
         ? "No usable speed samples in the counted lanes near the junction."
         : "No track selected.";
@@ -355,7 +379,6 @@ export function mountStopReview(
     mode = "";
     loop.setAttribute("aria-pressed", "false");
     play.setAttribute("aria-pressed", "false");
-    previous.disabled = next.disabled = true;
     syncTrackFocus();
   }
 
@@ -395,8 +418,6 @@ export function mountStopReview(
     playTrack(track);
     refreshAt(session.playback.snapshot().seconds);
     revealSelectedRow();
-    previous.disabled = index === 0;
-    next.disabled = index === queue.length - 1;
   }
 
   function selectManually(track, seek) {
@@ -511,11 +532,10 @@ export function mountStopReview(
     },
     { signal },
   );
-  sort.addEventListener("change", () => refreshTracks(), { signal });
   filter.addEventListener(
     "change",
-    () => {
-      if (mode) {
+    (event) => {
+      if (event.target !== sort && mode) {
         endMode();
         session.playback.setPlaying(false);
       }
@@ -596,10 +616,6 @@ export function mountStopReview(
     },
     { signal },
   );
-  previous.addEventListener("click", () => playEntry(queueIndex - 1), {
-    signal,
-  });
-  next.addEventListener("click", () => playEntry(queueIndex + 1), { signal });
   session.playback.setReviewControls({
     seek(seconds, { keepTrack = false } = {}) {
       clearHover();

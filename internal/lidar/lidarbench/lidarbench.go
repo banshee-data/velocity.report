@@ -62,6 +62,7 @@ type Config struct {
 	UDPPort         int
 	StartSeconds    float64
 	DurationSeconds float64
+	destinationOnly bool
 
 	// Tuning is the loaded tuning config (from -config); nil falls back to the
 	// embedded defaults, so the measured pipeline matches live observation.
@@ -356,6 +357,17 @@ func Run(cfg Config) int {
 	return handleBenchmarkOutput(cfg, res, metrics, spread)
 }
 
+// MeasureCapture replays datagrams addressed to the benchmark's UDP port and
+// returns a summary without writing benchmark files or applying performance gates.
+func MeasureCapture(cfg Config) (BenchmarkResult, error) {
+	cfg.destinationOnly = true
+	_, metrics, spread, err := runRepeated(cfg)
+	if err != nil {
+		return BenchmarkResult{}, err
+	}
+	return benchmarkResult(cfg, metrics, spread), nil
+}
+
 // runRepeated runs the benchmark cfg.Repeats times and returns the median run
 // by wall clock, along with the spread across all runs.
 //
@@ -457,11 +469,16 @@ func runBenchmark(cfg Config) (*result, *PerformanceMetrics, error) {
 	defer fb.closeClusterDump()
 
 	reader := wrapProgress(cfg, stats, "benchmark")
-	if err := network.ReadPCAPFile(
-		context.Background(), cfg.PCAPFile, cfg.UDPPort,
-		parser, fb, reader, nil, cfg.StartSeconds, cfg.DurationSeconds, 0, 0, nil,
-	); err != nil {
-		return nil, nil, fmt.Errorf("read PCAP: %w", err)
+	var replayErr error
+	if cfg.destinationOnly {
+		replayErr = network.ReadPCAPFileToPort(context.Background(), cfg.PCAPFile, cfg.UDPPort,
+			parser, fb, reader, cfg.StartSeconds, cfg.DurationSeconds)
+	} else {
+		replayErr = network.ReadPCAPFile(context.Background(), cfg.PCAPFile, cfg.UDPPort,
+			parser, fb, reader, nil, cfg.StartSeconds, cfg.DurationSeconds, 0, 0, nil)
+	}
+	if replayErr != nil {
+		return nil, nil, fmt.Errorf("read PCAP: %w", replayErr)
 	}
 	fb.finalise()
 	pipelineTimeMs := time.Since(parseStart).Milliseconds()
@@ -1002,10 +1019,8 @@ func getSystemInfo(hostClass string) SystemInfo {
 	return info
 }
 
-// handleBenchmarkOutput writes the benchmark JSON and, when a baseline is given,
-// compares against it. Returns 1 when a regression is detected.
-func handleBenchmarkOutput(cfg Config, res *result, metrics *PerformanceMetrics, spread *RepeatSpread) int {
-	benchResult := BenchmarkResult{
+func benchmarkResult(cfg Config, metrics *PerformanceMetrics, spread *RepeatSpread) BenchmarkResult {
+	return BenchmarkResult{
 		Version:           "2.0",
 		Timestamp:         time.Now().UTC().Format(time.RFC3339),
 		PCAPFile:          filepath.Base(cfg.PCAPFile),
@@ -1016,6 +1031,12 @@ func handleBenchmarkOutput(cfg Config, res *result, metrics *PerformanceMetrics,
 		Metrics:           *metrics,
 		RepeatSpread:      spread,
 	}
+}
+
+// handleBenchmarkOutput writes the benchmark JSON and, when a baseline is given,
+// compares against it. Returns 1 when a regression is detected.
+func handleBenchmarkOutput(cfg Config, res *result, metrics *PerformanceMetrics, spread *RepeatSpread) int {
+	benchResult := benchmarkResult(cfg, metrics, spread)
 
 	exitCode := 0
 

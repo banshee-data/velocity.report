@@ -1,0 +1,1 @@
+- Published 103 saved lane paths across the 24 street surveys and featured Marina–Broderick with four Marina through lanes, a turn and two Broderick directions. Recorded the original-measurement stop and lane checks in the [survey box and lane audit](../../lidar/operations/survey-box-lifecycle-audit.md#broderick-approaches-and-the-featured-survey).

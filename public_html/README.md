@@ -56,6 +56,16 @@ The [scene refresh report](../docs/lidar/operations/scene-export-refresh-2026-11
 subsequent replay/export coverage and rendered acceptance checks.
 The [survey box audit](../docs/lidar/operations/survey-box-lifecycle-audit.md) gives exact
 replay seeks for changing class and speed labels, plus a read-only check of the peak table.
+The replay reads each part's `replay_vehicle_peaks_mps` at load time. It shows that peak from
+first appearance and applies the corresponding speed colour on vehicle boxes. Trails use the
+speed at each displayed sample. The car histogram has its own recorded population and peak table.
+A moving vehicle's trail stays connected through recorded stops and keeps its current
+sample speed for ribbon colouring. Missing frames and changes in track identity still
+leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
+records the checked crossings and exact-zero samples.
+Marina–Broderick is the featured survey. Its overlay includes four Marina Boulevard through
+lanes, the observed turn into Broderick Street and both directions on Broderick. All 24 street
+surveys carry saved lane overlays from the same Visualiser and Gerardus workflow.
 The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
 proposes stable peak cues, density and turns by approach, and stacked speed distributions.
 
@@ -186,17 +196,17 @@ See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-
 ### Reviewing track low points at Marina–Broderick
 
 Open `/surveys/marina-broderick/` to see the mph chart and the type and minimum-speed
-list in the timeline card. Choose a row to seek to its sampled minimum near the
-junction. Hover over a trail or box for its speed chart, or click to keep it selected.
+list in the timeline card. The chart's horizontal gridlines are 5 mph apart.
+Choose a row to seek to its sampled minimum near the junction. Hover over a trail or box for its speed chart, or click to keep it selected.
 Play advances along the recording. As they pass, it highlights continuous car
 tracks whose lowest sampled speed near the junction was at least 5 mph. Scrub
 the timeline to see clean tracks near the new playhead position.
 With the 3D view focused, Space plays or pauses and Left and Right step two seconds.
 Chase follows the inspected or looping track. Other camera views keep surrounding
 boxes and trails at 70% opacity while a track is highlighted.
-Open **Track types** to show or hide cars, bikes, or other tracks in the list.
-Sort by minimum speed to include short and discontinuous tracks. Loop one track
-or play the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
+Open **Types** to show or hide cars, bikes, or other tracks and to change their
+order. Sort by minimum speed to include short and discontinuous tracks. Use
+**Loop** for one track or **Playlist** for the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
 describes the screen and the tracker changes to evaluate.
 
 The legend applies to every track, including unclassified tracks. The boxes,
@@ -243,16 +253,17 @@ and distance to the scene centre. Copy the camera view JSON into either entry in
 the first 1,000 pixels of page scroll interpolate between the two entries. A reduced-motion
 preference keeps the initial view still.
 
-The homepage loops pedestrian track `13`, lasting 63 seconds. **Stop looping** lets
-playback continue through the rest of the recording. The white outline marks the selected
-pedestrian. The shared speed plot and the plan view identify the samples inside the counted lanes.
+The homepage starts playing as soon as the scene is ready and loops Granny, the 63-second
+pedestrian track `13`. **Stop looping** continues through the recording. Select a speed card
+to inspect that track's graph, then select **Granny** to return to her loop. The white outline
+marks the selected road user. Reduced motion keeps the camera still during page scrolling.
 
-Homepage minimum-speed labels and Marina survey sorting use the lowest usable sampled tracker
-speed inside a reviewed travel lane, at most 4.5 m from the estimated intersection footprint.
-The footprint uses the DataSF street axes and junction mouths. Lane widths and centre paths
-come from the independent Gerardus lane review in #1396. Neither represents surveyed stop lines.
-Sample positions use the recorded track centres. Uninitialised zero speeds and explicitly
-unsupported estimates do not contribute. These sampled minima alone cannot confirm a complete stop.
+Speed cards show the lowest usable sample from the whole individual track. The lane minimum
+shown separately in the graph and used for Marina survey sorting uses only samples in reviewed
+travel lanes within 4.5 m of the estimated junction. The plan shows where that sample was
+recorded. The footprint uses DataSF street axes and junction mouths. Lane widths and paths
+come from the independent Gerardus lane review in #1396. Uninitialised zero speeds and
+explicitly unsupported estimates do not contribute to either minimum.
 
 The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
 feature flag, browser key, and attribution. The toggle starts off on each visit.

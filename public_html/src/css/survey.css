@@ -830,6 +830,43 @@ body:has(.sv-shell) {
   text-align: right;
 }
 
+.sv-approach {
+  margin-block: 0.75rem;
+}
+.sv-approach__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sv-approach__choices button[aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+.sv-approach__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 10px;
+  color: var(--soft);
+}
+.sv-approach__legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border-radius: 1px;
+  background: var(--scene-survey-car-slow);
+  opacity: 0.7;
+}
+.sv-approach__legend [data-approach-overall]::before {
+  opacity: 0.34;
+}
+.sv-approach__rates {
+  margin-block: 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+
 .sv-keynums {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1294,6 +1331,28 @@ body:has(.sv-shell) {
   margin: 0;
   text-align: right;
   line-height: 1.6;
+}
+
+.sv-list__featured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--em-3);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.sv-list__featured h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+.sv-list__featured p {
+  margin: 0;
+  color: var(--soft);
 }
 
 .sv-filters {
@@ -2479,7 +2538,7 @@ body:has(.sv-shell) {
 
 /* Marina–Broderick stop review, inside the shared survey Lens. */
 .scene-page--stop-review {
-  --survey-controls-width: min(260px, calc(100vw - 100px));
+  --survey-controls-width: min(260px, calc(100vw - 112px));
 }
 .scene-page--stop-review [data-lens-recording],
 .scene-page--stop-review .scene-stage__tools {
@@ -2508,25 +2567,27 @@ body:has(.sv-shell) {
 .scene-page--stop-review .scene-stage__tools > .sv-flight-map-slot {
   width: 100%;
 }
-.scene-page--stop-review .scene-stage__tool-row {
-  width: 100%;
-  flex-wrap: wrap;
-}
-.scene-page--stop-review .sv-lens .sv-lens__layers {
-  position: relative;
-  flex: 0 0 100%;
-}
 .scene-page--stop-review .sv-lens__layers summary {
-  box-sizing: border-box;
-  width: 100%;
-  border-radius: 7px;
+  gap: 0.28rem;
+  padding-inline: 0.5rem;
+  line-height: 1.2;
 }
 .scene-page--stop-review .sv-lens .scene-stage__switches {
   right: auto;
   left: 0;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
+}
+.scene-page--stop-review .scene-camera-picker::after {
+  right: 0.5rem;
+}
+.scene-page--stop-review .scene-camera-picker .scene-camera-picker__select {
+  field-sizing: content;
+  padding-inline: 0.5rem 1.15rem;
+}
+@supports not (field-sizing: content) {
+  .scene-page--stop-review
+    .scene-camera-picker__select:has(option[value="aerial"]:checked) {
+    width: 5.15em;
+  }
 }
 .scene-page--stop-review .scene-stage__tip {
   text-align: left;
@@ -2544,6 +2605,213 @@ body:has(.sv-shell) {
 .scene-page--stop-review .sv-lens .sv-lens__transport {
   padding: 6px 8px;
 }
+.stop-review__tracks {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.stop-review__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(112px, 29%, 250px) max-content;
+  gap: 8px;
+}
+.scene-page--stop-review .sv-lens__transport .stop-review__legend {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--line-2);
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+.stop-review__legend .scene-timeline__axis {
+  opacity: 1;
+  color: var(--mute);
+}
+.stop-review__legend i {
+  flex: none;
+}
+.stop-review__list {
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-2);
+}
+.stop-review__list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 5px 3px;
+  color: var(--mute);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.stop-review__filter {
+  position: relative;
+}
+.stop-review__filter summary {
+  list-style: none;
+}
+.stop-review__filter summary::-webkit-details-marker {
+  display: none;
+}
+.stop-review__filter-menu {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto calc(100% + 4px) 0;
+  width: max-content;
+  padding: 4px 8px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.stop-review__filter-menu fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.stop-review__filter label {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.stop-review__sort {
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__sort select {
+  max-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.stop-review__filter input {
+  accent-color: var(--em-fg);
+}
+.stop-review__note {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.stop-review__actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.stop-review__scroller {
+  max-height: 110px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line-2) transparent;
+  scrollbar-width: thin;
+}
+.stop-review__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stop-review__rows li + li {
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 2px 5px;
+  min-height: 25px;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.stop-review__row:hover,
+.stop-review__row[aria-pressed="true"],
+.stop-review__row[data-stop-hovered] {
+  background: rgb(75 192 217 / 15%);
+}
+.stop-review__row[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--em-fg);
+}
+.stop-review__type {
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stop-review__minimum {
+  color: var(--mute);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stop-review__row[data-stop-highlight] .stop-review__minimum {
+  font-weight: 700;
+}
+.stop-review__more {
+  margin-top: 4px;
+}
+.stop-review__plot {
+  min-width: 0;
+}
+.stop-review__plot h3 {
+  margin: 0 0 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.stop-review__chart {
+  width: 100%;
+  height: 117px;
+  display: block;
+  overflow: visible;
+  color: var(--text);
+}
+.stop-review__chart text {
+  fill: var(--mute);
+  font: 10px var(--mono);
+}
+.stop-review__chart .stop-speed-tick {
+  font-size: 8px;
+}
+.stop-review__chart .stop-grid {
+  stroke: var(--line-2);
+}
+.stop-review__chart .stop-current {
+  stroke: var(--text);
+  stroke-dasharray: 2 3;
+}
+.stop-review__chart .stop-series {
+  fill: none;
+  stroke-width: 1.6px;
+}
+@media (min-width: 768px) {
+  .scene-page--stop-review .sv-loc-controls {
+    display: none;
+  }
+  .scene-page--stop-review .sv-lens .scene-stage__tools:not([hidden]) {
+    top: 100px;
+    top: calc(anchor(--survey-heading bottom, 92px) + 8px);
+  }
+}
 @media (max-width: 767px) {
   .scene-page--stop-review
     .sv-lens__head
@@ -2559,10 +2827,20 @@ body:has(.sv-shell) {
   .scene-page--stop-review .sv-lens .sv-lens__panel {
     display: contents;
   }
-  .scene-page--stop-review .sv-lens__transport .scene-timeline__key {
-    display: flex;
-    gap: 3px 8px;
-    font-size: 0.65rem;
+  .scene-page--stop-review .sv-lens .sv-lens__timeline {
+    padding-inline: 0;
+  }
+  .stop-review__scroller {
+    max-height: 95px;
+  }
+  .stop-review__columns {
+    grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 128px) max-content;
+    gap: 6px;
+  }
+  .stop-review__row {
+    padding-inline: 4px;
+    gap: 4px;
+    font-size: 0.74rem;
   }
 }
 .scene-page--stop-review .sv-board {

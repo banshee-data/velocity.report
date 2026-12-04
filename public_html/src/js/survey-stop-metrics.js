@@ -181,6 +181,7 @@ export function analyseStopFrames(
     const samples = continuity(rows, maxGap);
     const counts = new Map();
     let minimum = null;
+    let trackMinimum = null;
     let maxAllowance = 0;
     let hasCoverageGap = samples[0].inZone || samples.at(-1).inZone;
     samples.forEach((row, i) => {
@@ -189,8 +190,11 @@ export function analyseStopFrames(
           row.classification,
           (counts.get(row.classification) ?? 0) + 1,
         );
-      if (row.inZone && row.usable && (!minimum || row.speed < minimum.speed))
-        minimum = row;
+      if (row.usable) {
+        if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
+        if (row.inZone && (!minimum || row.speed < minimum.speed))
+          minimum = row;
+      }
       if (row.inZone && !row.usable) hasCoverageGap = true;
       if (i > 0 && (row.inZone || samples[i - 1].inZone)) {
         const interval = row.time - samples[i - 1].time;
@@ -212,6 +216,7 @@ export function analyseStopFrames(
       samples,
       classification,
       minimum,
+      trackMinimum,
       clean: Boolean(minimum && ids.length === 1 && cleanPass(samples)),
       samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
       start: samples[0].time,

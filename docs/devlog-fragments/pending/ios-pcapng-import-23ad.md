@@ -1,0 +1,1 @@
+- Added Wireshark PCAPNG import to the [iPhone and iPad field recorder](../../../tools/ipad-capture/README.md). The capture viewer counts packets across interfaces, uses each interface’s timestamp settings and lists untimed packets separately. The app continues to read and write classic PCAP.

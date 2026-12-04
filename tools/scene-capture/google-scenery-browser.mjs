@@ -74,7 +74,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.getByRole("button", { name: "Google 3D imagery" });
   const tracks = page.getByRole("region", {
-    name: "Pedestrian · 63 seconds",
+    name: "Granny · 63 seconds",
     exact: true,
   });
   await page.waitForFunction(
@@ -162,10 +162,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   const loop = tracks.getByRole("button", { name: "Stop looping" });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  assert.equal(await tracks.getByRole("button").count(), 1);
+  assert.equal(await tracks.getByRole("button").count(), 2);
   assert.match(
-    await tracks.locator("[data-home-track-minimum]").textContent(),
-    /Min 3\.22 mph · Marina westbound outer/,
+    await tracks.locator("[data-home-lane-minimum]").textContent(),
+    /Lane min 3\.22 mph · Marina westbound outer/,
   );
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
@@ -189,7 +189,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   await loop.click();
   const retryLoop = tracks.getByRole("button", {
-    name: "Loop pedestrian again",
+    name: "Loop Granny again",
   });
   assert.equal(await retryLoop.getAttribute("aria-pressed"), "false");
   await retryLoop.click();
@@ -235,7 +235,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
 
 test("the homepage loops its featured track and can continue the recording", async (t) => {
   const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    reducedMotion: "reduce",
+  });
   await intercept(context, server);
   await context.route(`${server.url}/`, async (route) => {
     const response = await route.fetch();
@@ -278,14 +281,73 @@ test("the homepage loops its featured track and can continue the recording", asy
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-track-speed]")?.textContent ===
-      "Pedestrian outside the current replay time",
+      "Track outside the current replay time",
   );
-  await page.getByRole("button", { name: "Loop pedestrian again" }).click();
+  await page.getByRole("button", { name: "Loop Granny again" }).click();
   await page.waitForFunction(
     () =>
       document
         .querySelector("[data-stop-playhead]")
         ?.getAttribute("visibility") === "visible",
+  );
+});
+
+test("home speed cards show the individual track and can return to Granny", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+  await intercept(context, server);
+  await context.route(`${server.url}/`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        // Open on the end of this real pass, when its speed card is in view.
+        config.featuredTrack.start = 50.823851;
+        config.featuredTrack.samples = config.featuredTrack.samples.filter(
+          ({ time }) => time >= config.featuredTrack.start,
+        );
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
+  const card = page.locator('[data-track-card="2b"]');
+  await card.click();
+  await page
+    .getByRole("heading", { name: "Track 2b · 24.6 seconds" })
+    .waitFor();
+  assert.equal(await card.textContent(), "Min 0.02 mph");
+  assert.equal(
+    await page.locator("[data-home-track-minimum]").textContent(),
+    "Track min 0.02 mph",
+  );
+  assert.match(
+    await page.locator("[data-home-lane-minimum]").textContent(),
+    /^Lane min 9\.19 mph/,
+  );
+  const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
+  assert.deepEqual(await ticks.allTextContents(), [
+    "0s",
+    "5s",
+    "10s",
+    "15s",
+    "20s",
+    "24.6s",
+  ]);
+  await page.getByRole("button", { name: "Granny", exact: true }).click();
+  await page.getByRole("heading", { name: /^Granny ·/ }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Stop looping" })
+      .getAttribute("aria-pressed"),
+    "true",
   );
 });
 
@@ -1404,15 +1466,34 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   const car = page.getByRole("button", {
     name: "Car, minimum speed 0 mph, track car-a",
   });
-  await page.getByLabel("Track list order").selectOption("minimum");
+  const filter = page.getByText("Types", { exact: true });
+  const sort = page.getByRole("combobox", { name: "Track list order" });
+  assert.equal(await sort.isVisible(), false);
+  await filter.press("Enter");
+  await sort.selectOption("minimum");
+  await sort.press("Escape");
   await car.waitFor({ state: "visible" });
   await pauseViewer(page);
   await page.locator("#scene-timeline").press("Home");
+  const chart = page.getByRole("img", {
+    name: "Selected track speed over time",
+  });
+  const checkSpeedGrid = async (upper) => {
+    const ticks = Array.from({ length: upper / 5 + 1 }, (_, i) =>
+      String(i * 5),
+    );
+    assert.equal(await chart.locator(".stop-grid").count(), ticks.length);
+    assert.deepEqual(
+      await chart.locator(".stop-speed-tick").allTextContents(),
+      ticks,
+    );
+  };
   const walker = page.getByRole("button", {
     name: /^Pedestrian, minimum speed/,
   });
   await walker.press("Enter");
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
+  await checkSpeedGrid(5);
   const carSpeed = page.locator(".scene-label").filter({
     hasText: /^12\.0 mph$/,
   });
@@ -1496,14 +1577,12 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     );
   };
   await page.waitForFunction(selectedCarInCentre);
-  const loopTrack = page.getByRole("button", { name: "Loop track" });
+  const loopTrack = page.getByRole("button", { name: "Loop", exact: true });
   await loopTrack.press("Enter");
   await page.waitForFunction(selectedCarInCentre);
   await loopTrack.press("Enter");
   await camera.selectOption("aerial");
-  const chart = page.getByRole("img", {
-    name: "Selected track speed over time",
-  });
+  await checkSpeedGrid(50);
   assert.ok(await chart.getByText("mph", { exact: true }).isVisible());
   const panel = page.getByRole("region", { name: "Tracks", exact: true });
   assert.equal(
@@ -1527,29 +1606,85 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     ),
     true,
   );
-  const columns = async () => {
-    const plot = await panel.locator(".stop-review__plot").boundingBox();
-    const list = await panel.locator(".stop-review__list").boundingBox();
-    assert.ok(plot.x + plot.width <= list.x && Math.abs(plot.y - list.y) < 2);
-  };
-  await columns();
-  assert.match(await car.innerText(), /^Car\s+0 mph$/);
   const survey = page.locator("[data-lens-recording] .sv-recchip");
-  await survey
-    .getByText("SURVEY", { exact: true })
-    .waitFor({ state: "visible" });
+  const share = page.locator("[data-share]");
+  const layers = page.locator(".sv-lens__layers summary");
+  const fly = page.getByRole("switch", { name: "Fly", exact: true });
+  const checkLayout = async () => {
+    const [plot, list, key] = await Promise.all([
+      panel.locator(".stop-review__plot").boundingBox(),
+      panel.locator(".stop-review__list").boundingBox(),
+      legend.boundingBox(),
+    ]);
+    assert.ok(plot.x + plot.width <= list.x && list.x + list.width <= key.x);
+    assert.ok(Math.abs(plot.y - key.y) < 2 && Math.abs(list.y - key.y) < 2);
+    const bands = await legend
+      .locator("span")
+      .evaluateAll((spans) =>
+        spans.slice(1).map((span) => span.getBoundingClientRect().toJSON()),
+      );
+    assert.equal(bands.length, 7);
+    assert.ok(
+      bands
+        .slice(1)
+        .every(
+          (band, i) =>
+            band.top >= bands[i].bottom && Math.abs(band.x - bands[0].x) < 1,
+        ),
+    );
+
+    const toolbar = panel.locator(".stop-review__toolbar");
+    const toolbarLabels = await toolbar
+      .locator("summary, button")
+      .allTextContents();
+    assert.deepEqual(toolbarLabels, ["Types", "Loop", "Playlist"]);
+    const buttons = await toolbar
+      .locator("summary, button")
+      .evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().toJSON()),
+      );
+    assert.ok(
+      buttons
+        .slice(1)
+        .every(
+          (button) =>
+            Math.abs(
+              button.top + button.bottom - buttons[0].top - buttons[0].bottom,
+            ) < 2,
+        ),
+    );
+    const [layersBounds, flyBounds, cameraBounds] = await Promise.all([
+      layers.boundingBox(),
+      fly.boundingBox(),
+      camera.boundingBox(),
+    ]);
+    assert.ok(layersBounds.x + layersBounds.width <= flyBounds.x);
+    assert.ok(flyBounds.x + flyBounds.width <= cameraBounds.x);
+    for (const bounds of [flyBounds, cameraBounds]) {
+      assert.ok(
+        Math.abs(
+          bounds.y +
+            bounds.height / 2 -
+            layersBounds.y -
+            layersBounds.height / 2,
+        ) < 2,
+      );
+    }
+    assert.ok(layersBounds.width < 100);
+    assert.ok(cameraBounds.width < 85);
+  };
+  await checkLayout();
+  assert.match(await car.innerText(), /^Car\s+0$/);
+  assert.equal(await survey.isVisible(), false);
+  assert.equal(await share.isVisible(), false);
   const map = page.locator(".sv-flight-map");
   await map.waitFor({ state: "visible" });
-  const [surveyBounds, mapBounds, layersBounds] = await Promise.all([
-    survey.boundingBox(),
+  const [mapBounds, layersBounds] = await Promise.all([
     map.boundingBox(),
-    page.locator(".sv-lens__layers summary").boundingBox(),
+    layers.boundingBox(),
   ]);
-  for (const control of [mapBounds, layersBounds]) {
-    assert.ok(Math.abs(control.x - surveyBounds.x) < 1);
-    assert.ok(Math.abs(control.width - surveyBounds.width) < 1);
-  }
-  assert.ok(surveyBounds.y < mapBounds.y && mapBounds.y < layersBounds.y);
+  assert.ok(Math.abs(mapBounds.x - layersBounds.x) < 1);
+  assert.ok(mapBounds.y + mapBounds.height <= layersBounds.y);
   assert.equal(
     await page
       .locator("#scene-fly-tip")
@@ -1591,10 +1726,13 @@ test("Marina track review uses mph and trail colours and filters playback by tra
 
   await page.setViewportSize({ width: 390, height: 844 });
   await chart.waitFor({ state: "visible" });
+  await checkSpeedGrid(50);
   assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
-  await columns();
-  const filter = page.locator("[data-stop-filter] summary");
+  await checkLayout();
+  assert.ok(await survey.getByText("SURVEY", { exact: true }).isVisible());
+  assert.ok(await share.isVisible());
   await filter.click();
+  assert.equal(await sort.inputValue(), "minimum");
   const cars = page.getByRole("checkbox", { name: "Cars" });
   const bikes = page.getByRole("checkbox", { name: "Bikes" });
   const other = page.getByRole("checkbox", { name: "Other tracks" });
@@ -1616,13 +1754,9 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   await filter.press("Escape");
   assert.equal(await cars.isVisible(), false);
   await page.getByLabel("Playback speed").selectOption("1");
-  const list = page.getByRole("button", { name: "Play list" });
+  const list = page.getByRole("button", { name: "Playlist", exact: true });
   await list.press("Enter");
   assert.equal(await list.getAttribute("aria-pressed"), "true");
-  assert.equal(
-    await page.getByRole("button", { name: "Next track in list" }).isEnabled(),
-    false,
-  );
   await filter.press("Enter");
   await cars.uncheck();
   assert.deepEqual(await ids(), []);
@@ -1679,8 +1813,8 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
     .waitFor();
   const highlightedAt = await now();
   assert.ok(highlightedAt >= 167 && highlightedAt < 181);
-  const next = page.getByRole("button", { name: "Next track in list" });
-  assert.equal(await next.isEnabled(), false);
+  const list = page.getByRole("button", { name: "Playlist", exact: true });
+  assert.equal(await list.getAttribute("aria-pressed"), "false");
 
   // Explicit selection and chart scrubbing can seek. Playing again stays linear.
   await selected.press("Enter");

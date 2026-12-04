@@ -1,5 +1,5 @@
 import { roadUserKind, SCENE_COLOURS } from "./scene-colours.js";
-import { MPS_TO_MPH } from "./survey-model.js";
+import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
 
 export const TRACK_SPEED_BANDS = [
   ["near-stop", 0, "0–<0.5", 0x86efac],
@@ -20,6 +20,12 @@ export const TRACK_SPEED_BANDS = [
 export function trackSpeedBand(speed, mphPerUnit = 1) {
   if (!Number.isFinite(speed) || speed < 0) return null;
   return TRACK_SPEED_BANDS.findLast(({ from }) => speed >= from / mphPerUnit);
+}
+
+/** Use the same sampled-speed label in badges, cards and graph details. */
+export function formatTrackSpeed(mph) {
+  if (!Number.isFinite(mph)) return "—";
+  return `${mph === 0 ? "0" : truncateMph(mph, 2).toFixed(2)} mph`;
 }
 
 /** Legacy exports start at zero before the tracker estimates a velocity. */

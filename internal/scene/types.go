@@ -349,6 +349,10 @@ type TimelineSummary struct {
 	// second pass.
 	MaxTotal float64 `json:"max_total"`
 	MaxSpeed float64 `json:"max_speed"`
+
+	// ReplayVehiclePeaksMPS contains one peak per part-local track recorded
+	// as a motor vehicle. It uses only speeds in the retained frames.
+	ReplayVehiclePeaksMPS map[string]float64 `json:"replay_vehicle_peaks_mps,omitempty"`
 }
 
 // VehicleSpeedSummary applies the radar report's aggregate speed semantics to

@@ -155,6 +155,7 @@ export function mountSceneScenery({
   scene,
   renderer,
   geography,
+  roadAlignment,
   cutaway,
   onChange,
   signal,
@@ -230,6 +231,8 @@ export function mountSceneScenery({
     setImageryToggle(toggle, false);
     creditBar.hidden = true;
     credits.textContent = "";
+    delete panel.dataset.roadAlignment;
+    delete panel.dataset.roadControls;
     if (stats) stats.textContent = "";
     if (toggle.disabled) status.hidden = true;
     else showStatus(message, showError);
@@ -240,6 +243,7 @@ export function mountSceneScenery({
     scene,
     renderer,
     ecefToScene: geography.ecefToScene,
+    roadAlignment,
     cutaway,
     onFatal(message) {
       if (current === request) stop(message, true);
@@ -327,6 +331,11 @@ export function mountSceneScenery({
         renderTarget,
       );
       const d = layer.diagnostics;
+      if (panel.dataset.roadAlignment !== d.road.state)
+        panel.dataset.roadAlignment = d.road.state;
+      const roadControls = `${d.road.matches}/${d.road.controls}`;
+      if (panel.dataset.roadControls !== roadControls)
+        panel.dataset.roadControls = roadControls;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;
       const message = d.tileFailure
@@ -346,6 +355,7 @@ export function mountSceneScenery({
         `Session ${d.sessionActive ? "active" : "starting"} · ${d.requests} requests`,
         `Tiles ${d.visible} visible · ${d.queued} loading · ${d.failed} failed`,
         `Tile cache estimate ${(d.cacheBytes / 1024 ** 2).toFixed(1)} MiB`,
+        `Road alignment ${d.road.state} · ${roadControls} controls matched${d.road.masked ? ` · ${d.road.masked} above lane marks` : ""}`,
         firstTileMs === undefined
           ? "Waiting for first scenery tile"
           : `First scenery tile ${Math.round(firstTileMs)} ms`,

@@ -376,9 +376,7 @@ named scale replaces the block's.
 
 The other replay experiments have no config key yet, so a set cannot carry
 them, and the server cannot run them: `adaptive_uncertainty`,
-`likelihood_cost`, `robust_likelihood_cost` (the Student-t likelihood the multiple-model filter
-uses, at ν = 4; refused with `likelihood_cost`, named or from the tuning file, and allowed with
-`near_edge_track` because it reads the gate's own S), `cascade`, `density_cap`, `border_classes`, `held_to_l4`,
+`cascade`, `density_cap`, `border_classes`, `held_to_l4`,
 `fragment_join_track_membership` (which needs a set that enables `fragment_join`), `radius_graph_xy`, `radius_graph_xy_overlap`, `range_adaptive_eps`,
 `flip_rule`, `no_region_overrides`, `region_overrides_volatile_only`,
 `region_overrides_quiet_only`, `region_overrides_cell_tercile`,
@@ -782,7 +780,9 @@ and [l5id0018](../data/experiments/l5id/l5id0018.md) isolate this safeguard from
 `l5.cv_kf_v1.association` optionally holds `likelihood_cost` and
 `containment_claim`; both keys are required when the block is present. Omitted,
 the default assignment and tuning fingerprint are unchanged. The likelihood
-cost adds `ln|S|` to the squared Mahalanobis cost. The containment claim refuses
+cost adds `ln|S|` to the squared Mahalanobis cost. The optional
+`student_t.enabled` selector uses the existing Student-t cost (four degrees of freedom).
+Choose at most one likelihood selector per configuration. The containment claim refuses
 a confirmed body's pairing only when its predicted box cannot hold 98 % of the
 cluster returns and another eligible bidder can claim the cluster. If all
 bidders fail, it refuses none. This local guard does not preserve the global

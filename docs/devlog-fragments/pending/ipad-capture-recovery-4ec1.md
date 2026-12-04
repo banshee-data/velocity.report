@@ -1,0 +1,1 @@
+- Added a [capture library and PCAP validation](../../../tools/ipad-capture/README.md) to the iPad recorder, with packet arrival charts, automatic storage cutoff and recovery of complete packets after interruptions. The recorder requests a flush about once per second. The loss window during sudden iPad power loss remains a bench check.

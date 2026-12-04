@@ -17,7 +17,7 @@ import {
   validLimit,
 } from "./survey-model.js";
 import {
-  histogramSvg,
+  surveyHistogramSvg,
   percentileStripSvg,
   recordingColour,
   shareCeiling,
@@ -58,37 +58,10 @@ export function surveyView(site, rawLimit) {
       finding: speedFinding(speed, limit),
       charts: speed
         ? {
-            wide: histogramSvg(speed, {
-              width: 720,
-              height: 220,
-              limit,
-              scale,
-            }),
-            narrow: histogramSvg(speed, {
-              width: 343,
-              height: 200,
-              limit,
-              scale,
-            }),
-            // The Lens card over the 3D scene: one fixed size, since the card
-            // is a fixed width on desktop and full width in the mobile sheet.
-            lens: histogramSvg(speed, {
-              width: 308,
-              height: 176,
-              showTrackCount: false,
-              limit,
-              scale,
-            }),
-            // A small chart beside the headline figure in the phone sheet.
-            lensMini: histogramSvg(speed, {
-              width: 168,
-              height: 86,
-              compact: true,
-              showPercentileLabels: true,
-              showTrackCount: false,
-              limit,
-              scale,
-            }),
+            wide: surveyHistogramSvg(speed, "wide", { limit, scale }),
+            narrow: surveyHistogramSvg(speed, "narrow", { limit, scale }),
+            lens: surveyHistogramSvg(speed, "lens", { limit, scale }),
+            lensMini: surveyHistogramSvg(speed, "lensMini", { limit, scale }),
             strip: percentileStripSvg(speed, { width: 360, limit }),
             stripNarrow: percentileStripSvg(speed, { width: 311, limit }),
             spark: sparklineSvg(speed, { width: 90, height: 22, limit }),

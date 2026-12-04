@@ -1,2 +1,3 @@
 - Replaced the homepage illustration with the full-width Marina–Broderick LiDAR replay, including a 63-second pedestrian loop and shared speed plot, two scroll-driven camera views, and click-to-load Google scenery.
 - Scoped Marina minimum speeds to reviewed travel lanes within 4.5 m of the estimated junction. The homepage shows the sampled minimum on a plan of the counted area.
+- Added clickable speed cards and a return to Granny’s autoplaying loop. Whole-track minima on cards include usable samples outside the counted lanes. The speed plot uses five-second time ticks.
