@@ -254,8 +254,9 @@ the first 1,000 pixels of page scroll interpolate between the two entries. A red
 preference keeps the initial view still.
 
 The homepage starts playing as soon as the scene is ready and loops Granny, the 63-second
-pedestrian track `13`. **Stop looping** continues through the recording. Select a speed card
-to inspect that track's graph, then select **Granny** to return to her loop. The white outline
+pedestrian track `13`. Switch **Loop** off to continue through the recording, or use
+**Play/Pause** to control playback. Select a speed card to inspect that track's graph, then
+select **Granny** to return to her loop. The white outline
 marks the selected road user. Reduced motion keeps the camera still during page scrolling.
 
 Speed cards show the lowest usable sample from the whole individual track. The lane minimum
@@ -266,7 +267,8 @@ come from the independent Gerardus lane review in #1396. Uninitialised zero spee
 explicitly unsupported estimates do not contribute to either minimum.
 
 The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
-feature flag, browser key, and attribution. The toggle starts off on each visit.
+feature flag, browser key, and attribution. The button disappears during streaming. Reload
+the page to return to the wireframe view.
 
 ## San Francisco driving game
 
