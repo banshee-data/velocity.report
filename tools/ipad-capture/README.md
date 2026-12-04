@@ -1,11 +1,10 @@
 # velocity.report for iPhone and iPad
 
-A foreground field recorder for the Hesai Pandar40P on iOS and iPadOS 17 or later. It binds
-an IPv4 UDP socket to the device’s wired address and the selected sensor point port, accepts Pandar40P
-point packets from one sender, and writes batched classic PCAP internally. No server,
-sensor control, GPS packet capture, arbitrary interface sniffing, or external-drive
-streaming. The SwiftUI shell stays separate from the UDP recorder and PCAP encoding.
-The Captures directory is excluded from device backups. Export files you want to keep.
+A foreground field recorder for IPv4 UDP traffic on iOS and iPadOS 16 or later. It listens
+on the selected local address and port range, previews incoming streams, and records one source
+and destination port to a classic PCAP. The default setup captures Hesai Pandar40P point packets
+on UDP port 2369. The Captures directory is excluded from device backups. Export files you want
+to keep.
 
 **velocity.report p-Capture** owns live recording. Open a closed capture in the
 [separate perception app](../ios-perception/README.md) for inspection. The
@@ -18,8 +17,8 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 
 | Target                | Result                                             |
 | --------------------- | -------------------------------------------------- |
-| `make test-ios`       | Native macOS UDP loopback, PCAP and PCAPNG checks  |
-| `make test-ios-ui`    | iPad simulator capture and Files export test       |
+| `make test-ios`       | Native macOS UDP discovery, PCAP and PCAPNG checks |
+| `make test-ios-ui`    | iPad simulator preview, capture and Files export   |
 | `make build-ios`      | Unsigned iPhone and iPad simulator build           |
 | `make archive-ios`    | Signed release archive without upload              |
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
@@ -54,6 +53,11 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
 
 ## First wired capture
 
+On iPhone X, install the latest iOS 16 update and use a powered Lightning to USB 3 Camera
+Adapter with a compatible USB Ethernet adaptor. Use the
+[bench procedure](#prove-packet-delivery-on-the-bench) to qualify the phone and adaptor
+for a field session. See [Apple's supported Ethernet adaptors](https://support.apple.com/en-us/111811).
+
 1. Power the sensor separately. Connect the iPhone or iPad through a compatible wired
    Ethernet adaptor. Set a static Ethernet IPv4 address on the sensor subnet. **Automatic Ethernet**
    selects the address when iOS identifies a wired interface with one IPv4 address. If the direct
@@ -61,13 +65,23 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
    Use **Refresh Addresses** after connecting the adaptor or **Enter manually** to type the address.
    Set the Pandar40P’s unicast destination to this IP. Match the sensor’s point UDP port:
    2369 for the usual velocity.report setup or 2368 for the Hesai factory default.
-2. Tap **Start capture** and check the live **Packet arrival rate** chart and the receive and write
-   counters. The app writes in small
-   batches to its own **Captures** folder on the device’s internal storage. You can start without
-   selecting a folder. Stay in the foreground and allow Local Network access if iPadOS prompts.
-   The app prevents auto-lock while recording.
-3. Tap **Stop and save**. The app closes the file and checks the PCAP. Tap **Save a Copy to Files…**
-   in Capture details, choose a destination, and tap **Save**. The original stays in **Captures**.
+2. Set **Listen on UDP** to the sensor’s point port if it differs from the default. Check the
+   **Packet arrival rate** chart before tapping **Start capture**. The app keeps preview counters
+   in memory. Blue bars show preview traffic. Red bars show traffic arriving during a recording.
+   The chart shows up to five seconds of arrival rates in completed 100 ms slots aligned to the
+   local clock. Tap the chart to inspect a slot. Faint horizontal marks show an observed zero.
+   Blank slots are gaps in listening. The **Live estimate** dial uses the most recent 100 ms of
+   traffic, including a weighted share of the preceding slot when listening was continuous.
+   **UDP payload size** filters the chart by datagram payload bytes. **Other sizes** groups sizes
+   beyond the limit of 16 individually tracked sizes in a preview session.
+   Tap **Start capture** once you see the expected traffic. The recorder writes valid Pandar40P
+   point packets in small batches to its **Captures** folder on the device’s internal storage.
+   The payload-size filter affects the chart only. You can start without selecting a folder.
+   Allow Local Network access if iOS or iPadOS prompts.
+3. Tap **Stop capture**, then choose **Stop and save** or **Keep recording**.
+   Open a part from the saved run if the app created multiple files.
+   Capture details checks the PCAP. Tap **Save a Copy to Files…**, choose a destination,
+   and tap **Save**. The original stays in **Captures**.
    If the export is cancelled or the destination fails, reopen the capture and try again.
    You can also copy it directly in Files from **On My iPhone** or **On My iPad** → the recorder’s
    app folder → **Captures**. [Finder File Sharing](https://support.apple.com/en-gb/119585) can copy
@@ -76,17 +90,66 @@ See [Apple's upload requirements](https://developer.apple.com/help/app-store-con
    Ethernet/IPv4/UDP. The PCAP records userspace receive times and preserves UDP payloads,
    including sensor timestamps and optional sequence bytes.
 
+## Discover and record another UDP stream
+
+1. Select the device’s local IPv4 address and tap **Listen on UDP**. Enter one UDP port or
+   enter the first and last of up to 32 consecutive ports, then tap **Apply**. The app reports
+   ports it could not bind and listens on the available ports in that range.
+2. Open **Observed UDP streams** and choose **Last 5 seconds** for active traffic or
+   **Last 5 minutes** for intermittent sources. Each row shows the sender’s IPv4 address and
+   the destination port. The list keeps up to 64 recent streams from datagrams sent to the app’s
+   listeners.
+3. Tap a row to select its source IPv4 and destination port. If you know those values, enter
+   them through **Record from**. For a range, choose a destination before starting. A blank
+   **Source IPv4** records from the first matching sender on that port. The app remembers
+   one selection. Set **Packets to save** to **UDP datagrams** for a general UDP stream.
+4. Tap **Start capture**. The app uses the open listener and saves the selected datagrams
+   with their original payloads and UDP ports. Observed streams stay visible independently
+   of the recording filter.
+
+## Read capture status
+
+The status banner stays visible as you scroll. Blue indicates that the app is arming or ready.
+Red indicates recording or saving. Amber marks an interruption or a capture that needs attention.
+During recording, **Elapsed** measures the run time. **Last packet** shows how recently the
+recorder accepted a packet. **Steady traffic** tracks a stretch of accepted packets with gaps
+shorter than five seconds. When you see **No matching packets in the last 5 seconds**, the next
+accepted packet starts a new stretch.
+On wider iPad layouts, capture controls and live readings appear side by side.
+
+## Copy finished parts during a recording
+
+With five-minute splitting enabled, **Completed capture parts** shows saved parts while the
+next part records. **Verified** means the app checked the local PCAP structure, byte count
+and packet count and calculated the displayed SHA-256. Choose **Copy part to Files…** for
+one part or **Copy all verified parts to Files…** for the verified group. In the Files picker,
+choose a destination such as **On My iPad** or **iCloud Drive**. The originals stay in
+**Captures**. Each new part becomes eligible after the recorder finishes saving it.
+
 ## Storage, interrupted recordings and validation
 
-- Expand **Storage** to see device free space, capture size, space before cutoff and **Time to storage stop**.
-  The estimate uses the most recent measured write rate.
-  It appears once packets arrive and varies with the rate and other device storage activity.
-  The recorder targets a 128 MiB free-space reserve and saves automatically when the next packet
-  would reach it. Free space can change between checks. If a write fails, look for the interrupted
-  recording in **Captures**.
+- By default, the app closes each PCAP part after five minutes while the same UDP listener keeps
+  running. The next part starts with the next valid packet, so quiet periods do not create empty
+  files. **Captures** groups the numbered parts under one run and shows the elapsed time from Start
+  to Stop. Open the group to inspect, recover or export its parts in order. The list marks known
+  missing parts and estimates the duration if an interruption prevented saving the final duration.
+  To make one continuous file, turn off **Split every five minutes** in **Capture settings** before
+  you start. The file then grows until you stop or reach the storage reserve, and opening or
+  transferring a very large file can hit memory or file-size limits.
+- The app requests that the display stay awake while it is in the foreground, on external power
+  or battery, including when Low Power Mode is enabled. It releases that request when backgrounded.
+  Test display behaviour on the actual device in Low Power Mode before a field session.
+- Expand **Storage** to compare **Available for recording** with **Filesystem free space**.
+  The first figure is Apple's volume estimate for user-requested writes to the Captures folder.
+  The second reports free blocks on that filesystem. The figures can differ as the system
+  manages storage. The recorder falls back to the filesystem reading when the estimate is unavailable.
+  [Apple's guidance on checking volume capacity](https://developer.apple.com/documentation/foundation/checking-volume-storage-capacity)
+  **Space before cutoff** excludes a 128 MiB reserve. **Time to storage stop** uses the most recent
+  measured write rate and appears once packets arrive. Storage can change between checks, and a
+  write can fail before the estimate reaches zero. Look in **Captures** for an interrupted recording.
 - The recorder requests a storage flush about once per second when new packets have been written.
   **Checkpointed packets** counts the records covered by the last successful flush. Moving the app
-  to the background stops the foreground capture and requests an orderly save. The main screen keeps
+  to the background stops the listener and requests an orderly save if recording. The main screen keeps
   the interruption notice across relaunches. Start a new capture on return. After a crash or power loss, open the interrupted
   recording and tap **Recover complete packets…** to turn its readable prefix into a recovered
   PCAP. Recovery removes an unfinished final record and preserves complete records. Apple describes
@@ -123,3 +186,4 @@ Compare the last checkpoint shown on screen, the
 recovered packet count and final timestamp against the mirror. Record the interruption method
 alongside the result. An orderly background save and a sudden power interruption exercise
 different paths.
+For split recordings, compare sequence numbers across each file boundary as well as within parts.

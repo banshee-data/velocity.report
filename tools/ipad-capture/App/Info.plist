@@ -13,7 +13,7 @@
     <key>VelocityRepoVersion</key><string>$(VELOCITY_REPO_VERSION)</string>
     <key>VelocityGitSHA</key><string>$(VELOCITY_GIT_SHA)</string>
     <key>VelocityBuildUTC</key><string>$(VELOCITY_BUILD_UTC)</string>
-    <key>NSLocalNetworkUsageDescription</key><string>Receive point packets from your directly connected Hesai LiDAR to make a local recording.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Receive and record UDP packets that local sensors and devices send to the ports you choose.</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>UIFileSharingEnabled</key><true/>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
