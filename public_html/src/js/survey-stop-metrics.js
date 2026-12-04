@@ -1,9 +1,7 @@
+import { marinaCountedLane } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
+import { hasSampledTrackSpeed } from "./survey-track-speed.js";
 
-// Marina–Broderick's DataSF centreline junction in the published sensor frame.
-// The circle is a review area for the spike. A directed surveyed stop line
-// and observed/coasted state are required for a stop-outcome classification.
-const JUNCTION = { x: 6.16, y: 14.08, radius: 18 };
 export const SPEED_ROUNDING = 0.005;
 const EXAMPLE_ACCELERATION = 3;
 const MAX_JOIN_SECONDS = 0.55;
@@ -15,10 +13,6 @@ export function captureCadence(header) {
   const stride = header.frame_stride ?? 1;
   const retainedHz = (header.frame_count - 1) / header.duration_sec;
   return { retainedHz, sourceHz: retainedHz * stride, stride };
-}
-
-function inReviewArea(row) {
-  return Math.hypot(row.x - JUNCTION.x, row.y - JUNCTION.y) <= JUNCTION.radius;
 }
 
 function compatible(a, b) {
@@ -96,16 +90,20 @@ function joinUnambiguous(trails) {
 }
 
 function continuity(rows, maxGap) {
-  return rows.map((row, i) => ({
-    ...row,
-    gap:
-      i > 0 &&
-      (row.gap ||
-        !row.usable ||
-        !rows[i - 1].usable ||
-        row.time - rows[i - 1].time > maxGap),
-    inZone: inReviewArea(row),
-  }));
+  return rows.map((row, i) => {
+    const lane = marinaCountedLane(row);
+    return {
+      ...row,
+      gap:
+        i > 0 &&
+        (row.gap ||
+          !row.usable ||
+          !rows[i - 1].usable ||
+          row.time - rows[i - 1].time > maxGap),
+      lane,
+      inZone: Boolean(lane),
+    };
+  });
 }
 
 // Screen for discontinuities between retained estimates. These thresholds
@@ -136,7 +134,11 @@ function cleanPass(samples) {
 }
 
 // The legacy export supplies tracker estimates, including potential coasts.
-export function analyseStopFrames(frames, cadence) {
+export function analyseStopFrames(
+  frames,
+  cadence,
+  { joinFragments = true } = {},
+) {
   const trails = new Map();
   let lastTime = -Infinity;
   for (const frame of frames) {
@@ -164,17 +166,22 @@ export function analyseStopFrames(frames, cadence) {
         by: track.by,
         speed: track.spd,
         // Legacy exports omit support and supply tracker estimates only.
-        usable: track.support == null || track.support === "observed",
+        usable: hasSampledTrackSpeed(track),
         classification: track.c === "dynamic" ? null : track.c || null,
       });
     }
   }
 
   const maxGap = 1.5 / cadence.retainedHz;
-  return joinUnambiguous([...trails.values()]).map(({ id, ids, rows }) => {
+  const recorded = [...trails.values()];
+  const trackList = joinFragments
+    ? joinUnambiguous(recorded)
+    : recorded.map((trail) => ({ ...trail, ids: [trail.id] }));
+  return trackList.map(({ id, ids, rows }) => {
     const samples = continuity(rows, maxGap);
     const counts = new Map();
     let minimum = null;
+    let trackMinimum = null;
     let maxAllowance = 0;
     let hasCoverageGap = samples[0].inZone || samples.at(-1).inZone;
     samples.forEach((row, i) => {
@@ -183,8 +190,11 @@ export function analyseStopFrames(frames, cadence) {
           row.classification,
           (counts.get(row.classification) ?? 0) + 1,
         );
-      if (row.inZone && row.usable && (!minimum || row.speed < minimum.speed))
-        minimum = row;
+      if (row.usable) {
+        if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
+        if (row.inZone && (!minimum || row.speed < minimum.speed))
+          minimum = row;
+      }
       if (row.inZone && !row.usable) hasCoverageGap = true;
       if (i > 0 && (row.inZone || samples[i - 1].inZone)) {
         const interval = row.time - samples[i - 1].time;
@@ -206,6 +216,7 @@ export function analyseStopFrames(frames, cadence) {
       samples,
       classification,
       minimum,
+      trackMinimum,
       clean: Boolean(minimum && ids.length === 1 && cleanPass(samples)),
       samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
       start: samples[0].time,

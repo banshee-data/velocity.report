@@ -54,7 +54,11 @@ import {
   surveySpeedText,
   surveySpeedTier,
 } from "./survey-model.js";
-import { trackSpeedBand } from "./survey-track-speed.js";
+import {
+  formatTrackSpeed,
+  hasSampledTrackSpeed,
+  trackSpeedBand,
+} from "./survey-track-speed.js";
 import {
   EXTREME_SPEED_PULSE_SECONDS,
   extremeSpeedPulse,
@@ -1259,11 +1263,13 @@ export async function mountScenePlayer({
     // Touching the camera lands the drone. Anything else means a drag is
     // undone by the next animation frame.
     onUserInput: () => setFlying(false),
-    onPlaybackKey: ui.surveyTraffic
-      ? (event) => viewportKeyHandler?.(event)
-      : null,
+    onPlaybackKey:
+      ui.surveyTraffic && !ui.fixedCamera
+        ? (event) => viewportKeyHandler?.(event)
+        : null,
     wheelZoomNeedsModifier: ui.wheelZoomNeedsModifier,
     onWheelPassed: ui.onWheelPassed,
+    inputEnabled: !ui.fixedCamera || Boolean(ui.cameraDebug),
   });
   teardown.onDispose(() => sceneCamera.dispose());
 
@@ -1440,7 +1446,7 @@ export async function mountScenePlayer({
               ),
             }
           : collection,
-        { publicSurvey: Boolean(ui.surveyTraffic) },
+        { publicSurvey: Boolean(ui.surveyTraffic), wireframe: ui.wireframe },
       );
       scene.add(vectorGroup);
       teardown.onDispose(() =>
@@ -1521,7 +1527,7 @@ export async function mountScenePlayer({
   flight = createSceneFlight({ vantages });
   if (useLevelOrbit && !flight.path.length)
     flight = createSceneFlight({ vantages: [{ ...vantages[0], fly: true }] });
-  const canFly = flight.path.length > 1 || useLevelOrbit;
+  const canFly = !ui.fixedCamera && (flight.path.length > 1 || useLevelOrbit);
   let orbitElevationDeg = hasReviewedElevation
     ? ui.orbitElevationDeg
     : undefined;
@@ -1531,11 +1537,15 @@ export async function mountScenePlayer({
   }
 
   // Open directly on the flight path so the first frame matches the orbit.
-  const openingView = canFly
-    ? flight.sample(0, orbitElevationDeg)
-    : vantages[0];
+  const openingView =
+    ui.fixedCamera ??
+    (canFly ? flight.sample(0, orbitElevationDeg) : vantages[0]);
+  const setCameraView = (view) =>
+    sceneCamera.applyVantage(view, {
+      distanceM: view.distance_m ?? ui.orbitDistanceM,
+    });
   if (openingView) {
-    sceneCamera.applyVantage(openingView, { distanceM: ui.orbitDistanceM });
+    setCameraView(openingView);
   }
 
   const surveyBasis = horizonBasis(vectorsPlacement?.up_sensor);
@@ -1572,6 +1582,13 @@ export async function mountScenePlayer({
   const cameraDebug = ui.cameraDebug;
   const debugElevation = cameraDebug?.querySelector("[data-camera-elevation]");
   const debugDistance = cameraDebug?.querySelector("[data-camera-distance]");
+  const debugPosition = cameraDebug?.querySelector("[data-camera-position]");
+  const debugTarget = cameraDebug?.querySelector("[data-camera-target]");
+  const debugBearing = cameraDebug?.querySelector("[data-camera-bearing]");
+  const debugView = cameraDebug?.querySelector("[data-camera-view]");
+  const debugCentre = debugView
+    ? new THREE.Vector3(...sceneCamera.groundPoint)
+    : null;
   const debugDirection = cameraDebug ? new THREE.Vector3() : null;
 
   function updateCameraDebug(active, target) {
@@ -1581,11 +1598,31 @@ export async function mountScenePlayer({
       Math.asin(THREE.MathUtils.clamp(-debugDirection.dot(beamUp), -1, 1)),
     );
     const elevation = `${angle.toFixed(1)}°`;
-    const distance = `${active.position.distanceTo(target).toFixed(1)} m`;
+    const distance = `${active.position.distanceTo(debugCentre ?? target).toFixed(1)} m`;
     if (debugElevation.textContent !== elevation)
       debugElevation.textContent = elevation;
     if (debugDistance.textContent !== distance)
       debugDistance.textContent = distance;
+    if (debugView) {
+      const coordinates = (vector) =>
+        vector
+          .toArray()
+          .map((value) => value.toFixed(2))
+          .join(", ");
+      const vantage = sceneCamera.currentVantage({ precise: true });
+      debugPosition.textContent = coordinates(active.position);
+      debugTarget.textContent = coordinates(target);
+      debugBearing.textContent = `${vantage.azimuth_deg.toFixed(1)}° · (${coordinates(debugDirection)})`;
+      const text = JSON.stringify(
+        {
+          ...vantage,
+          distance_m: sceneCamera.orbitDistanceM,
+        },
+        null,
+        2,
+      );
+      if (debugView.value !== text) debugView.value = text;
+    }
   }
 
   if (cameraDebug) {
@@ -1606,6 +1643,12 @@ export async function mountScenePlayer({
       foregroundOrigin,
       sceneryFrame,
     );
+    if (ui.wireframe) {
+      groundGroup.visible = !createOutline && state.gridVisible;
+      if (vectorGroup)
+        vectorGroup.visible =
+          !createOutline && state.vectorsVisible && contextAvailable;
+    }
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
         visual.setSceneryOutline(createOutline);
@@ -1630,7 +1673,12 @@ export async function mountScenePlayer({
   function labelFor(id) {
     let el = labels.get(id);
     if (!el) {
-      el = document.createElement("span");
+      el = document.createElement(ui.onTrackCard ? "button" : "span");
+      if (ui.onTrackCard) {
+        el.type = "button";
+        el.dataset.trackCard = id;
+        el.addEventListener("click", () => ui.onTrackCard(String(id)));
+      }
       el.className = "scene-label";
       el.dataset.trackId = id;
       el.style.visibility = "hidden";
@@ -1641,11 +1689,64 @@ export async function mountScenePlayer({
   }
 
   const projected = new THREE.Vector3();
+  const reviewOutline =
+    ui.reviewOutline && ui.labelLayer
+      ? document.createElementNS("http://www.w3.org/2000/svg", "svg")
+      : null;
+  const outlinePaths =
+    reviewOutline &&
+    [5, 1].map((width) => {
+      const path = document.createElementNS(reviewOutline.namespaceURI, "path");
+      path.setAttribute("stroke-width", width);
+      path.setAttribute("stroke-linejoin", "round");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("fill", "none");
+      reviewOutline.appendChild(path);
+      return path;
+    });
+  if (reviewOutline) {
+    outlinePaths[0].setAttribute("stroke", "#fff");
+    reviewOutline.setAttribute("class", "scene-review-outline");
+    reviewOutline.setAttribute("aria-hidden", "true");
+    ui.labelLayer.prepend(reviewOutline);
+    teardown.onDispose(() => reviewOutline.remove());
+  }
+
+  function positionReviewOutline(camera, width, height) {
+    if (!outlinePaths) return;
+    let line = "";
+    let colour = 0xffffff;
+    for (const id of focusedReviewTracks ?? []) {
+      const visual = visuals.get(id);
+      const box = visual?.edges;
+      if (!box?.visible) continue;
+      colour = visual.colour;
+      const position = box.geometry.getAttribute("position");
+      for (let i = 0; i < position.count; i += 2) {
+        const points = [i, i + 1].map((index) => {
+          projected
+            .fromBufferAttribute(position, index)
+            .applyMatrix4(box.matrixWorld)
+            .project(camera);
+          return Math.abs(projected.z) <= 1
+            ? `${(((projected.x + 1) * width) / 2).toFixed(1)},${(((1 - projected.y) * height) / 2).toFixed(1)}`
+            : null;
+        });
+        if (points.every(Boolean)) line += `M${points[0]}L${points[1]}`;
+      }
+    }
+    outlinePaths[1].setAttribute(
+      "stroke",
+      `#${colour.toString(16).padStart(6, "0")}`,
+    );
+    for (const path of outlinePaths) path.setAttribute("d", line);
+  }
 
   function positionLabels(camera, damp = false) {
     if (!ui.labelLayer) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    positionReviewOutline(camera, w, h);
     if (w !== labelWidth || h !== labelHeight) {
       labelAnchors = new WeakMap();
       labelWidth = w;
@@ -1696,6 +1797,7 @@ export async function mountScenePlayer({
     visuals.clear();
     for (const el of labels.values()) el.remove();
     labels.clear();
+    for (const path of outlinePaths ?? []) path.removeAttribute("d");
     pointCloud.update([], 0);
   }
 
@@ -1874,7 +1976,19 @@ export async function mountScenePlayer({
               : `${t.spd.toFixed(2)} m/s`
             : "speed unavailable";
         let text;
-        if (reviewing) {
+        if (ui.trackCards) {
+          const trackMinimum = ui.trackCards.get(String(t.id))?.[2];
+          const sampled = hasSampledTrackSpeed(t);
+          const minimum =
+            trackMinimum == null
+              ? "Speed unavailable"
+              : `Min ${formatTrackSpeed(trackMinimum * MPS_TO_MPH)}`;
+          const shown =
+            String(t.id) === ui.featuredTrackId ? "Granny" : minimum;
+          text = shown;
+          if (sampled && String(t.id) === ui.featuredTrackId)
+            text += ` · ${formatTrackSpeed(t.spd * MPS_TO_MPH)}`;
+        } else if (reviewing) {
           text = `Track ${t.id} · ${reviewedSpeed}`;
         } else if (!contextAvailable) {
           text = `${t.id} · excluded review period`;
@@ -1896,11 +2010,22 @@ export async function mountScenePlayer({
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
+          if (ui.reviewOutline)
+            label.toggleAttribute(
+              "data-track-focused",
+              Boolean(focusedReviewTracks?.has(t.id)),
+            );
           // These labels share a stacking context. Keep their true anchors and
           // paint the highest speed above any slower label it overlaps.
+          const minimum = ui.trackCards?.get(String(t.id))?.[2];
+          const stackingMph = ui.trackCards ? (minimum ?? 0) * MPS_TO_MPH : mph;
           label.style.zIndex = reviewing
             ? "999999"
-            : String(Math.round((Number.isFinite(mph) ? mph : 0) * 1000));
+            : String(
+                Math.round(
+                  (Number.isFinite(stackingMph) ? stackingMph : 0) * 1000,
+                ),
+              );
           label.style.color = trackSpeedReview
             ? speedTier === "extreme"
               ? "#000"
@@ -1913,13 +2038,15 @@ export async function mountScenePlayer({
           label.style.borderColor = surveyTraffic
             ? `#${colour.toString(16).padStart(6, "0")}`
             : "";
-          label.title = !contextAvailable
-            ? "Outside catalogued stationary review coverage"
-            : t.following
-              ? `Follower ${t.id} → leader ${t.following.leader_id || "unavailable"}; DRAC: ${t.following.drac_status ?? "unavailable"}; follower ${t.following.follower_speed_mps ?? "?"} m/s, leader ${t.following.leader_speed_mps ?? "?"} m/s; ${coverage.scoped ? "minimum within review coverage" : "whole-track minimum"} net time gap ${t.following.track_minimum_time_gap_s ?? "unavailable"} s (includes later evidence)`
-              : replaySpeed?.label
-                ? "Peak speed within this replay"
-                : "";
+          label.title = ui.trackCards
+            ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Granny" : `track ${t.id}`}`
+            : !contextAvailable
+              ? "Outside catalogued stationary review coverage"
+              : t.following
+                ? `Follower ${t.id} → leader ${t.following.leader_id || "unavailable"}; DRAC: ${t.following.drac_status ?? "unavailable"}; follower ${t.following.follower_speed_mps ?? "?"} m/s, leader ${t.following.leader_speed_mps ?? "?"} m/s; ${coverage.scoped ? "minimum within review coverage" : "whole-track minimum"} net time gap ${t.following.track_minimum_time_gap_s ?? "unavailable"} s (includes later evidence)`
+                : replaySpeed?.label
+                  ? "Peak speed within this replay"
+                  : "";
         }
       }
     }
@@ -1962,9 +2089,9 @@ export async function mountScenePlayer({
   // ---- transport ----------------------------------------------------------
 
   const state = {
-    seconds: 0,
+    seconds: ui.startSeconds ?? 0,
     // Capture freezes on one frame; nothing should advance on its own.
-    playing: !capture && !staged && autoplayScene(),
+    playing: !capture && !staged && !ui.startPaused && autoplayScene(),
     // Read from the markup so the selector is the one place the default lives.
     rate: Number(ui.rate?.value) || 1,
     pending: false,
@@ -3080,7 +3207,7 @@ export async function mountScenePlayer({
     if (releaseContext) renderer.forceContextLoss();
   };
 
-  const firstFrame = await show(0);
+  const firstFrame = await show(state.seconds);
   if (staged && !firstFrame) {
     session.dispose({ releaseContext: true });
     throw new SceneError(
@@ -3106,6 +3233,7 @@ export async function mountScenePlayer({
       placementURL,
       controlPointsToggle,
       cameraSelect: selector,
+      clickThrough,
     } = ui.scenery;
     const placement = vectorsPlacement
       ? fetch(placementURL, { signal })
@@ -3129,6 +3257,7 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
+          clickThrough,
           cutawayToggle,
           cutawayDefaultOn,
           revoke,
@@ -3139,14 +3268,15 @@ export async function mountScenePlayer({
           renderer,
           geography,
           roadAlignment,
-          cutaway: capture
-            ? null
-            : {
-                footprints: buildingMask.footprints,
-                basis: surveyBasis,
-                groundHeightAt: sceneCamera.groundHeightAt,
-                groundGeometry: groundGroup.children[0]?.geometry,
-              },
+          cutaway:
+            capture || ui.fixedCamera
+              ? null
+              : {
+                  footprints: buildingMask.footprints,
+                  basis: surveyBasis,
+                  groundHeightAt: sceneCamera.groundHeightAt,
+                  groundGeometry: groundGroup.children[0]?.geometry,
+                },
           onChange: markDirty,
           signal,
           embedded: ui.orbitPreview,
@@ -3155,6 +3285,7 @@ export async function mountScenePlayer({
           if (previewScenerySession) scenery.setSession(previewScenerySession);
           return;
         }
+        if (ui.fixedCamera) return scenery;
         sceneryCamera = cameras.createSceneryCamera(
           camera,
           sceneCamera,
@@ -3177,7 +3308,7 @@ export async function mountScenePlayer({
           void show(state.seconds);
           markDirty();
         });
-        if (geography?.controlPoints.length) {
+        if (controlPointsToggle && geography?.controlPoints.length) {
           const points = new THREE.Points(
             new THREE.BufferGeometry().setFromPoints(
               geography.controlPoints.map(({ position }) => position),
@@ -3422,6 +3553,7 @@ export async function mountScenePlayer({
       return () => clockListeners.delete(listener);
     },
   };
+  if (ui.fixedCamera) session.setCameraView = setCameraView;
   teardown.onDispose(() => clockListeners.clear());
 
   requestAnimationFrame(loop);
