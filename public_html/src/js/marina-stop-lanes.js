@@ -2,8 +2,8 @@
 // painter export in #1396 (placement gms:01M8W5Y49HY92RYPMT2V2EE57R).
 // Only vertices needed near the junction are included. The footprint is drawn
 // from their junction mouths and the DataSF street axes. The edges are estimates.
-export const MARINA_CAR_LENGTH_M = 4.5;
-export const marinaJunction = [
+const MARINA_CAR_LENGTH_M = 4.5;
+const marinaJunction = [
   [-8, 9.8],
   [14.4, 11.7],
   [14, 19],
@@ -99,24 +99,48 @@ function offset(x, y, { startX, startY, ux, uy }) {
   return [dx * ux + dy * uy, dy * ux - dx * uy];
 }
 
-const boundary = edges([...marinaJunction, marinaJunction[0]]);
+// Align the scoring box with the reviewed Marina Boulevard through lane.
+// Retain the old 4.5 m side clearance while squaring off the approach ends.
+const through = marinaLanes[0][2];
+const [{ ux: alongX, uy: alongY }] = edges([through.at(-1), through[0]]);
+const boxAxes = [
+  [alongY, -alongX],
+  [alongX, alongY],
+];
+const project = (x, y, [ux, uy]) => x * ux + y * uy;
+const boxBounds = boxAxes.map((axis) => {
+  const extent = marinaJunction.map(([x, y]) => project(x, y, axis));
+  return [
+    Math.min(...extent) - MARINA_CAR_LENGTH_M,
+    Math.max(...extent) + MARINA_CAR_LENGTH_M,
+  ];
+});
+const [[left, right], [near, far]] = boxBounds;
+export const marinaMinimumBox = [
+  [left, near],
+  [right, near],
+  [right, far],
+  [left, far],
+].map(([across, along]) => [
+  across * alongY + along * alongX,
+  -across * alongX + along * alongY,
+]);
+
+export function inMarinaMinimumBox({ x, y }) {
+  return boxAxes.every((axis, i) => {
+    const distance = project(x, y, axis);
+    const [min, max] = boxBounds[i];
+    return distance >= min - 1e-9 && distance <= max + 1e-9;
+  });
+}
+
 const lanes = marinaLanes.map(([name, width, points]) => ({
   name,
   halfWidth: width / 2,
   segments: edges(points),
 }));
 
-export function marinaCountedLane({ x, y }) {
-  const offsets = boundary.map((edge) => offset(x, y, edge));
-  if (
-    !offsets.every(([, cross]) => cross >= 0) &&
-    !offsets.some(([along, cross], i) => {
-      const outside = along - Math.max(0, Math.min(boundary[i].length, along));
-      return Math.hypot(outside, cross) <= MARINA_CAR_LENGTH_M;
-    })
-  )
-    return null;
-
+export function marinaLaneAt({ x, y }) {
   // Match the nearest path inside its own width, including the rounded joins.
   let lane = null;
   let nearest = Infinity;

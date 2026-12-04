@@ -1981,7 +1981,7 @@ export async function mountScenePlayer({
           const sampled = hasSampledTrackSpeed(t);
           const minimum =
             trackMinimum == null
-              ? "Speed unavailable"
+              ? "Min —"
               : `Min ${formatTrackSpeed(trackMinimum * MPS_TO_MPH)}`;
           const shown =
             String(t.id) === ui.featuredTrackId ? "Granny" : minimum;
@@ -3040,10 +3040,8 @@ export async function mountScenePlayer({
   }
 
   /**
-   * Draws region markers flat on the ground.
-   *
-   * Regions are a review annotation, not sensor data, so they are drawn as
-   * open rings: a filled disc would read as something the sensor saw.
+   * Draws review annotations as ground outlines. Rounded regions and polygon
+   * corners both use the recording's sensor coordinates.
    */
   function setRegions(regions) {
     for (const child of [...regionGroup.children]) {
@@ -3052,7 +3050,25 @@ export async function mountScenePlayer({
       child.material?.dispose();
     }
     for (const region of regions ?? []) {
-      regionGroup.add(buildRegionRing(region, groundY));
+      if (!region.corners) {
+        regionGroup.add(buildRegionRing(region, groundY));
+        continue;
+      }
+      const points = region.corners.map(([x, y]) => {
+        const base = [toSceneX(x), groundY, toSceneZ(y)];
+        const height = surveyGrounding?.onGround(base)[1] ?? groundY;
+        return new THREE.Vector3(base[0], height + 0.05, base[2]);
+      });
+      const outline = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(points),
+        new THREE.LineBasicMaterial({
+          color: 0xffc45c,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      );
+      outline.renderOrder = 12;
+      regionGroup.add(outline);
     }
     render();
   }

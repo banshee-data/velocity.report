@@ -52,7 +52,7 @@ function minimumMarker(minimum, start, x, y, allowance) {
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
-export function timeChart(track, width) {
+export function timeChart(track, width, { markBox = false } = {}) {
   const samples = track.samples.filter((row) => row.usable);
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const { start, end, minimum, samplingAllowance } = track;
@@ -113,14 +113,16 @@ export function timeChart(track, width) {
       const band = trackSpeedBand(row.speed, MPS_TO_MPH);
       marks += `<circle cx="${n(x(row.time), 1)}" cy="${n(y(row.speed * MPS_TO_MPH), 1)}" r="2" fill="${band.css}"/>`;
     }
-  const counted = samples.filter((row) => row.lane);
+  const counted = samples.filter((row) =>
+    markBox ? row.inMinimumBox : row.lane,
+  );
   if (counted.length)
-    marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>Samples inside the counted lanes and within one car length of the junction</title></path>`;
+    marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
   if (minimum) marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   if (track.trackMinimum) {
     const { time, speed } = track.trackMinimum;
     const mph = speed * MPS_TO_MPH;
-    marks += `<circle class="stop-track-minimum" cx="${n(x(time), 1)}" cy="${n(y(mph), 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+    marks += `<circle class="stop-track-minimum" cx="${n(x(time), 1)}" cy="${n(y(mph), 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';

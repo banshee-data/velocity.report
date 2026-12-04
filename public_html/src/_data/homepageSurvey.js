@@ -58,15 +58,18 @@ module.exports = async () => {
       start,
       end,
       minimum,
-      samples: samples.map(({ time, x, y, speed, usable, gap, lane }) => ({
-        time,
-        x,
-        y,
-        speed,
-        usable,
-        gap,
-        lane,
-      })),
+      samples: samples.map(
+        ({ time, x, y, speed, usable, gap, lane, inMinimumBox }) => ({
+          time,
+          x,
+          y,
+          speed,
+          usable,
+          gap,
+          lane,
+          inMinimumBox,
+        }),
+      ),
     },
     trackCards: tracks.map(({ id, start, end, trackMinimum }) => [
       id,
