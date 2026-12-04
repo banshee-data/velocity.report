@@ -318,10 +318,10 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const page = await context.newPage();
   consoleError(page);
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
-  const card = page.locator('[data-track-card="2b"]');
+  const card = page.locator('[data-track-card="2a"]');
   await card.click();
   await page
-    .getByRole("heading", { name: "Track 2b · 24.6 seconds" })
+    .getByRole("heading", { name: "Track 2a · 24.6 seconds" })
     .waitFor();
   assert.equal(await card.textContent(), "Min 0.02 mph");
   assert.equal(
@@ -1809,7 +1809,7 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
   assert.ok(Math.abs((await now()) - 164) <= 1);
   const selected = page.locator("[data-stop-candidate][aria-pressed=true]");
   await page
-    .locator('[data-stop-candidate="7g"][data-stop-highlight]')
+    .locator('[data-stop-candidate="7m"][data-stop-highlight]')
     .waitFor();
   const highlightedAt = await now();
   assert.ok(highlightedAt >= 167 && highlightedAt < 181);
@@ -1831,7 +1831,7 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
   await page.mouse.click(chartPoint.x, chartPoint.y);
   const fromChart = await now();
   await play.press("Enter");
-  assert.equal(await selected.getAttribute("data-stop-candidate"), "7g");
+  assert.equal(await selected.getAttribute("data-stop-candidate"), "7m");
   assert.ok(Math.abs((await now()) - fromChart) <= 1);
   await rate.selectOption("4");
   await page.waitForFunction(
