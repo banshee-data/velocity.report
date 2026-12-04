@@ -35,11 +35,11 @@ module.exports = async () => {
     northAzimuthDeg: site.north_azimuth_deg,
     vantages: [
       {
-        azimuth_deg: 164.45182377811557,
-        polar_deg: 67.88619810748558,
+        azimuth_deg: 169.47079977647843,
+        polar_deg: 70.7084628717822,
         zoom: 0.23698385792002744,
-        offset_x: 2.4670879639129155,
-        offset_y: -18.867837758227914,
+        offset_x: 7.060168622274734,
+        offset_y: -7.123401935607509,
         distance_m: 42.515280000000004,
       },
       {

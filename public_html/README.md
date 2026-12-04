@@ -260,8 +260,8 @@ select **Granny** to return to her loop. The white outline
 marks the selected road user. Reduced motion keeps the camera still during page scrolling.
 
 Speed cards show the lowest usable sample from the individual track inside the scoring box.
-The box is aligned with Marina Boulevard and extends 4.5 m before both approaches to the
-estimated junction. Its side clearance retains the previous 4.5 m margin. Camera debug draws
+The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
+estimated junction. It extends 4.5 m on either side across the road. Camera debug draws
 its amber outline and lists the actual corners in sensor metres. The separate lane minimum
 used for Marina survey sorting also requires the sample to fall in a reviewed travel lane.
 The footprint uses DataSF street axes and junction mouths. Lane widths and paths come from

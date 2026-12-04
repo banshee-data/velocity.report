@@ -3,6 +3,7 @@
 // Only vertices needed near the junction are included. The footprint is drawn
 // from their junction mouths and the DataSF street axes. The edges are estimates.
 const MARINA_CAR_LENGTH_M = 4.5;
+const MARINA_APPROACH_M = 3 * MARINA_CAR_LENGTH_M;
 const marinaJunction = [
   [-8, 9.8],
   [14.4, 11.7],
@@ -10,41 +11,53 @@ const marinaJunction = [
   [-8, 17],
 ];
 
+// Preserve the scoring box bearing while adding reviewed approach vertices.
+const eastboundInnerNear = [6.75, -2.88];
+const eastboundInnerFar = [5.33, 24.39];
+
 export const marinaLanes = [
   [
     "Marina eastbound inner",
     3.05,
     [
-      [5.33, 24.39],
+      [4.13, 46.61],
+      eastboundInnerFar,
       [5.85, 13.28],
-      [6.75, -2.88],
+      eastboundInnerNear,
+      [7.92, -19.08],
     ],
   ],
   [
     "Marina eastbound outer",
     3.21,
     [
+      [0.98, 46.93],
       [2.19, 24.7],
       [3.26, 13.67],
       [3.73, -2.58],
+      [4.97, -18.79],
     ],
   ],
   [
     "Marina westbound outer",
     3.18,
     [
+      [14.61, -18.74],
       [13.69, -3.58],
       [12.89, 9.56],
       [11.91, 25.74],
+      [10.68, 45.96],
     ],
   ],
   [
     "Marina westbound inner",
     3.05,
     [
+      [10.96, -18.38],
       [9.79, -3.19],
       [8.61, 9.83],
       [8.21, 26.11],
+      [7.26, 46.3],
     ],
   ],
   [
@@ -99,21 +112,20 @@ function offset(x, y, { startX, startY, ux, uy }) {
   return [dx * ux + dy * uy, dy * ux - dx * uy];
 }
 
-// Align the scoring box with the reviewed Marina Boulevard through lane.
-// Retain the old 4.5 m side clearance while squaring off the approach ends.
-const through = marinaLanes[0][2];
-const [{ ux: alongX, uy: alongY }] = edges([through.at(-1), through[0]]);
+// Keep one car length across the road and allow three at each approach.
+const [{ ux: alongX, uy: alongY }] = edges([
+  eastboundInnerNear,
+  eastboundInnerFar,
+]);
 const boxAxes = [
   [alongY, -alongX],
   [alongX, alongY],
 ];
 const project = (x, y, [ux, uy]) => x * ux + y * uy;
-const boxBounds = boxAxes.map((axis) => {
+const boxBounds = boxAxes.map((axis, i) => {
   const extent = marinaJunction.map(([x, y]) => project(x, y, axis));
-  return [
-    Math.min(...extent) - MARINA_CAR_LENGTH_M,
-    Math.max(...extent) + MARINA_CAR_LENGTH_M,
-  ];
+  const margin = i === 0 ? MARINA_CAR_LENGTH_M : MARINA_APPROACH_M;
+  return [Math.min(...extent) - margin, Math.max(...extent) + margin];
 });
 const [[left, right], [near, far]] = boxBounds;
 export const marinaMinimumBox = [

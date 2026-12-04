@@ -4,26 +4,39 @@ import { timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
 import { formatTrackSpeed } from "./survey-track-speed.js";
 
-const mapPoint = ([x, y]) => `${y},${-x}`;
+const mapCorners = marinaMinimumBox.map(([x, y]) => [y, -x]);
+const mapBox = mapCorners.join(" ");
+const [[mapLeft, mapRight], [mapTop, mapBottom]] = [0, 1].map((axis) => {
+  const positions = mapCorners.map((point) => point[axis]);
+  return [
+    Math.floor(Math.min(...positions)) - 1,
+    Math.ceil(Math.max(...positions)) + 1,
+  ];
+});
+const mapViewBox = [
+  mapLeft,
+  mapTop,
+  mapRight - mapLeft,
+  mapBottom - mapTop,
+].join(" ");
 
 function laneMap(track) {
-  const box = marinaMinimumBox.map(mapPoint).join(" ");
   const lanes = marinaLanes
     .map(
       ([, width, points]) =>
-        `<polyline points="${points.map(mapPoint).join(" ")}" stroke-width="${width}" />`,
+        `<polyline points="${points.map(([x, y]) => `${y},${-x}`).join(" ")}" stroke-width="${width}" />`,
     )
     .join("");
   const marker = (sample, fill, label) =>
     sample
       ? `<circle cx="${sample.y}" cy="${-sample.x}" r="0.85" fill="${fill}" stroke="#152026" stroke-width="0.25"><title>${label}</title></circle>`
       : "";
-  return `<svg viewBox="0 -21 27 35" role="img" aria-label="Plan of the scoring box, counted lanes and minimum-speed samples">
-    <polygon points="${box}" fill="#24363d"/>
+  return `<svg viewBox="${mapViewBox}" role="img" aria-label="Plan of the scoring box, counted lanes and minimum-speed samples">
+    <polygon points="${mapBox}" fill="#24363d"/>
     <g fill="none" stroke="#387579" stroke-opacity="0.32" stroke-linejoin="round" stroke-linecap="round">${lanes}</g>
-    <clipPath id="home-counted-area"><polygon points="${box}"/></clipPath>
+    <clipPath id="home-counted-area"><polygon points="${mapBox}"/></clipPath>
     <g fill="none" stroke="#66d9d0" stroke-opacity="0.72" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#home-counted-area)">${lanes}</g>
-    <polygon points="${box}" fill="none" stroke="#ffc45c" stroke-width="0.32"/>
+    <polygon points="${mapBox}" fill="none" stroke="#ffc45c" stroke-width="0.32"/>
     ${marker(track.minimum, "#63f0db", "Lane minimum")}${marker(track.trackMinimum, "#fff", "Track minimum inside the scoring box")}
     <circle data-home-track-map-sample r="0.65" stroke="#111b20" stroke-width="0.3" visibility="hidden"/>
     </svg>`;

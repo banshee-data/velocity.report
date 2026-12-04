@@ -235,16 +235,23 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await debug.waitFor();
   await debug
     .locator("[data-home-minimum-box]")
-    .filter({ hasText: /^\(-12\.26, 5\.07\).*\(18\.28, 23\.73\)/ })
+    .filter({ hasText: /^\(-11\.79, -3\.92\).*\(17\.81, 32\.72\)/ })
     .waitFor();
   const view = debug.getByRole("textbox", { name: "Camera view JSON" });
   await page.waitForFunction(() =>
     Boolean(document.querySelector("[data-camera-view]")?.value),
   );
   const start = JSON.parse(await view.inputValue());
-  assert.equal(start.distance_m, 42.515280000000004);
-  assert.ok(Math.abs(start.azimuth_deg - 164.45182377811557) < 1e-9);
-  assert.ok(Math.abs(start.offset_y - -18.867837758227914) < 1e-9);
+  for (const [key, value] of Object.entries({
+    azimuth_deg: 169.47079977647843,
+    polar_deg: 70.7084628717822,
+    zoom: 0.23698385792002744,
+    offset_x: 7.060168622274734,
+    offset_y: -7.123401935607509,
+    distance_m: 42.515280000000004,
+  })) {
+    assert.ok(Math.abs(start[key] - value) < 1e-9, `${key}: ${start[key]}`);
+  }
   assert.match(
     await debug.locator("[data-camera-distance]").textContent(),
     / m$/,
@@ -363,14 +370,14 @@ test("home speed cards show the individual track and can return to Granny", asyn
   await card.waitFor({ state: "visible" });
   await card.press("Enter");
   await page.getByRole("heading", { name: "Track 2a", exact: true }).waitFor();
-  assert.equal(await card.textContent(), "Min 8.54 mph");
+  assert.equal(await card.textContent(), "Min 0.02 mph");
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
-    "Track min 8.54 mph",
+    "Track min 0.02 mph",
   );
   assert.match(
     await page.locator("[data-home-lane-minimum]").textContent(),
-    /^Lane min 8\.54 mph/,
+    /^Lane min 0\.02 mph/,
   );
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
   assert.deepEqual(await ticks.allTextContents(), [

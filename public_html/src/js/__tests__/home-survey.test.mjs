@@ -17,11 +17,17 @@ const betweenLanes = { x: -8.25, y: 5.56 };
 
 import { timeChart } from "../survey-stop-review.js";
 
-test("the scoring box includes both approach ends and their boundaries", () => {
-  assert.ok(inMarinaMinimumBox({ x: 12.53, y: 6.38 }));
-  assert.ok(inMarinaMinimumBox({ x: 0.25, y: 22.16 }));
-  assert.ok(!inMarinaMinimumBox({ x: 13.2, y: 5 }));
-  assert.ok(!inMarinaMinimumBox({ x: 12, y: 23.8 }));
+test("the scoring box extends along both approaches and includes its boundaries", () => {
+  for (const point of [
+    { x: 13.3, y: -2 },
+    { x: 11.5, y: 30 },
+  ]) {
+    assert.ok(inMarinaMinimumBox(point));
+    assert.equal(marinaLaneAt(point), "Marina westbound outer");
+  }
+  assert.ok(!inMarinaMinimumBox({ x: 13, y: -4 }));
+  assert.ok(!inMarinaMinimumBox({ x: 11.5, y: 33 }));
+  assert.ok(!inMarinaMinimumBox({ x: 20, y: 14 }));
   assert.ok(marinaMinimumBox.every(([x, y]) => inMarinaMinimumBox({ x, y })));
 });
 
