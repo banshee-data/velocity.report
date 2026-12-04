@@ -1,0 +1,56 @@
+.home-track .scene-chip {
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  padding: 0.32rem 0.62rem;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-track .scene-chip[aria-pressed="true"] {
+  background: var(--scene-primary);
+  color: var(--scene-primary-ink);
+}
+.home-track .scene-chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.home-track .stop-review__chart {
+  width: 100%;
+  height: 102px;
+  display: block;
+  overflow: visible;
+  color: var(--text);
+}
+.home-track .stop-review__chart text {
+  fill: var(--mute);
+  font: 10px var(--mono);
+}
+.home-track .stop-review__chart .stop-grid {
+  stroke: var(--line-2);
+}
+.home-track .stop-review__chart .stop-current {
+  stroke: var(--text);
+  stroke-dasharray: 2 3;
+}
+.home-track .stop-review__chart .stop-series {
+  fill: none;
+  stroke-width: 1.6px;
+}
+.scene-review-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene-label[data-track-focused] {
+  box-shadow: 0 0 0 2px #fff;
+}
+.stop-counted-samples {
+  stroke: #66d9d0;
+  stroke-width: 1.5;
+}

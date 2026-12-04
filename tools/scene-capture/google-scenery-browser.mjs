@@ -47,6 +47,310 @@ async function waitStatus(page, pattern) {
   );
 }
 
+test("the homepage scrolls a fixed-camera replay and opts into Google on click", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1000, height: 800 },
+    serviceWorkers: "block",
+  });
+  const tiles = await mockTiles("marina-broderick");
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  const seenVideo = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname.endsWith("youtube-nocookie.com"))
+      seenVideo.push(request.url());
+  });
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  const toggle = page.getByRole("button", { name: "Google 3D imagery" });
+  const tracks = page.getByRole("region", {
+    name: "Granny · 63 seconds",
+    exact: true,
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-home-google-toggle]")?.disabled === false,
+  );
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(
+    await page.getByRole("switch", { name: "Fly", exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .locator("[data-home-canvas]")
+      .evaluate((canvas) => getComputedStyle(canvas).touchAction),
+    "auto",
+  );
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "Is it safe for granny to cross here?" })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await toggle.evaluate((button) =>
+      Boolean(button.closest(".home-survey__stage")),
+    ),
+    true,
+  );
+  assert.equal(await page.locator("[data-home-debug]").isVisible(), false);
+  assert.equal(
+    await page
+      .locator("[data-home-survey]")
+      .evaluate((node) => node.classList.contains("home-survey--scroll")),
+    true,
+  );
+  assert.equal(trace.requests.length, 0);
+  assert.equal(trace.modules.length, 0);
+  assert.equal(seenVideo.length, 0);
+  const stage = page.locator("[data-home-sticky]");
+  const stickyTop = await stage.evaluate((element) => {
+    const top = Number.parseFloat(getComputedStyle(element).top);
+    window.scrollBy({
+      top: element.getBoundingClientRect().top - top + 950,
+      behavior: "instant",
+    });
+    return top;
+  });
+  await page.waitForFunction(
+    (top) =>
+      Math.abs(
+        document.querySelector("[data-home-sticky]").getBoundingClientRect()
+          .top - top,
+      ) < 2,
+    stickyTop,
+  );
+  await page.evaluate(() => window.scrollBy({ top: 150, behavior: "instant" }));
+  await page.waitForFunction(
+    (top) =>
+      document.querySelector("[data-home-sticky]").getBoundingClientRect().top <
+      top - 40,
+    stickyTop,
+  );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await page.locator("[data-home-credits]").waitFor();
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    1,
+  );
+  assert.match(
+    await page.locator("[data-home-credits]").textContent(),
+    /Mock Aerial Survey/,
+  );
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  await page.locator("[data-home-credits]").waitFor({ state: "hidden" });
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    null,
+  );
+  const loop = tracks.getByRole("button", { name: "Stop looping" });
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  assert.equal(await tracks.getByRole("button").count(), 2);
+  assert.match(
+    await tracks.locator("[data-home-lane-minimum]").textContent(),
+    /Lane min 3\.22 mph · Marina westbound outer/,
+  );
+  await tracks
+    .getByRole("img", { name: "Selected track speed over time" })
+    .waitFor();
+  await tracks
+    .getByRole("img", {
+      name: "Plan of counted lanes and minimum-speed sample",
+    })
+    .waitFor();
+  await page.waitForFunction(() =>
+    Boolean(
+      document.querySelector(".scene-review-outline path")?.getAttribute("d"),
+    ),
+  );
+  assert.equal(
+    await page
+      .locator(".scene-review-outline path")
+      .first()
+      .getAttribute("stroke-width"),
+    "5",
+  );
+  await loop.click();
+  const retryLoop = tracks.getByRole("button", {
+    name: "Loop Granny again",
+  });
+  assert.equal(await retryLoop.getAttribute("aria-pressed"), "false");
+  await retryLoop.click();
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await tracks.isVisible(), true);
+  assert.equal(
+    await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    true,
+  );
+  await page.goto(server.url + "/?debug=true", {
+    waitUntil: "domcontentloaded",
+  });
+  const debug = page.locator("[data-home-debug]");
+  await debug.waitFor();
+  const view = debug.getByRole("textbox", { name: "Camera view JSON" });
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector("[data-camera-view]")?.value),
+  );
+  const start = JSON.parse(await view.inputValue());
+  assert.equal(start.distance_m, 42.515280000000004);
+  assert.ok(Math.abs(start.azimuth_deg - 164.45182377811557) < 1e-9);
+  assert.ok(Math.abs(start.offset_y - -18.867837758227914) < 1e-9);
+  assert.match(
+    await debug.locator("[data-camera-distance]").textContent(),
+    / m$/,
+  );
+  await page.locator("[data-home-canvas]").press("ArrowRight");
+  await page.waitForFunction(
+    (angle) =>
+      JSON.parse(document.querySelector("[data-camera-view]").value)
+        .azimuth_deg !== angle,
+    start.azimuth_deg,
+  );
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    1,
+  );
+  assert.equal(seenVideo.length, 0);
+});
+
+test("the homepage loops its featured track and can continue the recording", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    reducedMotion: "reduce",
+  });
+  await intercept(context, server);
+  await context.route(`${server.url}/`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        const track = config.featuredTrack;
+        assert.equal(track.id, "13");
+        assert.equal(Math.round(track.end - track.start), 63);
+        // Exercise the actual end-of-range transition with a short excerpt.
+        track.end = track.start + 1.5;
+        track.samples = track.samples.filter(({ time }) => time <= track.end);
+        track.minimum = null;
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.addInitScript(() => {
+    const state = (window.trackTest = { last: 0, wrapped: false });
+    new MutationObserver(() => {
+      const current = Number(
+        document.querySelector("[data-stop-playhead]")?.getAttribute("x1"),
+      );
+      if (!current) return;
+      if (state.last - current > 30) state.wrapped = true;
+      state.last = current;
+    }).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["x1"],
+    });
+  });
+  await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.trackTest.wrapped);
+  await page.getByRole("button", { name: "Stop looping" }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-home-track-speed]")?.textContent ===
+      "Track outside the current replay time",
+  );
+  await page.getByRole("button", { name: "Loop Granny again" }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-stop-playhead]")
+        ?.getAttribute("visibility") === "visible",
+  );
+});
+
+test("home speed cards show the individual track and can return to Granny", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+  await intercept(context, server);
+  await context.route(`${server.url}/`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        // Open on the end of this real pass, when its speed card is in view.
+        config.featuredTrack.start = 50.823851;
+        config.featuredTrack.samples = config.featuredTrack.samples.filter(
+          ({ time }) => time >= config.featuredTrack.start,
+        );
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
+  const card = page.locator('[data-track-card="2b"]');
+  await card.click();
+  await page
+    .getByRole("heading", { name: "Track 2b · 24.6 seconds" })
+    .waitFor();
+  assert.equal(await card.textContent(), "Min 0.02 mph");
+  assert.equal(
+    await page.locator("[data-home-track-minimum]").textContent(),
+    "Track min 0.02 mph",
+  );
+  assert.match(
+    await page.locator("[data-home-lane-minimum]").textContent(),
+    /^Lane min 9\.19 mph/,
+  );
+  const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
+  assert.deepEqual(await ticks.allTextContents(), [
+    "0s",
+    "5s",
+    "10s",
+    "15s",
+    "20s",
+    "24.6s",
+  ]);
+  await page.getByRole("button", { name: "Granny", exact: true }).click();
+  await page.getByRole("heading", { name: /^Granny ·/ }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Stop looping" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+});
+
 test("the survey flight keeps the active imagery and one Google root", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({

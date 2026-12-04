@@ -1,0 +1,76 @@
+const path = require("node:path");
+const fs = require("node:fs");
+const { sites } = require("./scenes.json");
+const { timelineFrames } = require("./surveys.js");
+
+module.exports = async () => {
+  const { analyseStopFrames, captureCadence } =
+    await import("../js/survey-stop-metrics.js");
+  const site = sites.find(({ id }) => id === "marina-broderick");
+  if (!site)
+    throw new Error(
+      "The homepage requires the Marina–Broderick survey in scenes.json.",
+    );
+  const dir = path.join(__dirname, "../scenes", site.id, "assets");
+  const part = path.join(dir, "part-000");
+  const readPart = (name) =>
+    JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
+  const tracks = analyseStopFrames(
+    timelineFrames(part, readPart("index.json").chunks),
+    captureCadence(readPart("header.json")),
+    { joinFragments: false },
+  );
+  const granny = tracks.find(
+    ({ id, classification }) => id === "13" && classification === "pedestrian",
+  );
+  if (!granny)
+    throw new Error(
+      "The Marina–Broderick replay is missing Granny’s pedestrian track (13).",
+    );
+  const { id, samples, start, end, classification, minimum, trackMinimum } =
+    granny;
+  return {
+    siteId: site.id,
+    assets: `${site.page}assets`,
+    northAzimuthDeg: site.north_azimuth_deg,
+    vantages: [
+      {
+        azimuth_deg: 164.45182377811557,
+        polar_deg: 67.88619810748558,
+        zoom: 0.23698385792002744,
+        offset_x: 2.4670879639129155,
+        offset_y: -18.867837758227914,
+        distance_m: 42.515280000000004,
+      },
+      {
+        azimuth_deg: 90.88941436264719,
+        polar_deg: 65.02140913183145,
+        zoom: 0.23698385792002744,
+        offset_x: 2.672044228790863,
+        offset_y: -16.148413410871765,
+        distance_m: 42.515280000000004,
+      },
+    ],
+    featuredTrack: {
+      id,
+      classification,
+      trackMinimum,
+      start,
+      end,
+      minimum,
+      samples: samples.map(({ time, x, y, speed, usable, gap, lane }) => ({
+        time,
+        x,
+        y,
+        speed,
+        usable,
+        gap,
+        lane,
+      })),
+    },
+    trackCards: tracks.map(({ id, start, end, trackMinimum }) => [
+      id,
+      [start, end, trackMinimum?.speed ?? null],
+    ]),
+  };
+};

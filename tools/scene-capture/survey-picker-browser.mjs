@@ -49,7 +49,7 @@ const loaded = "[data-picker-site-view] #scene-loading[hidden]";
 
 test("the root address serves the product homepage", async (t) => {
   const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext();
+  const context = await browser.newContext({ javaScriptEnabled: false });
   await offline(context, server);
   const page = await context.newPage();
   const response = await page.goto(`${server.url}/`, {
@@ -60,7 +60,8 @@ test("the root address serves the product homepage", async (t) => {
   assert.ok(
     await page
       .getByRole("heading", {
-        name: "Measure traffic speeds. Demand safer streets.",
+        name: "Is it safe for granny to cross here?",
+        level: 1,
       })
       .isVisible(),
   );

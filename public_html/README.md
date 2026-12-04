@@ -244,6 +244,30 @@ Google 3D imagery toggle. Opting in applies the layer to visible previews with a
 placement and shares a single root session across those previews. The original Soma
 recording has no accepted placement and uses the independent preview.
 
+### Setting the homepage camera
+
+Open the homepage with `?debug=true`. Drag to orbit, Shift-drag to pan, and scroll to zoom.
+The **Camera debug** panel shows scene-local position and target, azimuth, downward tilt,
+and distance to the scene centre. Copy the camera view JSON into either entry in
+[`src/_data/homepageSurvey.js`](src/_data/homepageSurvey.js). The viewport stays pinned while
+the first 1,000 pixels of page scroll interpolate between the two entries. A reduced-motion
+preference keeps the initial view still.
+
+The homepage starts playing as soon as the scene is ready and loops Granny, the 63-second
+pedestrian track `13`. **Stop looping** continues through the recording. Select a speed card
+to inspect that track's graph, then select **Granny** to return to her loop. The white outline
+marks the selected road user. Reduced motion keeps the camera still during page scrolling.
+
+Speed cards show the lowest usable sample from the whole individual track. The lane minimum
+shown separately in the graph and used for Marina survey sorting uses only samples in reviewed
+travel lanes within 4.5 m of the estimated junction. The plan shows where that sample was
+recorded. The footprint uses DataSF street axes and junction mouths. Lane widths and paths
+come from the independent Gerardus lane review in #1396. Uninitialised zero speeds and
+explicitly unsupported estimates do not contribute to either minimum.
+
+The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
+feature flag, browser key, and attribution. The toggle starts off on each visit.
+
 ## San Francisco driving game
 
 `/sf/` streams the existing S2 L13 city tiles. The default self-driving delivery route

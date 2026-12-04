@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { homeCameraVantage } from "../home-survey-model.js";
+import { marinaCountedLane } from "../marina-stop-lanes.js";
+import {
+  analyseStopFrames,
+  sortStopCandidates,
+} from "../survey-stop-metrics.js";
+
+const inside = { x: 13.22, y: 7.34 };
+const farAlongLane = { x: 13.69, y: -3.58 };
+const betweenLanes = { x: -8.25, y: 5.56 };
+
+import { timeChart } from "../survey-stop-review.js";
+
+test("minimum speed and ranking require an observed or usable sample in a counted junction lane", () => {
+  assert.equal(marinaCountedLane(inside), "Marina westbound outer");
+  assert.equal(marinaCountedLane(farAlongLane), null);
+  assert.equal(marinaCountedLane(betweenLanes), null);
+  assert.equal(marinaCountedLane({ x: 12, y: 22.9 }), "Marina westbound outer");
+  assert.equal(marinaCountedLane({ x: 12, y: 23.8 }), null);
+  const frame = (t, ...rows) => ({ t: t * 1e6, tr: rows });
+  const a = { id: "a", ...inside };
+  const b = { id: "b", ...inside };
+  const tracks = analyseStopFrames(
+    [
+      frame(0, { ...a, spd: 0 }, { ...b, ...farAlongLane, spd: 0.1 }),
+      frame(
+        1,
+        { ...a, spd: 0, support: "predicted" },
+        { ...b, ...betweenLanes, spd: 0.2 },
+      ),
+      frame(2, { ...a, spd: 1.44 }, { ...b, spd: 2, support: "observed" }),
+      frame(
+        3,
+        { ...a, ...betweenLanes, spd: 0, mspd: 1.44 },
+        { id: "c", ...farAlongLane, spd: 0.1 },
+      ),
+      frame(4, { id: "d", ...inside, spd: 0, mspd: 5 }),
+    ],
+    { retainedHz: 1 },
+    { joinFragments: false },
+  );
+  assert.deepEqual(
+    tracks.map(({ minimum }) => minimum?.speed),
+    [1.44, 2, undefined, 0],
+  );
+  assert.deepEqual(
+    tracks.map(({ trackMinimum }) => trackMinimum?.speed),
+    [0, 0.1, 0.1, 0],
+  );
+  assert.equal(tracks[0].minimum.lane, marinaCountedLane(inside));
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum").map(({ id }) => id),
+    ["d", "a", "b", "c"],
+  );
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum-desc").map(({ id }) => id),
+    ["b", "a", "d", "c"],
+  );
+});
+
+test("homepage scroll clamps at both ends and takes the shortest turn", () => {
+  const a = { azimuth_deg: 350, polar_deg: 50, distance_m: 80 };
+  const b = { azimuth_deg: 10, polar_deg: 62, distance_m: 60, offset_x: 4 };
+  assert.deepEqual(homeCameraVantage(a, b, 0.5), {
+    azimuth_deg: 0,
+    polar_deg: 56,
+    distance_m: 70,
+    offset_x: 2,
+    offset_y: 0,
+  });
+  assert.equal(homeCameraVantage(a, b, -1).azimuth_deg, 350);
+  assert.equal(homeCameraVantage(a, b, 2).azimuth_deg, 10);
+});
+
+test("a speed plot shows five-second ticks and a fractional track endpoint", () => {
+  const samples = [10, 23.2].map((time) => ({ time, speed: 1, usable: true }));
+  const { html } = timeChart({ start: 10, end: 23.2, samples }, 460);
+  assert.deepEqual(
+    [...html.matchAll(/class="stop-time-tick"[^>]*>([^<]+)/g)].map(
+      (match) => match[1],
+    ),
+    ["0s", "5s", "10s", "13.2s"],
+  );
+});

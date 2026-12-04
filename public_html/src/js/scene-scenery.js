@@ -26,54 +26,69 @@ function writeAcknowledgment(remember) {
   }
 }
 
+function setImageryToggle(toggle, enabled) {
+  if (toggle.type === "button")
+    toggle.setAttribute("aria-pressed", String(enabled));
+  else toggle.checked = enabled;
+}
+
 /** Shared opt-in for the survey player and the review page. */
 export function mountGoogleConsent({
   panel,
   toggle,
   revoke = panel.querySelector("[data-scenery-revoke]"),
+  clickThrough = false,
   available,
   setEnabled,
   signal,
 }) {
-  const dialog = panel.querySelector("dialog");
-  const remember = dialog.querySelector("input");
-  const allow = dialog.querySelector("[data-scenery-allow]");
-  let acknowledged = storedAcknowledgment();
+  const dialog = clickThrough ? null : panel.querySelector("dialog");
+  let acknowledged = !clickThrough && storedAcknowledgment();
   toggle.disabled = !available;
-  toggle.checked = false;
-  revoke.disabled = !acknowledged;
+  setImageryToggle(toggle, false);
+  if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
-    target.addEventListener(event, handler, { signal });
+    target?.addEventListener(event, handler, { signal });
 
   function off(message) {
-    toggle.checked = false;
+    setImageryToggle(toggle, false);
     setEnabled(false, message);
   }
 
   function forget(message) {
     acknowledged = false;
-    revoke.disabled = true;
+    if (revoke) revoke.disabled = true;
     off(message);
   }
 
-  on(toggle, "change", () => {
-    if (!toggle.checked) off();
-    else if (acknowledged) setEnabled(true);
-    else {
-      toggle.checked = false;
-      remember.checked = false;
-      dialog.showModal();
-    }
-  });
-  on(allow, "click", () => {
-    acknowledged = true;
-    if (remember.checked) writeAcknowledgment(true);
-    revoke.disabled = false;
-    dialog.close();
-    toggle.checked = true;
-    setEnabled(true);
-  });
-  on(dialog, "close", () => toggle.focus());
+  if (clickThrough) {
+    on(toggle, "click", () => {
+      if (toggle.disabled) return;
+      if (toggle.getAttribute("aria-pressed") === "true") off();
+      else setEnabled(true);
+    });
+  } else {
+    const remember = dialog.querySelector("input");
+    const allow = dialog.querySelector("[data-scenery-allow]");
+    on(toggle, "change", () => {
+      if (!toggle.checked) off();
+      else if (acknowledged) setEnabled(true);
+      else {
+        toggle.checked = false;
+        remember.checked = false;
+        dialog.showModal();
+      }
+    });
+    on(allow, "click", () => {
+      acknowledged = true;
+      if (remember.checked) writeAcknowledgment(true);
+      revoke.disabled = false;
+      dialog.close();
+      toggle.checked = true;
+      setEnabled(true);
+    });
+    on(dialog, "close", () => toggle.focus());
+  }
   on(revoke, "click", () => {
     writeAcknowledgment(false);
     // The storage event reaches other tabs. Staged viewers share this window.
@@ -95,7 +110,7 @@ export function mountGoogleConsent({
   return {
     inheritAcknowledgment() {
       acknowledged = true;
-      revoke.disabled = false;
+      if (revoke) revoke.disabled = false;
     },
   };
 }
@@ -130,6 +145,7 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  clickThrough = false,
   cutawayToggle,
   cutawayDefaultOn = false,
   revoke,
@@ -164,13 +180,14 @@ export function mountSceneScenery({
   }
 
   toggle.disabled = !key || !geography;
-  toggle.checked = false;
+  setImageryToggle(toggle, false);
   showStatus(
     !key
       ? "Google 3D imagery has no browser key configured."
       : !geography
         ? "This recording has no checked geographic placement."
         : "Google 3D imagery is off.",
+    clickThrough && toggle.disabled,
   );
   if (geography && registration) {
     const { sensor, cityOrigin, epoch, record, sceneToCity } = geography;
@@ -211,7 +228,7 @@ export function mountSceneScenery({
     layer = null;
     resetCutaway();
     createOutline = null;
-    toggle.checked = false;
+    setImageryToggle(toggle, false);
     creditBar.hidden = true;
     credits.textContent = "";
     delete panel.dataset.roadAlignment;
@@ -236,7 +253,7 @@ export function mountSceneScenery({
   async function start(session) {
     if (toggle.disabled || signal.aborted) return;
     const current = ++request;
-    toggle.checked = true;
+    setImageryToggle(toggle, true);
     showStatus("Starting Google 3D imagery…", true);
     enabledAt = performance.now();
     firstTileMs = undefined;
@@ -266,6 +283,7 @@ export function mountSceneScenery({
     consent = mountGoogleConsent({
       panel,
       toggle,
+      clickThrough,
       revoke,
       signal,
       available: Boolean(key && geography),
@@ -291,7 +309,7 @@ export function mountSceneScenery({
       ({ layer, createOutline, enabledAt } = active);
       resetCutaway();
       consent.inheritAcknowledgment();
-      toggle.checked = true;
+      setImageryToggle(toggle, true);
       onChange();
       return true;
     },
