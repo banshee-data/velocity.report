@@ -215,6 +215,8 @@ while preserving the path. It records two exact turn windows, the viewer correct
 physical-pose checks still needed when the capture volume returns.
 The [scene refresh](operations/scene-export-refresh-2026-11.md) records the subsequent exports,
 their source and registration choices, and the separate playback acceptance checks.
+The [Student-t refresh](operations/student-t-survey-refresh.md) records the pre53 tracker
+rerun, the updated speed statistics and reviewed lane windows across the public surveys.
 
 ## Terminology
 

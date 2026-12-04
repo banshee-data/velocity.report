@@ -170,26 +170,26 @@ func associationDigestScenarios() []associationDigestScenario {
 		return func(t *testing.T) []syntheticPassFrame { return syntheticPassFrames(t, p()) }
 	}
 	return []associationDigestScenario{
-		{"scene_default", scene, DefaultTrackerConfig, "b305f4eafd3428db"},
+		{"scene_default", scene, mahalanobisTrackerConfig, "b305f4eafd3428db"},
 		{"scene_likelihood", scene, func() TrackerConfig {
-			cfg := DefaultTrackerConfig()
+			cfg := mahalanobisTrackerConfig()
 			cfg.LikelihoodAssociationCost = true
 			return cfg
 		}, "4dbbdd09328ccadc"},
 		{"scene_likelihood_adaptive", scene, func() TrackerConfig {
-			cfg := DefaultTrackerConfig()
+			cfg := mahalanobisTrackerConfig()
 			cfg.LikelihoodAssociationCost = true
 			cfg.AdaptiveMeasurementNoise = true
 			return cfg
 		}, "8b535f07febe89ab"},
 		{"scene_tentative_priority_extent", scene, func() TrackerConfig {
-			cfg := DefaultTrackerConfig()
+			cfg := mahalanobisTrackerConfig()
 			cfg.TentativePriority = true
 			cfg.AssociationExtentCostWeight = 1
 			return cfg
 		}, "b576b4b9bfbd0171"},
 		{"scene_cascade_continuity", scene, func() TrackerConfig {
-			cfg := DefaultTrackerConfig()
+			cfg := mahalanobisTrackerConfig()
 			cfg.CascadedAssociation = true
 			cfg.OcclusionContinuity = DefaultOcclusionContinuity()
 			cfg.OcclusionContinuity.ContestedRejoin = true
@@ -205,10 +205,7 @@ func associationDigestScenarios() []associationDigestScenario {
 	}
 }
 
-func TestRobustLikelihoodCostOffLeavesTheShippedArithmetic(t *testing.T) {
-	if DefaultTrackerConfig().RobustLikelihoodAssociationCost {
-		t.Fatal("RobustLikelihoodAssociationCost defaults on; it must be measured against the shipped cost first")
-	}
+func TestMahalanobisArithmeticIsPreserved(t *testing.T) {
 	for _, s := range associationDigestScenarios() {
 		got := associationFingerprint(s.config(), s.frames(t))
 		t.Logf("%s: digest %s", s.name, got)

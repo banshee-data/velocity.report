@@ -65,7 +65,7 @@ func syntheticPassFrames(t *testing.T, pass l4perception.SyntheticPass) []synthe
 const syntheticOrigin = "test: synthetic pass in the sensor frame"
 
 func solidBodyConfig() TrackerConfig {
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.SolidBody = SolidBodyOptions{Enabled: true, OriginSource: syntheticOrigin}
 	return cfg
 }

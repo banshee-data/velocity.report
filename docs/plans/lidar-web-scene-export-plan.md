@@ -19,6 +19,8 @@ needs a site build, without replaying or re-exporting the source scenes. Physica
 remains separate from the viewer's coordinate contract.
 The subsequent [scene refresh report](../lidar/operations/scene-export-refresh-2026-11.md)
 records complete-source replays, export coverage, and rendered review under that correction.
+The [Student-t refresh](../lidar/operations/student-t-survey-refresh.md) updates the public
+trail and speed exports for `0.5.1-pre53`, with the existing placement and reviewed windows.
 The [survey box audit](../lidar/operations/survey-box-lifecycle-audit.md) documents whole-track
 speed display and Columbus classification follow-up across five exports.
 

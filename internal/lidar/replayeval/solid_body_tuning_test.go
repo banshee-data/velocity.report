@@ -80,6 +80,7 @@ func TestSolidBodyBlockAndExperimentsAreOneConfiguration(t *testing.T) {
 // the noise models A2 does not carry, and the OBB position model.
 func TestSolidBodyBlockNearEdgeRefusals(t *testing.T) {
 	l5 := l5WithBlock(candidateBlock())
+	l5.Association = nil
 	for _, refused := range []string{ExperimentAdaptiveUncertainty, ExperimentLikelihoodCost} {
 		if _, err := trackerConfigFor(l5, "", []string{refused}, nil); err == nil || !strings.Contains(err.Error(), "does not combine") {
 			t.Fatalf("%s over a near-edge block was accepted: %v", refused, err)
@@ -132,7 +133,9 @@ func TestShippedCandidateConfigIsTheScoredCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fromNames, err := trackerConfigFor(config.MustLoadDefaultConfig().L5.CvKfV1, "", candidateExperiments, nil)
+	legacy := config.MustLoadDefaultConfig().L5.CvKfV1
+	legacy.Association = nil
+	fromNames, err := trackerConfigFor(legacy, "", candidateExperiments, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

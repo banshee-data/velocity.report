@@ -233,10 +233,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   const debug = page.locator("[data-home-debug]");
   await debug.waitFor();
-  const boxCoordinates = await debug
+  await debug
     .locator("[data-home-minimum-box]")
-    .textContent();
-  assert.match(boxCoordinates, /^\(-12\.26, 5\.07\).*\(18\.28, 23\.73\)/);
+    .filter({ hasText: /^\(-12\.26, 5\.07\).*\(18\.28, 23\.73\)/ })
+    .waitFor();
   const view = debug.getByRole("textbox", { name: "Camera view JSON" });
   await page.waitForFunction(() =>
     Boolean(document.querySelector("[data-camera-view]")?.value),
@@ -359,9 +359,10 @@ test("home speed cards show the individual track and can return to Granny", asyn
   consoleError(page);
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  const card = page.locator('[data-track-card="2b"]');
-  await card.click();
-  await page.getByRole("heading", { name: "Track 2b", exact: true }).waitFor();
+  const card = page.locator('[data-track-card="2a"]');
+  await card.waitFor({ state: "visible" });
+  await card.press("Enter");
+  await page.getByRole("heading", { name: "Track 2a", exact: true }).waitFor();
   assert.equal(await card.textContent(), "Min 8.54 mph");
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
@@ -1149,7 +1150,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     "Median · P50",
   );
   const medianPoint = page.locator(".sv-lens__big:visible [data-speed-tone]");
-  assert.match(await medianPoint.textContent(), /^19\.5$/);
+  assert.equal(await medianPoint.textContent(), "18.9");
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
     "rgb(56, 189, 248)",
@@ -1842,13 +1843,16 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
   await rate.selectOption("1");
   const duration = Number(await timeline.getAttribute("aria-valuemax"));
   const width = await timeline.evaluate((canvas) => canvas.clientWidth);
-  await timeline.click({ position: { x: (width * 164) / duration, y: 16 } });
-  assert.ok(Math.abs((await now()) - 164) <= 1);
+  // Seek into the passage and allow any overlapping highlight to finish.
+  const seek = 175.5;
+  await timeline.click({ position: { x: (width * seek) / duration, y: 16 } });
+  const fromTimeline = await now();
+  assert.ok(Math.abs(fromTimeline - seek) <= 1);
   await play.press("Enter");
-  assert.ok(Math.abs((await now()) - 164) <= 1);
+  assert.ok(Math.abs((await now()) - fromTimeline) <= 1);
   const selected = page.locator("[data-stop-candidate][aria-pressed=true]");
   await page
-    .locator('[data-stop-candidate="7g"][data-stop-highlight]')
+    .locator('[data-stop-candidate="7m"][data-stop-highlight]')
     .waitFor();
   const highlightedAt = await now();
   assert.ok(highlightedAt >= 167 && highlightedAt < 181);
@@ -1870,7 +1874,7 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
   await page.mouse.click(chartPoint.x, chartPoint.y);
   const fromChart = await now();
   await play.press("Enter");
-  assert.equal(await selected.getAttribute("data-stop-candidate"), "7g");
+  assert.equal(await selected.getAttribute("data-stop-candidate"), "7m");
   assert.ok(Math.abs((await now()) - fromChart) <= 1);
   await rate.selectOption("4");
   await page.waitForFunction(

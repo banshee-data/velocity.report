@@ -17,6 +17,7 @@ func TestAssociationFilesMatchReplayAliasesAndLiveMapping(t *testing.T) {
 	}{{"control", "association-containment-control.json", false, false}, {"likelihood", "association-likelihood.json", true, false}, {"claim", "association-containment-claim.json", false, true}, {"both", "association-likelihood-claim.json", true, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			l5 := config.MustLoadDefaultConfig().L5.CvKfV1
+			l5.Association = nil
 			aliases := []string{ExperimentSolidBody, ExperimentSolidBodyContainment, ExperimentSolidBodyFullMembers}
 			if tc.likelihood {
 				aliases = append(aliases, ExperimentLikelihoodCost)

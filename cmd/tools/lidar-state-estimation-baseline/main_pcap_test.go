@@ -60,6 +60,7 @@ func TestMainRunsKirk0UnderAFrozenSplit(t *testing.T) {
 		"lidar-state-estimation-baseline",
 		"-corpus", "testdata/kirk0-corpus.json", "-index", "testdata/kirk0-index.json",
 		"-pcap-root", "../../../internal/lidar/perf", "-pcap-subdir", "pcap", "-warmup", "20",
+		"-tuning", "../../../config/experiments/weekend-following-baseline.json",
 		"-source-manifest", filepath.Join(dir, "source-manifest.json"), "-out", out,
 		"-evidence-dir", filepath.Join(dir, "evidence"), "-evidence-per-case", "-discard-evidence",
 		"-split-manifest", splitPath, "-survey-coverage", surveyPath,

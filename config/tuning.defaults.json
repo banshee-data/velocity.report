@@ -131,6 +131,13 @@
         "tall_height_metres": 0,
         "tall_length_floor_metres": 0,
         "exclusive_margin_metres": 0
+      },
+      "association": {
+        "likelihood_cost": false,
+        "student_t": {
+          "enabled": true
+        },
+        "containment_claim": false
       }
     }
   },

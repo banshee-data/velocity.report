@@ -44,6 +44,11 @@ func TestAssociationClaimRequiresContainedFullMembers(t *testing.T) {
 
 func TestAssociationConfigRoundTripAndDefaultOmission(t *testing.T) {
 	cfg := MustLoadDefaultConfig()
+	a := cfg.L5.CvKfV1.Association
+	if a == nil || a.StudentT == nil || !a.StudentT.Enabled || a.LikelihoodCost || a.ContainmentClaim {
+		t.Fatalf("default association %+v does not select Student-t alone", a)
+	}
+	cfg.L5.CvKfV1.Association = nil
 	plain, err := json.Marshal(cfg)
 	if err != nil || strings.Contains(string(plain), `"association":`) {
 		t.Fatal("absent option changed the default encoding", err)
