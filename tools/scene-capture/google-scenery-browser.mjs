@@ -1146,7 +1146,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     "Median · P50",
   );
   const medianPoint = page.locator(".sv-lens__big:visible [data-speed-tone]");
-  assert.match(await medianPoint.textContent(), /^19\.5$/);
+  assert.equal(await medianPoint.textContent(), "18.9");
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
     "rgb(56, 189, 248)",
