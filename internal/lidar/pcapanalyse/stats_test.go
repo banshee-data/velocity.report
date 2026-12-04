@@ -44,4 +44,30 @@ func TestAccumulatorSeparatesSensorAndCaptureClocks(t *testing.T) {
 	if s.Expected != nil || s.Missing != nil || s.CaptureTimeBackwards != 1 || s.InvalidSensorTime != 1 || s.AzimuthBackwards != 1 {
 		t.Fatalf("mixed capture stats = %+v", s)
 	}
+	if s.CaptureSeconds != 0.3 {
+		t.Errorf("capture span = %g s after a backwards timestamp, want 0.3 s", s.CaptureSeconds)
+	}
+}
+
+func TestAccumulatorIncludesBackwardStepInMaximum(t *testing.T) {
+	a := accumulator{stream: Stream{ReturnModes: make(map[uint8]uint64)}}
+	m := parse.PacketMetadata{Azimuths: [10]uint16{10000, 10020, 10040, 5040, 5060, 5080, 5100, 5120, 5140, 5160}}
+	a.observe(m, time.Unix(1000, 0))
+	s := a.finish()
+	if s.LargestAzimuthStepDeg != 50 || s.AzimuthBackwards != 1 || s.AzimuthStepsOverOneDeg != 0 || s.AzimuthWraps != 0 {
+		t.Fatalf("azimuth stats = %+v", s)
+	}
+}
+
+func TestAccumulatorCountsBackwardSensorClock(t *testing.T) {
+	a := accumulator{stream: Stream{ReturnModes: make(map[uint8]uint64)}}
+	start := time.Unix(1000, 0)
+	m := parse.PacketMetadata{SensorTime: start}
+	a.observe(m, start)
+	m.SensorTime = start.Add(-time.Millisecond)
+	a.observe(m, start.Add(time.Millisecond))
+	s := a.finish()
+	if s.SensorTimeBackwards != 1 || s.CaptureTimeBackwards != 0 || s.SensorPacketMS.Min != -1 {
+		t.Fatalf("clock stats = %+v", s)
+	}
 }

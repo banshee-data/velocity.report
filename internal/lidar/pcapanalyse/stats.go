@@ -2,11 +2,14 @@
 package pcapanalyse
 
 import (
+	"math"
 	"sort"
 	"time"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l1packets/parse"
 )
+
+const bucketDuration = 10 * time.Second
 
 // Range summarises a measurement without retaining an entry per packet.
 type Range struct {
@@ -108,6 +111,7 @@ type accumulator struct {
 	stream                          Stream
 	sequences                       sequenceSpans
 	captureFirst, captureLast       time.Time
+	captureEnd                      time.Time
 	sensorLast                      time.Time
 	wrapCaptureLast, wrapSensorLast time.Time
 	lastAzimuth                     uint16
@@ -137,6 +141,9 @@ func (a *accumulator) observe(m parse.PacketMetadata, received time.Time) {
 		}
 	}
 	a.captureLast = received
+	if received.After(a.captureEnd) {
+		a.captureEnd = received
+	}
 	if m.SensorTime.IsZero() {
 		s.InvalidSensorTime++
 	} else if !a.sensorLast.IsZero() {
@@ -151,7 +158,7 @@ func (a *accumulator) observe(m parse.PacketMetadata, received time.Time) {
 		if a.seenAzimuth {
 			const turn = parse.ROTATION_MAX_UNITS
 			step := (int(angle)-int(a.lastAzimuth)+turn+turn/2)%turn - turn/2
-			s.LargestAzimuthStepDeg = max(s.LargestAzimuthStepDeg, float64(step)*parse.AZIMUTH_RESOLUTION)
+			s.LargestAzimuthStepDeg = max(s.LargestAzimuthStepDeg, math.Abs(float64(step))*parse.AZIMUTH_RESOLUTION)
 			if step > 100 {
 				s.AzimuthStepsOverOneDeg++
 			} else if step < 0 {
@@ -176,13 +183,13 @@ func (a *accumulator) observeWrap(received, sensor time.Time) {
 	}
 	a.wrapCaptureLast, a.wrapSensorLast = received, sensor
 	if a.wrapsByBucket != nil && !received.Before(a.captureFirst) {
-		a.wrapsByBucket[int64(received.Sub(a.captureFirst)/(10*time.Second))]++
+		a.wrapsByBucket[int64(received.Sub(a.captureFirst)/bucketDuration)]++
 	}
 }
 
 func (a *accumulator) finish() Stream {
 	s := a.stream
-	s.CaptureSeconds = a.captureLast.Sub(a.captureFirst).Seconds()
+	s.CaptureSeconds = a.captureEnd.Sub(a.captureFirst).Seconds()
 	s.Duplicates, s.Reordered = a.sequences.duplicates, a.sequences.reordered
 	if spans := a.sequences.ranges; s.Numbered > 0 && s.Numbered == s.Valid {
 		expected := uint64(spans[len(spans)-1].high-spans[0].low) + 1

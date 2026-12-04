@@ -9,6 +9,7 @@ import (
 	"net"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l1packets/network"
 	"github.com/banshee-data/velocity.report/internal/lidar/l1packets/parse"
@@ -16,6 +17,9 @@ import (
 	"github.com/google/gopacket/layers"
 	"github.com/google/gopacket/pcap"
 )
+
+// Limit dense output when a corrupt capture clock spans years.
+const maxReportBuckets = 1_000_000
 
 // Report holds the measurements for streams on one capture's selected port.
 type Report struct {
@@ -71,7 +75,7 @@ func Scan(file string, port int, buckets bool) (Report, error) {
 		}
 		ip := packet.NetworkLayer()
 		udp, ok := packet.TransportLayer().(*layers.UDP)
-		if !ok || ip == nil {
+		if !ok || ip == nil || int(udp.DstPort) != r.Port {
 			continue
 		}
 		k := flow{ip.NetworkFlow(), udp.TransportFlow()}
@@ -100,37 +104,50 @@ func Scan(file string, port int, buckets bool) (Report, error) {
 	if len(streams) == 0 {
 		return r, fmt.Errorf("no UDP datagrams on destination port %d", r.Port)
 	}
+	ordered := make([]*accumulator, 0, len(streams))
 	for _, a := range streams {
-		s := a.finish()
-		r.Streams = append(r.Streams, s)
-		for index, count := range a.wrapsByBucket {
-			offset := 10 * index
-			elapsed := min(10, s.CaptureSeconds-float64(offset))
-			rate := float64(0)
-			if elapsed > 0 {
-				rate = float64(count) / elapsed
-			}
-			r.Buckets = append(r.Buckets, Bucket{
-				Source: s.Source, Destination: s.Destination, OffsetSeconds: offset, Wraps: count, Hz: rate,
-			})
-		}
+		ordered = append(ordered, a)
 	}
-	sort.Slice(r.Streams, func(i, j int) bool {
-		a, b := r.Streams[i], r.Streams[j]
+	sort.Slice(ordered, func(i, j int) bool {
+		a, b := ordered[i].stream, ordered[j].stream
 		if a.Source != b.Source {
 			return a.Source < b.Source
 		}
 		return a.Destination < b.Destination
 	})
-	sort.Slice(r.Buckets, func(i, j int) bool {
-		a, b := r.Buckets[i], r.Buckets[j]
-		if a.Source != b.Source {
-			return a.Source < b.Source
+	for _, a := range ordered {
+		r.Streams = append(r.Streams, a.finish())
+		if buckets && a.stream.Valid > 0 {
+			if err := r.appendBuckets(a); err != nil {
+				return r, err
+			}
 		}
-		if a.Destination != b.Destination {
-			return a.Destination < b.Destination
-		}
-		return a.OffsetSeconds < b.OffsetSeconds
-	})
+	}
 	return r, nil
+}
+
+func (r *Report) appendBuckets(a *accumulator) error {
+	duration := a.captureEnd.Sub(a.captureFirst)
+	last := int64(duration / bucketDuration)
+	// Skip an unobserved trailing window when the last packet lands on its boundary.
+	if last > 0 && duration%bucketDuration == 0 && a.wrapsByBucket[last] == 0 {
+		last--
+	}
+	if last+1 > int64(maxReportBuckets-len(r.Buckets)) {
+		return fmt.Errorf("capture exceeds %d ten-second windows; rerun without --stats-10s", maxReportBuckets)
+	}
+	for index := int64(0); index <= last; index++ {
+		offset := time.Duration(index) * bucketDuration
+		elapsed := min(bucketDuration, duration-offset)
+		count := a.wrapsByBucket[index]
+		rate := 0.0
+		if elapsed > 0 {
+			rate = float64(count) / elapsed.Seconds()
+		}
+		r.Buckets = append(r.Buckets, Bucket{
+			Source: a.stream.Source, Destination: a.stream.Destination,
+			OffsetSeconds: int64(offset / time.Second), Wraps: count, Hz: rate,
+		})
+	}
+	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func TestScanClassicAndPCAPNG(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "capture."+name)
 			writeFixture(t, path, ng)
 			report, err := Scan(path, 0, true)
-			if err != nil || report.Port != 2369 || len(report.Streams) != 2 {
+			if err != nil || report.Port != 2369 || len(report.Streams) != 3 {
 				t.Fatalf("report = %+v, error = %v", report, err)
 			}
 			s := report.Streams[0]
@@ -37,10 +38,62 @@ func TestScanClassicAndPCAPNG(t *testing.T) {
 			if _, err := Scan(path, 2371, false); err == nil {
 				t.Fatal("accepted a port without datagrams")
 			}
+			if _, err := Scan(path, -1, false); err == nil {
+				t.Fatal("accepted an invalid UDP port")
+			}
 		})
 	}
 	if _, err := Scan(filepath.Join(t.TempDir(), "missing"), 2369, false); err == nil {
 		t.Fatal("accepted a missing capture")
+	}
+}
+
+func TestScanReportsEmptyCaptureWindows(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "capture.pcap")
+	writeFixture(t, path, false, 0, time.Second, 25*time.Second)
+	report, err := Scan(path, 2369, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Buckets) != 5 {
+		t.Fatalf("buckets = %+v", report.Buckets)
+	}
+	for i, want := range []Bucket{
+		{OffsetSeconds: 0, Wraps: 1, Hz: 0.1},
+		{OffsetSeconds: 10, Wraps: 0, Hz: 0},
+		{OffsetSeconds: 20, Wraps: 1, Hz: 0.2},
+		{OffsetSeconds: 0, Wraps: 1, Hz: 0},
+		{OffsetSeconds: 0, Wraps: 1, Hz: 0},
+	} {
+		got := report.Buckets[i]
+		if got.OffsetSeconds != want.OffsetSeconds || got.Wraps != want.Wraps || got.Hz != want.Hz {
+			t.Errorf("bucket %d = %+v, want offset %d, wraps %d, rate %g", i, got, want.OffsetSeconds, want.Wraps, want.Hz)
+		}
+	}
+}
+
+func TestBucketCaptureEnd(t *testing.T) {
+	start := time.Unix(1769904000, 0)
+	a := &accumulator{captureFirst: start, captureEnd: start.Add(bucketDuration), wrapsByBucket: map[int64]uint64{0: 1}}
+	var report Report
+	if err := report.appendBuckets(a); err != nil || len(report.Buckets) != 1 {
+		t.Fatalf("unexpected bucket after capture end: %+v (%v)", report.Buckets, err)
+	}
+	a.wrapsByBucket[1] = 1
+	report.Buckets = nil
+	if err := report.appendBuckets(a); err != nil || len(report.Buckets) != 2 || report.Buckets[1].Wraps != 1 {
+		t.Fatalf("lost wrap at capture end: %+v (%v)", report.Buckets, err)
+	}
+}
+
+func TestScanBoundsBucketOutput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "capture.pcap")
+	writeFixture(t, path, false, 0, time.Second, (maxReportBuckets+1)*bucketDuration)
+	if _, err := Scan(path, 2369, true); err == nil || !strings.Contains(err.Error(), "--stats-10s") {
+		t.Fatalf("dense bucket limit error = %v", err)
+	}
+	if _, err := Scan(path, 2369, false); err != nil {
+		t.Fatalf("capture health without timeline: %v", err)
 	}
 }
 
@@ -61,7 +114,7 @@ func TestScanRejectsTruncatedCapture(t *testing.T) {
 	}
 }
 
-func writeFixture(t *testing.T, path string, ng bool) {
+func writeFixture(t *testing.T, path string, ng bool, offsets ...time.Duration) {
 	t.Helper()
 	f, err := os.Create(path)
 	if err != nil {
@@ -90,17 +143,19 @@ func writeFixture(t *testing.T, path string, ng bool) {
 		writePacket = w.WritePacket
 	}
 	start := time.Unix(1769904000, 0)
-	for i, seq := range []uint32{40, 41, 43, 44, 10, 5} {
+	for i, seq := range []uint32{40, 41, 43, 44, 10, 5, 9, 11} {
 		eth := &layers.Ethernet{SrcMAC: net.HardwareAddr{0, 1, 2, 3, 4, 5}, DstMAC: net.HardwareAddr{0, 1, 2, 3, 4, 6}, EthernetType: layers.EthernetTypeIPv4}
 		ip := &layers.IPv4{Version: 4, IHL: 5, TTL: 64, Protocol: layers.IPProtocolUDP, SrcIP: net.IPv4(192, 0, 2, 1), DstIP: net.IPv4(192, 0, 2, 3)}
 		udp := &layers.UDP{SrcPort: 10000, DstPort: 2369}
 		if i == 4 {
 			udp.DstPort = 2370
 		} else if i == 5 {
+			ip.DstIP = net.IPv4(192, 0, 2, 4)
+		} else if i == 6 {
 			ip.SrcIP = net.IPv4(192, 0, 2, 2)
 		}
 		p := make([]byte, parse.PACKET_SIZE_SEQUENCE)
-		for j := range parse.BLOCKS_PER_PACKET {
+		for j := 0; j < parse.BLOCKS_PER_PACKET; j++ {
 			p[j*parse.BLOCK_SIZE], p[j*parse.BLOCK_SIZE+1] = 0xff, 0xee
 			binary.LittleEndian.PutUint16(p[j*parse.BLOCK_SIZE+2:], uint16((35800+20*i+20*j)%36000))
 		}
@@ -115,8 +170,17 @@ func writeFixture(t *testing.T, path string, ng bool) {
 			eth, ip, udp, gopacket.Payload(p)); err != nil {
 			t.Fatal(err)
 		}
-		if err := writePacket(gopacket.CaptureInfo{Timestamp: start.Add(time.Duration(i) * time.Millisecond),
-			CaptureLength: len(b.Bytes()), Length: len(b.Bytes())}, b.Bytes()); err != nil {
+		offset := time.Duration(i) * time.Millisecond
+		if i < len(offsets) {
+			offset = offsets[i]
+		}
+		data, originalLength := b.Bytes(), len(b.Bytes())
+		if i == 7 {
+			// Enough bytes to match the port filter, but no complete UDP header.
+			data = data[:14+20+4]
+		}
+		if err := writePacket(gopacket.CaptureInfo{Timestamp: start.Add(offset),
+			CaptureLength: len(data), Length: originalLength}, data); err != nil {
 			t.Fatal(err)
 		}
 	}
