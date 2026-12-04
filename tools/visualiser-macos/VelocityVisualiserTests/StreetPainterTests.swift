@@ -944,18 +944,22 @@ struct StreetStyleTests {
         #expect(saved.plan.count == 4)
 
         painter.tool = .select
+        click(painter, plan(0, 0))
         drag(painter, from: saved.plan[0], to: plan(-3, -3))
         await painter.save(author: "Reviewer")
+        #expect(service.streetUseEdits.count == 2)
         let update = try #require(service.streetUseEdits.last?.edits.first)
         #expect(update.upsert.featureID == saved.featureID)
         #expect(update.expectedRowID == saved.rowID)
 
         let edited = try #require(painter.edit.marks.first)
-        click(painter, edited.plan[0])
-        _ = painter.key(.delete)
+        click(painter, plan(0, 0))
+        #expect(painter.key(.delete))
         await painter.save(author: "Reviewer")
+        #expect(service.streetUseEdits.count == 3)
         let removal = try #require(service.streetUseEdits.last?.edits.first)
         #expect(removal.removeFeatureID == saved.featureID)
+        #expect(removal.expectedRowID == edited.rowID)
         #expect(painter.edit.marks.isEmpty)
     }
 
