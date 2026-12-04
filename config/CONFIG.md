@@ -801,7 +801,9 @@ A claim requires `solid_body.enabled`, `full_members` and `containment`.
 Likelihood cost is refused with `near_edge_tracking`, whose A2 gate does not carry
 the likelihood noise model; mixing a tuning file and replay aliases cannot bypass
 that refusal.
-Startup and offline replay share the mapping. Existing `likelihood_cost` and
+Startup and offline replay share the mapping. The running server can replay
+with a named file whose association block matches startup. To change that
+block, start the server with the selected tuning file. Existing `likelihood_cost` and
 `containment_claim` replay aliases add the same options; full-membership input
 can come from the tuning block. The fixed tuning files record the earlier comparisons.
 The containment and Gaussian arms reproduce

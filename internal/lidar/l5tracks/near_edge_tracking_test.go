@@ -518,11 +518,11 @@ func TestTheGateUsesA2OnlyForABodyCentreTrackedBody(t *testing.T) {
 func TestTheIdentitySceneIsUnchangedWithoutFaces(t *testing.T) {
 	// The scripted identity scenes carry no member geometry, so under
 	// near-edge tracking every body stays on the medoid and the tracks must
-	// be exactly the default's: the option cannot change identity where it
+	// match the Mahalanobis control: the option cannot change identity where it
 	// has nothing to measure.
 	pass := l4perception.DefaultSyntheticPass()
 	frames := syntheticPassFrames(t, pass)
-	on, off := NewTracker(nearEdgeTrackingConfig()), NewTracker(DefaultTrackerConfig())
+	on, off := NewTracker(nearEdgeTrackingConfig()), NewTracker(mahalanobisTrackerConfig())
 	for _, f := range frames {
 		stripped := make([]WorldCluster, len(f.clusters))
 		for i, c := range f.clusters {
