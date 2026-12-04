@@ -25,8 +25,8 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
 
 The **VelocityReport** target builds one app for both device families. For signing, use
-Xcode 26 or newer. Register the explicit bundle ID **`report.velocity.pcapture`**
-and create the matching iOS app record. The release script defaults to this ID.
+Xcode 26 or newer. Use the registered bundle ID **`report.velocity.pcapture`** and
+App Store Connect record **`6842736039`**. The release script defaults to that bundle ID.
 The [distribution plan](../../docs/ui/ios-capture-and-perception.md#app-identities-and-distribution)
 covers the cutover from earlier builds and the Perception record.
 Sign into the correct developer team in Xcode or provide an approved
