@@ -377,3 +377,7 @@ In order, the local replays took 135, 223 and 235 seconds alongside other valida
 The overnight budget needs a timed case on the worker with its evidence database enabled.
 The [screen specification](../../../data/experiments/l5id/l5id0025.md#worker-and-pilot) records
 the worker toolchain, disk requirement and verified Ashbury capture path.
+
+The [completed development-site screen](student-t-development-sites-2026-12.md) includes
+Student-t on the shipped geometry scored against the same frozen Marina passages, plus
+the three-arm comparison across 18 development sites.
