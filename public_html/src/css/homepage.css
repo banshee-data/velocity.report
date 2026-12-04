@@ -1575,8 +1575,8 @@ section {
   position: absolute;
   right: clamp(0.65rem, 2vw, 1.5rem);
   bottom: 2.2rem;
-  max-width: min(28rem, calc(100% - 1.3rem));
-  padding: 0.55rem;
+  width: min(13rem, calc(100% - 1.3rem));
+  padding: 0.45rem 0.55rem;
   border: 1px solid #536e72;
   border-radius: 0.75rem;
   background: rgb(9 16 21 / 94%);
@@ -1584,21 +1584,27 @@ section {
 .home-survey__google {
   display: block;
   width: 100%;
-  min-height: 48px;
-  padding: 0.55rem 1.25rem;
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
   border: 1px solid var(--emerald);
   border-radius: 0.45rem;
   background: var(--emerald-4);
   color: #fff;
   font: inherit;
-  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  font-size: 0.86rem;
   font-weight: 650;
   cursor: pointer;
 }
-.home-survey__google:hover:not(:disabled),
-.home-survey__google[aria-pressed="true"] {
+.home-survey__google:hover:not(:disabled) {
   background: var(--emerald);
   color: var(--scene-primary-ink);
+}
+.home-survey__google[aria-pressed="true"],
+.home-survey__google[aria-pressed="true"] + .home-survey__privacy,
+.home-survey__imagery:has(.home-survey__google[aria-pressed="true"]):has(
+    .home-survey__status[hidden]
+  ) {
+  display: none;
 }
 .home-survey__google:disabled {
   cursor: default;
@@ -1626,6 +1632,11 @@ section {
 .home-track__details h2 {
   margin: 0 0 0.4rem;
   font-size: 1rem;
+}
+.home-track__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 .home-track__details p,
 .home-track__map figcaption {
@@ -1657,15 +1668,29 @@ section {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .home-track__map {
-    max-width: 8.5rem;
+  .home-track__details h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .home-track__controls .scene-chip {
+    min-height: 44px;
+  }
+  .home-track__minima {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.65rem;
+  }
+  .home-track__details [data-home-track-speed],
+  .home-track__details [data-home-lane-name],
+  .home-track__map figcaption {
+    display: none;
   }
   .home-track__map svg {
     width: 2.85rem;
     height: 3.5rem;
-  }
-  .home-track__map figcaption {
-    font-size: 0.65rem;
   }
 }
 .home-survey__debug {

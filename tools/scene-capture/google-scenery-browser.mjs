@@ -54,9 +54,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     serviceWorkers: "block",
   });
   const tiles = await mockTiles("marina-broderick");
+  let rejectImagery = false;
   const trace = await intercept(context, server, (route, url) => {
     if (url.pathname.endsWith("root.json"))
-      return route.fulfill({ json: tiles.root });
+      return route.fulfill(
+        rejectImagery ? { status: 403 } : { json: tiles.root },
+      );
     if (url.pathname.endsWith("site.json"))
       return route.fulfill({ json: tiles.site });
     return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
@@ -72,9 +75,9 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       seenVideo.push(request.url());
   });
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
-  const toggle = page.getByRole("button", { name: "Google 3D imagery" });
+  const toggle = page.locator("[data-home-google-toggle]");
   const tracks = page.getByRole("region", {
-    name: "Granny · 63 seconds",
+    name: "Granny",
     exact: true,
   });
   await page.waitForFunction(
@@ -140,8 +143,16 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok((await toggle.boundingBox()).width < 220);
+  assert.equal(await page.locator("#home-google-disclosure").isVisible(), true);
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  await toggle.waitFor({ state: "hidden" });
+  assert.equal(
+    await page.locator("#home-google-disclosure").isVisible(),
+    false,
+  );
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.locator("[data-home-credits]").waitFor();
   assert.equal(
@@ -153,16 +164,14 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await page.locator("[data-home-credits]").textContent(),
     /Mock Aerial Survey/,
   );
-  await toggle.click();
-  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-  await page.locator("[data-home-credits]").waitFor({ state: "hidden" });
+  await page.locator("[data-home-google]").waitFor({ state: "hidden" });
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     null,
   );
-  const loop = tracks.getByRole("button", { name: "Stop looping" });
+  const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  assert.equal(await tracks.getByRole("button").count(), 2);
+  assert.equal(await tracks.getByRole("button").count(), 3);
   assert.match(
     await tracks.locator("[data-home-lane-minimum]").textContent(),
     /Lane min 3\.22 mph · Marina westbound outer/,
@@ -187,14 +196,33 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       .getAttribute("stroke-width"),
     "5",
   );
+  const playhead = tracks.locator("[data-stop-playhead]");
+  await tracks.getByRole("button", { name: "Pause", exact: true }).click();
+  const pausedAt = await playhead.getAttribute("x1");
   await loop.click();
-  const retryLoop = tracks.getByRole("button", {
-    name: "Loop Granny again",
-  });
-  assert.equal(await retryLoop.getAttribute("aria-pressed"), "false");
-  await retryLoop.click();
+  assert.equal(await loop.getAttribute("aria-pressed"), "false");
+  await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await playhead.getAttribute("x1"), pausedAt);
+  await tracks.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(
+    (x) =>
+      document.querySelector("[data-stop-playhead]")?.getAttribute("x1") !== x,
+    pausedAt,
+  );
+  assert.equal(
+    await tracks.locator("[data-home-track-speed]").isVisible(),
+    false,
+  );
+  assert.equal(
+    await tracks.locator("[data-home-lane-name]").isVisible(),
+    false,
+  );
+  assert.equal(await tracks.locator("figcaption").isVisible(), false);
+  assert.equal(
+    await tracks.locator("[data-home-lane-speed]").isVisible(),
+    true,
+  );
   assert.equal(await tracks.isVisible(), true);
   assert.equal(
     await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
@@ -231,6 +259,14 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     1,
   );
   assert.equal(seenVideo.length, 0);
+  rejectImagery = true;
+  await toggle.click();
+  await page
+    .locator("[data-home-google-status]")
+    .filter({ hasText: /denied.*HTTP 403/ })
+    .waitFor();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await toggle.isVisible(), true);
 });
 
 test("the homepage loops its featured track and can continue the recording", async (t) => {
@@ -277,13 +313,13 @@ test("the homepage loops its featured track and can continue the recording", asy
   });
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.trackTest.wrapped);
-  await page.getByRole("button", { name: "Stop looping" }).click();
+  await page.getByRole("button", { name: "Loop", exact: true }).click();
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-track-speed]")?.textContent ===
       "Track outside the current replay time",
   );
-  await page.getByRole("button", { name: "Loop Granny again" }).click();
+  await page.getByRole("button", { name: "Loop", exact: true }).click();
   await page.waitForFunction(
     () =>
       document
@@ -320,9 +356,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   const card = page.locator('[data-track-card="2b"]');
   await card.click();
-  await page
-    .getByRole("heading", { name: "Track 2b · 24.6 seconds" })
-    .waitFor();
+  await page.getByRole("heading", { name: "Track 2b", exact: true }).waitFor();
   assert.equal(await card.textContent(), "Min 0.02 mph");
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
@@ -342,10 +376,10 @@ test("home speed cards show the individual track and can return to Granny", asyn
     "24.6s",
   ]);
   await page.getByRole("button", { name: "Granny", exact: true }).click();
-  await page.getByRole("heading", { name: /^Granny ·/ }).waitFor();
+  await page.getByRole("heading", { name: "Granny", exact: true }).waitFor();
   assert.equal(
     await page
-      .getByRole("button", { name: "Stop looping" })
+      .getByRole("button", { name: "Loop", exact: true })
       .getAttribute("aria-pressed"),
     "true",
   );
