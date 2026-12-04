@@ -7,7 +7,7 @@ Keep the recorder independent while qualifying an offline perception target. Thi
 
 ## What exists
 
-The Swift [perception app](../../tools/ios-perception/README.md) builds for iPhone and iPad and performs read-only structural inspection. An experimental gomobile harness separately exercised the existing Go replay path on desktop and linked an unsigned iOS build. The production target has no engine dependency. Physical iPhone replay, peak footprint and live field performance remain open.
+The Swift [perception app](../../tools/ios-perception/README.md) builds for iPhone and iPad and performs read-only structural inspection. An experimental gomobile harness separately exercised the existing Go replay path on desktop and linked an unsigned iOS build. The production target has no engine dependency. Physical iPhone replay, peak footprint and live field performance remain open. Production signing and the p-Capture bundle ID cutover are tracked in the [distribution plan](../ui/ios-capture-and-perception.md#app-identities-and-distribution).
 
 ## Desktop comparison already observed
 

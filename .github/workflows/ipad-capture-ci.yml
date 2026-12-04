@@ -36,14 +36,23 @@ jobs:
         run: |
           xcodebuild -version
           make test-ios test-ios-perception build-ios build-ios-perception
+      - name: Reject the Perception bundle ID in p-Capture signing
+        shell: bash
+        run: |
+          if output=$(IOS_BUNDLE_ID=report.velocity make archive-ios 2>&1); then
+            echo "::error::p-Capture accepted the Perception bundle ID."
+            exit 1
+          fi
+          [[ "$output" == *"report.velocity is reserved for Perception."* ]]
       - name: Check supported devices and embedded provenance
         shell: bash
         run: |
           app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/VelocityReport.app
           perception=tools/ios-perception/.build/Build/Products/Release-iphoneos/VelocityPerception.app/Info.plist
           [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$perception")" == '[1,2]' ]]
-          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$perception")" == "report.velocity.perception" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$perception")" == "report.velocity" ]]
           info="$app/Info.plist"
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" == "report.velocity.pcapture" ]]
           [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityGitSHA' "$info")" == "$(git rev-parse HEAD | cut -c1-7)" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityRepoVersion' "$info")" == "$(sed -n 's/^VERSION := //p' Makefile)" ]]

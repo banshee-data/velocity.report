@@ -6,11 +6,16 @@ repo="$(git -C "$project" rev-parse --show-toplevel)"
 version="${1:?Pass the repository version}"
 mode="${2:-upload}"
 APPLE_TEAM_ID="${APPLE_TEAM_ID:-5S9QWG46BV}"
+IOS_BUNDLE_ID="${IOS_BUNDLE_ID:-report.velocity.pcapture}"
 
 [[ "$mode" == upload || "$mode" == archive ]] || { echo "Expected upload or archive." >&2; exit 2; }
-if [[ ! "${IOS_BUNDLE_ID:-}" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ||
+if [[ "$IOS_BUNDLE_ID" == report.velocity ]]; then
+    echo "report.velocity is reserved for Perception. Use report.velocity.pcapture for p-Capture." >&2
+    exit 2
+fi
+if [[ ! "$IOS_BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ||
       ! "${APPLE_TEAM_ID}" =~ ^[A-Z0-9]{10}$ ]]; then
-    echo "Set IOS_BUNDLE_ID to the registered bundle ID and APPLE_TEAM_ID to its Apple developer team." >&2
+    echo "Use a valid p-Capture bundle ID and its Apple developer team ID." >&2
     exit 2
 fi
 [[ -z "$(git -C "$repo" status --porcelain)" ]] || {

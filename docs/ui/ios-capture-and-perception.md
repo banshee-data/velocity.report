@@ -41,6 +41,25 @@ Effort and token ranges below are planning estimates for one engineer familiar w
 
 A and B stack directly. C changes file delivery but can supply the same staged-input job. D can sit behind B without changing the user-facing job or result manifest. E and F are separate choices for live operation. A Swift port of the perception algorithms would create another numerical implementation to qualify for every change. Reconsider a port only if profiling isolates a specific component that cannot meet the device budget in Go.
 
+## App identities and distribution
+
+| Product                    | iOS bundle ID              | App Store Connect                                                                   |
+| -------------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
+| velocity.report Perception | `report.velocity`          | Flagship for the full pipeline. The current build is the replay inspection shell.   |
+| velocity.report p-Capture  | `report.velocity.pcapture` | Standalone recorder. Apple ID `6842736039` identifies its App Store Connect record. |
+
+The Xcode targets and p-Capture release script have cut over to these bundle IDs.
+Earlier capture archives used `report.velocity`. The earlier unsigned Perception
+target used `report.velocity.perception`. The first signed p-Capture upload under
+`report.velocity.pcapture` will be processed under Apple ID `6842736039`.
+
+Use the numeric Apple ID from the App Store Connect record when linking to the App Store. The bundle ID selects the signing identity and app record. [Apple ID reference](https://developer.apple.com/help/glossary/apple-id/) and [App Store Connect app information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)
+
+1. Confirm the existing record and build history for `report.velocity` on the Apple Developer team. Earlier p-Capture archives used that ID. If it already received a build, the bundle ID is fixed to that record. Repurpose that existing record for Perception as a deliberate cutover. This keeps its numeric App Store ID and the same app identity for existing installs. If an empty record exists, retain it for Perception. If the ID is unregistered, register it and create the Perception record. [Apple's bundle ID guidance](https://developer.apple.com/documentation/xcode/changing-the-bundle-identifier)
+2. Sign p-Capture with the registered `report.velocity.pcapture` identifier on the same team. Confirm the uploaded build appears under App Store Connect record `6842736039`. Before sending Perception as an update to the older identity, have capture testers export the recordings they need through Files and install the new p-Capture build. The new ID starts with a separate app sandbox. Test the update on a device with an existing capture installation, including access to recordings through Files. [Apple's app update guidance](https://developer.apple.com/library/archive/technotes/tn2285/)
+3. Archive and upload the apps separately after their records and signing are ready. `make testflight-ios` uploads the new p-Capture ID by default. The [Perception build](../../tools/ios-perception/README.md) currently produces an unsigned app. TestFlight distributes one build per app. An eligible public App Store bundle could offer one-tap installation, subject to Apple's pricing and subscription rules. [TestFlight](https://developer.apple.com/testflight/) and [App Store bundle rules](https://developer.apple.com/help/app-store-connect/create-an-app-record/create-and-submit-app-bundles/)
+4. Keep Files as the initial handoff. When direct sharing is implemented, register `group.report.velocity.capture` on that team, assign it to both App IDs, add the entitlement to both targets and refresh both provisioning profiles. Publish only closed captures for in-place inspection. Existing private recordings need explicit export or migration. [Apple App Groups](https://developer.apple.com/documentation/xcode/configuring-app-groups) and [capability and profile setup](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/)
+
 ## Operational consequences
 
 - End capture before handing a file to Perception. A second foreground app is a poor basis for a continuous sensor pipeline on iOS. Extra background time can help finish a checkpoint. [Apple background execution guidance](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time)

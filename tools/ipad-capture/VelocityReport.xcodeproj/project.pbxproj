@@ -140,7 +140,7 @@
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 17.0;
                 MARKETING_VERSION = 0.1.0;
-                PRODUCT_BUNDLE_IDENTIFIER = report.velocity;
+                PRODUCT_BUNDLE_IDENTIFIER = report.velocity.pcapture;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SDKROOT = iphoneos;
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -164,7 +164,7 @@
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 17.0;
                 MARKETING_VERSION = 0.1.0;
-                PRODUCT_BUNDLE_IDENTIFIER = report.velocity;
+                PRODUCT_BUNDLE_IDENTIFIER = report.velocity.pcapture;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SDKROOT = iphoneos;
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -189,7 +189,7 @@
             buildSettings = {
                 GENERATE_INFOPLIST_FILE = YES;
                 IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-                PRODUCT_BUNDLE_IDENTIFIER = report.velocity.UITests;
+                PRODUCT_BUNDLE_IDENTIFIER = report.velocity.pcapture.UITests;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SDKROOT = iphoneos;
                 SWIFT_VERSION = 5.0;
