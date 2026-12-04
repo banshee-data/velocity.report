@@ -60,7 +60,8 @@ test("the root address serves the product homepage", async (t) => {
   assert.ok(
     await page
       .getByRole("heading", {
-        name: "Measure traffic speeds. Demand safer streets.",
+        name: "Is it safe for granny to cross here?",
+        level: 1,
       })
       .isVisible(),
   );
