@@ -84,6 +84,21 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
+  const stoppedBadge = page.locator(
+    '[data-track-card="s"][data-track-zero-minimum]',
+  );
+  await stoppedBadge.waitFor();
+  assert.equal(await stoppedBadge.textContent(), "Min 0 mph");
+  const zeroOutline = page.locator("[data-zero-minimum-outline]");
+  assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
+  assert.ok(await zeroOutline.getAttribute("d"));
+  assert.equal(
+    await page
+      .locator("[data-track-zero-minimum]")
+      .filter({ hasText: "Min —" })
+      .count(),
+    0,
+  );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(
     await page.getByRole("switch", { name: "Fly", exact: true }).count(),
@@ -167,11 +182,15 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.locator("[data-home-google]").waitFor({ state: "hidden" });
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
+    GOOGLE_ACK_VERSION,
   );
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
   assert.equal(await tracks.getByRole("button").count(), 3);
+  assert.equal(
+    await tracks.locator("[data-home-track-minimum]").textContent(),
+    "Track min 0.02 mph",
+  );
   assert.match(
     await tracks.locator("[data-home-lane-minimum]").textContent(),
     /Lane min 3\.22 mph · Marina westbound outer/,
@@ -184,6 +203,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       name: "Plan of the scoring box, counted lanes and minimum-speed samples",
     })
     .waitFor();
+  assert.equal(
+    await tracks
+      .locator("[data-home-track-map] polygon[stroke]")
+      .getAttribute("stroke"),
+    "#63f0db",
+  );
   await page.waitForFunction(() =>
     Boolean(
       document.querySelector(".scene-review-outline path")?.getAttribute("d"),
@@ -228,6 +253,55 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
     true,
   );
+  const explore = page.getByRole("link", { name: "Explore the full survey" });
+  assert.equal(
+    await explore.getAttribute("href"),
+    "/surveys/marina-broderick/?track=13",
+  );
+  const grannyEnd = await page
+    .locator("[data-home-config]")
+    .evaluate((node) => JSON.parse(node.textContent).featuredTrack.end);
+  await explore.click();
+  await page.waitForURL("**/surveys/marina-broderick/?track=13");
+  await waitStatus(page, /imagery is visible/);
+  await page
+    .locator('[data-track-id="13"][data-track-focused]')
+    .filter({ hasText: /^Granny/ })
+    .waitFor();
+  assert.equal(
+    await page.locator("#scene-play").getAttribute("aria-label"),
+    "Pause",
+  );
+  assert.equal(
+    await page.locator("#scene-fly").getAttribute("aria-checked"),
+    "false",
+  );
+  assert.equal(
+    await page.locator("[data-stop-loop]").getAttribute("aria-pressed"),
+    "false",
+  );
+  const timeline = page.locator("#scene-timeline");
+  await page.locator("#scene-rate").selectOption("16");
+  await page.waitForFunction(
+    (end) =>
+      Number(
+        document.querySelector("#scene-timeline").getAttribute("aria-valuenow"),
+      ) >
+      end + 1,
+    grannyEnd,
+  );
+  // Exercise the regular playback wrap using the end of the real recording.
+  await timeline.press("End");
+  await timeline.press("PageUp");
+  await page.locator("#scene-play").press("Enter");
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("#scene-timeline").getAttribute("aria-valuenow"),
+      ) < 10,
+  );
+
+  rejectImagery = true;
   await page.goto(server.url + "/?debug=true", {
     waitUntil: "domcontentloaded",
   });
@@ -235,16 +309,23 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await debug.waitFor();
   await debug
     .locator("[data-home-minimum-box]")
-    .filter({ hasText: /^\(-12\.26, 5\.07\).*\(18\.28, 23\.73\)/ })
+    .filter({ hasText: /^\(16\.85, -2\.42\).*\(-12\.35, 6\.82\)/ })
     .waitFor();
   const view = debug.getByRole("textbox", { name: "Camera view JSON" });
   await page.waitForFunction(() =>
     Boolean(document.querySelector("[data-camera-view]")?.value),
   );
   const start = JSON.parse(await view.inputValue());
-  assert.equal(start.distance_m, 42.515280000000004);
-  assert.ok(Math.abs(start.azimuth_deg - 164.45182377811557) < 1e-9);
-  assert.ok(Math.abs(start.offset_y - -18.867837758227914) < 1e-9);
+  for (const [key, value] of Object.entries({
+    azimuth_deg: 169.47079977647843,
+    polar_deg: 70.7084628717822,
+    zoom: 0.23698385792002744,
+    offset_x: 7.060168622274734,
+    offset_y: -7.123401935607509,
+    distance_m: 42.515280000000004,
+  })) {
+    assert.ok(Math.abs(start[key] - value) < 1e-9, `${key}: ${start[key]}`);
+  }
   assert.match(
     await debug.locator("[data-camera-distance]").textContent(),
     / m$/,
@@ -256,19 +337,16 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
         .azimuth_deg !== angle,
     start.azimuth_deg,
   );
-  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-  assert.equal(
-    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
-      .length,
-    1,
-  );
-  assert.equal(seenVideo.length, 0);
-  rejectImagery = true;
-  await toggle.click();
   await page
     .locator("[data-home-google-status]")
     .filter({ hasText: /denied.*HTTP 403/ })
     .waitFor();
+  assert.equal(seenVideo.length, 0);
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    3,
+  );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await toggle.isVisible(), true);
 });
@@ -359,18 +437,37 @@ test("home speed cards show the individual track and can return to Granny", asyn
   consoleError(page);
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const grannyBadge = page.locator("[data-track-label-below]");
+  await grannyBadge.waitFor();
+  assert.ok(
+    await grannyBadge.evaluate((badge) => {
+      const layer = badge.parentElement;
+      const focusedOutline = layer.querySelector(".scene-review-outline path");
+      const corners = [
+        ...focusedOutline
+          .getAttribute("d")
+          .matchAll(/-?\d+\.?\d*,(-?\d+\.?\d*)/g),
+      ];
+      const lowestCorner = Math.max(...corners.map((pair) => Number(pair[1])));
+      return (
+        corners.length > 0 &&
+        badge.getBoundingClientRect().top - layer.getBoundingClientRect().top >=
+          lowestCorner + 3
+      );
+    }),
+  );
   const card = page.locator('[data-track-card="2a"]');
   await card.waitFor({ state: "visible" });
   await card.press("Enter");
   await page.getByRole("heading", { name: "Track 2a", exact: true }).waitFor();
-  assert.equal(await card.textContent(), "Min 8.54 mph");
+  assert.equal(await card.textContent(), "Min 0.02 mph");
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
-    "Track min 8.54 mph",
+    "Track min 0.02 mph",
   );
   assert.match(
     await page.locator("[data-home-lane-minimum]").textContent(),
-    /^Lane min 8\.54 mph/,
+    /^Lane min 0\.02 mph/,
   );
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
   assert.deepEqual(await ticks.allTextContents(), [
@@ -469,7 +566,7 @@ test("the survey flight keeps the active imagery and one Google root", async (t)
   assert.equal(await page.locator(imagery).isChecked(), true);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
+    GOOGLE_ACK_VERSION,
   );
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
@@ -565,7 +662,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     .first()
     .textContent();
   await page.locator(imagery).press("Space");
-  await page.getByLabel("Remember my preference on this device").press("Space");
   await page
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
@@ -678,18 +774,23 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     speedCard,
   );
   const afterDisable = trace.requests.length;
+  const nextRoot = page.waitForRequest((request) =>
+    request.url().includes("/3dtiles/root.json"),
+  );
   await openScene(page, server.url + second);
+  await nextRoot;
+  assert.equal(await page.locator(imagery).isChecked(), true);
   assert.equal(await page.locator(cutaway).isChecked(), false);
   await openScene(page, server.url + first);
   await pauseViewer(page);
-  assert.equal(trace.requests.length, afterDisable);
-  assert.equal(trace.modules.length, 1);
+  await waitStatus(page, /imagery is visible/);
+  assert.ok(trace.requests.length > afterDisable);
+  assert.equal(trace.modules.length, 3);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     GOOGLE_ACK_VERSION,
   );
-  await page.locator(imagery).press("Space");
-  await waitStatus(page, /imagery is visible/);
+  assert.equal(await page.locator(imagery).isChecked(), true);
   assert.equal(await page.locator(cutaway).isChecked(), false);
   // A recorded settings change in another tab revokes the running layer too.
   const settingsTab = await context.newPage();
@@ -712,7 +813,6 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
   await waitStatus(page, /imagery is off/);
   assert.equal(await page.locator(imagery).isChecked(), false);
   await page.locator(imagery).press("Space");
-  await page.getByLabel("Remember my preference on this device").press("Space");
   await page
     .getByRole("button", { name: "Enable Google 3D imagery" })
     .press("Enter");
@@ -801,7 +901,7 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(trace.requests.length, 4);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
+    GOOGLE_ACK_VERSION,
   );
   assert.equal(await page.locator(imagery).isChecked(), false);
   assert.equal(await page.locator("#scene-loading").isVisible(), false);

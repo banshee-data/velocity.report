@@ -393,9 +393,7 @@ test("the playlist warms the incoming recording before routing inside full scree
     await targetPin.getAttribute("aria-label"),
   );
   assert.equal(await currentPin.getAttribute("transform"), mapPose);
-  // Next site must still depart after a reader has stopped Fly to inspect a frame.
-  assert.equal(await fly.getAttribute("aria-checked"), "true");
-  await fly.click();
+  // Next site must still depart when starting from a still view.
   assert.equal(await fly.getAttribute("aria-checked"), "false");
 
   await active.locator("[data-survey-playlist-status]").evaluate((status) => {
@@ -598,7 +596,8 @@ test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mo
     await destinationReady;
     await route.fallback();
   });
-  assert.equal(await fly.getAttribute("aria-checked"), "true");
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
+  await fly.tap();
   await repeat.tap();
   if ((await play.getAttribute("aria-label")) === "Pause")
     await play.press("Enter");
@@ -806,6 +805,7 @@ test("survey presets use physical metres and opt-in cutaway defaults", async (t)
       assert.equal(await cutawayControl.isChecked(), cutawayOn, id);
       await cutawayControl.press("Space");
       assert.equal(await cutawayControl.isChecked(), !cutawayOn, id);
+      await page.locator("#scene-scenery-revoke").press("Enter");
     } finally {
       await page.close();
     }

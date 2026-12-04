@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { homeCameraVantage } from "../home-survey-model.js";
 import {
-  inMarinaMinimumBox,
+  inMarinaMinimumArea,
   marinaLaneAt,
-  marinaMinimumBox,
+  marinaMinimumBoundary,
 } from "../marina-stop-lanes.js";
 import {
   analyseStopFrames,
@@ -13,22 +13,43 @@ import {
 
 const inside = { x: 13.22, y: 7.34 };
 const farAlongLane = { x: 13.69, y: -3.58 };
-const betweenLanes = { x: -8.25, y: 5.56 };
+const betweenLanes = { x: -1, y: 30 };
 
 import { timeChart } from "../survey-stop-review.js";
 
-test("the scoring box includes both approach ends and their boundaries", () => {
-  assert.ok(inMarinaMinimumBox({ x: 12.53, y: 6.38 }));
-  assert.ok(inMarinaMinimumBox({ x: 0.25, y: 22.16 }));
-  assert.ok(!inMarinaMinimumBox({ x: 13.2, y: 5 }));
-  assert.ok(!inMarinaMinimumBox({ x: 12, y: 23.8 }));
-  assert.ok(marinaMinimumBox.every(([x, y]) => inMarinaMinimumBox({ x, y })));
+test("the scoring box extends along both approaches and includes its boundaries", () => {
+  for (const point of [
+    { x: 13.3, y: -2 },
+    { x: 11.5, y: 30 },
+  ]) {
+    assert.ok(inMarinaMinimumArea(point));
+    assert.equal(marinaLaneAt(point), "Marina westbound outer");
+  }
+  assert.ok(!inMarinaMinimumArea({ x: 13, y: -4 }));
+  assert.ok(!inMarinaMinimumArea({ x: 11.5, y: 33 }));
+  assert.ok(!inMarinaMinimumArea({ x: 20, y: 14 }));
+  assert.ok(
+    marinaMinimumBoundary.every(([x, y]) => inMarinaMinimumArea({ x, y })),
+  );
+});
+
+test("the scoring area cuts out the sidewalks and leaves the Broderick mouth open", () => {
+  assert.ok(inMarinaMinimumArea({ x: -8, y: 12 }));
+  assert.ok(inMarinaMinimumArea({ x: 15, y: 11 }));
+  for (const point of [
+    { x: -8.25, y: 5.56 },
+    { x: -7, y: 22 },
+    { x: -4, y: 1 },
+    { x: 17, y: 11 },
+  ]) {
+    assert.ok(!inMarinaMinimumArea(point));
+  }
 });
 
 test("track minima use usable samples inside the box and lane sorting also checks lane membership", () => {
   assert.equal(marinaLaneAt(inside), "Marina westbound outer");
-  assert.ok(!inMarinaMinimumBox(farAlongLane));
-  assert.ok(inMarinaMinimumBox(betweenLanes));
+  assert.ok(!inMarinaMinimumArea(farAlongLane));
+  assert.ok(inMarinaMinimumArea(betweenLanes));
   assert.equal(marinaLaneAt(betweenLanes), null);
   const frame = (t, ...rows) => ({ t: t * 1e6, tr: rows });
   const a = { id: "a", ...inside };

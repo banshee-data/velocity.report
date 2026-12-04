@@ -5,6 +5,10 @@
  * reload, and disposes of it on the way back out.
  */
 import { mountScenePlayer } from "./scene-player.js";
+import {
+  MARINA_MINIMUM_BOUNDARY_COLOUR,
+  marinaMinimumBoundary,
+} from "./marina-stop-lanes.js";
 import { mountStopReview } from "./survey-stop-review.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
@@ -59,6 +63,14 @@ export async function mountSurveySite(
   const captureView = parseCaptureParams(params);
   const anglePreview =
     params.get("angle-preview") === "1" && window.parent !== window;
+  const featured = config.featuredTrack;
+  const granny =
+    !captureView &&
+    !anglePreview &&
+    featured?.id === params.get("track") &&
+    featured.assets === survey.recording.assetsUrl
+      ? featured
+      : null;
   const cameraDebug = !anglePreview && cameraDebugRequested(params);
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
@@ -79,6 +91,8 @@ export async function mountSurveySite(
       ui: {
         siteId: config.siteId,
         orbitPreview: anglePreview,
+        startSeconds: granny?.start,
+        featuredTrackId: granny?.id,
         orbitDistanceM: captureView ? null : config.orbitDistanceM,
         compass: byId("scene-compass"),
         cameraDebug: cameraDebug ? byId("scene-camera-debug") : null,
@@ -181,8 +195,18 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
+    if (config.featuredTrack && !captureView && !anglePreview)
+      session.interaction.setRegions([
+        {
+          corners: marinaMinimumBoundary,
+          colour: MARINA_MINIMUM_BOUNDARY_COLOUR,
+        },
+      ]);
     const disposeStopReview =
-      !captureView && !anglePreview ? mountStopReview(doc, session) : null;
+      !captureView && !anglePreview
+        ? mountStopReview(doc, session, { initialTrackId: granny?.id })
+        : null;
+    if (granny && !staged) session.playback.setPlaying(true);
     return {
       session,
       dispose() {

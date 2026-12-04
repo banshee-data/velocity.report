@@ -1528,6 +1528,12 @@ section {
   font: 600 0.68rem/1.2 var(--mono);
   white-space: nowrap;
 }
+.home-survey__labels .scene-label[data-track-label-below] {
+  transform: translateX(-50%);
+}
+.home-survey__labels .scene-label[data-track-zero-minimum] {
+  box-shadow: 0 0 0 2px #ffc45c;
+}
 .home-survey__labels button.scene-label {
   pointer-events: auto;
   cursor: pointer;
@@ -1637,6 +1643,16 @@ section {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+.home-track .home-track__explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  text-decoration: none;
+}
+.home-track .home-track__explore:hover {
+  border-color: var(--scene-primary);
 }
 .home-track__details p,
 .home-track__map figcaption {

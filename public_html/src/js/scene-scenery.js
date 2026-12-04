@@ -5,7 +5,7 @@
 const SCENERY_BUNDLE = "../scenery/google-tiles.js";
 
 export const GOOGLE_ACK_KEY = "velocity.scene.google-3d-tiles.acknowledgment";
-export const GOOGLE_ACK_VERSION = "1";
+export const GOOGLE_ACK_VERSION = "2";
 const GOOGLE_ACK_REVOKED = "velocity:google-3d-acknowledgment-revoked";
 
 function storedAcknowledgment() {
@@ -38,17 +38,41 @@ export function mountGoogleConsent({
   toggle,
   revoke = panel.querySelector("[data-scenery-revoke]"),
   clickThrough = false,
+  autoStart = true,
   available,
   setEnabled,
   signal,
 }) {
   const dialog = clickThrough ? null : panel.querySelector("dialog");
-  let acknowledged = !clickThrough && storedAcknowledgment();
+  let acknowledged = storedAcknowledgment();
+  let activeView = autoStart;
   toggle.disabled = !available;
   setImageryToggle(toggle, false);
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
     target?.addEventListener(event, handler, { signal });
+
+  function onImagery() {
+    setImageryToggle(toggle, true);
+    setEnabled(true);
+  }
+
+  function accept() {
+    acknowledged = true;
+    writeAcknowledgment(true);
+    if (revoke) revoke.disabled = false;
+    onImagery();
+  }
+
+  function enableRemembered() {
+    activeView = true;
+    if (!storedAcknowledgment()) return;
+    acknowledged = true;
+    if (revoke) revoke.disabled = false;
+    const enabled =
+      toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
+    if (available && !enabled) onImagery();
+  }
 
   function off(message) {
     setImageryToggle(toggle, false);
@@ -65,27 +89,22 @@ export function mountGoogleConsent({
     on(toggle, "click", () => {
       if (toggle.disabled) return;
       if (toggle.getAttribute("aria-pressed") === "true") off();
-      else setEnabled(true);
+      else if (acknowledged) onImagery();
+      else accept();
     });
   } else {
-    const remember = dialog.querySelector("input");
     const allow = dialog.querySelector("[data-scenery-allow]");
     on(toggle, "change", () => {
       if (!toggle.checked) off();
-      else if (acknowledged) setEnabled(true);
+      else if (acknowledged) onImagery();
       else {
         toggle.checked = false;
-        remember.checked = false;
         dialog.showModal();
       }
     });
     on(allow, "click", () => {
-      acknowledged = true;
-      if (remember.checked) writeAcknowledgment(true);
-      revoke.disabled = false;
       dialog.close();
-      toggle.checked = true;
-      setEnabled(true);
+      accept();
     });
     on(dialog, "close", () => toggle.focus());
   }
@@ -99,15 +118,19 @@ export function mountGoogleConsent({
     forget("Google 3D imagery acknowledgment removed.");
   });
   on(window, "storage", (event) => {
-    if (
-      (event.key === null || event.key === GOOGLE_ACK_KEY) &&
-      !storedAcknowledgment()
-    ) {
-      forget();
-    }
+    if (event.key !== null && event.key !== GOOGLE_ACK_KEY) return;
+    if (!storedAcknowledgment()) forget();
+    else if (activeView) enableRemembered();
   });
   on(window, "pagehide", () => off());
+  on(window, "pageshow", (event) => {
+    if (!event.persisted || !activeView) return;
+    if (storedAcknowledgment()) enableRemembered();
+    else forget();
+  });
+  if (autoStart) enableRemembered();
   return {
+    enableRemembered,
     inheritAcknowledgment() {
       acknowledged = true;
       if (revoke) revoke.disabled = false;
@@ -146,6 +169,7 @@ export function mountSceneScenery({
   panel,
   toggle,
   clickThrough = false,
+  autoStart = true,
   cutawayToggle,
   cutawayDefaultOn = false,
   revoke,
@@ -284,6 +308,7 @@ export function mountSceneScenery({
       panel,
       toggle,
       clickThrough,
+      autoStart,
       revoke,
       signal,
       available: Boolean(key && geography),
@@ -294,6 +319,9 @@ export function mountSceneScenery({
   signal.addEventListener("abort", () => stop(), { once: true });
 
   return {
+    enableRemembered() {
+      consent?.enableRemembered();
+    },
     transferTo(target) {
       if (!layer || !target?.adopt({ key, layer, createOutline, enabledAt }))
         return false;

@@ -33,6 +33,9 @@ test("saved lane chevrons use travel bearing, not the order of the coordinates",
   const [line, arrows] = savedLaneStrokes(collection([lane(), lane()]));
   assert.equal(line.colour, 0xa06f56);
   assert.equal(line.positions.length, 18, "coincident duplicates draw once");
+  assert.ok(
+    Math.abs(Math.abs(line.positions[0] - line.positions[3]) - 0.092) < 1e-6,
+  );
   assert.equal(arrows.colour, 0xaeb7c2);
   assert.equal(arrows.positions.length, 3 * 2 * 6 * 3);
   // The first stroke's third vertex is its tip end. Travel is towards scene -Z.

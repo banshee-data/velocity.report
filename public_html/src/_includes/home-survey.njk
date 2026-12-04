@@ -13,7 +13,7 @@
       {% if googleSceneryEnabled and mapsBrowserKey %}
       <div class="home-survey__imagery" data-home-google data-key="{{ mapsBrowserKey | escape }}">
         <button type="button" class="home-survey__google" data-home-google-toggle aria-pressed="false" aria-describedby="home-google-disclosure" disabled>Google 3D imagery</button>
-        <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
+        <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser will remember your choice across viewers. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
         <p class="home-survey__status" data-home-google-status role="status" hidden></p>
       </div>
       <div class="home-survey__credits" data-home-credits hidden>
@@ -31,6 +31,7 @@
             <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
             <button type="button" class="scene-chip" data-home-play disabled>Play</button>
           </div>
+          <a class="scene-chip home-track__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Explore the full survey <span aria-hidden="true">→</span></a>
           <p data-home-track-status role="status" hidden></p>
           <p data-home-track-speed></p>
           <div class="home-track__minima">
@@ -41,7 +42,7 @@
         <div class="home-track__chart" data-home-track-chart></div>
         <figure class="home-track__map">
           <div data-home-track-map></div>
-          <figcaption>Amber outlines the scoring box. White marks the track minimum; teal marks the lane minimum when available.</figcaption>
+          <figcaption>The teal outline marks the scoring box. White marks the track minimum and the teal dot marks the lane minimum when available.</figcaption>
         </figure>
       </section>
     </div>
@@ -55,7 +56,7 @@
       <div><dt>Azimuth and look vector</dt><dd data-camera-bearing></dd></div>
       <div><dt>Downward tilt</dt><dd data-camera-elevation></dd></div>
       <div><dt>Distance from scene centre</dt><dd data-camera-distance></dd></div>
-      <div><dt>Amber scoring box corners (sensor metres)</dt><dd data-home-minimum-box></dd></div>
+      <div><dt>Teal scoring boundary (sensor metres)</dt><dd data-home-minimum-box></dd></div>
     </dl>
     <label for="home-camera-view">Camera view JSON</label>
     <textarea id="home-camera-view" data-camera-view readonly rows="8"></textarea>

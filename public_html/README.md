@@ -256,21 +256,25 @@ preference keeps the initial view still.
 The homepage starts playing as soon as the scene is ready and loops Granny, the 63-second
 pedestrian track `13`. Switch **Loop** off to continue through the recording, or use
 **Play/Pause** to control playback. Select a speed card to inspect that track's graph, then
-select **Granny** to return to her loop. The white outline
-marks the selected road user. Reduced motion keeps the camera still during page scrolling.
+select **Granny** to return to her loop. The white outline marks the selected road user.
+**Explore the full survey** opens the Marina survey at Granny’s track, then plays and loops
+the entire recording. The survey camera starts still and can orbit with **Fly**.
 
 Speed cards show the lowest usable sample from the individual track inside the scoring box.
-The box is aligned with Marina Boulevard and extends 4.5 m before both approaches to the
-estimated junction. Its side clearance retains the previous 4.5 m margin. Camera debug draws
-its amber outline and lists the actual corners in sensor metres. The separate lane minimum
+The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
+estimated junction. The north edge follows the kerb step in the registered 3DEP ground. The
+south edge follows the DataSF kerb returns (features 2072 and 4789), with the straight
+high-station section aligned to the ground step. The box includes the mouth of Broderick
+Street between the kerb returns. The teal outline shows the scoring box in the viewer.
+Camera debug lists the boundary vertices in sensor metres. The separate lane minimum
 used for Marina survey sorting also requires the sample to fall in a reviewed travel lane.
 The footprint uses DataSF street axes and junction mouths. Lane widths and paths come from
 the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly
 unsupported estimates do not contribute to either minimum.
 
-The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
-feature flag, browser key, and attribution. The button disappears during streaming. Reload
-the page to return to the wireframe view.
+The homepage’s Google 3D button streams optional scenery after a click. The button disappears
+during streaming. The browser remembers permission across supported viewers. Open **Layers**
+on a survey page and select **Reset imagery permission** to clear it.
 
 ## San Francisco driving game
 

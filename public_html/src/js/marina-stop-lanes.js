@@ -3,6 +3,7 @@
 // Only vertices needed near the junction are included. The footprint is drawn
 // from their junction mouths and the DataSF street axes. The edges are estimates.
 const MARINA_CAR_LENGTH_M = 4.5;
+const MARINA_APPROACH_M = 3 * MARINA_CAR_LENGTH_M;
 const marinaJunction = [
   [-8, 9.8],
   [14.4, 11.7],
@@ -10,41 +11,53 @@ const marinaJunction = [
   [-8, 17],
 ];
 
+// Preserve the scoring box bearing while adding reviewed approach vertices.
+const eastboundInnerNear = [6.75, -2.88];
+const eastboundInnerFar = [5.33, 24.39];
+
 export const marinaLanes = [
   [
     "Marina eastbound inner",
     3.05,
     [
-      [5.33, 24.39],
+      [4.13, 46.61],
+      eastboundInnerFar,
       [5.85, 13.28],
-      [6.75, -2.88],
+      eastboundInnerNear,
+      [7.92, -19.08],
     ],
   ],
   [
     "Marina eastbound outer",
     3.21,
     [
+      [0.98, 46.93],
       [2.19, 24.7],
       [3.26, 13.67],
       [3.73, -2.58],
+      [4.97, -18.79],
     ],
   ],
   [
     "Marina westbound outer",
     3.18,
     [
+      [14.61, -18.74],
       [13.69, -3.58],
       [12.89, 9.56],
       [11.91, 25.74],
+      [10.68, 45.96],
     ],
   ],
   [
     "Marina westbound inner",
     3.05,
     [
+      [10.96, -18.38],
       [9.79, -3.19],
       [8.61, 9.83],
       [8.21, 26.11],
+      [7.26, 46.3],
     ],
   ],
   [
@@ -99,39 +112,77 @@ function offset(x, y, { startX, startY, ux, uy }) {
   return [dx * ux + dy * uy, dy * ux - dx * uy];
 }
 
-// Align the scoring box with the reviewed Marina Boulevard through lane.
-// Retain the old 4.5 m side clearance while squaring off the approach ends.
-const through = marinaLanes[0][2];
-const [{ ux: alongX, uy: alongY }] = edges([through.at(-1), through[0]]);
-const boxAxes = [
-  [alongY, -alongX],
-  [alongX, alongY],
+const [{ ux: alongX, uy: alongY }] = edges([
+  eastboundInnerNear,
+  eastboundInnerFar,
+]);
+const along = (x, y) => x * alongX + y * alongY;
+const across = (x, y) => x * alongY - y * alongX;
+const junctionStations = marinaJunction.map(([x, y]) => along(x, y));
+const near = Math.min(...junctionStations) - MARINA_APPROACH_M;
+const far = Math.max(...junctionStations) + MARINA_APPROACH_M;
+const broderickLimit =
+  Math.min(...marinaJunction.map(([x, y]) => across(x, y))) -
+  MARINA_CAR_LENGTH_M;
+
+// Station and cross-road offset in metres. The north edge follows the step
+// in registered 3DEP ground profiles (about 16.7 m at the low-station end,
+// 16.3 m at the high-station end). The south corners follow the mapped curb
+// returns (DataSF emxt-b6yg/2072 and /4789), with the high-station straight
+// edge fitted to the current ground step near -1.9 m.
+const scoringBoundary = [
+  [near, 16.7],
+  [far, 16.3],
+  [far, -1.9],
+  [25, -1.9],
+  [22.8, -2.94],
+  [21.21, -3.67],
+  [20.1, -4.8],
+  [19.44, -6.24],
+  [19.3, -7.34],
+  [19.27, broderickLimit],
+  [7.45, broderickLimit],
+  [7.49, -7.22],
+  [7.17, -5.52],
+  [6.23, -4.05],
+  [4.81, -3.04],
+  [2.96, -2.62],
+  [near, -2.57],
 ];
-const project = (x, y, [ux, uy]) => x * ux + y * uy;
-const boxBounds = boxAxes.map((axis) => {
-  const extent = marinaJunction.map(([x, y]) => project(x, y, axis));
-  return [
-    Math.min(...extent) - MARINA_CAR_LENGTH_M,
-    Math.max(...extent) + MARINA_CAR_LENGTH_M,
-  ];
-});
-const [[left, right], [near, far]] = boxBounds;
-export const marinaMinimumBox = [
-  [left, near],
-  [right, near],
-  [right, far],
-  [left, far],
-].map(([across, along]) => [
-  across * alongY + along * alongX,
-  -across * alongX + along * alongY,
+
+export const MARINA_MINIMUM_BOUNDARY_COLOUR = "#63f0db";
+export const marinaMinimumBoundary = scoringBoundary.map(
+  ([station, offset]) => [
+    offset * alongY + station * alongX,
+    -offset * alongX + station * alongY,
+  ],
+);
+const scoringEdges = edges([
+  ...marinaMinimumBoundary,
+  marinaMinimumBoundary[0],
 ]);
 
-export function inMarinaMinimumBox({ x, y }) {
-  return boxAxes.every((axis, i) => {
-    const distance = project(x, y, axis);
-    const [min, max] = boxBounds[i];
-    return distance >= min - 1e-9 && distance <= max + 1e-9;
-  });
+export function inMarinaMinimumArea({ x, y }) {
+  const station = along(x, y);
+  if (station < near - 1e-9 || station > far + 1e-9) return false;
+
+  let inside = false;
+  for (const edge of scoringEdges) {
+    const [distance, lateral] = offset(x, y, edge);
+    if (
+      Math.abs(lateral) <= 1e-9 &&
+      distance >= -1e-9 &&
+      distance <= edge.length + 1e-9
+    )
+      return true;
+    const endY = edge.startY + edge.uy * edge.length;
+    if (
+      edge.startY > y !== endY > y &&
+      x < edge.startX + (y - edge.startY) * (edge.ux / edge.uy)
+    )
+      inside = !inside;
+  }
+  return inside;
 }
 
 const lanes = marinaLanes.map(([name, width, points]) => ({
