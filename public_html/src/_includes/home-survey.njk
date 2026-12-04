@@ -23,7 +23,19 @@
       {% endif %}
     </div>
     <div class="home-survey__tracks">
-      {% include "survey/stop-review.njk" %}
+      <section class="home-track" aria-labelledby="home-track-title" data-home-track>
+        <div class="home-track__details">
+          <h2 id="home-track-title">Pedestrian · 63 seconds</h2>
+          <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Stop looping</button>
+          <p data-home-track-speed>Loading pedestrian track…</p>
+          <p data-home-track-minimum></p>
+        </div>
+        <div class="home-track__chart" data-home-track-chart></div>
+        <figure class="home-track__map">
+          <div data-home-track-map></div>
+          <figcaption>Teal marks the counted lanes within 4.5 m of the estimated junction outline. The white dot marks the minimum.</figcaption>
+        </figure>
+      </section>
     </div>
   </div>
   <details class="home-survey__debug" data-home-debug hidden open>

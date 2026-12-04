@@ -22,6 +22,15 @@ export function trackSpeedBand(speed, mphPerUnit = 1) {
   return TRACK_SPEED_BANDS.findLast(({ from }) => speed >= from / mphPerUnit);
 }
 
+/** Legacy exports start at zero before the tracker estimates a velocity. */
+export function hasSampledTrackSpeed({ spd, mspd, support }) {
+  return (
+    Number.isFinite(spd) &&
+    spd >= 0 &&
+    (support == null ? spd > 0 || mspd > 0 : support === "observed")
+  );
+}
+
 /** Count one ID per interval, using its highest speed and prevailing mode. */
 export function trackSpeedCounts(frames, { buckets, bucket_seconds: seconds }) {
   const intervals = buckets.map(() => ({ frames: 0, peaks: new Map() }));

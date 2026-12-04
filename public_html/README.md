@@ -243,12 +243,16 @@ and distance to the scene centre. Copy the camera view JSON into either entry in
 the first 1,000 pixels of page scroll interpolate between the two entries. A reduced-motion
 preference keeps the initial view still.
 
-The homepage labels use the lowest usable sampled tracker speed for each exported Marina–Broderick
-track ID. The legacy data starts tracks with zero velocity and has no sample-support field.
-The homepage excludes those initial zeros and retains zero samples after a positive tracked peak.
-Each minimum describes the published samples for that track. It cannot confirm a complete stop.
-The Tracks panel reuses the Marina survey's filters, track list, and speed plot. Its minimum is
-scoped to the stop review zone.
+The homepage loops pedestrian track `13`, lasting 63 seconds. **Stop looping** lets
+playback continue through the rest of the recording. The white outline marks the selected
+pedestrian. The shared speed plot and the plan view identify the samples inside the counted lanes.
+
+Homepage minimum-speed labels and Marina survey sorting use the lowest usable sampled tracker
+speed inside a reviewed travel lane, at most 4.5 m from the estimated intersection footprint.
+The footprint uses the DataSF street axes and junction mouths. Lane widths and centre paths
+come from the independent Gerardus lane review in #1396. Neither represents surveyed stop lines.
+Sample positions use the recorded track centres. Uninitialised zero speeds and explicitly
+unsupported estimates do not contribute. These sampled minima alone cannot confirm a complete stop.
 
 The homepage's Google 3D button streams optional scenery after a click and uses the shared renderer,
 feature flag, browser key, and attribution. The toggle starts off on each visit.

@@ -54,7 +54,7 @@ import {
   surveySpeedText,
   surveySpeedTier,
 } from "./survey-model.js";
-import { trackSpeedBand } from "./survey-track-speed.js";
+import { hasSampledTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
 import {
   EXTREME_SPEED_PULSE_SECONDS,
   extremeSpeedPulse,
@@ -1518,11 +1518,64 @@ export async function mountScenePlayer({
   }
 
   const projected = new THREE.Vector3();
+  const reviewOutline =
+    ui.reviewOutline && ui.labelLayer
+      ? document.createElementNS("http://www.w3.org/2000/svg", "svg")
+      : null;
+  const outlinePaths =
+    reviewOutline &&
+    [5, 1].map((width) => {
+      const path = document.createElementNS(reviewOutline.namespaceURI, "path");
+      path.setAttribute("stroke-width", width);
+      path.setAttribute("stroke-linejoin", "round");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("fill", "none");
+      reviewOutline.appendChild(path);
+      return path;
+    });
+  if (reviewOutline) {
+    outlinePaths[0].setAttribute("stroke", "#fff");
+    reviewOutline.setAttribute("class", "scene-review-outline");
+    reviewOutline.setAttribute("aria-hidden", "true");
+    ui.labelLayer.prepend(reviewOutline);
+    teardown.onDispose(() => reviewOutline.remove());
+  }
+
+  function positionReviewOutline(camera, width, height) {
+    if (!outlinePaths) return;
+    let line = "";
+    let colour = 0xffffff;
+    for (const id of focusedReviewTracks ?? []) {
+      const visual = visuals.get(id);
+      const box = visual?.edges;
+      if (!box?.visible) continue;
+      colour = visual.colour;
+      const position = box.geometry.getAttribute("position");
+      for (let i = 0; i < position.count; i += 2) {
+        const points = [i, i + 1].map((index) => {
+          projected
+            .fromBufferAttribute(position, index)
+            .applyMatrix4(box.matrixWorld)
+            .project(camera);
+          return Math.abs(projected.z) <= 1
+            ? `${(((projected.x + 1) * width) / 2).toFixed(1)},${(((1 - projected.y) * height) / 2).toFixed(1)}`
+            : null;
+        });
+        if (points.every(Boolean)) line += `M${points[0]}L${points[1]}`;
+      }
+    }
+    outlinePaths[1].setAttribute(
+      "stroke",
+      `#${colour.toString(16).padStart(6, "0")}`,
+    );
+    for (const path of outlinePaths) path.setAttribute("d", line);
+  }
 
   function positionLabels(camera, damp = false) {
     if (!ui.labelLayer) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    positionReviewOutline(camera, w, h);
     if (w !== labelWidth || h !== labelHeight) {
       labelAnchors = new WeakMap();
       labelWidth = w;
@@ -1573,6 +1626,7 @@ export async function mountScenePlayer({
     visuals.clear();
     for (const el of labels.values()) el.remove();
     labels.clear();
+    for (const path of outlinePaths ?? []) path.removeAttribute("d");
     pointCloud.update([], 0);
   }
 
@@ -1747,18 +1801,26 @@ export async function mountScenePlayer({
               ? speedText
               : `${t.spd.toFixed(2)} m/s`
             : "speed unavailable";
-        const text = ui.minimumSpeeds
-          ? Number.isFinite(mph)
-            ? `Min ${mph > 0 && mph < 0.1 ? "<0.1 mph" : speedText}`
-            : ""
-          : reviewing
-            ? `Track ${t.id} · ${reviewedSpeed}`
-            : contextAvailable
-              ? sceneTrackLabel(t, mph, followingReview, speedText)
-              : `${t.id} · excluded review period`;
+        const text =
+          t.id === ui.featuredTrackId
+            ? `Pedestrian${hasSampledTrackSpeed(t) ? ` · ${surveySpeedText(currentMph)}` : ""}`
+            : ui.minimumSpeeds
+              ? Number.isFinite(mph)
+                ? `Min ${mph > 0 && mph < 0.1 ? "<0.1 mph" : speedText}`
+                : ""
+              : reviewing
+                ? `Track ${t.id} · ${reviewedSpeed}`
+                : contextAvailable
+                  ? sceneTrackLabel(t, mph, followingReview, speedText)
+                  : `${t.id} · excluded review period`;
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
+          if (ui.reviewOutline)
+            label.toggleAttribute(
+              "data-track-focused",
+              Boolean(focusedReviewTracks?.has(t.id)),
+            );
           // These labels share a stacking context. Keep their true anchors and
           // paint the highest speed above any slower label it overlaps.
           label.style.zIndex = reviewing

@@ -1,41 +1,56 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homeCameraVantage, minimumTrackSpeeds } from "../home-survey-model.js";
+import { homeCameraVantage } from "../home-survey-model.js";
+import { marinaCountedLane } from "../marina-stop-lanes.js";
+import {
+  analyseStopFrames,
+  sortStopCandidates,
+} from "../survey-stop-metrics.js";
 
-test("homepage track minima ignore initial zeros and unsupported speeds", () => {
-  const frames = [
-    {
-      tr: [
-        { id: "A", spd: 0 },
-        { id: "B", spd: 5 },
-      ],
-    },
-    {
-      tr: [
-        { id: "A", spd: 5 },
-        { id: "B", spd: 0, support: "predicted" },
-      ],
-    },
-    {
-      tr: [
-        { id: "A", spd: 2 },
-        { id: "B", spd: 0, mspd: 5 },
-      ],
-    },
-    {
-      tr: [
-        { id: "C", spd: 0, support: "observed" },
-        { id: "D", spd: -1 },
-      ],
-    },
-  ];
-  assert.deepEqual(
-    [...minimumTrackSpeeds(frames)],
+const inside = { x: 13.22, y: 7.34 };
+const farAlongLane = { x: 13.69, y: -3.58 };
+const betweenLanes = { x: -8.25, y: 5.56 };
+
+test("minimum speed and ranking require an observed or usable sample in a counted junction lane", () => {
+  assert.equal(marinaCountedLane(inside), "Marina westbound outer");
+  assert.equal(marinaCountedLane(farAlongLane), null);
+  assert.equal(marinaCountedLane(betweenLanes), null);
+  assert.equal(marinaCountedLane({ x: 12, y: 22.9 }), "Marina westbound outer");
+  assert.equal(marinaCountedLane({ x: 12, y: 23.8 }), null);
+  const frame = (t, ...rows) => ({ t: t * 1e6, tr: rows });
+  const a = { id: "a", ...inside };
+  const b = { id: "b", ...inside };
+  const tracks = analyseStopFrames(
     [
-      ["B", 0],
-      ["A", 2],
-      ["C", 0],
+      frame(0, { ...a, spd: 0 }, { ...b, ...farAlongLane, spd: 0.1 }),
+      frame(
+        1,
+        { ...a, spd: 0, support: "predicted" },
+        { ...b, ...betweenLanes, spd: 0.2 },
+      ),
+      frame(2, { ...a, spd: 1.44 }, { ...b, spd: 2, support: "observed" }),
+      frame(
+        3,
+        { ...a, ...betweenLanes, spd: 0, mspd: 1.44 },
+        { id: "c", ...farAlongLane, spd: 0.1 },
+      ),
+      frame(4, { id: "d", ...inside, spd: 0, mspd: 5 }),
     ],
+    { retainedHz: 1 },
+    { joinFragments: false },
+  );
+  assert.deepEqual(
+    tracks.map(({ minimum }) => minimum?.speed),
+    [1.44, 2, undefined, 0],
+  );
+  assert.equal(tracks[0].minimum.lane, marinaCountedLane(inside));
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum").map(({ id }) => id),
+    ["d", "a", "b", "c"],
+  );
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum-desc").map(({ id }) => id),
+    ["b", "a", "d", "c"],
   );
 });
 

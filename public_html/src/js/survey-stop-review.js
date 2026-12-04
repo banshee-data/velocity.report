@@ -13,7 +13,7 @@ import {
 const PAGE = 60;
 const n = (value, digits = 2) => value.toFixed(digits);
 
-function speedText(mph) {
+export function speedText(mph) {
   if (mph == null) return "—";
   return `${mph === 0 ? "0" : n(truncateMph(mph, 2))} mph`;
 }
@@ -27,7 +27,7 @@ function line(x1, y1, x2, y2, attributes = "") {
 }
 
 function minimumMarker(minimum, start, x, y, allowance) {
-  const { time, speed } = minimum;
+  const { time, speed, lane } = minimum;
   const mph = speed * MPS_TO_MPH;
   const band = trackSpeedBand(speed, MPS_TO_MPH);
   const low = Math.max(0, speed - SPEED_ROUNDING) * MPS_TO_MPH;
@@ -48,10 +48,10 @@ function minimumMarker(minimum, start, x, y, allowance) {
       y(Math.max(0, low - allowance * MPS_TO_MPH)),
       'stroke-dasharray="2 2"',
     );
-  return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Minimum ${speedText(mph)} at ${n(time - start, 1)} s into the track</title>${marks}</g>`;
+  return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Minimum ${speedText(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
-function timeChart(track, width) {
+export function timeChart(track, width) {
   const samples = track.samples.filter((row) => row.usable);
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const { start, end, minimum, samplingAllowance } = track;
@@ -92,6 +92,9 @@ function timeChart(track, width) {
       const band = trackSpeedBand(row.speed, MPS_TO_MPH);
       marks += `<circle cx="${n(x(row.time), 1)}" cy="${n(y(row.speed * MPS_TO_MPH), 1)}" r="2" fill="${band.css}"/>`;
     }
+  const counted = samples.filter((row) => row.lane);
+  if (counted.length)
+    marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>Samples inside the counted lanes and within one car length of the junction</title></path>`;
   if (minimum) marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
@@ -208,10 +211,11 @@ export function mountStopReview(
     timeToX = result.x;
     xToTime = result.timeAt;
     playhead = plot.querySelector("[data-stop-playhead]");
-    plotSummary.textContent = track
-      ? "Speed unavailable"
-      : "No track selected.";
-    plotSummary.hidden = Boolean(result.html);
+    plotSummary.textContent = track?.minimum
+      ? `${speedText(track.minimum.speed * MPS_TO_MPH)} minimum · ${track.minimum.lane} · ${n(track.minimum.time - track.start, 1)} s into track`
+      : track
+        ? "No usable speed samples in the counted lanes near the junction."
+        : "No track selected.";
     updatePlayhead(session.playback.snapshot().seconds);
   }
 

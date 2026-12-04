@@ -1,1 +1,2 @@
-- Replaced the homepage illustration with the full-width Marina–Broderick LiDAR replay, including the shared Tracks panel, two scroll-driven camera views, and click-to-load Google scenery.
+- Replaced the homepage illustration with the full-width Marina–Broderick LiDAR replay, including a 63-second pedestrian loop and shared speed plot, two scroll-driven camera views, and click-to-load Google scenery.
+- Scoped Marina minimum speeds to reviewed travel lanes within 4.5 m of the estimated junction. The homepage shows the sampled minimum on a plan of the counted area.

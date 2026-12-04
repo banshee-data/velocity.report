@@ -1,11 +1,26 @@
 const path = require("node:path");
+const fs = require("node:fs");
 const { sites } = require("./scenes.json");
 const { timelineFrames } = require("./surveys.js");
 
 module.exports = async () => {
-  const { minimumTrackSpeeds } = await import("../js/home-survey-model.js");
+  const { analyseStopFrames, captureCadence } =
+    await import("../js/survey-stop-metrics.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
   const dir = path.join(__dirname, "../scenes", site.id, "assets");
+  const header = JSON.parse(
+    fs.readFileSync(path.join(dir, "part-000/header.json"), "utf8"),
+  );
+  const tracks = analyseStopFrames(
+    timelineFrames(dir),
+    captureCadence(header),
+    {
+      joinFragments: false,
+    },
+  );
+  const { samples, start, end, minimum } = tracks.find(
+    ({ id, classification }) => id === "13" && classification === "pedestrian",
+  );
   return {
     siteId: site.id,
     assets: `${site.page}assets`,
@@ -28,6 +43,23 @@ module.exports = async () => {
         distance_m: 42.515280000000004,
       },
     ],
-    minimumSpeeds: [...minimumTrackSpeeds(timelineFrames(dir))],
+    featuredTrack: {
+      id: "13",
+      start,
+      end,
+      minimum,
+      samples: samples.map(({ time, x, y, speed, usable, gap, lane }) => ({
+        time,
+        x,
+        y,
+        speed,
+        usable,
+        gap,
+        lane,
+      })),
+    },
+    minimumSpeeds: tracks.flatMap(({ id, minimum }) =>
+      minimum ? [[id, minimum.speed]] : [],
+    ),
   };
 };

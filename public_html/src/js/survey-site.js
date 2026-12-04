@@ -107,6 +107,7 @@ export async function mountSurveySite(
         surveyTraffic: true,
         vehicleTimelineBands: survey.recording.vehicleTimelineBands,
         trackSpeedReview: Boolean(doc.querySelector("[data-stop-review]")),
+        reviewOutline: config.siteId === "marina-broderick" && !anglePreview,
         trackTimelineBands: survey.recording.trackTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),

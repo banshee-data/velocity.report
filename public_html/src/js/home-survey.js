@@ -1,6 +1,6 @@
 import { mountScenePlayer } from "./scene-player.js";
 import { homeCameraVantage } from "./home-survey-model.js";
-import { mountStopReview } from "./survey-stop-review.js";
+import { mountFeaturedTrack } from "./home-survey-track.js";
 
 const video = document.querySelector("[data-home-video]");
 video?.querySelector("button").addEventListener("click", () => {
@@ -21,9 +21,8 @@ async function mountHomeSurvey(root) {
   const params = new URLSearchParams(location.search);
   const debug = params.get("debug") === "true" || params.has("debug-true");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const { siteId, northAzimuthDeg, vantages, minimumSpeeds } = JSON.parse(
-    find("config").textContent,
-  );
+  const { siteId, northAzimuthDeg, vantages, featuredTrack, minimumSpeeds } =
+    JSON.parse(find("config").textContent);
   const [start, end] = vantages;
   const { assets } = root.dataset;
   if (debug) {
@@ -41,10 +40,12 @@ async function mountHomeSurvey(root) {
         northAzimuthDeg,
         fixedCamera: start,
         startPaused: true,
-        startSeconds: 18,
+        startSeconds: featuredTrack.start,
         wireframe: true,
         surveyTraffic: true,
         trackSpeedReview: true,
+        reviewOutline: true,
+        featuredTrackId: featuredTrack.id,
         minimumSpeeds: new Map(minimumSpeeds),
         cameraDebug: debug ? find("debug") : null,
         backgroundURL: `${assets}/background/background.json.gz`,
@@ -73,7 +74,12 @@ async function mountHomeSurvey(root) {
 
   const controller = new AbortController();
   const { signal } = controller;
-  const disposeTracks = mountStopReview(root, session, canvas);
+  const disposeTracks = mountFeaturedTrack(
+    find,
+    session,
+    featuredTrack,
+    signal,
+  );
   const stage = find("sticky");
   const header = document.querySelector(".site-header");
   let visible = false;

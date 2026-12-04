@@ -73,7 +73,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.getByRole("button", { name: "Google 3D imagery" });
-  const tracks = page.getByRole("region", { name: "Tracks", exact: true });
+  const tracks = page.getByRole("region", {
+    name: "Pedestrian · 63 seconds",
+    exact: true,
+  });
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
@@ -157,18 +160,40 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     null,
   );
-  await tracks.getByLabel("Track list order").selectOption("minimum");
-  await tracks
-    .getByRole("button", { name: /minimum speed.*track/ })
-    .first()
-    .click();
+  const loop = tracks.getByRole("button", { name: "Stop looping" });
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  assert.equal(await tracks.getByRole("button").count(), 1);
+  assert.match(
+    await tracks.locator("[data-home-track-minimum]").textContent(),
+    /Min 3\.22 mph · Marina westbound outer/,
+  );
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
     .waitFor();
-  assert.equal(
-    await tracks.getByRole("button", { name: "Loop track" }).isEnabled(),
-    true,
+  await tracks
+    .getByRole("img", {
+      name: "Plan of counted lanes and minimum-speed sample",
+    })
+    .waitFor();
+  await page.waitForFunction(() =>
+    Boolean(
+      document.querySelector(".scene-review-outline path")?.getAttribute("d"),
+    ),
   );
+  assert.equal(
+    await page
+      .locator(".scene-review-outline path")
+      .first()
+      .getAttribute("stroke-width"),
+    "5",
+  );
+  await loop.click();
+  const retryLoop = tracks.getByRole("button", {
+    name: "Loop pedestrian again",
+  });
+  assert.equal(await retryLoop.getAttribute("aria-pressed"), "false");
+  await retryLoop.click();
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await tracks.isVisible(), true);
   assert.equal(
@@ -206,6 +231,62 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     1,
   );
   assert.equal(seenVideo.length, 0);
+});
+
+test("the homepage loops its featured track and can continue the recording", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  await intercept(context, server);
+  await context.route(`${server.url}/`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        const track = config.featuredTrack;
+        assert.equal(track.id, "13");
+        assert.equal(Math.round(track.end - track.start), 63);
+        // Exercise the actual end-of-range transition with a short excerpt.
+        track.end = track.start + 1.5;
+        track.samples = track.samples.filter(({ time }) => time <= track.end);
+        track.minimum = null;
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.addInitScript(() => {
+    const state = (window.trackTest = { last: 0, wrapped: false });
+    new MutationObserver(() => {
+      const current = Number(
+        document.querySelector("[data-stop-playhead]")?.getAttribute("x1"),
+      );
+      if (!current) return;
+      if (state.last - current > 30) state.wrapped = true;
+      state.last = current;
+    }).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["x1"],
+    });
+  });
+  await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.trackTest.wrapped);
+  await page.getByRole("button", { name: "Stop looping" }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-home-track-speed]")?.textContent ===
+      "Pedestrian outside the current replay time",
+  );
+  await page.getByRole("button", { name: "Loop pedestrian again" }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-stop-playhead]")
+        ?.getAttribute("visibility") === "visible",
+  );
 });
 
 test("the survey flight keeps the active imagery and one Google root", async (t) => {

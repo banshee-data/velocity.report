@@ -39,10 +39,10 @@ for (const retainedHz of [5, 10, 20]) {
   test(`uses capture-time intervals for the minimum-speed allowance at ${retainedHz} Hz`, () => {
     const interval = 1 / retainedHz;
     const frames = [
-      frame(0, track("a", 0, { x: 24.2 })),
+      frame(0, track("a", 0, { x: 24.2, support: "observed" })),
       frame(interval, track("a", 2)),
       frame(2 * interval, track("a", 1)),
-      frame(3 * interval, track("a", 0, { x: 24.2 })),
+      frame(3 * interval, track("a", 0, { x: 24.2, support: "observed" })),
     ];
     const [candidate] = analyseStopFrames(frames, { retainedHz });
     assert.equal(candidate.minimum.speed, 1);
