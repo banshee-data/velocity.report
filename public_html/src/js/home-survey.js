@@ -3,7 +3,7 @@ import { homeCameraVantage } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
 
 const video = document.querySelector("[data-home-video]");
-video?.querySelector("button").addEventListener("click", () => {
+video?.querySelector("button")?.addEventListener("click", () => {
   const player = video.querySelector("template").content.cloneNode(true);
   video.replaceChildren(player);
   video.querySelector("iframe").focus();

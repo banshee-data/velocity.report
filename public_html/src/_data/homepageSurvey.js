@@ -7,6 +7,10 @@ module.exports = async () => {
   const { analyseStopFrames, captureCadence } =
     await import("../js/survey-stop-metrics.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
+  if (!site)
+    throw new Error(
+      "The homepage requires the Marina–Broderick survey in scenes.json.",
+    );
   const dir = path.join(__dirname, "../scenes", site.id, "assets");
   const part = path.join(dir, "part-000");
   const readPart = (name) =>
@@ -16,11 +20,15 @@ module.exports = async () => {
     captureCadence(readPart("header.json")),
     { joinFragments: false },
   );
-  const { id, samples, start, end, classification, minimum, trackMinimum } =
-    tracks.find(
-      ({ id, classification }) =>
-        id === "13" && classification === "pedestrian",
+  const granny = tracks.find(
+    ({ id, classification }) => id === "13" && classification === "pedestrian",
+  );
+  if (!granny)
+    throw new Error(
+      "The Marina–Broderick replay is missing Granny’s pedestrian track (13).",
     );
+  const { id, samples, start, end, classification, minimum, trackMinimum } =
+    granny;
   return {
     siteId: site.id,
     assets: `${site.page}assets`,
