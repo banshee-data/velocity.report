@@ -13,7 +13,7 @@
       {% if googleSceneryEnabled and mapsBrowserKey %}
       <div class="home-survey__imagery" data-home-google data-key="{{ mapsBrowserKey | escape }}">
         <button type="button" class="home-survey__google" data-home-google-toggle aria-pressed="false" aria-describedby="home-google-disclosure" disabled>Google 3D imagery</button>
-        <p id="home-google-disclosure" class="home-survey__privacy">Clicking sends your IP address and viewed area to Google. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
+        <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
         <p class="home-survey__status" data-home-google-status role="status" hidden></p>
       </div>
       <div class="home-survey__credits" data-home-credits hidden>
@@ -25,12 +25,18 @@
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
         <div class="home-track__details">
-          <h2 id="home-track-title" data-home-track-title>Granny · 63 seconds</h2>
-          <button type="button" class="scene-chip" data-home-granny aria-pressed="true" disabled>Granny</button>
-          <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Stop looping</button>
-          <p data-home-track-speed>Loading track…</p>
-          <p data-home-track-minimum></p>
-          <p data-home-lane-minimum></p>
+          <h2 id="home-track-title" data-home-track-title>Granny</h2>
+          <div class="home-track__controls" role="group" aria-label="Replay controls">
+            <button type="button" class="scene-chip" data-home-granny aria-pressed="true" disabled>Granny</button>
+            <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
+            <button type="button" class="scene-chip" data-home-play disabled>Play</button>
+          </div>
+          <p data-home-track-status role="status" hidden></p>
+          <p data-home-track-speed></p>
+          <div class="home-track__minima">
+            <p data-home-track-minimum></p>
+            <p data-home-lane-minimum><span data-home-lane-speed></span><span data-home-lane-name></span></p>
+          </div>
         </div>
         <div class="home-track__chart" data-home-track-chart></div>
         <figure class="home-track__map">

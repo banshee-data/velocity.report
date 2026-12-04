@@ -33,11 +33,14 @@ function laneMap(minimum) {
 
 export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   const loopButton = find("loop");
+  const playButton = find("play");
   const grannyButton = find("granny");
   const title = find("track-title");
   const current = find("track-speed");
   const minimum = find("track-minimum");
-  const laneMinimum = find("lane-minimum");
+  const laneSpeed = find("lane-speed");
+  const laneName = find("lane-name");
+  const status = find("track-status");
   const plot = find("track-chart");
   const map = find("track-map");
   const { playback, interaction } = session;
@@ -57,6 +60,7 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
 
   function syncPlayback() {
     playback.setPlaying(visible && playing);
+    playButton.textContent = playing ? "Pause" : "Play";
   }
 
   function update({ seconds }) {
@@ -105,15 +109,16 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     shownSample = undefined;
     const isGranny = track.id === granny.id;
     const name = isGranny ? "Granny" : `Track ${track.id}`;
-    title.textContent = `${name} · ${Number((track.end - track.start).toFixed(1))} seconds`;
+    title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
-    loopButton.hidden = !isGranny;
+    loopButton.disabled = !isGranny;
     minimum.textContent = track.trackMinimum
       ? `Track min ${speed(track.trackMinimum)}`
       : "Track minimum unavailable";
-    laneMinimum.textContent = track.minimum
-      ? `Lane min ${speed(track.minimum)} · ${track.minimum.lane}`
-      : "No usable speed in counted lanes";
+    laneSpeed.textContent = track.minimum
+      ? `Lane min ${speed(track.minimum)}`
+      : "Lane min —";
+    laneName.textContent = track.minimum ? ` · ${track.minimum.lane}` : "";
     map.innerHTML = laneMap(track.minimum);
     interaction.setReviewTracks([track.id], { focused: true });
     drawChart();
@@ -125,16 +130,21 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   }
 
   function setLoopRange() {
-    loopButton.textContent = loop ? "Stop looping" : "Loop Granny again";
     loopButton.setAttribute("aria-pressed", String(loop));
     playback.setReviewRange(
       loop ? { start: granny.start, end: granny.end, onEnd: rewind } : null,
     );
   }
 
+  function showStatus(message) {
+    status.textContent = message;
+    status.hidden = !message;
+  }
+
   async function select(id) {
     const revision = ++request;
     if (id === granny.id) {
+      showStatus("");
       playing = true;
       loop = true;
       setLoopRange();
@@ -147,9 +157,10 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     playing = false;
     syncPlayback();
     playback.setReviewRange(null);
-    loopButton.hidden = true;
+    loopButton.disabled = true;
+    loopButton.setAttribute("aria-pressed", "false");
     grannyButton.setAttribute("aria-pressed", "false");
-    current.textContent = `Loading track ${id}…`;
+    showStatus(`Loading track ${id}…`);
     const [start, end] = entry;
     try {
       const frames = await part.framesInRange(
@@ -167,12 +178,13 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
       );
       if (!track) throw new Error("Track samples unavailable");
       const seconds = playback.snapshot().seconds;
+      showStatus("");
       showTrack(track);
       if (seconds < start || seconds > end)
         playback.seek(track.trackMinimum?.time ?? start);
     } catch {
       if (revision === request && !signal.aborted)
-        current.textContent = `Track ${id} is unavailable. Select Granny to resume the replay.`;
+        showStatus(`Track ${id} is unavailable.`);
     }
   }
 
@@ -180,17 +192,24 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     "click",
     () => {
       loop = !loop;
-      playing = true;
       setLoopRange();
-      if (loop) rewind();
-      else syncPlayback();
+      const { seconds } = playback.snapshot();
+      if (loop && (seconds < granny.start || seconds >= granny.end)) rewind();
     },
     { signal },
   );
   grannyButton.addEventListener("click", () => void select(granny.id), {
     signal,
   });
-  loopButton.disabled = grannyButton.disabled = false;
+  playButton.addEventListener(
+    "click",
+    () => {
+      playing = !playing;
+      syncPlayback();
+    },
+    { signal },
+  );
+  playButton.disabled = grannyButton.disabled = false;
   setLoopRange();
   showTrack(granny);
   const observer = new ResizeObserver(drawChart);

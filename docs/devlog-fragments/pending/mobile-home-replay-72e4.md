@@ -1,0 +1,1 @@
+- Simplified the mobile homepage replay around a compact chart and playback controls. Moved the imagery opt-in out of the scene after selection and kept Google attribution visible while imagery was shown.
