@@ -53,6 +53,7 @@ jobs:
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$perception")" == "report.velocity" ]]
           info="$app/Info.plist"
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" == "report.velocity.pcapture" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$info")" == "16.0" ]]
           [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityGitSHA' "$info")" == "$(git rev-parse HEAD | cut -c1-7)" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityRepoVersion' "$info")" == "$(sed -n 's/^VERSION := //p' Makefile)" ]]

@@ -1,6 +1,6 @@
 # velocity.report for iPhone and iPad
 
-A foreground field recorder for IPv4 UDP traffic on iOS and iPadOS 17 or later. It listens
+A foreground field recorder for IPv4 UDP traffic on iOS and iPadOS 16 or later. It listens
 on the selected local address and port range, previews incoming streams, and records one source
 and destination port to a classic PCAP. The default setup captures Hesai Pandar40P point packets
 on UDP port 2369. The Captures directory is excluded from device backups. Export files you want
@@ -52,6 +52,11 @@ Apple processing, complete any export compliance prompt, then add the build to a
 See [Apple's upload requirements](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
 
 ## First wired capture
+
+On iPhone X, install the latest iOS 16 update and use a powered Lightning to USB 3 Camera
+Adapter with a compatible USB Ethernet adaptor. Use the
+[bench procedure](#prove-packet-delivery-on-the-bench) to qualify the phone and adaptor
+for a field session. See [Apple's supported Ethernet adaptors](https://support.apple.com/en-us/111811).
 
 1. Power the sensor separately. Connect the iPhone or iPad through a compatible wired
    Ethernet adaptor. Set a static Ethernet IPv4 address on the sensor subnet. **Automatic Ethernet**

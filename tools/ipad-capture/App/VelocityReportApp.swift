@@ -55,8 +55,10 @@ struct CaptureScreen: View {
                 case .run(let id, let notice):
                     if let capture = model.captures.first(where: { $0.id == id }) {
                         CaptureParts(capture: capture, notice: notice)
-                    } else {
+                    } else if #available(iOS 17.0, *) {
                         ContentUnavailableView("Capture unavailable", systemImage: "doc")
+                    } else {
+                        Label("Capture unavailable", systemImage: "doc").foregroundStyle(.secondary)
                     }
                 }
             }
@@ -113,13 +115,13 @@ struct CaptureScreen: View {
             model.refreshNetwork()
             model.refreshLibrary()
         }
-        .onChange(of: endpoint, initial: true) { _, endpoint in
+        .onCaptureChange(of: endpoint, initial: true) { endpoint in
             model.select(endpoint)
         }
-        .onChange(of: captureFilter, initial: true) { _, filter in
+        .onCaptureChange(of: captureFilter, initial: true) { filter in
             model.setPreviewFilter(filter)
         }
-        .onChange(of: scenePhase, initial: true) { _, phase in
+        .onCaptureChange(of: scenePhase, initial: true) { phase in
             if phase == .background { model.setForeground(false) }
             if phase == .active {
                 model.setForeground(true)
@@ -127,7 +129,7 @@ struct CaptureScreen: View {
                 model.refreshLibrary()
             }
         }
-        .onChange(of: model.stats.monitor.filters) { _, filters in
+        .onCaptureChange(of: model.stats.monitor.filters) { filters in
             if !filters.contains(sizeFilter) { sizeFilter = .all }
         }
     }
@@ -472,6 +474,22 @@ struct CaptureScreen: View {
         formatter.allowedUnits = seconds < 3600 ? [.minute, .second] : [.hour, .minute]
         formatter.unitsStyle = .abbreviated
         return formatter.string(from: seconds.rounded(.up)) ?? "Unavailable"
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func onCaptureChange<Value: Equatable>(
+        of value: Value, initial: Bool = false, perform action: @escaping (Value) -> Void
+    ) -> some View {
+        if #available(iOS 17.0, *) {
+            onChange(of: value, initial: initial) { _, current in action(current) }
+        } else {
+            onChange(of: value, perform: action)
+                .onAppear {
+                    if initial { action(value) }
+                }
+        }
     }
 }
 

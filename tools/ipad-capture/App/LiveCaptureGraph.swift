@@ -21,9 +21,13 @@ struct LiveCaptureGraph: View {
             } else {
                 graph(window)
             }
-        } else {
+        } else if #available(iOS 17.0, *) {
             ContentUnavailableView("Waiting for UDP listener", systemImage: "waveform").frame(
                 minHeight: 150)
+        } else {
+            Label("Waiting for UDP listener", systemImage: "waveform")
+                .font(.headline).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 150)
         }
     }
 
@@ -54,8 +58,8 @@ struct LiveCaptureGraph: View {
         }
     }
 
-    private func rateChart(_ window: PacketMonitor.Window, ceiling: Double) -> some View {
-        Chart {
+    @ViewBuilder private func rateChart(_ window: PacketMonitor.Window, ceiling: Double) -> some View {
+        let chart = Chart {
             ForEach(window.completed) { bin in completedBin(bin, ceiling: ceiling) }
             if let selectedTime,
                 let selected = window.completed.first(where: {
@@ -77,11 +81,24 @@ struct LiveCaptureGraph: View {
                     }
             }
         }.chartXScale(domain: window.start...window.end).chartYScale(domain: 0...ceiling)
-            .chartXSelection(value: $selectedTime).chartXAxis {
+            .chartXAxis {
                 timeAxis(window.completed.map(\.start) + [window.end])
             }.chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
             .chartYAxisLabel("Packets/s").frame(height: 150).accessibilityLabel(
                 "Packet arrival rate over the last five seconds")
+        if #available(iOS 17.0, *) {
+            chart.chartXSelection(value: $selectedTime)
+        } else {
+            chart.chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .onTapGesture { point in
+                            let plot = geometry[proxy.plotAreaFrame]
+                            selectedTime = plot.contains(point) ? proxy.value(atX: point.x - plot.minX, as: Date.self) : nil
+                        }
+                }
+            }
+        }
     }
 
     @ChartContentBuilder private func completedBin(
