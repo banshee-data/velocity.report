@@ -48,6 +48,11 @@ A and B stack directly. C changes file delivery but can supply the same staged-i
 | velocity.report Perception | `report.velocity`          | Flagship for the full pipeline. The current build is the replay inspection shell.   |
 | velocity.report p-Capture  | `report.velocity.pcapture` | Standalone recorder. Apple ID `6842736039` identifies its App Store Connect record. |
 
+The Xcode targets and p-Capture release script have cut over to these bundle IDs.
+Earlier capture archives used `report.velocity`. The earlier unsigned Perception
+target used `report.velocity.perception`. The first signed p-Capture upload under
+`report.velocity.pcapture` will be processed under Apple ID `6842736039`.
+
 Use the numeric Apple ID from the App Store Connect record when linking to the App Store. The bundle ID selects the signing identity and app record. [Apple ID reference](https://developer.apple.com/help/glossary/apple-id/) and [App Store Connect app information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)
 
 1. Confirm the existing record and build history for `report.velocity` on the Apple Developer team. Earlier p-Capture archives used that ID. If it already received a build, the bundle ID is fixed to that record. Repurpose that existing record for Perception as a deliberate cutover. This keeps its numeric App Store ID and the same app identity for existing installs. If an empty record exists, retain it for Perception. If the ID is unregistered, register it and create the Perception record. [Apple's bundle ID guidance](https://developer.apple.com/documentation/xcode/changing-the-bundle-identifier)

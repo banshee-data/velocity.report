@@ -24,11 +24,14 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 | `make archive-ios`    | Signed release archive without upload              |
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
 
-The **VelocityReport** target builds one app for both device families. For signing, use
-Xcode 26 or newer. Use the registered bundle ID **`report.velocity.pcapture`** and
-App Store Connect record **`6842736039`**. The release script defaults to that bundle ID.
-The [distribution plan](../../docs/ui/ios-capture-and-perception.md#app-identities-and-distribution)
-covers the cutover from earlier builds and the Perception record.
+The **VelocityReport** target now builds the recorder as **`report.velocity.pcapture`**
+for both device families. This replaces `report.velocity` for p-Capture. The release
+script uses the new bundle ID by default, and its App Store Connect record is
+**`6842736039`**. Earlier installs under `report.velocity` keep their own app storage.
+Export any recordings you need through Files before switching to the new p-Capture
+install. For signing, use Xcode 26 or newer. See the
+[distribution plan](../../docs/ui/ios-capture-and-perception.md#app-identities-and-distribution)
+for the Perception record and upgrade sequence.
 Sign into the correct developer team in Xcode or provide an approved
 App Store Connect team key through `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID`.
 The signing target defaults to developer team `5S9QWG46BV`. Set `APPLE_TEAM_ID` to use a
