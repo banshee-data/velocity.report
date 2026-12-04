@@ -185,9 +185,9 @@ test("every published survey site resolves to a recording with a speed summary",
     columbus.latest.raw.download,
     "https://huggingface.co/datasets/banshee-data/sf-street-speeds/resolve/main/raw/lidar/20260902T1320_80858-0f4_columbus-broadway.pcapng?download=true",
   );
-  assert.equal(columbus.latest.speed.count, 1173);
-  assert.equal(columbus.latest.speed.p85, 24.2);
-  assert.equal(columbus.latest.build, "0.5.1-pre52");
+  assert.equal(columbus.latest.speed.count, 1296);
+  assert.equal(columbus.latest.speed.p85, 23.8);
+  assert.equal(columbus.latest.build, "0.5.1-pre53");
   assert.equal(columbus.latest.assetsUrl, "/surveys/columbus-broadway/assets");
   assert.equal(columbus.latest.hasPointCloud, true);
   assert.ok(surveys.pipeline.build);
