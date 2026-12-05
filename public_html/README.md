@@ -248,10 +248,10 @@ recording has no accepted placement and uses the independent preview.
 
 Open the homepage with `?debug=true`. Drag to orbit, Shift-drag to pan, and scroll to zoom.
 The **Camera debug** panel shows scene-local position and target, azimuth, downward tilt,
-and distance to the scene centre. Copy the camera view JSON into either entry in
+and distance to the scene centre. Copy the camera view JSON into the corresponding entry in
 [`src/_data/homepageSurvey.js`](src/_data/homepageSurvey.js). The viewport stays pinned while
-the first 1,000 pixels of page scroll interpolate between the two entries. A reduced-motion
-preference keeps the initial view still.
+the first 2,000 pixels of page scroll pass through the three entries, with 1,000 pixels per
+transition. A reduced-motion preference keeps the initial view still.
 
 The homepage starts playing as soon as the scene is ready and loops the 26-second
 car track `002r`. Switch **Loop** off to continue through the recording, or use
@@ -270,17 +270,18 @@ overlap sampled at 56.02 s and the car's first overlap sampled at 56.62 s. The e
 retains frames about 0.2 s apart and supplies tracker estimates. The gap describes the
 recorded boxes and the exhibit does not calculate post-encroachment time.
 
-The homepage hides trails for tracks that last less than three seconds. In the debug view,
-set **Minimum trail duration** to a value from zero to 20 seconds. **Show filtered tracks
-in red** previews the affected trails and fills their boxes red. The cutoff uses the
-time between a track’s first and last recorded samples. Boxes and speed cards stay visible.
-**Explore the full survey** sits in the lower left of the scene. It opens the Marina survey
+The homepage hides tracks that last less than three seconds, including their boxes, labels
+and trails. In the debug view, set **Minimum track duration** to a value from zero to 20
+seconds. **Show filtered tracks in red** previews the affected trails and fills their boxes
+red. The cutoff uses the time between a track’s first and last recorded samples.
+**Explore the full survey** sits in the lower right of the scene above the imagery credits. It opens the Marina survey
 at Grandma’s track, then plays and loops the entire recording. The survey camera starts still
 and can orbit with **Fly**.
 
 Min marks the lowest usable speed inside the scoring box. Max marks the highest usable
 speed across the whole track.
-They follow their track for up to two seconds after the sample.
+The scene labels follow their visible track for five seconds after Min and three seconds
+after Max, then fade over 600 ms. Reduced-motion mode clears the labels without a fade.
 The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
 estimated junction. The north edge follows the kerb step in the registered 3DEP ground. The
 south edge follows the DataSF kerb returns (features 2072 and 4789), with the straight
@@ -292,10 +293,11 @@ The footprint uses DataSF street axes and junction mouths. Lane widths and paths
 the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly
 unsupported estimates do not contribute to either minimum.
 
-**3D tiles** sits beside **Play/Pause** and switches between the vector view and
+**Play/Pause** sits to the left of the timeline. **3D tiles** switches between the vector view and
 Google imagery without changing the playback time. The first click acknowledges the
 optional stream. The browser remembers permission across supported viewers. Turning the
-toggle off stops streaming for the current view. Open **Layers** on a survey page and
+toggle off stops streaming for the current view. In the imagery view, trails are more opaque
+and the lane markings have a thin black outline. Open **Layers** on a survey page and
 select **Reset imagery permission** to clear the remembered choice.
 
 ## San Francisco driving game

@@ -1,0 +1,1 @@
+- Filtered short tracks before drawing their boxes and trails, added Marina’s overhead scroll vantage, and made the replay controls and lane markings easier to read.
