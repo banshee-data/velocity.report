@@ -1579,10 +1579,28 @@ section {
   text-align: center;
   pointer-events: none;
 }
-.home-survey__credits {
+.home-survey__stage-footer {
   position: absolute;
   bottom: 0;
   left: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.home-survey__explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem clamp(0.65rem, 2vw, 1.5rem);
+  text-decoration: none;
+  pointer-events: auto;
+}
+.home-survey__explore:hover {
+  border-color: var(--scene-primary);
+}
+.home-survey__credits {
   max-width: 100%;
   display: flex;
   flex-wrap: wrap;
@@ -1678,7 +1696,7 @@ section {
 .home-track {
   display: grid;
   padding: 0;
-  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr) minmax(10rem, 0.8fr);
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
   gap: clamp(0.65rem, 2vw, 1.5rem);
   align-items: center;
 }
@@ -1695,18 +1713,7 @@ section {
   display: inline-flex;
   gap: inherit;
 }
-.home-track .home-track__explore {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.35rem;
-  text-decoration: none;
-}
-.home-track .home-track__explore:hover {
-  border-color: var(--scene-primary);
-}
-.home-track__details p,
-.home-track__map figcaption {
+.home-track__details p {
   margin: 0.35rem 0 0;
   color: var(--text-soft);
   font-size: 0.75rem;
@@ -1714,37 +1721,15 @@ section {
 }
 .home-track__details .home-track__risk {
   margin: 0 0 0.45rem;
-  color: #ffc45c;
-}
-.home-track__risk span {
-  display: block;
   color: var(--text);
 }
 .home-track__chart .stop-review__chart {
   cursor: crosshair;
 }
-.home-track__map {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-}
-.home-track__map svg {
-  display: block;
-  width: 4rem;
-  height: 4.9rem;
-  background: #121b20;
-  border: 1px solid var(--line-2);
-  border-radius: 0.3rem;
-}
 @media (max-width: 640px) {
   .home-track {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.25rem 0.75rem;
-  }
-  .home-track__chart {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
   }
   .home-track__details h2 {
     position: absolute;
@@ -1753,15 +1738,9 @@ section {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .home-track__controls .scene-chip {
+  .home-track__controls .scene-chip,
+  .home-survey__explore {
     min-height: 44px;
-  }
-  .home-track__map figcaption {
-    display: none;
-  }
-  .home-track__map svg {
-    width: 2.85rem;
-    height: 3.5rem;
   }
 }
 .home-survey__debug {

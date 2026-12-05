@@ -195,9 +195,10 @@ export function analyseStopFrames(
           row.classification,
           (counts.get(row.classification) ?? 0) + 1,
         );
+      if (row.usable && (!trackMaximum || row.speed > trackMaximum.speed))
+        trackMaximum = row;
       if (row.usable && row.inMinimumBox) {
         if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
-        if (!trackMaximum || row.speed > trackMaximum.speed) trackMaximum = row;
         if (row.inZone && (!minimum || row.speed < minimum.speed))
           minimum = row;
       }

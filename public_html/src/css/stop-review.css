@@ -1,4 +1,5 @@
-.home-track .scene-chip {
+.home-track .scene-chip,
+.home-survey__explore {
   border: 1px solid var(--line-2);
   border-radius: 999px;
   padding: 0.32rem 0.62rem;

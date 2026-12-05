@@ -99,7 +99,7 @@ export function timeChart(track, width, { markBox = false } = {}) {
   let marks = "";
   if (encounter) {
     const { start, end } = encounter.approach;
-    marks += `<rect data-stop-crossing-approach x="${n(x(start.time), 1)}" y="20" width="${n(x(end.time) - x(start.time), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Accelerated while Grandma was crossing</title></rect>`;
+    marks += `<rect data-stop-crossing-approach x="${n(x(start.time), 1)}" y="20" width="${n(x(end.time) - x(start.time), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
   }
   const labelEvery = Math.ceil(steps / 10);
   for (let step = 0; step <= steps; step++) {
@@ -154,7 +154,11 @@ export function timeChart(track, width, { markBox = false } = {}) {
       marks += trackSpeedCallout(event, mph, markerX, markerY, width);
     const colour =
       event === "minimum" ? "#fff" : trackSpeedBand(speed, MPS_TO_MPH).css;
-    marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>Track ${event} inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+    const title =
+      event === "minimum"
+        ? "Track minimum inside the scoring box"
+        : "Track maximum";
+    marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
   if (encounter) {
     const { time, distance } = encounter.closest;

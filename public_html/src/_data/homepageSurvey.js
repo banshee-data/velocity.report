@@ -11,18 +11,13 @@ function replayTrack(track) {
     start,
     end,
     trackMaximum,
-    samples: samples.map(
-      ({ time, x, y, speed, usable, gap, lane, inMinimumBox }) => ({
-        time,
-        x,
-        y,
-        speed,
-        usable,
-        gap,
-        lane,
-        inMinimumBox,
-      }),
-    ),
+    samples: samples.map(({ time, speed, usable, gap, inMinimumBox }) => ({
+      time,
+      speed,
+      usable,
+      gap,
+      inMinimumBox,
+    })),
   };
 }
 

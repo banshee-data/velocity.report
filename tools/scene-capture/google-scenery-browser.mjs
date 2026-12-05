@@ -86,10 +86,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
-  assert.match(
-    await tracks.innerText(),
-    /Accelerated while Grandma was crossing/,
-  );
+  assert.doesNotMatch(await tracks.innerText(), /Accelerated while.*crossing/i);
   assert.match(
     await tracks.innerText(),
     /1\.27 mph → 10\.71 mph · ≈4\.8 m closest gap/,
@@ -99,6 +96,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     1,
   );
   assert.equal(await tracks.locator("[data-stop-closest-approach]").count(), 1);
+  assert.equal(
+    (
+      await tracks.locator("[data-stop-maximum-callout] text").textContent()
+    ).trim(),
+    "Max 20.98 mph",
+  );
   assert.equal(
     await page
       .locator("[data-track-minimum-popup]")
@@ -207,17 +210,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
     .waitFor();
-  await tracks
-    .getByRole("img", {
-      name: "Plan of the scoring box, counted lanes and minimum-speed samples",
-    })
-    .waitFor();
-  assert.equal(
-    await tracks
-      .locator("[data-home-track-map] polygon[stroke]")
-      .getAttribute("stroke"),
-    "#63f0db",
-  );
+  assert.equal(await tracks.locator("figure").count(), 0);
   await page.waitForFunction(() =>
     Boolean(
       document.querySelector(".scene-review-outline path")?.getAttribute("d"),
@@ -261,7 +254,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       document.querySelector("[data-stop-playhead]")?.getAttribute("x1") !== x,
     pausedAt,
   );
-  assert.equal(await tracks.locator("figcaption").isVisible(), false);
   assert.equal(
     await tracks.locator("[data-home-lane-speed]").isVisible(),
     false,
@@ -271,11 +263,18 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
     true,
   );
-  const explore = page.getByRole("link", { name: "Explore the full survey" });
+  const scene = page.locator(".home-survey__stage");
+  const explore = scene.getByRole("link", { name: "Explore the full survey" });
   assert.equal(
     await explore.getAttribute("href"),
     "/surveys/marina-broderick/?track=13",
   );
+  const frame = await scene.boundingBox();
+  const link = await explore.boundingBox();
+  const credits = await scene.locator("[data-home-credits]").boundingBox();
+  assert.ok(link.x >= frame.x && link.x <= frame.x + 24);
+  assert.ok(link.y + link.height <= credits.y);
+  assert.ok(credits.y - (link.y + link.height) < 16);
   const grannyEnd = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).featuredTrack.end);

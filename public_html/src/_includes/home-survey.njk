@@ -10,12 +10,15 @@
         <h1>Is it safe for Grandma to cross here?</h1>
         <h2 id="home-survey-title">Marina Boulevard &amp; Broderick Street</h2>
       </div>
-      {% if googleSceneryEnabled and mapsBrowserKey %}
-      <div class="home-survey__credits" data-home-credits hidden>
-        <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">
-        <small data-scenery-credits></small>
+      <div class="home-survey__stage-footer">
+        <a class="home-survey__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Explore the full survey <span aria-hidden="true">→</span></a>
+        {% if googleSceneryEnabled and mapsBrowserKey %}
+        <div class="home-survey__credits" data-home-credits hidden>
+          <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">
+          <small data-scenery-credits></small>
+        </div>
+        {% endif %}
       </div>
-      {% endif %}
     </div>
     <div class="home-survey__trail-controls" data-home-trail-controls role="group" aria-label="Trail debug" hidden>
       <label for="home-trail-cutoff">Minimum trail duration</label>
@@ -46,10 +49,7 @@
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
         <div class="home-track__details"{% if googleSceneryEnabled and mapsBrowserKey %} data-home-google data-key="{{ mapsBrowserKey | escape }}"{% endif %}>
           <h2 id="home-track-title" data-home-track-title>{% if homepageSurvey.openingTrack %}Track {{ homepageSurvey.openingTrack.displayId }}{% else %}Grandma{% endif %}</h2>
-          <p class="home-track__risk" data-home-encounter hidden>
-            <strong>Accelerated while Grandma was crossing</strong>
-            <span data-home-encounter-values></span>
-          </p>
+          <p class="home-track__risk" data-home-encounter hidden></p>
           <div class="home-track__controls" role="group" aria-label="Replay controls">
             {% if homepageSurvey.openingTrack %}
             <button type="button" class="scene-chip" data-home-opening aria-pressed="true" disabled>Car</button>
@@ -67,14 +67,9 @@
           <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser remembers your choice. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
           <p data-home-google-status role="status" hidden></p>
           {% endif %}
-          <a class="scene-chip home-track__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Explore the full survey <span aria-hidden="true">→</span></a>
           <p data-home-track-status role="status" hidden></p>
         </div>
         <div class="home-track__chart" data-home-track-chart role="group" aria-label="Track timeline" tabindex="0"></div>
-        <figure class="home-track__map">
-          <div data-home-track-map></div>
-          <figcaption>The teal outline marks the scoring box. White marks the track minimum and the teal dot marks the lane minimum when available.</figcaption>
-        </figure>
       </section>
     </div>
   </div>
