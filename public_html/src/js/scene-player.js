@@ -416,6 +416,7 @@ export function pickTrackAt(
   clientX,
   clientY,
   includeTrails = false,
+  includeOutlineBoxes = includeTrails,
 ) {
   if (!(rect.width > 0 && rect.height > 0)) return null;
   const ndc = pointerToNDC(clientX, clientY, rect);
@@ -424,7 +425,7 @@ export function pickTrackAt(
   const boxes = new Map();
   const ribbons = new Map();
   for (const [id, visual] of visuals) {
-    if (visual.fill.visible || (includeTrails && visual.edges.visible))
+    if (visual.fill.visible || (includeOutlineBoxes && visual.edges.visible))
       boxes.set(visual.fill, id);
     if (includeTrails && visual.ribbon?.visible) ribbons.set(visual.ribbon, id);
   }
@@ -1727,16 +1728,23 @@ export async function mountScenePlayer({
   const minimumLabels = new Map();
   let featuredName;
   let featuredVisual;
+  let homeHoverId = null;
+
+  function homeTrackButton(id) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.trackId = id;
+    button.addEventListener("click", () => ui.onTrackCard(String(id)));
+    return button;
+  }
 
   function labelFor(id) {
     let el = labels.get(id);
     if (!el) {
-      el = document.createElement(ui.onTrackCard ? "button" : "span");
-      if (ui.onTrackCard) {
-        el.type = "button";
-        el.dataset.trackCard = id;
-        el.addEventListener("click", () => ui.onTrackCard(String(id)));
-      }
+      el = ui.onTrackCard
+        ? homeTrackButton(id)
+        : document.createElement("span");
+      if (ui.onTrackCard) el.dataset.trackCard = id;
       el.className = "scene-label";
       el.dataset.trackId = id;
       el.style.visibility = "hidden";
@@ -1776,10 +1784,11 @@ export async function mountScenePlayer({
     if (!ui.trackCards) return;
 
     if (featuredVisual && !featuredName) {
-      featuredName = document.createElement("span");
+      featuredName = homeTrackButton(ui.featuredTrackId);
       featuredName.className = "scene-label scene-label--name";
       featuredName.dataset.trackLabelBelow = "";
       featuredName.textContent = "Granny";
+      featuredName.setAttribute("aria-label", "View Granny’s speed graph");
       ui.labelLayer.appendChild(featuredName);
     }
     if (featuredName) {
@@ -1820,8 +1829,9 @@ export async function mountScenePlayer({
         active.add(event.id);
         let badge = minimumLabels.get(event.id);
         if (!badge) {
-          const el = document.createElement("span");
+          const el = homeTrackButton(event.id);
           el.className = "scene-label scene-label--minimum";
+          el.title = `View the speed graph for track ${formatSurveyTrackId(event.id)}`;
           el.dataset.trackMinimumPopup = event.id;
           el.append(
             "Min ",
@@ -1943,7 +1953,11 @@ export async function mountScenePlayer({
           labelAnchors.set(el, { x, y, time: now });
         }
       }
-      el.style.visibility = "visible";
+      const showSpeed =
+        !ui.trackCards ||
+        focusedReviewTracks?.has(id) ||
+        homeHoverId === String(id);
+      el.style.visibility = showSpeed ? "visible" : "hidden";
       el.style.opacity = String(opacity);
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
@@ -3200,7 +3214,11 @@ export async function mountScenePlayer({
    * on what the operator can actually see: a long vehicle is selectable along
    * its whole length, not only near its centre point.
    */
-  function trackAt(clientX, clientY, { includeTrails = false } = {}) {
+  function trackAt(
+    clientX,
+    clientY,
+    { includeTrails = false, includeOutlineBoxes = includeTrails } = {},
+  ) {
     return pickTrackAt(
       visuals,
       renderedCamera,
@@ -3208,6 +3226,7 @@ export async function mountScenePlayer({
       clientX,
       clientY,
       includeTrails,
+      includeOutlineBoxes,
     );
   }
 
@@ -3259,6 +3278,12 @@ export async function mountScenePlayer({
 
   session.interaction = {
     trackAt,
+    setHoverTrack(id) {
+      const next = id == null ? null : String(id);
+      if (homeHoverId === next) return;
+      homeHoverId = next;
+      markDirty();
+    },
     groundAt,
     setRegions,
     refreshTrails() {

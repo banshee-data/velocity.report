@@ -413,6 +413,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { width: 1440, height: 900 },
+    hasTouch: true,
   });
   await intercept(context, server);
   await context.route(`${server.url}/`, async (route) => {
@@ -470,8 +471,32 @@ test("home speed cards show the individual track and can return to Granny", asyn
     }),
   );
   const card = page.locator('[data-track-card="2a"]');
-  await card.waitFor({ state: "visible" });
-  await card.press("Enter");
+  await card.waitFor({ state: "attached" });
+  assert.equal(await card.isVisible(), false);
+  const hoverBox = async () => {
+    const roof = await card.evaluate((element) => {
+      const layer = element.parentElement.getBoundingClientRect();
+      return {
+        x: layer.left + parseFloat(element.style.left),
+        y: layer.top + parseFloat(element.style.top),
+      };
+    });
+    for (let offset = 6; offset <= 30; offset += 4) {
+      const point = { x: roof.x, y: roof.y + offset };
+      await page.mouse.move(point.x, point.y);
+      try {
+        await card.waitFor({ state: "visible", timeout: 400 });
+        return point;
+      } catch (error) {
+        if (error.name !== "TimeoutError") throw error;
+      }
+    }
+    assert.fail("The car's box did not reveal its speed on hover");
+  };
+  const point = await hoverBox();
+  await page.mouse.move(0, 0);
+  await card.waitFor({ state: "hidden" });
+  await page.touchscreen.tap(point.x, point.y);
   await page
     .getByRole("heading", { name: "Track 002a", exact: true })
     .waitFor();
@@ -537,6 +562,12 @@ test("home speed cards show the individual track and can return to Granny", asyn
       .getAttribute("aria-pressed"),
     "true",
   );
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await hoverBox();
+  await card.click();
+  await page
+    .getByRole("heading", { name: "Track 002a", exact: true })
+    .waitFor();
 });
 
 test("home minimum popup stays centred, holds its band colour and fades", async (t) => {
@@ -572,8 +603,8 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
   const minimum = page.locator('[data-track-minimum-popup="2a"]');
   const speed = page.locator('[data-track-card="2a"]');
   await seek(50.9, start, end);
-  await speed.waitFor();
-  await speed.press("Enter");
+  assert.equal(await speed.isVisible(), false);
+  await minimum.click();
   await page
     .getByRole("heading", { name: "Track 002a", exact: true })
     .waitFor();
@@ -637,9 +668,9 @@ test("Marina replay shows the two reviewed fragments as one selectable track", a
   const chart = page.locator("[data-home-track-chart] svg");
   await chart.getByText("10s", { exact: true }).click();
   const merged = page.locator('[data-track-card="10"]');
-  await merged.waitFor();
+  await merged.waitFor({ state: "attached" });
   assert.equal(await page.locator('[data-track-card="1s"]').count(), 0);
-  await merged.press("Enter");
+  await page.locator('[data-track-minimum-popup="10"]').click();
   await page
     .getByRole("heading", { name: "Track 0010", exact: true })
     .waitFor();

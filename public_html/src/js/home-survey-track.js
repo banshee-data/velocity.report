@@ -279,7 +279,9 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   observer.observe(plot);
   const removeListener = playback.onChange(update);
   return {
-    select,
+    select(id) {
+      if (id !== selected?.id) return select(id);
+    },
     setVisible(isVisible) {
       visible = isVisible;
       syncPlayback();

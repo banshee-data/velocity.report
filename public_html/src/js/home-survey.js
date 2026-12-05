@@ -99,6 +99,7 @@ async function mountHomeSurvey(root) {
   const controller = new AbortController();
   const { signal } = controller;
   tracks = mountFeaturedTrack(find, session, featuredTrack, trackCards, signal);
+  connectTrackPicking(canvas, session.interaction, tracks.select, signal);
   const stage = find("sticky");
   const header = document.querySelector(".site-header");
   let redraw = 0;
@@ -194,4 +195,89 @@ async function mountHomeSurvey(root) {
     },
     { signal },
   );
+}
+
+function connectTrackPicking(canvas, interaction, select, signal) {
+  const scene = canvas.parentElement;
+  const pick = (x, y) =>
+    interaction.trackAt(x, y, { includeOutlineBoxes: true });
+  const moved = (event, point) =>
+    Math.hypot(event.clientX - point.x, event.clientY - point.y) > 6;
+  let press;
+  let hoverPoint;
+  let hoverFrame = 0;
+  let lastSample = -Infinity;
+  let lastHit = -Infinity;
+
+  function clearHover() {
+    hoverPoint = undefined;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    lastSample = lastHit = -Infinity;
+    interaction.setHoverTrack(null);
+  }
+
+  function sampleHover(now) {
+    if (now - lastSample >= 65) {
+      lastSample = now;
+      const { x, y } = hoverPoint;
+      const target = document.elementFromPoint(x, y);
+      const id =
+        target?.closest(".scene-label")?.dataset.trackId ??
+        (target === canvas ? pick(x, y) : null);
+      if (id != null) {
+        lastHit = now;
+        interaction.setHoverTrack(id);
+      } else if (now - lastHit >= 110) {
+        // Bridge the few pixels between the box and its speed button.
+        interaction.setHoverTrack(null);
+      }
+    }
+    hoverFrame = requestAnimationFrame(sampleHover);
+  }
+
+  canvas.addEventListener(
+    "pointerdown",
+    (event) => {
+      press =
+        event.isPrimary && event.button === 0
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : null;
+    },
+    { signal },
+  );
+  scene.addEventListener(
+    "pointermove",
+    (event) => {
+      if (press?.id === event.pointerId && moved(event, press)) press = null;
+      if (event.pointerType === "touch" || event.buttons) {
+        clearHover();
+        return;
+      }
+      hoverPoint = { x: event.clientX, y: event.clientY };
+      if (!hoverFrame) hoverFrame = requestAnimationFrame(sampleHover);
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointerup",
+    (event) => {
+      const tap = press?.id === event.pointerId && !moved(event, press);
+      press = null;
+      if (!tap) return;
+      const id = pick(event.clientX, event.clientY);
+      if (id != null) void select(String(id));
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointercancel",
+    () => {
+      press = null;
+      clearHover();
+    },
+    { signal },
+  );
+  scene.addEventListener("pointerleave", clearHover, { signal });
+  signal.addEventListener("abort", clearHover, { once: true });
 }

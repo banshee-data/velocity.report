@@ -804,6 +804,11 @@ describe("capture-time trail segments", () => {
     const rect = { left: 10, top: 20, width: 200, height: 200 };
     assert.equal(pickTrackAt(tracks, camera, rect, 130, 120, true), "track");
     assert.equal(pickTrackAt(tracks, camera, rect, 130, 120), null);
+    assert.equal(
+      pickTrackAt(tracks, camera, rect, 130, 120, false, true),
+      "track",
+    );
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, false, true), null);
     assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, true), "track");
     assert.equal(pickTrackAt(tracks, camera, rect, 80, 118, true), null);
     visual.setTrailVisible(false);
