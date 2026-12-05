@@ -161,6 +161,15 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const scene = page.locator(".home-survey__stage");
+  const explore = scene.getByRole("link", { name: "Full survey", exact: true });
+  const anchor = () =>
+    explore.evaluate((link) => {
+      const stage = link.closest(".home-survey__stage").getBoundingClientRect();
+      const button = link.getBoundingClientRect();
+      return [stage.right - button.right, stage.bottom - button.bottom];
+    });
+  const originalAnchor = await anchor();
   const play = page.locator("[data-home-play]");
   const timelineBox = await tracks
     .getByRole("group", { name: "Track timeline" })
@@ -183,6 +192,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.locator("[data-home-credits]").waitFor();
+  assert.deepEqual(await anchor(), originalAnchor);
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
       .length,
@@ -264,8 +274,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
     true,
   );
-  const scene = page.locator(".home-survey__stage");
-  const explore = scene.getByRole("link", { name: "Explore the full survey" });
   assert.equal(
     await explore.getAttribute("href"),
     "/surveys/marina-broderick/?track=13",
@@ -275,8 +283,28 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const credits = await scene.locator("[data-home-credits]").boundingBox();
   const rightGap = frame.x + frame.width - (link.x + link.width);
   assert.ok(rightGap >= 0 && rightGap <= 24);
-  assert.ok(link.y + link.height <= credits.y);
-  assert.ok(credits.y - (link.y + link.height) < 16);
+  assert.ok(credits.width < frame.width * 0.67);
+  assert.ok(credits.x + credits.width <= link.x);
+  assert.deepEqual(await anchor(), originalAnchor);
+  assert.ok(
+    await scene.evaluate((stage) => {
+      const small = stage.querySelector("[data-scenery-credits]");
+      const previous = small.textContent;
+      const button = stage.querySelector(".home-survey__explore");
+      const before = button.getBoundingClientRect();
+      small.textContent = "Mock provider attribution wraps on mobile. ".repeat(
+        5,
+      );
+      const after = button.getBoundingClientRect();
+      const credits = small.parentElement.getBoundingClientRect();
+      small.textContent = previous;
+      return (
+        before.x === after.x &&
+        before.y === after.y &&
+        credits.right <= after.left
+      );
+    }),
+  );
   const grannyEnd = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).featuredTrack.end);
@@ -631,7 +659,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   const cards = new Map(config.trackCards);
   const [carStart, carEnd, , minimumTime] = cards.get("2a");
   const [, , , stoppedMinimum] = cards.get("s");
-  const [, , , , , maximumTime] = cards.get("13");
+  const [, , , , maxSpeed, maximumTime] = cards.get("1e");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart, rangeEnd) => {
     await plot.scrollIntoViewIfNeeded();
@@ -698,15 +726,15 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   await seek(minimumTime + 5.9, carStart, carEnd);
   await minimum.waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
-  const maximum = page.locator('[data-track-maximum-popup="13"]');
+  const maximum = page.locator('[data-track-maximum-popup="1e"]');
   await seek(maximumTime - 0.5, start, end);
   assert.equal(await maximum.count(), 0);
   await seek(maximumTime + 0.5, start, end);
   await maximum.waitFor();
-  assert.equal(await maximum.innerText(), "Max\n3.93 mph");
-  const maxCallout = plot.locator("[data-stop-maximum-callout]");
-  assert.equal((await maxCallout.textContent()).trim(), "Max 3.93 mph");
-  assert.equal(await plot.locator(".stop-track-maximum").count(), 1);
+  assert.equal(
+    await maximum.innerText(),
+    `Max\n${(Math.trunc(maxSpeed * MPS_TO_MPH * 100) / 100).toFixed(2)} mph`,
+  );
   const maxStyle = await style(maximum);
   await seek(maximumTime + 2.6, start, end);
   assert.deepEqual(await style(maximum), maxStyle);
@@ -716,10 +744,19 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(fadedMax.opacity > 0 && fadedMax.opacity < 1);
   await seek(maximumTime + 3.9, start, end);
   await maximum.waitFor({ state: "detached" });
+  const grandmaPeak = config.featuredTrack.samples
+    .filter(({ usable }) => usable)
+    .reduce((peak, sample) => (sample.speed > peak.speed ? sample : peak));
+  await seek(grandmaPeak.time + 0.5, start, end);
   assert.equal(
-    await page.locator('[data-track-minimum-popup="13"]').count(),
+    await page
+      .locator(
+        '[data-track-minimum-popup="13"], [data-track-maximum-popup="13"]',
+      )
+      .count(),
     0,
   );
+  assert.equal(await plot.locator("[data-stop-maximum-callout]").count(), 0);
   assert.equal(await plot.locator("[data-stop-minimum-callout]").count(), 0);
 });
 

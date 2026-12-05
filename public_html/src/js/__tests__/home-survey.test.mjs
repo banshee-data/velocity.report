@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
   HOME_MINIMUM_TRACK_SECONDS,
@@ -8,6 +10,10 @@ import {
   speedEventPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
+import {
+  marinaDisplayLanes,
+  marinaStraightBoxYaw,
+} from "../marina-travel-lanes.js";
 import { formatSurveyTrackId } from "../survey-model.js";
 import {
   inMarinaMinimumArea,
@@ -24,6 +30,76 @@ const farAlongLane = { x: 13.69, y: -3.58 };
 const betweenLanes = { x: -1, y: 30 };
 
 import { timeChart } from "../survey-stop-review.js";
+
+test("Marina through lanes share one axis, preserve approaches and yield to revised rows", () => {
+  const asset = new URL(
+    "../../scenes/marina-broderick/assets/vectors/vectors.geojson.gz",
+    import.meta.url,
+  );
+  const source = JSON.parse(gunzipSync(readFileSync(asset)));
+  const corrected = marinaDisplayLanes(source);
+  const changed = corrected.features.filter(
+    (feature, index) => feature !== source.features[index],
+  );
+  assert.equal(changed.length, 4);
+  const crossing = (points) => points.filter(([, y]) => y >= -4 && y <= 28);
+  const slopes = changed.map((feature) => {
+    const points = feature.geometry.coordinates;
+    const inside = crossing(points);
+    const original = source.features.find(({ id }) => id === feature.id)
+      .geometry.coordinates;
+    const outside = (rows) => rows.filter((point) => !crossing([point]).length);
+    assert.deepEqual(outside(points), outside(original));
+    const [a, b] = [inside[0], inside.at(-1)];
+    return (b[0] - a[0]) / (b[1] - a[1]);
+  });
+  assert.ok(slopes.every((slope) => Math.abs(slope - slopes[0]) < 1e-12));
+  assert.equal(marinaDisplayLanes(corrected), corrected);
+  const revised = structuredClone(source);
+  const changedRow = revised.features.find(({ id }) => id === changed[0].id);
+  crossing(changedRow.geometry.coordinates)[0][0] += 0.1;
+  assert.equal(marinaDisplayLanes(revised), revised);
+});
+
+test("straight Marina box headings follow the lane through lateral drift and preserve turns", () => {
+  const car = (positions) => ({
+    classification: "car",
+    samples: positions.map(([x, y]) => ({ x, y, usable: true })),
+  });
+  const through = [
+    [5, 23],
+    [5.3, 18],
+    [7.4, 13],
+    [7.1, 8],
+    [6.2, 2],
+    [7.6, -4],
+  ];
+  const negativeY = marinaStraightBoxYaw(car(through));
+  assert.ok(Math.abs(negativeY + Math.PI / 2) < 0.1);
+  assert.ok(
+    Math.abs(
+      marinaStraightBoxYaw(car(through.toReversed())) - negativeY - Math.PI,
+    ) < 1e-8,
+  );
+  assert.equal(
+    marinaStraightBoxYaw(
+      car([
+        [10, -12],
+        [10, -5],
+        [9.4, 1],
+        [8, 4],
+        [5, 8],
+        [-2, 11],
+        [-9, 12],
+      ]),
+    ),
+    undefined,
+  );
+  assert.equal(
+    marinaStraightBoxYaw({ ...car(through), classification: "pedestrian" }),
+    undefined,
+  );
+});
 
 test("the scoring box extends along both approaches and includes its boundaries", () => {
   for (const point of [

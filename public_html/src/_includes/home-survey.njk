@@ -11,7 +11,7 @@
         <h2 id="home-survey-title">Marina Boulevard &amp; Broderick Street</h2>
       </div>
       <div class="home-survey__stage-footer">
-        <a class="home-survey__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Explore the full survey <span aria-hidden="true">→</span></a>
+        <a class="home-survey__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Full survey <span aria-hidden="true">→</span></a>
         {% if googleSceneryEnabled and mapsBrowserKey %}
         <div class="home-survey__credits" data-home-credits hidden>
           <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">

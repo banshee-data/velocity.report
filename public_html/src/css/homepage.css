@@ -1590,11 +1590,12 @@ section {
   pointer-events: none;
 }
 .home-survey__explore {
-  align-self: flex-end;
+  position: absolute;
+  right: clamp(0.65rem, 2vw, 1.5rem);
+  bottom: 0.5rem;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0 clamp(0.65rem, 2vw, 1.5rem) 0.5rem 0;
   text-decoration: none;
   pointer-events: auto;
 }
@@ -1602,7 +1603,7 @@ section {
   border-color: var(--scene-primary);
 }
 .home-survey__credits {
-  max-width: 100%;
+  max-width: min(64%, calc(100% - 8rem));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1613,6 +1614,7 @@ section {
   font-size: 0.72rem;
 }
 .home-survey__credits img {
+  flex-shrink: 0;
   object-fit: contain;
 }
 .home-survey__credits small {

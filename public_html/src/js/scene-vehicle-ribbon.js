@@ -66,7 +66,7 @@ export function vehicleRearSection(
   const heading = travelHeading ?? yaw;
   if (![cx, cy, track.z, length, height, yaw, heading].every(Number.isFinite))
     return null;
-  const dir = Math.cos(yaw - heading) < 0 ? -1 : 1;
+  const dir = !pose?.travelAligned && Math.cos(yaw - heading) < 0 ? -1 : 1;
   const base = pose?.base ?? [toSceneX(cx), toSceneY(track.z), toSceneZ(cy)];
   const forward = pose?.forward ?? [Math.cos(yaw), 0, -Math.sin(yaw)];
   const up = pose?.up ?? [0, 1, 0];

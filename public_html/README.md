@@ -274,12 +274,13 @@ The homepage hides tracks that last less than three seconds, including their box
 and trails. In the debug view, set **Minimum track duration** to a value from zero to 20
 seconds. **Show filtered tracks in red** previews the affected trails and fills their boxes
 red. The cutoff uses the time between a track’s first and last recorded samples.
-**Explore the full survey** sits in the lower right of the scene above the imagery credits. It opens the Marina survey
+**Full survey** is anchored to the lower right of the scene. Imagery credits wrap at the
+lower left. The link opens the Marina survey
 at Grandma’s track, then plays and loops the entire recording. The survey camera starts still
 and can orbit with **Fly**.
 
 Min marks the lowest usable speed inside the scoring box. Max marks the highest usable
-speed across the whole track.
+speed across the whole track. Grandma’s track shows her speed and trace without extrema.
 The scene labels follow their visible track for five seconds after Min and three seconds
 after Max, then fade over 600 ms. Reduced-motion mode clears the labels without a fade.
 The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
@@ -292,6 +293,25 @@ used for Marina survey sorting also requires the sample to fall in a reviewed tr
 The footprint uses DataSF street axes and junction mouths. Lane widths and paths come from
 the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly
 unsupported estimates do not contribute to either minimum.
+
+The four Marina Boulevard through lanes in the legacy Gerardus export diverge near
+Broderick. The public viewer uses a shared direction between sensor Y stations −4 m
+and 28 m, with offsets from the saved approach centrelines. This is a display correction
+for the original placed rows. An export with the same rows still receives it. The viewer
+uses the updated paths when the stored rows or placement change. The Broderick paths,
+the turn path and the lane data used for scoring and scenery registration retain their
+source geometry.
+
+For a durable lane update, edit the four existing `travel_lane` rows at site
+`8085812b3` in VV’s lane painter and save them together to Gerardus using the current
+row versions. Check the returned geometry after Gerardus snaps and drapes the vertices,
+then re-export with `python3 tools/s2-archive/scene-vectors.py marina-broderick`.
+The export already copies the saved paths into the sensor frame.
+[Lane painter save workflow](../docs/plans/lidar-visualiser-lane-painter-plan.md)
+
+The homepage aligns boxes for sustained straight vehicle passes to the reviewed Marina
+and Broderick directions. The box keeps its recorded position, including lateral movement.
+Turning tracks and tracks without enough straight motion retain the recorded heading.
 
 **Play/Pause** sits to the left of the timeline. **3D tiles** switches between the vector view and
 Google imagery without changing the playback time. The first click acknowledges the

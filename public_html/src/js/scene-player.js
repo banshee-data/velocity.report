@@ -95,6 +95,7 @@ import {
 
 import { createBuildingMask } from "./scene-buildings.js";
 import { horizonBasis } from "./scene-horizon.js";
+import { marinaDisplayLanes } from "./marina-travel-lanes.js";
 import {
   fitReviewedRoad,
   isSavedTravelLane,
@@ -1468,16 +1469,24 @@ export async function mountScenePlayer({
           o.material?.dispose();
         }),
       );
+      const laneSource =
+        ui.siteId === "marina-broderick"
+          ? marinaDisplayLanes(collection)
+          : collection;
+      const fit = (source) =>
+        fitReviewedRoad(
+          source,
+          horizonBasis(vectorsPlacement?.up_sensor),
+          sceneCamera.groundHeightAt,
+        );
       const fitted =
         surveyTraffic && (ui.lanesToggle || ui.wireframe)
-          ? fitReviewedRoad(
-              collection,
-              horizonBasis(vectorsPlacement?.up_sensor),
-              sceneCamera.groundHeightAt,
-            )
+          ? fit(laneSource)
           : null;
-      if (ui.lanesToggle) roadAlignment = fitted?.imagery;
-      const display = fitted?.collection ?? collection;
+      if (ui.lanesToggle)
+        roadAlignment = (laneSource === collection ? fitted : fit(collection))
+          ?.imagery;
+      const display = fitted?.collection ?? laneSource;
       if (surveyTraffic && ui.lanesToggle) {
         surveyLaneCollection = display;
         const keys = new Set(ui.approachKeys ?? []);
@@ -1618,7 +1627,11 @@ export async function mountScenePlayer({
 
   const surveyBasis = horizonBasis(vectorsPlacement?.up_sensor);
   const surveyGrounding = surveyTraffic
-    ? createTrackGrounding(surveyBasis, sceneCamera.groundHeightAt)
+    ? createTrackGrounding(
+        surveyBasis,
+        sceneCamera.groundHeightAt,
+        ui.trackBoxYaw,
+      )
     : null;
   function buildCrosswalks(strokes) {
     if (!strokes?.length) return null;
