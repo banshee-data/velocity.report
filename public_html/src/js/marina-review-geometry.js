@@ -1,4 +1,4 @@
-{
+export default JSON.parse(String.raw`{
   "version": 1,
   "site": "marina-broderick",
   "placement": "gms:01M8W5Y49HY92RYPMT2V2EE57R",
@@ -72,4 +72,4 @@
       ]
     }
   ]
-}
+}`);

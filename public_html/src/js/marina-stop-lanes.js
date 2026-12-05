@@ -1,4 +1,4 @@
-import geometry from "./marina-review-geometry.json" with { type: "json" };
+import geometry from "./marina-review-geometry.js";
 
 // Local sensor metres. Reviewed Gerardus travel paths from the Marina lane
 // painter export in #1396 (placement gms:01M8W5Y49HY92RYPMT2V2EE57R).

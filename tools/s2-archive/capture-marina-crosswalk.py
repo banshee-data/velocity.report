@@ -13,7 +13,9 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2] / "public_html" / "src"
 SITE = ROOT / "scenes" / "marina-broderick" / "assets"
-GEOMETRY = ROOT / "js" / "marina-review-geometry.json"
+GEOMETRY = ROOT / "js" / "marina-review-geometry.js"
+MODULE_START = "export default JSON.parse(String.raw`"
+MODULE_END = "`);"
 PAINT_TAG = "crosswalk_paint_enu_v1"
 SURFACE = "FEATURE_KIND_SURFACE"
 
@@ -239,32 +241,37 @@ def main():
         "--apply", type=Path, help="save a downloaded draft to local Gerardus"
     )
     cli.add_argument("--author", help="Gerardus author for --apply")
+    cli.add_argument(
+        "--module", action="store_true", help="emit the browser module instead of JSON"
+    )
     args = cli.parse_args()
     placement = json.loads((SITE / "placement.json").read_text())
+
+    def output(geometry):
+        data = json.dumps(geometry, indent=2)
+        if args.module:
+            data = data.replace("`", r"\u0060").replace("$", r"\u0024")
+            data = MODULE_START + data + MODULE_END
+        print(data)
+
     if args.apply:
         if not args.author or args.feature_id or args.label:
             cli.error("use --apply DRAFT --author NAME without positional arguments")
         draft = json.loads(args.apply.read_text())
-        print(
-            json.dumps(
-                apply_review(draft, placement, args.gerardus, args.author), indent=2
-            )
-        )
+        output(apply_review(draft, placement, args.gerardus, args.author))
         return
     if not args.feature_id or not args.label:
         cli.error("supply feature_id and label to capture a crossing")
-    geometry = json.loads(GEOMETRY.read_text())
+    module = GEOMETRY.read_text().strip()
+    if not module.startswith(MODULE_START) or not module.endswith(MODULE_END):
+        raise ValueError("Expected the Marina browser geometry module")
+    geometry = json.loads(module[len(MODULE_START) : -len(MODULE_END)])
     token = placement["frames"]["site"]["l16"]
     url = f"{args.gerardus.rstrip('/')}/api/v1/sites/{token}/geojson?frame=site&layers=street_use"
     with urlopen(url, timeout=10) as response:
         collection = json.load(response)
-    print(
-        json.dumps(
-            capture_crosswalk(
-                geometry, placement, collection, args.feature_id, args.label
-            ),
-            indent=2,
-        )
+    output(
+        capture_crosswalk(geometry, placement, collection, args.feature_id, args.label)
     )
 
 

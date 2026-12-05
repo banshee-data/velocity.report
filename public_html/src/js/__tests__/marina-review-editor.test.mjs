@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import published from "../marina-review-geometry.json" with { type: "json" };
+import published from "../marina-review-geometry.js";
 import placement from "../../scenes/marina-broderick/assets/placement.json" with { type: "json" };
 import {
   marinaCrosswalkPaint,

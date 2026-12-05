@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import geometry from "../marina-review-geometry.json" with { type: "json" };
+import geometry from "../marina-review-geometry.js";
 import {
   crosswalkExtents,
   resizeCrosswalk,

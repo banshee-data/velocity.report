@@ -1,4 +1,4 @@
-import published from "./marina-review-geometry.json" with { type: "json" };
+import published from "./marina-review-geometry.js";
 import {
   downloadMarinaGeometry,
   marinaCrosswalkPaint,

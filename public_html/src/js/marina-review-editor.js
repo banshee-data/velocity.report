@@ -1,4 +1,4 @@
-import published from "./marina-review-geometry.json" with { type: "json" };
+import published from "./marina-review-geometry.js";
 import { MARINA_MINIMUM_BOUNDARY_COLOUR } from "./marina-stop-lanes.js";
 
 // Sensor metres. The top-left pixel of the independent 3DEP intensity view
