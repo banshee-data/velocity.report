@@ -1,3 +1,14 @@
+export const HOME_MINIMUM_TRAIL_SECONDS = 5;
+
+// Compare the recorded track lifetime, in microseconds, with the cutoff.
+export function isShortHomeTrail(track, minimumSeconds) {
+  return (
+    minimumSeconds > 0 &&
+    track != null &&
+    Math.round((track[1] - track[0]) * 1e6) < minimumSeconds * 1e6
+  );
+}
+
 export function homeCameraVantage(start, end, fraction) {
   const t = Math.max(0, Math.min(1, fraction));
   const blend = (a, b) => a + (b - a) * t;

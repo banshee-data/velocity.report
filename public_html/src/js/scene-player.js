@@ -53,6 +53,7 @@ import {
   MPS_TO_MPH,
   surveySpeedText,
   surveySpeedTier,
+  formatSurveyTrackId,
 } from "./survey-model.js";
 import {
   formatTrackSpeed,
@@ -479,6 +480,8 @@ const TRAIL_STYLES = {
   unknown: 0x94a3b8,
 };
 
+const SHORT_TRAIL_COLOUR = 0xff425a;
+const shortTrailColourForSpeed = () => SHORT_TRAIL_COLOUR;
 const ZERO_MINIMUM_OUTLINE = "#ffc45c";
 const labelCorner = new THREE.Vector3();
 
@@ -636,7 +639,7 @@ export class TrackVisual {
   }
 
   /** Batch disconnected edges by support; line pairs cannot bridge a gap. */
-  setTrailSegments(segments) {
+  setTrailSegments(segments, highlightColour) {
     this.segmentMode = true;
     this.ribbon?.geometry.setDrawRange(0, 0);
     for (const [style, colour] of Object.entries(TRAIL_STYLES)) {
@@ -648,7 +651,6 @@ export class TrackVisual {
         const material = dashed
           ? new THREE.LineDashedMaterial({ dashSize: 0.35, gapSize: 0.2 })
           : new THREE.LineBasicMaterial();
-        material.color.setHex(colour ?? this.colour);
         material.transparent = true;
         material.opacity = 0.7;
         line = new THREE.LineSegments(
@@ -664,14 +666,14 @@ export class TrackVisual {
         line.geometry.setDrawRange(0, 0);
         continue;
       }
-      const vertexColours = edges[0].colour != null;
+      const vertexColours = highlightColour == null && edges[0].colour != null;
       if (line.material.vertexColors !== vertexColours) {
         line.material.vertexColors = vertexColours;
-        line.material.color.setHex(
-          vertexColours ? 0xffffff : (colour ?? this.colour),
-        );
         line.material.needsUpdate = true;
       }
+      line.material.color.setHex(
+        vertexColours ? 0xffffff : (highlightColour ?? colour ?? this.colour),
+      );
       const capacity = line.geometry.attributes.position?.count ?? 0;
       if (capacity < points.length) {
         line.geometry.setAttribute(
@@ -1967,20 +1969,28 @@ export async function mountScenePlayer({
           : speedBandOpacity(t.id, bandMembers);
       v.setOpacity(opacity);
       v.setVisible(state.boxesVisible, speedCodedVehicle && !reviewing);
-      v.setTrailVisible(state.trailsVisible);
-      const trail = trailsByTrack?.get(t.id) ?? [];
-      if (
-        speedCodedVehicle &&
-        (trackSpeedReview ? trail.at(-1)?.rear : !reviewing)
-      ) {
-        const hasExtreme = v.setVehicleRibbon(
-          trail,
-          frame.t,
-          colourForVehicleSpeed,
-          speedPulse,
-        );
-        hasExtremeRibbon ||= hasExtreme;
-      } else v.setTrailSegments(trail);
+      const trailDisplay = ui.trailDisplay?.(t.id);
+      v.setTrailVisible(state.trailsVisible && trailDisplay !== "hide");
+      if (trailDisplay !== "hide") {
+        const trail = trailsByTrack?.get(t.id) ?? [];
+        const highlightTrail = trailDisplay === "highlight";
+        if (
+          speedCodedVehicle &&
+          (trackSpeedReview ? trail.at(-1)?.rear : !reviewing)
+        ) {
+          const hasExtreme = v.setVehicleRibbon(
+            trail,
+            frame.t,
+            highlightTrail ? shortTrailColourForSpeed : colourForVehicleSpeed,
+            speedPulse,
+          );
+          hasExtremeRibbon ||= hasExtreme;
+        } else
+          v.setTrailSegments(
+            trail,
+            highlightTrail ? SHORT_TRAIL_COLOUR : undefined,
+          );
+      }
       const showBeam = speedTier === "high" || speedTier === "extreme";
       if (showBeam || v.speedBeam) {
         v.setSpeedBeam(
@@ -2021,7 +2031,7 @@ export async function mountScenePlayer({
               ? "Min —"
               : `Min ${formatTrackSpeed(trackMinimum * MPS_TO_MPH)}`;
         } else if (reviewing) {
-          text = `Track ${t.id} · ${reviewedSpeed}`;
+          text = `Track ${formatSurveyTrackId(t.id)} · ${reviewedSpeed}`;
         } else if (!contextAvailable) {
           text = `${t.id} · excluded review period`;
         } else if (replaySpeed?.label && !roadUserKind(t.c)) {
@@ -2077,7 +2087,7 @@ export async function mountScenePlayer({
             ? `#${colour.toString(16).padStart(6, "0")}`
             : "";
           label.title = ui.trackCards
-            ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Granny" : `track ${t.id}`}`
+            ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Granny" : `track ${formatSurveyTrackId(t.id)}`}`
             : !contextAvailable
               ? "Outside catalogued stationary review coverage"
               : t.following
@@ -2245,7 +2255,9 @@ export async function mountScenePlayer({
               : history.frames;
           trailsByTrack = buildTrailSegments(
             frames,
-            (frame.tr ?? []).map((t) => t.id),
+            (frame.tr ?? []).flatMap(({ id }) =>
+              ui.trailDisplay?.(id) === "hide" ? [] : [id],
+            ),
             buildingMask,
             undefined,
             surveyTraffic,
@@ -3113,6 +3125,9 @@ export async function mountScenePlayer({
     trackAt,
     groundAt,
     setRegions,
+    refreshTrails() {
+      void show(state.seconds);
+    },
     setReviewTracks(ids, { focused = false, hoverIds = null } = {}) {
       const previous = reviewTracks;
       const next = new Set(ids);

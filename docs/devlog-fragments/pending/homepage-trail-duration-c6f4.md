@@ -1,0 +1,2 @@
+- Hid homepage trails for tracks shorter than five seconds and added a debug slider to hide or preview those trails in red. The Marina recording contains 1,432 tracks shorter than five seconds, including nine classified cars, and 1,519 shorter than ten seconds, including 24 classified cars. These counts include tracks without visible trail segments.
+- Made the homepage speed timeline seek on clicks and taps, let readers loop a selected track, and padded displayed survey track IDs to four characters.

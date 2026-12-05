@@ -1623,6 +1623,32 @@ section {
   font-size: 0.72rem;
   line-height: 1.35;
 }
+.home-survey__trail-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  padding: 0.5rem clamp(0.75rem, 3vw, 2.75rem);
+  border-top: 1px solid var(--line-2);
+  background: var(--panel);
+  font-size: 0.82rem;
+}
+.home-survey__trail-controls input[type="range"] {
+  width: min(10rem, 100%);
+  accent-color: var(--scene-primary);
+}
+.home-survey__trail-controls output {
+  color: var(--text-soft);
+  font: 0.78rem var(--mono);
+}
+.home-survey__trail-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.home-survey__trail-preview input {
+  accent-color: #ff425a;
+}
 .home-survey__tracks {
   border-top: 1px solid var(--line-2);
   background: var(--panel);
@@ -1660,6 +1686,9 @@ section {
   color: var(--text-soft);
   font-size: 0.75rem;
   line-height: 1.35;
+}
+.home-track__chart .stop-review__chart {
+  cursor: crosshair;
 }
 .home-track__map {
   display: flex;

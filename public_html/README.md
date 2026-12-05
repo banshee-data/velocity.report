@@ -255,8 +255,15 @@ preference keeps the initial view still.
 
 The homepage starts playing as soon as the scene is ready and loops Granny, the 63-second
 pedestrian track `13`. Switch **Loop** off to continue through the recording, or use
-**Play/Pause** to control playback. Select a speed card to inspect that track's graph, then
-select **Granny** to return to her loop. The white outline marks the selected road user.
+**Play/Pause** to control playback. Click or tap the speed graph to pause and seek to that
+point. Select a speed card to inspect another track, then turn on **Loop** to repeat that
+track during playback. Select **Granny** to return to her loop. The white outline marks the
+selected road user.
+
+The homepage hides trails for tracks that last less than five seconds. In the debug view,
+set **Minimum trail duration** to a value from zero to 20 seconds. Use **Show filtered trails
+in red** to preview which trails the cutoff would hide. The cutoff uses the time between a
+track’s first and last recorded samples. Boxes and speed cards stay visible.
 **Explore the full survey** opens the Marina survey at Granny’s track, then plays and loops
 the entire recording. The survey camera starts still and can orbit with **Fly**.
 

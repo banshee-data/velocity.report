@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homeCameraVantage } from "../home-survey-model.js";
+import {
+  HOME_MINIMUM_TRAIL_SECONDS,
+  homeCameraVantage,
+  isShortHomeTrail,
+} from "../home-survey-model.js";
+import { formatSurveyTrackId } from "../survey-model.js";
 import {
   inMarinaMinimumArea,
   marinaLaneAt,
@@ -115,4 +120,19 @@ test("a speed plot shows five-second ticks and a fractional track endpoint", () 
     ),
     ["0s", "5s", "10s", "13.2s"],
   );
+});
+
+test("home trail filtering uses the recorded track lifetime and keeps tracks exactly at the cutoff", () => {
+  assert.equal(HOME_MINIMUM_TRAIL_SECONDS, 5);
+  assert.ok(isShortHomeTrail([20, 24.999999], 5));
+  assert.ok(!isShortHomeTrail([17.024327, 22.024327], 5));
+  assert.ok(isShortHomeTrail([20, 25], 10));
+  assert.ok(!isShortHomeTrail([20, 20], 0));
+  assert.ok(!isShortHomeTrail(undefined, 20));
+});
+
+test("public track IDs are left-padded without truncating longer IDs", () => {
+  assert.equal(formatSurveyTrackId("2a"), "002a");
+  assert.equal(formatSurveyTrackId("abc"), "0abc");
+  assert.equal(formatSurveyTrackId("abcde"), "abcde");
 });

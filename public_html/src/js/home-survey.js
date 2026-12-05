@@ -1,5 +1,9 @@
 import { mountScenePlayer } from "./scene-player.js";
-import { homeCameraVantage } from "./home-survey-model.js";
+import {
+  HOME_MINIMUM_TRAIL_SECONDS,
+  homeCameraVantage,
+  isShortHomeTrail,
+} from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
@@ -34,6 +38,8 @@ async function mountHomeSurvey(root) {
   } = JSON.parse(find("config").textContent);
   const [start, end] = vantages;
   const trackCards = new Map(cards);
+  let minimumTrailSeconds = HOME_MINIMUM_TRAIL_SECONDS;
+  let previewShortTrails = false;
   let tracks;
   const { assets } = root.dataset;
   if (debug) {
@@ -58,6 +64,10 @@ async function mountHomeSurvey(root) {
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
         trackCards,
+        trailDisplay(id) {
+          if (isShortHomeTrail(trackCards.get(String(id)), minimumTrailSeconds))
+            return previewShortTrails ? "highlight" : "hide";
+        },
         onTrackCard: (id) => tracks?.select(id),
         cameraDebug: debug ? find("debug") : null,
         backgroundURL: `${assets}/background/background.json.gz`,
@@ -131,6 +141,26 @@ async function mountHomeSurvey(root) {
     { corners: marinaMinimumBoundary, colour: MARINA_MINIMUM_BOUNDARY_COLOUR },
   ]);
   if (debug) {
+    const cutoff = find("trail-cutoff");
+    const preview = find("trail-preview");
+    const trailSummary = find("trail-summary");
+    cutoff.value = minimumTrailSeconds;
+    preview.checked = false;
+    function syncTrailControls() {
+      minimumTrailSeconds = cutoff.valueAsNumber;
+      previewShortTrails = preview.checked;
+      let affected = 0;
+      for (const track of trackCards.values())
+        if (isShortHomeTrail(track, minimumTrailSeconds)) affected++;
+      const noun = affected === 1 ? "track" : "tracks";
+      trailSummary.textContent = `${minimumTrailSeconds} s · ${affected.toLocaleString()} ${noun} ${previewShortTrails ? "flagged" : "filtered"}`;
+      session.interaction.refreshTrails();
+    }
+    cutoff.addEventListener("input", syncTrailControls, { signal });
+    preview.addEventListener("change", syncTrailControls, { signal });
+    syncTrailControls();
+    find("trail-controls").hidden = false;
+
     const copy = find("copy-view");
     find("minimum-box").textContent = marinaMinimumBoundary
       .map((point) => `(${point.map((m) => m.toFixed(2)).join(", ")})`)

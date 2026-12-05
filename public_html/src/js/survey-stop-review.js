@@ -1,5 +1,9 @@
 import { roadUserKind } from "./scene-colours.js";
-import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
+import {
+  formatSurveyTrackId,
+  MPS_TO_MPH,
+  truncateMph,
+} from "./survey-model.js";
 import { formatTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
 import {
   analyseStopFrames,
@@ -136,6 +140,15 @@ export function timeChart(track, width, { markBox = false } = {}) {
   };
 }
 
+export function timeAtChartPointer(plot, event, timeAt) {
+  const matrix = plot.firstElementChild?.getScreenCTM();
+  if (!matrix || !timeAt) return null;
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+    matrix.inverse(),
+  );
+  return point.y >= 15 && point.y <= 117 ? timeAt(point.x) : null;
+}
+
 function trackType(classification) {
   if (classification === "car") return "car";
   return roadUserKind(classification) === "cycle" ? "bike" : "other";
@@ -172,7 +185,7 @@ function candidateRow(track, active, hovered, suggested) {
   if (band) minimum.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : `${minimum.textContent} mph`}, track ${track.id}`,
+    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : `${minimum.textContent} mph`}, track ${formatSurveyTrackId(track.id)}`,
   );
   button.append(kind, minimum);
   item.append(button);
@@ -563,14 +576,7 @@ export function mountStopReview(root, session, { initialTrackId } = {}) {
   );
   const scrub = (event) => {
     if (!(event.buttons & 1)) return;
-    const svg = plot.firstElementChild;
-    const matrix = svg?.getScreenCTM();
-    if (!matrix) return;
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
-      matrix.inverse(),
-    );
-    if (point.y < 20 || point.y > 95) return;
-    const time = xToTime?.(point.x);
+    const time = timeAtChartPointer(plot, event, xToTime);
     if (time == null) return;
     const track = hovered ?? active;
     if (!track) return;

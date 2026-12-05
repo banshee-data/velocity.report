@@ -459,7 +459,12 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const card = page.locator('[data-track-card="2a"]');
   await card.waitFor({ state: "visible" });
   await card.press("Enter");
-  await page.getByRole("heading", { name: "Track 2a", exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "Track 002a", exact: true })
+    .waitFor();
+  const loop = page.getByRole("button", { name: "Loop", exact: true });
+  assert.equal(await loop.isEnabled(), true);
+  assert.equal(await loop.getAttribute("aria-pressed"), "false");
   assert.equal(await card.textContent(), "Min 0.02 mph");
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
@@ -478,6 +483,33 @@ test("home speed cards show the individual track and can return to Granny", asyn
     "20s",
     "24.6s",
   ]);
+  const playhead = page.locator("[data-home-track-chart] [data-stop-playhead]");
+  const chart = page.locator("[data-home-track-chart] svg");
+  const beforeSeek = await playhead.getAttribute("x1");
+  await chart.getByText("20s", { exact: true }).click();
+  await page.waitForFunction(
+    (before) =>
+      document.querySelector("[data-stop-playhead]").getAttribute("x1") !==
+      before,
+    beforeSeek,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Play", exact: true }).isVisible(),
+    true,
+  );
+  await loop.click();
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  await chart.getByText("24.6s", { exact: true }).click();
+  const beforeWrap = Number(await playhead.getAttribute("x1"));
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(
+    (end) =>
+      Number(
+        document.querySelector("[data-stop-playhead]").getAttribute("x1"),
+      ) <
+      end - 30,
+    beforeWrap,
+  );
   await page.getByRole("button", { name: "Granny", exact: true }).click();
   await page.getByRole("heading", { name: "Granny", exact: true }).waitFor();
   assert.equal(
@@ -486,6 +518,56 @@ test("home speed cards show the individual track and can return to Granny", asyn
       .getAttribute("aria-pressed"),
     "true",
   );
+});
+
+test("touch seeks the home timeline and debug controls compare trail cutoffs", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: "block",
+  });
+  const trace = await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/?debug=true", {
+    waitUntil: "domcontentloaded",
+  });
+  const controls = page.getByRole("group", { name: "Trail debug" });
+  const cutoff = controls.getByRole("slider", {
+    name: "Minimum trail duration",
+  });
+  const summary = controls.locator("output");
+  assert.equal(await cutoff.inputValue(), "5");
+  assert.match(await summary.textContent(), /5 s · 1,432 tracks filtered/);
+  await cutoff.press("Home");
+  assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
+  await cutoff.press("End");
+  assert.match(await summary.textContent(), /20 s · 1,706 tracks filtered/);
+  await controls
+    .getByRole("checkbox", { name: "Show filtered trails in red" })
+    .tap();
+  assert.match(await summary.textContent(), /20 s · 1,706 tracks flagged/);
+
+  const chart = page.locator("[data-home-track-chart] svg");
+  const tick = chart.locator(".stop-time-tick").nth(1);
+  const x = Number(await tick.getAttribute("x"));
+  await tick.tap();
+  await page.waitForFunction(
+    (expected) =>
+      Math.abs(
+        Number(
+          document.querySelector("[data-stop-playhead]").getAttribute("x1"),
+        ) - expected,
+      ) < 2,
+    x,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Play", exact: true }).isVisible(),
+    true,
+  );
+  assert.equal(trace.requests.length, 0);
 });
 
 test("the survey flight keeps the active imagery and one Google root", async (t) => {

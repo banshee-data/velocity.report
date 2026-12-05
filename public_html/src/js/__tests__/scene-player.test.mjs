@@ -750,6 +750,11 @@ describe("capture-time trail segments", () => {
       visual.segmentLines.get("observed").material.color.getHex(),
       0xabcdef,
     );
+    visual.setTrailSegments(segments, 0xff425a);
+    assert.equal(predicted.material.color.getHex(), 0xff425a);
+    assert.equal(visual.edges.material.color.getHex(), 0xabcdef);
+    visual.setTrailSegments(segments);
+    assert.equal(predicted.material.color.getHex(), 0xf59e0b);
     visual.setTrailSegments([]);
     assert.equal(predicted.visible, false);
     visual.dispose(scene);
