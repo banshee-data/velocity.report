@@ -619,6 +619,7 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
     /// Objects the proposer found and nobody has graded yet, largest first.
     @Published private(set) var proposals: [ObjectProposal] = [] { didSet { sceneRevision &+= 1 } }
     private var nextProposalID = 0
+    private var proposalLayerFiles: [URL] = []
     /// Set while the proposer runs: the frame it has reached.
     @Published private(set) var proposalProgress: Int?
     /// The proposal being looked at. Its returns are drawn in every frame it
@@ -776,8 +777,39 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
 
     // MARK: Init
 
+    /// Disk-backed data prepared before installing the session on the UI thread.
+    struct PreparedMembership {
+        let store: LabelSetMembership
+        let document: MembershipDocument
+        let labelableCounts: [Int]
+        let proposalLayerFiles: [URL]
+        let proposals: [ObjectProposal]
+
+        init(pack: AnnotationPack, readOnlyReason: String? = nil) throws {
+            let store = LabelSetMembership(pack: pack)
+            store.accessRefusal = readOnlyReason
+            self.store = store
+            document = try store.load()
+            labelableCounts = Self.classify(pack)
+            let layers = ProposalLayerStore(pack: pack)
+            proposalLayerFiles = try layers.layerFiles()
+            proposals = try layers.load(files: proposalLayerFiles)
+        }
+
+        static func classify(_ pack: AnnotationPack) -> [Int] {
+            let band = pack.manifest.source.heightBand ?? .pipelineDefault
+            return pack.chronologicalSamples.map { sample in
+                guard let points = try? pack.points(sampleID: sample.sampleID) else { return 0 }
+                let classes = PointClass.displayClasses(
+                    points: points, hasClassification: pack.manifest.hasClassification, band: band)
+                return (0..<points.count).filter { FrameCompleteness.isLabelable(classes, $0) }
+                    .count
+            }
+        }
+    }
+
     init(
-        pack: AnnotationPack, store: LabelSetMembership? = nil,
+        pack: AnnotationPack, store: LabelSetMembership? = nil, prepared: PreparedMembership? = nil,
         defaults: UserDefaults? = AppState.isRunningUnderXCTest ? nil : .standard,
         physicalClient: PhysicalReferenceAPIClient = PhysicalReferenceAPIClient(),
         featureClient: FeatureAPIClient = FeatureAPIClient()
@@ -786,9 +818,9 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
         self.physicalClient = physicalClient
         self.featureClient = featureClient
         self.defaults = defaults
-        let resolvedStore = store ?? LabelSetMembership(pack: pack)
+        let resolvedStore = prepared?.store ?? store ?? LabelSetMembership(pack: pack)
         self.membership = resolvedStore
-        self.document = try resolvedStore.load()
+        self.document = try prepared?.document ?? resolvedStore.load()
         self.sidecar = document.sidecar
         self.orderedSamples = pack.chronologicalSamples
         self.heightBand = pack.manifest.source.heightBand ?? .pipelineDefault
@@ -821,15 +853,17 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
         estimateGround()
         fitViewsToDefault()
         refreshBackground(previousSampleIndex: nil)
-        labelableCounts = orderedSamples.map { sample in
-            guard let points = try? pack.points(sampleID: sample.sampleID) else { return 0 }
-            let classes = PointClass.displayClasses(
-                points: points, hasClassification: pack.manifest.hasClassification, band: heightBand
-            )
-            return (0..<points.count).filter { FrameCompleteness.isLabelable(classes, $0) }.count
-        }
+        labelableCounts = prepared?.labelableCounts ?? PreparedMembership.classify(pack)
         refreshFrameProgress()
-        let loaded = try ProposalLayerStore(pack: pack).load()
+        let loaded: [ObjectProposal]
+        if let prepared {
+            proposalLayerFiles = prepared.proposalLayerFiles
+            loaded = prepared.proposals
+        } else {
+            let layers = ProposalLayerStore(pack: pack)
+            proposalLayerFiles = try layers.layerFiles()
+            loaded = try layers.load(files: proposalLayerFiles)
+        }
         nextProposalID = (loaded.map(\.id).max() ?? -1) + 1
         let dismissed = Set(sidecar.dismissedProposals ?? [])
         let labelled = Dictionary(grouping: sidecar.masks, by: \.sampleID).mapValues {
@@ -2199,6 +2233,8 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
             lastError = "Save or discard this frame's changes before proposing objects."
             return
         }
+        let layers = ProposalLayerStore(pack: pack)
+        guard hasCurrentProposalLayers(layers) else { return }
         proposalProgress = 0
         defer { proposalProgress = nil }
 
@@ -2254,10 +2290,12 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
         let moving = proposer.finish(firstID: firstID)
         let fixed = patches.finish(
             firstID: firstID + moving.count, bandFloor: Float(heightBand.floorM))
+        // Another window can publish proposal IDs while this run yields on the UI actor.
+        guard hasCurrentProposalLayers(layers) else { return }
         do {
-            let layers = ProposalLayerStore(pack: pack)
             try layers.save(moving, algorithm: "cluster_chain")
             try layers.save(fixed, algorithm: "persistent_voxels")
+            proposalLayerFiles = try layers.layerFiles()
         } catch {
             lastError = "Could not keep proposal layers: \(error)"
             return
@@ -2267,6 +2305,14 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
         sessionLogger.info(
             "Proposed \(moving.count) moving and \(fixed.count) fixed objects, "
                 + "\(self.proposals.count) listed")
+    }
+
+    private func hasCurrentProposalLayers(_ layers: ProposalLayerStore) -> Bool {
+        do {
+            if try layers.layerFiles() == proposalLayerFiles { return true }
+            lastError = "Proposal layers changed. Reopen the pack to load the latest proposals."
+        } catch { lastError = "Could not read proposal layers: \(error)" }
+        return false
     }
 
     /// Looks at a proposal: goes to the first frame it covers and frames the

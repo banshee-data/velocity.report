@@ -55,7 +55,7 @@ The window uses the main view's words where it means the same thing.
 ## Getting a pack
 
 1. Start the server with `make dev-go-lidar` and replay or record the run you want.
-2. In the visualiser, **Annotation → Open Annotation Window** (⇧⌘A), then **Generate from Run…**
+2. In the visualiser, **Annotation → New Annotation Window** (⇧⌘A), then **Generate from Run…**
 3. Choose the run and state its coverage. Recordings keep foreground returns and periodic
    settled-background snapshots, so choose **foreground only**. The exporter refuses **full**
    when every point is classed foreground, because a full scene always has background in it.
@@ -63,6 +63,15 @@ The window uses the main view's words where it means the same thing.
 
 A pack carries the run's L4 height band and the settled background in force over the excerpt.
 Packs cut before those were added have neither: generate them again.
+
+### Opening packs in separate windows
+
+Use **Annotation → New Annotation Window** again to keep multiple packs open. In each window,
+choose **Open Annotation Pack…** to browse or **Open by Path…** to paste the absolute path to the
+pack folder. The same choices are under **Open Another…** once a pack is open. A folder picker or
+access prompt belongs to its annotation window, so you can switch to another annotation window
+or to the main replay while it is open. Each annotation window keeps its own session. It follows
+the shared main replay only when **Follow the main view** is enabled for that window.
 
 ### Where labels are saved
 

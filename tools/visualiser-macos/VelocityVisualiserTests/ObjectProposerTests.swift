@@ -538,6 +538,22 @@ struct ProposalGradingTests {
         #expect(afterDismissal.proposals.contains { $0.kind == .fixed })
     }
 
+    @Test func twoOpenSessionsCannotPublishTheSameProposalIDs() async throws {
+        let (first, dir) = try street()
+        defer { removePack(dir) }
+        let second = try AnnotationSession(pack: try AnnotationPack.open(directory: dir))
+
+        async let firstRun: Void = first.proposeObjects()
+        async let secondRun: Void = second.proposeObjects()
+        _ = await (firstRun, secondRun)
+
+        let reloaded = try ProposalLayerStore(pack: first.pack).load()
+        #expect(reloaded.count == 2)
+        #expect(first.proposals.isEmpty != second.proposals.isEmpty)
+        let stale = first.proposals.isEmpty ? first : second
+        #expect(stale.lastError?.contains("Reopen the pack") == true)
+    }
+
     @Test func aReviewedMaskSuppressesItsImmutableProposalOnReopen() async throws {
         let (session, dir) = try street()
         defer { removePack(dir) }

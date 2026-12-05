@@ -259,11 +259,11 @@ struct AnnotationWorkspaceMountTests {
         return nil
     }
 
-    @Test func the3DViewDrawsTheSampleAndFollowsTheSession() throws {
+    @Test func the3DViewDrawsTheSampleAndFollowsTheSession() async throws {
         let dir = try PackFixture.write()
         defer { removePack(dir) }
         let controller = AnnotationController()
-        controller.openPack(at: dir)
+        await controller.openPack(at: dir)
         let session = try #require(controller.session)
 
         let window = NSWindow(
@@ -273,7 +273,8 @@ struct AnnotationWorkspaceMountTests {
         defer { window.close() }
         window.contentView = NSHostingView(
             rootView: AnnotationWorkspace(
-                session: session, controller: controller, showGenerateSheet: .constant(false)
+                session: session, controller: controller, showGenerateSheet: .constant(false),
+                showPathSheet: .constant(false)
             ).environmentObject(AppState()))
         window.orderFront(nil)
 

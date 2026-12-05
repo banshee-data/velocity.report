@@ -1,0 +1,1 @@
+- Made Visualiser pack and access pickers specific to one annotation window, added opening by folder path, and kept alternate review windows responsive during loading.

@@ -47,7 +47,7 @@ label0003 are one window, so both are bound to the same item.
 
 Every bound plan and every item says exactly what to load:
 
-1. **Annotation → Open Annotation Window** (⇧⌘A).
+1. **Annotation → New Annotation Window** (⇧⌘A).
 2. **Open Annotation Pack…** (⌘O) and choose the pack folder the page shows, with a copy button. A
    label set's views are runs of the same capture and show the same labels; any will do.
 3. To follow the frames in the main window, replay the run's recording (the VRLOG path shown).

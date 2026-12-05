@@ -130,12 +130,12 @@ struct AnnotationFramingTests {
     /// PackFixture is pinned on both sides — TestSwiftFixturePackBytesAreStable
     /// fails on the Go side if the writer changes — so this exercises the
     /// route an operator takes: choose a directory, get a working session.
-    @Test func openingARealPackProducesAUsableSession() throws {
+    @Test func openingARealPackProducesAUsableSession() async throws {
         let dir = try PackFixture.write()
         defer { removePack(dir) }
 
         let controller = AnnotationController()
-        controller.openPack(at: dir)
+        await controller.openPack(at: dir)
 
         // The error, when there is one, is the useful part of a failure here.
         #expect(controller.lastError == nil, "open failed: \(controller.lastError ?? "")")
@@ -155,7 +155,7 @@ struct AnnotationFramingTests {
             annotationFramingHalfHeight(extent: extent, size: CGSize(width: 800, height: 600)) > 0)
     }
 
-    @Test func openingASecondPackReplacesTheFirst() throws {
+    @Test func openingASecondPackReplacesTheFirst() async throws {
         // "Open Another Pack…" must not leave the previous pack's indices in
         // play against the new pack's points.
         let first = try PackFixture.write()
@@ -166,33 +166,33 @@ struct AnnotationFramingTests {
         }
 
         let controller = AnnotationController()
-        controller.openPack(at: first)
+        await controller.openPack(at: first)
         let firstSession = try #require(controller.session)
-        controller.openPack(at: second)
+        await controller.openPack(at: second)
         let secondSession = try #require(controller.session)
 
         #expect(firstSession !== secondSession)
         #expect(controller.packName == second.lastPathComponent)
     }
 
-    @Test func aFailedOpenDiscardsTheSessionItHad() throws {
+    @Test func aFailedOpenDiscardsTheSessionItHad() async throws {
         // Otherwise the window keeps showing the old pack's points while the
         // title and the error describe a different one.
         let dir = try PackFixture.write()
         defer { removePack(dir) }
 
         let controller = AnnotationController()
-        controller.openPack(at: dir)
+        await controller.openPack(at: dir)
         #expect(controller.session != nil)
 
-        controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
+        await controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
         #expect(controller.session == nil)
         #expect(controller.lastError != nil)
     }
 
-    @Test func openingAMissingPackReportsRatherThanCrashes() {
+    @Test func openingAMissingPackReportsRatherThanCrashes() async {
         let controller = AnnotationController()
-        controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
+        await controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
         #expect(controller.session == nil)
         let error = controller.lastError ?? ""
         #expect(!error.isEmpty, "a failed open must say so")
@@ -201,14 +201,14 @@ struct AnnotationFramingTests {
 
     /// A version 1 pack is refused with where its labels went and how to
     /// read it, in the window the operator opened it from.
-    @Test func openingAVersion1PackSaysWhereItsLabelsWent() throws {
+    @Test func openingAVersion1PackSaysWhereItsLabelsWent() async throws {
         let dir = try PackFixture.write { files in
             files["manifest.json"] = try PackFixture.manifest { $0["schema_version"] = 1 }
         }
         defer { removePack(dir) }
 
         let controller = AnnotationController()
-        controller.openPack(at: dir)
+        await controller.openPack(at: dir)
 
         #expect(controller.session == nil)
         let error = controller.lastError ?? ""
@@ -217,7 +217,7 @@ struct AnnotationFramingTests {
         #expect(error.contains("docs/lidar/operations/annotation-label-set-migration.md"))
     }
 
-    @Test func openingACorruptPackLeavesNoSession() throws {
+    @Test func openingACorruptPackLeavesNoSession() async throws {
         // Fails closed. Indices recorded against different bytes are not
         // approximately valid, so a half-open session is worse than none.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -229,16 +229,16 @@ struct AnnotationFramingTests {
         try Data().write(to: dir.appendingPathComponent("points.bin"))
 
         let controller = AnnotationController()
-        controller.openPack(at: dir)
+        await controller.openPack(at: dir)
         #expect(controller.session == nil)
         #expect(controller.lastError != nil)
     }
 
-    @Test func closeClearsTheErrorAsWellAsTheSession() {
+    @Test func closeClearsTheErrorAsWellAsTheSession() async {
         // A stale error left behind the empty state reads as if the next open
         // had failed too.
         let controller = AnnotationController()
-        controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
+        await controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
         #expect(controller.lastError != nil)
         controller.close()
         #expect(controller.lastError == nil)
@@ -267,7 +267,7 @@ struct AnnotationWiringTests {
 
     @Test func theAppDeclaresAnAnnotationWindowAndMenuItem() throws {
         let app = try source("App/VelocityVisualiserApp.swift")
-        #expect(app.contains("id: \"annotation\""), "no annotation window scene")
+        #expect(app.contains("WindowGroup(\"Annotation\", id: \"annotation\")"))
         #expect(app.contains("AnnotationWindow()"), "the scene does not host AnnotationWindow")
         #expect(app.contains("CommandMenu(\"Annotation\")"), "no way to open the window")
         #expect(
@@ -289,6 +289,13 @@ struct AnnotationWiringTests {
         let window = try source("UI/AnnotationWindow.swift")
         #expect(window.contains("canChooseDirectories = true"))
         #expect(window.contains("canChooseFiles = false"))
+    }
+
+    @Test func packAndGrantPickersStayAttachedToTheirOwnWindow() throws {
+        let window = try source("UI/AnnotationWindow.swift")
+        #expect(window.contains("beginSheetModal(for: window)"))
+        #expect(window.contains("controller?.window = window"))
+        #expect(!window.contains("panel.runModal()"))
     }
 
     @Test func onlyTheEditingViewTakesStrokes() throws {
@@ -327,7 +334,8 @@ struct AnnotationWiringTests {
         let window = try source("UI/AnnotationWindow.swift")
         for guarded in [
             "guardedNavigate { showGenerateSheet = true }",
-            "guardedNavigate { controller.choosePack() }", "guardedNavigate { controller.close() }",
+            "guardedNavigate { Task { await controller.choosePack() } }",
+            "guardedNavigate { showPathSheet = true }", "guardedNavigate { controller.close() }",
         ] { #expect(window.contains(guarded), "not routed through guardedNavigate: \(guarded)") }
     }
 

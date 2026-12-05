@@ -102,8 +102,8 @@ Detailed setup and CI secret names are in the
 
 ### Annotating points
 
-1. Annotation → Open Annotation Window (⇧⌘A)
-2. Generate a pack from a run, or open one already on disk
+1. **Annotation → New Annotation Window** (⇧⌘A)
+2. Generate a pack from a run, browse to a pack folder, or paste its path with **Open by Path…**
 3. Propose objects, grade them, fix by hand, and review
 
 The editing-mode menu separates **Object Points**, **Facets**, **Physical** and
