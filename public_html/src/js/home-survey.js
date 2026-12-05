@@ -5,6 +5,7 @@ import {
   isShortHomeTrail,
 } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
+import { mountMarinaCrosswalkExtents } from "./marina-crosswalk-extents.js";
 import { marinaCrosswalkPaint } from "./marina-review-editor.js";
 import { marinaTrackReview } from "./marina-track-review.js";
 import {
@@ -146,6 +147,11 @@ async function mountHomeSurvey(root) {
     { corners: marinaMinimumBoundary, colour: MARINA_MINIMUM_BOUNDARY_COLOUR },
   ]);
   if (debug) {
+    mountMarinaCrosswalkExtents(
+      find("crosswalk-debug"),
+      session.interaction,
+      signal,
+    );
     const cutoff = find("trail-cutoff");
     const preview = find("trail-preview");
     const trailSummary = find("trail-summary");

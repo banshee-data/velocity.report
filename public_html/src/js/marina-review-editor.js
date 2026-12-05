@@ -7,8 +7,8 @@ const bounds = [-50, -58, 82, 90];
 const crossingColour = "#ffc45c";
 const ns = "http://www.w3.org/2000/svg";
 
-export function marinaCrosswalkPaint() {
-  return published.crosswalks.flatMap(({ paint = [] }) => paint);
+export function marinaCrosswalkPaint(geometry = published) {
+  return geometry.crosswalks.flatMap(({ paint = [] }) => paint);
 }
 
 export function marinaReviewRegions(
@@ -22,6 +22,19 @@ export function marinaReviewRegions(
       colour: crossingColour,
     })),
   ].filter(({ corners }) => corners.length > 1);
+}
+
+export function downloadMarinaGeometry(geometry) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(geometry, null, 2) + "\n"], {
+      type: "application/json",
+    }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "marina-review-geometry.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const turn = ([ax, ay], [bx, by], [cx, cy]) =>
@@ -313,16 +326,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
           "Each outline needs three or more corners and edges that do not cross.";
         return;
       }
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(draft, null, 2) + "\n"], {
-          type: "application/json",
-        }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "marina-review-geometry.json";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadMarinaGeometry(draft);
       status.textContent =
         "Downloaded the reviewed geometry. Commit it and rebuild to publish the new outline and scores.";
     },

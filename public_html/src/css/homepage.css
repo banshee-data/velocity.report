@@ -1665,6 +1665,44 @@ section {
 .home-survey__trail-preview input {
   accent-color: #ff425a;
 }
+.home-survey__crosswalk-controls {
+  padding: 0.65rem clamp(0.75rem, 3vw, 2.75rem);
+  border-top: 1px solid var(--line-2);
+  background: var(--panel);
+  font-size: 0.82rem;
+}
+.home-survey__crosswalk-controls summary {
+  cursor: pointer;
+}
+.home-survey__crosswalk-controls p,
+.home-survey__crosswalk-controls output {
+  color: var(--text-soft);
+}
+.home-survey__crosswalk-fields,
+.home-survey__crosswalk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+.home-survey__crosswalk-fields label {
+  display: grid;
+  gap: 0.2rem;
+}
+.home-survey__crosswalk-fields input,
+.home-survey__crosswalk-fields select {
+  padding: 0.25rem 0.45rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: 0.3rem;
+}
+.home-survey__crosswalk-fields input {
+  width: 6rem;
+}
+.home-survey__crosswalk-actions {
+  margin-top: 0.6rem;
+}
 .home-survey__tracks {
   border-top: 1px solid var(--line-2);
   background: var(--panel);

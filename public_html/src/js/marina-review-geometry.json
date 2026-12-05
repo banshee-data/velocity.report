@@ -2,6 +2,7 @@
   "version": 1,
   "site": "marina-broderick",
   "placement": "gms:01M8W5Y49HY92RYPMT2V2EE57R",
+  "intersection": { "origin": [7, 14], "rightAngleDeg": 4 },
   "scoring": [
     [16.848866658536508, -2.424363050338062],
     [14.627094947208116, 32.550944109383074],

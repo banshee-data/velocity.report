@@ -30,6 +30,23 @@
         <input type="checkbox" data-home-trail-preview> Show filtered tracks in red
       </label>
     </div>
+    <details id="home-crosswalk-debug" class="home-survey__crosswalk-controls" data-home-crosswalk-debug hidden open>
+      <summary>Crosswalk debug</summary>
+      <p>The violet marker shows the intersection centre. Edge offsets are signed metres in plan view, with Up along Marina Boulevard towards the unmarked approach.</p>
+      <div class="home-survey__crosswalk-fields">
+        <label>Crosswalk <select data-home-crosswalk></select></label>
+        {% for edge in ["Left", "Right", "Up", "Down"] %}
+        <label>{{ edge }} (m)
+          <input type="number" step="any" min="-100" max="100" required data-home-crosswalk-edge="{{ edge | lower }}">
+        </label>
+        {% endfor %}
+      </div>
+      <div class="home-survey__crosswalk-actions">
+        <button type="button" class="scene-chip" data-home-crosswalk-reset>Reset crosswalks</button>
+        <button type="button" class="scene-chip" data-home-crosswalk-download>Download geometry</button>
+        <output aria-live="polite"></output>
+      </div>
+    </details>
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
         <div class="home-track__details">

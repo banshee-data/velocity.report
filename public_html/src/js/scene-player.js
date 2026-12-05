@@ -1606,17 +1606,25 @@ export async function mountScenePlayer({
   const surveyGrounding = surveyTraffic
     ? createTrackGrounding(surveyBasis, sceneCamera.groundHeightAt)
     : null;
-  const crosswalkPaint = ui.crosswalkPaint?.length
-    ? createCrosswalkPaint(
-        ui.crosswalkPaint,
-        (x, y) =>
-          surveyGrounding?.onGround([toSceneX(x), groundY, toSceneZ(y)])[1] ??
-          groundY,
-      )
-    : null;
-  if (crosswalkPaint) scene.add(crosswalkPaint);
+  function buildCrosswalks(strokes) {
+    if (!strokes?.length) return null;
+    const mesh = createCrosswalkPaint(
+      strokes,
+      (x, y) =>
+        surveyGrounding?.onGround([toSceneX(x), groundY, toSceneZ(y)])[1] ??
+        groundY,
+    );
+    scene.add(mesh);
+    return mesh;
+  }
+  let crosswalkPaint = buildCrosswalks(ui.crosswalkPaint);
   const crosswalkLabel = ui.crosswalkToggle?.closest("label");
   if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
+  function updateCrosswalkVisibility() {
+    if (crosswalkPaint)
+      crosswalkPaint.visible =
+        contextAvailable && (ui.crosswalkToggle?.checked ?? true);
+  }
   const beamUp = new THREE.Vector3(...surveyBasis.up);
   const beamPhase = { value: 0 };
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -2045,9 +2053,7 @@ export async function mountScenePlayer({
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
     if (surveyLanes.length) updateSurveyLanes(partIndex, frame.t);
     updateLaneVisibility();
-    if (crosswalkPaint)
-      crosswalkPaint.visible =
-        contextAvailable && (ui.crosswalkToggle?.checked ?? true);
+    updateCrosswalkVisibility();
     sceneryCamera?.observe(
       frame,
       partIndex,
@@ -2890,8 +2896,7 @@ export async function mountScenePlayer({
     markDirty();
   });
   on(ui.crosswalkToggle, "change", () => {
-    if (crosswalkPaint)
-      crosswalkPaint.visible = contextAvailable && ui.crosswalkToggle.checked;
+    updateCrosswalkVisibility();
     markDirty();
   });
   function updatePlaybackDuration() {
@@ -3332,6 +3337,17 @@ export async function mountScenePlayer({
     },
     groundAt,
     setRegions,
+    setCrosswalkPaint(strokes) {
+      if (crosswalkPaint) {
+        crosswalkPaint.removeFromParent();
+        crosswalkPaint.geometry.dispose();
+        crosswalkPaint.material.dispose();
+      }
+      crosswalkPaint = buildCrosswalks(strokes);
+      if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
+      updateCrosswalkVisibility();
+      markDirty();
+    },
     refreshTrails() {
       void show(state.seconds);
     },
