@@ -1,5 +1,4 @@
-import { formatSurveyTrackId, MPS_TO_MPH } from "./survey-model.js";
-import { formatTrackSpeed } from "./survey-track-speed.js";
+import { formatSurveyTrackId } from "./survey-model.js";
 import { timeAtChartPointer, timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
 
@@ -13,9 +12,10 @@ export function mountFeaturedTrack(
 ) {
   const loopButton = find("loop");
   const playButton = find("play");
+  const playIcon = playButton.querySelector("[data-play-icon]");
+  const pauseIcon = playButton.querySelector("[data-pause-icon]");
   const grannyButton = find("granny");
   const openingButton = find("opening");
-  const risk = find("encounter");
   const title = find("track-title");
   const status = find("track-status");
   const plot = find("track-chart");
@@ -32,7 +32,9 @@ export function mountFeaturedTrack(
 
   function syncPlayback() {
     playback.setPlaying(visible && playing);
-    playButton.textContent = playing ? "Pause" : "Play";
+    playButton.setAttribute("aria-label", playing ? "Pause" : "Play");
+    playIcon.toggleAttribute("hidden", playing);
+    pauseIcon.toggleAttribute("hidden", !playing);
   }
 
   function update({ seconds }) {
@@ -69,12 +71,6 @@ export function mountFeaturedTrack(
       "aria-pressed",
       String(track.id === openingTrack?.id),
     );
-    const encounter = track.encounter;
-    risk.hidden = !encounter;
-    if (encounter) {
-      const { start, end } = encounter.approach;
-      risk.textContent = `${formatTrackSpeed(start.speed * MPS_TO_MPH)} → ${formatTrackSpeed(end.speed * MPS_TO_MPH)} · ≈${encounter.closest.distance.toFixed(1)} m closest gap`;
-    }
     loopButton.disabled = track.end <= track.start;
     interaction.setReviewTracks([track.id], { focused: true });
     drawChart();

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
-  HOME_MINIMUM_TRAIL_SECONDS,
+  HOME_MINIMUM_TRACK_SECONDS,
   homeCameraVantage,
-  isShortHomeTrail,
+  isShortHomeTrack,
   speedEventPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
@@ -109,18 +109,24 @@ test("the maximum spans all usable samples while minima use the scoring box and 
   );
 });
 
-test("homepage scroll clamps at both ends and takes the shortest turn", () => {
+test("homepage scroll visits all three vantages and takes the shortest turn", () => {
   const a = { azimuth_deg: 350, polar_deg: 50, distance_m: 80 };
   const b = { azimuth_deg: 10, polar_deg: 62, distance_m: 60, offset_x: 4 };
-  assert.deepEqual(homeCameraVantage(a, b, 0.5), {
+  const c = { azimuth_deg: 15, polar_deg: 0, distance_m: 44, zoom: 0.25 };
+  const views = [a, b, c];
+  assert.deepEqual(homeCameraVantage(views, 0.25), {
     azimuth_deg: 0,
     polar_deg: 56,
     distance_m: 70,
+    zoom: 1,
     offset_x: 2,
     offset_y: 0,
   });
-  assert.equal(homeCameraVantage(a, b, -1).azimuth_deg, 350);
-  assert.equal(homeCameraVantage(a, b, 2).azimuth_deg, 10);
+  assert.equal(homeCameraVantage(views, -1).azimuth_deg, 350);
+  assert.equal(homeCameraVantage(views, 0.5).azimuth_deg, 10);
+  assert.equal(homeCameraVantage(views, 0.75).polar_deg, 31);
+  assert.equal(homeCameraVantage(views, 2).polar_deg, 0);
+  assert.equal(homeCameraVantage(views, 2).distance_m, 44);
 });
 
 test("a speed plot shows five-second ticks and a fractional track endpoint", () => {
@@ -135,14 +141,14 @@ test("a speed plot shows five-second ticks and a fractional track endpoint", () 
 });
 
 test("home trail filtering uses the recorded track lifetime and keeps tracks exactly at the cutoff", () => {
-  assert.equal(HOME_MINIMUM_TRAIL_SECONDS, 3);
-  assert.ok(isShortHomeTrail([20, 22.999999], HOME_MINIMUM_TRAIL_SECONDS));
-  assert.ok(!isShortHomeTrail([20, 23], HOME_MINIMUM_TRAIL_SECONDS));
-  assert.ok(isShortHomeTrail([20, 24.999999], 5));
-  assert.ok(!isShortHomeTrail([17.024327, 22.024327], 5));
-  assert.ok(isShortHomeTrail([20, 25], 10));
-  assert.ok(!isShortHomeTrail([20, 20], 0));
-  assert.ok(!isShortHomeTrail(undefined, 20));
+  assert.equal(HOME_MINIMUM_TRACK_SECONDS, 3);
+  assert.ok(isShortHomeTrack([20, 22.999999], HOME_MINIMUM_TRACK_SECONDS));
+  assert.ok(!isShortHomeTrack([20, 23], HOME_MINIMUM_TRACK_SECONDS));
+  assert.ok(isShortHomeTrack([20, 24.999999], 5));
+  assert.ok(!isShortHomeTrack([17.024327, 22.024327], 5));
+  assert.ok(isShortHomeTrack([20, 25], 10));
+  assert.ok(!isShortHomeTrack([20, 20], 0));
+  assert.ok(!isShortHomeTrack(undefined, 20));
 });
 
 test("public track IDs are left-padded without truncating longer IDs", () => {
@@ -189,13 +195,20 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
   );
 });
 
-test("speed popups begin at the sample and finish fading within two seconds", () => {
-  assert.equal(speedEventPopupOpacity(19.999, 20), 0);
-  assert.equal(speedEventPopupOpacity(20, 20), 1);
-  assert.equal(speedEventPopupOpacity(21.75, 20), 1);
-  assert.equal(speedEventPopupOpacity(21.875, 20), 0.5);
-  assert.equal(speedEventPopupOpacity(22, 20), 0);
-  assert.equal(speedEventPopupOpacity(21.875, 20, true), 1);
+test("Min and Max hold for five and three seconds, then fade over 600 ms", () => {
+  for (const [kind, hold] of [
+    ["Min", 5],
+    ["Max", 3],
+  ]) {
+    assert.equal(speedEventPopupOpacity(19.999, 20, kind), 0);
+    assert.equal(speedEventPopupOpacity(20, 20, kind), 1);
+    assert.equal(speedEventPopupOpacity(20 + hold, 20, kind), 1);
+    assert.ok(
+      Math.abs(speedEventPopupOpacity(20 + hold + 0.3, 20, kind) - 0.5) < 1e-9,
+    );
+    assert.equal(speedEventPopupOpacity(20 + hold + 0.601, 20, kind), 0);
+    assert.equal(speedEventPopupOpacity(20 + hold + 0.3, 20, kind, true), 0);
+  }
 });
 
 test("crossing review distinguishes speeding up on approach from entering an occupied crossing", () => {

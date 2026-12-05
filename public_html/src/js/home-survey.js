@@ -1,8 +1,8 @@
 import { mountScenePlayer } from "./scene-player.js";
 import {
-  HOME_MINIMUM_TRAIL_SECONDS,
+  HOME_MINIMUM_TRACK_SECONDS,
   homeCameraVantage,
-  isShortHomeTrail,
+  isShortHomeTrack,
 } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
 import { mountMarinaCrosswalkExtents } from "./marina-crosswalk-extents.js";
@@ -40,9 +40,13 @@ async function mountHomeSurvey(root) {
     openingTrack,
     trackCards: cards,
   } = JSON.parse(find("config").textContent);
-  const [start, end] = vantages;
+  const [start] = vantages;
+  root.style.setProperty(
+    "--home-scroll-travel",
+    `${1000 * (vantages.length - 1)}px`,
+  );
   const trackCards = new Map(cards);
-  let minimumTrailSeconds = HOME_MINIMUM_TRAIL_SECONDS;
+  let minimumTrailSeconds = HOME_MINIMUM_TRACK_SECONDS;
   let previewShortTrails = false;
   let tracks;
   const { assets } = root.dataset;
@@ -70,8 +74,8 @@ async function mountHomeSurvey(root) {
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
         trackCards,
-        trailDisplay(id) {
-          if (isShortHomeTrail(trackCards.get(String(id)), minimumTrailSeconds))
+        trackDisplay(id) {
+          if (isShortHomeTrack(trackCards.get(String(id)), minimumTrailSeconds))
             return previewShortTrails ? "highlight" : "hide";
         },
         onTrackCard: (id) => tracks?.select(id),
@@ -134,7 +138,7 @@ async function mountHomeSurvey(root) {
             )
           : 0;
       if (progress !== lastProgress) {
-        session.setCameraView(homeCameraVantage(start, end, progress));
+        session.setCameraView(homeCameraVantage(vantages, progress));
         lastProgress = progress;
       }
     });
@@ -170,10 +174,10 @@ async function mountHomeSurvey(root) {
       previewShortTrails = preview.checked;
       let affected = 0;
       for (const track of trackCards.values())
-        if (isShortHomeTrail(track, minimumTrailSeconds)) affected++;
+        if (isShortHomeTrack(track, minimumTrailSeconds)) affected++;
       const noun = affected === 1 ? "track" : "tracks";
       trailSummary.textContent = `${minimumTrailSeconds} s · ${affected.toLocaleString()} ${noun} ${previewShortTrails ? "flagged" : "filtered"}`;
-      session.interaction.refreshTrails();
+      session.interaction.refreshTracks();
     }
     cutoff.addEventListener("input", syncTrailControls, { signal });
     preview.addEventListener("change", syncTrailControls, { signal });

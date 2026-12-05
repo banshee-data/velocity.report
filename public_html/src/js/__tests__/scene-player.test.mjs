@@ -734,6 +734,25 @@ describe("capture-time trail segments", () => {
     visual.dispose(scene);
   });
 
+  test("homepage trails stay opaque above scenery and restore vector styling", () => {
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x123456, {
+      foreground: true,
+      emphasiseTrails: true,
+    });
+    visual.setOpacity(0.7);
+    assert.ok(Math.abs(visual.trail.material.opacity - 0.49) < 1e-9);
+    visual.setSceneryOutline(() =>
+      assert.fail("the featured box already has an outline"),
+    );
+    assert.equal(visual.trail.material.opacity, 1);
+    assert.equal(visual.trail.material.depthTest, false);
+    visual.setSceneryOutline(null);
+    assert.ok(Math.abs(visual.trail.material.opacity - 0.49) < 1e-9);
+    assert.equal(visual.trail.material.depthTest, true);
+    visual.dispose(scene);
+  });
+
   test("renders disconnected styled edges, respects toggles and disposes objects", () => {
     const scene = new THREE.Scene();
     const visual = new TrackVisual(scene, 0x123456);
@@ -1003,19 +1022,19 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.speedPulse, pulse);
   assert.match(shader.fragmentShader, /mix\(1.0, speedPulse, whiteSegment\)/);
-  assert.equal(shader.uniforms.sceneryTrailContrast.value, 0);
+  assert.equal(shader.uniforms.trailFadeExponent.value, 1);
   visual.setSceneryOutline(() => ({
     group: new THREE.Group(),
     dispose() {},
     setOpacity() {},
   }));
-  assert.equal(shader.uniforms.sceneryTrailContrast.value, 1);
+  assert.equal(shader.uniforms.trailFadeExponent.value, 0.5);
   assert.equal(material.opacity, 1);
   visual.setOpacity(SPEED_BAND_DIM_OPACITY);
   assert.equal(material.opacity, SPEED_BAND_DIM_OPACITY);
   visual.setOpacity(1);
   visual.setSceneryOutline(null);
-  assert.equal(shader.uniforms.sceneryTrailContrast.value, 0);
+  assert.equal(shader.uniforms.trailFadeExponent.value, 1);
   assert.equal(material.opacity, 0.9);
   visual.setTrailVisible(false);
   assert.equal(visual.ribbon.visible, false);
