@@ -1777,13 +1777,6 @@ section {
   .home-track__controls .scene-chip {
     min-height: 44px;
   }
-  .home-track__minima {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.65rem;
-  }
-  .home-track__details [data-home-track-speed],
-  .home-track__details [data-home-lane-name],
   .home-track__map figcaption {
     display: none;
   }

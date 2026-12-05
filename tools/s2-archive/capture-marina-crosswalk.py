@@ -3,12 +3,106 @@
 
 import argparse
 import json
+import subprocess
+import sys
+from math import isfinite
 from pathlib import Path
+from urllib.parse import urlsplit
 from urllib.request import urlopen
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2] / "public_html" / "src"
 SITE = ROOT / "scenes" / "marina-broderick" / "assets"
 GEOMETRY = ROOT / "js" / "marina-review-geometry.json"
+PAINT_TAG = "crosswalk_paint_enu_v1"
+SURFACE = "FEATURE_KIND_SURFACE"
+
+
+def to_sensor(matrix, position):
+    return [
+        sum(matrix[row][axis] * (position[row] - matrix[row][3]) for row in range(3))
+        for axis in range(3)
+    ]
+
+
+def valid_stripes(stripes, columns):
+    if not isinstance(stripes, list) or any(
+        not isinstance(stripe, list)
+        or len(stripe) != columns
+        or not all(type(value) in (int, float) and isfinite(value) for value in stripe)
+        or stripe[-1] <= 0
+        or stripe[: columns // 2] == stripe[columns // 2 : -1]
+        for stripe in stripes
+    ):
+        raise ValueError("Invalid crosswalk stripe coordinates or width")
+    return stripes
+
+
+def export_paint(matrix, tags):
+    if PAINT_TAG not in tags:
+        return None
+    stripes = valid_stripes(json.loads(tags[PAINT_TAG]), 7)
+    return [
+        [
+            *[round(value, 6) for value in to_sensor(matrix, stripe[:3])[:2]],
+            *[round(value, 6) for value in to_sensor(matrix, stripe[3:6])[:2]],
+            stripe[6],
+        ]
+        for stripe in stripes
+    ]
+
+
+def save_paint(matrix, crossing, feature):
+    """Place the edited sensor XY on the plane of the ground-draped crossing."""
+    xyz = feature["xyz"]
+    corners = [to_sensor(matrix, xyz[i : i + 3]) for i in range(0, len(xyz), 3)]
+    x0, y0, z0 = corners[0]
+    offsets = [(x - x0, y - y0, z - z0) for x, y, z in corners[1:]]
+    a, b = max(
+        ((a, b) for i, a in enumerate(offsets) for b in offsets[i + 1 :]),
+        key=lambda pair: abs(pair[0][0] * pair[1][1] - pair[0][1] * pair[1][0]),
+    )
+    det = a[0] * b[1] - a[1] * b[0]
+    if abs(det) < 1e-6:
+        raise ValueError("Crossing has no usable ground plane")
+    dzdx = (a[2] * b[1] - a[1] * b[2]) / det
+    dzdy = (a[0] * b[2] - a[2] * b[0]) / det
+
+    def to_site(x, y):
+        sensor = (x, y, z0 + dzdx * (x - x0) + dzdy * (y - y0))
+        return [
+            round(sum(v * p for v, p in zip(row, sensor)) + row[3], 8)
+            for row in matrix[:3]
+        ]
+
+    tags = {**feature["tags"], "name": crossing["label"]}
+    if "paint" in crossing and crossing["paint"] != export_paint(matrix, tags):
+        stripes = valid_stripes(crossing["paint"], 5)
+        tags[PAINT_TAG] = json.dumps(
+            [
+                [*to_site(*stripe[:2]), *to_site(*stripe[2:4]), stripe[4]]
+                for stripe in stripes
+            ],
+            separators=(",", ":"),
+        )
+    points = crossing["points"]
+    if len(points) < 3 or any(
+        len(point) != 2 or not all(map(isfinite, point)) for point in points
+    ):
+        raise ValueError("Invalid crosswalk outline")
+    unchanged_ring = len(points) == len(corners) and all(
+        abs(x - sx) < 0.001 and abs(y - sy) < 0.001
+        for (x, y), (sx, sy, _) in zip(points, corners)
+    )
+    return {
+        "featureId": feature["featureId"],
+        "kind": SURFACE,
+        "closed": True,
+        "xyz": (
+            xyz if unchanged_ring else [v for point in points for v in to_site(*point)]
+        ),
+        "tags": tags,
+    }
 
 
 def capture_crosswalk(geometry, placement, collection, feature_id, label):
@@ -35,15 +129,7 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     if len(ring) < 4 or ring[0] != ring[-1]:
         raise ValueError("The crossing needs a closed ring with at least three corners")
     matrix = placement["sensor_to_site"]["matrix"]
-    points = [
-        [
-            sum(
-                matrix[row][axis] * (position[row] - matrix[row][3]) for row in range(3)
-            )
-            for axis in range(2)
-        ]
-        for position in ring[:-1]
-    ]
+    points = [to_sensor(matrix, position)[:2] for position in ring[:-1]]
     existing = next(
         (item for item in geometry["crosswalks"] if item["id"] == feature_id), {}
     )
@@ -54,6 +140,9 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         "label": label,
         "points": points,
     }
+    paint = export_paint(matrix, feature["properties"])
+    if paint is not None:
+        crossing["paint"] = paint
     return {
         **geometry,
         "crosswalks": [
@@ -63,13 +152,107 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     }
 
 
+def apply_review(geometry, placement, server, author):
+    """Update the downloaded draft's checked revisions through Gerardus."""
+    target = urlsplit(server)
+    if target.scheme != "http" or target.hostname not in (
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    ):
+        raise ValueError("--apply expects a local Gerardus endpoint")
+    if (
+        geometry["site"] != "marina-broderick"
+        or geometry["placement"] != placement["record"]["record_id"]
+    ):
+        raise ValueError("The downloaded geometry does not match Marina's placement")
+    token = placement["frames"]["site"]["l16"]
+    matrix = placement["sensor_to_site"]["matrix"]
+
+    def rpc(method, body):
+        return json.loads(
+            subprocess.check_output(
+                [
+                    "grpcurl",
+                    "-max-time",
+                    "20",
+                    "-plaintext",
+                    "-d",
+                    "@",
+                    target.netloc,
+                    f"gerardus.align.v1alpha1.SiteService/{method}",
+                ],
+                input=json.dumps({"l16Token": token, **body}),
+                text=True,
+            )
+        )
+
+    features = {f["featureId"]: f for f in rpc("ListStreetUse", {}).get("features", [])}
+    edits = []
+    seen = set()
+    for crossing in geometry["crosswalks"]:
+        key = crossing["id"]
+        feature = features.get(key)
+        if key in seen or not feature or feature["tags"].get("surface") != "crossing":
+            raise ValueError(f"{key} must identify one saved crossing")
+        seen.add(key)
+        revision = crossing["source_row"]
+        if feature["rowId"] != revision:
+            raise ValueError(
+                f"{key} changed in Gerardus. Capture the current revision before editing."
+            )
+        updated = save_paint(matrix, crossing, feature)
+        if updated["xyz"] != feature["xyz"] or updated["tags"] != feature["tags"]:
+            edits.append({"expectedRowId": revision, "upsert": updated})
+    if edits:
+        response = rpc(
+            "EditStreetUse",
+            {
+                "author": author,
+                "note": "Reviewed Marina crossing outlines and paint",
+                "requestId": str(uuid4()),
+                "edits": edits,
+            },
+        )
+        for problem in response.get("problems", []):
+            print(problem, file=sys.stderr)
+        features = {f["featureId"]: f for f in response["features"]}
+    for crossing in geometry["crosswalks"]:
+        feature = features[crossing["id"]]
+        xyz = feature["xyz"]
+        crossing["source_row"] = feature["rowId"]
+        crossing["points"] = [
+            to_sensor(matrix, xyz[i : i + 3])[:2] for i in range(0, len(xyz), 3)
+        ]
+        paint = export_paint(matrix, feature["tags"])
+        if paint is not None:
+            crossing["paint"] = paint
+    return geometry
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("feature_id")
-    cli.add_argument("label")
+    cli.add_argument("feature_id", nargs="?")
+    cli.add_argument("label", nargs="?")
     cli.add_argument("--gerardus", default="http://127.0.0.1:50061")
+    cli.add_argument(
+        "--apply", type=Path, help="save a downloaded draft to local Gerardus"
+    )
+    cli.add_argument("--author", help="Gerardus author for --apply")
     args = cli.parse_args()
     placement = json.loads((SITE / "placement.json").read_text())
+    if args.apply:
+        if not args.author or args.feature_id or args.label:
+            cli.error("use --apply DRAFT --author NAME without positional arguments")
+        draft = json.loads(args.apply.read_text())
+        print(
+            json.dumps(
+                apply_review(draft, placement, args.gerardus, args.author), indent=2
+            )
+        )
+        return
+    if not args.feature_id or not args.label:
+        cli.error("supply feature_id and label to capture a crossing")
     geometry = json.loads(GEOMETRY.read_text())
     token = placement["frames"]["site"]["l16"]
     url = f"{args.gerardus.rstrip('/')}/api/v1/sites/{token}/geojson?frame=site&layers=street_use"

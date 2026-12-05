@@ -3,10 +3,9 @@ import {
   marinaLanes,
   marinaMinimumBoundary,
 } from "./marina-stop-lanes.js";
-import { formatSurveyTrackId, MPS_TO_MPH } from "./survey-model.js";
+import { formatSurveyTrackId } from "./survey-model.js";
 import { timeAtChartPointer, timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
-import { formatTrackSpeed } from "./survey-track-speed.js";
 
 const mapCorners = marinaMinimumBoundary.map(([x, y]) => [y, -x]);
 const mapBox = mapCorners.join(" ");
@@ -51,11 +50,6 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   const playButton = find("play");
   const grannyButton = find("granny");
   const title = find("track-title");
-  const current = find("track-speed");
-  const minimum = find("track-minimum");
-  const laneMinimum = find("lane-minimum");
-  const laneSpeed = find("lane-speed");
-  const laneName = find("lane-name");
   const status = find("track-status");
   const plot = find("track-chart");
   const map = find("track-map");
@@ -71,8 +65,6 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   let visible = false;
   let loop = true;
   let playing = true;
-
-  const speed = (sample) => formatTrackSpeed(sample?.speed * MPS_TO_MPH);
 
   function syncPlayback() {
     playback.setPlaying(visible && playing);
@@ -96,9 +88,6 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     const sample = seconds >= start && seconds <= end ? samples[index] : null;
     if (sample === shownSample) return;
     shownSample = sample;
-    current.textContent = sample
-      ? `${sample.usable ? `Speed ${speed(sample)}` : "Speed unavailable"} · ${sample.lane ?? (sample.inMinimumBox ? "In scoring box" : "Outside scoring box")}`
-      : "Track outside the current replay time";
     const marker = find("track-map-sample");
     marker.setAttribute("visibility", sample ? "visible" : "hidden");
     if (sample) {
@@ -130,14 +119,6 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
     loopButton.disabled = track.end <= track.start;
-    minimum.hidden = laneMinimum.hidden = isGranny;
-    minimum.textContent = track.trackMinimum
-      ? `Track min ${speed(track.trackMinimum)}`
-      : "Track min —";
-    laneSpeed.textContent = track.minimum
-      ? `Lane min ${speed(track.minimum)}`
-      : "Lane min —";
-    laneName.textContent = track.minimum ? ` · ${track.minimum.lane}` : "";
     map.innerHTML = laneMap(track);
     interaction.setReviewTracks([track.id], { focused: true });
     drawChart();
