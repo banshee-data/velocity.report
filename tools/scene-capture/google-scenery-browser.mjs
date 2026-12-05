@@ -628,9 +628,15 @@ test("home speed cards show the individual track and can return to Grandma", asy
   );
   await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  await chart.getByText("24.6s", { exact: true }).click();
+  await chart.getByText("22s", { exact: true }).click();
   const beforeWrap = Number(await playhead.getAttribute("x1"));
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-stop-playhead]")
+        .getAttribute("visibility") === "hidden",
+  );
   await page.waitForFunction(
     (end) =>
       Number(
