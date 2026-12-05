@@ -21,16 +21,39 @@ test("published overlays share the validated Marina placement and scoring ring",
   assert.ok(scoring.corners.every(([x, y]) => inMarinaMinimumArea({ x, y })));
 });
 
-test("both public crosswalks have measured white paint and separate edit outlines", () => {
-  for (const crossing of published.crosswalks) {
-    assert.ok(crossing.paint.length > 2);
-    for (const stroke of crossing.paint) {
-      assert.equal(stroke.length, 5);
-      assert.ok(stroke.every(Number.isFinite));
-      assert.ok(stroke[4] > 0);
+test("each public crossing has uniformly spaced, parallel stripes of one width", () => {
+  const byLabel = new Map(
+    published.crosswalks.map(({ label, paint }) => [label, paint]),
+  );
+  for (const [label, count, width] of [
+    ["Broderick approach", 7, 0.65],
+    ["Marina Boulevard crossing", 12, 0.75],
+  ]) {
+    const paint = byLabel.get(label);
+    assert.equal(paint.length, count);
+    const [x, y, endX, endY] = paint[0];
+    const dx = endX - x;
+    const dy = endY - y;
+    const length = Math.hypot(dx, dy);
+    const pitch = Math.hypot(paint[1][0] - x, paint[1][1] - y);
+    assert.ok(pitch > width);
+    // The export rounds sensor coordinates to the nearest millimetre.
+    const tolerance = 0.002;
+    for (let i = 0; i < paint.length; i++) {
+      const [x0, y0, x1, y1, stripeWidth] = paint[i];
+      assert.ok(paint[i].every(Number.isFinite));
+      assert.equal(stripeWidth, width);
+      assert.ok(Math.hypot(x1 - x0 - dx, y1 - y0 - dy) <= tolerance);
+      const along = ((x0 - x) * dx + (y0 - y) * dy) / length;
+      assert.ok(Math.abs(along) <= tolerance);
+      if (i > 0) {
+        const [previousX, previousY] = paint[i - 1];
+        const pitchToPrevious = Math.hypot(x0 - previousX, y0 - previousY);
+        assert.ok(Math.abs(pitchToPrevious - pitch) <= tolerance);
+      }
     }
   }
-  assert.equal(marinaCrosswalkPaint().length, 17);
+  assert.equal(marinaCrosswalkPaint().length, 19);
   assert.equal(
     marinaReviewRegions(undefined, { showCrosswalks: false }).length,
     1,
