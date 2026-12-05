@@ -9,7 +9,10 @@ test("published overlays share the validated Marina placement and scoring ring",
   assert.equal(published.placement, placement.record.record_id);
   const [scoring, ...crosswalks] = marinaReviewRegions();
   assert.ok(validRing(scoring.corners));
-  assert.ok(crosswalks.length);
+  const labels = new Set(published.crosswalks.map(({ label }) => label));
+  assert.ok(labels.has("Broderick approach"));
+  assert.ok(labels.has("Marina Boulevard crossing"));
+  assert.equal(crosswalks.length, published.crosswalks.length);
   assert.ok(crosswalks.every(({ corners }) => validRing(corners)));
   assert.ok(scoring.corners.every(([x, y]) => inMarinaMinimumArea({ x, y })));
 });
