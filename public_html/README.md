@@ -290,9 +290,11 @@ The footprint uses DataSF street axes and junction mouths. Lane widths and paths
 the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly
 unsupported estimates do not contribute to either minimum.
 
-The homepage’s Google 3D button streams optional scenery after a click. The button disappears
-during streaming. The browser remembers permission across supported viewers. Open **Layers**
-on a survey page and select **Reset imagery permission** to clear it.
+The lower-right **Vector / Google 3D tiles** switch changes scenery without moving the
+replay. Selecting Google 3D tiles first acknowledges the optional stream. The browser
+remembers permission across supported viewers. Selecting **Vector** stops streaming
+for the current view. Open **Layers** on a survey page and select **Reset imagery
+permission** to clear the remembered choice.
 
 ## San Francisco driving game
 

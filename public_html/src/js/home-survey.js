@@ -85,6 +85,7 @@ async function mountHomeSurvey(root) {
           ? {
               panel,
               toggle: find("google-toggle"),
+              vectorToggle: find("vector-toggle"),
               status: find("google-status"),
               creditBar: find("credits"),
               placementURL: `${assets}/placement.json`,

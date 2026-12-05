@@ -26,16 +26,18 @@ function writeAcknowledgment(remember) {
   }
 }
 
-function setImageryToggle(toggle, enabled) {
+function setImageryToggle(toggle, enabled, vectorToggle) {
   if (toggle.type === "button")
     toggle.setAttribute("aria-pressed", String(enabled));
   else toggle.checked = enabled;
+  vectorToggle?.setAttribute("aria-pressed", String(!enabled));
 }
 
 /** Shared opt-in for the survey player and the review page. */
 export function mountGoogleConsent({
   panel,
   toggle,
+  vectorToggle,
   revoke = panel.querySelector("[data-scenery-revoke]"),
   clickThrough = false,
   autoStart = true,
@@ -47,18 +49,23 @@ export function mountGoogleConsent({
   let acknowledged = storedAcknowledgment();
   let activeView = autoStart;
   toggle.disabled = !available;
-  setImageryToggle(toggle, false);
+  setImageryToggle(toggle, false, vectorToggle);
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
     target?.addEventListener(event, handler, { signal });
+  const syncDisclosure = () => {
+    if (vectorToggle) panel.toggleAttribute("data-acknowledged", acknowledged);
+  };
+  syncDisclosure();
 
   function onImagery() {
-    setImageryToggle(toggle, true);
+    setImageryToggle(toggle, true, vectorToggle);
     setEnabled(true);
   }
 
   function accept() {
     acknowledged = true;
+    syncDisclosure();
     writeAcknowledgment(true);
     if (revoke) revoke.disabled = false;
     onImagery();
@@ -68,6 +75,7 @@ export function mountGoogleConsent({
     activeView = true;
     if (!storedAcknowledgment()) return;
     acknowledged = true;
+    syncDisclosure();
     if (revoke) revoke.disabled = false;
     const enabled =
       toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
@@ -75,12 +83,13 @@ export function mountGoogleConsent({
   }
 
   function off(message) {
-    setImageryToggle(toggle, false);
+    setImageryToggle(toggle, false, vectorToggle);
     setEnabled(false, message);
   }
 
   function forget(message) {
     acknowledged = false;
+    syncDisclosure();
     if (revoke) revoke.disabled = true;
     off(message);
   }
@@ -88,10 +97,12 @@ export function mountGoogleConsent({
   if (clickThrough) {
     on(toggle, "click", () => {
       if (toggle.disabled) return;
-      if (toggle.getAttribute("aria-pressed") === "true") off();
-      else if (acknowledged) onImagery();
+      if (toggle.getAttribute("aria-pressed") === "true") {
+        if (!vectorToggle) off();
+      } else if (acknowledged) onImagery();
       else accept();
     });
+    on(vectorToggle, "click", () => off());
   } else {
     const allow = dialog.querySelector("[data-scenery-allow]");
     on(toggle, "change", () => {
@@ -133,6 +144,7 @@ export function mountGoogleConsent({
     enableRemembered,
     inheritAcknowledgment() {
       acknowledged = true;
+      syncDisclosure();
       if (revoke) revoke.disabled = false;
     },
   };
@@ -168,6 +180,7 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  vectorToggle,
   clickThrough = false,
   autoStart = true,
   cutawayToggle,
@@ -204,7 +217,7 @@ export function mountSceneScenery({
   }
 
   toggle.disabled = !key || !geography;
-  setImageryToggle(toggle, false);
+  setImageryToggle(toggle, false, vectorToggle);
   showStatus(
     !key
       ? "Google 3D imagery has no browser key configured."
@@ -252,7 +265,7 @@ export function mountSceneScenery({
     layer = null;
     resetCutaway();
     createOutline = null;
-    setImageryToggle(toggle, false);
+    setImageryToggle(toggle, false, vectorToggle);
     creditBar.hidden = true;
     credits.textContent = "";
     delete panel.dataset.roadAlignment;
@@ -277,7 +290,7 @@ export function mountSceneScenery({
   async function start(session) {
     if (toggle.disabled || signal.aborted) return;
     const current = ++request;
-    setImageryToggle(toggle, true);
+    setImageryToggle(toggle, true, vectorToggle);
     showStatus("Starting Google 3D imagery…", true);
     enabledAt = performance.now();
     firstTileMs = undefined;
@@ -307,6 +320,7 @@ export function mountSceneScenery({
     consent = mountGoogleConsent({
       panel,
       toggle,
+      vectorToggle,
       clickThrough,
       autoStart,
       revoke,
@@ -337,7 +351,7 @@ export function mountSceneScenery({
       ({ layer, createOutline, enabledAt } = active);
       resetCutaway();
       consent.inheritAcknowledgment();
-      setImageryToggle(toggle, true);
+      setImageryToggle(toggle, true, vectorToggle);
       onChange();
       return true;
     },

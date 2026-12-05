@@ -3570,6 +3570,7 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
+          vectorToggle: ui.scenery.vectorToggle,
           clickThrough,
           autoStart: !staged,
           cutawayToggle,

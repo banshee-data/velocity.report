@@ -78,6 +78,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.locator("[data-home-google-toggle]");
+  const vector = page.getByRole("button", { name: "Vector", exact: true });
   const tracks = page.getByRole("region", {
     name: "Track 002r",
     exact: true,
@@ -107,6 +108,8 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     0,
   );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await vector.getAttribute("aria-pressed"), "true");
+  await vector.press("Space");
   assert.equal(
     await page.getByRole("switch", { name: "Fly", exact: true }).count(),
     0,
@@ -171,7 +174,8 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(await page.locator("#home-google-disclosure").isVisible(), true);
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-  await toggle.waitFor({ state: "hidden" });
+  assert.equal(await vector.getAttribute("aria-pressed"), "false");
+  assert.equal(await toggle.isVisible(), true);
   assert.equal(
     await page.locator("#home-google-disclosure").isVisible(),
     false,
@@ -187,7 +191,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await page.locator("[data-home-credits]").textContent(),
     /Mock Aerial Survey/,
   );
-  await page.locator("[data-home-google]").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("[data-home-google]").isVisible(), true);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     GOOGLE_ACK_VERSION,
@@ -232,10 +236,28 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const playhead = tracks.locator("[data-stop-playhead]");
   await tracks.getByRole("button", { name: "Pause", exact: true }).click();
   const pausedAt = await playhead.getAttribute("x1");
+  await vector.press("Space");
+  assert.equal(await vector.getAttribute("aria-pressed"), "true");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator("[data-home-credits]").isVisible(), false);
+  assert.equal(
+    await page.locator("#home-google-disclosure").isVisible(),
+    false,
+  );
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    GOOGLE_ACK_VERSION,
+  );
+  const offRequestCount = trace.requests.length;
   await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "false");
   await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  assert.equal(await playhead.getAttribute("x1"), pausedAt);
+  assert.equal(trace.requests.length, offRequestCount);
+  await toggle.press("Space");
+  await page.locator("[data-home-credits]").waitFor();
+  assert.equal(await vector.getAttribute("aria-pressed"), "false");
   assert.equal(await playhead.getAttribute("x1"), pausedAt);
   await tracks.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(
@@ -345,9 +367,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
       .length,
-    3,
+    4,
   );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await vector.getAttribute("aria-pressed"), "true");
   assert.equal(await toggle.isVisible(), true);
 });
 

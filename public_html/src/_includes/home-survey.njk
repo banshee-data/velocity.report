@@ -12,7 +12,10 @@
       </div>
       {% if googleSceneryEnabled and mapsBrowserKey %}
       <div class="home-survey__imagery" data-home-google data-key="{{ mapsBrowserKey | escape }}">
-        <button type="button" class="home-survey__google" data-home-google-toggle aria-pressed="false" aria-describedby="home-google-disclosure" disabled>Google 3D imagery</button>
+        <div class="home-survey__view-switch" role="group" aria-label="Scene view">
+          <button type="button" data-home-vector-toggle aria-pressed="true">Vector</button>
+          <button type="button" data-home-google-toggle aria-pressed="false" aria-describedby="home-google-disclosure" disabled>Google 3D tiles</button>
+        </div>
         <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser will remember your choice across viewers. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
         <p class="home-survey__status" data-home-google-status role="status" hidden></p>
       </div>

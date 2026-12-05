@@ -1613,32 +1613,36 @@ section {
   border-radius: 0.75rem;
   background: rgb(9 16 21 / 94%);
 }
-.home-survey__google {
-  display: block;
-  width: 100%;
+.home-survey__view-switch {
+  display: flex;
+  gap: 0.2rem;
+}
+.home-survey__view-switch button {
+  flex: 1 0 auto;
   min-height: 40px;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--emerald);
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
   border-radius: 0.45rem;
-  background: var(--emerald-4);
-  color: #fff;
+  background: transparent;
+  color: var(--text-soft);
   font: inherit;
   font-size: 0.86rem;
   font-weight: 650;
   cursor: pointer;
 }
-.home-survey__google:hover:not(:disabled) {
-  background: var(--emerald);
-  color: var(--scene-primary-ink);
+.home-survey__view-switch button[aria-pressed="true"] {
+  border-color: var(--emerald);
+  background: var(--emerald-4);
+  color: #fff;
 }
-.home-survey__google[aria-pressed="true"],
-.home-survey__google[aria-pressed="true"] + .home-survey__privacy,
-.home-survey__imagery:has(.home-survey__google[aria-pressed="true"]):has(
-    .home-survey__status[hidden]
-  ) {
+.home-survey__view-switch button:hover:not(:disabled) {
+  border-color: var(--emerald);
+  color: #fff;
+}
+.home-survey__imagery[data-acknowledged] .home-survey__privacy {
   display: none;
 }
-.home-survey__google:disabled {
+.home-survey__view-switch button:disabled {
   cursor: default;
   opacity: 0.65;
 }
