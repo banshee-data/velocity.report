@@ -38,13 +38,18 @@ export function hasSampledTrackSpeed({ spd, mspd, support }) {
 }
 
 /** Count one ID per interval, using its highest speed and prevailing mode. */
-export function trackSpeedCounts(frames, { buckets, bucket_seconds: seconds }) {
+export function trackSpeedCounts(
+  frames,
+  { buckets, bucket_seconds: seconds },
+  reviewFrame,
+) {
   const intervals = buckets.map(() => ({ frames: 0, peaks: new Map() }));
   for (const frame of frames) {
     const interval = intervals[Math.floor(frame.t / 1e6 / seconds)];
     if (!interval) continue;
     interval.frames++;
-    for (const { id, spd, c } of frame.tr ?? []) {
+    const reviewed = reviewFrame ? reviewFrame(frame) : frame;
+    for (const { id, spd, c } of reviewed.tr ?? []) {
       if (id == null) continue;
       const track = interval.peaks.get(id) ?? {
         speed: -1,

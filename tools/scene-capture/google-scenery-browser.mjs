@@ -649,9 +649,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
         const config = JSON.parse(raw);
         // Keep the car in view after it has accelerated away from its minimum.
         for (const view of config.vantages) view.distance_m = 115;
-        // Include the earlier stationary track while its minimum badge is visible.
         config.openingTrack = null;
-        config.featuredTrack.start = 13;
         return open + JSON.stringify(config) + close;
       },
     );
@@ -660,13 +658,17 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   const page = await context.newPage();
   consoleError(page);
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("[data-home-play]")?.disabled === false,
+  );
   const config = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent));
   const { start, end } = config.featuredTrack;
   const cards = new Map(config.trackCards);
   const [carStart, carEnd, , minimumTime] = cards.get("2a");
-  const [, , , stoppedMinimum] = cards.get("s");
+  for (const id of ["s", "1j", "3b", "3f", "1z", "2v"])
+    assert.equal(cards.has(id), false, `unexpected replay card for ${id}`);
   const [, , , , maxSpeed, maximumTime] = cards.get("1e");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart, rangeEnd) => {
@@ -685,15 +687,6 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   };
   const minimum = page.locator('[data-track-minimum-popup="2a"]');
   const speed = page.locator('[data-track-card="2a"]');
-  const stopped = page.locator('[data-track-minimum-popup="s"]');
-  await stopped.waitFor();
-  const zeroOutline = page.locator("[data-zero-minimum-outline]");
-  assert.equal(await stopped.innerText(), "Min\n0 mph");
-  assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
-  assert.ok(await zeroOutline.getAttribute("d"));
-  await seek(stoppedMinimum + 5.9, start, end);
-  await stopped.waitFor({ state: "detached" });
-
   await seek(minimumTime + 0.8, start, end);
   assert.equal(await speed.isVisible(), false);
   // Grandma's label can cover the badge at this point in the replay.

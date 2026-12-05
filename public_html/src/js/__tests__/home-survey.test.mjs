@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import surveyData from "../../_data/surveys.js";
 import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
   HOME_CHART_START_TRIM_SECONDS,
@@ -305,6 +307,62 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
       [2, true],
     ],
   );
+});
+
+test("Marina review deduplicates and removes the flagged detections in the published frames", () => {
+  const part = new URL(
+    "../../scenes/marina-broderick/assets/part-000/",
+    import.meta.url,
+  );
+  const read = (name) => JSON.parse(readFileSync(new URL(name, part), "utf8"));
+  const header = read("header.json");
+  const review = marinaTrackReview(header);
+  assert.equal(marinaTrackReview({ ...header, frame_stride: 1 }), undefined);
+  assert.equal(
+    marinaTrackReview({ ...header, site: "ashbury-downey" }),
+    undefined,
+  );
+  const pairs = new Map([
+    ["3a", "3b"],
+    ["3h", "3f"],
+    ["1o", "1z"],
+    ["2r", "2v"],
+  ]);
+  const removed = ["s", "1j"];
+  const seenFragments = new Set();
+  const aliasPrefix = [];
+  const { chunks } = read("index.json");
+  for (const frame of surveyData.timelineFrames(
+    fileURLToPath(part),
+    chunks.slice(0, 2),
+  )) {
+    const reviewed = review(frame);
+    const raw = new Map(frame.tr?.map((track) => [track.id, track]));
+    const tracks = reviewed.tr ?? [];
+    for (const [id, fragment] of pairs) {
+      const primary = raw.get(id);
+      const alias = raw.get(fragment);
+      const samples = tracks.filter((track) => track.id === id);
+      assert.equal(samples.length, primary || alias ? 1 : 0);
+      assert.ok(tracks.every((track) => track.id !== fragment));
+      if (alias) seenFragments.add(fragment);
+      if (primary) assert.equal(samples[0], primary);
+      else if (alias) {
+        assert.deepEqual(samples[0], {
+          ...alias,
+          id,
+          replayFragmentId: fragment,
+        });
+        aliasPrefix.push([fragment, frame.t]);
+      }
+    }
+    for (const id of removed) {
+      if (raw.has(id)) seenFragments.add(id);
+      assert.ok(tracks.every((track) => track.id !== id));
+    }
+  }
+  assert.deepEqual(seenFragments, new Set([...pairs.values(), ...removed]));
+  assert.deepEqual(aliasPrefix, [["3f", 75_823_898]]);
 });
 
 test("Min and Max hold for five and three seconds, then fade over 600 ms", () => {

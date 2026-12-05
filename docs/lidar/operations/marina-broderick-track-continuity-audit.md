@@ -123,3 +123,33 @@ The original ten examples had sampled minima from 0 to 7.58 mph. Continuous
 playback now highlights the four eligible cars with sampled minima of at least
 5 mph as they pass. A future replay comparison should preserve the complete
 unscreened output for diagnosing the tracker.
+
+## Reviewed splits and false detections for future tracker runs
+
+These development cases refer to the later Marina–Broderick web export. Use the
+first part with `start_ns` `1788368604602530330`, frame stride 2 and source
+VRLOG digest `e8fad59d1262159ce3880b5efece6b9fe9763eecd1bbbf48820a51fae9e005d7`.
+Times below are seconds from the start of that part. IDs belong to this export.
+
+| Reviewed IDs      |             Time window (s) | Expected tracker outcome                                                                                                       |
+| ----------------- | --------------------------: | ------------------------------------------------------------------------------------------------------------------------------ |
+| `0010` and `001s` |                 16.22–36.62 | Keep one identity through the turn. The current replay switches to the later box at 26.224 s.                                  |
+| `003a` and `003b` |                 67.82–85.62 | Keep one identity. The `003b` duplicate is fully inside the `003a` passage.                                                    |
+| `003h` and `003f` |                 75.82–94.82 | Keep one identity from the earlier detection. `003f` starts one retained frame before `003h` and overlaps its birth.           |
+| `001o` and `001z` |                 24.82–48.42 | Keep one identity. The narrow `001z` duplicate is fully inside the `001o` passage.                                             |
+| `002r` and `002v` |                 44.22–70.22 | Keep one identity for the existing featured car. The `002v` duplicate is fully inside that passage.                            |
+| `000s` and `001j` | 11.42–21.02 and 23.42–26.62 | Suppress both false tracks. They repeatedly appear near the same sensor position, about (7.0 m, 29.5 m), with little movement. |
+
+The web replay applies these review decisions to this export. The captured
+measurements and original track rows remain available for diagnosis. When a
+displayed track changes source box, its trail and speed chart break at the
+handoff. The correction is limited to this export. Return-level labels are
+needed to establish which objects produced the detections.
+
+For the next tracker comparison, label the returns and tracklets across each
+window and score duplicate births, identity splits, switches and false stationary
+tracks before any replay correction. Inspect association through the turn and
+competition between the incumbent and newborn tracks in the overlapping cases.
+Include genuine stopped vehicles and adjacent traffic as controls, so a candidate
+keeps real stops and separate objects. Track the same physical passage by capture
+time and position, since a new run assigns different IDs.

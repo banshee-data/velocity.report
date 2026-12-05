@@ -328,7 +328,7 @@ function loadRecording(
       readVehicleTimeline(part, chunks, timeline, model, header, speedLimit)),
     trackTimelineBands:
       hasTimeline && countTracks
-        ? countTracks(timelineFrames(part, chunks), timeline)
+        ? countTracks(timelineFrames(part, chunks), timeline, header)
         : null,
     hasPointCloud: fs.existsSync(path.join(dir, "clip", "manifest.json")),
     hasVantages: fs.existsSync(path.join(dir, "vantages.json")),
@@ -371,12 +371,14 @@ async function loadSurveys({
   drac = readSurveyDRAC(fs.readFileSync(DRAC_REPORT, "utf8")),
   warn = (message) => console.warn(`[surveys] ${message}`),
 } = {}) {
-  const [speedModel, approaches, following, trackSpeed] = await Promise.all([
-    import("../js/survey-model.js"),
-    import("../js/survey-approaches.js"),
-    import("../js/scene-following.js"),
-    import("../js/survey-track-speed.js"),
-  ]);
+  const [speedModel, approaches, following, trackSpeed, marinaReview] =
+    await Promise.all([
+      import("../js/survey-model.js"),
+      import("../js/survey-approaches.js"),
+      import("../js/scene-following.js"),
+      import("../js/survey-track-speed.js"),
+      import("../js/marina-track-review.js"),
+    ]);
   const model = {
     ...speedModel,
     createApproachProfiler: approaches.createApproachProfiler,
@@ -398,7 +400,14 @@ async function loadSurveys({
               : null,
             dataset,
             speedLimit,
-            countTracks: trackSpeedReview ? trackSpeedCounts : null,
+            countTracks: trackSpeedReview
+              ? (frames, timeline, header) =>
+                  trackSpeedCounts(
+                    frames,
+                    timeline,
+                    marinaReview.marinaTrackReview(header),
+                  )
+              : null,
           }),
         )
         .filter(Boolean)
