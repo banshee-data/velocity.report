@@ -78,7 +78,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.locator("[data-home-google-toggle]");
-  const vector = page.getByRole("button", { name: "Vector", exact: true });
   const tracks = page.getByRole("region", {
     name: "Track 002r",
     exact: true,
@@ -108,8 +107,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     0,
   );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-  assert.equal(await vector.getAttribute("aria-pressed"), "true");
-  await vector.press("Space");
   assert.equal(
     await page.getByRole("switch", { name: "Fly", exact: true }).count(),
     0,
@@ -128,7 +125,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   assert.equal(
     await toggle.evaluate((button) =>
-      Boolean(button.closest(".home-survey__stage")),
+      button.previousElementSibling?.matches("[data-home-play]"),
     ),
     true,
   );
@@ -170,11 +167,11 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok((await toggle.boundingBox()).width < 220);
+  const play = page.locator("[data-home-play]");
+  assert.equal((await toggle.boundingBox()).y, (await play.boundingBox()).y);
   assert.equal(await page.locator("#home-google-disclosure").isVisible(), true);
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-  assert.equal(await vector.getAttribute("aria-pressed"), "false");
   assert.equal(await toggle.isVisible(), true);
   assert.equal(
     await page.locator("#home-google-disclosure").isVisible(),
@@ -198,7 +195,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  assert.equal(await tracks.getByRole("button").count(), 4);
+  assert.equal(await tracks.getByRole("button").count(), 5);
   assert.equal(
     await tracks
       .getByRole("button", { name: "Car", exact: true })
@@ -236,8 +233,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const playhead = tracks.locator("[data-stop-playhead]");
   await tracks.getByRole("button", { name: "Pause", exact: true }).click();
   const pausedAt = await playhead.getAttribute("x1");
-  await vector.press("Space");
-  assert.equal(await vector.getAttribute("aria-pressed"), "true");
+  await toggle.press("Space");
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await page.locator("[data-home-credits]").isVisible(), false);
   assert.equal(
@@ -257,7 +253,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(trace.requests.length, offRequestCount);
   await toggle.press("Space");
   await page.locator("[data-home-credits]").waitFor();
-  assert.equal(await vector.getAttribute("aria-pressed"), "false");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
   assert.equal(await playhead.getAttribute("x1"), pausedAt);
   await tracks.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(
@@ -370,7 +366,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     4,
   );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-  assert.equal(await vector.getAttribute("aria-pressed"), "true");
   assert.equal(await toggle.isVisible(), true);
 });
 

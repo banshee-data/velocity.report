@@ -1603,55 +1603,8 @@ section {
 .home-survey [hidden] {
   display: none;
 }
-.home-survey__imagery {
-  position: absolute;
-  right: clamp(0.65rem, 2vw, 1.5rem);
-  bottom: 2.2rem;
-  width: min(13rem, calc(100% - 1.3rem));
-  padding: 0.45rem 0.55rem;
-  border: 1px solid #536e72;
-  border-radius: 0.75rem;
-  background: rgb(9 16 21 / 94%);
-}
-.home-survey__view-switch {
-  display: flex;
-  gap: 0.2rem;
-}
-.home-survey__view-switch button {
-  flex: 1 0 auto;
-  min-height: 40px;
-  padding: 0.3rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: 0.45rem;
-  background: transparent;
-  color: var(--text-soft);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.home-survey__view-switch button[aria-pressed="true"] {
-  border-color: var(--emerald);
-  background: var(--emerald-4);
-  color: #fff;
-}
-.home-survey__view-switch button:hover:not(:disabled) {
-  border-color: var(--emerald);
-  color: #fff;
-}
-.home-survey__imagery[data-acknowledged] .home-survey__privacy {
+[data-home-google][data-acknowledged] .home-survey__privacy {
   display: none;
-}
-.home-survey__view-switch button:disabled {
-  cursor: default;
-  opacity: 0.65;
-}
-.home-survey__privacy,
-.home-survey__status {
-  margin: 0.35rem 0 0;
-  color: var(--text-soft);
-  font-size: 0.72rem;
-  line-height: 1.35;
 }
 .home-survey__trail-controls {
   display: flex;
@@ -1737,6 +1690,10 @@ section {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+.home-track__view-controls {
+  display: inline-flex;
+  gap: inherit;
 }
 .home-track .home-track__explore {
   display: inline-flex;
