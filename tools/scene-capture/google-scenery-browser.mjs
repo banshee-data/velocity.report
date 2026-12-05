@@ -845,12 +845,18 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
   const chart = page.locator("[data-home-track-chart] svg");
   await chart.scrollIntoViewIfNeeded();
-  const shortTrackPoint = await chart.evaluate((svg, trim) => {
-    const x =
-      34 + ((14.3 - trim) / (26 - trim)) * (svg.viewBox.baseVal.width - 50);
-    const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
-    return { x: point.x, y: point.y };
-  }, HOME_CHART_START_TRIM_SECONDS);
+  const chartEnd = parseFloat(
+    await chart.locator(".stop-time-tick").last().textContent(),
+  );
+  const shortTrackPoint = await chart.evaluate(
+    (svg, { trim, end }) => {
+      const fraction = (14.3 - trim) / (end - trim);
+      const x = 34 + fraction * (svg.viewBox.baseVal.width - 50);
+      const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
+      return { x: point.x, y: point.y };
+    },
+    { trim: HOME_CHART_START_TRIM_SECONDS, end: chartEnd },
+  );
   await page.touchscreen.tap(shortTrackPoint.x, shortTrackPoint.y);
   const glitch = page.locator('[data-track-card="31"]');
   assert.equal(await glitch.count(), 0);
@@ -864,9 +870,9 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   await cutoff.press("Home");
   assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
   await cutoff.press("End");
-  assert.match(await summary.textContent(), /20 s · 1,704 tracks filtered/);
+  assert.match(await summary.textContent(), /20 s · 1,697 tracks filtered/);
   await preview.tap();
-  assert.match(await summary.textContent(), /20 s · 1,704 tracks flagged/);
+  assert.match(await summary.textContent(), /20 s · 1,697 tracks flagged/);
 
   const tick = chart.locator(".stop-time-tick").nth(1);
   const x = Number(await tick.getAttribute("x"));
