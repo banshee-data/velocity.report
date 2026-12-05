@@ -5,6 +5,7 @@ import {
   isShortHomeTrail,
 } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
+import { marinaCrosswalkPaint } from "./marina-review-editor.js";
 import { marinaTrackReview } from "./marina-track-review.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
@@ -62,6 +63,7 @@ async function mountHomeSurvey(root) {
         startSeconds: featuredTrack.start,
         wireframe: true,
         surveyTraffic: true,
+        crosswalkPaint: marinaCrosswalkPaint(),
         trackSpeedReview: true,
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,

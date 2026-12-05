@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import published from "../marina-review-geometry.json" with { type: "json" };
 import placement from "../../scenes/marina-broderick/assets/placement.json" with { type: "json" };
-import { marinaReviewRegions, validRing } from "../marina-review-editor.js";
+import {
+  marinaCrosswalkPaint,
+  marinaReviewRegions,
+  validRing,
+} from "../marina-review-editor.js";
 import { inMarinaMinimumArea, scoringArea } from "../marina-stop-lanes.js";
 
 test("published overlays share the validated Marina placement and scoring ring", () => {
@@ -15,6 +19,22 @@ test("published overlays share the validated Marina placement and scoring ring",
   assert.equal(crosswalks.length, published.crosswalks.length);
   assert.ok(crosswalks.every(({ corners }) => validRing(corners)));
   assert.ok(scoring.corners.every(([x, y]) => inMarinaMinimumArea({ x, y })));
+});
+
+test("both public crosswalks have measured white paint and separate edit outlines", () => {
+  for (const crossing of published.crosswalks) {
+    assert.ok(crossing.paint.length > 2);
+    for (const stroke of crossing.paint) {
+      assert.equal(stroke.length, 5);
+      assert.ok(stroke.every(Number.isFinite));
+      assert.ok(stroke[4] > 0);
+    }
+  }
+  assert.equal(marinaCrosswalkPaint().length, 17);
+  assert.equal(
+    marinaReviewRegions(undefined, { showCrosswalks: false }).length,
+    1,
+  );
 });
 
 test("geometry accepts inserted edge points and rejects invalid outlines", () => {

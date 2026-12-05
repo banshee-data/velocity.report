@@ -80,6 +80,7 @@ import {
 } from "./scene-track-box.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 import {
+  createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
   loadVectors,
@@ -1605,6 +1606,17 @@ export async function mountScenePlayer({
   const surveyGrounding = surveyTraffic
     ? createTrackGrounding(surveyBasis, sceneCamera.groundHeightAt)
     : null;
+  const crosswalkPaint = ui.crosswalkPaint?.length
+    ? createCrosswalkPaint(
+        ui.crosswalkPaint,
+        (x, y) =>
+          surveyGrounding?.onGround([toSceneX(x), groundY, toSceneZ(y)])[1] ??
+          groundY,
+      )
+    : null;
+  if (crosswalkPaint) scene.add(crosswalkPaint);
+  const crosswalkLabel = ui.crosswalkToggle?.closest("label");
+  if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
   const beamUp = new THREE.Vector3(...surveyBasis.up);
   const beamPhase = { value: 0 };
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -2033,6 +2045,9 @@ export async function mountScenePlayer({
       vectorGroup.visible = state.vectorsVisible && contextAvailable;
     if (surveyLanes.length) updateSurveyLanes(partIndex, frame.t);
     updateLaneVisibility();
+    if (crosswalkPaint)
+      crosswalkPaint.visible =
+        contextAvailable && (ui.crosswalkToggle?.checked ?? true);
     sceneryCamera?.observe(
       frame,
       partIndex,
@@ -2872,6 +2887,11 @@ export async function mountScenePlayer({
   }
   on(lanesToggle, "change", () => {
     updateLaneVisibility();
+    markDirty();
+  });
+  on(ui.crosswalkToggle, "change", () => {
+    if (crosswalkPaint)
+      crosswalkPaint.visible = contextAvailable && ui.crosswalkToggle.checked;
     markDirty();
   });
   function updatePlaybackDuration() {

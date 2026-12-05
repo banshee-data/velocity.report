@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { horizonBasis } from "../scene-horizon.js";
 
 import {
+  createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
   loadVectors,
@@ -28,6 +29,23 @@ const square = (z = -2.5) => [
   [0, 2, z],
   [0, 0, z],
 ];
+
+test("crosswalk strokes keep their width and follow the ground between endpoints", () => {
+  const mesh = createCrosswalkPaint([[0, 0, 3, 0, 1]], (x, y) => x + y);
+  const points = mesh.geometry.getAttribute("position");
+  assert.equal(mesh.material.color.getHex(), 0xffffff);
+  assert.equal(mesh.material.depthTest, true);
+  assert.equal(mesh.geometry.index.count, 18);
+  assert.equal(points.count, 8);
+  assert.deepEqual(
+    [points.getX(2), points.getZ(2), points.getZ(3)],
+    [1, 0.5, -0.5],
+  );
+  assert.ok(Math.abs(points.getY(2) - 0.56) < 1e-6);
+  assert.ok(Math.abs(points.getY(3) - 1.56) < 1e-6);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
 
 describe("vectorLayers", () => {
   test("maps the sensor frame to three.js axes: east x, up y, north -z", () => {

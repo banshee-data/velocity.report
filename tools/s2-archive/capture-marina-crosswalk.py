@@ -44,7 +44,11 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         ]
         for position in ring[:-1]
     ]
+    existing = next(
+        (item for item in geometry["crosswalks"] if item["id"] == feature_id), {}
+    )
     crossing = {
+        **existing,
         "id": feature_id,
         "source_row": feature["properties"]["row_id"],
         "label": label,

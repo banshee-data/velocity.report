@@ -7,10 +7,17 @@ const bounds = [-50, -58, 82, 90];
 const crossingColour = "#ffc45c";
 const ns = "http://www.w3.org/2000/svg";
 
-export function marinaReviewRegions(geometry = published) {
+export function marinaCrosswalkPaint() {
+  return published.crosswalks.flatMap(({ paint = [] }) => paint);
+}
+
+export function marinaReviewRegions(
+  geometry = published,
+  { showCrosswalks = true } = {},
+) {
   return [
     { corners: geometry.scoring, colour: MARINA_MINIMUM_BOUNDARY_COLOUR },
-    ...geometry.crosswalks.map(({ points }) => ({
+    ...(showCrosswalks ? geometry.crosswalks : []).map(({ points }) => ({
       corners: points,
       colour: crossingColour,
     })),
@@ -325,7 +332,9 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
     "toggle",
     () => {
       interaction.setRegions(
-        marinaReviewRegions(panel.open ? draft : published),
+        marinaReviewRegions(panel.open ? draft : published, {
+          showCrosswalks: panel.open,
+        }),
       );
     },
     { signal },
