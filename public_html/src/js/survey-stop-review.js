@@ -1,5 +1,9 @@
 import { roadUserKind } from "./scene-colours.js";
-import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
+import {
+  formatSurveyTrackId,
+  MPS_TO_MPH,
+  truncateMph,
+} from "./survey-model.js";
 import { formatTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
 import {
   analyseStopFrames,
@@ -50,6 +54,18 @@ function minimumMarker(minimum, start, x, y, allowance) {
       'stroke-dasharray="2 2"',
     );
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
+}
+
+function trackMinimumCallout(mph, markerX, markerY, width) {
+  const text = `Min ${formatTrackSpeed(mph)}`;
+  const edge = text.length * 3.5 + 4;
+  const labelX = Math.min(width - edge, Math.max(edge, markerX));
+  const labelY = markerY < 38 ? markerY + 23 : markerY - 17;
+  const lineEnd = labelY + (labelY > markerY ? -10 : 4);
+  return `<g class="stop-track-minimum-callout" data-stop-minimum-callout>
+    ${line(markerX, markerY, labelX, lineEnd, 'stroke="currentColor"')}
+    <text x="${n(labelX, 1)}" y="${n(labelY, 1)}" text-anchor="middle">${text}</text>
+  </g>`;
 }
 
 export function timeChart(track, width, { markBox = false } = {}) {
@@ -122,7 +138,10 @@ export function timeChart(track, width, { markBox = false } = {}) {
   if (track.trackMinimum) {
     const { time, speed } = track.trackMinimum;
     const mph = speed * MPS_TO_MPH;
-    marks += `<circle class="stop-track-minimum" cx="${n(x(time), 1)}" cy="${n(y(mph), 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+    const markerX = x(time);
+    const markerY = y(mph);
+    if (markBox) marks += trackMinimumCallout(mph, markerX, markerY, width);
+    marks += `<circle class="stop-track-minimum" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
@@ -134,6 +153,15 @@ export function timeChart(track, width, { markBox = false } = {}) {
         ? start + ((pixel - left) * duration) / (right - left)
         : null,
   };
+}
+
+export function timeAtChartPointer(plot, event, timeAt) {
+  const matrix = plot.firstElementChild?.getScreenCTM();
+  if (!matrix || !timeAt) return null;
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+    matrix.inverse(),
+  );
+  return point.y >= 15 && point.y <= 117 ? timeAt(point.x) : null;
 }
 
 function trackType(classification) {
@@ -172,7 +200,7 @@ function candidateRow(track, active, hovered, suggested) {
   if (band) minimum.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : `${minimum.textContent} mph`}, track ${track.id}`,
+    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : `${minimum.textContent} mph`}, track ${formatSurveyTrackId(track.id)}`,
   );
   button.append(kind, minimum);
   item.append(button);
@@ -563,14 +591,7 @@ export function mountStopReview(root, session, { initialTrackId } = {}) {
   );
   const scrub = (event) => {
     if (!(event.buttons & 1)) return;
-    const svg = plot.firstElementChild;
-    const matrix = svg?.getScreenCTM();
-    if (!matrix) return;
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
-      matrix.inverse(),
-    );
-    if (point.y < 20 || point.y > 95) return;
-    const time = xToTime?.(point.x);
+    const time = timeAtChartPointer(plot, event, xToTime);
     if (time == null) return;
     const track = hovered ?? active;
     if (!track) return;

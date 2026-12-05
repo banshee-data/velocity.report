@@ -22,6 +22,14 @@
       </div>
       {% endif %}
     </div>
+    <div class="home-survey__trail-controls" data-home-trail-controls role="group" aria-label="Trail debug" hidden>
+      <label for="home-trail-cutoff">Minimum trail duration</label>
+      <input id="home-trail-cutoff" type="range" min="0" max="20" step="1" data-home-trail-cutoff>
+      <output for="home-trail-cutoff" data-home-trail-summary></output>
+      <label class="home-survey__trail-preview">
+        <input type="checkbox" data-home-trail-preview> Show filtered tracks in red
+      </label>
+    </div>
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
         <div class="home-track__details">
@@ -39,7 +47,7 @@
             <p data-home-lane-minimum><span data-home-lane-speed></span><span data-home-lane-name></span></p>
           </div>
         </div>
-        <div class="home-track__chart" data-home-track-chart></div>
+        <div class="home-track__chart" data-home-track-chart role="group" aria-label="Track timeline" tabindex="0"></div>
         <figure class="home-track__map">
           <div data-home-track-map></div>
           <figcaption>The teal outline marks the scoring box. White marks the track minimum and the teal dot marks the lane minimum when available.</figcaption>

@@ -10,6 +10,11 @@
  * adding a card include for it. Nothing here assumes speed is the only one.
  */
 
+/** Four-character display IDs for the compact IDs in published surveys. */
+export function formatSurveyTrackId(id) {
+  return String(id).padStart(4, "0");
+}
+
 /** Metric families, in page order. `sensors` lists the sensor kinds that can measure it. */
 export const FAMILIES = [
   {

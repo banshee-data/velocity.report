@@ -1516,6 +1516,7 @@ section {
   pointer-events: none;
   overflow: hidden;
   isolation: isolate;
+  --home-speed-label-size: 0.68rem;
 }
 .home-survey__labels .scene-label {
   position: absolute;
@@ -1525,14 +1526,29 @@ section {
   border-radius: 4px;
   color: #eef6f7;
   background: #10181f;
-  font: 600 0.68rem/1.2 var(--mono);
+  font: 600 var(--home-speed-label-size) / 1.2 var(--mono);
   white-space: nowrap;
 }
-.home-survey__labels .scene-label[data-track-label-below] {
+.home-survey__labels .scene-label--name {
   transform: translateX(-50%);
+  font-size: calc(var(--home-speed-label-size) * 1.6);
+  border-color: #fff;
 }
-.home-survey__labels .scene-label[data-track-zero-minimum] {
-  box-shadow: 0 0 0 2px #ffc45c;
+.home-survey__labels .scene-review-outline[data-featured-track-box] {
+  z-index: 1000001;
+}
+.home-survey__labels .scene-label--name,
+.home-survey__labels .scene-label[data-track-featured] {
+  z-index: 1000002;
+}
+.home-survey__labels .scene-label--minimum {
+  transform: translateX(-50%);
+  font-size: calc(var(--home-speed-label-size) * 1.12);
+  text-align: center;
+  z-index: 1000000;
+}
+.home-survey__labels .scene-label[data-speed-tone="extreme"] {
+  background: #fff;
 }
 .home-survey__labels button.scene-label {
   pointer-events: auto;
@@ -1623,6 +1639,32 @@ section {
   font-size: 0.72rem;
   line-height: 1.35;
 }
+.home-survey__trail-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  padding: 0.5rem clamp(0.75rem, 3vw, 2.75rem);
+  border-top: 1px solid var(--line-2);
+  background: var(--panel);
+  font-size: 0.82rem;
+}
+.home-survey__trail-controls input[type="range"] {
+  width: min(10rem, 100%);
+  accent-color: var(--scene-primary);
+}
+.home-survey__trail-controls output {
+  color: var(--text-soft);
+  font: 0.78rem var(--mono);
+}
+.home-survey__trail-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.home-survey__trail-preview input {
+  accent-color: #ff425a;
+}
 .home-survey__tracks {
   border-top: 1px solid var(--line-2);
   background: var(--panel);
@@ -1660,6 +1702,9 @@ section {
   color: var(--text-soft);
   font-size: 0.75rem;
   line-height: 1.35;
+}
+.home-track__chart .stop-review__chart {
+  cursor: crosshair;
 }
 .home-track__map {
   display: flex;

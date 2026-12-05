@@ -1,6 +1,11 @@
 import { mountScenePlayer } from "./scene-player.js";
-import { homeCameraVantage } from "./home-survey-model.js";
+import {
+  HOME_MINIMUM_TRAIL_SECONDS,
+  homeCameraVantage,
+  isShortHomeTrail,
+} from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
+import { marinaTrackReview } from "./marina-track-review.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
   marinaMinimumBoundary,
@@ -34,6 +39,8 @@ async function mountHomeSurvey(root) {
   } = JSON.parse(find("config").textContent);
   const [start, end] = vantages;
   const trackCards = new Map(cards);
+  let minimumTrailSeconds = HOME_MINIMUM_TRAIL_SECONDS;
+  let previewShortTrails = false;
   let tracks;
   const { assets } = root.dataset;
   if (debug) {
@@ -48,6 +55,7 @@ async function mountHomeSurvey(root) {
       manifestURL: `${assets}/manifest.json`,
       ui: {
         siteId,
+        reviewFrameFor: marinaTrackReview,
         northAzimuthDeg,
         fixedCamera: start,
         startPaused: true,
@@ -58,6 +66,10 @@ async function mountHomeSurvey(root) {
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
         trackCards,
+        trailDisplay(id) {
+          if (isShortHomeTrail(trackCards.get(String(id)), minimumTrailSeconds))
+            return previewShortTrails ? "highlight" : "hide";
+        },
         onTrackCard: (id) => tracks?.select(id),
         cameraDebug: debug ? find("debug") : null,
         backgroundURL: `${assets}/background/background.json.gz`,
@@ -87,6 +99,7 @@ async function mountHomeSurvey(root) {
   const controller = new AbortController();
   const { signal } = controller;
   tracks = mountFeaturedTrack(find, session, featuredTrack, trackCards, signal);
+  connectTrackPicking(canvas, session.interaction, tracks.select, signal);
   const stage = find("sticky");
   const header = document.querySelector(".site-header");
   let redraw = 0;
@@ -131,6 +144,26 @@ async function mountHomeSurvey(root) {
     { corners: marinaMinimumBoundary, colour: MARINA_MINIMUM_BOUNDARY_COLOUR },
   ]);
   if (debug) {
+    const cutoff = find("trail-cutoff");
+    const preview = find("trail-preview");
+    const trailSummary = find("trail-summary");
+    cutoff.value = minimumTrailSeconds;
+    preview.checked = false;
+    function syncTrailControls() {
+      minimumTrailSeconds = cutoff.valueAsNumber;
+      previewShortTrails = preview.checked;
+      let affected = 0;
+      for (const track of trackCards.values())
+        if (isShortHomeTrail(track, minimumTrailSeconds)) affected++;
+      const noun = affected === 1 ? "track" : "tracks";
+      trailSummary.textContent = `${minimumTrailSeconds} s · ${affected.toLocaleString()} ${noun} ${previewShortTrails ? "flagged" : "filtered"}`;
+      session.interaction.refreshTrails();
+    }
+    cutoff.addEventListener("input", syncTrailControls, { signal });
+    preview.addEventListener("change", syncTrailControls, { signal });
+    syncTrailControls();
+    find("trail-controls").hidden = false;
+
     const copy = find("copy-view");
     find("minimum-box").textContent = marinaMinimumBoundary
       .map((point) => `(${point.map((m) => m.toFixed(2)).join(", ")})`)
@@ -162,4 +195,89 @@ async function mountHomeSurvey(root) {
     },
     { signal },
   );
+}
+
+function connectTrackPicking(canvas, interaction, select, signal) {
+  const scene = canvas.parentElement;
+  const pick = (x, y) =>
+    interaction.trackAt(x, y, { includeOutlineBoxes: true });
+  const moved = (event, point) =>
+    Math.hypot(event.clientX - point.x, event.clientY - point.y) > 6;
+  let press;
+  let hoverPoint;
+  let hoverFrame = 0;
+  let lastSample = -Infinity;
+  let lastHit = -Infinity;
+
+  function clearHover() {
+    hoverPoint = undefined;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    lastSample = lastHit = -Infinity;
+    interaction.setHoverTrack(null);
+  }
+
+  function sampleHover(now) {
+    if (now - lastSample >= 65) {
+      lastSample = now;
+      const { x, y } = hoverPoint;
+      const target = document.elementFromPoint(x, y);
+      const id =
+        target?.closest(".scene-label")?.dataset.trackId ??
+        (target === canvas ? pick(x, y) : null);
+      if (id != null) {
+        lastHit = now;
+        interaction.setHoverTrack(id);
+      } else if (now - lastHit >= 110) {
+        // Bridge the few pixels between the box and its speed button.
+        interaction.setHoverTrack(null);
+      }
+    }
+    hoverFrame = requestAnimationFrame(sampleHover);
+  }
+
+  canvas.addEventListener(
+    "pointerdown",
+    (event) => {
+      press =
+        event.isPrimary && event.button === 0
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : null;
+    },
+    { signal },
+  );
+  scene.addEventListener(
+    "pointermove",
+    (event) => {
+      if (press?.id === event.pointerId && moved(event, press)) press = null;
+      if (event.pointerType === "touch" || event.buttons) {
+        clearHover();
+        return;
+      }
+      hoverPoint = { x: event.clientX, y: event.clientY };
+      if (!hoverFrame) hoverFrame = requestAnimationFrame(sampleHover);
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointerup",
+    (event) => {
+      const tap = press?.id === event.pointerId && !moved(event, press);
+      press = null;
+      if (!tap) return;
+      const id = pick(event.clientX, event.clientY);
+      if (id != null) void select(String(id));
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointercancel",
+    () => {
+      press = null;
+      clearHover();
+    },
+    { signal },
+  );
+  scene.addEventListener("pointerleave", clearHover, { signal });
+  signal.addEventListener("abort", clearHover, { once: true });
 }

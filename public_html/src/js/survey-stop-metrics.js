@@ -98,6 +98,7 @@ function continuity(rows, maxGap) {
       gap:
         i > 0 &&
         (row.gap ||
+          row.replayFragmentId !== rows[i - 1].replayFragmentId ||
           !row.usable ||
           !rows[i - 1].usable ||
           row.time - rows[i - 1].time > maxGap),
@@ -167,6 +168,7 @@ export function analyseStopFrames(
         bx: track.bx,
         by: track.by,
         speed: track.spd,
+        replayFragmentId: track.replayFragmentId,
         // Legacy exports omit support and supply tracker estimates only.
         usable: hasSampledTrackSpeed(track),
         classification: track.c === "dynamic" ? null : track.c || null,

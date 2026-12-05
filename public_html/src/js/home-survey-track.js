@@ -3,8 +3,8 @@ import {
   marinaLanes,
   marinaMinimumBoundary,
 } from "./marina-stop-lanes.js";
-import { MPS_TO_MPH } from "./survey-model.js";
-import { timeChart } from "./survey-stop-review.js";
+import { formatSurveyTrackId, MPS_TO_MPH } from "./survey-model.js";
+import { timeAtChartPointer, timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
 import { formatTrackSpeed } from "./survey-track-speed.js";
 
@@ -53,6 +53,7 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   const title = find("track-title");
   const current = find("track-speed");
   const minimum = find("track-minimum");
+  const laneMinimum = find("lane-minimum");
   const laneSpeed = find("lane-speed");
   const laneName = find("lane-name");
   const status = find("track-status");
@@ -125,10 +126,11 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     index = 0;
     shownSample = undefined;
     const isGranny = track.id === granny.id;
-    const name = isGranny ? "Granny" : `Track ${track.id}`;
+    const name = isGranny ? "Granny" : `Track ${formatSurveyTrackId(track.id)}`;
     title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
-    loopButton.disabled = !isGranny;
+    loopButton.disabled = track.end <= track.start;
+    minimum.hidden = laneMinimum.hidden = isGranny;
     minimum.textContent = track.trackMinimum
       ? `Track min ${speed(track.trackMinimum)}`
       : "Track min —";
@@ -142,14 +144,14 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   }
 
   function rewind() {
-    playback.seek(granny.start);
+    playback.seek(selected.start);
     syncPlayback();
   }
 
   function setLoopRange() {
     loopButton.setAttribute("aria-pressed", String(loop));
     playback.setReviewRange(
-      loop ? { start: granny.start, end: granny.end, onEnd: rewind } : null,
+      loop ? { start: selected.start, end: selected.end, onEnd: rewind } : null,
     );
   }
 
@@ -164,8 +166,8 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
       showStatus("");
       playing = true;
       loop = true;
-      setLoopRange();
       showTrack(granny);
+      setLoopRange();
       rewind();
       return;
     }
@@ -173,11 +175,11 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     if (!entry) return;
     playing = false;
     syncPlayback();
-    playback.setReviewRange(null);
+    loop = false;
+    setLoopRange();
     loopButton.disabled = true;
-    loopButton.setAttribute("aria-pressed", "false");
-    grannyButton.setAttribute("aria-pressed", "false");
-    showStatus(`Loading track ${id}…`);
+    const displayId = formatSurveyTrackId(id);
+    showStatus(`Loading track ${displayId}…`);
     const [start, end] = entry;
     try {
       const frames = await part.framesInRange(
@@ -200,18 +202,62 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
       if (seconds < start || seconds > end)
         playback.seek(track.trackMinimum?.time ?? start);
     } catch {
-      if (revision === request && !signal.aborted)
-        showStatus(`Track ${id} is unavailable.`);
+      if (revision === request && !signal.aborted) {
+        loopButton.disabled = selected.end <= selected.start;
+        showStatus(`Track ${displayId} is unavailable.`);
+      }
     }
   }
 
+  function seekTrack(seconds) {
+    playing = false;
+    syncPlayback();
+    playback.seek(Math.max(selected.start, Math.min(selected.end, seconds)));
+  }
+
+  plot.addEventListener(
+    "click",
+    (event) => {
+      const time = timeAtChartPointer(plot, event, chart?.timeAt);
+      if (time != null) seekTrack(time);
+    },
+    { signal },
+  );
+  plot.addEventListener(
+    "keydown",
+    (event) => {
+      const step = event.shiftKey ? 5 : 1;
+      const now = playback.snapshot().seconds;
+      let time;
+      switch (event.key) {
+        case "ArrowLeft":
+          time = now - step;
+          break;
+        case "ArrowRight":
+          time = now + step;
+          break;
+        case "Home":
+          time = selected.start;
+          break;
+        case "End":
+          time = selected.end;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      seekTrack(time);
+    },
+    { signal },
+  );
   loopButton.addEventListener(
     "click",
     () => {
       loop = !loop;
       setLoopRange();
       const { seconds } = playback.snapshot();
-      if (loop && (seconds < granny.start || seconds >= granny.end)) rewind();
+      if (loop && (seconds < selected.start || seconds >= selected.end))
+        rewind();
     },
     { signal },
   );
@@ -227,13 +273,15 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     { signal },
   );
   playButton.disabled = grannyButton.disabled = false;
-  setLoopRange();
   showTrack(granny);
+  setLoopRange();
   const observer = new ResizeObserver(drawChart);
   observer.observe(plot);
   const removeListener = playback.onChange(update);
   return {
-    select,
+    select(id) {
+      if (id !== selected?.id) return select(id);
+    },
     setVisible(isVisible) {
       visible = isVisible;
       syncPlayback();
