@@ -33,6 +33,7 @@ func writeVRLOG(t *testing.T, timestamps []int64) string {
 				TrackID:  fmt.Sprintf("source-track-%d", k),
 				SensorID: "hesai-pandar40p",
 				State:    l9endpoints.TrackStateConfirmed,
+				Misses:   k,
 				// 1.23456 exercises rounding; 0.8 must survive exactly.
 				X: 1.23456, Y: -2.98765, Z: 0.8,
 				VX: 11.111, VY: -0.555,
@@ -158,7 +159,11 @@ func TestExportRoundsGeometryButNotTime(t *testing.T) {
 	if _, err := Export(Options{VRLOGPath: src, OutDir: out}); err != nil {
 		t.Fatalf("Export: %v", err)
 	}
-	tr := readFrames(t, out)[0].Tracks[0]
+	tracks := readFrames(t, out)[0].Tracks
+	if tracks[0].Coasted || !tracks[1].Coasted {
+		t.Fatal("track projection lost recorded observation support")
+	}
+	tr := tracks[0]
 	for _, c := range []struct {
 		name string
 		got  float64

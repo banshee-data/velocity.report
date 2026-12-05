@@ -11,13 +11,16 @@ function replayTrack(track) {
     start,
     end,
     trackMaximum,
-    samples: samples.map(({ time, speed, usable, gap, inMinimumBox }) => ({
-      time,
-      speed,
-      usable,
-      gap,
-      inMinimumBox,
-    })),
+    samples: samples.map(
+      ({ time, speed, usable, coasted, gap, inMinimumBox }) => ({
+        time,
+        speed,
+        usable,
+        ...(coasted ? { coasted } : {}),
+        gap,
+        inMinimumBox,
+      }),
+    ),
   };
 }
 
@@ -28,6 +31,7 @@ module.exports = async () => {
   const { formatSurveyTrackId } = await import("../js/survey-model.js");
   const { marinaCrossingEncounter } =
     await import("../js/marina-crossing-encounter.js");
+  const { marinaStraightBoxYaw } = await import("../js/marina-travel-lanes.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
   if (!site)
     throw new Error(
@@ -94,7 +98,7 @@ module.exports = async () => {
         distance_m: 44.90891626335674,
       },
     ],
-    featuredTrack: replayTrack(granny),
+    featuredTrack: { ...replayTrack(granny), trackMaximum: null },
     openingTrack: car
       ? {
           ...replayTrack(car),
@@ -104,8 +108,10 @@ module.exports = async () => {
           encounter,
         }
       : null,
-    trackCards: tracks.map(({ id, start, end, trackMinimum, trackMaximum }) => {
-      const minimum = id === granny.id ? null : trackMinimum;
+    trackCards: tracks.map((track) => {
+      const { id, start, end } = track;
+      const minimum = id === granny.id ? null : track.trackMinimum;
+      const maximum = id === granny.id ? null : track.trackMaximum;
       return [
         id,
         [
@@ -113,8 +119,9 @@ module.exports = async () => {
           end,
           minimum?.speed ?? null,
           minimum?.time ?? null,
-          trackMaximum?.speed ?? null,
-          trackMaximum?.time ?? null,
+          maximum?.speed ?? null,
+          maximum?.time ?? null,
+          marinaStraightBoxYaw(track) ?? null,
         ],
       ];
     }),

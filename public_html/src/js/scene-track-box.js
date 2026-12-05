@@ -24,7 +24,7 @@ export function trackBoxSize(track) {
 }
 
 /** Project only the survey view onto the independent terrain, in true vertical. */
-export function createTrackGrounding(basis, groundHeightAt) {
+export function createTrackGrounding(basis, groundHeightAt, trackBoxYaw) {
   function onGround(point) {
     const level = basis.toLevel(point);
     const height = groundHeightAt(level[0], level[2]);
@@ -37,14 +37,15 @@ export function createTrackGrounding(basis, groundHeightAt) {
     pose(track) {
       const [x, y] = trackBoxAnchor(track);
       const base = onGround([toSceneX(x), toSceneY(track.z), toSceneZ(y)]);
-      const yaw = track.bh ?? track.hdg ?? 0;
+      const override = trackBoxYaw?.(track.id);
+      const yaw = override ?? track.bh ?? track.hdg ?? 0;
       const [east, , south] = basis.toLevel([Math.cos(yaw), 0, -Math.sin(yaw)]);
       const length = Math.hypot(east, south);
       const forward =
         length > 1e-6
           ? basis.fromLevel([east / length, 0, south / length])
           : basis.east;
-      return { base, forward, up: basis.up };
+      return { base, forward, up: basis.up, travelAligned: override != null };
     },
   };
 }

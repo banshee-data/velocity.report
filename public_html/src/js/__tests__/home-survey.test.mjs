@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+import surveyData from "../../_data/surveys.js";
 import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
+  HOME_CHART_START_TRIM_SECONDS,
   HOME_MINIMUM_TRACK_SECONDS,
   homeCameraVantage,
   isShortHomeTrack,
   speedEventPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
+import {
+  marinaDisplayLanes,
+  marinaStraightBoxYaw,
+} from "../marina-travel-lanes.js";
 import { formatSurveyTrackId } from "../survey-model.js";
 import {
   inMarinaMinimumArea,
@@ -24,6 +33,76 @@ const farAlongLane = { x: 13.69, y: -3.58 };
 const betweenLanes = { x: -1, y: 30 };
 
 import { timeChart } from "../survey-stop-review.js";
+
+test("Marina through lanes share one axis, preserve approaches and yield to revised rows", () => {
+  const asset = new URL(
+    "../../scenes/marina-broderick/assets/vectors/vectors.geojson.gz",
+    import.meta.url,
+  );
+  const source = JSON.parse(gunzipSync(readFileSync(asset)));
+  const corrected = marinaDisplayLanes(source);
+  const changed = corrected.features.filter(
+    (feature, index) => feature !== source.features[index],
+  );
+  assert.equal(changed.length, 4);
+  const crossing = (points) => points.filter(([, y]) => y >= -4 && y <= 28);
+  const slopes = changed.map((feature) => {
+    const points = feature.geometry.coordinates;
+    const inside = crossing(points);
+    const original = source.features.find(({ id }) => id === feature.id)
+      .geometry.coordinates;
+    const outside = (rows) => rows.filter((point) => !crossing([point]).length);
+    assert.deepEqual(outside(points), outside(original));
+    const [a, b] = [inside[0], inside.at(-1)];
+    return (b[0] - a[0]) / (b[1] - a[1]);
+  });
+  assert.ok(slopes.every((slope) => Math.abs(slope - slopes[0]) < 1e-12));
+  assert.equal(marinaDisplayLanes(corrected), corrected);
+  const revised = structuredClone(source);
+  const changedRow = revised.features.find(({ id }) => id === changed[0].id);
+  crossing(changedRow.geometry.coordinates)[0][0] += 0.1;
+  assert.equal(marinaDisplayLanes(revised), revised);
+});
+
+test("straight Marina box headings follow the lane through lateral drift and preserve turns", () => {
+  const car = (positions) => ({
+    classification: "car",
+    samples: positions.map(([x, y]) => ({ x, y, usable: true })),
+  });
+  const through = [
+    [5, 23],
+    [5.3, 18],
+    [7.4, 13],
+    [7.1, 8],
+    [6.2, 2],
+    [7.6, -4],
+  ];
+  const negativeY = marinaStraightBoxYaw(car(through));
+  assert.ok(Math.abs(negativeY + Math.PI / 2) < 0.1);
+  assert.ok(
+    Math.abs(
+      marinaStraightBoxYaw(car(through.toReversed())) - negativeY - Math.PI,
+    ) < 1e-8,
+  );
+  assert.equal(
+    marinaStraightBoxYaw(
+      car([
+        [10, -12],
+        [10, -5],
+        [9.4, 1],
+        [8, 4],
+        [5, 8],
+        [-2, 11],
+        [-9, 12],
+      ]),
+    ),
+    undefined,
+  );
+  assert.equal(
+    marinaStraightBoxYaw({ ...car(through), classification: "pedestrian" }),
+    undefined,
+  );
+});
 
 test("the scoring box extends along both approaches and includes its boundaries", () => {
   for (const point of [
@@ -140,6 +219,63 @@ test("a speed plot shows five-second ticks and a fractional track endpoint", () 
   );
 });
 
+test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
+  const samples = [
+    { time: 10, speed: 0, usable: true, inMinimumBox: true },
+    { time: 11, speed: 0.04, usable: true, inMinimumBox: true },
+    { time: 11.5, speed: 2, usable: true, inMinimumBox: true },
+    { time: 15, speed: 2, usable: true, inMinimumBox: true },
+  ];
+  const track = { start: 10, end: 15, samples, trackMinimum: samples[0] };
+  const survey = timeChart(track, 460);
+  assert.equal(survey.timeAt(34), 10);
+  assert.match(
+    survey.html,
+    /data-stop-speed-tier="near-stop" stroke="#ffc45c"/,
+  );
+  assert.match(survey.html, /class="stop-track-minimum"[^>]+stroke="#ffc45c"/);
+  const home = timeChart(track, 460, {
+    markBox: true,
+    startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
+  });
+  assert.equal(home.timeAt(34), 11.5);
+  assert.equal(home.timeAt(444), 15);
+  assert.equal(home.x(11.49), null);
+  assert.match(home.html, /text-anchor="start">1.5s/);
+  assert.doesNotMatch(
+    home.html,
+    /data-stop-speed-tier="near-stop"|data-stop-minimum-callout/,
+  );
+  assert.equal(
+    timeChart({ ...track, end: 11, samples: samples.slice(0, 2) }, 460, {
+      startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
+    }).timeAt,
+    null,
+  );
+});
+
+test("speed charts end before the final coast while the replay keeps its full lifetime", () => {
+  const [track] = analyseStopFrames(
+    [
+      { t: 0, tr: [{ ...inside, id: "a", spd: 2 }] },
+      { t: 1e6, tr: [{ ...inside, id: "a", spd: 2, coasted: true }] },
+      { t: 2e6, tr: [{ ...inside, id: "a", spd: 3 }] },
+      { t: 3e6, tr: [{ ...inside, id: "a", spd: 4, coasted: true }] },
+      { t: 4e6, tr: [{ ...inside, id: "a", spd: 4, support: "coasted" }] },
+    ],
+    { retainedHz: 1 },
+  );
+  assert.equal(track.end, 4);
+  assert.equal(track.samples.length, 5);
+  for (const startTrimSeconds of [0, HOME_CHART_START_TRIM_SECONDS]) {
+    const chart = timeChart(track, 460, { markBox: true, startTrimSeconds });
+    assert.equal(chart.timeAt(444), 2);
+    assert.equal(chart.x(2), 444);
+    assert.equal(chart.x(3), null);
+    assert.doesNotMatch(chart.html, /data-stop-maximum-callout/);
+  }
+});
+
 test("home trail filtering uses the recorded track lifetime and keeps tracks exactly at the cutoff", () => {
   assert.equal(HOME_MINIMUM_TRACK_SECONDS, 3);
   assert.ok(isShortHomeTrack([20, 22.999999], HOME_MINIMUM_TRACK_SECONDS));
@@ -193,6 +329,67 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
       [2, true],
     ],
   );
+});
+
+test("Marina review deduplicates and removes the flagged detections in the published frames", () => {
+  const part = new URL(
+    "../../scenes/marina-broderick/assets/part-000/",
+    import.meta.url,
+  );
+  const read = (name) => JSON.parse(readFileSync(new URL(name, part), "utf8"));
+  const header = read("header.json");
+  const review = marinaTrackReview(header);
+  assert.equal(marinaTrackReview({ ...header, frame_stride: 1 }), undefined);
+  assert.equal(
+    marinaTrackReview({ ...header, site: "ashbury-downey" }),
+    undefined,
+  );
+  const pairs = new Map([
+    ["3a", "3b"],
+    ["3h", "3f"],
+    ["1o", "1z"],
+    ["2r", "2v"],
+    ["33", "32"],
+  ]);
+  const removed = ["s", "1j"];
+  const seenFragments = new Set();
+  const aliasPrefix = [];
+  const { chunks } = read("index.json");
+  for (const frame of surveyData.timelineFrames(
+    fileURLToPath(part),
+    chunks.slice(0, 2),
+  )) {
+    const reviewed = review(frame);
+    const raw = new Map(frame.tr?.map((track) => [track.id, track]));
+    const tracks = reviewed.tr ?? [];
+    for (const [id, fragment] of pairs) {
+      const primary = raw.get(id);
+      const alias = raw.get(fragment);
+      const samples = tracks.filter((track) => track.id === id);
+      assert.equal(samples.length, primary || alias ? 1 : 0);
+      assert.ok(tracks.every((track) => track.id !== fragment));
+      if (alias) seenFragments.add(fragment);
+      if (primary) assert.equal(samples[0], primary);
+      else if (alias) {
+        assert.deepEqual(samples[0], {
+          ...alias,
+          id,
+          replayFragmentId: fragment,
+        });
+        aliasPrefix.push([fragment, frame.t]);
+      }
+    }
+    for (const id of removed) {
+      if (raw.has(id)) seenFragments.add(id);
+      assert.ok(tracks.every((track) => track.id !== id));
+    }
+  }
+  assert.deepEqual(seenFragments, new Set([...pairs.values(), ...removed]));
+  assert.deepEqual(aliasPrefix, [
+    ["32", 60_423_826],
+    ["32", 60_624_144],
+    ["3f", 75_823_898],
+  ]);
 });
 
 test("Min and Max hold for five and three seconds, then fade over 600 ms", () => {

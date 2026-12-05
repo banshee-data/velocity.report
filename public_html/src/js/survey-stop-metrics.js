@@ -136,7 +136,7 @@ function cleanPass(samples) {
   return travelled >= MIN_CLEAN_TRAVEL;
 }
 
-// The legacy export supplies tracker estimates, including potential coasts.
+// Keep the full recorded lifetime, including predictions after a missed return.
 export function analyseStopFrames(
   frames,
   cadence,
@@ -169,6 +169,7 @@ export function analyseStopFrames(
         by: track.by,
         speed: track.spd,
         replayFragmentId: track.replayFragmentId,
+        coasted: track.coasted === true || track.support === "coasted",
         // Legacy exports omit support and supply tracker estimates only.
         usable: hasSampledTrackSpeed(track),
         classification: track.c === "dynamic" ? null : track.c || null,

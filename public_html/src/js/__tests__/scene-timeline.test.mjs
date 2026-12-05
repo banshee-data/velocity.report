@@ -336,8 +336,8 @@ test("the timeline stacks vehicle counts white, red, orange, blue and uses grey 
 
 test("the track palette has the same boundaries in mph and recorded units", () => {
   const boundaries = [
-    [0, "near-stop", "#86efac"],
-    [0.5, "slow", "#10b981"],
+    [0, "near-stop", "#ffc45c"],
+    [0.1, "slow", "#10b981"],
     [5, "moderate", "#bc98f2"],
     [10, "under", "#38bdf8"],
     [20, "over", "#dc7840"],

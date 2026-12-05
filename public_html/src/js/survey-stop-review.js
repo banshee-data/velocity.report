@@ -69,11 +69,20 @@ function trackSpeedCallout(event, mph, markerX, markerY, width) {
   </g>`;
 }
 
-export function timeChart(track, width, { markBox = false } = {}) {
-  const samples = track.samples.filter((row) => row.usable);
+export function timeChart(
+  track,
+  width,
+  { markBox = false, startTrimSeconds = 0 } = {},
+) {
+  const { start, minimum, samplingAllowance } = track;
+  const chartStart = start + startTrimSeconds;
+  const end = track.samples.findLast((row) => !row.coasted)?.time;
+  const inChart = (time) => time >= chartStart && time <= end;
+  const samples = track.samples.filter(
+    (row) => row.usable && inChart(row.time),
+  );
   if (!samples.length) return { html: "", x: null, timeAt: null };
-  const { start, end, minimum, samplingAllowance } = track;
-  const duration = Math.max(0.2, end - start);
+  const duration = Math.max(0.2, end - chartStart);
   const peak = samples.reduce(
     (max, row) => Math.max(max, (row.speed + SPEED_ROUNDING) * MPS_TO_MPH),
     0,
@@ -82,7 +91,7 @@ export function timeChart(track, width, { markBox = false } = {}) {
   const upper = steps * SPEED_STEP_MPH;
   const left = 34;
   const right = width - 16;
-  const x = (time) => left + ((time - start) * (right - left)) / duration;
+  const x = (time) => left + ((time - chartStart) * (right - left)) / duration;
   const y = (mph) => 95 - (mph * 74) / upper;
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
@@ -98,8 +107,10 @@ export function timeChart(track, width, { markBox = false } = {}) {
   }
   let marks = "";
   if (encounter) {
-    const { start, end } = encounter.approach;
-    marks += `<rect data-stop-crossing-approach x="${n(x(start.time), 1)}" y="20" width="${n(x(end.time) - x(start.time), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
+    const startTime = Math.max(chartStart, encounter.approach.start.time);
+    const endTime = Math.min(end, encounter.approach.end.time);
+    if (endTime > startTime)
+      marks += `<rect data-stop-crossing-approach x="${n(x(startTime), 1)}" y="20" width="${n(x(endTime) - x(startTime), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
   }
   const labelEvery = Math.ceil(steps / 10);
   for (let step = 0; step <= steps; step++) {
@@ -113,16 +124,16 @@ export function timeChart(track, width, { markBox = false } = {}) {
   const elapsed = end - start;
   const labelEveryTick = Math.max(
     1,
-    Math.ceil((elapsed * 25) / (5 * (right - left))),
+    Math.ceil(((end - chartStart) * 25) / (5 * (right - left))),
   );
-  for (let second = 0; second < elapsed; second += 5) {
+  marks += line(left, 95, left, 98, 'stroke="var(--line-2)"');
+  marks += `<text class="stop-time-tick" x="${left}" y="110" text-anchor="start">${startTrimSeconds}s</text>`;
+  for (let second = 5; second < elapsed; second += 5) {
+    if (second <= startTrimSeconds) continue;
     const tickX = x(start + second);
     marks += line(tickX, 95, tickX, 98, 'stroke="var(--line-2)"');
-    if (
-      second === 0 ||
-      ((second / 5) % labelEveryTick === 0 && x(end) - tickX >= 27)
-    ) {
-      marks += `<text class="stop-time-tick" x="${n(tickX, 1)}" y="110" text-anchor="${second === 0 ? "start" : "middle"}">${second}s</text>`;
+    if ((second / 5) % labelEveryTick === 0 && x(end) - tickX >= 27) {
+      marks += `<text class="stop-time-tick" x="${n(tickX, 1)}" y="110" text-anchor="middle">${second}s</text>`;
     }
   }
   const endpoint = Number(elapsed.toFixed(1));
@@ -140,27 +151,29 @@ export function timeChart(track, width, { markBox = false } = {}) {
   );
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
-  if (minimum) marks += minimumMarker(minimum, start, x, y, samplingAllowance);
+  if (inChart(minimum?.time))
+    marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   for (const [event, sample] of [
     ["minimum", track.trackMinimum],
     ["maximum", markBox ? track.trackMaximum : null],
   ]) {
-    if (!sample) continue;
+    if (!inChart(sample?.time)) continue;
     const { time, speed } = sample;
     const mph = speed * MPS_TO_MPH;
     const markerX = x(time);
     const markerY = y(mph);
     if (markBox)
       marks += trackSpeedCallout(event, mph, markerX, markerY, width);
+    const band = trackSpeedBand(speed, MPS_TO_MPH);
     const colour =
-      event === "minimum" ? "#fff" : trackSpeedBand(speed, MPS_TO_MPH).css;
+      event === "minimum" && band.key !== "near-stop" ? "#fff" : band.css;
     const title =
       event === "minimum"
         ? "Track minimum inside the scoring box"
         : "Track maximum";
     marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
-  if (encounter) {
+  if (inChart(encounter?.closest.time)) {
     const { time, distance } = encounter.closest;
     const xo = x(time);
     marks += `<g data-stop-closest-approach><title>Closest estimated gap · ${distance.toFixed(1)} m at ${n(time - start, 1)}s</title>${line(xo, 20, xo, 95, 'stroke="#ffc45c" stroke-dasharray="3 3"')}</g>`;
@@ -169,10 +182,15 @@ export function timeChart(track, width, { markBox = false } = {}) {
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
   return {
     html: chart(marks, "Selected track speed over time", width),
-    x: (time) => (time >= start && time <= end ? x(time) : null),
+    start: chartStart,
+    end,
+    x: (time) => (inChart(time) ? x(time) : null),
     timeAt: (pixel) =>
       pixel >= left && pixel <= right
-        ? start + ((pixel - left) * duration) / (right - left)
+        ? Math.min(
+            end,
+            chartStart + ((pixel - left) * duration) / (right - left),
+          )
         : null,
   };
 }

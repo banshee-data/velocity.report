@@ -1,3 +1,4 @@
+import { HOME_CHART_START_TRIM_SECONDS } from "./home-survey-model.js";
 import { formatSurveyTrackId } from "./survey-model.js";
 import { timeAtChartPointer, timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
@@ -53,6 +54,7 @@ export function mountFeaturedTrack(
     if (!selected) return;
     chart = timeChart(selected, Math.max(112, plot.clientWidth), {
       markBox: true,
+      startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
     });
     plot.innerHTML = chart.html;
     playhead = plot.querySelector("[data-stop-playhead]");
@@ -145,9 +147,10 @@ export function mountFeaturedTrack(
   }
 
   function seekTrack(seconds) {
+    if (!chart?.timeAt) return;
     playing = false;
     syncPlayback();
-    playback.seek(Math.max(selected.start, Math.min(selected.end, seconds)));
+    playback.seek(Math.max(chart.start, Math.min(chart.end, seconds)));
   }
 
   plot.addEventListener(
@@ -172,10 +175,10 @@ export function mountFeaturedTrack(
           time = now + step;
           break;
         case "Home":
-          time = selected.start;
+          time = chart?.start;
           break;
         case "End":
-          time = selected.end;
+          time = chart?.end;
           break;
         default:
           return;
