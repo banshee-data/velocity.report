@@ -87,10 +87,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
   assert.doesNotMatch(await tracks.innerText(), /Accelerated while.*crossing/i);
-  assert.match(
-    await tracks.innerText(),
-    /1\.27 mph → 10\.71 mph · ≈4\.8 m closest gap/,
-  );
+  assert.doesNotMatch(await tracks.innerText(), /closest gap/i);
   assert.equal(
     await tracks.locator("[data-stop-crossing-approach]").count(),
     1,
@@ -126,12 +123,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       .count(),
     1,
   );
-  assert.equal(
-    await toggle.evaluate((button) =>
-      button.previousElementSibling?.matches("[data-home-play]"),
-    ),
-    true,
-  );
   assert.equal(await page.locator("[data-home-debug]").isVisible(), false);
   assert.equal(
     await page
@@ -147,7 +138,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const stickyTop = await stage.evaluate((element) => {
     const top = Number.parseFloat(getComputedStyle(element).top);
     window.scrollBy({
-      top: element.getBoundingClientRect().top - top + 950,
+      top: element.getBoundingClientRect().top - top + 1950,
       behavior: "instant",
     });
     return top;
@@ -171,7 +162,17 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
 
   await page.setViewportSize({ width: 390, height: 844 });
   const play = page.locator("[data-home-play]");
-  assert.equal((await toggle.boundingBox()).y, (await play.boundingBox()).y);
+  const timelineBox = await tracks
+    .getByRole("group", { name: "Track timeline" })
+    .boundingBox();
+  const playBox = await play.boundingBox();
+  assert.equal(playBox.width, playBox.height);
+  assert.ok(playBox.x + playBox.width < timelineBox.x);
+  assert.ok(
+    Math.abs(
+      playBox.y + playBox.height / 2 - (timelineBox.y + timelineBox.height / 2),
+    ) < 2,
+  );
   assert.equal(await page.locator("#home-google-disclosure").isVisible(), true);
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
@@ -272,7 +273,8 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const frame = await scene.boundingBox();
   const link = await explore.boundingBox();
   const credits = await scene.locator("[data-home-credits]").boundingBox();
-  assert.ok(link.x >= frame.x && link.x <= frame.x + 24);
+  const rightGap = frame.x + frame.width - (link.x + link.width);
+  assert.ok(rightGap >= 0 && rightGap <= 24);
   assert.ok(link.y + link.height <= credits.y);
   assert.ok(credits.y - (link.y + link.height) < 16);
   const grannyEnd = await page
@@ -611,7 +613,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
         const config = JSON.parse(raw);
         // Keep the car in view after it has accelerated away from its minimum.
         for (const view of config.vantages) view.distance_m = 115;
-        // Include the earlier stationary track while its two-second badge is visible.
+        // Include the earlier stationary track while its minimum badge is visible.
         config.openingTrack = null;
         config.featuredTrack.start = 13;
         return open + JSON.stringify(config) + close;
@@ -652,7 +654,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.equal(await stopped.innerText(), "Min\n0 mph");
   assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
   assert.ok(await zeroOutline.getAttribute("d"));
-  await seek(stoppedMinimum + 2.6, start, end);
+  await seek(stoppedMinimum + 5.9, start, end);
   await stopped.waitFor({ state: "detached" });
 
   await seek(minimumTime + 0.8, start, end);
@@ -685,15 +687,15 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(
     Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
   );
-  await seek(minimumTime + 1.4, carStart, carEnd);
+  await seek(minimumTime + 4.6, carStart, carEnd);
   await minimum.waitFor();
   assert.deepEqual(await style(minimum), popupStyle);
-  await seek(minimumTime + 1.88, carStart, carEnd);
+  await seek(minimumTime + 5.3, carStart, carEnd);
   await minimum.waitFor();
   const faded = await style(minimum);
   assert.equal(faded.colour, popupStyle.colour);
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
-  await seek(minimumTime + 2.25, carStart, carEnd);
+  await seek(minimumTime + 5.9, carStart, carEnd);
   await minimum.waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
   const maximum = page.locator('[data-track-maximum-popup="13"]');
@@ -706,13 +708,13 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.equal((await maxCallout.textContent()).trim(), "Max 3.93 mph");
   assert.equal(await plot.locator(".stop-track-maximum").count(), 1);
   const maxStyle = await style(maximum);
-  await seek(maximumTime + 1.4, start, end);
+  await seek(maximumTime + 2.6, start, end);
   assert.deepEqual(await style(maximum), maxStyle);
-  await seek(maximumTime + 1.88, start, end);
+  await seek(maximumTime + 3.3, start, end);
   const fadedMax = await style(maximum);
   assert.equal(fadedMax.colour, maxStyle.colour);
   assert.ok(fadedMax.opacity > 0 && fadedMax.opacity < 1);
-  await seek(maximumTime + 2.25, start, end);
+  await seek(maximumTime + 3.9, start, end);
   await maximum.waitFor({ state: "detached" });
   assert.equal(
     await page.locator('[data-track-minimum-popup="13"]').count(),
@@ -765,23 +767,37 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   await page.goto(server.url + "/?debug=true", {
     waitUntil: "domcontentloaded",
   });
-  const controls = page.getByRole("group", { name: "Trail debug" });
+  const controls = page.getByRole("group", { name: "Track filter debug" });
   const cutoff = controls.getByRole("slider", {
-    name: "Minimum trail duration",
+    name: "Minimum track duration",
   });
   const summary = controls.locator("output");
   assert.equal(await cutoff.inputValue(), "3");
   assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
+  const chart = page.locator("[data-home-track-chart] svg");
+  await chart.scrollIntoViewIfNeeded();
+  const shortTrackPoint = await chart.evaluate((svg) => {
+    const x = 34 + (14.3 / 26) * (svg.viewBox.baseVal.width - 50);
+    const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
+    return { x: point.x, y: point.y };
+  });
+  await page.touchscreen.tap(shortTrackPoint.x, shortTrackPoint.y);
+  const glitch = page.locator('[data-track-card="31"]');
+  assert.equal(await glitch.count(), 0);
+  const preview = controls.getByRole("checkbox", {
+    name: "Show filtered tracks in red",
+  });
+  await preview.tap();
+  await glitch.waitFor({ state: "attached" });
+  await preview.tap();
+  await glitch.waitFor({ state: "detached" });
   await cutoff.press("Home");
   assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
   await cutoff.press("End");
   assert.match(await summary.textContent(), /20 s · 1,704 tracks filtered/);
-  await controls
-    .getByRole("checkbox", { name: "Show filtered tracks in red" })
-    .tap();
+  await preview.tap();
   assert.match(await summary.textContent(), /20 s · 1,704 tracks flagged/);
 
-  const chart = page.locator("[data-home-track-chart] svg");
   const tick = chart.locator(".stop-time-tick").nth(1);
   const x = Number(await tick.getAttribute("x"));
   await tick.tap();

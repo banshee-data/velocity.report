@@ -85,6 +85,14 @@ module.exports = async () => {
         offset_y: -16.148413410871765,
         distance_m: 42.515280000000004,
       },
+      {
+        azimuth_deg: 93.34535367873582,
+        polar_deg: 0,
+        zoom: 0.25032619404359424,
+        offset_x: 1.7956233903245118,
+        offset_y: -14.099662165857236,
+        distance_m: 44.90891626335674,
+      },
     ],
     featuredTrack: replayTrack(granny),
     openingTrack: car

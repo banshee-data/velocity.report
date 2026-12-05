@@ -1462,7 +1462,7 @@ section {
 .home-survey--scroll::after {
   content: "";
   display: block;
-  height: 1000px;
+  height: var(--home-scroll-travel, 1000px);
 }
 .home-survey--scroll .home-survey__sticky {
   position: sticky;
@@ -1583,17 +1583,18 @@ section {
   position: absolute;
   bottom: 0;
   left: 0;
-  max-width: 100%;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   pointer-events: none;
 }
 .home-survey__explore {
+  align-self: flex-end;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0 0 0.5rem clamp(0.65rem, 2vw, 1.5rem);
+  margin: 0 clamp(0.65rem, 2vw, 1.5rem) 0.5rem 0;
   text-decoration: none;
   pointer-events: auto;
 }
@@ -1709,19 +1710,27 @@ section {
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-.home-track__view-controls {
-  display: inline-flex;
-  gap: inherit;
-}
 .home-track__details p {
   margin: 0.35rem 0 0;
   color: var(--text-soft);
   font-size: 0.75rem;
   line-height: 1.35;
 }
-.home-track__details .home-track__risk {
-  margin: 0 0 0.45rem;
-  color: var(--text);
+.home-track__timeline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+}
+.home-track .home-track__play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.home-track__play:hover:not(:disabled) {
+  border-color: var(--scene-primary);
 }
 .home-track__chart .stop-review__chart {
   cursor: crosshair;

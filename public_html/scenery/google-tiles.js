@@ -5,7 +5,14 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { Group, Matrix3, Raycaster, Vector2, Vector3 } from "three";
+import {
+  EdgesGeometry,
+  Group,
+  Matrix3,
+  Raycaster,
+  Vector2,
+  Vector3,
+} from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -47,6 +54,33 @@ export function createTrackOutline(edges, colour) {
       group.removeFromParent();
       casing.dispose();
       front.dispose();
+      geometry.dispose();
+    },
+  };
+}
+
+export function createRoadMarkingCasing(mark) {
+  const perimeter = new EdgesGeometry(mark.geometry);
+  const geometry = new LineSegmentsGeometry().fromEdgesGeometry(perimeter);
+  perimeter.dispose();
+  const material = new LineMaterial({
+    color: 0x000000,
+    // The colour pass covers the inner half of this two-pixel stroke.
+    linewidth: 2,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const line = new LineSegments2(geometry, material);
+  line.renderOrder = mark.renderOrder - 0.0625;
+  line.visible = false;
+  mark.add(line);
+  return {
+    line,
+    dispose() {
+      line.removeFromParent();
+      material.dispose();
       geometry.dispose();
     },
   };

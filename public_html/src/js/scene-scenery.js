@@ -187,6 +187,7 @@ export function mountSceneScenery({
   renderer,
   geography,
   roadAlignment,
+  roadMarks = [],
   cutaway,
   onChange,
   signal,
@@ -201,6 +202,7 @@ export function mountSceneScenery({
   let request = 0;
   let layer = null;
   let createOutline = null;
+  const roadCasings = [];
   let firstTileMs;
   let enabledAt;
   let lastStatsAt = -Infinity;
@@ -257,6 +259,7 @@ export function mountSceneScenery({
     request++;
     layer?.dispose();
     layer = null;
+    for (const casing of roadCasings.splice(0)) casing.dispose();
     resetCutaway();
     createOutline = null;
     setImageryToggle(toggle, false);
@@ -290,15 +293,19 @@ export function mountSceneScenery({
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
     try {
-      const { createSceneryLayer, createTrackOutline } = await import(
-        /* @vite-ignore */ SCENERY_BUNDLE
-      );
+      const {
+        createSceneryLayer,
+        createTrackOutline,
+        createRoadMarkingCasing,
+      } = await import(/* @vite-ignore */ SCENERY_BUNDLE);
       if (current !== request || signal.aborted) return;
       layer = createSceneryLayer({
         key,
         session,
         ...layerTarget(current),
       });
+      for (const mark of roadMarks)
+        roadCasings.push(createRoadMarkingCasing(mark));
       resetCutaway();
       createOutline = createTrackOutline;
       onChange();
@@ -366,6 +373,7 @@ export function mountSceneScenery({
         renderTarget,
       );
       const d = layer.diagnostics;
+      for (const { line } of roadCasings) line.visible = d.visible > 0;
       if (panel.dataset.roadAlignment !== d.road.state)
         panel.dataset.roadAlignment = d.road.state;
       const roadControls = `${d.road.matches}/${d.road.controls}`;

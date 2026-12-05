@@ -17,7 +17,7 @@ export function extremeSpeedPulse(seconds) {
   );
 }
 
-export function vehicleRibbonMaterial(pulse, sceneryContrast) {
+export function vehicleRibbonMaterial(pulse, fadeExponent) {
   const material = sceneFade(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -30,18 +30,18 @@ export function vehicleRibbonMaterial(pulse, sceneryContrast) {
   material.onBeforeCompile = (shader) => {
     applyRangeFade(shader);
     shader.uniforms.speedPulse = pulse;
-    shader.uniforms.sceneryTrailContrast = sceneryContrast;
+    shader.uniforms.trailFadeExponent = fadeExponent;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float speedPulse;\nuniform float sceneryTrailContrast;",
+        "#include <common>\nuniform float speedPulse;\nuniform float trailFadeExponent;",
       )
       .replace(
         "#include <color_fragment>",
         `float ribbonOpacity = diffuseColor.a;
         #include <color_fragment>
         #ifdef USE_COLOR_ALPHA
-          diffuseColor.a = ribbonOpacity * mix(vColor.a, sqrt(vColor.a), sceneryTrailContrast);
+          diffuseColor.a = ribbonOpacity * pow(vColor.a, trailFadeExponent);
         #endif
         float whiteSegment = step(0.99, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
         diffuseColor.rgb *= mix(1.0, speedPulse, whiteSegment);`,
