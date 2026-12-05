@@ -1,0 +1,1 @@
+- Kept annotation windows responsive while Velocity Visualiser loads revision history for the Restore menu.

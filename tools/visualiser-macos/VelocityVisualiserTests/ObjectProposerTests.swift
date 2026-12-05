@@ -177,7 +177,10 @@ struct ProposalGradingTests {
         #expect(session.acceptProposal(car.id, objectClass: "car") == 8)
 
         // One revision for every frame, after the label set's creation.
-        #expect(session.revisionHistory().map(\.operation) == ["create_from_pack", "accept_proposal"])
+        #expect(
+            await session.revisionHistory().map(\.operation) == [
+                "create_from_pack", "accept_proposal",
+            ])
         #expect(session.sidecar.objects.map(\.objectClass) == ["car"])
         #expect(session.activeObjectName == "car 1")
         #expect(session.savedSampleCount(objectID: session.activeObjectID ?? "") == 8)

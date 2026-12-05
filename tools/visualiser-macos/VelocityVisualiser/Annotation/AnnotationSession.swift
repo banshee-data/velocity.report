@@ -3032,7 +3032,7 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
 
     /// The label set's saved revisions, oldest first. Empty before the first
     /// save.
-    func revisionHistory() -> [MembershipRevision] { membership.revisions() }
+    func revisionHistory() async -> [MembershipRevision] { await membership.revisions() }
 
     /// Makes an earlier revision current again, as a new revision rebuilt by
     /// replaying the journal. Nothing earlier is rewritten, and a restore
