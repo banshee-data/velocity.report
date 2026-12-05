@@ -84,9 +84,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
-  const stoppedBadge = page.locator(
-    '[data-track-card="s"][data-track-zero-minimum]',
-  );
+  const stoppedBadge = page.locator('[data-track-minimum-popup="s"]');
   await stoppedBadge.waitFor();
   assert.equal(await stoppedBadge.textContent(), "Min 0 mph");
   const zeroOutline = page.locator("[data-zero-minimum-outline]");
@@ -94,7 +92,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.ok(await zeroOutline.getAttribute("d"));
   assert.equal(
     await page
-      .locator("[data-track-zero-minimum]")
+      .locator("[data-track-minimum-popup]")
       .filter({ hasText: "Min —" })
       .count(),
     0,
@@ -438,7 +436,22 @@ test("home speed cards show the individual track and can return to Granny", asyn
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   const grannyBadge = page.locator("[data-track-label-below]");
+  const grannySpeed = page.locator('[data-track-card="13"]');
   await grannyBadge.waitFor();
+  assert.equal(await grannyBadge.textContent(), "Granny");
+  assert.match(await grannySpeed.textContent(), /^\d+(?:\.\d+)? mph$/);
+  const nameSize = await grannyBadge.evaluate((badge) =>
+    parseFloat(getComputedStyle(badge).fontSize),
+  );
+  const speedSize = await grannySpeed.evaluate((badge) =>
+    parseFloat(getComputedStyle(badge).fontSize),
+  );
+  assert.ok(Math.abs(nameSize / speedSize - 1.6) < 0.01);
+  assert.ok(
+    (await grannySpeed.boundingBox()).y +
+      (await grannySpeed.boundingBox()).height <
+      (await grannyBadge.boundingBox()).y,
+  );
   assert.ok(
     await grannyBadge.evaluate((badge) => {
       const layer = badge.parentElement;
@@ -465,7 +478,10 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const loop = page.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.isEnabled(), true);
   assert.equal(await loop.getAttribute("aria-pressed"), "false");
-  assert.equal(await card.textContent(), "Min 0.02 mph");
+  assert.match(await card.textContent(), /^\d+(?:\.\d+)? mph$/);
+  const minPopup = page.locator('[data-track-minimum-popup="2a"]');
+  await minPopup.waitFor();
+  assert.equal(await minPopup.textContent(), "Min 0.02 mph");
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
     "Track min 0.02 mph",
@@ -518,6 +534,77 @@ test("home speed cards show the individual track and can return to Granny", asyn
       .getAttribute("aria-pressed"),
     "true",
   );
+});
+
+test("home minimum popup holds its band colour then fades on the replay clock", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    serviceWorkers: "block",
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  const track = await page
+    .locator("[data-home-config]")
+    .evaluate((node) => JSON.parse(node.textContent).featuredTrack);
+  const minimumTime = track.trackMinimum.time;
+  const plot = page.locator("[data-home-track-chart]");
+  const seek = async (seconds) => {
+    await plot.scrollIntoViewIfNeeded();
+    const point = await plot.evaluate(
+      (element, fraction) => {
+        const svg = element.querySelector("svg");
+        const x = 34 + fraction * (svg.viewBox.baseVal.width - 50);
+        const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
+        return { x: point.x, y: point.y };
+      },
+      (seconds - track.start) / (track.end - track.start),
+    );
+    await page.mouse.click(point.x, point.y);
+  };
+  const minimum = page.locator('[data-track-minimum-popup="13"]');
+  const speed = page.locator('[data-track-card="13"]');
+  await seek(minimumTime - 0.5);
+  assert.equal(await minimum.count(), 0);
+  await seek(minimumTime + 0.5);
+  await minimum.waitFor();
+  assert.equal(await minimum.textContent(), "Min 0.02 mph");
+  const style = (locator) =>
+    locator.evaluate((node) => {
+      const computed = getComputedStyle(node);
+      return {
+        size: parseFloat(computed.fontSize),
+        colour: computed.color,
+        opacity: Number(computed.opacity),
+      };
+    });
+  const assertClearOfName = async () => {
+    const name = await page.locator("[data-track-label-below]").boundingBox();
+    const popup = await minimum.boundingBox();
+    assert.ok(
+      popup.x >= name.x + name.width || popup.y >= name.y + name.height,
+    );
+  };
+  await assertClearOfName();
+  const popupStyle = await style(minimum);
+  assert.equal(popupStyle.colour, "rgb(134, 239, 172)");
+  assert.ok(Math.abs(popupStyle.size / (await style(speed)).size - 1.4) < 0.01);
+  await seek(minimumTime + 9.3);
+  await minimum.waitFor();
+  assert.deepEqual(await style(minimum), popupStyle);
+  await seek(minimumTime + 10.25);
+  await minimum.waitFor();
+  const faded = await style(minimum);
+  assert.equal(faded.colour, popupStyle.colour);
+  assert.ok(faded.opacity > 0 && faded.opacity < 1);
+  await seek(minimumTime + 11);
+  await minimum.waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await seek(minimumTime + 0.7);
+  await minimum.waitFor();
+  await assertClearOfName();
 });
 
 test("Marina replay shows the two reviewed fragments as one selectable track", async (t) => {

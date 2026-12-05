@@ -9,6 +9,18 @@ export function isShortHomeTrail(track, minimumSeconds) {
   );
 }
 
+// Time is measured on the replay clock, so seeking can reconstruct a popup.
+export function minimumPopupOpacity(
+  seconds,
+  minimumTime,
+  reducedMotion = false,
+) {
+  const elapsed = seconds - minimumTime;
+  if (elapsed < 0) return 0;
+  if (elapsed < 10) return 1;
+  return reducedMotion ? 0 : Math.max(0, 1 - (elapsed - 10) / 0.5);
+}
+
 export function homeCameraVantage(start, end, fraction) {
   const t = Math.max(0, Math.min(1, fraction));
   const blend = (a, b) => a + (b - a) * t;

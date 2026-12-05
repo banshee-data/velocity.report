@@ -4,6 +4,7 @@ import {
   HOME_MINIMUM_TRAIL_SECONDS,
   homeCameraVantage,
   isShortHomeTrail,
+  minimumPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
 import { formatSurveyTrackId } from "../survey-model.js";
@@ -174,4 +175,13 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
       [2, true],
     ],
   );
+});
+
+test("minimum popups begin at the sample, hold for ten seconds and fade", () => {
+  assert.equal(minimumPopupOpacity(19.999, 20), 0);
+  assert.equal(minimumPopupOpacity(20, 20), 1);
+  assert.equal(minimumPopupOpacity(29.999, 20), 1);
+  assert.equal(minimumPopupOpacity(30.25, 20), 0.5);
+  assert.equal(minimumPopupOpacity(30.5, 20), 0);
+  assert.equal(minimumPopupOpacity(30.25, 20, true), 0);
 });

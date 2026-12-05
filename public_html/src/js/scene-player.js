@@ -1,4 +1,5 @@
 import { sceneFade, sceneRangeOpacity } from "./scene-fade.js";
+import { minimumPopupOpacity } from "./home-survey-model.js";
 import {
   sceneTrackLabel,
   followingLabel,
@@ -486,14 +487,15 @@ const shortTrailColourForSpeed = () => SHORT_TRAIL_COLOUR;
 const ZERO_MINIMUM_OUTLINE = "#ffc45c";
 const labelCorner = new THREE.Vector3();
 
-/** Anchors a badge to the roof, or just below the lowest projected corner. */
-export function projectTrackLabel(projected, box, camera, below = false) {
+/** Anchors a badge to the roof or a projected box edge. */
+export function projectTrackLabel(projected, box, camera, edge = "roof") {
+  const below = edge === "bottom" || edge === "bottom-right";
   projected
     .set(0, below ? 0 : box.scale.y / 2, 0)
     .applyQuaternion(box.quaternion)
     .add(box.position)
     .project(camera);
-  if (below) {
+  if (edge !== "roof") {
     const edges = box.geometry.getAttribute("position");
     for (let i = 0; i < edges.count; i++) {
       labelCorner
@@ -502,7 +504,11 @@ export function projectTrackLabel(projected, box, camera, below = false) {
         .applyQuaternion(box.quaternion)
         .add(box.position)
         .project(camera);
-      projected.y = Math.min(projected.y, labelCorner.y);
+      projected.y = below
+        ? Math.min(projected.y, labelCorner.y)
+        : Math.max(projected.y, labelCorner.y);
+      if (edge === "bottom-right")
+        projected.x = Math.max(projected.x, labelCorner.x);
     }
   }
   return (
@@ -1691,6 +1697,28 @@ export async function mountScenePlayer({
   let labelAnchors = new WeakMap();
   let labelWidth;
   let labelHeight;
+  const minimumEvents = ui.trackCards
+    ? [...ui.trackCards].flatMap(([id, [, , speed, sample]]) =>
+        sample
+          ? [
+              {
+                id,
+                speed,
+                time: sample.time,
+                position: [
+                  toSceneX(sample.x),
+                  toSceneY(sample.z ?? 0),
+                  toSceneZ(sample.y),
+                ],
+              },
+            ]
+          : [],
+      )
+    : [];
+  const minimumLabels = new Map();
+  let featuredName;
+  let featuredNameSize;
+  let featuredVisual;
 
   function labelFor(id) {
     let el = labels.get(id);
@@ -1699,10 +1727,6 @@ export async function mountScenePlayer({
       if (ui.onTrackCard) {
         el.type = "button";
         el.dataset.trackCard = id;
-        el.toggleAttribute(
-          "data-track-label-below",
-          String(id) === ui.featuredTrackId,
-        );
         el.addEventListener("click", () => ui.onTrackCard(String(id)));
       }
       el.className = "scene-label";
@@ -1740,6 +1764,101 @@ export async function mountScenePlayer({
     teardown.onDispose(() => reviewOutline.remove());
   }
 
+  function positionHomeAnnotations(camera, width, height) {
+    if (!ui.trackCards) return;
+
+    let nameBounds;
+    if (featuredVisual && !featuredName) {
+      featuredName = document.createElement("span");
+      featuredName.className = "scene-label scene-label--name";
+      featuredName.dataset.trackLabelBelow = "";
+      featuredName.textContent = "Granny";
+      ui.labelLayer.appendChild(featuredName);
+      featuredNameSize = {
+        width: featuredName.offsetWidth,
+        height: featuredName.offsetHeight,
+      };
+    }
+    if (featuredName) {
+      const box = featuredVisual?.edges;
+      featuredName.hidden =
+        !box?.visible || !projectTrackLabel(projected, box, camera, "bottom");
+      if (!featuredName.hidden) {
+        const x = ((projected.x + 1) / 2) * width;
+        const y = ((1 - projected.y) / 2) * height + 4;
+        nameBounds = {
+          right: x + featuredNameSize.width / 2,
+          top: y,
+          bottom: y + featuredNameSize.height,
+        };
+        featuredName.style.left = `${x}px`;
+        featuredName.style.top = `${y}px`;
+      }
+    }
+
+    const active = new Set();
+    if (state.boxesVisible) {
+      for (const event of minimumEvents) {
+        const opacity = minimumPopupOpacity(
+          state.seconds,
+          event.time,
+          reducedMotion.matches,
+        );
+        if (!opacity) continue;
+        const box = visuals.get(event.id)?.edges;
+        let inView =
+          box?.visible &&
+          projectTrackLabel(projected, box, camera, "bottom-right");
+        if (!inView) {
+          const position =
+            surveyGrounding?.onGround(event.position) ?? event.position;
+          projected.fromArray(position).project(camera);
+          inView =
+            Math.abs(projected.x) <= 1 &&
+            Math.abs(projected.y) <= 1 &&
+            Math.abs(projected.z) <= 1;
+        }
+        if (!inView) continue;
+
+        active.add(event.id);
+        let badge = minimumLabels.get(event.id);
+        if (!badge) {
+          const el = document.createElement("span");
+          el.className = "scene-label scene-label--minimum";
+          el.dataset.trackMinimumPopup = event.id;
+          el.textContent = `Min ${formatTrackSpeed(event.speed * MPS_TO_MPH)}`;
+          const colour =
+            event.speed === 0
+              ? ZERO_MINIMUM_OUTLINE
+              : trackSpeedBand(event.speed, MPS_TO_MPH).css;
+          el.style.color = el.style.borderColor = colour;
+          ui.labelLayer.appendChild(el);
+          badge = { el, width: el.offsetWidth, height: el.offsetHeight };
+          minimumLabels.set(event.id, badge);
+        }
+        let x = ((projected.x + 1) / 2) * width + 8;
+        let y = ((1 - projected.y) / 2) * height + 6;
+        const maxX = width - badge.width - 4;
+        const maxY = height - badge.height - 4;
+        if (nameBounds && event.id === ui.featuredTrackId) {
+          if (nameBounds.right + 4 <= maxX)
+            x = Math.max(x, nameBounds.right + 4);
+          else if (nameBounds.bottom + 4 <= maxY)
+            y = Math.max(y, nameBounds.bottom + 4);
+          else y = Math.min(y, nameBounds.top - badge.height - 4);
+        }
+        badge.el.style.left = `${Math.max(0, Math.min(x, maxX))}px`;
+        badge.el.style.top = `${Math.max(0, Math.min(y, maxY))}px`;
+        badge.el.style.opacity = String(opacity);
+      }
+    }
+    for (const [id, { el }] of minimumLabels) {
+      if (active.has(id)) continue;
+      el.remove();
+      minimumLabels.delete(id);
+    }
+  }
+
   function positionReviewOutline(camera, width, height) {
     if (!outlinePaths) return;
     let focusedLines = "";
@@ -1747,7 +1866,11 @@ export async function mountScenePlayer({
     let colour = 0xffffff;
     const ids = ui.trackCards ? visuals.keys() : (focusedReviewTracks ?? []);
     for (const id of ids) {
-      const zeroMinimum = ui.trackCards?.get(String(id))?.[2] === 0;
+      const card = ui.trackCards?.get(String(id));
+      const zeroMinimum =
+        card?.[2] === 0 &&
+        card[3] &&
+        minimumPopupOpacity(state.seconds, card[3].time, reducedMotion.matches);
       const focused = focusedReviewTracks?.has(id);
       if (!zeroMinimum && !focused) continue;
       const visual = visuals.get(id);
@@ -1802,14 +1925,21 @@ export async function mountScenePlayer({
         box?.visible && el.textContent
           ? sceneRangeOpacity(box.position.length()) * (visual.opacity ?? 1)
           : 0;
-      const below = el.hasAttribute("data-track-label-below");
-      if (opacity === 0 || !projectTrackLabel(projected, box, camera, below)) {
+      if (
+        opacity === 0 ||
+        !projectTrackLabel(
+          projected,
+          box,
+          camera,
+          ui.trackCards ? "top" : "roof",
+        )
+      ) {
         el.style.visibility = "hidden";
         labelAnchors.delete(el);
         continue;
       }
       let x = ((projected.x + 1) / 2) * w;
-      let y = ((1 - projected.y) / 2) * h + (below ? 4 : -2);
+      let y = ((1 - projected.y) / 2) * h - 2;
       if (damp) {
         const anchor = labelAnchors.get(el);
         if (anchor) {
@@ -1824,6 +1954,7 @@ export async function mountScenePlayer({
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
     }
+    positionHomeAnnotations(camera, w, h);
   }
 
   /** Drops every box, trail and label. Used at a part change and at a wrap. */
@@ -1838,6 +1969,10 @@ export async function mountScenePlayer({
     visuals.clear();
     for (const el of labels.values()) el.remove();
     labels.clear();
+    for (const { el } of minimumLabels.values()) el.remove();
+    minimumLabels.clear();
+    featuredName?.remove();
+    featuredName = featuredVisual = undefined;
     for (const path of outlinePaths ?? []) path.removeAttribute("d");
     pointCloud.update([], 0);
   }
@@ -1914,6 +2049,7 @@ export async function mountScenePlayer({
     hasRedBeam = false;
     hasExtremeBeam = false;
     hasExtremeRibbon = false;
+    featuredVisual = undefined;
     for (const t of reviewFrame.tr ?? []) {
       const reviewing = reviewTracks.has(t.id);
       if (!reviewing && contextAvailable && buildingMask.hides(t)) continue;
@@ -1959,6 +2095,8 @@ export async function mountScenePlayer({
       }
       // The recorded class can change while the same track stays visible.
       v.setColour(colour);
+      if (ui.trackCards && String(t.id) === ui.featuredTrackId)
+        featuredVisual = v;
       const pose = surveyGrounding?.pose(t);
       v.update(t, pose);
       const bandMembers =
@@ -2024,17 +2162,16 @@ export async function mountScenePlayer({
               ? speedText
               : `${t.spd.toFixed(2)} m/s`
             : "speed unavailable";
-        const trackMinimum = ui.trackCards?.get(String(t.id))?.[2];
+        const sampledCurrentMph = hasSampledTrackSpeed(t)
+          ? t.spd * MPS_TO_MPH
+          : NaN;
         let text;
-        if (String(t.id) === ui.featuredTrackId) {
+        if (ui.trackCards) {
+          text = formatTrackSpeed(sampledCurrentMph);
+        } else if (String(t.id) === ui.featuredTrackId) {
           text = "Granny";
           if (hasSampledTrackSpeed(t))
             text += ` · ${formatTrackSpeed(t.spd * MPS_TO_MPH)}`;
-        } else if (ui.trackCards) {
-          text =
-            trackMinimum == null
-              ? "Min —"
-              : `Min ${formatTrackSpeed(trackMinimum * MPS_TO_MPH)}`;
         } else if (reviewing) {
           text = `Track ${formatSurveyTrackId(t.id)} · ${reviewedSpeed}`;
         } else if (!contextAvailable) {
@@ -2057,11 +2194,6 @@ export async function mountScenePlayer({
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
-          if (ui.trackCards)
-            label.toggleAttribute(
-              "data-track-zero-minimum",
-              trackMinimum === 0,
-            );
           if (ui.reviewOutline)
             label.toggleAttribute(
               "data-track-focused",
@@ -2069,28 +2201,32 @@ export async function mountScenePlayer({
             );
           // These labels share a stacking context. Keep their true anchors and
           // paint the highest speed above any slower label it overlaps.
-          const stackingMph = ui.trackCards
-            ? (trackMinimum ?? 0) * MPS_TO_MPH
-            : mph;
-          label.style.zIndex = reviewing
-            ? "999999"
-            : String(
-                Math.round(
-                  (Number.isFinite(stackingMph) ? stackingMph : 0) * 1000,
-                ),
-              );
+          const stackingMph = ui.trackCards ? sampledCurrentMph : mph;
+          label.style.zIndex =
+            reviewing && !ui.trackCards
+              ? "999999"
+              : String(
+                  Math.round(
+                    (Number.isFinite(stackingMph) ? stackingMph : 0) * 1000,
+                  ),
+                );
+          const labelBand = ui.trackCards
+            ? trackSpeedBand(sampledCurrentMph)
+            : speedBand;
+          const labelTier = ui.trackCards ? labelBand?.key : speedTier;
           label.style.color = trackSpeedReview
-            ? speedTier === "extreme"
+            ? labelTier === "extreme"
               ? "#000"
-              : (speedBand?.css ?? "")
+              : (labelBand?.css ?? "")
             : reviewing
               ? "#a9eff8"
               : (band?.colour ?? "");
-          if (speedTier) label.dataset.speedTone = speedTier;
+          if (labelTier) label.dataset.speedTone = labelTier;
           else delete label.dataset.speedTone;
-          label.style.borderColor = surveyTraffic
-            ? `#${colour.toString(16).padStart(6, "0")}`
-            : "";
+          label.style.borderColor =
+            surveyTraffic && (!ui.trackCards || labelTier)
+              ? `#${colour.toString(16).padStart(6, "0")}`
+              : "";
           label.title = ui.trackCards
             ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Granny" : `track ${formatSurveyTrackId(t.id)}`}`
             : !contextAvailable

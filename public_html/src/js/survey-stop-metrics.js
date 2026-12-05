@@ -163,6 +163,7 @@ export function analyseStopFrames(
         time,
         x: track.x,
         y: track.y,
+        z: track.z,
         vx: track.vx,
         vy: track.vy,
         bx: track.bx,

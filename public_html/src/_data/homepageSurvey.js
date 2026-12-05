@@ -79,7 +79,17 @@ module.exports = async () => {
     },
     trackCards: tracks.map(({ id, start, end, trackMinimum }) => [
       id,
-      [start, end, trackMinimum?.speed ?? null],
+      [
+        start,
+        end,
+        trackMinimum?.speed ?? null,
+        trackMinimum && {
+          time: trackMinimum.time,
+          x: trackMinimum.bx ?? trackMinimum.x,
+          y: trackMinimum.by ?? trackMinimum.y,
+          z: trackMinimum.z,
+        },
+      ],
     ]),
   };
 };
