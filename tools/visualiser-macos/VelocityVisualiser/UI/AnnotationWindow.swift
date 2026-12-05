@@ -184,9 +184,19 @@ func annotationFramingHalfHeight(
         }
     }
 
+    // These reads can verify and decode an entire capture or label journal. Run
+    // them on the concurrent executor even when called from the main actor.
+    #if compiler(>=6.2)
+        @concurrent
+    #endif
+
     private nonisolated static func readPack(
         _ directory: URL
     ) async throws -> sending AnnotationPack { try AnnotationPack.open(directory: directory) }
+
+    #if compiler(>=6.2)
+        @concurrent
+    #endif
 
     private nonisolated static func prepareMembership(
         _ pack: sending AnnotationPack, readOnlyReason: String?
@@ -225,8 +235,7 @@ func annotationFramingHalfHeight(
             annotationLogger.info("Opened annotation pack \(directory.lastPathComponent)")
         } catch {
             guard openingID == id else { return }
-            releaseSession()
-            lastError = "Could not open \(directory.lastPathComponent): \(error)"
+            report("Could not open \(directory.lastPathComponent): \(error)")
             annotationLogger.error("Failed to open annotation pack: \(error)")
         }
     }

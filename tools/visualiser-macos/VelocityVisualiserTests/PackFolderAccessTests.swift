@@ -368,6 +368,26 @@ struct PackFolderAccessTests {
         #expect(bookmarking.stopped.count == bookmarking.started.count)
     }
 
+    @Test func aBrokenReplacementKeepsTheOpenSessionAndItsGrant() async throws {
+        let pack = try PackFixture.write()
+        defer { removePack(pack) }
+        let folder = pack.deletingLastPathComponent()
+        let broken = try PackFixture.write(in: folder) { files in
+            files["manifest.json"] = Data("{".utf8)
+        }
+        let (controller, _, bookmarking, _) = makeController(answer: folder)
+        await controller.openGeneratedPack(at: pack)
+        let opened = try #require(controller.session)
+
+        await controller.openGeneratedPack(at: broken)
+
+        #expect(controller.session === opened)
+        #expect(opened.lastError?.contains(broken.lastPathComponent) == true)
+        #expect(!controller.isOpening)
+        #expect(bookmarking.started.count == 2)
+        #expect(bookmarking.stopped.count == 1, "only the failed replacement releases its grant")
+    }
+
     /// A pack that cannot be opened while another is open is reported in the
     /// open window, where the operator is looking, and that pack stays open.
     @Test func decliningWhileAPackIsOpenKeepsItAndSaysWhyInTheWindow() async throws {

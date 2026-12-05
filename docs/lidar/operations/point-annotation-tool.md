@@ -69,9 +69,10 @@ Packs cut before those were added have neither: generate them again.
 Use **Annotation → New Annotation Window** again to keep multiple packs open. In each window,
 choose **Open Annotation Pack…** to browse or **Open by Path…** to paste the absolute path to the
 pack folder. The same choices are under **Open Another…** once a pack is open. A folder picker or
-access prompt belongs to its annotation window, so you can switch to another annotation window
-or to the main replay while it is open. Each annotation window keeps its own session. It follows
-the shared main replay only when **Follow the main view** is enabled for that window.
+access prompt belongs to its annotation window. Use the **Window** menu to switch to another
+annotation window or the main replay while a picker is open or a pack is being checked. If a
+replacement fails to open, the previous pack stays open in that window. Each annotation window
+follows the shared replay when **Follow the main view** is enabled for that window.
 
 ### Where labels are saved
 
