@@ -343,6 +343,7 @@ export function buildTrailSegments(
           : "position");
       const key = JSON.stringify([
         t.source_id ?? "",
+        t.replayFragmentId ?? "",
         t.estimate_stage ?? "",
         t.estimate_revision ?? "",
         anchor,
@@ -1292,7 +1293,11 @@ export async function mountScenePlayer({
 
   let session;
   try {
-    session = injectedSession ?? (await new SceneSession(manifestURL).open());
+    session =
+      injectedSession ??
+      (await new SceneSession(manifestURL).open({
+        reviewFrameFor: ui.reviewFrameFor,
+      }));
   } catch (error) {
     teardown.dispose();
     if (staged) renderer.forceContextLoss();

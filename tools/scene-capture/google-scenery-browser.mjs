@@ -520,6 +520,35 @@ test("home speed cards show the individual track and can return to Granny", asyn
   );
 });
 
+test("Marina replay shows the two reviewed fragments as one selectable track", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+    serviceWorkers: "block",
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  const chart = page.locator("[data-home-track-chart] svg");
+  await chart.getByText("10s", { exact: true }).click();
+  const merged = page.locator('[data-track-card="10"]');
+  await merged.waitFor();
+  assert.equal(await page.locator('[data-track-card="1s"]').count(), 0);
+  await merged.press("Enter");
+  await page
+    .getByRole("heading", { name: "Track 0010", exact: true })
+    .waitFor();
+  assert.equal(await chart.getByText("20.4s", { exact: true }).count(), 1);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Loop", exact: true })
+      .getAttribute("aria-pressed"),
+    "false",
+  );
+});
+
 test("touch seeks the home timeline and debug controls compare trail cutoffs", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
@@ -544,11 +573,11 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   await cutoff.press("Home");
   assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
   await cutoff.press("End");
-  assert.match(await summary.textContent(), /20 s · 1,706 tracks filtered/);
+  assert.match(await summary.textContent(), /20 s · 1,704 tracks filtered/);
   await controls
     .getByRole("checkbox", { name: "Show filtered trails in red" })
     .tap();
-  assert.match(await summary.textContent(), /20 s · 1,706 tracks flagged/);
+  assert.match(await summary.textContent(), /20 s · 1,704 tracks flagged/);
 
   const chart = page.locator("[data-home-track-chart] svg");
   const tick = chart.locator(".stop-time-tick").nth(1);

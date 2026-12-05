@@ -5,6 +5,7 @@ import {
   homeCameraVantage,
   isShortHomeTrail,
 } from "../home-survey-model.js";
+import { marinaTrackReview } from "../marina-track-review.js";
 import { formatSurveyTrackId } from "../survey-model.js";
 import {
   inMarinaMinimumArea,
@@ -135,4 +136,42 @@ test("public track IDs are left-padded without truncating longer IDs", () => {
   assert.equal(formatSurveyTrackId("2a"), "002a");
   assert.equal(formatSurveyTrackId("abc"), "0abc");
   assert.equal(formatSurveyTrackId("abcde"), "abcde");
+});
+
+test("the reviewed Marina handoff keeps one track and breaks its speed trace", () => {
+  const header = {
+    site: "marina-broderick",
+    start_ns: "1788368604602530330",
+    source_vrlog_sha256:
+      "e8fad59d1262159ce3880b5efece6b9fe9763eecd1bbbf48820a51fae9e005d7",
+    frame_stride: 2,
+  };
+  const review = marinaTrackReview(header);
+  assert.equal(
+    marinaTrackReview({ ...header, source_vrlog_sha256: "new-export" }),
+    undefined,
+  );
+  assert.equal(marinaTrackReview({ ...header, start_ns: "0" }), undefined);
+  const first = { id: "10", ...inside, spd: 1, c: "car" };
+  const second = { id: "1s", ...farAlongLane, spd: 2, c: "car" };
+  const other = { id: "unrelated" };
+  const before = { t: 26_024_321, tr: [first, second, other] };
+  const after = { t: 26_224_231, tr: [second, first, other] };
+  assert.deepEqual(review(before).tr, [first, other]);
+  assert.deepEqual(review(after).tr, [
+    { ...second, id: "10", replayFragmentId: "1s" },
+    other,
+  ]);
+  assert.deepEqual(after.tr, [second, first, other]);
+  const tracks = analyseStopFrames([review(before), review(after)], {
+    retainedHz: 5,
+  });
+  assert.equal(tracks.length, 1);
+  assert.deepEqual(
+    tracks[0].samples.map(({ speed, gap }) => [speed, gap]),
+    [
+      [1, false],
+      [2, true],
+    ],
+  );
 });

@@ -5,6 +5,7 @@
  * reload, and disposes of it on the way back out.
  */
 import { mountScenePlayer } from "./scene-player.js";
+import { marinaTrackReview } from "./marina-track-review.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
   marinaMinimumBoundary,
@@ -90,6 +91,7 @@ export async function mountSurveySite(
       pointCloudManifestURL: hasClip ? `${base}/clip/manifest.json` : null,
       ui: {
         siteId: config.siteId,
+        reviewFrameFor: marinaTrackReview,
         orbitPreview: anglePreview,
         startSeconds: granny?.start,
         featuredTrackId: granny?.id,

@@ -6,6 +6,7 @@ const { timelineFrames } = require("./surveys.js");
 module.exports = async () => {
   const { analyseStopFrames, captureCadence } =
     await import("../js/survey-stop-metrics.js");
+  const { marinaTrackReview } = await import("../js/marina-track-review.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
   if (!site)
     throw new Error(
@@ -15,11 +16,15 @@ module.exports = async () => {
   const part = path.join(dir, "part-000");
   const readPart = (name) =>
     JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
-  const tracks = analyseStopFrames(
-    timelineFrames(part, readPart("index.json").chunks),
-    captureCadence(readPart("header.json")),
-    { joinFragments: false },
-  );
+  const header = readPart("header.json");
+  const reviewFrame = marinaTrackReview(header);
+  const frames = timelineFrames(part, readPart("index.json").chunks);
+  function* reviewedFrames() {
+    for (const frame of frames) yield reviewFrame ? reviewFrame(frame) : frame;
+  }
+  const tracks = analyseStopFrames(reviewedFrames(), captureCadence(header), {
+    joinFragments: false,
+  });
   const granny = tracks.find(
     ({ id, classification }) => id === "13" && classification === "pedestrian",
   );

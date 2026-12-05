@@ -5,6 +5,7 @@ import {
   isShortHomeTrail,
 } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
+import { marinaTrackReview } from "./marina-track-review.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
   marinaMinimumBoundary,
@@ -54,6 +55,7 @@ async function mountHomeSurvey(root) {
       manifestURL: `${assets}/manifest.json`,
       ui: {
         siteId,
+        reviewFrameFor: marinaTrackReview,
         northAzimuthDeg,
         fixedCamera: start,
         startPaused: true,

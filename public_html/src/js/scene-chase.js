@@ -84,6 +84,7 @@ export function createChaseRig(upSensor, grounding) {
       const sample = frame.tr?.find((t) => t.id === track.id);
       if (
         !sample ||
+        sample.replayFragmentId !== previousTrack.replayFragmentId ||
         !hasChasePosition(sample) ||
         mask?.hides(sample) ||
         mask?.crosses(trackBoxAnchor(sample), trackBoxAnchor(previousTrack))
