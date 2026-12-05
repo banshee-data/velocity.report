@@ -79,19 +79,26 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.locator("[data-home-google-toggle]");
   const tracks = page.getByRole("region", {
-    name: "Grandma",
+    name: "Track 002r",
     exact: true,
   });
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
-  const stoppedBadge = page.locator('[data-track-minimum-popup="s"]');
-  await stoppedBadge.waitFor();
-  assert.equal(await stoppedBadge.innerText(), "Min\n0 mph");
-  const zeroOutline = page.locator("[data-zero-minimum-outline]");
-  assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
-  assert.ok(await zeroOutline.getAttribute("d"));
+  assert.match(
+    await tracks.innerText(),
+    /Accelerated while Grandma was crossing/,
+  );
+  assert.match(
+    await tracks.innerText(),
+    /1\.27 mph → 10\.71 mph · ≈4\.8 m closest gap/,
+  );
+  assert.equal(
+    await tracks.locator("[data-stop-crossing-approach]").count(),
+    1,
+  );
+  assert.equal(await tracks.locator("[data-stop-closest-approach]").count(), 1);
   assert.equal(
     await page
       .locator("[data-track-minimum-popup]")
@@ -187,9 +194,15 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  assert.equal(await tracks.getByRole("button").count(), 3);
+  assert.equal(await tracks.getByRole("button").count(), 4);
+  assert.equal(
+    await tracks
+      .getByRole("button", { name: "Car", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   assert.equal(await tracks.locator(homeStatRows).count(), 0);
-  assert.equal(await tracks.locator("[data-stop-minimum-callout]").count(), 0);
+  assert.equal(await tracks.locator("[data-stop-minimum-callout]").count(), 1);
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
     .waitFor();
@@ -351,9 +364,14 @@ test("the homepage loops its featured track and can continue the recording", asy
       /(data-home-config>)([^<]+)(<\/script>)/,
       (_, open, raw, close) => {
         const config = JSON.parse(raw);
-        const track = config.featuredTrack;
-        assert.equal(track.id, "13");
-        assert.equal(Math.round(track.end - track.start), 63);
+        const track = config.openingTrack;
+        assert.equal(track.id, "2r");
+        assert.equal(Math.round(track.end - track.start), 26);
+        track.encounter =
+          track.minimum =
+          track.trackMinimum =
+          track.trackMaximum =
+            null;
         // Exercise the actual end-of-range transition with a short excerpt.
         track.end = track.start + 1.5;
         track.samples = track.samples.filter(({ time }) => time <= track.end);
@@ -416,6 +434,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
         config.featuredTrack.samples = config.featuredTrack.samples.filter(
           ({ time }) => time >= config.featuredTrack.start,
         );
+        config.openingTrack = null;
         return open + JSON.stringify(config) + close;
       },
     );
@@ -445,7 +464,9 @@ test("home speed cards show the individual track and can return to Grandma", asy
   assert.ok(
     await grannyBadge.evaluate((badge) => {
       const layer = badge.parentElement;
-      const focusedOutline = layer.querySelector(".scene-review-outline path");
+      const focusedOutline = layer.querySelector(
+        "[data-featured-track-box] path",
+      );
       const corners = [
         ...focusedOutline
           .getAttribute("d")
@@ -493,16 +514,15 @@ test("home speed cards show the individual track and can return to Grandma", asy
   assert.equal(await loop.isEnabled(), true);
   assert.equal(await loop.getAttribute("aria-pressed"), "false");
   assert.match(await card.textContent(), /^\d+(?:\.\d+)? mph$/);
-  const minPopup = page.locator('[data-track-minimum-popup="2a"]');
-  await minPopup.waitFor();
-  assert.equal(await minPopup.innerText(), "Min\n0.02 mph");
   const grannyBox = page.locator("[data-featured-track-box]");
   const zIndex = (locator) =>
     locator.evaluate((node) => Number(getComputedStyle(node).zIndex));
   assert.ok(await grannyBox.locator("path").first().getAttribute("d"));
-  assert.ok((await zIndex(grannyBox)) > (await zIndex(minPopup)));
   assert.ok((await zIndex(grannyBadge)) > (await zIndex(grannyBox)));
   assert.ok((await zIndex(grannySpeed)) > (await zIndex(grannyBox)));
+  const selectedBox = page.locator("[data-selected-track-box]");
+  assert.ok(await selectedBox.locator("path").first().getAttribute("d"));
+  assert.ok((await zIndex(selectedBox)) > (await zIndex(grannyBadge)));
   const callout = page.locator("[data-stop-minimum-callout]");
   assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
   assert.equal(await callout.locator("line").count(), 1);
@@ -574,6 +594,9 @@ test("home speed popups stay near the object, hold their band colour and fade", 
         const config = JSON.parse(raw);
         // Keep the car in view after it has accelerated away from its minimum.
         for (const view of config.vantages) view.distance_m = 115;
+        // Include the earlier stationary track while its two-second badge is visible.
+        config.openingTrack = null;
+        config.featuredTrack.start = 13;
         return open + JSON.stringify(config) + close;
       },
     );
@@ -588,7 +611,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   const { start, end } = config.featuredTrack;
   const cards = new Map(config.trackCards);
   const [carStart, carEnd, , minimumTime] = cards.get("2a");
-  const [, stoppedEnd, , stoppedMinimum] = cards.get("s");
+  const [, , , stoppedMinimum] = cards.get("s");
   const [, , , , , maximumTime] = cards.get("13");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart, rangeEnd) => {
@@ -608,14 +631,17 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   const speed = page.locator('[data-track-card="2a"]');
   const stopped = page.locator('[data-track-minimum-popup="s"]');
   await stopped.waitFor();
-  const afterStoppedTrack = (stoppedEnd + stoppedMinimum + 10) / 2;
-  await seek(afterStoppedTrack, start, end);
-  await page.locator('[data-track-card="s"]').waitFor({ state: "detached" });
-  assert.equal(await stopped.count(), 0);
+  const zeroOutline = page.locator("[data-zero-minimum-outline]");
+  assert.equal(await stopped.innerText(), "Min\n0 mph");
+  assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
+  assert.ok(await zeroOutline.getAttribute("d"));
+  await seek(stoppedMinimum + 2.6, start, end);
+  await stopped.waitFor({ state: "detached" });
 
-  await seek(50.9, start, end);
+  await seek(minimumTime + 0.8, start, end);
   assert.equal(await speed.isVisible(), false);
-  await minimum.click();
+  // Grandma's label can cover the badge at this point in the replay.
+  await minimum.press("Enter", { timeout: 6000 });
   await page
     .getByRole("heading", { name: "Track 002a", exact: true })
     .waitFor();
@@ -642,15 +668,15 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(
     Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
   );
-  await seek(minimumTime + 9.3, carStart, carEnd);
+  await seek(minimumTime + 1.4, carStart, carEnd);
   await minimum.waitFor();
   assert.deepEqual(await style(minimum), popupStyle);
-  await seek(minimumTime + 10.25, carStart, carEnd);
+  await seek(minimumTime + 1.88, carStart, carEnd);
   await minimum.waitFor();
   const faded = await style(minimum);
   assert.equal(faded.colour, popupStyle.colour);
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
-  await seek(minimumTime + 11, carStart, carEnd);
+  await seek(minimumTime + 2.25, carStart, carEnd);
   await minimum.waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
   const maximum = page.locator('[data-track-maximum-popup="13"]');
@@ -663,13 +689,13 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.equal((await maxCallout.textContent()).trim(), "Max 3.93 mph");
   assert.equal(await plot.locator(".stop-track-maximum").count(), 1);
   const maxStyle = await style(maximum);
-  await seek(maximumTime + 9.3, start, end);
+  await seek(maximumTime + 1.4, start, end);
   assert.deepEqual(await style(maximum), maxStyle);
-  await seek(maximumTime + 10.25, start, end);
+  await seek(maximumTime + 1.88, start, end);
   const fadedMax = await style(maximum);
   assert.equal(fadedMax.colour, maxStyle.colour);
   assert.ok(fadedMax.opacity > 0 && fadedMax.opacity < 1);
-  await seek(maximumTime + 11, start, end);
+  await seek(maximumTime + 2.25, start, end);
   await maximum.waitFor({ state: "detached" });
   assert.equal(
     await page.locator('[data-track-minimum-popup="13"]').count(),
@@ -689,6 +715,7 @@ test("Marina replay shows the two reviewed fragments as one selectable track", a
   const page = await context.newPage();
   consoleError(page);
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
   const chart = page.locator("[data-home-track-chart] svg");
   await chart.getByText("10s", { exact: true }).click();
   const merged = page.locator('[data-track-card="10"]');

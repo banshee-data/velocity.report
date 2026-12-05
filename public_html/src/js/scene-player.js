@@ -1792,11 +1792,11 @@ export async function mountScenePlayer({
   }
 
   const projected = new THREE.Vector3();
-  function makeBoxOutline(widths, featured = false) {
+  function makeBoxOutline(widths, marker) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "scene-review-outline");
     svg.setAttribute("aria-hidden", "true");
-    if (featured) svg.setAttribute("data-featured-track-box", "");
+    if (marker) svg.setAttribute(marker, "");
     const paths = widths.map((width) => {
       const path = document.createElementNS(svg.namespaceURI, "path");
       path.setAttribute("stroke-width", width);
@@ -1815,7 +1815,12 @@ export async function mountScenePlayer({
   const outlinePaths =
     ui.reviewOutline && ui.labelLayer ? makeBoxOutline([5, 1, 3]) : null;
   const featuredOutlinePaths =
-    ui.trackCards && outlinePaths ? makeBoxOutline([5, 3], true) : null;
+    ui.trackCards && outlinePaths
+      ? makeBoxOutline([5, 3], "data-featured-track-box")
+      : null;
+  const selectedOutlinePaths = featuredOutlinePaths
+    ? makeBoxOutline([5, 3], "data-selected-track-box")
+    : null;
   if (outlinePaths) {
     outlinePaths[2].setAttribute("stroke", ZERO_MINIMUM_OUTLINE);
     outlinePaths[2].setAttribute("data-zero-minimum-outline", "");
@@ -1938,7 +1943,7 @@ export async function mountScenePlayer({
 
     let focusedLines = "";
     let zeroLines = "";
-    let colour = 0xffffff;
+    let colour = "#fff";
     const ids = ui.trackCards ? visuals.keys() : (focusedReviewTracks ?? []);
     for (const id of ids) {
       const visual = visuals.get(id);
@@ -1953,17 +1958,17 @@ export async function mountScenePlayer({
       const path = boxOutlinePath(visual?.edges, camera, width, height);
       if (!path) continue;
       if (zeroMinimum) zeroLines += path;
-      else {
-        colour = visual.colour;
+      if (focused) {
+        colour = zeroMinimum
+          ? ZERO_MINIMUM_OUTLINE
+          : `#${visual.colour.toString(16).padStart(6, "0")}`;
         focusedLines += path;
       }
     }
-    outlinePaths[0].setAttribute("d", focusedLines);
-    outlinePaths[1].setAttribute("d", focusedLines);
-    outlinePaths[1].setAttribute(
-      "stroke",
-      `#${colour.toString(16).padStart(6, "0")}`,
-    );
+    const focus = selectedOutlinePaths ?? outlinePaths;
+    focus[0].setAttribute("d", focusedLines);
+    focus[1].setAttribute("d", focusedLines);
+    focus[1].setAttribute("stroke", colour);
     outlinePaths[2].setAttribute("d", zeroLines);
   }
 

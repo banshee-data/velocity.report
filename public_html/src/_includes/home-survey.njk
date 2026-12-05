@@ -50,9 +50,16 @@
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
         <div class="home-track__details">
-          <h2 id="home-track-title" data-home-track-title>Grandma</h2>
+          <h2 id="home-track-title" data-home-track-title>{% if homepageSurvey.openingTrack %}Track {{ homepageSurvey.openingTrack.displayId }}{% else %}Grandma{% endif %}</h2>
+          <p class="home-track__risk" data-home-encounter hidden>
+            <strong>Accelerated while Grandma was crossing</strong>
+            <span data-home-encounter-values></span>
+          </p>
           <div class="home-track__controls" role="group" aria-label="Replay controls">
-            <button type="button" class="scene-chip" data-home-granny aria-pressed="true" disabled>Grandma</button>
+            {% if homepageSurvey.openingTrack %}
+            <button type="button" class="scene-chip" data-home-opening aria-pressed="true" disabled>Car</button>
+            {% endif %}
+            <button type="button" class="scene-chip" data-home-granny aria-pressed="{% if homepageSurvey.openingTrack %}false{% else %}true{% endif %}" disabled>Grandma</button>
             <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
             <button type="button" class="scene-chip" data-home-play disabled>Play</button>
           </div>

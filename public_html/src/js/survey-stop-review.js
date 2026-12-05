@@ -86,6 +86,7 @@ export function timeChart(track, width, { markBox = false } = {}) {
   const y = (mph) => 95 - (mph * 74) / upper;
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
+  const encounter = markBox ? track.encounter : null;
   const traces = new Map();
   for (let i = 1; i < samples.length; i++) {
     const newer = samples[i];
@@ -96,6 +97,10 @@ export function timeChart(track, width, { markBox = false } = {}) {
     traces.get(band).push(`M${point(samples[i - 1])}L${point(newer)}`);
   }
   let marks = "";
+  if (encounter) {
+    const { start, end } = encounter.approach;
+    marks += `<rect data-stop-crossing-approach x="${n(x(start.time), 1)}" y="20" width="${n(x(end.time) - x(start.time), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Accelerated while Grandma was crossing</title></rect>`;
+  }
   const labelEvery = Math.ceil(steps / 10);
   for (let step = 0; step <= steps; step++) {
     const speed = step * SPEED_STEP_MPH;
@@ -150,6 +155,11 @@ export function timeChart(track, width, { markBox = false } = {}) {
     const colour =
       event === "minimum" ? "#fff" : trackSpeedBand(speed, MPS_TO_MPH).css;
     marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>Track ${event} inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+  }
+  if (encounter) {
+    const { time, distance } = encounter.closest;
+    const xo = x(time);
+    marks += `<g data-stop-closest-approach><title>Closest estimated gap · ${distance.toFixed(1)} m at ${n(time - start, 1)}s</title>${line(xo, 20, xo, 95, 'stroke="#ffc45c" stroke-dasharray="3 3"')}</g>`;
   }
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';

@@ -37,6 +37,7 @@ async function mountHomeSurvey(root) {
     northAzimuthDeg,
     vantages,
     featuredTrack,
+    openingTrack,
     trackCards: cards,
   } = JSON.parse(find("config").textContent);
   const [start, end] = vantages;
@@ -61,7 +62,7 @@ async function mountHomeSurvey(root) {
         northAzimuthDeg,
         fixedCamera: start,
         startPaused: true,
-        startSeconds: featuredTrack.start,
+        startSeconds: (openingTrack ?? featuredTrack).start,
         wireframe: true,
         surveyTraffic: true,
         crosswalkPaint: marinaCrosswalkPaint(),
@@ -101,7 +102,14 @@ async function mountHomeSurvey(root) {
 
   const controller = new AbortController();
   const { signal } = controller;
-  tracks = mountFeaturedTrack(find, session, featuredTrack, trackCards, signal);
+  tracks = mountFeaturedTrack(
+    find,
+    session,
+    featuredTrack,
+    openingTrack,
+    trackCards,
+    signal,
+  );
   connectTrackPicking(canvas, session.interaction, tracks.select, signal);
   const stage = find("sticky");
   const header = document.querySelector(".site-header");

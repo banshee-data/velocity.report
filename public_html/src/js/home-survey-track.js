@@ -3,7 +3,8 @@ import {
   marinaLanes,
   marinaMinimumBoundary,
 } from "./marina-stop-lanes.js";
-import { formatSurveyTrackId } from "./survey-model.js";
+import { formatSurveyTrackId, MPS_TO_MPH } from "./survey-model.js";
+import { formatTrackSpeed } from "./survey-track-speed.js";
 import { timeAtChartPointer, timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
 
@@ -45,10 +46,20 @@ function laneMap(track) {
     </svg>`;
 }
 
-export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
+export function mountFeaturedTrack(
+  find,
+  session,
+  granny,
+  openingTrack,
+  trackCards,
+  signal,
+) {
   const loopButton = find("loop");
   const playButton = find("play");
   const grannyButton = find("granny");
+  const openingButton = find("opening");
+  const risk = find("encounter");
+  const riskValues = find("encounter-values");
   const title = find("track-title");
   const status = find("track-status");
   const plot = find("track-chart");
@@ -120,6 +131,16 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
       : `Track ${formatSurveyTrackId(track.id)}`;
     title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
+    openingButton?.setAttribute(
+      "aria-pressed",
+      String(track.id === openingTrack?.id),
+    );
+    const encounter = track.encounter;
+    risk.hidden = !encounter;
+    if (encounter) {
+      const { start, end } = encounter.approach;
+      riskValues.textContent = `${formatTrackSpeed(start.speed * MPS_TO_MPH)} → ${formatTrackSpeed(end.speed * MPS_TO_MPH)} · ≈${encounter.closest.distance.toFixed(1)} m closest gap`;
+    }
     loopButton.disabled = track.end <= track.start;
     map.innerHTML = laneMap(track);
     interaction.setReviewTracks([track.id], { focused: true });
@@ -145,11 +166,13 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
 
   async function select(id) {
     const revision = ++request;
-    if (id === granny.id) {
+    const featured =
+      id === granny.id ? granny : openingTrack?.id === id ? openingTrack : null;
+    if (featured) {
       showStatus("");
       playing = true;
       loop = true;
-      showTrack(granny);
+      showTrack(featured);
       setLoopRange();
       rewind();
       return;
@@ -247,6 +270,9 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   grannyButton.addEventListener("click", () => void select(granny.id), {
     signal,
   });
+  openingButton?.addEventListener("click", () => void select(openingTrack.id), {
+    signal,
+  });
   playButton.addEventListener(
     "click",
     () => {
@@ -256,7 +282,8 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     { signal },
   );
   playButton.disabled = grannyButton.disabled = false;
-  showTrack(granny);
+  if (openingButton) openingButton.disabled = false;
+  showTrack(openingTrack ?? granny);
   setLoopRange();
   const observer = new ResizeObserver(drawChart);
   observer.observe(plot);

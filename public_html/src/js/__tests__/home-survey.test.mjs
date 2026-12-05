@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
   HOME_MINIMUM_TRAIL_SECONDS,
   homeCameraVantage,
@@ -188,11 +189,43 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
   );
 });
 
-test("minimum popups begin at the sample, hold for ten seconds and fade", () => {
+test("speed popups begin at the sample and finish fading within two seconds", () => {
   assert.equal(speedEventPopupOpacity(19.999, 20), 0);
   assert.equal(speedEventPopupOpacity(20, 20), 1);
-  assert.equal(speedEventPopupOpacity(29.999, 20), 1);
-  assert.equal(speedEventPopupOpacity(30.25, 20), 0.5);
-  assert.equal(speedEventPopupOpacity(30.5, 20), 0);
-  assert.equal(speedEventPopupOpacity(30.25, 20, true), 0);
+  assert.equal(speedEventPopupOpacity(21.75, 20), 1);
+  assert.equal(speedEventPopupOpacity(21.875, 20), 0.5);
+  assert.equal(speedEventPopupOpacity(22, 20), 0);
+  assert.equal(speedEventPopupOpacity(21.875, 20, true), 1);
+});
+
+test("crossing review distinguishes speeding up on approach from entering an occupied crossing", () => {
+  const vehicle = { id: "car", trackMinimum: { time: 0, speed: 0.57 } };
+  const pedestrian = { id: "ped" };
+  const frame = (time, y, speed, x, support) => ({
+    t: time * 1e6,
+    tr: [
+      {
+        id: "car",
+        bx: 4,
+        by: y,
+        l: 2,
+        w: 2,
+        bh: -Math.PI / 2,
+        spd: speed,
+        support,
+      },
+      { id: "ped", bx: x, by: 6, l: 0.6, w: 0.6, bh: 0 },
+    ],
+  });
+  const frames = [
+    frame(0, 14, 0.57, 4),
+    frame(1, 11.8, 4.79, 1),
+    frame(2, 9.2, 5.7, -2.4),
+    frame(3, 6, 6, 4, "predicted"),
+  ];
+  const event = marinaCrossingEncounter(frames, vehicle, pedestrian);
+  assert.deepEqual(event.entry, { time: 2, pedestrianInCrossing: false });
+  assert.deepEqual(event.approach.end, { time: 1, speed: 4.79 });
+  assert.equal(event.closest.time, 1);
+  assert.ok(Math.abs(event.closest.distance - Math.hypot(1.7, 4.5)) < 1e-9);
 });

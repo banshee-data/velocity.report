@@ -1,2 +1,3 @@
 - Renamed the featured Marina pedestrian to Grandma and drew independent lane lines, direction arrows and crossing paint over optional Google scenery at their registered positions.
 - Added maximum-speed popups and speed-chart markers for sampled speeds inside the Marina homepage scoring box.
+- Opened the Marina homepage on the reviewed 26-second car loop. The chart highlights its acceleration during Grandma's crossing and the closest estimated gap between their LiDAR boxes. Min and Max popups now clear within two seconds.
