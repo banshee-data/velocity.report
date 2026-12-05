@@ -22,6 +22,8 @@ const site = "columbus-broadway";
 const first = `/surveys/${site}/`;
 const second = "/surveys/ashbury-downey/";
 const status = "[data-scenery-status]";
+const homeStatRows =
+  "[data-home-track-speed], [data-home-track-minimum], [data-home-lane-minimum]";
 const consoleError = (page) =>
   page.on("pageerror", (error) => {
     throw error;
@@ -130,6 +132,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
   assert.equal(seenVideo.length, 0);
+  assert.equal(await tracks.locator(homeStatRows).count(), 0);
   const stage = page.locator("[data-home-sticky]");
   const stickyTop = await stage.evaluate((element) => {
     const top = Number.parseFloat(getComputedStyle(element).top);
@@ -185,14 +188,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
   assert.equal(await tracks.getByRole("button").count(), 3);
-  assert.equal(
-    await tracks.locator("[data-home-track-minimum]").isVisible(),
-    false,
-  );
-  assert.equal(
-    await tracks.locator("[data-home-lane-minimum]").isVisible(),
-    false,
-  );
+  assert.equal(await tracks.locator(homeStatRows).count(), 0);
   assert.equal(await tracks.locator("[data-stop-minimum-callout]").count(), 0);
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
@@ -233,14 +229,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     (x) =>
       document.querySelector("[data-stop-playhead]")?.getAttribute("x1") !== x,
     pausedAt,
-  );
-  assert.equal(
-    await tracks.locator("[data-home-track-speed]").isVisible(),
-    false,
-  );
-  assert.equal(
-    await tracks.locator("[data-home-lane-name]").isVisible(),
-    false,
   );
   assert.equal(await tracks.locator("figcaption").isVisible(), false);
   assert.equal(
@@ -396,8 +384,9 @@ test("the homepage loops its featured track and can continue the recording", asy
   await page.getByRole("button", { name: "Loop", exact: true }).click();
   await page.waitForFunction(
     () =>
-      document.querySelector("[data-home-track-speed]")?.textContent ===
-      "Track outside the current replay time",
+      document
+        .querySelector("[data-stop-playhead]")
+        ?.getAttribute("visibility") === "hidden",
   );
   await page.getByRole("button", { name: "Loop", exact: true }).click();
   await page.waitForFunction(
@@ -517,14 +506,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const callout = page.locator("[data-stop-minimum-callout]");
   assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
   assert.equal(await callout.locator("line").count(), 1);
-  assert.equal(
-    await page.locator("[data-home-track-minimum]").textContent(),
-    "Track min 0.02 mph",
-  );
-  assert.match(
-    await page.locator("[data-home-lane-minimum]").textContent(),
-    /^Lane min 0\.02 mph/,
-  );
+  assert.equal(await page.locator(homeStatRows).count(), 0);
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
   assert.deepEqual(await ticks.allTextContents(), [
     "0s",
@@ -676,10 +658,6 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
     0,
   );
   assert.equal(await plot.locator("[data-stop-minimum-callout]").count(), 0);
-  assert.equal(
-    await page.locator("[data-home-track-minimum]").isVisible(),
-    false,
-  );
 });
 
 test("Marina replay shows the two reviewed fragments as one selectable track", async (t) => {

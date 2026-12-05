@@ -24,6 +24,7 @@ accepted lanes to velocity.report as the snapshot the speed reports read.
   (W10: fields, proposals, review) and
   [LANES-AND-LIMITS](https://github.com/banshee-data/gerardus/blob/main/docs/plans/LANES-AND-LIMITS.md)
   (W1c: the limit tags)
+- **Editing extension:** [crosswalks and scoring outlines](lidar-visualiser-crosswalk-editing-plan.md) covers operator-edited paint, crossing areas and parity with published surveys.
 - **Canonical:** [Gerardus alignment pane](../ui/visualiser/gerardus-alignment.md)
 
 What the painter draws is measured or inferred geometry at its acquisition time: the field is
