@@ -2,3 +2,4 @@
 - Made the homepage speed timeline seek on clicks and taps, let readers loop a selected track, and padded displayed survey track IDs to four characters.
 - Applied the reviewed `0010` to `001s` identity handoff at 26.224231 s for one Marina export. The replay uses `0010` throughout, holds the original sampled positions and speeds on either side of the handoff, and breaks the trail and speed chart between them. Published recording files retain both original tracks.
 - Moved the homepage speed badges above every tracked road user and put Granny’s name below her box in larger type. Showed each measured track minimum in its own colour beside the object for ten replay seconds before fading it.
+- Set the homepage’s default trail cutoff to three seconds and filled the affected boxes red in debug preview. Centred two-line minimum badges below the objects and added a chart callout for the measured minimum. Granny’s replay shows her speed and omits minimums.

@@ -712,6 +712,28 @@ describe("capture-time trail segments", () => {
     ]);
     assert.equal(edges.length, 0);
   });
+  test("debug highlighting fills even outline-only vehicles and restores their normal fill", () => {
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x123456);
+    visual.setVisible(true, true);
+    assert.equal(visual.fill.visible, false);
+    visual.setTrailHighlight(true);
+    visual.setOpacity(0.7);
+    visual.setVisible(true, true);
+    assert.equal(visual.fill.visible, true);
+    assert.equal(visual.fill.material.color.getHex(), 0xff425a);
+    assert.equal(visual.fill.material.opacity, 0.78);
+    visual.setColour(0xabcdef);
+    assert.equal(visual.fill.material.color.getHex(), 0xff425a);
+    visual.setTrailHighlight(false);
+    visual.setOpacity(0.7);
+    visual.setVisible(true, true);
+    assert.equal(visual.fill.material.color.getHex(), 0xabcdef);
+    assert.equal(visual.fill.material.depthTest, true);
+    assert.equal(visual.fill.visible, false);
+    visual.dispose(scene);
+  });
+
   test("renders disconnected styled edges, respects toggles and disposes objects", () => {
     const scene = new THREE.Scene();
     const visual = new TrackVisual(scene, 0x123456);

@@ -53,6 +53,7 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
   const title = find("track-title");
   const current = find("track-speed");
   const minimum = find("track-minimum");
+  const laneMinimum = find("lane-minimum");
   const laneSpeed = find("lane-speed");
   const laneName = find("lane-name");
   const status = find("track-status");
@@ -129,6 +130,7 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
     loopButton.disabled = track.end <= track.start;
+    minimum.hidden = laneMinimum.hidden = isGranny;
     minimum.textContent = track.trackMinimum
       ? `Track min ${speed(track.trackMinimum)}`
       : "Track min —";

@@ -32,8 +32,7 @@ module.exports = async () => {
     throw new Error(
       "The Marina–Broderick replay is missing Granny’s pedestrian track (13).",
     );
-  const { id, samples, start, end, classification, minimum, trackMinimum } =
-    granny;
+  const { id, samples, start, end, classification } = granny;
   return {
     siteId: site.id,
     surveyPage: site.page,
@@ -60,10 +59,8 @@ module.exports = async () => {
     featuredTrack: {
       id,
       classification,
-      trackMinimum,
       start,
       end,
-      minimum,
       samples: samples.map(
         ({ time, x, y, speed, usable, gap, lane, inMinimumBox }) => ({
           time,
@@ -77,19 +74,22 @@ module.exports = async () => {
         }),
       ),
     },
-    trackCards: tracks.map(({ id, start, end, trackMinimum }) => [
-      id,
-      [
-        start,
-        end,
-        trackMinimum?.speed ?? null,
-        trackMinimum && {
-          time: trackMinimum.time,
-          x: trackMinimum.bx ?? trackMinimum.x,
-          y: trackMinimum.by ?? trackMinimum.y,
-          z: trackMinimum.z,
-        },
-      ],
-    ]),
+    trackCards: tracks.map(({ id, start, end, trackMinimum }) => {
+      const minimum = id === granny.id ? null : trackMinimum;
+      return [
+        id,
+        [
+          start,
+          end,
+          minimum?.speed ?? null,
+          minimum && {
+            time: minimum.time,
+            x: minimum.bx ?? minimum.x,
+            y: minimum.by ?? minimum.y,
+            z: minimum.z,
+          },
+        ],
+      ];
+    }),
   };
 };

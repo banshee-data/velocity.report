@@ -56,6 +56,18 @@ function minimumMarker(minimum, start, x, y, allowance) {
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
+function trackMinimumCallout(mph, markerX, markerY, width) {
+  const text = `Min ${formatTrackSpeed(mph)}`;
+  const edge = text.length * 3.5 + 4;
+  const labelX = Math.min(width - edge, Math.max(edge, markerX));
+  const labelY = markerY < 38 ? markerY + 23 : markerY - 17;
+  const lineEnd = labelY + (labelY > markerY ? -10 : 4);
+  return `<g class="stop-track-minimum-callout" data-stop-minimum-callout>
+    ${line(markerX, markerY, labelX, lineEnd, 'stroke="currentColor"')}
+    <text x="${n(labelX, 1)}" y="${n(labelY, 1)}" text-anchor="middle">${text}</text>
+  </g>`;
+}
+
 export function timeChart(track, width, { markBox = false } = {}) {
   const samples = track.samples.filter((row) => row.usable);
   if (!samples.length) return { html: "", x: null, timeAt: null };
@@ -126,7 +138,10 @@ export function timeChart(track, width, { markBox = false } = {}) {
   if (track.trackMinimum) {
     const { time, speed } = track.trackMinimum;
     const mph = speed * MPS_TO_MPH;
-    marks += `<circle class="stop-track-minimum" cx="${n(x(time), 1)}" cy="${n(y(mph), 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+    const markerX = x(time);
+    const markerY = y(mph);
+    if (markBox) marks += trackMinimumCallout(mph, markerX, markerY, width);
+    marks += `<circle class="stop-track-minimum" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';

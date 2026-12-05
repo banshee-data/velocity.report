@@ -1,4 +1,4 @@
-export const HOME_MINIMUM_TRAIL_SECONDS = 5;
+export const HOME_MINIMUM_TRAIL_SECONDS = 3;
 
 // Compare the recorded track lifetime, in microseconds, with the cutoff.
 export function isShortHomeTrail(track, minimumSeconds) {

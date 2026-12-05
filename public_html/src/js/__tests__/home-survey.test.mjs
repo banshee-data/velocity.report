@@ -125,7 +125,9 @@ test("a speed plot shows five-second ticks and a fractional track endpoint", () 
 });
 
 test("home trail filtering uses the recorded track lifetime and keeps tracks exactly at the cutoff", () => {
-  assert.equal(HOME_MINIMUM_TRAIL_SECONDS, 5);
+  assert.equal(HOME_MINIMUM_TRAIL_SECONDS, 3);
+  assert.ok(isShortHomeTrail([20, 22.999999], HOME_MINIMUM_TRAIL_SECONDS));
+  assert.ok(!isShortHomeTrail([20, 23], HOME_MINIMUM_TRAIL_SECONDS));
   assert.ok(isShortHomeTrail([20, 24.999999], 5));
   assert.ok(!isShortHomeTrail([17.024327, 22.024327], 5));
   assert.ok(isShortHomeTrail([20, 25], 10));

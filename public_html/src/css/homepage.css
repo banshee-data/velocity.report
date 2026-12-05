@@ -1537,7 +1537,8 @@ section {
 }
 .home-survey__labels .scene-label--minimum {
   transform: none;
-  font-size: calc(var(--home-speed-label-size) * 1.4);
+  font-size: calc(var(--home-speed-label-size) * 1.12);
+  text-align: center;
   z-index: 1000000;
 }
 .home-survey__labels .scene-label[data-speed-tone="extreme"] {

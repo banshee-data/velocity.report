@@ -86,7 +86,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   const stoppedBadge = page.locator('[data-track-minimum-popup="s"]');
   await stoppedBadge.waitFor();
-  assert.equal(await stoppedBadge.textContent(), "Min 0 mph");
+  assert.equal(await stoppedBadge.innerText(), "Min\n0 mph");
   const zeroOutline = page.locator("[data-zero-minimum-outline]");
   assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
   assert.ok(await zeroOutline.getAttribute("d"));
@@ -186,13 +186,14 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
   assert.equal(await tracks.getByRole("button").count(), 3);
   assert.equal(
-    await tracks.locator("[data-home-track-minimum]").textContent(),
-    "Track min 0.02 mph",
+    await tracks.locator("[data-home-track-minimum]").isVisible(),
+    false,
   );
-  assert.match(
-    await tracks.locator("[data-home-lane-minimum]").textContent(),
-    /Lane min 3\.22 mph · Marina westbound outer/,
+  assert.equal(
+    await tracks.locator("[data-home-lane-minimum]").isVisible(),
+    false,
   );
+  assert.equal(await tracks.locator("[data-stop-minimum-callout]").count(), 0);
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
     .waitFor();
@@ -244,7 +245,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(await tracks.locator("figcaption").isVisible(), false);
   assert.equal(
     await tracks.locator("[data-home-lane-speed]").isVisible(),
-    true,
+    false,
   );
   assert.equal(await tracks.isVisible(), true);
   assert.equal(
@@ -368,7 +369,6 @@ test("the homepage loops its featured track and can continue the recording", asy
         // Exercise the actual end-of-range transition with a short excerpt.
         track.end = track.start + 1.5;
         track.samples = track.samples.filter(({ time }) => time <= track.end);
-        track.minimum = null;
         return open + JSON.stringify(config) + close;
       },
     );
@@ -481,7 +481,10 @@ test("home speed cards show the individual track and can return to Granny", asyn
   assert.match(await card.textContent(), /^\d+(?:\.\d+)? mph$/);
   const minPopup = page.locator('[data-track-minimum-popup="2a"]');
   await minPopup.waitFor();
-  assert.equal(await minPopup.textContent(), "Min 0.02 mph");
+  assert.equal(await minPopup.innerText(), "Min\n0.02 mph");
+  const callout = page.locator("[data-stop-minimum-callout]");
+  assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
+  assert.equal(await callout.locator("line").count(), 1);
   assert.equal(
     await page.locator("[data-home-track-minimum]").textContent(),
     "Track min 0.02 mph",
@@ -536,7 +539,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
   );
 });
 
-test("home minimum popup holds its band colour then fades on the replay clock", async (t) => {
+test("home minimum popup stays centred, holds its band colour and fades", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -546,12 +549,14 @@ test("home minimum popup holds its band colour then fades on the replay clock", 
   const page = await context.newPage();
   consoleError(page);
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
-  const track = await page
+  const config = await page
     .locator("[data-home-config]")
-    .evaluate((node) => JSON.parse(node.textContent).featuredTrack);
-  const minimumTime = track.trackMinimum.time;
+    .evaluate((node) => JSON.parse(node.textContent));
+  const { start, end } = config.featuredTrack;
+  const [carStart, carEnd, , sample] = new Map(config.trackCards).get("2a");
+  const minimumTime = sample.time;
   const plot = page.locator("[data-home-track-chart]");
-  const seek = async (seconds) => {
+  const seek = async (seconds, rangeStart, rangeEnd) => {
     await plot.scrollIntoViewIfNeeded();
     const point = await plot.evaluate(
       (element, fraction) => {
@@ -560,17 +565,23 @@ test("home minimum popup holds its band colour then fades on the replay clock", 
         const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
         return { x: point.x, y: point.y };
       },
-      (seconds - track.start) / (track.end - track.start),
+      (seconds - rangeStart) / (rangeEnd - rangeStart),
     );
     await page.mouse.click(point.x, point.y);
   };
-  const minimum = page.locator('[data-track-minimum-popup="13"]');
-  const speed = page.locator('[data-track-card="13"]');
-  await seek(minimumTime - 0.5);
+  const minimum = page.locator('[data-track-minimum-popup="2a"]');
+  const speed = page.locator('[data-track-card="2a"]');
+  await seek(50.9, start, end);
+  await speed.waitFor();
+  await speed.press("Enter");
+  await page
+    .getByRole("heading", { name: "Track 002a", exact: true })
+    .waitFor();
+  await seek(minimumTime - 0.5, carStart, carEnd);
   assert.equal(await minimum.count(), 0);
-  await seek(minimumTime + 0.5);
+  await seek(minimumTime + 0.5, carStart, carEnd);
   await minimum.waitFor();
-  assert.equal(await minimum.textContent(), "Min 0.02 mph");
+  assert.equal(await minimum.innerText(), "Min\n0.02 mph");
   const style = (locator) =>
     locator.evaluate((node) => {
       const computed = getComputedStyle(node);
@@ -580,31 +591,36 @@ test("home minimum popup holds its band colour then fades on the replay clock", 
         opacity: Number(computed.opacity),
       };
     });
-  const assertClearOfName = async () => {
-    const name = await page.locator("[data-track-label-below]").boundingBox();
-    const popup = await minimum.boundingBox();
-    assert.ok(
-      popup.x >= name.x + name.width || popup.y >= name.y + name.height,
-    );
-  };
-  await assertClearOfName();
+  const popup = await minimum.boundingBox();
+  const top = await speed.boundingBox();
+  assert.ok(Math.abs(popup.x + popup.width / 2 - top.x - top.width / 2) < 1);
+  assert.ok(popup.y > top.y + top.height);
   const popupStyle = await style(minimum);
   assert.equal(popupStyle.colour, "rgb(134, 239, 172)");
-  assert.ok(Math.abs(popupStyle.size / (await style(speed)).size - 1.4) < 0.01);
-  await seek(minimumTime + 9.3);
+  assert.ok(
+    Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
+  );
+  await seek(minimumTime + 9.3, carStart, carEnd);
   await minimum.waitFor();
   assert.deepEqual(await style(minimum), popupStyle);
-  await seek(minimumTime + 10.25);
+  await seek(minimumTime + 10.25, carStart, carEnd);
   await minimum.waitFor();
   const faded = await style(minimum);
   assert.equal(faded.colour, popupStyle.colour);
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
-  await seek(minimumTime + 11);
+  await seek(minimumTime + 11, carStart, carEnd);
   await minimum.waitFor({ state: "detached" });
-  await page.setViewportSize({ width: 390, height: 900 });
-  await seek(minimumTime + 0.7);
-  await minimum.waitFor();
-  await assertClearOfName();
+  await page.getByRole("button", { name: "Granny", exact: true }).click();
+  await seek(60.5, start, end);
+  assert.equal(
+    await page.locator('[data-track-minimum-popup="13"]').count(),
+    0,
+  );
+  assert.equal(await plot.locator("[data-stop-minimum-callout]").count(), 0);
+  assert.equal(
+    await page.locator("[data-home-track-minimum]").isVisible(),
+    false,
+  );
 });
 
 test("Marina replay shows the two reviewed fragments as one selectable track", async (t) => {
@@ -655,14 +671,14 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
     name: "Minimum trail duration",
   });
   const summary = controls.locator("output");
-  assert.equal(await cutoff.inputValue(), "5");
-  assert.match(await summary.textContent(), /5 s · 1,432 tracks filtered/);
+  assert.equal(await cutoff.inputValue(), "3");
+  assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
   await cutoff.press("Home");
   assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
   await cutoff.press("End");
   assert.match(await summary.textContent(), /20 s · 1,704 tracks filtered/);
   await controls
-    .getByRole("checkbox", { name: "Show filtered trails in red" })
+    .getByRole("checkbox", { name: "Show filtered tracks in red" })
     .tap();
   assert.match(await summary.textContent(), /20 s · 1,704 tracks flagged/);
 

@@ -489,7 +489,7 @@ const labelCorner = new THREE.Vector3();
 
 /** Anchors a badge to the roof or a projected box edge. */
 export function projectTrackLabel(projected, box, camera, edge = "roof") {
-  const below = edge === "bottom" || edge === "bottom-right";
+  const below = edge === "bottom";
   projected
     .set(0, below ? 0 : box.scale.y / 2, 0)
     .applyQuaternion(box.quaternion)
@@ -507,8 +507,6 @@ export function projectTrackLabel(projected, box, camera, edge = "roof") {
       projected.y = below
         ? Math.min(projected.y, labelCorner.y)
         : Math.max(projected.y, labelCorner.y);
-      if (edge === "bottom-right")
-        projected.x = Math.max(projected.x, labelCorner.x);
     }
   }
   return (
@@ -540,6 +538,7 @@ export class TrackVisual {
   constructor(scene, colour) {
     this.colour = colour;
     this.opacity = 1;
+    this.trailHighlighted = false;
     this.sceneryOutline = null;
     const geometry = createTrackBoxGeometry();
     const materials = createTrackBoxMaterials(colour);
@@ -589,7 +588,7 @@ export class TrackVisual {
     this.colour = colour;
     this.edges.material.color.setHex(colour);
     this.sceneryOutline?.setColour(colour);
-    this.fill.material.color.setHex(colour);
+    if (!this.trailHighlighted) this.fill.material.color.setHex(colour);
     this.trail.material.color.setHex(colour);
     const observed = this.segmentLines.get("observed")?.material;
     if (observed && !observed.vertexColors) observed.color.setHex(colour);
@@ -866,12 +865,22 @@ export class TrackVisual {
     this.ribbon.renderOrder = this.sceneryOutline ? 1 : 0;
   }
 
+  setTrailHighlight(highlighted) {
+    if (this.trailHighlighted === highlighted) return;
+    this.trailHighlighted = highlighted;
+    this.fill.material.color.setHex(
+      highlighted ? SHORT_TRAIL_COLOUR : this.colour,
+    );
+    this.fill.material.depthTest = !highlighted;
+  }
+
   setOpacity(opacity) {
     this.opacity = opacity;
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
     this._syncBeamVisibility();
-    this.fill.material.opacity =
-      (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
+    this.fill.material.opacity = this.trailHighlighted
+      ? 0.78
+      : (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
     if (this.ribbon)
       this.ribbon.material.opacity =
         (this.sceneryOutline ? 1 : VEHICLE_RIBBON_OPACITY) * opacity;
@@ -888,7 +897,7 @@ export class TrackVisual {
   setVisible(visible, outlineOnly = this.outlineOnly) {
     this.outlineOnly = outlineOnly;
     this.edges.visible = visible;
-    this.fill.visible = visible && !outlineOnly;
+    this.fill.visible = visible && (!outlineOnly || this.trailHighlighted);
     this.boxesVisible = visible;
     this._syncBeamVisibility();
     this._syncTrailVisibility();
@@ -1717,7 +1726,6 @@ export async function mountScenePlayer({
     : [];
   const minimumLabels = new Map();
   let featuredName;
-  let featuredNameSize;
   let featuredVisual;
 
   function labelFor(id) {
@@ -1767,17 +1775,12 @@ export async function mountScenePlayer({
   function positionHomeAnnotations(camera, width, height) {
     if (!ui.trackCards) return;
 
-    let nameBounds;
     if (featuredVisual && !featuredName) {
       featuredName = document.createElement("span");
       featuredName.className = "scene-label scene-label--name";
       featuredName.dataset.trackLabelBelow = "";
       featuredName.textContent = "Granny";
       ui.labelLayer.appendChild(featuredName);
-      featuredNameSize = {
-        width: featuredName.offsetWidth,
-        height: featuredName.offsetHeight,
-      };
     }
     if (featuredName) {
       const box = featuredVisual?.edges;
@@ -1786,11 +1789,6 @@ export async function mountScenePlayer({
       if (!featuredName.hidden) {
         const x = ((projected.x + 1) / 2) * width;
         const y = ((1 - projected.y) / 2) * height + 4;
-        nameBounds = {
-          right: x + featuredNameSize.width / 2,
-          top: y,
-          bottom: y + featuredNameSize.height,
-        };
         featuredName.style.left = `${x}px`;
         featuredName.style.top = `${y}px`;
       }
@@ -1807,8 +1805,7 @@ export async function mountScenePlayer({
         if (!opacity) continue;
         const box = visuals.get(event.id)?.edges;
         let inView =
-          box?.visible &&
-          projectTrackLabel(projected, box, camera, "bottom-right");
+          box?.visible && projectTrackLabel(projected, box, camera, "bottom");
         if (!inView) {
           const position =
             surveyGrounding?.onGround(event.position) ?? event.position;
@@ -1826,7 +1823,11 @@ export async function mountScenePlayer({
           const el = document.createElement("span");
           el.className = "scene-label scene-label--minimum";
           el.dataset.trackMinimumPopup = event.id;
-          el.textContent = `Min ${formatTrackSpeed(event.speed * MPS_TO_MPH)}`;
+          el.append(
+            "Min ",
+            document.createElement("br"),
+            formatTrackSpeed(event.speed * MPS_TO_MPH),
+          );
           const colour =
             event.speed === 0
               ? ZERO_MINIMUM_OUTLINE
@@ -1836,17 +1837,10 @@ export async function mountScenePlayer({
           badge = { el, width: el.offsetWidth, height: el.offsetHeight };
           minimumLabels.set(event.id, badge);
         }
-        let x = ((projected.x + 1) / 2) * width + 8;
-        let y = ((1 - projected.y) / 2) * height + 6;
+        const x = ((projected.x + 1) / 2) * width - badge.width / 2;
+        const y = ((1 - projected.y) / 2) * height + 4;
         const maxX = width - badge.width - 4;
         const maxY = height - badge.height - 4;
-        if (nameBounds && event.id === ui.featuredTrackId) {
-          if (nameBounds.right + 4 <= maxX)
-            x = Math.max(x, nameBounds.right + 4);
-          else if (nameBounds.bottom + 4 <= maxY)
-            y = Math.max(y, nameBounds.bottom + 4);
-          else y = Math.min(y, nameBounds.top - badge.height - 4);
-        }
         badge.el.style.left = `${Math.max(0, Math.min(x, maxX))}px`;
         badge.el.style.top = `${Math.max(0, Math.min(y, maxY))}px`;
         badge.el.style.opacity = String(opacity);
@@ -2110,13 +2104,14 @@ export async function mountScenePlayer({
         : !trackSpeedReview && reviewTracks.size && !reviewing
           ? 0.35
           : speedBandOpacity(t.id, bandMembers);
+      const trailDisplay = ui.trailDisplay?.(t.id);
+      const highlightTrail = trailDisplay === "highlight";
+      v.setTrailHighlight(highlightTrail);
       v.setOpacity(opacity);
       v.setVisible(state.boxesVisible, speedCodedVehicle && !reviewing);
-      const trailDisplay = ui.trailDisplay?.(t.id);
       v.setTrailVisible(state.trailsVisible && trailDisplay !== "hide");
       if (trailDisplay !== "hide") {
         const trail = trailsByTrack?.get(t.id) ?? [];
-        const highlightTrail = trailDisplay === "highlight";
         if (
           speedCodedVehicle &&
           (trackSpeedReview ? trail.at(-1)?.rear : !reviewing)

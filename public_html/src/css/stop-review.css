@@ -29,6 +29,13 @@
   fill: var(--mute);
   font: 10px var(--mono);
 }
+.home-track .stop-review__chart .stop-track-minimum-callout text {
+  paint-order: stroke;
+  fill: var(--text);
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
 .home-track .stop-review__chart .stop-grid {
   stroke: var(--line-2);
 }
