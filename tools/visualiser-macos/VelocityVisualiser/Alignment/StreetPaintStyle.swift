@@ -59,6 +59,7 @@ enum StreetPaintTool: String, CaseIterable, Identifiable, Sendable {
     case space
     case row
     case driveway
+    case stopLine
     /// Splits a travel lane where its limit changes along the street.
     case split
     /// Joins a travel lane to the one that continues it.
@@ -73,6 +74,7 @@ enum StreetPaintTool: String, CaseIterable, Identifiable, Sendable {
         case .lane: return "Lane"
         case .space: return "Space"
         case .row: return "Row"
+        case .stopLine: return "Stop line"
         case .driveway: return "Driveway"
         case .split: return "Split at sign"
         case .join: return "Join lanes"
@@ -86,6 +88,7 @@ enum StreetPaintTool: String, CaseIterable, Identifiable, Sendable {
         case .lane: return "arrow.up.forward"
         case .space: return "parkingsign"
         case .row: return "rectangle.split.3x1"
+        case .stopLine: return "line.diagonal"
         case .driveway: return "road.lanes"
         case .split: return "scissors"
         case .join: return "link"
@@ -104,6 +107,7 @@ enum StreetPaintTool: String, CaseIterable, Identifiable, Sendable {
         case .space: return "Click the corners of the space; Return or a double-click finishes."
         case .row:
             return "Click two points along the kerb: the row runs between them, on the street side."
+        case .stopLine: return "Click both ends of the painted stop line within the approach lane."
         case .driveway: return "Click the two ends of the kerb cut."
         case .split:
             return
@@ -121,12 +125,13 @@ enum StreetPaintTool: String, CaseIterable, Identifiable, Sendable {
         case .surface: return .surface
         case .lane: return .travelLane
         case .space, .row: return .parkingSpace
+        case .stopLine: return .stopLine
         case .driveway: return .driveway
         }
     }
 
     /// Whether the tool finishes by itself after two clicks.
-    var finishesAtTwo: Bool { self == .row || self == .driveway }
+    var finishesAtTwo: Bool { self == .row || self == .driveway || self == .stopLine }
 }
 
 enum StreetPaintStyle {
@@ -189,6 +194,8 @@ enum StreetPaintStyle {
         case .surface: return surfaceColour(mark.tags[StreetUseTags.surface])
         case .travelLane: return laneColour(mark.tags[StreetUseTags.laneType])
         case .parkingSpace: return spaceColour(mark.tags[StreetUseTags.spaceType])
+        case .stopZone: return SIMD4(0.2, 0.85, 0.78, 1)
+        case .stopLine: return SIMD4(1, 1, 1, 1)
         case .driveway: return driveway
         }
     }
@@ -230,7 +237,7 @@ enum StreetPaintStyle {
         let points = mark.points
         guard points.count >= 2 else { return }
         switch mark.kind {
-        case .surface:
+        case .surface, .stopZone:
             out.fill(points, colour: SIMD4(colour.x, colour.y, colour.z, fillAlpha))
             out.polyline(points, closed: true, colour: SIMD4(colour.x, colour.y, colour.z, 0.9))
         case .parkingSpace:
@@ -250,6 +257,7 @@ enum StreetPaintStyle {
             for arrow in StreetGeometry.laneArrows(mark.plan, spacing: arrowSpacingM) {
                 out.chevron(at: SIMD3(arrow.at, z), bearing: arrow.bearing, colour: colour)
             }
+        case .stopLine: out.polyline(points, closed: false, colour: colour)
         case .driveway:
             out.band(points, width: drivewayWidthM, colour: colour)
             out.polyline(points, closed: false, colour: colour)

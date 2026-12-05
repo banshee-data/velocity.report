@@ -84,6 +84,8 @@ struct LaneSnapshotRequest: Codable, Equatable, Sendable {
         case .travelLane: return "travel_lane"
         case .surface: return "surface"
         case .parkingSpace: return "parking_space"
+        case .laneMarking: return "lane_marking"
+        case .other: return "other"
         case .driveway: return "driveway"
         default: return "unspecified"
         }

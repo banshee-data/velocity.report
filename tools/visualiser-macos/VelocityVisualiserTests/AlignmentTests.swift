@@ -1120,6 +1120,8 @@ final class FakeAlignmentService: AlignmentServiceClient, @unchecked Sendable {
     var reviews: [Gerardus_Align_V1alpha1_ReviewRegistrationRequest] = []
     var reviewBatches: [Gerardus_Align_V1alpha1_ReviewRegistrationsRequest] = []
     var reviewFailure: RPCError?
+    /// Optional real street-edit transport for the isolated integration fixture.
+    var streetTransport: GerardusClient?
     var streetUseFailure: RPCError?
     /// Runs whose review is refused with FAILED_PRECONDITION, as Gerardus
     /// refuses a j1 whose scan's accepted pose changed since RefineSite ran.
@@ -1627,6 +1629,9 @@ final class FakeAlignmentService: AlignmentServiceClient, @unchecked Sendable {
     func listStreetUse(l16Token: String) async throws -> [Gerardus_Align_V1alpha1_StreetUseFeature]
     {
         log("ListStreetUse")
+        if let streetTransport {
+            return try await streetTransport.listStreetUse(l16Token: l16Token)
+        }
         guard let streetUse else { throw RPCError(code: .unimplemented, message: "ListStreetUse") }
         return streetUse
     }
@@ -1639,6 +1644,7 @@ final class FakeAlignmentService: AlignmentServiceClient, @unchecked Sendable {
         _ request: Gerardus_Align_V1alpha1_EditStreetUseRequest
     ) async throws -> Gerardus_Align_V1alpha1_EditStreetUseResponse {
         log("EditStreetUse")
+        if let streetTransport { return try await streetTransport.editStreetUse(request) }
         streetUseEdits.append(request)
         if let streetUseFailure { throw streetUseFailure }
         guard !request.author.isEmpty else {

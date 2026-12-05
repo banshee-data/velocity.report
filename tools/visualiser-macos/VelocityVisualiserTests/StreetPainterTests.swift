@@ -64,11 +64,16 @@ private let columbus = AlignmentSite(
     description: "S2 archive: Columbus at Broadway (33.9 min across 7 captures)",
     sensorID: "hesai-pandar40p", latitude: 37.7978, longitude: -122.4065)
 
+private let marinaFixture = AlignmentSite(
+    clipID: "synthetic-stop-zone", l16Token: "8085812b3", l13Token: "8085812c",
+    description: "Synthetic geometry at the Marina site", sensorID: "fixture", latitude: 37.805,
+    longitude: -122.444)
+
 /// A painter over a site placed against the fake, which lists the street
 /// layers: a street running east along y = 0, its kerbs at y = ±5, all at
 /// 21 m.
 @MainActor private func placedPainter(
-    configure: (FakeAlignmentService) -> Void = { _ in }
+    site: AlignmentSite = columbus, configure: (FakeAlignmentService) -> Void = { _ in }
 ) async -> (StreetPainterSession, AlignmentSession, FakeAlignmentService, FakeStreetSink) {
     let service = FakeAlignmentService()
     service.availableLayers += [.boxes, .cityStreets, .cityIntersections, .kerbs, .streetUse]
@@ -79,7 +84,7 @@ private let columbus = AlignmentSite(
     painter.sink = sink
     painter.viewSize = CGSize(width: 800, height: 600)
     await session.probe()
-    session.choose(columbus)
+    session.choose(site)
     session.northAzimuthText = "35"
     await session.placeFromHint()
     await painter.pendingLoad?.value
@@ -925,6 +930,123 @@ struct StreetStyleTests {
         #expect(sink.cameras.count >= 2)
     }
 
+    @Test func stopZoneKeepsItsEditedUpstreamCorner() async throws {
+        try await exerciseAdjustedZone(client: nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["STOP_ZONE_FIXTURE_PORT"] != nil))
+    func nativePainterSavesAdjustedZoneToIsolatedGerardus() async throws {
+        let value = try #require(ProcessInfo.processInfo.environment["STOP_ZONE_FIXTURE_PORT"])
+        let port = try #require(Int(value))
+        let client = GerardusClient(address: .init(host: "127.0.0.1", port: port))
+        defer { client.disconnect() }
+        let info = try await client.connect()
+        #expect(info.streetUseRulesVersion >= 2)
+        // Only a newly prepared, empty synthetic site may receive this fixture.
+        let empty = try await client.listStreetUse(l16Token: marinaFixture.l16Token)
+        try #require(empty.isEmpty)
+        try await exerciseAdjustedZone(client: client)
+    }
+
+    private func exerciseAdjustedZone(client: GerardusClient?) async throws {
+        let (painter, _, _, _) = await placedPainter(site: marinaFixture) {
+            $0.streetTransport = client
+        }
+        painter.setPainting(true)
+        painter.tool = .lane
+        click(painter, plan(-15, 0))
+        click(painter, plan(8, 0))
+        click(painter, plan(8, 8))
+        painter.finishDrawing()
+        painter.tool = .surface
+        painter.fields.surface = "crossing"
+        for p in [plan(3, -3), plan(5, -3), plan(5, 3), plan(3, 3)] { click(painter, p) }
+        painter.finishDrawing()
+        painter.tool = .stopLine
+        painter.fields.sourceRef = "synthetic intensity"
+        click(painter, plan(0, -2))
+        click(painter, plan(0, 2))
+        await painter.save(author: "Fixture")
+        let line = try #require(painter.edit.marks.first { $0.kind == .stopLine })
+        let lane = try #require(painter.edit.marks.first { $0.kind == .travelLane })
+        let cross = try #require(painter.edit.marks.first { $0.kind == .surface })
+        painter.tool = .select
+        painter.selectedKey = line.key
+        painter.createStopZone(laneID: lane.key, crossingID: cross.key, depth: 4.5)
+        let seeded = try #require(painter.selected)
+        #expect(seeded.kind == .stopZone)
+        #expect(abs(seeded.plan[0].x + 4.5) < 0.001)
+        await painter.save(author: "Fixture")
+        await painter.load()
+        let original = try #require(painter.edit.marks.first { $0.kind == .stopZone })
+        painter.selectedKey = original.key
+        drag(painter, from: original.plan[0], to: plan(-7, -2))
+        await painter.save(author: "Fixture")
+        await painter.load()
+        let adjusted = try #require(painter.edit.marks.first { $0.kind == .stopZone })
+        #expect(abs(adjusted.plan[0].x + 7) < 0.001)
+        #expect(adjusted.featureID == original.featureID)
+        #expect(adjusted.rowID != original.rowID)
+        #expect(adjusted.tags["lane_segment"] == "0")
+        #expect(adjusted.tags["stop_line_row"] == line.rowID)
+    }
+
+    @Test func nativeMergePreviewUndoAndLineExtension() async throws {
+        let (painter, _, _, _) = await placedPainter()
+        painter.setPainting(true)
+        painter.tool = .lane
+        for x in [-12.0, -8, -4] { click(painter, plan(x, 0)) }
+        painter.finishDrawing()
+        for x in [-8.0, -4, 0] { click(painter, plan(x, 0)) }
+        painter.finishDrawing()
+        await painter.save(author: "Fixture")
+        painter.tool = .select
+        let inputs = painter.edit.marks
+        try #require(inputs.count == 2)
+        painter.selectedKey = inputs[0].key
+        painter.mergeKey = inputs[1].key
+        let preview = try #require(painter.mergePreview)
+        #expect(preview.plan.count == 4)
+        #expect(painter.scene.marks.count == 1)
+        #expect(!painter.edit.isDirty)
+        painter.applyMerge()
+        #expect(painter.edit.marks.count == 1)
+        painter.undo()
+        #expect(painter.edit.marks == inputs)
+        painter.redo()
+        painter.selectedKey = preview.key
+        painter.lineAction = .extendEnd
+        click(painter, plan(4, 0))
+        #expect(painter.selected?.plan.count == 5)
+        painter.lineAction = .moveStart
+        click(painter, plan(-12, 2))
+        let moved = try #require(painter.selected)
+        #expect(moved.plan.first == plan(-12, 2))
+        #expect(moved.plan.last == plan(4, 2))
+    }
+
+    @Test func mergeKeepsConcaveUnionAndDirectedOrder() throws {
+        func mark(_ id: String, _ kind: StreetUseKind, _ coords: [PlanPoint]) -> StreetMark {
+            StreetMark(
+                key: id, featureID: id, kind: kind, points: coords.map { SIMD3($0, 0) }, tags: [:],
+                rowID: id + "-1")
+        }
+        let a = mark("a", .stopZone, [plan(0, 0), plan(2, 0), plan(2, 4), plan(0, 4)])
+        let b = mark("b", .stopZone, [plan(0, 0), plan(4, 0), plan(4, 2), plan(0, 2)])
+        let union = try #require(StreetUseEditing.merged(a, b))
+        #expect(union.plan.contains { simd_distance($0, plan(2, 2)) < 1e-8 })
+        let left = mark("l", .travelLane, [plan(0, 0), plan(1, 0), plan(2, 0)])
+        let right = mark("r", .travelLane, [plan(1, 0), plan(2, 0), plan(3, 0)])
+        #expect(
+            StreetUseEditing.merged(left, right)?.plan == [
+                plan(0, 0), plan(1, 0), plan(2, 0), plan(3, 0),
+            ])
+        var reverse = right
+        reverse.points.reverse()
+        #expect(StreetUseEditing.merged(left, reverse) == nil)
+        #expect(StreetUseEditing.merged(left, a) == nil)
+    }
+
     @Test func streetPainterPlacesAndClearsACrossingSurface() async throws {
         let (painter, _, service, _) = await placedPainter()
         #expect(StreetUseTags.surfaces.contains("crossing"))
@@ -1266,13 +1388,17 @@ struct StreetStyleTests {
         painter.tool = .join
         // The downstream half first: the order clicked does not matter.
         click(painter, plan(10, 1.75))
-        #expect(painter.joinFirst != nil && painter.edit.marks.filter { $0.kind == .travelLane }.count == lanes)
+        #expect(
+            painter.joinFirst != nil
+                && painter.edit.marks.filter { $0.kind == .travelLane }.count == lanes)
         click(painter, plan(-10, 1.75))
         let joined = painter.edit.marks.filter { $0.kind == .travelLane }
         #expect(joined.count == lanes - 1)
         let lane = try #require(joined.first { $0.points.first!.x < -14 })
         #expect(lane.points.last!.x > 14 && lane.points.count == 3)
-        #expect(painter.selectedKey == lane.key && painter.joinFirst == nil && painter.joinMessage == nil)
+        #expect(
+            painter.selectedKey == lane.key && painter.joinFirst == nil
+                && painter.joinMessage == nil)
         painter.undo()
         #expect(painter.edit.marks.filter { $0.kind == .travelLane }.count == lanes)
     }
