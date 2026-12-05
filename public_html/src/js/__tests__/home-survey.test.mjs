@@ -54,7 +54,7 @@ test("the scoring area cuts out the sidewalks and leaves the Broderick mouth ope
   }
 });
 
-test("track extrema use usable samples inside the box and lane sorting also checks lane membership", () => {
+test("the maximum spans all usable samples while minima use the scoring box and lanes", () => {
   assert.equal(marinaLaneAt(inside), "Marina westbound outer");
   assert.ok(!inMarinaMinimumArea(farAlongLane));
   assert.ok(inMarinaMinimumArea(betweenLanes));
@@ -92,12 +92,12 @@ test("track extrema use usable samples inside the box and lane sorting also chec
   );
   assert.deepEqual(
     tracks.map(({ trackMaximum }) => trackMaximum?.speed),
-    [1.44, 2, undefined, 0],
+    [1.44, 8, 0.1, 0],
   );
-  assert.equal(tracks[1].trackMaximum.time, 2);
+  assert.equal(tracks[1].trackMaximum.time, 3);
   const { html } = timeChart(tracks[1], 460, { markBox: true });
   assert.match(html, /data-stop-maximum-callout/);
-  assert.match(html, /Track maximum inside the scoring box · 4.47 mph at 2.0s/);
+  assert.match(html, /Track maximum · 17.89 mph at 3.0s/);
   assert.equal(tracks[0].minimum.lane, marinaLaneAt(inside));
   assert.deepEqual(
     sortStopCandidates(tracks, "minimum").map(({ id }) => id),

@@ -274,10 +274,12 @@ The homepage hides trails for tracks that last less than three seconds. In the d
 set **Minimum trail duration** to a value from zero to 20 seconds. **Show filtered tracks
 in red** previews the affected trails and fills their boxes red. The cutoff uses the
 time between a track’s first and last recorded samples. Boxes and speed cards stay visible.
-**Explore the full survey** opens the Marina survey at Grandma’s track, then plays and loops
-the entire recording. The survey camera starts still and can orbit with **Fly**.
+**Explore the full survey** sits in the lower left of the scene. It opens the Marina survey
+at Grandma’s track, then plays and loops the entire recording. The survey camera starts still
+and can orbit with **Fly**.
 
-Min and Max popups mark each track's lowest and highest usable speed inside the scoring box.
+Min marks the lowest usable speed inside the scoring box. Max marks the highest usable
+speed across the whole track.
 They follow their track for up to two seconds after the sample.
 The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
 estimated junction. The north edge follows the kerb step in the registered 3DEP ground. The
