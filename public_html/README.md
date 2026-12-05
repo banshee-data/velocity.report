@@ -210,7 +210,7 @@ order. Sort by minimum speed to include short and discontinuous tracks. Use
 describes the screen and the tracker changes to evaluate.
 
 The legend applies to every track, including unclassified tracks. The boxes,
-trails, track chart, and timeline use bright green below 0.5 mph, green from 0.5
+trails, track chart, and timeline use gold below 0.1 mph, green from 0.1
 to under 5 mph, purple from 5 to under 10 mph, blue from 10 to under 20 mph,
 orange from 20 to under 30 mph, red from 30 to under 40 mph, and white from
 40 mph. The timeline counts each track ID with a prevailing mode once per
@@ -281,6 +281,9 @@ and can orbit with **Fly**.
 
 Min marks the lowest usable speed inside the scoring box. Max marks the highest usable
 speed across the whole track. Grandma’s track shows her speed and trace without extrema.
+The homepage speed chart starts at 1.5 seconds to omit the initial speed ramp. Its times
+remain relative to the start of the recorded track. The full survey chart starts at
+zero. The map’s box positions and trails use the full replay in both views.
 The scene labels follow their visible track for five seconds after Min and three seconds
 after Max, then fade over 600 ms. Reduced-motion mode clears the labels without a fade.
 The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the

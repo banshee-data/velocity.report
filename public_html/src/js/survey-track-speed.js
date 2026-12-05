@@ -2,8 +2,8 @@ import { roadUserKind, SCENE_COLOURS } from "./scene-colours.js";
 import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
 
 export const TRACK_SPEED_BANDS = [
-  ["near-stop", 0, "0–<0.5", 0x86efac],
-  ["slow", 0.5, "0.5–<5", SCENE_COLOURS.walking],
+  ["near-stop", 0, "0–<0.1", 0xffc45c],
+  ["slow", 0.1, "0.1–<5", SCENE_COLOURS.walking],
   ["moderate", 5, "5–<10", SCENE_COLOURS.surveyCycle],
   ["under", 10, "10–<20", SCENE_COLOURS.surveyCarSlow],
   ["over", 20, "20–<30", SCENE_COLOURS.surveyCarFast],

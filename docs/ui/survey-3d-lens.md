@@ -95,7 +95,7 @@ selected band outlines its bar and fades the others. A label dims with its box.
 
 ## Speed colours and traffic timeline
 
-The survey uses the same speed bands for chart bars, percentile markers, metrics and vehicle
+The standard survey views use the same speed bands for chart bars, percentile markers, metrics and vehicle
 overlays. Each percentile takes the colour of its measured speed. The posted limit remains a
 separate reference.
 
@@ -115,6 +115,28 @@ bucket or a bucket missing vehicle speeds shows the exported total in grey.
 The red beacon keeps its downward dashes, with two passes per second. The white beacon and
 white sections of the trail use a shallow brightness pulse once every 1.6 seconds. The cues
 stay steady while playback is paused or reduced motion is enabled.
+
+### Marina track colours and chart window
+
+The Marina homepage and the full Marina survey use the same palette for sampled track
+speeds in boxes, trails and speed plots. The Marina survey timeline bar uses it for each
+track’s peak in the bucket.
+
+| Sampled speed      | Colour            |
+| ------------------ | ----------------- |
+| 0 to below 0.1 mph | Gold (`#ffc45c`)  |
+| 0.1 to below 5 mph | Green (`#10b981`) |
+| 5 to below 10 mph  | Purple            |
+| 10 to below 20 mph | Blue              |
+| 20 to below 30 mph | Orange            |
+| 30 to below 40 mph | Red               |
+| 40 mph and above   | White             |
+
+The homepage plot starts 1.5 seconds into each track to omit the initial speed ramp.
+Tick labels stay relative to the recorded start. Chart clicks and the playhead use
+the same time scale, and extrema outside the chart’s visible interval stay off the plot.
+The full survey starts its track chart at zero so the initial ramp is available for
+inspection. Both views replay the complete track positions and trails.
 
 ## As built
 

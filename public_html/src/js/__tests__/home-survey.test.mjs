@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
+  HOME_CHART_START_TRIM_SECONDS,
   HOME_MINIMUM_TRACK_SECONDS,
   homeCameraVantage,
   isShortHomeTrack,
@@ -213,6 +214,41 @@ test("a speed plot shows five-second ticks and a fractional track endpoint", () 
       (match) => match[1],
     ),
     ["0s", "5s", "10s", "13.2s"],
+  );
+});
+
+test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
+  const samples = [
+    { time: 10, speed: 0, usable: true, inMinimumBox: true },
+    { time: 11, speed: 0.04, usable: true, inMinimumBox: true },
+    { time: 11.5, speed: 2, usable: true, inMinimumBox: true },
+    { time: 15, speed: 2, usable: true, inMinimumBox: true },
+  ];
+  const track = { start: 10, end: 15, samples, trackMinimum: samples[0] };
+  const survey = timeChart(track, 460);
+  assert.equal(survey.timeAt(34), 10);
+  assert.match(
+    survey.html,
+    /data-stop-speed-tier="near-stop" stroke="#ffc45c"/,
+  );
+  assert.match(survey.html, /class="stop-track-minimum"[^>]+stroke="#ffc45c"/);
+  const home = timeChart(track, 460, {
+    markBox: true,
+    startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
+  });
+  assert.equal(home.timeAt(34), 11.5);
+  assert.equal(home.timeAt(444), 15);
+  assert.equal(home.x(11.49), null);
+  assert.match(home.html, /text-anchor="start">1.5s/);
+  assert.doesNotMatch(
+    home.html,
+    /data-stop-speed-tier="near-stop"|data-stop-minimum-callout/,
+  );
+  assert.equal(
+    timeChart({ ...track, end: 11, samples: samples.slice(0, 2) }, 460, {
+      startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
+    }).timeAt,
+    null,
   );
 });
 

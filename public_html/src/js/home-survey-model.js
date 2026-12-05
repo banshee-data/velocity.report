@@ -1,4 +1,5 @@
 export const HOME_MINIMUM_TRACK_SECONDS = 3;
+export const HOME_CHART_START_TRIM_SECONDS = 1.5;
 
 // Compare the recorded track lifetime, in microseconds, with the cutoff.
 export function isShortHomeTrack(track, minimumSeconds) {

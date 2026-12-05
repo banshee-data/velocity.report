@@ -7,6 +7,7 @@ import {
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
 import { MPS_TO_MPH } from "../../public_html/src/js/survey-model.js";
+import { HOME_CHART_START_TRIM_SECONDS } from "../../public_html/src/js/home-survey-model.js";
 import {
   cutaway,
   imagery,
@@ -316,6 +317,13 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     .filter({ hasText: /^Grandma/ })
     .waitFor();
   assert.equal(
+    await page
+      .locator("[data-stop-review] .stop-time-tick")
+      .first()
+      .textContent(),
+    "0s",
+  );
+  assert.equal(
     await page.locator("#scene-play").getAttribute("aria-label"),
     "Pause",
   );
@@ -420,7 +428,7 @@ test("the homepage loops its featured track and can continue the recording", asy
           track.trackMaximum =
             null;
         // Exercise the actual end-of-range transition with a short excerpt.
-        track.end = track.start + 1.5;
+        track.end = track.start + 3;
         track.samples = track.samples.filter(({ time }) => time <= track.end);
         return open + JSON.stringify(config) + close;
       },
@@ -576,7 +584,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   assert.equal(await page.locator(homeStatRows).count(), 0);
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
   assert.deepEqual(await ticks.allTextContents(), [
-    "0s",
+    "1.5s",
     "5s",
     "10s",
     "15s",
@@ -670,7 +678,8 @@ test("home speed popups stay near the object, hold their band colour and fade", 
         const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
         return { x: point.x, y: point.y };
       },
-      (seconds - rangeStart) / (rangeEnd - rangeStart),
+      (seconds - rangeStart - HOME_CHART_START_TRIM_SECONDS) /
+        (rangeEnd - rangeStart - HOME_CHART_START_TRIM_SECONDS),
     );
     await page.mouse.click(point.x, point.y);
   };
@@ -711,7 +720,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(Math.abs(popup.x + popup.width / 2 - top.x - top.width / 2) < 1);
   assert.ok(popup.y > top.y + top.height);
   const popupStyle = await style(minimum);
-  assert.equal(popupStyle.colour, "rgb(134, 239, 172)");
+  assert.equal(popupStyle.colour, "rgb(255, 196, 92)");
   assert.ok(
     Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
   );
@@ -813,11 +822,12 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
   const chart = page.locator("[data-home-track-chart] svg");
   await chart.scrollIntoViewIfNeeded();
-  const shortTrackPoint = await chart.evaluate((svg) => {
-    const x = 34 + (14.3 / 26) * (svg.viewBox.baseVal.width - 50);
+  const shortTrackPoint = await chart.evaluate((svg, trim) => {
+    const x =
+      34 + ((14.3 - trim) / (26 - trim)) * (svg.viewBox.baseVal.width - 50);
     const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
     return { x: point.x, y: point.y };
-  });
+  }, HOME_CHART_START_TRIM_SECONDS);
   await page.touchscreen.tap(shortTrackPoint.x, shortTrackPoint.y);
   const glitch = page.locator('[data-track-card="31"]');
   assert.equal(await glitch.count(), 0);
@@ -2213,7 +2223,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   assert.deepEqual(
     segments.map(([tier, colour]) => [tier, colour]),
     [
-      ["near-stop", "#86efac"],
+      ["near-stop", "#ffc45c"],
       ["slow", "#10b981"],
       ["moderate", "#bc98f2"],
       ["under", "#38bdf8"],

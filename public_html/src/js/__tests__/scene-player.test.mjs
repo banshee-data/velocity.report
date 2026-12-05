@@ -862,7 +862,7 @@ describe("capture-time trail segments", () => {
   test("colours unclassified trails from the recorded speed of each edge", () => {
     const scene = new THREE.Scene();
     const visual = new TrackVisual(scene, 0x8899a6);
-    const frames = [1, 0.2, 7, 14].map((mph, i) =>
+    const frames = [1, 0.09, 0.1, 7, 14].map((mph, i) =>
       frame(i * 100_000, [
         track(i, { c: "dynamic", spd: mph / MPS_TO_MPH, support: undefined }),
       ]),
@@ -881,14 +881,17 @@ describe("capture-time trail segments", () => {
     const line = visual.segmentLines.get("unknown");
     assert.ok(line.material.isLineDashedMaterial);
     assert.ok(line.material.vertexColors);
-    assert.equal(line.geometry.drawRange.count, 6);
+    assert.equal(line.geometry.drawRange.count, 8);
     const attr = line.geometry.getAttribute("color");
     const colours = Array.from({ length: attr.count }, (_, i) =>
       new THREE.Color().fromBufferAttribute(attr, i).getHex(),
     );
     assert.deepEqual(
       colours,
-      [0x86efac, 0x86efac, 0xbc98f2, 0xbc98f2, 0x38bdf8, 0x38bdf8],
+      [
+        0xffc45c, 0xffc45c, 0x10b981, 0x10b981, 0xbc98f2, 0xbc98f2, 0x38bdf8,
+        0x38bdf8,
+      ],
     );
     visual.dispose(scene);
   });

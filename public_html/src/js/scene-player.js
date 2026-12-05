@@ -491,7 +491,7 @@ const TRAIL_STYLES = {
 
 const SHORT_TRAIL_COLOUR = 0xff425a;
 const shortTrailColourForSpeed = () => SHORT_TRAIL_COLOUR;
-const ZERO_MINIMUM_OUTLINE = "#ffc45c";
+const ZERO_MINIMUM_OUTLINE = trackSpeedBand(0).css;
 const FOREGROUND_BOX_ORDER = 1000;
 const labelCorner = new THREE.Vector3();
 
@@ -1909,10 +1909,7 @@ export async function mountScenePlayer({
             document.createElement("br"),
             formatTrackSpeed(event.speed * MPS_TO_MPH),
           );
-          const colour =
-            isMinimum && event.speed === 0
-              ? ZERO_MINIMUM_OUTLINE
-              : trackSpeedBand(event.speed, MPS_TO_MPH).css;
+          const colour = trackSpeedBand(event.speed, MPS_TO_MPH).css;
           el.style.color = el.style.borderColor = colour;
           if (event.id === ui.featuredTrackId) el.dataset.trackFeatured = "";
           ui.labelLayer.appendChild(el);
