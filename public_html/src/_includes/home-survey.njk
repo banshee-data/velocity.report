@@ -7,15 +7,10 @@
       <p class="home-survey__message" data-home-status role="status" hidden></p>
       <noscript><p class="home-survey__message">This LiDAR replay needs JavaScript.</p></noscript>
       <div class="home-survey__title">
-        <h1>Is it safe for granny to cross here?</h1>
+        <h1>Is it safe for Grandma to cross here?</h1>
         <h2 id="home-survey-title">Marina Boulevard &amp; Broderick Street</h2>
       </div>
       {% if googleSceneryEnabled and mapsBrowserKey %}
-      <div class="home-survey__imagery" data-home-google data-key="{{ mapsBrowserKey | escape }}">
-        <button type="button" class="home-survey__google" data-home-google-toggle aria-pressed="false" aria-describedby="home-google-disclosure" disabled>Google 3D imagery</button>
-        <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser will remember your choice across viewers. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
-        <p class="home-survey__status" data-home-google-status role="status" hidden></p>
-      </div>
       <div class="home-survey__credits" data-home-credits hidden>
         <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">
         <small data-scenery-credits></small>
@@ -49,13 +44,29 @@
     </details>
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
-        <div class="home-track__details">
-          <h2 id="home-track-title" data-home-track-title>Granny</h2>
+        <div class="home-track__details"{% if googleSceneryEnabled and mapsBrowserKey %} data-home-google data-key="{{ mapsBrowserKey | escape }}"{% endif %}>
+          <h2 id="home-track-title" data-home-track-title>{% if homepageSurvey.openingTrack %}Track {{ homepageSurvey.openingTrack.displayId }}{% else %}Grandma{% endif %}</h2>
+          <p class="home-track__risk" data-home-encounter hidden>
+            <strong>Accelerated while Grandma was crossing</strong>
+            <span data-home-encounter-values></span>
+          </p>
           <div class="home-track__controls" role="group" aria-label="Replay controls">
-            <button type="button" class="scene-chip" data-home-granny aria-pressed="true" disabled>Granny</button>
+            {% if homepageSurvey.openingTrack %}
+            <button type="button" class="scene-chip" data-home-opening aria-pressed="true" disabled>Car</button>
+            {% endif %}
+            <button type="button" class="scene-chip" data-home-granny aria-pressed="{% if homepageSurvey.openingTrack %}false{% else %}true{% endif %}" disabled>Grandma</button>
             <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
-            <button type="button" class="scene-chip" data-home-play disabled>Play</button>
+            <span class="home-track__view-controls">
+              <button type="button" class="scene-chip" data-home-play disabled>Play</button>
+              {% if googleSceneryEnabled and mapsBrowserKey %}
+              <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" aria-describedby="home-google-disclosure" disabled>3D tiles</button>
+              {% endif %}
+            </span>
           </div>
+          {% if googleSceneryEnabled and mapsBrowserKey %}
+          <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser remembers your choice. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
+          <p data-home-google-status role="status" hidden></p>
+          {% endif %}
           <a class="scene-chip home-track__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Explore the full survey <span aria-hidden="true">→</span></a>
           <p data-home-track-status role="status" hidden></p>
         </div>

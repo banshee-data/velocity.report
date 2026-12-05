@@ -51,6 +51,10 @@ export function mountGoogleConsent({
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
     target?.addEventListener(event, handler, { signal });
+  const syncDisclosure = () => {
+    if (clickThrough) panel.toggleAttribute("data-acknowledged", acknowledged);
+  };
+  syncDisclosure();
 
   function onImagery() {
     setImageryToggle(toggle, true);
@@ -59,6 +63,7 @@ export function mountGoogleConsent({
 
   function accept() {
     acknowledged = true;
+    syncDisclosure();
     writeAcknowledgment(true);
     if (revoke) revoke.disabled = false;
     onImagery();
@@ -68,6 +73,7 @@ export function mountGoogleConsent({
     activeView = true;
     if (!storedAcknowledgment()) return;
     acknowledged = true;
+    syncDisclosure();
     if (revoke) revoke.disabled = false;
     const enabled =
       toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
@@ -81,6 +87,7 @@ export function mountGoogleConsent({
 
   function forget(message) {
     acknowledged = false;
+    syncDisclosure();
     if (revoke) revoke.disabled = true;
     off(message);
   }

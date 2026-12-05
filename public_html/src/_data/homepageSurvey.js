@@ -3,10 +3,36 @@ const fs = require("node:fs");
 const { sites } = require("./scenes.json");
 const { timelineFrames } = require("./surveys.js");
 
+function replayTrack(track) {
+  const { id, classification, start, end, samples, trackMaximum } = track;
+  return {
+    id,
+    classification,
+    start,
+    end,
+    trackMaximum,
+    samples: samples.map(
+      ({ time, x, y, speed, usable, gap, lane, inMinimumBox }) => ({
+        time,
+        x,
+        y,
+        speed,
+        usable,
+        gap,
+        lane,
+        inMinimumBox,
+      }),
+    ),
+  };
+}
+
 module.exports = async () => {
   const { analyseStopFrames, captureCadence } =
     await import("../js/survey-stop-metrics.js");
   const { marinaTrackReview } = await import("../js/marina-track-review.js");
+  const { formatSurveyTrackId } = await import("../js/survey-model.js");
+  const { marinaCrossingEncounter } =
+    await import("../js/marina-crossing-encounter.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
   if (!site)
     throw new Error(
@@ -19,8 +45,14 @@ module.exports = async () => {
   const header = readPart("header.json");
   const reviewFrame = marinaTrackReview(header);
   const frames = timelineFrames(part, readPart("index.json").chunks);
+  const encounterFrames = [];
   function* reviewedFrames() {
-    for (const frame of frames) yield reviewFrame ? reviewFrame(frame) : frame;
+    for (const frame of frames) {
+      const reviewed = reviewFrame ? reviewFrame(frame) : frame;
+      if (reviewFrame && reviewed.tr?.some(({ id }) => id === "2r"))
+        encounterFrames.push(reviewed);
+      yield reviewed;
+    }
   }
   const tracks = analyseStopFrames(reviewedFrames(), captureCadence(header), {
     joinFragments: false,
@@ -30,9 +62,12 @@ module.exports = async () => {
   );
   if (!granny)
     throw new Error(
-      "The Marina–Broderick replay is missing Granny’s pedestrian track (13).",
+      "The Marina–Broderick replay is missing Grandma’s pedestrian track (13).",
     );
-  const { id, samples, start, end, classification } = granny;
+  // Like the identity review, this featured pair is bound to this recording.
+  const car = reviewFrame && tracks.find(({ id }) => id === "2r");
+  const encounter =
+    car && marinaCrossingEncounter(encounterFrames, car, granny);
   return {
     siteId: site.id,
     surveyPage: site.page,
@@ -56,27 +91,29 @@ module.exports = async () => {
         distance_m: 42.515280000000004,
       },
     ],
-    featuredTrack: {
-      id,
-      classification,
-      start,
-      end,
-      samples: samples.map(
-        ({ time, x, y, speed, usable, gap, lane, inMinimumBox }) => ({
-          time,
-          x,
-          y,
-          speed,
-          usable,
-          gap,
-          lane,
-          inMinimumBox,
-        }),
-      ),
-    },
-    trackCards: tracks.map(({ id, start, end, trackMinimum }) => {
+    featuredTrack: replayTrack(granny),
+    openingTrack: car
+      ? {
+          ...replayTrack(car),
+          displayId: formatSurveyTrackId(car.id),
+          minimum: car.minimum,
+          trackMinimum: car.trackMinimum,
+          encounter,
+        }
+      : null,
+    trackCards: tracks.map(({ id, start, end, trackMinimum, trackMaximum }) => {
       const minimum = id === granny.id ? null : trackMinimum;
-      return [id, [start, end, minimum?.speed ?? null, minimum?.time ?? null]];
+      return [
+        id,
+        [
+          start,
+          end,
+          minimum?.speed ?? null,
+          minimum?.time ?? null,
+          trackMaximum?.speed ?? null,
+          trackMaximum?.time ?? null,
+        ],
+      ];
     }),
   };
 };

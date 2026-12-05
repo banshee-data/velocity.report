@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
   HOME_MINIMUM_TRAIL_SECONDS,
   homeCameraVantage,
   isShortHomeTrail,
-  minimumPopupOpacity,
+  speedEventPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
 import { formatSurveyTrackId } from "../survey-model.js";
@@ -53,7 +54,7 @@ test("the scoring area cuts out the sidewalks and leaves the Broderick mouth ope
   }
 });
 
-test("track minima use usable samples inside the box and lane sorting also checks lane membership", () => {
+test("track extrema use usable samples inside the box and lane sorting also checks lane membership", () => {
   assert.equal(marinaLaneAt(inside), "Marina westbound outer");
   assert.ok(!inMarinaMinimumArea(farAlongLane));
   assert.ok(inMarinaMinimumArea(betweenLanes));
@@ -66,13 +67,14 @@ test("track minima use usable samples inside the box and lane sorting also check
       frame(0, { ...a, spd: 0 }, { ...b, ...farAlongLane, spd: 0.1 }),
       frame(
         1,
-        { ...a, spd: 0, support: "predicted" },
+        { ...a, spd: 20, support: "predicted" },
         { ...b, ...betweenLanes, spd: 0.2 },
       ),
       frame(2, { ...a, spd: 1.44 }, { ...b, spd: 2, support: "observed" }),
       frame(
         3,
         { ...a, ...betweenLanes, spd: 0, mspd: 1.44 },
+        { ...b, ...farAlongLane, spd: 8 },
         { id: "c", ...farAlongLane, spd: 0.1 },
       ),
       frame(4, { id: "d", ...inside, spd: 0, mspd: 5 }),
@@ -88,6 +90,14 @@ test("track minima use usable samples inside the box and lane sorting also check
     tracks.map(({ trackMinimum }) => trackMinimum?.speed),
     [0, 0.2, undefined, 0],
   );
+  assert.deepEqual(
+    tracks.map(({ trackMaximum }) => trackMaximum?.speed),
+    [1.44, 2, undefined, 0],
+  );
+  assert.equal(tracks[1].trackMaximum.time, 2);
+  const { html } = timeChart(tracks[1], 460, { markBox: true });
+  assert.match(html, /data-stop-maximum-callout/);
+  assert.match(html, /Track maximum inside the scoring box · 4.47 mph at 2.0s/);
   assert.equal(tracks[0].minimum.lane, marinaLaneAt(inside));
   assert.deepEqual(
     sortStopCandidates(tracks, "minimum").map(({ id }) => id),
@@ -179,11 +189,43 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
   );
 });
 
-test("minimum popups begin at the sample, hold for ten seconds and fade", () => {
-  assert.equal(minimumPopupOpacity(19.999, 20), 0);
-  assert.equal(minimumPopupOpacity(20, 20), 1);
-  assert.equal(minimumPopupOpacity(29.999, 20), 1);
-  assert.equal(minimumPopupOpacity(30.25, 20), 0.5);
-  assert.equal(minimumPopupOpacity(30.5, 20), 0);
-  assert.equal(minimumPopupOpacity(30.25, 20, true), 0);
+test("speed popups begin at the sample and finish fading within two seconds", () => {
+  assert.equal(speedEventPopupOpacity(19.999, 20), 0);
+  assert.equal(speedEventPopupOpacity(20, 20), 1);
+  assert.equal(speedEventPopupOpacity(21.75, 20), 1);
+  assert.equal(speedEventPopupOpacity(21.875, 20), 0.5);
+  assert.equal(speedEventPopupOpacity(22, 20), 0);
+  assert.equal(speedEventPopupOpacity(21.875, 20, true), 1);
+});
+
+test("crossing review distinguishes speeding up on approach from entering an occupied crossing", () => {
+  const vehicle = { id: "car", trackMinimum: { time: 0, speed: 0.57 } };
+  const pedestrian = { id: "ped" };
+  const frame = (time, y, speed, x, support) => ({
+    t: time * 1e6,
+    tr: [
+      {
+        id: "car",
+        bx: 4,
+        by: y,
+        l: 2,
+        w: 2,
+        bh: -Math.PI / 2,
+        spd: speed,
+        support,
+      },
+      { id: "ped", bx: x, by: 6, l: 0.6, w: 0.6, bh: 0 },
+    ],
+  });
+  const frames = [
+    frame(0, 14, 0.57, 4),
+    frame(1, 11.8, 4.79, 1),
+    frame(2, 9.2, 5.7, -2.4),
+    frame(3, 6, 6, 4, "predicted"),
+  ];
+  const event = marinaCrossingEncounter(frames, vehicle, pedestrian);
+  assert.deepEqual(event.entry, { time: 2, pedestrianInCrossing: false });
+  assert.deepEqual(event.approach.end, { time: 1, speed: 4.79 });
+  assert.equal(event.closest.time, 1);
+  assert.ok(Math.abs(event.closest.distance - Math.hypot(1.7, 4.5)) < 1e-9);
 });

@@ -56,13 +56,14 @@ function minimumMarker(minimum, start, x, y, allowance) {
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
-function trackMinimumCallout(mph, markerX, markerY, width) {
-  const text = `Min ${formatTrackSpeed(mph)}`;
+function trackSpeedCallout(event, mph, markerX, markerY, width) {
+  const text = `${event === "minimum" ? "Min" : "Max"} ${formatTrackSpeed(mph)}`;
   const edge = text.length * 3.5 + 4;
   const labelX = Math.min(width - edge, Math.max(edge, markerX));
-  const labelY = markerY < 38 ? markerY + 23 : markerY - 17;
+  const below = event === "minimum" ? markerY < 38 : markerY <= 72;
+  const labelY = markerY + (below ? 23 : -17);
   const lineEnd = labelY + (labelY > markerY ? -10 : 4);
-  return `<g class="stop-track-minimum-callout" data-stop-minimum-callout>
+  return `<g class="stop-track-speed-callout" data-stop-${event}-callout>
     ${line(markerX, markerY, labelX, lineEnd, 'stroke="currentColor"')}
     <text x="${n(labelX, 1)}" y="${n(labelY, 1)}" text-anchor="middle">${text}</text>
   </g>`;
@@ -85,6 +86,7 @@ export function timeChart(track, width, { markBox = false } = {}) {
   const y = (mph) => 95 - (mph * 74) / upper;
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
+  const encounter = markBox ? track.encounter : null;
   const traces = new Map();
   for (let i = 1; i < samples.length; i++) {
     const newer = samples[i];
@@ -95,6 +97,10 @@ export function timeChart(track, width, { markBox = false } = {}) {
     traces.get(band).push(`M${point(samples[i - 1])}L${point(newer)}`);
   }
   let marks = "";
+  if (encounter) {
+    const { start, end } = encounter.approach;
+    marks += `<rect data-stop-crossing-approach x="${n(x(start.time), 1)}" y="20" width="${n(x(end.time) - x(start.time), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Accelerated while Grandma was crossing</title></rect>`;
+  }
   const labelEvery = Math.ceil(steps / 10);
   for (let step = 0; step <= steps; step++) {
     const speed = step * SPEED_STEP_MPH;
@@ -135,13 +141,25 @@ export function timeChart(track, width, { markBox = false } = {}) {
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
   if (minimum) marks += minimumMarker(minimum, start, x, y, samplingAllowance);
-  if (track.trackMinimum) {
-    const { time, speed } = track.trackMinimum;
+  for (const [event, sample] of [
+    ["minimum", track.trackMinimum],
+    ["maximum", markBox ? track.trackMaximum : null],
+  ]) {
+    if (!sample) continue;
+    const { time, speed } = sample;
     const mph = speed * MPS_TO_MPH;
     const markerX = x(time);
     const markerY = y(mph);
-    if (markBox) marks += trackMinimumCallout(mph, markerX, markerY, width);
-    marks += `<circle class="stop-track-minimum" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="#fff"><title>Track minimum inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+    if (markBox)
+      marks += trackSpeedCallout(event, mph, markerX, markerY, width);
+    const colour =
+      event === "minimum" ? "#fff" : trackSpeedBand(speed, MPS_TO_MPH).css;
+    marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>Track ${event} inside the scoring box · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+  }
+  if (encounter) {
+    const { time, distance } = encounter.closest;
+    const xo = x(time);
+    marks += `<g data-stop-closest-approach><title>Closest estimated gap · ${distance.toFixed(1)} m at ${n(time - start, 1)}s</title>${line(xo, 20, xo, 95, 'stroke="#ffc45c" stroke-dasharray="3 3"')}</g>`;
   }
   marks +=
     '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
@@ -253,7 +271,7 @@ export function mountStopReview(root, session, { initialTrackId } = {}) {
     const track = hovered ?? active;
     chartWidth = plot.clientWidth;
     plotTitle.textContent = track?.ids.includes(initialTrackId)
-      ? "Granny’s speed"
+      ? "Grandma’s speed"
       : track
         ? `${kindLabel(track.classification)} speed`
         : "Track speed";
