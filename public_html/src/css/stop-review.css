@@ -29,7 +29,7 @@
   fill: var(--mute);
   font: 10px var(--mono);
 }
-.home-track .stop-review__chart .stop-track-minimum-callout text {
+.home-track .stop-review__chart .stop-track-speed-callout text {
   paint-order: stroke;
   fill: var(--text);
   stroke: var(--panel);

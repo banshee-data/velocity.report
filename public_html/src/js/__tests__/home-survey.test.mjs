@@ -4,7 +4,7 @@ import {
   HOME_MINIMUM_TRAIL_SECONDS,
   homeCameraVantage,
   isShortHomeTrail,
-  minimumPopupOpacity,
+  speedEventPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
 import { formatSurveyTrackId } from "../survey-model.js";
@@ -53,7 +53,7 @@ test("the scoring area cuts out the sidewalks and leaves the Broderick mouth ope
   }
 });
 
-test("track minima use usable samples inside the box and lane sorting also checks lane membership", () => {
+test("track extrema use usable samples inside the box and lane sorting also checks lane membership", () => {
   assert.equal(marinaLaneAt(inside), "Marina westbound outer");
   assert.ok(!inMarinaMinimumArea(farAlongLane));
   assert.ok(inMarinaMinimumArea(betweenLanes));
@@ -66,13 +66,14 @@ test("track minima use usable samples inside the box and lane sorting also check
       frame(0, { ...a, spd: 0 }, { ...b, ...farAlongLane, spd: 0.1 }),
       frame(
         1,
-        { ...a, spd: 0, support: "predicted" },
+        { ...a, spd: 20, support: "predicted" },
         { ...b, ...betweenLanes, spd: 0.2 },
       ),
       frame(2, { ...a, spd: 1.44 }, { ...b, spd: 2, support: "observed" }),
       frame(
         3,
         { ...a, ...betweenLanes, spd: 0, mspd: 1.44 },
+        { ...b, ...farAlongLane, spd: 8 },
         { id: "c", ...farAlongLane, spd: 0.1 },
       ),
       frame(4, { id: "d", ...inside, spd: 0, mspd: 5 }),
@@ -88,6 +89,14 @@ test("track minima use usable samples inside the box and lane sorting also check
     tracks.map(({ trackMinimum }) => trackMinimum?.speed),
     [0, 0.2, undefined, 0],
   );
+  assert.deepEqual(
+    tracks.map(({ trackMaximum }) => trackMaximum?.speed),
+    [1.44, 2, undefined, 0],
+  );
+  assert.equal(tracks[1].trackMaximum.time, 2);
+  const { html } = timeChart(tracks[1], 460, { markBox: true });
+  assert.match(html, /data-stop-maximum-callout/);
+  assert.match(html, /Track maximum inside the scoring box · 4.47 mph at 2.0s/);
   assert.equal(tracks[0].minimum.lane, marinaLaneAt(inside));
   assert.deepEqual(
     sortStopCandidates(tracks, "minimum").map(({ id }) => id),
@@ -180,10 +189,10 @@ test("the reviewed Marina handoff keeps one track and breaks its speed trace", (
 });
 
 test("minimum popups begin at the sample, hold for ten seconds and fade", () => {
-  assert.equal(minimumPopupOpacity(19.999, 20), 0);
-  assert.equal(minimumPopupOpacity(20, 20), 1);
-  assert.equal(minimumPopupOpacity(29.999, 20), 1);
-  assert.equal(minimumPopupOpacity(30.25, 20), 0.5);
-  assert.equal(minimumPopupOpacity(30.5, 20), 0);
-  assert.equal(minimumPopupOpacity(30.25, 20, true), 0);
+  assert.equal(speedEventPopupOpacity(19.999, 20), 0);
+  assert.equal(speedEventPopupOpacity(20, 20), 1);
+  assert.equal(speedEventPopupOpacity(29.999, 20), 1);
+  assert.equal(speedEventPopupOpacity(30.25, 20), 0.5);
+  assert.equal(speedEventPopupOpacity(30.5, 20), 0);
+  assert.equal(speedEventPopupOpacity(30.25, 20, true), 0);
 });

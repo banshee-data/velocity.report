@@ -115,7 +115,9 @@ export function mountFeaturedTrack(find, session, granny, trackCards, signal) {
     index = 0;
     shownSample = undefined;
     const isGranny = track.id === granny.id;
-    const name = isGranny ? "Granny" : `Track ${formatSurveyTrackId(track.id)}`;
+    const name = isGranny
+      ? "Grandma"
+      : `Track ${formatSurveyTrackId(track.id)}`;
     title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
     loopButton.disabled = track.end <= track.start;

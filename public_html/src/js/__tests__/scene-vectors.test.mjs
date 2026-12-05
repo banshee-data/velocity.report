@@ -12,6 +12,7 @@ import {
   createVectorGroup,
   loadVectors,
   ringNormal,
+  setRoadMarkingsOverImagery,
   triangulatePolygon,
   vectorLayers,
 } from "../scene-vectors.js";
@@ -45,6 +46,53 @@ test("crosswalk strokes keep their width and follow the ground between endpoints
   assert.ok(Math.abs(points.getY(3) - 1.56) < 1e-6);
   mesh.geometry.dispose();
   mesh.material.dispose();
+});
+
+test("lane lines, arrows and crossing paint can draw over imagery at their surveyed positions", () => {
+  const vectors = createVectorGroup({
+    placement: { heading_deg: 0 },
+    features: [
+      feature(
+        "street_use",
+        {
+          type: "LineString",
+          coordinates: [
+            [0, 0, 0],
+            [0, 20, 0],
+          ],
+        },
+        {
+          kind: "travel_lane",
+          evidence_status: "inferred",
+          street: "TEST",
+          bearing_deg: "0",
+        },
+      ),
+    ],
+  });
+  const paint = createCrosswalkPaint([[0, 0, 3, 0, 1]], () => 0);
+  const marks = [...vectors.children, paint];
+  assert.ok(marks.some(({ name }) => name === "street_use:chevrons"));
+  const positions = marks.map((mark) =>
+    Array.from(mark.geometry.attributes.position.array),
+  );
+  setRoadMarkingsOverImagery(marks, true);
+  for (const [i, mark] of marks.entries()) {
+    assert.equal(mark.material.depthTest, false, mark.name);
+    assert.equal(mark.material.depthWrite, false, mark.name);
+    assert.equal(mark.material.transparent, true, mark.name);
+    assert.ok(mark.renderOrder < 0);
+    assert.deepEqual(
+      Array.from(mark.geometry.attributes.position.array),
+      positions[i],
+    );
+  }
+  setRoadMarkingsOverImagery(marks, false);
+  for (const mark of marks) {
+    assert.equal(mark.material.depthTest, true, mark.name);
+    mark.geometry.dispose();
+    mark.material.dispose();
+  }
 });
 
 describe("vectorLayers", () => {

@@ -1,0 +1,2 @@
+- Renamed the featured Marina pedestrian to Grandma and drew independent lane lines, direction arrows and crossing paint over optional Google scenery at their registered positions.
+- Added maximum-speed popups and speed-chart markers for sampled speeds inside the Marina homepage scoring box.

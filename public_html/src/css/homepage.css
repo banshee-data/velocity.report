@@ -1541,11 +1541,18 @@ section {
 .home-survey__labels .scene-label[data-track-featured] {
   z-index: 1000002;
 }
-.home-survey__labels .scene-label--minimum {
+.home-survey__labels .scene-label--speed-event {
   transform: translateX(-50%);
   font-size: calc(var(--home-speed-label-size) * 1.12);
   text-align: center;
   z-index: 1000000;
+}
+.home-survey__labels .scene-label--speed-event[data-adjacent-speed-event] {
+  transform: translateX(0.35rem);
+  margin-top: 1.55rem;
+}
+.home-survey__labels .scene-label--speed-event[data-track-featured] {
+  z-index: 1000002;
 }
 .home-survey__labels .scene-label[data-speed-tone="extreme"] {
   background: #fff;

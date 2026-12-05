@@ -1,5 +1,5 @@
 import { sceneFade, sceneRangeOpacity } from "./scene-fade.js";
-import { minimumPopupOpacity } from "./home-survey-model.js";
+import { speedEventPopupOpacity } from "./home-survey-model.js";
 import {
   sceneTrackLabel,
   followingLabel,
@@ -83,6 +83,7 @@ import {
   createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
+  setRoadMarkingsOverImagery,
   loadVectors,
 } from "./scene-vectors.js";
 import {
@@ -1433,7 +1434,6 @@ export async function mountScenePlayer({
   let surveyLanes = [];
   let activeSurveyLanes = [];
   let surveyLaneGroup;
-  let hiddenLaneGuide;
   if (ui.vectorsURL) {
     const collection = await loadVectors(ui.vectorsURL).catch((err) => {
       console.warn(
@@ -1455,14 +1455,14 @@ export async function mountScenePlayer({
         }),
       );
       const fitted =
-        surveyTraffic && ui.lanesToggle
+        surveyTraffic && (ui.lanesToggle || ui.wireframe)
           ? fitReviewedRoad(
               collection,
               horizonBasis(vectorsPlacement?.up_sensor),
               sceneCamera.groundHeightAt,
             )
           : null;
-      roadAlignment = fitted?.imagery;
+      if (ui.lanesToggle) roadAlignment = fitted?.imagery;
       const display = fitted?.collection ?? collection;
       if (surveyTraffic && ui.lanesToggle) {
         surveyLaneCollection = display;
@@ -1499,7 +1499,7 @@ export async function mountScenePlayer({
                 (feature) => !isSavedTravelLane(feature),
               ),
             }
-          : collection,
+          : display,
         { publicSurvey: Boolean(ui.surveyTraffic), wireframe: ui.wireframe },
       );
       scene.add(vectorGroup);
@@ -1516,11 +1516,12 @@ export async function mountScenePlayer({
   const vectorsLabel = ui.vectorsToggle?.closest("label");
   if (vectorsLabel) vectorsLabel.hidden = !vectorGroup;
   const lanesToggle = ui.lanesToggle;
-  const lanes = lanesToggle
-    ? (vectorGroup?.children.filter((object) =>
-        /^(?:street_use|lane_proposals):/.test(object.name),
-      ) ?? [])
-    : [];
+  const lanes =
+    lanesToggle || ui.wireframe
+      ? (vectorGroup?.children.filter((object) =>
+          /^(?:street_use|lane_proposals):/.test(object.name),
+        ) ?? [])
+      : [];
   for (const lane of lanes) scene.add(lane);
   const hasLanes = lanes.length > 0 || surveyLanes.length > 0;
   if (lanesToggle) lanesToggle.closest("label").hidden = !hasLanes;
@@ -1551,12 +1552,11 @@ export async function mountScenePlayer({
           features: active.map(({ feature }) => feature),
         })
       : null;
-    hiddenLaneGuide = surveyLaneGroup?.getObjectByName("street_use:occluded");
     if (surveyLaneGroup) scene.add(surveyLaneGroup);
   }
 
   function updateLaneVisibility() {
-    const visible = Boolean(lanesToggle?.checked && contextAvailable);
+    const visible = (lanesToggle?.checked ?? true) && contextAvailable;
     for (const lane of lanes) lane.visible = visible;
     if (surveyLaneGroup) surveyLaneGroup.visible = visible;
   }
@@ -1725,8 +1725,11 @@ export async function mountScenePlayer({
     if (createOutline || hadSceneryOutline)
       for (const visual of visuals.values())
         visual.setSceneryOutline(createOutline);
-    if (hiddenLaneGuide) hiddenLaneGuide.visible = Boolean(createOutline);
     hadSceneryOutline = Boolean(createOutline);
+    setRoadMarkingsOverImagery(lanes, hadSceneryOutline);
+    if (surveyLaneGroup)
+      setRoadMarkingsOverImagery(surveyLaneGroup.children, hadSceneryOutline);
+    setRoadMarkingsOverImagery([crosswalkPaint], hadSceneryOutline);
     renderer.render(scene, renderedCamera);
     if (cameraDebug?.open)
       updateCameraDebug(
@@ -1742,12 +1745,16 @@ export async function mountScenePlayer({
   let labelAnchors = new WeakMap();
   let labelWidth;
   let labelHeight;
-  const minimumEvents = ui.trackCards
-    ? [...ui.trackCards].flatMap(([id, [, , speed, time]]) =>
-        time == null ? [] : [{ id, speed, time }],
+  const speedEvents = ui.trackCards
+    ? [...ui.trackCards].flatMap(
+        ([id, [, , minSpeed, minTime, maxSpeed, maxTime]]) =>
+          [
+            { id, kind: "Min", speed: minSpeed, time: minTime },
+            { id, kind: "Max", speed: maxSpeed, time: maxTime },
+          ].filter(({ time }) => time != null),
       )
     : [];
-  const minimumLabels = new Map();
+  const speedEventLabels = new Map();
   let featuredName;
   let featuredVisual;
   let homeHoverId = null;
@@ -1821,8 +1828,8 @@ export async function mountScenePlayer({
       featuredName = homeTrackButton(ui.featuredTrackId);
       featuredName.className = "scene-label scene-label--name";
       featuredName.dataset.trackLabelBelow = "";
-      featuredName.textContent = "Granny";
-      featuredName.setAttribute("aria-label", "View Granny’s speed graph");
+      featuredName.textContent = "Grandma";
+      featuredName.setAttribute("aria-label", "View Grandma’s speed graph");
       ui.labelLayer.appendChild(featuredName);
     }
     if (featuredName) {
@@ -1838,9 +1845,10 @@ export async function mountScenePlayer({
     }
 
     const active = new Set();
+    const activeMinima = new Set();
     if (state.boxesVisible) {
-      for (const event of minimumEvents) {
-        const opacity = minimumPopupOpacity(
+      for (const event of speedEvents) {
+        const opacity = speedEventPopupOpacity(
           state.seconds,
           event.time,
           reducedMotion.matches,
@@ -1853,38 +1861,47 @@ export async function mountScenePlayer({
         )
           continue;
 
-        active.add(event.id);
-        let badge = minimumLabels.get(event.id);
+        const isMinimum = event.kind === "Min";
+        active.add(event);
+        if (isMinimum) activeMinima.add(event.id);
+        let badge = speedEventLabels.get(event);
         if (!badge) {
           const el = homeTrackButton(event.id);
-          el.className = "scene-label scene-label--minimum";
+          el.className = "scene-label scene-label--speed-event";
           el.title = `View the speed graph for track ${formatSurveyTrackId(event.id)}`;
-          el.dataset.trackMinimumPopup = event.id;
+          if (isMinimum) el.dataset.trackMinimumPopup = event.id;
+          else el.dataset.trackMaximumPopup = event.id;
           el.append(
-            "Min ",
+            `${event.kind} `,
             document.createElement("br"),
             formatTrackSpeed(event.speed * MPS_TO_MPH),
           );
           const colour =
-            event.speed === 0
+            isMinimum && event.speed === 0
               ? ZERO_MINIMUM_OUTLINE
               : trackSpeedBand(event.speed, MPS_TO_MPH).css;
           el.style.color = el.style.borderColor = colour;
+          if (event.id === ui.featuredTrackId) el.dataset.trackFeatured = "";
           ui.labelLayer.appendChild(el);
           badge = el;
-          minimumLabels.set(event.id, badge);
+          speedEventLabels.set(event, badge);
         }
         const x = ((projected.x + 1) / 2) * width;
         const y = ((1 - projected.y) / 2) * height + 4;
         badge.style.left = `${x}px`;
         badge.style.top = `${y}px`;
         badge.style.opacity = String(opacity);
+        badge.toggleAttribute(
+          "data-adjacent-speed-event",
+          !isMinimum &&
+            (event.id === ui.featuredTrackId || activeMinima.has(event.id)),
+        );
       }
     }
-    for (const [id, el] of minimumLabels) {
-      if (active.has(id)) continue;
+    for (const [event, el] of speedEventLabels) {
+      if (active.has(event)) continue;
       el.remove();
-      minimumLabels.delete(id);
+      speedEventLabels.delete(event);
     }
   }
 
@@ -1930,7 +1947,7 @@ export async function mountScenePlayer({
       const zeroMinimum =
         card?.[2] === 0 &&
         card[3] != null &&
-        minimumPopupOpacity(state.seconds, card[3], reducedMotion.matches);
+        speedEventPopupOpacity(state.seconds, card[3], reducedMotion.matches);
       const focused = focusedReviewTracks?.has(id);
       if (!zeroMinimum && !focused) continue;
       const path = boxOutlinePath(visual?.edges, camera, width, height);
@@ -2018,8 +2035,8 @@ export async function mountScenePlayer({
     visuals.clear();
     for (const el of labels.values()) el.remove();
     labels.clear();
-    for (const el of minimumLabels.values()) el.remove();
-    minimumLabels.clear();
+    for (const el of speedEventLabels.values()) el.remove();
+    speedEventLabels.clear();
     featuredName?.remove();
     featuredName = featuredVisual = undefined;
     for (const path of outlinePaths ?? []) path.removeAttribute("d");
@@ -2224,7 +2241,7 @@ export async function mountScenePlayer({
         if (ui.trackCards) {
           text = formatTrackSpeed(sampledCurrentMph);
         } else if (String(t.id) === ui.featuredTrackId) {
-          text = "Granny";
+          text = "Grandma";
           if (hasSampledTrackSpeed(t))
             text += ` · ${formatTrackSpeed(t.spd * MPS_TO_MPH)}`;
         } else if (reviewing) {
@@ -2284,7 +2301,7 @@ export async function mountScenePlayer({
               ? `#${colour.toString(16).padStart(6, "0")}`
               : "";
           label.title = ui.trackCards
-            ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Granny" : `track ${formatSurveyTrackId(t.id)}`}`
+            ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Grandma" : `track ${formatSurveyTrackId(t.id)}`}`
             : !contextAvailable
               ? "Outside catalogued stationary review coverage"
               : t.following
@@ -3317,6 +3334,7 @@ export async function mountScenePlayer({
         new THREE.BufferGeometry().setFromPoints(points),
         new THREE.LineBasicMaterial({
           color: region.colour ?? 0xffc45c,
+          transparent: true,
           depthTest: false,
           depthWrite: false,
         }),

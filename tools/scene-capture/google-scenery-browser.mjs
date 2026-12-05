@@ -79,7 +79,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.locator("[data-home-google-toggle]");
   const tracks = page.getByRole("region", {
-    name: "Granny",
+    name: "Grandma",
     exact: true,
   });
   await page.waitForFunction(
@@ -112,7 +112,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   assert.equal(
     await page
-      .getByRole("heading", { name: "Is it safe for granny to cross here?" })
+      .getByRole("heading", { name: "Is it safe for Grandma to cross here?" })
       .count(),
     1,
   );
@@ -253,7 +253,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await waitStatus(page, /imagery is visible/);
   await page
     .locator('[data-track-id="13"][data-track-focused]')
-    .filter({ hasText: /^Granny/ })
+    .filter({ hasText: /^Grandma/ })
     .waitFor();
   assert.equal(
     await page.locator("#scene-play").getAttribute("aria-label"),
@@ -397,7 +397,7 @@ test("the homepage loops its featured track and can continue the recording", asy
   );
 });
 
-test("home speed cards show the individual track and can return to Granny", async (t) => {
+test("home speed cards show the individual track and can return to Grandma", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -428,7 +428,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const grannyBadge = page.locator("[data-track-label-below]");
   const grannySpeed = page.locator('[data-track-card="13"]');
   await grannyBadge.waitFor();
-  assert.equal(await grannyBadge.textContent(), "Granny");
+  assert.equal(await grannyBadge.textContent(), "Grandma");
   assert.match(await grannySpeed.textContent(), /^\d+(?:\.\d+)? mph$/);
   const nameSize = await grannyBadge.evaluate((badge) =>
     parseFloat(getComputedStyle(badge).fontSize),
@@ -543,8 +543,8 @@ test("home speed cards show the individual track and can return to Granny", asyn
       end - 30,
     beforeWrap,
   );
-  await page.getByRole("button", { name: "Granny", exact: true }).click();
-  await page.getByRole("heading", { name: "Granny", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  await page.getByRole("heading", { name: "Grandma", exact: true }).waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "Loop", exact: true })
@@ -559,7 +559,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
     .waitFor();
 });
 
-test("home minimum popup stays centred, holds its band colour and fades", async (t) => {
+test("home speed popups stay near the object, hold their band colour and fade", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -589,6 +589,7 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
   const cards = new Map(config.trackCards);
   const [carStart, carEnd, , minimumTime] = cards.get("2a");
   const [, stoppedEnd, , stoppedMinimum] = cards.get("s");
+  const [, , , , , maximumTime] = cards.get("13");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart, rangeEnd) => {
     await plot.scrollIntoViewIfNeeded();
@@ -651,8 +652,25 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
   await seek(minimumTime + 11, carStart, carEnd);
   await minimum.waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Granny", exact: true }).click();
-  await seek(60.5, start, end);
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  const maximum = page.locator('[data-track-maximum-popup="13"]');
+  await seek(maximumTime - 0.5, start, end);
+  assert.equal(await maximum.count(), 0);
+  await seek(maximumTime + 0.5, start, end);
+  await maximum.waitFor();
+  assert.equal(await maximum.innerText(), "Max\n3.93 mph");
+  const maxCallout = plot.locator("[data-stop-maximum-callout]");
+  assert.equal((await maxCallout.textContent()).trim(), "Max 3.93 mph");
+  assert.equal(await plot.locator(".stop-track-maximum").count(), 1);
+  const maxStyle = await style(maximum);
+  await seek(maximumTime + 9.3, start, end);
+  assert.deepEqual(await style(maximum), maxStyle);
+  await seek(maximumTime + 10.25, start, end);
+  const fadedMax = await style(maximum);
+  assert.equal(fadedMax.colour, maxStyle.colour);
+  assert.ok(fadedMax.opacity > 0 && fadedMax.opacity < 1);
+  await seek(maximumTime + 11, start, end);
+  await maximum.waitFor({ state: "detached" });
   assert.equal(
     await page.locator('[data-track-minimum-popup="13"]').count(),
     0,
