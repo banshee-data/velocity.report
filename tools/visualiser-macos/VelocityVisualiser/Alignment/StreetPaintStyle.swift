@@ -157,6 +157,7 @@ enum StreetPaintStyle {
         case "sidewalk": return SIMD4(0.90, 0.84, 0.70, 1)
         case "verge": return SIMD4(0.35, 0.78, 0.38, 1)
         case "apron": return SIMD4(0.90, 0.60, 0.32, 1)
+        case "crossing": return SIMD4(1.0, 0.78, 0.25, 1)
         case "median": return SIMD4(0.72, 0.52, 0.90, 1)
         default: return SIMD4(0.75, 0.75, 0.75, 1)
         }

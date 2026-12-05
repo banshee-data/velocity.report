@@ -925,6 +925,44 @@ struct StreetStyleTests {
         #expect(sink.cameras.count >= 2)
     }
 
+    @Test func streetPainterPlacesAndClearsACrossingSurface() async throws {
+        let (painter, _, service, _) = await placedPainter()
+        #expect(StreetUseTags.surfaces.contains("crossing"))
+        painter.setPainting(true)
+        painter.tool = .surface
+        painter.fields.surface = "crossing"
+        click(painter, plan(-2, -4))
+        click(painter, plan(2, -4))
+        click(painter, plan(2, 4))
+        click(painter, plan(-2, 4))
+        painter.finishDrawing()
+
+        await painter.save(author: "Reviewer")
+        let saved = try #require(painter.edit.marks.first)
+        #expect(saved.tags["surface"] == "crossing")
+        #expect(saved.kind.closed)
+        #expect(saved.plan.count == 4)
+
+        painter.tool = .select
+        click(painter, plan(0, 0))
+        drag(painter, from: saved.plan[0], to: plan(-3, -3))
+        await painter.save(author: "Reviewer")
+        #expect(service.streetUseEdits.count == 2)
+        let update = try #require(service.streetUseEdits.last?.edits.first)
+        #expect(update.upsert.featureID == saved.featureID)
+        #expect(update.expectedRowID == saved.rowID)
+
+        let edited = try #require(painter.edit.marks.first)
+        click(painter, plan(0, 0))
+        #expect(painter.key(.delete))
+        await painter.save(author: "Reviewer")
+        #expect(service.streetUseEdits.count == 3)
+        let removal = try #require(service.streetUseEdits.last?.edits.first)
+        #expect(removal.removeFeatureID == saved.featureID)
+        #expect(removal.expectedRowID == edited.rowID)
+        #expect(painter.edit.marks.isEmpty)
+    }
+
     @Test func saveNeedsAnAuthorAndSendsTheDiffAsOneEdit() async throws {
         let (painter, _, service, _) = await placedPainter()
         painter.setPainting(true)

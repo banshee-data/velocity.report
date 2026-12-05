@@ -6,9 +6,10 @@
  */
 import { mountScenePlayer } from "./scene-player.js";
 import {
-  MARINA_MINIMUM_BOUNDARY_COLOUR,
-  marinaMinimumBoundary,
-} from "./marina-stop-lanes.js";
+  marinaCrosswalkPaint,
+  marinaReviewRegions,
+  mountMarinaReviewEditor,
+} from "./marina-review-editor.js";
 import { mountStopReview } from "./survey-stop-review.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
@@ -72,6 +73,7 @@ export async function mountSurveySite(
       ? featured
       : null;
   const cameraDebug = !anglePreview && cameraDebugRequested(params);
+  const isMarina = config.siteId === "marina-broderick";
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
 
@@ -137,6 +139,8 @@ export async function mountSurveySite(
           : null,
         vectorsToggle: byId("scene-vectors"),
         lanesToggle: byId("scene-lanes"),
+        crosswalkPaint: isMarina ? marinaCrosswalkPaint() : undefined,
+        crosswalkToggle: byId("scene-crosswalks"),
         approachKeys: survey.recording.approachProfile?.groups.map(
           ({ key }) => key,
         ),
@@ -195,13 +199,18 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
-    if (config.featuredTrack && !captureView && !anglePreview)
-      session.interaction.setRegions([
-        {
-          corners: marinaMinimumBoundary,
-          colour: MARINA_MINIMUM_BOUNDARY_COLOUR,
-        },
-      ]);
+    const marinaReview = isMarina && !captureView && !anglePreview;
+    if (marinaReview)
+      session.interaction.setRegions(
+        marinaReviewRegions(undefined, { showCrosswalks: false }),
+      );
+    const disposeMarinaEditor = marinaReview
+      ? mountMarinaReviewEditor(
+          byId("scene-marina-review"),
+          `${base}/review-intensity.png`,
+          session.interaction,
+        )
+      : null;
     const disposeStopReview =
       !captureView && !anglePreview
         ? mountStopReview(doc, session, { initialTrackId: granny?.id })
@@ -210,6 +219,7 @@ export async function mountSurveySite(
     return {
       session,
       dispose() {
+        disposeMarinaEditor?.();
         disposeStopReview?.();
         session.dispose?.({ releaseContext: true });
       },
