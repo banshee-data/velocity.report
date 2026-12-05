@@ -170,12 +170,12 @@ def observed_pass(zone, samples, max_gap_s):
                 previous_zero = None
         else:
             previous_zero = None
-        if along >= 0:
+        if along > 0:
             frozen = True
         inside = contains(crossing, x, y)
-        if frozen and inside and not reached_crosswalk:
+        if along >= 0 and inside and not reached_crosswalk:
             reached_crosswalk = True
-            if minimum is not None and previous_inside is False:
+            if previous_inside is False:
                 entry, entry_time = speed, t
         previous_inside = inside
     return dict(

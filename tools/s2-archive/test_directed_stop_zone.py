@@ -75,6 +75,66 @@ class DirectedPass(unittest.TestCase):
             ),
         )
 
+    def test_dwell_on_line_before_crossing(self):
+        result = run_pass([(0, -2, 3), (0.5, 0, 0), (1, 0, 0), (1.5, 2, 4)])
+        self.assertEqual(result["minimum_mph"], 0)
+        self.assertEqual(result["observed_zero_interval_s"], [0.5, 1])
+        self.assertEqual(result["observed_zero_dwell_s"], 0.5)
+        self.assertEqual(result["first_observed_crosswalk_entry_mph"], 4)
+
+    def test_entry_with_no_approach_sample(self):
+        result = run_pass([(0, 0.5, 3), (0.5, 2, 4)])
+        self.assertIsNone(result["minimum_mph"])
+        self.assertEqual(result["first_observed_crosswalk_entry_mph"], 4)
+        self.assertEqual(result["first_observed_crosswalk_entry_time_s"], 0.5)
+
+    def test_crosswalk_starts_on_line(self):
+        record = zone()
+        for point in record["crosswalk"]["geometry"]["coordinates"][0]:
+            point[0] -= 1
+        samples = [
+            dict(
+                time_s=t,
+                observed=True,
+                same_direction=True,
+                front_xy=[x, 0],
+                speed_mph=v,
+            )
+            for t, x, v in [(0, -1, 3), (0.5, 0, 2), (1, 1, 4), (1.5, 0, 0)]
+        ]
+        result = observed_pass(record, samples, 0.6)
+        self.assertEqual(result["first_observed_crosswalk_entry_mph"], 2)
+        self.assertEqual(result["minimum_mph"], 2)
+
+    def test_entry_requires_continuous_directed_observations(self):
+        for observed, direction, end in [
+            (False, True, 0.5),
+            (True, False, 0.5),
+            (True, True, 1),
+        ]:
+            with self.subTest(observed=observed, direction=direction, end=end):
+                samples = [
+                    dict(
+                        time_s=0,
+                        observed=observed,
+                        same_direction=direction,
+                        front_xy=[0.5, 0],
+                        speed_mph=3,
+                    ),
+                    dict(
+                        time_s=end,
+                        observed=True,
+                        same_direction=True,
+                        front_xy=[2, 0],
+                        speed_mph=4,
+                    ),
+                ]
+                self.assertIsNone(
+                    observed_pass(zone(), samples, 0.6)[
+                        "first_observed_crosswalk_entry_mph"
+                    ]
+                )
+
     def test_roll_and_upstream_queue(self):
         result = run_pass(
             [(0, -5, 0), (0.5, -2, 3), (1, 0, 3), (1.5, 2, 3), (2, -1, 0)]
