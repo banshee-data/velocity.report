@@ -175,19 +175,19 @@ struct AnnotationFramingTests {
         #expect(controller.packName == second.lastPathComponent)
     }
 
-    @Test func aFailedOpenDiscardsTheSessionItHad() async throws {
-        // Otherwise the window keeps showing the old pack's points while the
-        // title and the error describe a different one.
+    @Test func aFailedOpenKeepsTheCurrentPackAndReportsTheAttempt() async throws {
         let dir = try PackFixture.write()
         defer { removePack(dir) }
 
         let controller = AnnotationController()
         await controller.openPack(at: dir)
-        #expect(controller.session != nil)
+        let original = try #require(controller.session)
 
         await controller.openPack(at: URL(fileURLWithPath: "/nonexistent/pack-dir"))
-        #expect(controller.session == nil)
-        #expect(controller.lastError != nil)
+        #expect(controller.session === original)
+        #expect(controller.packName == dir.lastPathComponent)
+        #expect(original.lastError?.hasPrefix("Could not open pack-dir:") == true)
+        #expect(!controller.isOpening)
     }
 
     @Test func openingAMissingPackReportsRatherThanCrashes() async {
