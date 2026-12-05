@@ -1533,10 +1533,16 @@ section {
   transform: translateX(-50%);
   font-size: calc(var(--home-speed-label-size) * 1.6);
   border-color: #fff;
+}
+.home-survey__labels .scene-review-outline[data-featured-track-box] {
   z-index: 1000001;
 }
+.home-survey__labels .scene-label--name,
+.home-survey__labels .scene-label[data-track-featured] {
+  z-index: 1000002;
+}
 .home-survey__labels .scene-label--minimum {
-  transform: none;
+  transform: translateX(-50%);
   font-size: calc(var(--home-speed-label-size) * 1.12);
   text-align: center;
   z-index: 1000000;

@@ -4,3 +4,4 @@
 - Moved the homepage speed badges above every tracked road user and put Granny’s name below her box in larger type. Showed each measured track minimum in its own colour beside the object for ten replay seconds before fading it.
 - Set the homepage’s default trail cutoff to three seconds and filled the affected boxes red in debug preview. Centred two-line minimum badges below the objects and added a chart callout for the measured minimum. Granny’s replay shows her speed and omits minimums.
 - Let readers select a track by clicking its box, speed badge or minimum. Current speed appears for the selected or hovered track, and the timed minimum badges stay visible independently.
+- Kept minimum badges attached to their visible boxes and drew Granny’s box and labels above other homepage scene overlays.

@@ -76,20 +76,7 @@ module.exports = async () => {
     },
     trackCards: tracks.map(({ id, start, end, trackMinimum }) => {
       const minimum = id === granny.id ? null : trackMinimum;
-      return [
-        id,
-        [
-          start,
-          end,
-          minimum?.speed ?? null,
-          minimum && {
-            time: minimum.time,
-            x: minimum.bx ?? minimum.x,
-            y: minimum.by ?? minimum.y,
-            z: minimum.z,
-          },
-        ],
-      ];
+      return [id, [start, end, minimum?.speed ?? null, minimum?.time ?? null]];
     }),
   };
 };

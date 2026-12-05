@@ -782,6 +782,31 @@ describe("capture-time trail segments", () => {
     visual.dispose(scene);
     assert.equal(scene.children.length, 0);
   });
+  test("a foreground box draws and picks ahead of a closer box", () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 50);
+    camera.position.z = 10;
+    camera.updateMatrixWorld();
+    const scene = new THREE.Scene();
+    const nearer = new TrackVisual(scene, 0x38bdf8);
+    nearer.fill.position.z = 2;
+    const featured = new TrackVisual(scene, 0x10b981, { foreground: true });
+    scene.updateMatrixWorld(true);
+    const tracks = new Map([
+      ["nearer", nearer],
+      ["featured", featured],
+    ]);
+    const rect = { left: 0, top: 0, width: 200, height: 200 };
+    assert.equal(pickTrackAt(tracks, camera, rect, 100, 100), "featured");
+    assert.ok(featured.fill.renderOrder > nearer.fill.renderOrder);
+    assert.ok(featured.edges.renderOrder > featured.fill.renderOrder);
+    assert.equal(featured.fill.material.depthTest, false);
+    assert.equal(featured.edges.material.depthTest, false);
+    featured.setVisible(false);
+    assert.equal(pickTrackAt(tracks, camera, rect, 100, 100), "nearer");
+    featured.dispose(scene);
+    nearer.dispose(scene);
+  });
+
   test("selects an outlined box and nearby visible trail in screen pixels", () => {
     const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 50);
     camera.position.z = 10;

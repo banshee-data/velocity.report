@@ -507,6 +507,13 @@ test("home speed cards show the individual track and can return to Granny", asyn
   const minPopup = page.locator('[data-track-minimum-popup="2a"]');
   await minPopup.waitFor();
   assert.equal(await minPopup.innerText(), "Min\n0.02 mph");
+  const grannyBox = page.locator("[data-featured-track-box]");
+  const zIndex = (locator) =>
+    locator.evaluate((node) => Number(getComputedStyle(node).zIndex));
+  assert.ok(await grannyBox.locator("path").first().getAttribute("d"));
+  assert.ok((await zIndex(grannyBox)) > (await zIndex(minPopup)));
+  assert.ok((await zIndex(grannyBadge)) > (await zIndex(grannyBox)));
+  assert.ok((await zIndex(grannySpeed)) > (await zIndex(grannyBox)));
   const callout = page.locator("[data-stop-minimum-callout]");
   assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
   assert.equal(await callout.locator("line").count(), 1);
@@ -577,6 +584,19 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
     serviceWorkers: "block",
   });
   await intercept(context, server);
+  await context.route(server.url + "/", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        // Keep the car in view after it has accelerated away from its minimum.
+        for (const view of config.vantages) view.distance_m = 115;
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
   const page = await context.newPage();
   consoleError(page);
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
@@ -584,8 +604,9 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent));
   const { start, end } = config.featuredTrack;
-  const [carStart, carEnd, , sample] = new Map(config.trackCards).get("2a");
-  const minimumTime = sample.time;
+  const cards = new Map(config.trackCards);
+  const [carStart, carEnd, , minimumTime] = cards.get("2a");
+  const [, stoppedEnd, , stoppedMinimum] = cards.get("s");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart, rangeEnd) => {
     await plot.scrollIntoViewIfNeeded();
@@ -602,6 +623,13 @@ test("home minimum popup stays centred, holds its band colour and fades", async 
   };
   const minimum = page.locator('[data-track-minimum-popup="2a"]');
   const speed = page.locator('[data-track-card="2a"]');
+  const stopped = page.locator('[data-track-minimum-popup="s"]');
+  await stopped.waitFor();
+  const afterStoppedTrack = (stoppedEnd + stoppedMinimum + 10) / 2;
+  await seek(afterStoppedTrack, start, end);
+  await page.locator('[data-track-card="s"]').waitFor({ state: "detached" });
+  assert.equal(await stopped.count(), 0);
+
   await seek(50.9, start, end);
   assert.equal(await speed.isVisible(), false);
   await minimum.click();
