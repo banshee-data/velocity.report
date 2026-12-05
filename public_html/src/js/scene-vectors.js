@@ -334,6 +334,53 @@ export function vectorLayers(collection) {
   }));
 }
 
+/** White paint strokes in sensor metres, sampled along the survey surface. */
+export function createCrosswalkPaint(strokes, heightAt) {
+  const positions = [];
+  const indices = [];
+  for (const [x0, y0, x1, y1, width] of strokes) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const length = Math.hypot(dx, dy);
+    if (!length || width <= 0) continue;
+    const acrossX = (-dy / length) * width * 0.5;
+    const acrossY = (dx / length) * width * 0.5;
+    const steps = Math.ceil(length);
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + (dx * i) / steps;
+      const y = y0 + (dy * i) / steps;
+      const start = positions.length / 3;
+      for (const side of [-1, 1]) {
+        const sx = x + side * acrossX;
+        const sy = y + side * acrossY;
+        positions.push(toSceneX(sx), heightAt(sx, sy) + 0.06, toSceneZ(sy));
+      }
+      if (i > 0) {
+        indices.push(start - 2, start - 1, start, start - 1, start + 1, start);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  mesh.name = "crosswalk-paint";
+  return mesh;
+}
+
 /**
  * A group holding every layer's lines and fills. Fills are drawn before the
  * boxes and write no depth, so a wall never hides a car behind it; lines

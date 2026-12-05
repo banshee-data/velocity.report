@@ -1,6 +1,7 @@
 import { mountScenePlayer } from "./scene-player.js";
 import { homeCameraVantage } from "./home-survey-model.js";
 import { mountFeaturedTrack } from "./home-survey-track.js";
+import { marinaCrosswalkPaint } from "./marina-review-editor.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
   marinaMinimumBoundary,
@@ -54,6 +55,7 @@ async function mountHomeSurvey(root) {
         startSeconds: featuredTrack.start,
         wireframe: true,
         surveyTraffic: true,
+        crosswalkPaint: marinaCrosswalkPaint(),
         trackSpeedReview: true,
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,

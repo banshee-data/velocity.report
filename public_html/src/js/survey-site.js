@@ -6,6 +6,7 @@
  */
 import { mountScenePlayer } from "./scene-player.js";
 import {
+  marinaCrosswalkPaint,
   marinaReviewRegions,
   mountMarinaReviewEditor,
 } from "./marina-review-editor.js";
@@ -72,6 +73,7 @@ export async function mountSurveySite(
       ? featured
       : null;
   const cameraDebug = !anglePreview && cameraDebugRequested(params);
+  const isMarina = config.siteId === "marina-broderick";
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
 
@@ -137,6 +139,8 @@ export async function mountSurveySite(
           : null,
         vectorsToggle: byId("scene-vectors"),
         lanesToggle: byId("scene-lanes"),
+        crosswalkPaint: isMarina ? marinaCrosswalkPaint() : undefined,
+        crosswalkToggle: byId("scene-crosswalks"),
         approachKeys: survey.recording.approachProfile?.groups.map(
           ({ key }) => key,
         ),
@@ -195,9 +199,11 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
-    const marinaReview =
-      config.siteId === "marina-broderick" && !captureView && !anglePreview;
-    if (marinaReview) session.interaction.setRegions(marinaReviewRegions());
+    const marinaReview = isMarina && !captureView && !anglePreview;
+    if (marinaReview)
+      session.interaction.setRegions(
+        marinaReviewRegions(undefined, { showCrosswalks: false }),
+      );
     const disposeMarinaEditor = marinaReview
       ? mountMarinaReviewEditor(
           byId("scene-marina-review"),

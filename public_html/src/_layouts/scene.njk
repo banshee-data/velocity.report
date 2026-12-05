@@ -543,6 +543,13 @@ layout: survey.njk
             <span>Lane geometry</span>
           </label>
           {% endif %}
+          {% if sceneId == "marina-broderick" %}
+          <label class="scene-switch">
+            <input type="checkbox" id="scene-crosswalks" role="switch" checked>
+            <span class="scene-switch__track" aria-hidden="true"></span>
+            <span>Crosswalks</span>
+          </label>
+          {% endif %}
           {% if view.hasPointCloud %}
           <label class="scene-switch">
             <input type="checkbox" id="scene-lidar" role="switch" checked>
