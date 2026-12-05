@@ -136,7 +136,8 @@ The homepage plot starts 1.5 seconds into each track to omit the initial speed r
 Tick labels stay relative to the recorded start. Chart clicks and the playhead use
 the same time scale, and extrema outside the chart’s visible interval stay off the plot.
 The full survey starts its track chart at zero so the initial ramp is available for
-inspection. Both views replay the complete track positions and trails.
+inspection. When the export records coasting, both charts end before the final
+predicted tail. Both views replay the complete track positions and trails.
 
 ## As built
 

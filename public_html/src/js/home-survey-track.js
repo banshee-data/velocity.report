@@ -150,7 +150,7 @@ export function mountFeaturedTrack(
     if (!chart?.timeAt) return;
     playing = false;
     syncPlayback();
-    playback.seek(Math.max(chart.start, Math.min(selected.end, seconds)));
+    playback.seek(Math.max(chart.start, Math.min(chart.end, seconds)));
   }
 
   plot.addEventListener(
@@ -178,7 +178,7 @@ export function mountFeaturedTrack(
           time = chart?.start;
           break;
         case "End":
-          time = selected.end;
+          time = chart?.end;
           break;
         default:
           return;

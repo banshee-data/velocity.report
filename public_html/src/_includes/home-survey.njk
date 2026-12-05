@@ -1,5 +1,5 @@
 <section class="home-survey" data-home-survey data-assets="{{ homepageSurvey.assets | url }}" aria-labelledby="home-survey-title">
-  <div class="home-survey__sticky" data-home-sticky>
+  <div class="home-survey__sticky" data-home-sticky{% if googleSceneryEnabled and mapsBrowserKey %} data-home-google data-key="{{ mapsBrowserKey | escape }}"{% endif %}>
     <div class="home-survey__stage">
       <canvas data-home-canvas aria-label="LiDAR replay at Marina Boulevard and Broderick Street"></canvas>
       <div class="home-survey__labels" data-home-labels role="group" aria-label="Track speed cards"></div>
@@ -13,6 +13,10 @@
       <div class="home-survey__stage-footer">
         <a class="home-survey__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Full survey <span aria-hidden="true">→</span></a>
         {% if googleSceneryEnabled and mapsBrowserKey %}
+        <div class="home-survey__imagery" data-home-google-card>
+          <button type="button" class="home-survey__google" data-home-google-accept aria-describedby="home-google-disclosure" disabled>Add Google 3D imagery</button>
+          <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser remembers your choice. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
+        </div>
         <div class="home-survey__credits" data-home-credits hidden>
           <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">
           <small data-scenery-credits></small>
@@ -47,7 +51,7 @@
     </details>
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
-        <div class="home-track__details"{% if googleSceneryEnabled and mapsBrowserKey %} data-home-google data-key="{{ mapsBrowserKey | escape }}"{% endif %}>
+        <div class="home-track__details">
           <h2 id="home-track-title" data-home-track-title>{% if homepageSurvey.openingTrack %}Track {{ homepageSurvey.openingTrack.displayId }}{% else %}Grandma{% endif %}</h2>
           <div class="home-track__controls" role="group" aria-label="Replay controls">
             {% if homepageSurvey.openingTrack %}
@@ -56,11 +60,10 @@
             <button type="button" class="scene-chip" data-home-granny aria-pressed="{% if homepageSurvey.openingTrack %}false{% else %}true{% endif %}" disabled>Grandma</button>
             <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
             {% if googleSceneryEnabled and mapsBrowserKey %}
-            <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" aria-describedby="home-google-disclosure" disabled>3D tiles</button>
+            <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" disabled>3D tiles</button>
             {% endif %}
           </div>
           {% if googleSceneryEnabled and mapsBrowserKey %}
-          <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser remembers your choice. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
           <p data-home-google-status role="status" hidden></p>
           {% endif %}
           <p data-home-track-status role="status" hidden></p>

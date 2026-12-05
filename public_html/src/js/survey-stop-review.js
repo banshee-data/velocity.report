@@ -74,10 +74,12 @@ export function timeChart(
   width,
   { markBox = false, startTrimSeconds = 0 } = {},
 ) {
-  const { start, end, minimum, samplingAllowance } = track;
+  const { start, minimum, samplingAllowance } = track;
   const chartStart = start + startTrimSeconds;
+  const end = track.samples.findLast((row) => !row.coasted)?.time;
+  const inChart = (time) => time >= chartStart && time <= end;
   const samples = track.samples.filter(
-    (row) => row.usable && row.time >= chartStart,
+    (row) => row.usable && inChart(row.time),
   );
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const duration = Math.max(0.2, end - chartStart);
@@ -104,10 +106,11 @@ export function timeChart(
     traces.get(band).push(`M${point(samples[i - 1])}L${point(newer)}`);
   }
   let marks = "";
-  if (encounter?.approach.end.time > chartStart) {
+  if (encounter) {
     const startTime = Math.max(chartStart, encounter.approach.start.time);
-    const endTime = encounter.approach.end.time;
-    marks += `<rect data-stop-crossing-approach x="${n(x(startTime), 1)}" y="20" width="${n(x(endTime) - x(startTime), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
+    const endTime = Math.min(end, encounter.approach.end.time);
+    if (endTime > startTime)
+      marks += `<rect data-stop-crossing-approach x="${n(x(startTime), 1)}" y="20" width="${n(x(endTime) - x(startTime), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
   }
   const labelEvery = Math.ceil(steps / 10);
   for (let step = 0; step <= steps; step++) {
@@ -148,13 +151,13 @@ export function timeChart(
   );
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
-  if (minimum?.time >= chartStart)
+  if (inChart(minimum?.time))
     marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   for (const [event, sample] of [
     ["minimum", track.trackMinimum],
     ["maximum", markBox ? track.trackMaximum : null],
   ]) {
-    if (!sample || sample.time < chartStart) continue;
+    if (!inChart(sample?.time)) continue;
     const { time, speed } = sample;
     const mph = speed * MPS_TO_MPH;
     const markerX = x(time);
@@ -170,7 +173,7 @@ export function timeChart(
         : "Track maximum";
     marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
-  if (encounter?.closest.time >= chartStart) {
+  if (inChart(encounter?.closest.time)) {
     const { time, distance } = encounter.closest;
     const xo = x(time);
     marks += `<g data-stop-closest-approach><title>Closest estimated gap · ${distance.toFixed(1)} m at ${n(time - start, 1)}s</title>${line(xo, 20, xo, 95, 'stroke="#ffc45c" stroke-dasharray="3 3"')}</g>`;
@@ -180,7 +183,8 @@ export function timeChart(
   return {
     html: chart(marks, "Selected track speed over time", width),
     start: chartStart,
-    x: (time) => (time >= chartStart && time <= end ? x(time) : null),
+    end,
+    x: (time) => (inChart(time) ? x(time) : null),
     timeAt: (pixel) =>
       pixel >= left && pixel <= right
         ? Math.min(

@@ -3570,6 +3570,7 @@ export async function mountScenePlayer({
     const {
       panel,
       toggle,
+      acceptButton,
       cutawayToggle,
       cutawayDefaultOn,
       revoke,
@@ -3602,6 +3603,7 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
+          acceptButton,
           clickThrough,
           autoStart: !staged,
           cutawayToggle,

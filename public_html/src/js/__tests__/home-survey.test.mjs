@@ -254,6 +254,28 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
   );
 });
 
+test("speed charts end before the final coast while the replay keeps its full lifetime", () => {
+  const [track] = analyseStopFrames(
+    [
+      { t: 0, tr: [{ ...inside, id: "a", spd: 2 }] },
+      { t: 1e6, tr: [{ ...inside, id: "a", spd: 2, coasted: true }] },
+      { t: 2e6, tr: [{ ...inside, id: "a", spd: 3 }] },
+      { t: 3e6, tr: [{ ...inside, id: "a", spd: 4, coasted: true }] },
+      { t: 4e6, tr: [{ ...inside, id: "a", spd: 4, support: "coasted" }] },
+    ],
+    { retainedHz: 1 },
+  );
+  assert.equal(track.end, 4);
+  assert.equal(track.samples.length, 5);
+  for (const startTrimSeconds of [0, HOME_CHART_START_TRIM_SECONDS]) {
+    const chart = timeChart(track, 460, { markBox: true, startTrimSeconds });
+    assert.equal(chart.timeAt(444), 2);
+    assert.equal(chart.x(2), 444);
+    assert.equal(chart.x(3), null);
+    assert.doesNotMatch(chart.html, /data-stop-maximum-callout/);
+  }
+});
+
 test("home trail filtering uses the recorded track lifetime and keeps tracks exactly at the cutoff", () => {
   assert.equal(HOME_MINIMUM_TRACK_SECONDS, 3);
   assert.ok(isShortHomeTrack([20, 22.999999], HOME_MINIMUM_TRACK_SECONDS));
@@ -327,6 +349,7 @@ test("Marina review deduplicates and removes the flagged detections in the publi
     ["3h", "3f"],
     ["1o", "1z"],
     ["2r", "2v"],
+    ["33", "32"],
   ]);
   const removed = ["s", "1j"];
   const seenFragments = new Set();
@@ -362,7 +385,11 @@ test("Marina review deduplicates and removes the flagged detections in the publi
     }
   }
   assert.deepEqual(seenFragments, new Set([...pairs.values(), ...removed]));
-  assert.deepEqual(aliasPrefix, [["3f", 75_823_898]]);
+  assert.deepEqual(aliasPrefix, [
+    ["32", 60_423_826],
+    ["32", 60_624_144],
+    ["3f", 75_823_898],
+  ]);
 });
 
 test("Min and Max hold for five and three seconds, then fade over 600 ms", () => {

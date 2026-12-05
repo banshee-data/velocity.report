@@ -138,6 +138,7 @@ Times below are seconds from the start of that part. IDs belong to this export.
 | `003h` and `003f` |                 75.82–94.82 | Keep one identity from the earlier detection. `003f` starts one retained frame before `003h` and overlaps its birth.           |
 | `001o` and `001z` |                 24.82–48.42 | Keep one identity. The narrow `001z` duplicate is fully inside the `001o` passage.                                             |
 | `002r` and `002v` |                 44.22–70.22 | Keep one identity for the existing featured car. The `002v` duplicate is fully inside that passage.                            |
+| `0033` and `0032` |                 60.42–81.62 | Keep one identity from the earlier detection. `0032` starts two retained frames before `0033` and overlaps its birth.          |
 | `000s` and `001j` | 11.42–21.02 and 23.42–26.62 | Suppress both false tracks. They repeatedly appear near the same sensor position, about (7.0 m, 29.5 m), with little movement. |
 
 The web replay applies these review decisions to this export. The captured
@@ -145,6 +146,10 @@ measurements and original track rows remain available for diagnosis. When a
 displayed track changes source box, its trail and speed chart break at the
 handoff. The correction is limited to this export. Return-level labels are
 needed to establish which objects produced the detections.
+
+The chart endpoint uses the coasting flags exported from the matching VRLOG’s
+recorded miss counters. A stride-2 re-export matched every published timestamp,
+track ID, and position before the coasting flags were copied into the 20 chunks.
 
 For the next tracker comparison, label the returns and tracklets across each
 window and score duplicate births, identity splits, switches and false stationary

@@ -36,6 +36,7 @@ function setImageryToggle(toggle, enabled) {
 export function mountGoogleConsent({
   panel,
   toggle,
+  acceptButton,
   revoke = panel.querySelector("[data-scenery-revoke]"),
   clickThrough = false,
   autoStart = true,
@@ -47,6 +48,7 @@ export function mountGoogleConsent({
   let acknowledged = storedAcknowledgment();
   let activeView = autoStart;
   toggle.disabled = !available;
+  if (acceptButton) acceptButton.disabled = !available;
   setImageryToggle(toggle, false);
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
@@ -93,11 +95,21 @@ export function mountGoogleConsent({
   }
 
   if (clickThrough) {
+    on(acceptButton, "click", () => {
+      if (
+        acceptButton.disabled ||
+        toggle.getAttribute("aria-pressed") === "true"
+      )
+        return;
+      if (acknowledged) onImagery();
+      else accept();
+      toggle.focus({ preventScroll: true });
+    });
     on(toggle, "click", () => {
       if (toggle.disabled) return;
       if (toggle.getAttribute("aria-pressed") === "true") off();
       else if (acknowledged) onImagery();
-      else accept();
+      else if (!acceptButton) accept();
     });
   } else {
     const allow = dialog.querySelector("[data-scenery-allow]");
@@ -175,6 +187,7 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  acceptButton,
   clickThrough = false,
   autoStart = true,
   cutawayToggle,
@@ -321,6 +334,7 @@ export function mountSceneScenery({
     consent = mountGoogleConsent({
       panel,
       toggle,
+      acceptButton,
       clickThrough,
       autoStart,
       revoke,
