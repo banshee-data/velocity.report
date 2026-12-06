@@ -162,3 +162,34 @@ The card shows the export stride, draws containing an interpolated box, dropped 
 chunk errors. Dropped frames include rotations rejected by the exporter and indexed frames
 in chunks the viewer could not read. Chunk errors count distinct unreadable chunks.
 The counters describe the current page session.
+
+## Interpolated ground ribbon and playback timing
+
+The Marina–Broderick Debug view opens at 1× with **Stride 1 interpolated** selected.
+The Source card can still switch to the published replay or either hold arm. The standard
+survey opens with its published replay.
+
+While the Debug replay is playing in a visible tab, 1× advances one second of capture time
+per second on the browser's monotonic clock. Playback speed scales that interval. Time spent
+paused or with the tab hidden is excluded. The playhead still accounts for the full elapsed
+interval after a slow redraw.
+
+The ground ribbon now extends to the interpolated box on each eligible draw, with a filled
+end that follows the measured road surface. The trail fades over the trailing two seconds
+of capture time. Missing rotations, explicit coasts and other interpolation guards still
+break the ribbon. A line-only trail can still use a dashed tip between recorded positions.
+
+A local Chromium run used the stride-1 export above, a 1,280 × 800 viewport, a fixed camera
+and playback from +24.25 s. Each speed included a deliberate 425 ms main-thread stall.
+Playhead drift is the difference between elapsed capture time and the browser's elapsed time
+scaled by playback speed. Ribbon counts come from the rendered mesh buffers. The cap offset
+is the largest horizontal distance from the filled end's centre to the grounded box centre.
+
+| Speed | Elapsed browser time (s) | Elapsed capture time (s) | Playhead drift (ms) | Filled ends drawn between rotations | Most updates for one track in one interval | Maximum cap offset (m) |
+| ----: | -----------------------: | -----------------------: | ------------------: | ----------------------------------: | -----------------------------------------: | ---------------------: |
+|    1× |                   1.8387 |                   1.8387 |                 < 1 |                               1,833 |                                         12 |                  0.026 |
+| 0.25× |                   1.8364 |                   0.4591 |                 < 1 |                               1,832 |                                         48 |                  0.050 |
+
+The playhead held its position when paused. The counts describe the geometry submitted by
+this browser run. The main-thread stall still interrupts drawing until the browser can
+present again.

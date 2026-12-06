@@ -35,6 +35,7 @@ import {
 } from "./survey-transit-model.js";
 import {
   advanceSceneClock,
+  createPlaybackWallClock,
   autoplayScene,
   pointCloudOverlayOpacity,
   sceneGeneratorVersions,
@@ -61,6 +62,8 @@ import {
   updateVehicleRibbon,
   vehicleRibbonMaterial,
   groundRibbonSection,
+  alignRibbonSection,
+  sampleGroundRibbon,
 } from "./scene-vehicle-ribbon.js";
 import {
   createTrackGrounding,
@@ -343,10 +346,12 @@ export function buildTrailSegments(
         continue;
       }
       const heading = slow && joined ? (prior.heading ?? t.hdg) : t.hdg;
-      const section =
+      let section =
         groundRibbons && speedBand
           ? groundRibbonSection(t, frame.t, pose, grounding, heading)
           : null;
+      if (fullRate && joined && section && prior.section)
+        section = alignRibbonSection(prior.section, section);
       const hasMoved = retainLowSpeed || !slow || (joined && prior.hasMoved);
       if (joined && hasMoved) {
         const style = trailStyle(prior.track, t);
@@ -725,8 +730,8 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
-  setVehicleRibbon(segments, now, highlightColour, tip) {
-    this.setTrailSegments(tip ? [tip] : [], highlightColour);
+  setVehicleRibbon(segments, headTime, highlightColour, now = headTime) {
+    this.setTrailSegments([]);
     if (!segments.at(-1)?.section) return;
     if (!this.ribbon) {
       this.ribbonFadeExponent = { value: 1 };
@@ -739,7 +744,13 @@ export class TrackVisual {
       this._styleRibbon();
       this.setOpacity(this.opacity);
     }
-    updateVehicleRibbon(this.ribbon.geometry, segments, now, highlightColour);
+    updateVehicleRibbon(
+      this.ribbon.geometry,
+      segments,
+      headTime,
+      highlightColour,
+      now,
+    );
     this._syncTrailVisibility();
   }
 
@@ -2096,7 +2107,7 @@ export async function mountScenePlayer({
     pointOpacity = 0,
     trailsByTrack = null,
     chaseHistory = [],
-    displayPositions = null,
+    motion = null,
   ) {
     // Track identifiers are export-local, so they carry no meaning across a
     // part boundary. Drop all visuals rather than let a trail jump sites.
@@ -2154,6 +2165,9 @@ export async function mountScenePlayer({
         };
 
     let drewInterpolatedBox = false;
+    const nextTracks = motion?.positions?.size
+      ? new Map(motion.nextFrame.tr?.map((track) => [track.id, track]))
+      : null;
     const seen = new Set();
     const isHighlighted = (id) =>
       hoveredReviewIds?.includes(id) || focusedReviewTracks?.has(id);
@@ -2204,7 +2218,7 @@ export async function mountScenePlayer({
       v.setSpeedHarmBand(speedBand);
       hasExtremeBox ||= speedBand?.key === "extreme";
       if (featured) featuredVisual = v;
-      const position = displayPositions?.get(t.id);
+      const position = motion?.positions?.get(t.id);
       drewInterpolatedBox ||= Boolean(position && state.boxesVisible);
       const displayTrack = position ? { ...t, ...position } : t;
       const pose = surveyGrounding?.pose(displayTrack);
@@ -2229,18 +2243,57 @@ export async function mountScenePlayer({
       const trail = trailsByTrack?.get(t.id) ?? [];
       const highlightColour = highlightTrail ? SHORT_TRAIL_COLOUR : undefined;
       const last = trail.at(-1);
-      // Only extend a trail that already reaches the recorded anchor.
-      const tip =
-        position && last?.toUs === frame.t
-          ? {
-              style: "interpolated",
-              points: [last.points[1], sceneTrailPoint(displayTrack, pose)],
-              colour: last.colour,
-            }
+      const next =
+        position && state.trailsVisible ? nextTracks?.get(t.id) : null;
+      const groundedHead = last?.toUs === frame.t ? last.section?.[1] : null;
+      // Start a fresh ribbon when an eligible bracket follows a birth or gap.
+      const head =
+        next && surveyTraffic
+          ? (groundedHead ??
+            groundRibbonSection(
+              t,
+              frame.t,
+              surveyGrounding?.pose(t),
+              surveyGrounding,
+            ))
           : null;
-      if (last?.section)
-        v.setVehicleRibbon(trail, frame.t, highlightColour, tip);
-      else v.setTrailSegments(tip ? [...trail, tip] : trail, highlightColour);
+      const end = head
+        ? groundRibbonSection(
+            next,
+            motion.nextFrame.t,
+            surveyGrounding?.pose(next),
+            surveyGrounding,
+          )
+        : null;
+      if (head && end) {
+        const cap = sampleGroundRibbon(
+          head,
+          end,
+          motion.us,
+          surveyGrounding,
+          pose?.up,
+        );
+        const ribbon = groundedHead ? trail : [];
+        ribbon.push({ section: [head, cap] });
+        v.setVehicleRibbon(ribbon, cap.time, highlightColour);
+      } else if (last?.section) {
+        v.setVehicleRibbon(
+          trail,
+          frame.t,
+          highlightColour,
+          motion?.us ?? frame.t,
+        );
+      } else {
+        const tip =
+          position && last?.toUs === frame.t
+            ? {
+                style: "interpolated",
+                points: [last.points[1], sceneTrailPoint(displayTrack, pose)],
+                colour: last.colour,
+              }
+            : null;
+        v.setTrailSegments(tip ? [...trail, tip] : trail, highlightColour);
+      }
 
       if (ui.labelLayer) {
         const mph =
@@ -2349,6 +2402,10 @@ export async function mountScenePlayer({
     lidarVisible: ui.lidarToggle?.checked ?? true,
     loopOpening: ui.openingLoopToggle?.checked ?? false,
   };
+  const interpolate = ui.fullRateTrailMode === "linear";
+  const playbackWallClock = interpolate
+    ? createPlaybackWallClock(() => performance.now(), !document.hidden)
+    : null;
   if (backgroundCloud) backgroundCloud.visible = state.backgroundVisible;
   groundGroup.visible = state.gridVisible;
   if (vectorGroup) vectorGroup.visible = state.vectorsVisible;
@@ -2373,7 +2430,6 @@ export async function mountScenePlayer({
     state.pending = true;
     const revision = viewRevision;
     try {
-      const interpolate = ui.fullRateTrailMode === "linear";
       const { frame, partIndex, nextFrame, us } = await session.frameAt(
         seconds,
         {
@@ -2440,8 +2496,9 @@ export async function mountScenePlayer({
         : 0;
       const chaseSeconds = sceneryCamera?.historySeconds ?? 0;
       if (trailSeconds || chaseSeconds) {
-        const history = await session.trailHistory(
-          seconds,
+        const history = await session.trailHistoryForPart(
+          partIndex,
+          us ?? session.locate(seconds).us,
           Math.max(trailSeconds, chaseSeconds),
           { skipUnavailable: true },
         );
@@ -2486,7 +2543,9 @@ export async function mountScenePlayer({
         pointOpacity,
         trailsByTrack,
         chaseHistory,
-        displayPositions,
+        us === undefined
+          ? null
+          : { positions: displayPositions, nextFrame, us },
       );
       if (ui.stats) {
         const tracks = frame.tr ?? [];
@@ -2625,6 +2684,7 @@ export async function mountScenePlayer({
     }
     // A seek starts a new shot and must not be mistaken for a natural ending.
     seekRevision++;
+    playbackWallClock?.reset();
     resetVisuals();
     state.pointCloudLoopingIn = false;
     state.seconds = Math.min(
@@ -2636,7 +2696,10 @@ export async function mountScenePlayer({
   }
 
   function setPlaybackPlaying(playing) {
+    if (!playing && state.playing && playbackWallClock)
+      advancePlayback(playbackWallClock.elapsed());
     if (playing && !state.playing) {
+      playbackWallClock?.reset();
       if (chasePlaythroughs >= chasePlaythroughLimit) clearChaseLimit();
       const duration = playbackDuration();
       if (duration > 0 && state.seconds >= duration) {
@@ -2695,6 +2758,7 @@ export async function mountScenePlayer({
     resetVisuals();
     if (target.wrapped) state.pointCloudLoopingIn = state.lidarVisible;
     state.seconds = target.seconds;
+    playbackWallClock?.reset();
     state.refreshRequested = true;
     syncUI();
   }
@@ -2712,14 +2776,8 @@ export async function mountScenePlayer({
     syncUI();
   }
 
-  // Playback advances on wall-clock delta scaled by rate, and the frame shown
-  // is whichever the recording says belongs at that instant. Frame intervals
-  // are not uniform, so no fixed tick is assumed anywhere.
-  // The most *wall* time one frame may account for. requestAnimationFrame
-  // stops while a tab is hidden, so the first frame after returning can carry
-  // an arbitrarily large delta; without a clamp the playhead would jump.
-  // The scene-time step is this times the rate, so at 16x a stalled frame
-  // advances four seconds — bounded, and what 16x means.
+  // Ease camera and visual effects across slow redraws. Interpolated playback
+  // uses its own monotonic clock to keep capture time aligned during a stall.
   const MAX_WALL_STEP_SEC = 0.25;
 
   let surveyDeparture = null;
@@ -2734,6 +2792,45 @@ export async function mountScenePlayer({
 
   /** Wall clock of the previous animation frame; 0 means "no delta yet". */
   let lastWall = 0;
+
+  function advancePlayback(elapsed) {
+    if (!state.playing) return;
+    if (
+      reviewRange &&
+      state.seconds + elapsed * state.rate >= reviewRange.end
+    ) {
+      const finished = reviewRange;
+      state.seconds = finished.end;
+      state.playing = false;
+      finished.onEnd();
+      if (!state.playing) void show(state.seconds);
+    } else {
+      const next = advanceSceneClock(
+        state.seconds,
+        elapsed,
+        state.rate,
+        playbackDuration(),
+      );
+      // At the chase limit, keep the last drawn frame until Play is pressed.
+      if (!next.wrapped || !stopAtPlaybackEnd()) {
+        state.seconds = next.seconds;
+        // A wrap is a jump, so no trail should draw across it.
+        if (next.wrapped) {
+          resetVisuals();
+          state.pointCloudLoopingIn = state.lidarVisible;
+        }
+        void show(state.seconds);
+      }
+    }
+    syncUI();
+  }
+
+  function setPlaybackRate(rate) {
+    if (playbackWallClock) advancePlayback(playbackWallClock.elapsed());
+    state.rate = Number(rate) > 0 ? Number(rate) : 1;
+    if (ui.rate) ui.rate.value = String(state.rate);
+    syncUI();
+  }
 
   function loop(now) {
     if (signal.aborted) return;
@@ -2796,36 +2893,7 @@ export async function mountScenePlayer({
       }
     }
 
-    if (state.playing) {
-      if (
-        reviewRange &&
-        state.seconds + wallDt * state.rate >= reviewRange.end
-      ) {
-        const finished = reviewRange;
-        state.seconds = finished.end;
-        state.playing = false;
-        finished.onEnd();
-        if (!state.playing) void show(state.seconds);
-      } else {
-        const next = advanceSceneClock(
-          state.seconds,
-          wallDt,
-          state.rate,
-          playbackDuration(),
-        );
-        // At the chase limit, keep the last drawn frame until Play is pressed.
-        if (!next.wrapped || !stopAtPlaybackEnd()) {
-          state.seconds = next.seconds;
-          // A wrap is a jump, so no trail should draw across it.
-          if (next.wrapped) {
-            resetVisuals();
-            state.pointCloudLoopingIn = state.lidarVisible;
-          }
-          void show(state.seconds);
-        }
-      }
-      syncUI();
-    }
+    advancePlayback(playbackWallClock?.elapsed() ?? wallDt);
     // Redraw for anything that changed the view without changing the frame:
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
@@ -2845,11 +2913,7 @@ export async function mountScenePlayer({
 
   viewportKeyHandler = onViewportKey;
   if (ui.playToggle) on(ui.playToggle, "click", togglePlayback);
-  if (ui.rate) {
-    on(ui.rate, "change", () => {
-      state.rate = Number(ui.rate.value) || 1;
-    });
-  }
+  on(ui.rate, "change", () => setPlaybackRate(ui.rate.value));
   if (ui.lidarToggle) {
     on(ui.lidarToggle, "change", () => {
       state.lidarVisible = ui.lidarToggle.checked;
@@ -2918,6 +2982,7 @@ export async function mountScenePlayer({
   function setOpeningLoop(enabled) {
     state.loopOpening = enabled;
     if (enabled && state.seconds >= playbackDuration()) {
+      playbackWallClock?.reset();
       resetVisuals();
       state.seconds = 0;
       state.pointCloudLoopingIn = state.lidarVisible;
@@ -2931,6 +2996,10 @@ export async function mountScenePlayer({
   );
   // Returning to a hidden tab should resume, not skip ahead.
   on(document, "visibilitychange", () => {
+    if (playbackWallClock) {
+      if (document.hidden) advancePlayback(playbackWallClock.elapsed());
+      playbackWallClock.setVisible(!document.hidden);
+    }
     if (document.visibilityState === "visible") lastWall = 0;
   });
 
@@ -3871,11 +3940,7 @@ export async function mountScenePlayer({
     setPlaying(playing) {
       setPlaybackPlaying(Boolean(playing));
     },
-    setRate(rate) {
-      state.rate = Number(rate) > 0 ? Number(rate) : 1;
-      if (ui.rate) ui.rate.value = String(state.rate);
-      syncUI();
-    },
+    setRate: setPlaybackRate,
     onChange(listener) {
       clockListeners.add(listener);
       listener(clockSnapshot());
@@ -3885,6 +3950,7 @@ export async function mountScenePlayer({
   if (ui.fixedCamera) session.setCameraView = setCameraView;
   teardown.onDispose(() => clockListeners.clear());
 
+  playbackWallClock?.reset();
   requestAnimationFrame(loop);
 
   return session;

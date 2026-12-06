@@ -76,7 +76,11 @@ export async function mountSurveySite(
     !captureView && !anglePreview && (cameraDebug || sceneDevRequested(search));
   const featured = config.featuredTrack;
   const hasPair = isMarina && base.endsWith("/assets");
-  const source = surveyReplaySource(params, replayDebug && hasPair);
+  const source = surveyReplaySource(
+    params,
+    replayDebug && hasPair,
+    cameraDebug ? "interpolated" : "published",
+  );
   const sourcePanel = replayDebug ? byId("scene-replay-source") : null;
   const debugBase = source.path
     ? new URL("../", new URL(`${base}/`, location.href)).href
@@ -108,11 +112,12 @@ export async function mountSurveySite(
   const startPaused = replayDebug && params.get("replay-paused") === "1";
   const rate = byId("scene-rate");
   const savedRate = replayDebug ? params.get("replay-rate") : null;
+  const replayRate = savedRate ?? (source.mode === "interpolated" ? "1" : null);
   if (
     rate &&
-    Array.from(rate.options).some((option) => option.value === savedRate)
+    Array.from(rate.options).some((option) => option.value === replayRate)
   )
-    rate.value = savedRate;
+    rate.value = replayRate;
   try {
     const session = await mountScenePlayer({
       canvas: byId("scene-canvas"),
