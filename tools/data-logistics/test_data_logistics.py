@@ -2030,6 +2030,20 @@ class TwentyThirdReviewRegressionTests(Base):
                 )
 
 
+class TwentyFifthReviewRegressionTests(Base):
+    def test_reference_roots_are_absolute(self):
+        cwd = os.getcwd()
+        os.chdir(self.tmp)
+        try:
+            with mock.patch.dict(os.environ, {"DATA_LOGISTICS_REF_ROOTS": "roots:~/x"}):
+                refs = dl.default_ref_roots([])
+            plain = dl.default_ref_roots(["roots"])
+        finally:
+            os.chdir(cwd)
+        self.assertEqual(refs, [str(self.tmp / "roots"), os.path.expanduser("~/x")])
+        self.assertEqual(plain[0], str(self.tmp / "roots"))
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

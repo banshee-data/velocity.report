@@ -1248,12 +1248,16 @@ REF_SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv"}
 
 
 def default_ref_roots(scan_roots: Iterable[str]) -> List[str]:
+    """Roots to index for links into the folders, as absolute paths: a saved plan may be
+    applied from another working directory, where a relative root names somewhere else.
+    """
     env = os.environ.get("DATA_LOGISTICS_REF_ROOTS", "")
-    if env:
-        return [r for r in env.split(":") if r]
-    return list(
-        dict.fromkeys([*scan_roots, str(HOME / "code"), str(HOME / ".local/state")])
+    roots = (
+        [r for r in env.split(":") if r]
+        if env
+        else [*scan_roots, str(HOME / "code"), str(HOME / ".local/state")]
     )
+    return list(dict.fromkeys(os.path.abspath(os.path.expanduser(r)) for r in roots))
 
 
 def link_targets(path: str) -> set:

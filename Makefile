@@ -272,6 +272,7 @@ help:
 	@echo "  git-fs               Show the git files that differ from main"
 	@echo "  data-logistics       Pick internal-disk folders to move to lidar/NAS (curses; ARGS='--min-mb 500')"
 	@echo "  data-logistics-scan  List those folders with size, age and git/PR state (read-only)"
+	@echo "  data-logistics-worktrees  Picker over .claude/worktrees, 500 MB+ (-dry: check only)"
 	@echo "  data-logistics-growth Live table of which folders are growing, and how fast (ARGS='--every 900')"
 	@echo ""
 	@echo "CAPTURE ANALYSIS AND PLOTTING:"
@@ -2952,6 +2953,16 @@ data-logistics:
 
 data-logistics-scan:
 	@$(DATA_LOGISTICS) scan $(ARGS)
+
+# Agent worktrees of the main checkout (resolved through git, so it works from any worktree).
+# Merged, clean worktrees: press x (seconds); unsaved work: w; ignored data you need: l.
+DATA_LOGISTICS_WORKTREES ?= $(dir $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)).claude/worktrees
+.PHONY: data-logistics-worktrees data-logistics-worktrees-dry
+data-logistics-worktrees:
+	@$(DATA_LOGISTICS) pick --root "$(DATA_LOGISTICS_WORKTREES)" --min-mb 500 $(ARGS)
+
+data-logistics-worktrees-dry:
+	@$(DATA_LOGISTICS) pick --root "$(DATA_LOGISTICS_WORKTREES)" --min-mb 500 --dry-run $(ARGS)
 
 .PHONY: data-logistics-growth
 data-logistics-growth:

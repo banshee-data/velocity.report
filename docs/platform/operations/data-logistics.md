@@ -15,6 +15,8 @@ work needs it.
 make data-logistics-scan                   # read-only table: size, idle time, git and PR state
 make data-logistics                        # curses picker
 make data-logistics ARGS='--min-mb 1000'   # only folders of 1 GB or more
+make data-logistics-worktrees-dry          # agent worktrees of 500 MB+: check every step
+make data-logistics-worktrees              # the same, for real
 ```
 
 Candidates are the top-level folders, 100 MB or larger, under each root:
