@@ -1518,6 +1518,10 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 out += borrowed_objects(d)
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
+                # That directory (and a linked worktree's common one) can borrow objects
+                # too, wherever it is kept: --separate-git-dir with --shared.
+                for gd in pointed_git_dirs(os.path.join(d, ".git")):
+                    out += borrowed_objects(gd)
             dirs[:] = [
                 x
                 for x in dirs
@@ -1548,6 +1552,30 @@ def git_pointer(dotgit: str) -> List[Tuple[str, str]]:
         (dotgit, value)
         for value in link_targets(os.path.join(os.path.dirname(dotgit), target))
     ]
+
+
+def pointed_git_dirs(dotgit: str) -> List[str]:
+    """The git directory a .git file names and, for a linked worktree, its common directory."""
+    try:
+        with open(dotgit, encoding="utf-8", errors="surrogateescape") as f:
+            contents = f.read(1 << 20)
+    except OSError:
+        return []
+    if not contents.startswith("gitdir:"):
+        return []
+    target = contents[len("gitdir:") :].strip()
+    if not target or "\0" in target:
+        return []
+    gd = os.path.realpath(os.path.join(os.path.dirname(dotgit), target))
+    found = [gd]
+    try:
+        with open(os.path.join(gd, "commondir"), encoding="utf-8") as f:
+            common = f.read().strip()
+        if common:
+            found.append(os.path.realpath(os.path.join(gd, common)))
+    except (OSError, UnicodeDecodeError):
+        pass
+    return found
 
 
 def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:

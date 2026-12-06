@@ -2409,6 +2409,39 @@ class ThirtyFirstReviewRegressionTests(Base):
         self.assertEqual(got, str(copy / "lfs-store"))
         self.assertTrue((copy / "lfs-store/objects/ab/x").exists())
 
+    def test_shared_clone_with_separate_git_dir_keeps_the_lender(self):
+        roots = self.tmp / "roots"
+        lender = self.repo_with_remote()
+        consumer = roots / "consumer"
+        roots.mkdir(exist_ok=True)
+        git(
+            self.tmp,
+            "clone",
+            "-q",
+            "--shared",
+            "--separate-git-dir",
+            str(self.tmp / "elsewhere.git"),
+            str(lender),
+            str(consumer),
+        )
+        links = dl.link_index([str(roots)])
+        objects = str((lender / ".git/objects").resolve())
+        self.assertIn(objects, [t for _, t in links])
+        make_tree(lender, {}, old=True)
+        g = dl.asdict(dl.git_info(str(lender), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(lender), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok)
+        self.assertIn("alternates", why)
+        self.assertTrue(lender.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

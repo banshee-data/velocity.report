@@ -261,6 +261,8 @@ Anything older than 8 quarters (about two years) is dropped.
   link from outside it points into: moving it would leave the link dangling. A repository
   elsewhere that borrows objects from one inside the folder (`objects/info/alternates`)
   counts as such a link, as does a checkout elsewhere whose `.git` file points into it.
+  A checkout's `.git` file is followed to its git directory, wherever that is kept, so a
+  `--shared` clone made with `--separate-git-dir` counts as a borrower too.
   The index is
   taken again just before each folder is removed, so a link made during a long copy also
   keeps it. It does not
