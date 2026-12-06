@@ -249,6 +249,61 @@ def external_worktrees(path: str) -> List[str]:
     return found
 
 
+def _inside(path: str, root: str) -> bool:
+    return path == root or path.startswith(root + os.sep)
+
+
+def nested_checkouts(src: str) -> List[Tuple[str, str]]:
+    """Git checkouts below the top of src, each with the first git dependency it has outside
+    src ("" when it has none). A nested linked worktree or submodule whose git directory is
+    elsewhere would be stranded by the move, as would an outside worktree of a nested
+    repository. Read from the .git files themselves: a folder can hold many checkouts, and
+    git_info() inspects only the top one."""
+    root = os.path.realpath(src)
+    found: List[Tuple[str, str]] = []
+    for d, dirs, files in os.walk(root):
+        if ".git" in dirs:
+            dirs.remove(".git")  # never descend into a git directory
+            if d != root:
+                found.append((d, _outside_worktree(os.path.join(d, ".git"), root)))
+        elif ".git" in files and d != root:
+            found.append((d, _outside_gitdir(d, root)))
+    return found
+
+
+def _outside_gitdir(checkout: str, root: str) -> str:
+    """For a checkout whose .git is a file: its git directory if that lies outside root."""
+    try:
+        with open(os.path.join(checkout, ".git"), encoding="utf-8") as f:
+            line = f.readline().strip()
+    except (OSError, UnicodeDecodeError):
+        return f"{checkout}/.git cannot be read"
+    if not line.startswith("gitdir:"):
+        return f"{checkout}/.git is not a gitdir pointer"
+    gd = os.path.realpath(os.path.join(checkout, line[len("gitdir:") :].strip()))
+    return "" if _inside(gd, root) else f"{checkout} uses git directory {gd}"
+
+
+def _outside_worktree(dotgit: str, root: str) -> str:
+    """For a repository's .git directory: a registered worktree outside root that exists."""
+    wts = os.path.join(dotgit, "worktrees")
+    try:
+        names = sorted(os.listdir(wts))
+    except FileNotFoundError:
+        return ""
+    except OSError:
+        return f"{wts} cannot be read"
+    for n in names:
+        try:
+            with open(os.path.join(wts, n, "gitdir"), encoding="utf-8") as f:
+                wt = os.path.dirname(os.path.realpath(f.read().strip()))
+        except (OSError, UnicodeDecodeError):
+            continue  # a worktree git itself would prune
+        if not _inside(wt, root) and os.path.exists(wt):
+            return f"{os.path.dirname(dotgit)} has worktree {wt}"
+    return ""
+
+
 def stash_commits(path: str) -> List[str]:
     """Every stash entry's commit (refs/stash and its reflog), newest first."""
     rc, out = run(["git", "log", "-g", "--format=%H", "refs/stash", "--"], cwd=path)
@@ -1058,6 +1113,13 @@ def apply_step(
         # Moving or deleting the repository strands those worktrees and any commit only
         # they reference; remove or relocate them first.
         return False, f"other worktrees depend on its .git, e.g. {git.linked[0]}"
+    nested = nested_checkouts(src)
+    stranded = [why for _, why in nested if why]
+    if stranded:
+        return False, (
+            f"a nested checkout depends on git data outside it: {stranded[0]} - move or "
+            "remove that checkout first"
+        )
     if step.dest == "save" and git and git.hidden:
         return False, (
             f"{git.hidden} tracked file(s) are marked assume-unchanged or skip-worktree, so "
@@ -1084,6 +1146,12 @@ def apply_step(
         ok, why = can_delete(Candidate(src, git=git))
         if not ok:
             return False, why
+    if step.dest in ("save", "delete") and nested:
+        # save keeps only the top checkout's changes and delete keeps nothing: a nested
+        # repository's own commits, ignored or not, would go with it.
+        return False, (
+            f"contains another git checkout, {nested[0][0]} - use l to copy everything"
+        )
     name = unique_name(dirs, Path(src).name)
     targets = [os.path.join(d, name) for d in dirs]
     packed = (

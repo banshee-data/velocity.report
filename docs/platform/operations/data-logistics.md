@@ -205,6 +205,12 @@ Anything older than 8 quarters (about two years) is dropped.
 - A repository that owns linked worktrees outside the selected folder is kept, whatever
   the action: those worktrees keep their commits and index in its `.git`. Remove or move
   them first.
+- The same holds for git checkouts nested anywhere inside the selected folder: one whose
+  git directory lies outside it (a linked worktree or submodule of another repository), or a
+  nested repository with worktrees outside it, keeps the whole folder. A self-contained
+  nested repository is copied with the rest; `x` and `w` refuse any nested checkout, since
+  they would not keep its commits. A copied linked worktree records its old absolute path;
+  run `git worktree repair` in the copy if you use it there.
 - `--dry-run` works in the picker as well as with `apply`: the plan is saved and every check
   runs, but nothing is copied or removed.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and

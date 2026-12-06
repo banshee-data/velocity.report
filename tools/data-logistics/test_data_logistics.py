@@ -1132,6 +1132,76 @@ class EighthReviewRegressionTests(Base):
         self.assertEqual(dl.allocated(mock.Mock(spec=["st_size"], st_size=7)), 7)
 
 
+class NinthReviewRegressionTests(Base):
+    def move(self, src, dest="lidar", g=None):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), dest, g),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_nested_repository_with_an_outside_worktree_is_kept(self):
+        (self.tmp / "roots/session").mkdir(parents=True)
+        work = self.repo_with_remote("session/repo")
+        outside = self.tmp / "elsewhere/wt"
+        git(work, "worktree", "add", "-q", "--detach", str(outside), "HEAD")
+        session = work.parent
+        make_tree(session, {}, old=True)
+        ok, why = self.move(session)
+        self.assertFalse(ok)
+        self.assertIn("has worktree", why)
+        self.assertTrue(work.exists())
+        subprocess.run(["git", "status"], cwd=outside, check=True, capture_output=True)
+
+    def test_nested_linked_worktree_of_an_outside_repository_is_kept(self):
+        work = self.repo_with_remote("main-clone")
+        session = self.tmp / "roots/session"
+        git(work, "worktree", "add", "-q", "--detach", str(session / "wt"), "HEAD")
+        make_tree(session, {}, old=True)
+        ok, why = self.move(session)
+        self.assertFalse(ok)
+        self.assertIn("uses git directory", why)
+        self.assertTrue((session / "wt").exists())
+
+    def test_self_contained_nested_repository_still_moves(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(repo, "worktree", "add", "-q", "--detach", str(session / "inner"), "HEAD")
+        make_tree(session, {}, old=True)
+        self.assertEqual([w for _, w in dl.nested_checkouts(str(session))], ["", ""])
+        ok, why = self.move(session)
+        self.assertTrue(ok, why)
+
+    def test_delete_refuses_a_checkout_holding_an_ignored_repository(self):
+        work = self.repo_with_remote()
+        (work / ".gitignore").write_text("scratch/\n")
+        git(work, "add", ".gitignore")
+        git(work, "commit", "-q", "-m", "ignore")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        inner = work / "scratch"
+        inner.mkdir()
+        git(inner, "init", "-q")
+        (inner / "x.txt").write_text("only here")
+        git(inner, "add", "x.txt")
+        git(inner, "commit", "-q", "-m", "local only")
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        for dest in ("delete", "save"):
+            ok, why = self.move(work, dest, g)
+            self.assertFalse(ok)
+            self.assertIn("contains another git checkout", why)
+        self.assertTrue((inner / "x.txt").exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
