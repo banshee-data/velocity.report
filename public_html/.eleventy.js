@@ -226,6 +226,11 @@ module.exports = async function (eleventyConfig) {
     eleventyConfig.addPassthroughCopy({
       [`src/scenes/${entry.name}/assets`]: `surveys/${entry.name}/assets`,
     });
+    const replaySource = `src/scenes/${entry.name}/replay-source`;
+    if (fs.existsSync(replaySource))
+      eleventyConfig.addPassthroughCopy({
+        [replaySource]: `surveys/${entry.name}/replay-source`,
+      });
   }
   // Further recordings at a site sit beside the original one; see
   // src/_data/surveys.js for the layout.

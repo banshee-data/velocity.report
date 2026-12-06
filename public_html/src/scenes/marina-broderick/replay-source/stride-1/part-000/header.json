@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "export": "tracks",
+  "site": "marina-broderick",
+  "title": "Marina at Broderick",
+  "sensor_id": "hesai-pandar40p",
+  "frame_count": 12021,
+  "start_ns": "1788368604602530330",
+  "duration_sec": 1202.123505,
+  "frame_stride": 1,
+  "chunk_encoding": "gzip",
+  "chunk_seconds": 60,
+  "coordinate_frame": {
+    "frame_id": "site/hesai-pandar40p",
+    "reference_frame": "ENU"
+  },
+  "source_vrlog_sha256": "e89dfd2ba0f8c3135cd122c5124cee35c8d04698707e9fa902590cf63f1573ef",
+  "tuning_hash": "sha256:74bd4288c9b820a47572d578a3836fb07259f01d9918d2467d01e7e1dfad8d2b",
+  "build_version": "0.5.1-pre53",
+  "build_git_sha": "4ea7b0af661852cf66b4166e8bd82e10a82f8d7f",
+  "generated_at": "2026-12-06T15:26:02Z",
+  "units": {
+    "length": "m",
+    "speed": "m/s",
+    "angle": "rad"
+  },
+  "coordinate_rounding_m": 0.01,
+  "evidence": {
+    "tracks": "inferred"
+  },
+  "trail_estimator": "cv_kf_v1/online"
+}

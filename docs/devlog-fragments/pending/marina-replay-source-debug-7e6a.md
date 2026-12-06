@@ -1,0 +1,1 @@
+- Added a [Replay Source card](../../lidar/operations/marina-broderick-full-rate-trails.md#replay-source-controls) beside Layers in Debug on the survey, with paired Marina playback modes and counters for interpolation, dropped frames and chunk errors.

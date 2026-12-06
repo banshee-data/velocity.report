@@ -5,6 +5,11 @@
  * reload, and disposes of it on the way back out.
  */
 import { mountScenePlayer } from "./scene-player.js";
+import { sceneDevRequested } from "./scene-dev.js";
+import {
+  mountReplaySource,
+  surveyReplaySource,
+} from "./scene-replay-source.js";
 import { marinaTrackReview } from "./marina-track-review.js";
 import {
   marinaCrosswalkPaint,
@@ -65,17 +70,27 @@ export async function mountSurveySite(
   const captureView = parseCaptureParams(params);
   const anglePreview =
     params.get("angle-preview") === "1" && window.parent !== window;
+  const cameraDebug = !anglePreview && cameraDebugRequested(params);
+  const isMarina = config.siteId === "marina-broderick";
+  const replayDebug =
+    !captureView && !anglePreview && (cameraDebug || sceneDevRequested(search));
   const featured = config.featuredTrack;
+  const hasPair = isMarina && base.endsWith("/assets");
+  const source = surveyReplaySource(params, replayDebug && hasPair);
+  const sourcePanel = replayDebug ? byId("scene-replay-source") : null;
+  const debugBase = source.path
+    ? new URL("../", new URL(`${base}/`, location.href)).href
+    : null;
+  const tracksBase = debugBase ? `${debugBase}${source.path}` : base;
+  const reviewedRecording =
+    !source.path && featured?.assets === survey.recording.assetsUrl;
   const granny =
     !captureView &&
     !anglePreview &&
-    featured?.id === params.get("track") &&
-    featured.assets === survey.recording.assetsUrl
+    reviewedRecording &&
+    featured?.id === params.get("track")
       ? featured
       : null;
-  const cameraDebug = !anglePreview && cameraDebugRequested(params);
-  const isMarina = config.siteId === "marina-broderick";
-  const reviewedRecording = featured?.assets === survey.recording.assetsUrl;
   const reviewedCards = reviewedRecording
     ? new Map(config.marinaTrackCards)
     : null;
@@ -83,28 +98,46 @@ export async function mountSurveySite(
     document.documentElement.classList.add("scene-angle-preview");
 
   // The point-cloud switches belong to recordings that have a clip.
-  const hasClip = Boolean(survey.recording.hasPointCloud);
+  const hasClip = !source.path && Boolean(survey.recording.hasPointCloud);
   for (const id of ["scene-lidar", "scene-loop-opening"]) {
     const label = byId(id)?.closest("label");
-    if (label && !hasClip) label.hidden = true;
+    if (label) label.hidden = !hasClip;
   }
 
   if (survey.compare || !survey.recording.hasPlayback) return null;
+  const startPaused = replayDebug && params.get("replay-paused") === "1";
+  const rate = byId("scene-rate");
+  const savedRate = replayDebug ? params.get("replay-rate") : null;
+  if (
+    rate &&
+    Array.from(rate.options).some((option) => option.value === savedRate)
+  )
+    rate.value = savedRate;
   try {
     const session = await mountScenePlayer({
       canvas: byId("scene-canvas"),
-      manifestURL: `${base}/manifest.json`,
+      manifestURL: `${tracksBase}/manifest.json`,
       pointCloudManifestURL: hasClip ? `${base}/clip/manifest.json` : null,
       ui: {
         siteId: config.siteId,
-        fullRateTrailMode:
-          !captureView && !anglePreview ? params.get("trail") : null,
+        fullRateTrailMode: source.path
+          ? source.mode === "interpolated"
+            ? "linear"
+            : "hold"
+          : !captureView && !anglePreview
+            ? params.get("trail")
+            : null,
+        showSourceDiagnostics: replayDebug,
         reviewFrameFor: marinaTrackReview,
         trackBoxYaw: reviewedCards
           ? (id) => reviewedCards.get(String(id))?.[6]
           : undefined,
         orbitPreview: anglePreview,
-        startSeconds: granny?.start,
+        startPaused,
+        startSeconds:
+          replayDebug && params.has("replay-time")
+            ? Number(params.get("replay-time"))
+            : granny?.start,
         featuredTrackId: granny?.id,
         orbitDistanceM: captureView ? null : config.orbitDistanceM,
         compass: byId("scene-compass"),
@@ -128,13 +161,19 @@ export async function mountSurveySite(
         // page and Ctrl/⌘ + wheel zooms, except in full screen.
         wheelZoomNeedsModifier: () => !document.fullscreenElement,
         onWheelPassed: lensWheelHint(doc),
-        timelineURL: anglePreview ? null : `${base}/part-000/timeline.json`,
+        timelineURL: anglePreview
+          ? null
+          : `${tracksBase}/part-000/timeline.json`,
         timelineCanvas: byId("scene-timeline"),
         timelineDarkTheme: true,
         surveyTraffic: true,
-        vehicleTimelineBands: survey.recording.vehicleTimelineBands,
+        vehicleTimelineBands: source.path
+          ? undefined
+          : survey.recording.vehicleTimelineBands,
         reviewOutline: !anglePreview,
-        trackTimelineBands: survey.recording.trackTimelineBands,
+        trackTimelineBands: source.path
+          ? undefined
+          : survey.recording.trackTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
         lidarToggle: hasClip ? byId("scene-lidar") : null,
@@ -178,7 +217,7 @@ export async function mountSurveySite(
         chaseLimitNotice: byId("scene-chase-limit"),
         clock: byId("scene-clock"),
         duration: byId("scene-duration"),
-        rate: byId("scene-rate"),
+        rate,
         stats: byId("scene-stats"),
         speedStats: byId("scene-speed"),
         generatorVersions: doc.querySelectorAll(
@@ -229,6 +268,13 @@ export async function mountSurveySite(
         session.interaction,
       );
     }
+    const disposeSource = sourcePanel
+      ? mountReplaySource(sourcePanel, {
+          mode: source.mode,
+          hasPair,
+          playback: session.playback,
+        })
+      : null;
     const disposeStopReview =
       !captureView && !anglePreview
         ? mountStopReview(doc, session, {
@@ -240,10 +286,11 @@ export async function mountSurveySite(
               : null,
           })
         : null;
-    if (granny && !staged) session.playback.setPlaying(true);
+    if (granny && !staged && !startPaused) session.playback.setPlaying(true);
     return {
       session,
       dispose() {
+        disposeSource?.();
         disposeMarinaEditor?.();
         if (marinaEditor) marinaEditor.hidden = true;
         disposeStopReview?.();
@@ -253,9 +300,17 @@ export async function mountSurveySite(
   } catch (err) {
     const loading = byId("scene-loading");
     if (loading) loading.hidden = true;
+    const message = err?.message ?? "The survey could not be loaded.";
     if (status) {
-      status.textContent = err?.message ?? "The survey could not be loaded.";
+      status.textContent = message;
       status.hidden = false;
+    }
+    if (sourcePanel) {
+      mountReplaySource(sourcePanel, {
+        mode: source.mode,
+        hasPair,
+        loadError: message,
+      });
     }
     return null;
   }

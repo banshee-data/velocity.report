@@ -571,6 +571,28 @@ layout: survey.njk
           {% endif %}
           </fieldset>
         </details>
+        <details id="scene-replay-source" class="scene-stage__controls" hidden>
+          <summary>Source</summary>
+          <fieldset class="scene-stage__switches scene-source" aria-label="Replay source">
+            <legend class="sr-only">Replay source</legend>
+            <label for="scene-source-mode">Frames</label>
+            <select id="scene-source-mode">
+              <option value="published">Published recording</option>
+              {% if sceneId == "marina-broderick" %}
+              <option value="stride-2">Stride 2 · recorded frames</option>
+              <option value="stride-1">Stride 1 · recorded frames</option>
+              <option value="interpolated">Stride 1 · interpolated frames</option>
+              {% endif %}
+            </select>
+            <dl>
+              <div><dt>Export stride</dt><dd data-source-stride>—</dd></div>
+              <div><dt>Interpolated frames drawn</dt><dd data-source-interpolated>0</dd></div>
+              <div><dt>Dropped frames</dt><dd data-source-dropped title="Rotations omitted by the exporter plus frames in unavailable chunks">0</dd></div>
+              <div><dt>Chunk errors</dt><dd data-source-errors>0</dd></div>
+            </dl>
+            <output data-source-error hidden></output>
+          </fieldset>
+        </details>
           <button
             type="button"
             class="scene-chip scene-chip--fly"

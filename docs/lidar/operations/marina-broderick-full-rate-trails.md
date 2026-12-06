@@ -150,3 +150,15 @@ compositor presentation timestamps remain open, as do physically timed positions
 rotations and source confirmation of manoeuvres, occlusions and stops. The low-speed
 cases describe the tracker's estimates. The results support reviewing the largest extent jumps with cluster evidence and sampling the other
 named survey windows before changing the published default.
+
+## Replay Source controls
+
+Open the Marina–Broderick survey with `?debug=true` and select **Source** beside **Layers**.
+The chooser offers the published survey and the three comparison arms. A change keeps the
+capture playhead. The comparison arms use their paired tracks and timelines with the survey's
+measured street geometry. The foreground clip remains in the local evidence bundle.
+
+The card shows the export stride, draws containing an interpolated box, dropped frames and
+chunk errors. Dropped frames include rotations rejected by the exporter and indexed frames
+in chunks the viewer could not read. Chunk errors count distinct unreadable chunks.
+The counters describe the current page session.
