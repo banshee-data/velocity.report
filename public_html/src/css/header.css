@@ -4,6 +4,11 @@
  * homepage and content pages share an identical chrome.
  * ========================================================================== */
 
+:root {
+  --site-header-row-height: 56px;
+  --site-header-height: calc(var(--site-header-row-height) + 1px);
+}
+
 .site-header {
   position: sticky;
   top: 0;
@@ -29,7 +34,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 56px;
+  height: var(--site-header-row-height);
 }
 .site-header a {
   text-decoration: none;

@@ -1469,7 +1469,7 @@ section {
 }
 .home-survey--scroll .home-survey__sticky {
   position: sticky;
-  top: 56px;
+  top: var(--site-header-height);
   z-index: 3;
 }
 .home-survey__stage {
@@ -1736,6 +1736,7 @@ section {
 .home-track {
   display: grid;
   gap: 0.125rem;
+  padding: 0;
 }
 .home-track h2 {
   position: absolute;
@@ -1788,6 +1789,7 @@ section {
 }
 .home-track__chart {
   min-width: 0;
+  height: 117px;
 }
 .home-track__chart .stop-review__chart {
   cursor: crosshair;
@@ -1832,6 +1834,19 @@ section {
 @media (max-height: 570px) {
   .home-survey__stage {
     height: max(10rem, calc(100svh - 13.75rem));
+  }
+}
+@media (max-width: 640px) and (min-height: 400px) {
+  .home-survey:not(.home-survey--debug) .home-survey__sticky {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: calc(
+      100svh - var(--site-header-height) -
+        max(0.5rem, env(safe-area-inset-bottom, 0px))
+    );
+  }
+  .home-survey:not(.home-survey--debug) .home-survey__stage {
+    height: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
