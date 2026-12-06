@@ -1,0 +1,90 @@
+import { trackBoxAnchor } from "./scene-track-box.js";
+
+export const MAX_NATIVE_ROTATION_GAP_US = 125_000;
+
+const PREDICTED_SUPPORT = new Set([
+  "coasted",
+  "occluded_inferred",
+  "missed_unknown",
+  "out_of_fov",
+]);
+
+export function isPredictedSupport(support) {
+  return PREDICTED_SUPPORT.has(support);
+}
+
+function trackHasPredictedSupport(track) {
+  return track.coasted === true || isPredictedSupport(track.support);
+}
+
+function hasBoxCentre(track) {
+  return Number.isFinite(track.bx) && Number.isFinite(track.by);
+}
+
+export function trailContinuityKey(track) {
+  return JSON.stringify([
+    track.source_id ?? "",
+    track.replayFragmentId ?? "",
+    track.estimate_stage ?? "",
+    track.estimate_revision ?? "",
+    track.anchor ?? (hasBoxCentre(track) ? "published_box_center" : "position"),
+  ]);
+}
+
+export function consecutiveRotations(left, right) {
+  return (
+    Number.isSafeInteger(left?.f) &&
+    right?.f === left.f + 1 &&
+    right.t > left.t &&
+    right.t - left.t <= MAX_NATIVE_ROTATION_GAP_US
+  );
+}
+
+export function canJoinNativeTracks(left, right, buildingMask) {
+  const start = trackBoxAnchor(left);
+  const end = trackBoxAnchor(right);
+  return (
+    !trackHasPredictedSupport(left) &&
+    !trackHasPredictedSupport(right) &&
+    hasBoxCentre(left) === hasBoxCentre(right) &&
+    trailContinuityKey(left) === trailContinuityKey(right) &&
+    start.every(Number.isFinite) &&
+    end.every(Number.isFinite) &&
+    !buildingMask?.hides(left) &&
+    !buildingMask?.hides(right) &&
+    !buildingMask?.crosses(start, end)
+  );
+}
+
+function uniqueTracks(tracks = []) {
+  const unique = new Map();
+  for (const track of tracks)
+    unique.set(track.id, unique.has(track.id) ? null : track);
+  return unique;
+}
+
+/** Positions for display only. The caller keeps the original frame for measurements. */
+export function interpolateTrackPositions(left, right, us, buildingMask) {
+  if (!consecutiveRotations(left, right) || !(left.t < us && us < right.t))
+    return null;
+
+  const fraction = (us - left.t) / (right.t - left.t);
+  const next = uniqueTracks(right.tr);
+  const positions = new Map();
+  for (const [id, track] of uniqueTracks(left.tr)) {
+    const endpoint = next.get(id);
+    if (
+      !track ||
+      !endpoint ||
+      !canJoinNativeTracks(track, endpoint, buildingMask)
+    )
+      continue;
+    const [startX, startY] = trackBoxAnchor(track);
+    const [endX, endY] = trackBoxAnchor(endpoint);
+    const x = startX + (endX - startX) * fraction;
+    const y = startY + (endY - startY) * fraction;
+    if (x !== startX || y !== startY)
+      positions.set(id, hasBoxCentre(track) ? { bx: x, by: y } : { x, y });
+  }
+  return positions;
+}

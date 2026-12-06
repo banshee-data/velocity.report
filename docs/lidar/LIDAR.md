@@ -19,6 +19,7 @@ The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-va
 ## Quick links
 
 The [full-rate trail playback report](operations/higher-rate-trails-spike.md) compares export stride and interpolation on Columbus–Broadway.
+The [Marina–Broderick comparison](operations/marina-broderick-full-rate-trails.md) extends that work to a full survey with paired scene exports.
 
 The [survey trail inventory](operations/survey-trail-inventory-2026-11.md) counts every indexed trail sample in the available scenes without a radius cutoff; the original full-resolution survey evidence remains to be read.
 

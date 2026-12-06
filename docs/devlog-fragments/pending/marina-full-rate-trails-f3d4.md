@@ -1,0 +1,1 @@
+- Replayed Marina–Broderick and [compared stride-two hold, stride-one hold and opt-in interpolation](../../lidar/operations/marina-broderick-full-rate-trails.md). The trial ties box and trail-tip movement to adjacent capture rotations and preserves recorded alignment with the foreground returns.

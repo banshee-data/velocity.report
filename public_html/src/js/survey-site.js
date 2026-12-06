@@ -97,6 +97,8 @@ export async function mountSurveySite(
       pointCloudManifestURL: hasClip ? `${base}/clip/manifest.json` : null,
       ui: {
         siteId: config.siteId,
+        fullRateTrailMode:
+          !captureView && !anglePreview ? params.get("trail") : null,
         reviewFrameFor: marinaTrackReview,
         trackBoxYaw: reviewedCards
           ? (id) => reviewedCards.get(String(id))?.[6]

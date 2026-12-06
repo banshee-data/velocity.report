@@ -6,10 +6,11 @@ viewer or derived export can evaluate a trajectory every 50 ms. More frequent in
 measurements require changes upstream of the export.
 
 - **Canonical:** [Playback spike report](../lidar/operations/higher-rate-trails-spike.md)
-- **Status:** Option A screened in a local prototype. Adoption awaits the checks below.
+- **Status:** Option A screened on Columbus and run on Marina–Broderick. Playback remains opt-in pending device and source-evidence checks.
 - **Companion plans:** [B. Fixed-grid trail export](lidar-20hz-trail-export-plan.md) and [C. Native capture qualification](lidar-native-20hz-tracking-plan.md).
 - **Layers:** L2 rotations, L4 detections, L5 tracking, L9 recording and scene export, web playback.
 - **Decision record:** [A spike results](../lidar/operations/higher-rate-trails-spike.md).
+- **Marina test:** [Paired full-survey export and playback](../lidar/operations/marina-broderick-full-rate-trails.md).
 - **Dependencies:** [Scene export](lidar-web-scene-export-plan.md), [state estimation](lidar-state-estimation-plan.md), [native 20 Hz audit](../research/lidar-20hz-readiness.md).
 
 ## Answers for Astera review
@@ -109,7 +110,7 @@ Physical error needs an independent reference.
 
 ### Next engineering tasks
 
-- [ ] Port the opt-in comparison to the current player. Reuse its box anchor and ground pose, and honour replay fragment boundaries, review-mode visibility and trail speed rules.
-- [ ] Use the same gap rule for the moving tip and the completed history, and test a slow next chunk with a usable current frame.
+- [x] Port the opt-in comparison to the current player. Reuse its box anchor and ground pose, and honour replay fragment boundaries, review-mode visibility and trail speed rules.
+- [x] Use the same gap rule for the moving tip and the completed history, and test a slow next chunk with a usable current frame.
 - [ ] Review the two named historical outliers with source evidence. Select fresh cases by capture time and source hash on the current baseline.
 - [ ] Run the device and held-out motion checks in A4–A5 before changing the published stride.
