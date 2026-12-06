@@ -2616,5 +2616,79 @@ class LfsIndirectReferenceRegressionTests(Base):
         self.assertTrue(work.exists())
 
 
+class LfsIncludedConfigRegressionTests(Base):
+    def test_external_lfs_include_keeps_supplier_and_bridge_config(self):
+        for conditional, include_in_supplier in (
+            (False, False),
+            (True, False),
+            (True, True),
+        ):
+            with self.subTest(
+                conditional=conditional, include_in_supplier=include_in_supplier
+            ):
+                base = self.tmp / f"{conditional}-{include_in_supplier}"
+                root = base / "roots"
+                supplier, consumer = root / "session", root / "consumer"
+                for p in (supplier, consumer):
+                    p.mkdir(parents=True)
+                git(consumer, "init", "-q")
+                admin = consumer / ".git"
+                payloads = (
+                    base / "external-lfs" if include_in_supplier else supplier / "lfs"
+                )
+                make_tree(payloads, {"objects/ab/cd/payload": b"LFS evidence"})
+                final = base / "lfs.cfg"
+                git(
+                    consumer,
+                    "config",
+                    "--file",
+                    str(final),
+                    "lfs.storage",
+                    str(payloads),
+                )
+                if include_in_supplier:
+                    bridge = supplier / "bridge.cfg"
+                    git(
+                        consumer,
+                        "config",
+                        "--file",
+                        str(bridge),
+                        "include.path",
+                        str(final),
+                    )
+                    include = bridge
+                else:
+                    include = final
+                key = (
+                    f"includeIf.gitdir:{admin}.path" if conditional else "include.path"
+                )
+                git(consumer, "config", key, str(include))
+                self.assertEqual(
+                    subprocess.check_output(
+                        ["git", "config", "--includes", "--get", "lfs.storage"],
+                        cwd=consumer,
+                        text=True,
+                    ).rstrip("\n"),
+                    str(payloads),
+                )
+                make_tree(supplier, {}, old=True)
+                step = dl.Step(str(supplier), "lidar")
+                with mock.patch.object(dl, "pr_states", NO_PRS):
+                    [(_, ok, why)] = dl.apply_plan(
+                        [step],
+                        str(base / "offload"),
+                        "",
+                        log=lambda s: None,
+                        snapshot=NOBODY,
+                        ref_roots=[str(root)],
+                    )
+                self.assertFalse(ok)
+                self.assertIn("consumer/.git/config", why)
+                self.assertTrue(include.exists())
+                self.assertEqual(
+                    (payloads / "objects/ab/cd/payload").read_bytes(), b"LFS evidence"
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

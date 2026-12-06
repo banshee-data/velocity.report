@@ -1725,12 +1725,42 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
 
 
 def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:
-    """LFS store and traversed symlinks referenced by git_dir's lfs.storage."""
+    """Effective LFS storage and the Git config files needed to resolve it."""
     cfg = os.path.join(git_dir, "config")
-    if not os.path.isfile(cfg):
+    # Passing --git-dir (rather than --file) lets Git evaluate conditional include
+    # matching against the consumer. NUL records keep spaces/newlines in real paths.
+    rc, out = run(
+        [
+            "git",
+            "--git-dir",
+            git_dir,
+            "config",
+            "--includes",
+            "--null",
+            "--show-origin",
+            "--get-regexp",
+            r"^(lfs\.storage|include\.path|includeif\..*\.path)$",
+        ],
+        cwd=git_dir,
+    )
+    if rc:
         return []
-    store = _lfs_storage_path(cfg)
-    return [(cfg, target) for target in link_targets(store)] if store else []
+    fields = out.split("\0")
+    store = ""
+    files = set()
+    for origin, record in zip(fields[::2], fields[1::2]):
+        key, _, value = record.partition("\n")
+        if key == "lfs.storage":
+            store = value
+        if origin.startswith("file:"):
+            files.add(os.path.join(git_dir, origin[len("file:") :]))
+    if not store:
+        return []
+    files.add(os.path.join(git_dir, os.path.expanduser(store)))
+    # Attribute every dependency to the consumer even if the contributing include file
+    # itself sits inside the selected supplier. Included files that only contain another
+    # active include appear as origins too, so a bridge config cannot be removed silently.
+    return [(cfg, target) for name in sorted(files) for target in link_targets(name)]
 
 
 def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:
