@@ -872,6 +872,82 @@ class FourthReviewRegressionTests(Base):
         self.assertTrue(src.exists())
 
 
+class FifthReviewRegressionTests(Base):
+    """One test per finding from the fifth review."""
+
+    def test_repository_owning_an_outside_worktree_is_kept(self):
+        work = self.repo_with_remote("main-clone")
+        outside = self.tmp / "elsewhere/wt"
+        git(work, "worktree", "add", "-q", "--detach", str(outside), "HEAD")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.linked, [os.path.realpath(outside)])
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", dl.asdict(g)),
+                str(self.tmp / "l"),
+                "",
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("other worktrees depend on its .git", why)
+        self.assertTrue(work.exists())
+
+    def test_save_refuses_unpushed_commits_with_lfs_content(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        lfs = work / ".git/lfs/objects/ab/cd"
+        lfs.mkdir(parents=True)
+        (lfs / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.lfs_objects)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "l"),
+                "",
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(work.exists())
+
+    def test_picker_honours_dry_run(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+
+        def choose_and_apply(fn, picker):
+            picker.choice[picker.cands[0].path] = "lidar"
+            return "apply"
+
+        import curses
+
+        with mock.patch.object(curses, "wrapper", choose_and_apply), mock.patch.object(
+            dl, "open_files", lambda: [("x", "/nowhere")]
+        ):
+            rc = dl.main(
+                [
+                    "pick",
+                    "--dry-run",
+                    "--no-git",
+                    "--min-mb",
+                    "0",
+                    "--root",
+                    str(self.tmp / "roots"),
+                    "--lidar-dest",
+                    str(self.tmp / "l"),
+                ]
+            )
+        self.assertEqual(rc, 0)
+        self.assertTrue((src / "a.txt").exists())
+        self.assertFalse((self.tmp / "l").exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

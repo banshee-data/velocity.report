@@ -87,6 +87,9 @@ class GitInfo:
     worktree: bool = False  # a linked worktree (.git is a file)
     repo: str = ""  # main repository's top level, for linked worktrees
     error: str = ""  # a git command whose answer the safety checks need failed
+    # Worktrees registered to this repository outside the folder: they depend on its .git.
+    linked: List[str] = field(default_factory=list)
+    lfs_objects: bool = False  # a standalone clone holding Git LFS content in .git/lfs
 
 
 @dataclass
@@ -176,9 +179,37 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path
     )
     g.repo = str(Path(common.strip()).parent) if common.strip() else path
+    if not g.worktree:
+        g.linked = external_worktrees(path)
+        _, lfs = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-path", "lfs/objects"],
+            cwd=path,
+        )
+        lfs_dir = lfs.strip()
+        g.lfs_objects = (
+            bool(lfs_dir) and os.path.isdir(lfs_dir) and any(os.scandir(lfs_dir))
+        )
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
+
+
+def external_worktrees(path: str) -> List[str]:
+    """Worktrees registered to the repository at path that lie outside it and still exist.
+    They keep their commits and index in this repository's .git, so it must not go first.
+    """
+    rc, out = run(["git", "worktree", "list", "--porcelain"], cwd=path)
+    if rc:
+        return ["(git worktree list failed)"]
+    real = os.path.realpath(path)
+    found = []
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            wt = os.path.realpath(line[len("worktree ") :])
+            inside = wt == real or wt.startswith(real + os.sep)
+            if not inside and os.path.exists(wt):
+                found.append(wt)
+    return found
 
 
 def stash_commits(path: str) -> List[str]:
@@ -309,6 +340,8 @@ def blockers(
     if g:
         if g.error:
             why.append(g.error)
+        if g.linked:
+            why.append(f"owns {len(g.linked)} other worktree(s)")
         if g.pr == "OPEN":
             why.append("open PR")
         if g.dirty:
@@ -325,6 +358,10 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
         return False, "not a git checkout - move it instead"
     if g.error:
         return False, f"git state unknown ({g.error})"
+    if g.linked:
+        return False, f"other worktrees depend on its .git, e.g. {g.linked[0]}"
+    if g.lfs_objects and g.unpushed:
+        return False, "unpushed commits may hold Git LFS files the remote lacks - use l"
     if g.dirty:
         return False, f"{g.dirty} uncommitted changes"
     if g.unpushed:
@@ -903,6 +940,15 @@ def apply_step(
     git, why = fresh_git()
     if why:
         return False, why
+    if git and git.linked:
+        # Moving or deleting the repository strands those worktrees and any commit only
+        # they reference; remove or relocate them first.
+        return False, f"other worktrees depend on its .git, e.g. {git.linked[0]}"
+    if step.dest == "save" and git and git.lfs_objects and git.unpushed:
+        return False, (
+            "unpushed commits may hold Git LFS files the remote lacks; a bundle keeps only "
+            "their pointers - use l to copy the whole checkout"
+        )
     dirs = dest_dirs(step.dest, lidar, nas)
     for base in dirs:
         mount = "/".join(base.split("/")[:3])
@@ -1334,10 +1380,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         steps,
         a.lidar_dest,
         a.nas_dest,
+        a.dry_run,
         pack_nas=not a.no_pack,
         ref_roots=default_ref_roots(roots),
     )
-    return 0 if all(ok for _, ok, _ in res) else 1
+    return 0 if all(ok or a.dry_run for _, ok, _ in res) else 1
 
 
 if __name__ == "__main__":

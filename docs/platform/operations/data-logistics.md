@@ -88,6 +88,8 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 `git bundle verify`, and its pack is read in full with `git index-pack`, since `verify` alone
 checks only that the bundle's prerequisite commits exist. Ignored files (build output, caches) are not saved. Use `l` for a
 checkout whose ignored files matter. Stashes in a standalone clone are not saved either.
+`w` refuses a standalone clone whose unpushed commits may hold Git LFS files: a bundle
+keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
 `w` refuses a checkout whose submodule or nested repository has changes, because those are
 whole directories the patch and file list do not capture; use `l` for those.
 
@@ -194,6 +196,11 @@ Anything older than 8 quarters (about two years) is dropped.
   search databases, indexes or configuration for paths. If other work refers to a folder that
   way, trace and update those references first, as the
   [storage policy](local-evidence-storage.md#cleanup-and-moves) describes.
+- A repository that owns linked worktrees outside the selected folder is kept, whatever
+  the action: those worktrees keep their commits and index in its `.git`. Remove or move
+  them first.
+- `--dry-run` works in the picker as well as with `apply`: the plan is saved and every check
+  runs, but nothing is copied or removed.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and
   `x` and `w` are refused. Edits inside a submodule count as uncommitted work, and untracked files count even where
   `status.showUntrackedFiles=no` hides them from `git status`.
