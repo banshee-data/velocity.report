@@ -1487,6 +1487,32 @@ class FourteenthReviewRegressionTests(Base):
         self.assertTrue(dl.git_info(str(work), NO_PRS).lfs_objects)
 
 
+class FifteenthReviewRegressionTests(Base):
+    def test_staged_lfs_content_blocks_save_without_unpushed_commits(self):
+        work = self.repo_with_remote()
+        (work / "rec.bin").write_text("pointer")
+        git(work, "add", "rec.bin")
+        os.remove(work / "rec.bin")
+        obj = work / ".git/lfs/objects/ab/cd"
+        obj.mkdir(parents=True)
+        (obj / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed, 0)
+        self.assertTrue(g.lfs_objects)
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(obj.exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

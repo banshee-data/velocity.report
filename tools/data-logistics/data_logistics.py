@@ -1178,10 +1178,12 @@ def apply_step(
             f"{git.submodules} submodule(s): their commits live in this checkout's git "
             "directory, which save does not keep - use l to copy the whole checkout"
         )
-    if step.dest == "save" and git and git.lfs_objects and git.unpushed:
+    if step.dest == "save" and git and git.lfs_objects and (git.unpushed or git.dirty):
+        # Unpushed commits or staged changes may point at LFS objects held only in this
+        # clone's store; the bundle and staged.patch keep only their pointers.
         return False, (
-            "unpushed commits may hold Git LFS files the remote lacks; a bundle keeps only "
-            "their pointers - use l to copy the whole checkout"
+            "local Git LFS content may back unpushed commits or staged changes; save keeps "
+            "only their pointers - use l to copy the whole checkout"
         )
     dirs = dest_dirs(step.dest, lidar, nas)
     for base in dirs:

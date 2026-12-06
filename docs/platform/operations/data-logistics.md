@@ -89,7 +89,8 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 checks only that the bundle's prerequisite commits exist. Ignored files (build output, caches) are not saved. Use `l` for a
 checkout whose ignored files matter. Standalone clone stash commits are saved in the bundle;
 linked worktree stashes stay in the main repository.
-`w` refuses a standalone clone whose unpushed commits may hold Git LFS files: a bundle
+`w` refuses a standalone clone whose unpushed commits or uncommitted changes may hold
+Git LFS files: a bundle
 keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
 The store checked is `.git/lfs` and, if set, the one `lfs.storage` names; a store that
 cannot be read counts as holding content.
@@ -148,7 +149,6 @@ untracked files. To resume on a branch, run `git switch -c <new-branch>` from `r
 Use `git for-each-ref refs/data-logistics-recovered/` to find other saved tips. For example,
 `git stash store refs/data-logistics-recovered/data-logistics-stash/0` restores the newest
 bundled stash to the stash list; store older entries first if you want the original order.
-
 
 ## What a move does
 
