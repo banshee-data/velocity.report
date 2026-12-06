@@ -456,7 +456,7 @@ export function setSheetCollapsed(panel, button, collapsed) {
   button.setAttribute("aria-expanded", String(!collapsed));
   button.setAttribute(
     "aria-label",
-    collapsed ? "Expand the speed summary" : "Collapse to the timeline",
+    collapsed ? "Expand track review" : "Collapse to the timeline",
   );
   return collapsed;
 }
@@ -499,11 +499,12 @@ function initLens(root, signal) {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void fullscreenTarget.requestFullscreen();
     });
-    const syncFullscreen = () =>
-      full.setAttribute(
-        "aria-pressed",
-        String(document.fullscreenElement === fullscreenTarget),
-      );
+    const syncFullscreen = () => {
+      const enabled = document.fullscreenElement === fullscreenTarget;
+      full.setAttribute("aria-pressed", String(enabled));
+      if (enabled && panel && collapse)
+        setSheetCollapsed(panel, collapse, false);
+    };
     document.addEventListener("fullscreenchange", syncFullscreen, { signal });
     syncFullscreen();
   }

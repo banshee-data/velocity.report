@@ -91,9 +91,9 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.doesNotMatch(await tracks.innerText(), /closest gap/i);
   assert.equal(
     await tracks.locator("[data-stop-crossing-approach]").count(),
-    1,
+    0,
   );
-  assert.equal(await tracks.locator("[data-stop-closest-approach]").count(), 1);
+  assert.equal(await tracks.locator("[data-stop-closest-approach]").count(), 0);
   assert.equal(
     await tracks.locator(".stop-time-tick").last().textContent(),
     "23.6s",
@@ -2190,11 +2190,11 @@ test("Marina track review uses mph and trail colours and filters playback by tra
 
     const toolbar = panel.locator(".stop-review__toolbar");
     const toolbarLabels = await toolbar
-      .locator("summary, button")
+      .locator("summary, [data-stop-loop], [data-stop-play]")
       .allTextContents();
     assert.deepEqual(toolbarLabels, ["Types", "Loop", "Playlist"]);
     const buttons = await toolbar
-      .locator("summary, button")
+      .locator("summary, [data-stop-loop], [data-stop-play]")
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON()),
       );
@@ -2229,7 +2229,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     assert.ok(cameraBounds.width < 85);
   };
   await checkLayout();
-  assert.match(await car.innerText(), /^Car\s+0$/);
+  assert.match(await car.innerText(), /^car-a Car\s+0$/);
   assert.equal(await survey.isVisible(), false);
   assert.equal(await share.isVisible(), false);
   const map = page.locator(".sv-flight-map");
@@ -2632,4 +2632,91 @@ test("listed surveys share track review and link to their speed histogram", asyn
       await page.locator(target).locator(".sv-chart--histogram").isVisible(),
     );
   }
+});
+
+test("track metrics and looping are shared across desktop, compact and fullscreen", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/surveys/marina-broderick/", {
+    waitUntil: "domcontentloaded",
+  });
+  const panel = page.locator("[data-stop-review]");
+  const chart = panel.getByRole("img", {
+    name: "Selected track speed over time",
+  });
+  const metric = panel.getByRole("combobox", { name: "Track metric" });
+  const histogram = panel.locator("[data-stop-distribution]");
+  const loop = panel.getByRole("button", { name: "Loop", exact: true });
+  const filter = panel.getByText("Types", { exact: true });
+  const sort = panel.getByRole("combobox", { name: "Track list order" });
+  await histogram.getByRole("img").waitFor();
+  assert.equal(await panel.getAttribute("data-survey-review-view"), "desktop");
+  assert.match(await histogram.textContent(), /Counted junction lanes/);
+  const below = await page
+    .locator("[data-family=speed] .sv-chart--histogram")
+    .first()
+    .innerHTML();
+  await metric.selectOption("maximum");
+  assert.match(await histogram.textContent(), /Maximum speed distribution/);
+  assert.match(await histogram.textContent(), /Whole track/);
+  assert.equal(
+    await page
+      .locator("[data-family=speed] .sv-chart--histogram")
+      .first()
+      .innerHTML(),
+    below,
+  );
+
+  await filter.press("Enter");
+  await sort.selectOption("minimum");
+  await sort.press("Escape");
+  const reviewed = panel.locator('[data-stop-candidate="2r"]');
+  const more = panel.getByRole("button", { name: "Show more tracks" });
+  while (!(await reviewed.count()) && (await more.isVisible()))
+    await more.press("Enter");
+  await reviewed.press("Enter");
+  assert.match(
+    await reviewed.getAttribute("aria-label"),
+    /maximum speed .*track 002r/,
+  );
+  assert.equal(await chart.locator("[data-stop-crossing-approach]").count(), 0);
+  assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
+  assert.equal(await chart.locator(".stop-harm-threshold-label").count(), 0);
+  await loop.press("Enter");
+
+  await page.setViewportSize({ width: 850, height: 900 });
+  await panel.locator("[data-stop-distribution-toggle]").waitFor();
+  assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
+  assert.equal(await histogram.isVisible(), false);
+  await panel.locator("[data-stop-distribution-toggle]").press("Enter");
+  assert.ok(await histogram.getByRole("img").isVisible());
+  assert.equal(await chart.isVisible(), false);
+  assert.equal(await metric.inputValue(), "maximum");
+
+  await page.getByRole("button", { name: "Full screen" }).press("Enter");
+  await panel
+    .locator("[data-stop-crossing-approach]")
+    .waitFor({ state: "attached" });
+  assert.equal(
+    await panel.getAttribute("data-survey-review-view"),
+    "fullscreen",
+  );
+  assert.ok(await histogram.isVisible());
+  assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 1);
+  assert.equal(await reviewed.getAttribute("aria-pressed"), "true");
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+
+  const other = panel
+    .locator('[data-stop-candidate]:not([data-stop-candidate="2r"])')
+    .first();
+  await other.press("Enter");
+  assert.equal(await other.getAttribute("aria-pressed"), "true");
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
 });

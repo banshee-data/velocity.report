@@ -1,0 +1,2 @@
+- Added minimum and maximum track speed review, a matching distribution with counts and measurement scope, and a shared track loop across compact, desktop and fullscreen survey views.
+- Kept the reviewed Marina–Broderick encounter annotations in fullscreen and simplified the inline replay charts.

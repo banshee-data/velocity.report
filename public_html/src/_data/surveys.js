@@ -375,14 +375,21 @@ async function loadSurveys({
   drac = readSurveyDRAC(fs.readFileSync(DRAC_REPORT, "utf8")),
   warn = (message) => console.warn(`[surveys] ${message}`),
 } = {}) {
-  const [speedModel, approaches, following, trackSpeed, marinaReview] =
-    await Promise.all([
-      import("../js/survey-model.js"),
-      import("../js/survey-approaches.js"),
-      import("../js/scene-following.js"),
-      import("../js/survey-track-speed.js"),
-      import("../js/marina-track-review.js"),
-    ]);
+  const [
+    speedModel,
+    approaches,
+    following,
+    trackSpeed,
+    marinaReview,
+    trackReview,
+  ] = await Promise.all([
+    import("../js/survey-model.js"),
+    import("../js/survey-approaches.js"),
+    import("../js/scene-following.js"),
+    import("../js/survey-track-speed.js"),
+    import("../js/marina-track-review.js"),
+    import("../js/survey-stop-metrics.js"),
+  ]);
   const { TRACK_SPEED_BANDS, trackSpeedCounts } = trackSpeed;
   const model = {
     ...speedModel,
@@ -509,6 +516,9 @@ async function loadSurveys({
     highSpeedThresholdMph: model.SURVEY_HIGH_SPEED_MPH,
     speedBands: model.SURVEY_SPEED_BANDS,
     trackSpeedBands: TRACK_SPEED_BANDS,
+    trackReviewMetrics: trackReview.TRACK_REVIEW_METRICS.map(
+      ({ key, label, shortLabel }) => ({ key, label, shortLabel }),
+    ),
     picker,
     pickerById: Object.fromEntries(picker.map((site) => [site.id, site])),
     pickerMap: pickerModel.surveyMapOverview(
