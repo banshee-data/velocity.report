@@ -1233,6 +1233,31 @@ class TenthReviewRegressionTests(Base):
         self.assertEqual(note.strip(), "only copy of this note")
 
 
+class EleventhReviewRegressionTests(Base):
+    def test_folder_own_extended_attributes_are_verified(self):
+        src = self.tmp / "roots/scratch"
+        src.mkdir(parents=True)
+        set_xattr(src, "user.evidence", b"on the folder")
+        make_tree(src, {"a.txt": b"a"})
+        self.assertIn("." + dl.XATTR_KEY + "user.evidence", dl.manifest(str(src)))
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("a tar would drop it", why)
+        self.assertTrue(src.exists())
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"), lidar, "", log=lambda s: None, snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertEqual(
+            dl.xattrs(os.path.join(lidar, "scratch")),
+            {"user.evidence": b"on the folder"},
+        )
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

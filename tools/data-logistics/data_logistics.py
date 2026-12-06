@@ -562,6 +562,9 @@ def manifest(root: str) -> Dict[str, str]:
     <path>\0xattr:<name> -> sha256 of the value for each non-system extended attribute.
     """
     out: Dict[str, str] = {}
+    # The folder's own attributes too: walking visits only its descendants.
+    for an, av in xattrs(root).items():
+        out["." + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
     for d, dirs, files in os.walk(root):
         for name in dirs + files:
             p = os.path.join(d, name)
@@ -596,8 +599,10 @@ def copy_tree(src: str, dst: str) -> Tuple[int, str]:
     """Copy src's contents into dst, keeping symlinks, modes, times and extended attributes.
 
     macOS ships openrsync, which cannot copy extended attributes, so ditto is used there.
+    ditto gives src's own attributes only to a destination it creates, so dst is not made
+    first; rsync applies them from the trailing-slash source either way.
     """
-    os.makedirs(dst, exist_ok=True)
+    os.makedirs(os.path.dirname(dst.rstrip("/")) or ".", exist_ok=True)
     if shutil.which("ditto"):
         cmd = ["ditto", src, dst]
     else:

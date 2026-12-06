@@ -125,8 +125,8 @@ For each selected folder, in order:
    one sequential write. `--no-pack` turns this off. Copies to lidar are always plain folders.
 5. Re-read and hash every destination file (or every file inside the tar), and compare it
    with the source manifest. Any missing or different file keeps the source.
-   Extended attributes are part of the manifest (except the `com.apple.*` ones macOS
-   manages), so one that did not survive the copy keeps the source. A tar cannot hold
+   Extended attributes, the folder's own included, are part of the manifest (except the
+   `com.apple.*` ones macOS manages), so one that did not survive the copy keeps the source. A tar cannot hold
    them: a folder with such attributes is kept rather than packed; use `l` or `--no-pack`.
    A named pipe, socket or device keeps the folder: reading one can block, and no copy holds
    it.
