@@ -62,17 +62,17 @@ test("recovering from a source that could not open keeps the previous playhead",
   assert.equal(recovery.searchParams.get("replay-source"), "published");
 });
 
-test("the Debug default uses full-rate interpolation and honours an explicit source", () => {
+test("the Debug default uses recorded stride 1 and honours explicit choices", () => {
+  const recorded = { mode: "stride-1", path: "replay-source/stride-1" };
   assert.deepEqual(
-    surveyReplaySource(new URLSearchParams(), true, "interpolated"),
-    {
-      mode: "interpolated",
-      path: "replay-source/stride-1",
-    },
+    surveyReplaySource(new URLSearchParams(), true, "stride-1"),
+    recorded,
   );
-  const choice = new URLSearchParams({ "replay-source": "published" });
-  assert.deepEqual(surveyReplaySource(choice, true, "interpolated"), {
-    mode: "published",
-    path: null,
-  });
+  for (const choice of ["interpolated", "published"]) {
+    const params = new URLSearchParams({ "replay-source": choice });
+    assert.deepEqual(surveyReplaySource(params, true, "stride-1"), {
+      mode: choice,
+      path: choice === "published" ? null : recorded.path,
+    });
+  }
 });

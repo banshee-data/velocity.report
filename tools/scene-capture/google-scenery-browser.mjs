@@ -2855,6 +2855,39 @@ test("system themes and the full-width replay controls work at phone and desktop
   assert.deepEqual(rgb, [245, 248, 246, 255]);
 });
 
+test("Marina Debug defaults to recorded stride 1 at 1× and can switch to interpolation", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1040, height: 800 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(
+    server.url +
+      "/surveys/marina-broderick/?debug=true&replay-time=24.25&replay-paused=1",
+    { waitUntil: "domcontentloaded" },
+  );
+  const source = page.locator("#scene-replay-source");
+  await source.waitFor();
+  const mode = source.locator("select");
+  const rate = page.locator("#scene-rate");
+  assert.equal(await mode.inputValue(), "stride-1");
+  assert.equal(await rate.inputValue(), "1");
+  assert.equal(await source.locator("[data-source-stride]").textContent(), "1");
+  assert.equal(
+    await source.locator("[data-source-interpolated]").textContent(),
+    "0",
+  );
+
+  await mode.selectOption("interpolated");
+  await page.waitForURL(/replay-source=interpolated/);
+  await source.waitFor();
+  assert.equal(await mode.inputValue(), "interpolated");
+  assert.equal(await rate.inputValue(), "1");
+});
+
 test("Marina debug geometry supports dragging, segment JSON and Gerardus draft export", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
@@ -2866,7 +2899,8 @@ test("Marina debug geometry supports dragging, segment JSON and Gerardus draft e
   consoleError(page);
   // The geometry editor is only available on the published recording.
   await page.goto(
-    server.url + "/surveys/marina-broderick/?debug=true&replay-source=published",
+    server.url +
+      "/surveys/marina-broderick/?debug=true&replay-source=published",
     { waitUntil: "domcontentloaded" },
   );
   const editor = page.locator("#scene-marina-review");
