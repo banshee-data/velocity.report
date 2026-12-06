@@ -175,6 +175,9 @@ The [full PDF is available at banshee-data.com](https://banshee-data.com/velocit
 | **iOS capture**      | Record wired Pandar40P packets on iPhone and iPad, recover interrupted recordings, and inspect PCAP arrival rates. [iOS field recorder](tools/ipad-capture/README.md)                                                   |
 | **SF driving game**  | Explore the measured city in `/sf/`, collect intersection emojis against the clock, and see recorded traffic and speed histograms near survey sites -> [driving game](docs/ui/sf-driving-view.md)                       |
 
+The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
+Gerardus trajectories, handovers and mapped wall coverage by height.
+
 ## Quick start
 
 Requires Go 1.26+, Node.js 22+, and pnpm 10+ for the web app and embedded repository docs builds.
