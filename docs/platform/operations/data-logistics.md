@@ -98,6 +98,8 @@ commit made while `w` runs keeps the checkout.
 checkout's own git directory, which may hold submodule commits no remote has. Use `l`.
 `w` refuses a checkout whose submodule or nested repository has changes, because those are
 whole directories the patch and file list do not capture; use `l` for those.
+`w` also refuses a checkout where a changed file carries extended attributes (other than
+`com.apple.*`): `files.tar` would not keep them. Use `l`.
 
 To restore, fetch the bundle into a fresh clone, then unpack the files over it:
 

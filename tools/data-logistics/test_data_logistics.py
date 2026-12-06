@@ -1258,6 +1258,43 @@ class EleventhReviewRegressionTests(Base):
         )
 
 
+class TwelfthReviewRegressionTests(Base):
+    def save(self, work):
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        return ok, why, lidar
+
+    def test_save_refuses_a_changed_file_with_extended_attributes(self):
+        work = self.repo_with_remote()
+        (work / "a.txt").write_text("edited")
+        set_xattr(work / "a.txt", "user.evidence", b"keep")
+        ok, why, _ = self.save(work)
+        self.assertFalse(ok)
+        self.assertIn("extended attribute user.evidence", why)
+        self.assertTrue((work / "a.txt").exists())
+
+    def test_carriage_return_in_an_untracked_name_is_saved(self):
+        work = self.repo_with_remote()
+        name = "notes\rfinal.txt"
+        (work / name).write_text("only copy")
+        self.assertEqual(dl.work_paths(str(work)), [name])
+        ok, why, lidar = self.save(work)
+        self.assertTrue(ok, why)
+        import tarfile
+
+        with tarfile.open(os.path.join(lidar, "wt.work/files.tar")) as tf:
+            self.assertEqual(tf.getnames(), [name])
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

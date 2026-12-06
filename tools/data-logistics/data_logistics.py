@@ -153,11 +153,13 @@ def run(
             cmd,
             cwd=cwd,
             capture_output=True,
-            text=True,
             timeout=timeout,
             stdin=subprocess.DEVNULL,
         )
-        return p.returncode, p.stdout
+        # Decoded without newline translation (text=True would turn a \r inside a
+        # NUL-delimited path into \n), and undecodable bytes kept as surrogates so the
+        # path round-trips through os functions.
+        return p.returncode, p.stdout.decode("utf-8", "surrogateescape")
     except (OSError, subprocess.TimeoutExpired):
         return 1, ""
 
@@ -734,8 +736,10 @@ class WorkNotSaveable(RuntimeError):
 def work_paths(src: str) -> List[str]:
     """Files a checkout would lose: modified, added and untracked (not ignored) paths.
 
-    Raises WorkNotSaveable if git status fails, or if a submodule or nested repository has
-    changes: those are directories whose work the saved files and patch would not hold.
+    Raises WorkNotSaveable if git status fails, if a submodule or nested repository has
+    changes (directories whose work the saved files and patch would not hold), if an
+    untracked path git reports cannot be found, or if a changed file carries extended
+    attributes, which files.tar does not keep.
     """
     rc, z = run(
         ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=src
@@ -761,7 +765,15 @@ def work_paths(src: str) -> List[str]:
             raise WorkNotSaveable(
                 f"{path.rstrip('/')} is a submodule or nested repository with changes"
             )
+        if xy == "??" and not os.path.lexists(p):
+            raise WorkNotSaveable(f"untracked {path!r} cannot be found to save")
         if os.path.islink(p) or os.path.isfile(p):
+            attrs = xattrs(p)
+            if attrs:
+                raise WorkNotSaveable(
+                    f"{path} has extended attribute {sorted(attrs)[0]}, which files.tar "
+                    "would drop"
+                )
             paths.append(path)
     return sorted(set(paths))
 
