@@ -683,6 +683,75 @@ def _include_scope_configs(root: str) -> List[str]:
 INCLUDE_KEYS = r"^include(if\..*)?\.path$"
 
 
+REMOTE_URL_KEYS = r"^remote\..*\.(url|pushurl)$"
+
+
+def _local_remote_path(value: str) -> str:
+    """The filesystem path a remote URL names (a plain path or file://), or ""."""
+    if value.startswith("file://"):
+        value = value[len("file://") :]
+    elif "://" in value or (":" in value.split("/", 1)[0]):
+        return ""  # a network URL, or scp-like host:path
+    return os.path.expanduser(value)
+
+
+def inner_remote_urls(src: str) -> List[Tuple[str, str, str]]:
+    """(config relative to src, key, value) for each remote URL naming a repository inside
+    src by absolute path: the copy would keep fetching from (and pushing to) the source.
+    Relative paths resolve against the working directory and are left as they are."""
+    root = os.path.realpath(src)
+    found = []
+    for cfg in _git_configs(root):
+        rc, out = run(
+            ["git", "config", "--file", cfg, "--null", "--get-regexp", REMOTE_URL_KEYS]
+        )
+        if rc:
+            continue
+        for record in out.split("\0"):
+            key, _, value = record.partition("\n")
+            path = _local_remote_path(value)
+            if path and os.path.isabs(path) and _inside(os.path.realpath(path), root):
+                found.append((os.path.relpath(cfg, root), key, value))
+    return found
+
+
+def repair_remote_urls(src: str, dest: str, items: List[Tuple[str, str, str]]) -> str:
+    """Point each such remote URL in the copy at the copied repository, and check it."""
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel, key, value in items:
+        old = os.path.realpath(_local_remote_path(value))
+        new = os.path.join(real, os.path.relpath(old, root))
+        if value.startswith("file://"):
+            new = "file://" + new
+        cfg = os.path.join(real, rel)
+        problem = _shared(cfg, real)
+        if problem:
+            return problem
+        rc, _ = run(
+            [
+                "git",
+                "config",
+                "--file",
+                cfg,
+                "--fixed-value",
+                "--replace-all",
+                key,
+                new,
+                value,
+            ]
+        )
+        _, got = run(["git", "config", "--file", cfg, "--null", "--get-all", key])
+        values = got.split("\0")
+        if (
+            rc
+            or new not in values
+            or value in values
+            or (os.path.exists(old) and not os.path.exists(_local_remote_path(new)))
+        ):
+            return f"could not repair {key} in the copied {rel}"
+    return ""
+
+
 def inner_includes(src: str) -> List[Tuple[str, str, str]]:
     """(config file relative to src, key, value) for each include.path or includeIf.*.path
     a copy would misread: an absolute path inside src (the copy would keep reading the
@@ -1700,7 +1769,13 @@ def pack(src: str, tar_path: str, arcroot: str) -> None:
     import tarfile
 
     part = tar_path + ".part"
-    with tarfile.open(part, "w", format=tarfile.PAX_FORMAT) as tf:
+    # Owner-only from the first byte: the modes recorded inside the tar do not protect
+    # its contents, and the destination may be readable by others.
+    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)  # an existing .part keeps its old mode otherwise
+    with os.fdopen(fd, "wb") as raw, tarfile.open(
+        fileobj=raw, mode="w", format=tarfile.PAX_FORMAT
+    ) as tf:
         tf.inodes = _NoHardLinks()
         tf.add(src, arcname=arcroot)
     os.replace(part, tar_path)
@@ -2636,6 +2711,7 @@ def _apply_step(
         lfs_stores = inner_lfs_storage(src)
         work_trees = inner_core_worktree(src)
         includes = inner_includes(src)
+        remotes = inner_remote_urls(src)
         include_snapshot, conditional, problem = config_include_snapshot(src)
         if problem:
             return False, problem
@@ -2661,10 +2737,12 @@ def _apply_step(
                     or lfs_stores
                     or work_trees
                     or includes
+                    or remotes
                 ):
                     what = (
                         (inner and inner[0][0])
                         or (includes and includes[0][0])
+                        or (remotes and remotes[0][0])
                         or (alternates or abs_links or lfs_stores or work_trees)[0]
                     )
                     return False, (
@@ -2736,6 +2814,12 @@ def _apply_step(
             )
             if problem:
                 return False, problem
+            if remotes:
+                # After the configuration comparison, which expects unchanged values.
+                problem = repair_remote_urls(src, t, remotes)
+                if problem:
+                    return False, problem
+                receipt["repaired_remote_urls"] = [r for r, _, _ in remotes]
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's
