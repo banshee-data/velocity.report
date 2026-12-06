@@ -1877,6 +1877,40 @@ class TwentyFirstReviewRegressionTests(Base):
         self.assertIn("alternates", why)
         self.assertTrue(lender.exists())
 
+    def test_intermediate_symlink_keeps_selected_folder(self):
+        session = self.tmp / "roots/session"
+        external = self.tmp / "external-evidence"
+        consumer = self.tmp / "consumer"
+        for p in (session, external, consumer):
+            p.mkdir(parents=True)
+        (external / "rec.bin").write_bytes(b"evidence")
+        (session / "data").symlink_to(external)
+        (consumer / "dataset").symlink_to("../roots/session/data")
+        links = dl.link_index([str(consumer)])
+        ok, why = self.move(session, links=links)
+        self.assertFalse(ok)
+        self.assertIn("dataset", why)
+        self.assertEqual((consumer / "dataset/rec.bin").read_bytes(), b"evidence")
+
+    def test_outside_relative_alternate_keeps_borrower_in_place(self):
+        lender = self.tmp / "lender"
+        lender.mkdir()
+        git(lender, "init", "-q")
+        (lender / "f.txt").write_text("f")
+        git(lender, "add", "f.txt")
+        git(lender, "commit", "-q", "-m", "f")
+        borrower = self.tmp / "roots/session/borrower"
+        git(self.tmp, "clone", "-q", "--shared", str(lender), str(borrower))
+        objects = borrower / ".git/objects"
+        (objects / "info/alternates").write_text(
+            os.path.relpath(lender / ".git/objects", objects) + "\n"
+        )
+        git(borrower, "status")
+        ok, why = self.move(borrower.parent)
+        self.assertFalse(ok)
+        self.assertIn("outside relative alternate", why)
+        git(borrower, "status")
+
 
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):

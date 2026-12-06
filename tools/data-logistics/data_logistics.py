@@ -42,6 +42,7 @@ import stat
 import subprocess
 import sys
 import time
+from collections import deque
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -474,6 +475,24 @@ def inner_alternates(src: str) -> List[str]:
             ):
                 found.append(os.path.relpath(p, root))
     return found
+
+
+def external_relative_alternate(src: str) -> str:
+    """Find a relative borrowed-object path a full copy cannot safely relocate."""
+    for d, _, files in os.walk(src):
+        if "alternates" not in files or not d.endswith(os.path.join("objects", "info")):
+            continue
+        alt = os.path.join(d, "alternates")
+        with open(alt, encoding="utf-8", errors="surrogateescape") as f:
+            for raw in f:
+                entry = raw.rstrip("\r\n")
+                if not entry or os.path.isabs(entry):
+                    continue
+                # Git resolves relative entries against the object directory, not info/.
+                supplier = os.path.realpath(os.path.join(os.path.dirname(d), entry))
+                if not _inside(supplier, src):
+                    return os.path.relpath(alt, src)
+    return ""
 
 
 def repair_alternates(src: str, dest: str, files: List[str]) -> str:
@@ -1205,6 +1224,37 @@ def default_ref_roots(scan_roots: Iterable[str]) -> List[str]:
     )
 
 
+def link_targets(path: str) -> set:
+    """Include every symlink encountered en route to the final resolved target."""
+    if not os.path.isabs(path):
+        path = os.path.join(os.getcwd(), path)
+    pending = deque(path.split(os.sep))
+    result = {os.path.realpath(path)}
+    parent = os.sep
+    seen = set()
+    while pending:
+        item = pending.popleft()
+        if not item or item == ".":
+            continue
+        if item == "..":
+            parent = os.path.dirname(parent)
+            continue
+        candidate = os.path.join(parent, item)
+        if not os.path.islink(candidate):
+            parent = candidate
+            continue
+        result.add(candidate)
+        state = (candidate, tuple(pending))
+        if state in seen or len(seen) >= 40:
+            break
+        seen.add(state)
+        target = os.readlink(candidate)
+        if os.path.isabs(target):
+            parent = os.sep
+        pending.extendleft(reversed(target.split(os.sep)))
+    return result
+
+
 def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]]:
     """(link, resolved target) for every symlink under roots, without following links, and
     (alternates file, object directory) for every repository there that borrows objects
@@ -1225,7 +1275,7 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
             for name in dirs + files:
                 p = os.path.join(d, name)
                 if os.path.islink(p):
-                    out.append((p, os.path.realpath(p)))
+                    out.extend((p, target) for target in link_targets(p))
     return out
 
 
@@ -1239,9 +1289,10 @@ def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:
         return []
     base = os.path.join(git_dir, "objects")
     return [
-        (alt, os.path.realpath(os.path.join(base, x)))
+        (alt, target)
         for x in lines
         if x and not x.startswith("#")
+        for target in link_targets(os.path.join(base, x))
     ]
 
 
@@ -1250,9 +1301,11 @@ def references_into(src: str, links: Iterable[Tuple[str, str]]) -> List[str]:
     real = os.path.realpath(src)
     inside = lambda p: p == real or p.startswith(real + os.sep)  # noqa: E731
     return sorted(
-        link
-        for link, target in links
-        if inside(target) and not inside(os.path.realpath(os.path.dirname(link)))
+        {
+            link
+            for link, target in links
+            if inside(target) and not inside(os.path.realpath(os.path.dirname(link)))
+        }
     )
 
 
@@ -1613,6 +1666,12 @@ def _apply_step(
             return False, str(e)
         receipt["files"] = len(src_man)
         inner = inner_worktrees(src)
+        alternate = external_relative_alternate(src)
+        if alternate:
+            return (
+                False,
+                f"{alternate} has an outside relative alternate; keep the source",
+            )
         alternates = inner_alternates(src)
         abs_links = inner_absolute_links(src)
         for t in targets:
