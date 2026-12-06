@@ -2749,5 +2749,90 @@ class LfsIncludedConfigRegressionTests(Base):
         )
 
 
+class TwentySecondReviewRegressionTests(Base):
+    def apply(self, src, action, git_state=None):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), action, git_state),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+
+    def test_lightweight_noncommit_tags_block_save_and_delete(self):
+        work = self.repo_with_remote()
+        object_id = (
+            subprocess.check_output(
+                ["git", "hash-object", "-w", "--stdin"],
+                cwd=work,
+                input=b"only local",
+            )
+            .decode()
+            .strip()
+        )
+        git(work, "tag", "blob-only", object_id)
+        git(work, "tag", "tree-only", "HEAD^{tree}")
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        self.assertEqual((g["unpushed"], g["unpushed_tags"]), (0, 2))
+        for action in ("save", "delete"):
+            with self.subTest(action=action):
+                ok, why = self.apply(work, action, g)
+                self.assertFalse(ok)
+                self.assertIn("non-commit", why)
+                self.assertTrue(work.exists())
+        git(work, "push", "-q", "origin", "blob-only", "tree-only")
+        self.assertEqual(dl.unpublished_tags(str(work)), 0)
+
+    def test_initialized_submodule_move_keeps_lfs_and_avoids_inspection_writes(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        (sub_src / "s.txt").write_text("s")
+        git(sub_src, "add", "s.txt")
+        git(sub_src, "commit", "-q", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        git(work, "commit", "-q", "-m", "module")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        store = work / "payloads"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"submodule payload")
+        git(work / "module", "config", "lfs.storage", str(store))
+        cache = work / ".git/modules/module"
+        self.assertEqual(
+            dl.inner_lfs_storage(str(work)), [".git/modules/module/config"]
+        )
+        make_tree(work, {}, old=True)
+        before = cache.stat().st_mtime_ns
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        self.assertEqual(cache.stat().st_mtime_ns, before)
+        ok, why = self.apply(work, "lidar", g)
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        copy = (self.tmp / "lidar/wt").resolve()
+        value = subprocess.check_output(
+            ["git", "config", "--get", "lfs.storage"],
+            cwd=copy / "module",
+            text=True,
+        ).strip()
+        self.assertEqual(Path(value), copy / "payloads")
+        self.assertEqual(
+            (Path(value) / "objects/ab/x").read_bytes(), b"submodule payload"
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

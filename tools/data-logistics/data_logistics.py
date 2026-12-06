@@ -98,7 +98,7 @@ class GitInfo:
     # A rebase, merge, cherry-pick, revert or bisect in progress: its state (an autostash
     # commit, the original branch) lives only in this checkout's git directory.
     operation: str = ""
-    # Annotated tags no remote has: a tag object can be local even on a pushed commit.
+    # Non-commit tags no remote has: tag, blob and tree objects need a separate check.
     unpushed_tags: int = 0
     # Tracked files marked assume-unchanged or skip-worktree that exist on disk: git status
     # does not report edits to them, so their contents are unknown.
@@ -162,6 +162,7 @@ def run(
             capture_output=True,
             timeout=timeout,
             stdin=subprocess.DEVNULL,
+            env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
         )
         # Decoded without newline translation (text=True would turn a \r inside a
         # NUL-delimited path into \n), and undecodable bytes kept as surrogates so the
@@ -280,16 +281,27 @@ def stale_remote_refs(path: str) -> str:
 
 
 def unpublished_tags(path: str) -> int:
-    """Annotated tags whose tag object no remote advertises (git ls-remote --tags), or -1
-    if a remote cannot be asked. Lightweight tags name commits, which the commit count
-    already covers. Asks the network only when annotated tags exist."""
+    """Tags on non-commit objects not advertised by a remote, or -1 on failure.
+
+    Commit reachability cannot preserve a tag object, blob or tree. Require the
+    matching tag ref and object rather than an unrelated tag on the same object.
+    """
     rc, out = run(
-        ["git", "for-each-ref", "--format=%(objectname) %(objecttype)", "refs/tags"],
+        [
+            "git",
+            "for-each-ref",
+            "--format=%(objectname) %(objecttype) %(refname)",
+            "refs/tags",
+        ],
         cwd=path,
     )
     if rc:
         return -1
-    tags = {line.split()[0] for line in out.splitlines() if line.endswith(" tag")}
+    tags = {
+        (object_id, ref)
+        for object_id, object_type, ref in (line.split() for line in out.splitlines())
+        if object_type != "commit"
+    }
     if not tags:
         return 0
     rc, remotes = run(["git", "remote"], cwd=path)
@@ -313,7 +325,9 @@ def unpublished_tags(path: str) -> int:
             return -1
         if p.returncode:
             return -1
-        published |= {ln.split()[0] for ln in p.stdout.decode().splitlines() if ln}
+        published.update(
+            tuple(ln.split()) for ln in p.stdout.decode().splitlines() if ln
+        )
     return len(tags - published)
 
 
@@ -575,13 +589,22 @@ def _git_configs(root: str) -> List[str]:
         cfg = os.path.join(d, ".git", "config")
         if os.path.isfile(cfg):
             found.append(cfg)
+        elif os.path.isfile(os.path.join(d, ".git")):
+            rc, admin = run(
+                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                cwd=d,
+            )
+            admin = os.path.realpath(admin.removesuffix("\n"))
+            cfg = os.path.join(admin, "config")
+            if not rc and _inside(admin, root) and os.path.isfile(cfg):
+                found.append(cfg)
         elif (
             os.path.isfile(os.path.join(d, "HEAD"))
             and os.path.isdir(os.path.join(d, "objects"))
             and os.path.isfile(os.path.join(d, "config"))
         ):
             found.append(os.path.join(d, "config"))
-    return found
+    return list(dict.fromkeys(found))
 
 
 def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
@@ -1029,7 +1052,7 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
     if g.unpushed_tags:
         return (
             False,
-            f"{g.unpushed_tags} annotated tag(s) on no remote - push them or use l",
+            f"{g.unpushed_tags} annotated tag(s) or lightweight non-commit tag(s) on no remote - push them or use l",
         )
     if g.lfs_objects:
         # Commits can reach the remote without their LFS payloads (a push with
@@ -1508,7 +1531,11 @@ UNKNOWN = "unknown"
 def plain_diff(src: str, which: str) -> Optional[bytes]:
     """`git diff HEAD` (which="HEAD") or `git diff --cached`, as bytes; None on failure."""
     p = subprocess.run(
-        PLAIN_DIFF + [which], cwd=src, capture_output=True, stdin=subprocess.DEVNULL
+        PLAIN_DIFF + [which],
+        cwd=src,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
     )
     return None if p.returncode else p.stdout
 
@@ -2081,7 +2108,7 @@ def _apply_step(
         )
     if step.dest == "save" and git and git.unpushed_tags:
         return False, (
-            f"{git.unpushed_tags} annotated tag(s) on no remote, which the bundle of "
+            f"{git.unpushed_tags} annotated tag(s) or lightweight non-commit tag(s) on no remote, which the bundle of "
             "commits does not keep - push them or use l"
         )
     if step.dest == "save" and git and git.lfs_objects:
