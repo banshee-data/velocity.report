@@ -5,7 +5,7 @@ const CRIMSON = "#EF4444";
 export const SPEED_HARM_BANDS = Object.freeze(
   [
     ["yield", 0, "Yield / stopped", "#10B981", 1.25, 0.15],
-    ["human", 2, "Human-scale / bike pace", "#06B6D4", 1.25, 0.15],
+    ["human", 5, "Human-scale / bike pace", "#06B6D4", 1.25, 0.15],
     [
       "neighbourhood",
       15,

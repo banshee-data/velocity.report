@@ -104,8 +104,8 @@ series colours so the two datasets stay distinguishable.
 
 | Recorded speed     | Display tier                   | Colour                                   |
 | ------------------ | ------------------------------ | ---------------------------------------- |
-| 0 to below 2 mph   | Yield / stopped                | Emerald green (`#10B981`)                |
-| 2 to below 15 mph  | Human-scale / bike pace        | Electric cyan (`#06B6D4`)                |
+| 0 to below 5 mph   | Yield / stopped                | Emerald green (`#10B981`)                |
+| 5 to below 15 mph  | Human-scale / bike pace        | Electric cyan (`#06B6D4`)                |
 | 15 to below 20 mph | Neighborhood Vision Zero limit | Warm amber (`#F59E0B`)                   |
 | 20 to below 30 mph | High injury risk               | Vibrant orange (`#F97316`)               |
 | 30 to below 40 mph | Lethal danger                  | Neon crimson (`#EF4444`)                 |

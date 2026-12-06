@@ -864,7 +864,7 @@ describe("capture-time trail segments", () => {
   test("colours unclassified trails from the recorded speed of each edge", () => {
     const scene = new THREE.Scene();
     const visual = new TrackVisual(scene, 0x8899a6);
-    const frames = [1, 0.09, 2, 15, 24].map((mph, i) =>
+    const frames = [1, 4.9, 5, 15, 24].map((mph, i) =>
       frame(i * 100_000, [
         track(i, { c: "dynamic", spd: mph / MPS_TO_MPH, support: undefined }),
       ]),
@@ -943,8 +943,8 @@ describe("speed-band highlight", () => {
 });
 
 test("survey boxes use the shared mph tiers across road-user classes", () => {
-  assert.equal(surveyTrackColour("pedestrian", 1.99), 0x10b981);
-  assert.equal(surveyTrackColour("cyclist", 2), 0x06b6d4);
+  assert.equal(surveyTrackColour("pedestrian", 4.99), 0x10b981);
+  assert.equal(surveyTrackColour("cyclist", 5), 0x06b6d4);
   assert.equal(surveyTrackColour("car", 15), 0xf59e0b);
   assert.equal(surveyTrackColour("car", 20), 0xf97316);
   assert.equal(surveyTrackColour("truck", 30), 0xef4444);

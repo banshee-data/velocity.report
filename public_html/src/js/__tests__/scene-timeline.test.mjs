@@ -337,7 +337,7 @@ test("the timeline stacks vehicle counts white, crimson, orange, amber and uses 
 test("the track palette has the same boundaries in mph and recorded units", () => {
   const boundaries = [
     [0, "yield", "#10B981"],
-    [2, "human", "#06B6D4"],
+    [5, "human", "#06B6D4"],
     [15, "neighbourhood", "#F59E0B"],
     [20, "over", "#F97316"],
     [30, "high", "#EF4444"],
@@ -389,9 +389,9 @@ test("the speed timeline counts each ID once at its peak, on the side of its pre
   const nonzero = (band) =>
     Object.fromEntries(Object.entries(band).filter(([, count]) => count));
   assert.deepEqual(nonzero(bands[0].vehicles), { human: 1 });
-  assert.deepEqual(nonzero(bands[0].walkingCycling), { human: 1, over: 1 });
+  assert.deepEqual(nonzero(bands[0].walkingCycling), { yield: 1, over: 1 });
   assert.deepEqual(nonzero(bands[1].vehicles), {});
-  assert.deepEqual(nonzero(bands[1].walkingCycling), { human: 1 });
+  assert.deepEqual(nonzero(bands[1].walkingCycling), { yield: 1 });
   assert.equal(bands[2], null);
 
   const canvas = fakeCanvas({ width: 150 });
@@ -409,14 +409,14 @@ test("the speed timeline counts each ID once at its peak, on the side of its pre
       height,
     ]),
     [
+      ["#10B981", 0, 38, 17],
       ["#06B6D4", 0, 21, 17],
-      ["#06B6D4", 0, 38, 17],
       ["#F97316", 0, 55, 17],
-      ["#06B6D4", 50, 38, 17],
+      ["#10B981", 50, 38, 17],
     ],
   );
   canvas.fire("pointermove", { clientX: 25, buttons: 0 });
   assert.match(canvas.title, /People and bikes · 20–<30 mph · 1/);
-  assert.match(canvas.title, /Motor vehicles · 2–<15 mph · 1/);
+  assert.match(canvas.title, /Motor vehicles · 5–<15 mph · 1/);
   strip.dispose();
 });

@@ -252,7 +252,7 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
 });
 
 test("track telemetry maps the gradient, fill and extrema to the shared mph scale", () => {
-  const samples = [0, 2, 15, 20, 30, 40, 49].map((mph, time) => ({
+  const samples = [0, 5, 15, 20, 30, 40, 49].map((mph, time) => ({
     time,
     speed: mph / MPS_TO_MPH,
     usable: true,
@@ -265,6 +265,8 @@ test("track telemetry maps the gradient, fill and extrema to the shared mph scal
     trackMaximum: samples[5],
   };
   const { html } = timeChart(track, 480, { markBox: true });
+  assert.match(html, /offset="0.1" stop-color="#10B981"/);
+  assert.match(html, /offset="0.1" stop-color="#06B6D4"/);
   assert.match(html, /offset="0.3" stop-color="#F59E0B"/);
   assert.match(html, /offset="0.4" stop-color="#F97316"/);
   assert.match(html, /offset="0.6" stop-color="#EF4444"/);
