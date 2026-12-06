@@ -37,6 +37,16 @@ export function updateMapMark(source, id, angles) {
   return JSON.stringify(document, null, 2) + "\n";
 }
 
+export function sceneDevRequested(search) {
+  let storage;
+  try {
+    storage = window.localStorage;
+  } catch {
+    /* Private browsing. */
+  }
+  return resolveDevMode(search, storage);
+}
+
 export function mountSceneDev({
   panel,
   captureView,
@@ -46,13 +56,7 @@ export function mountSceneDev({
   onChange,
   onTop,
 }) {
-  let storage;
-  try {
-    storage = window.localStorage;
-  } catch {
-    /* Private browsing. */
-  }
-  const enabled = resolveDevMode(window.location.search, storage);
+  const enabled = sceneDevRequested(window.location.search);
   if (captureView) captureView.hidden = !enabled;
   if (!panel || !enabled) return;
   panel.hidden = false;

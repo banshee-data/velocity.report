@@ -2087,6 +2087,8 @@ export async function mountScenePlayer({
     pointCloud.update([], 0);
   }
 
+  let interpolatedFrames = 0;
+
   function renderFrame(
     frame,
     partIndex,
@@ -2151,6 +2153,7 @@ export async function mountScenePlayer({
           })),
         };
 
+    let drewInterpolatedBox = false;
     const seen = new Set();
     const isHighlighted = (id) =>
       hoveredReviewIds?.includes(id) || focusedReviewTracks?.has(id);
@@ -2202,6 +2205,7 @@ export async function mountScenePlayer({
       hasExtremeBox ||= speedBand?.key === "extreme";
       if (featured) featuredVisual = v;
       const position = displayPositions?.get(t.id);
+      drewInterpolatedBox ||= Boolean(position && state.boxesVisible);
       const displayTrack = position ? { ...t, ...position } : t;
       const pose = surveyGrounding?.pose(displayTrack);
       v.update(displayTrack, pose);
@@ -2316,13 +2320,16 @@ export async function mountScenePlayer({
       }
     pointCloud.update(pointFrame?.p, pointOpacity);
     render();
+    if (ui.showSourceDiagnostics && drewInterpolatedBox) interpolatedFrames++;
     return seen.size;
   }
 
   // ---- transport ----------------------------------------------------------
 
   const state = {
-    seconds: ui.startSeconds ?? 0,
+    seconds: Number.isFinite(ui.startSeconds)
+      ? Math.min(session.duration, Math.max(0, ui.startSeconds))
+      : 0,
     // Capture freezes on one frame; nothing should advance on its own.
     playing: !capture && !staged && !ui.startPaused && autoplayScene(),
     // Read from the markup so the selector is the one place the default lives.
@@ -3803,6 +3810,26 @@ export async function mountScenePlayer({
   // clock with onChange, so the scene and the page cannot drift apart.
   session.playback = {
     snapshot: clockSnapshot,
+    sourceDiagnostics() {
+      const activePart = session.locate(state.seconds).part;
+      const metrics = session.parts.reduce(
+        (summary, part) => {
+          const diagnostics = part.sourceDiagnostics;
+          if (diagnostics) {
+            summary.dropped += diagnostics.dropped;
+            summary.errors += diagnostics.errors;
+            summary.lastError = diagnostics.lastError ?? summary.lastError;
+          }
+          return summary;
+        },
+        { dropped: 0, errors: 0 },
+      );
+      return {
+        ...metrics,
+        stride: activePart?.header?.frame_stride,
+        interpolated: interpolatedFrames,
+      };
+    },
     prepareSurveyOrbit,
     allowsSurveyFlight() {
       // Preserve an active aerial orbit through the handoff, including when

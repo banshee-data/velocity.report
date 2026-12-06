@@ -248,6 +248,28 @@ describe("PartReader", () => {
     await assert.rejects(() => r.loadChunk(0), /chunk_0000/);
   });
 
+  test("diagnostics count each unreadable chunk once and include export drops", async () => {
+    const part = makePart({ chunks: 2, perChunk: 3 });
+    part.header.dropped_non_monotonic = 2;
+    part.files["chunk_0001.ndjson.gz"] = Buffer.from("invalid data");
+    const failed = "https://example.test/p0/frames/chunk_0000.ndjson.gz";
+    installFetch({ "/p0/": part }, { fail: new Set([failed]) });
+    const reader = await new PartReader("https://example.test/p0/").open();
+
+    await assert.rejects(reader.loadChunk(0), ChunkUnavailableError);
+    await assert.rejects(reader.loadChunk(0), ChunkUnavailableError);
+    await assert.rejects(reader.loadChunk(1), SceneError);
+    assert.equal(reader.sourceDiagnostics.dropped, 8);
+    assert.equal(reader.sourceDiagnostics.errors, 2);
+    assert.match(reader.sourceDiagnostics.lastError, /malformed frame/);
+
+    const replacement = makePart({ chunks: 2, perChunk: 3 });
+    installFetch({ "/p0/": replacement });
+    await reader.loadChunk(1);
+    assert.equal(reader.sourceDiagnostics.dropped, 5);
+    assert.equal(reader.sourceDiagnostics.errors, 1);
+  });
+
   test("rejects a chunk that is neither gzip nor NDJSON", async () => {
     // Content without the gzip magic number is treated as already-decompressed
     // NDJSON, so garbage now fails at parsing rather than at decompression.

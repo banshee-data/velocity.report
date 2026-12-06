@@ -85,6 +85,7 @@ export class PartReader {
     this._cache = new Map();
     this._inflight = new Map();
     this._unavailable = new Map();
+    this._chunkErrors = new Map();
   }
 
   async open() {
@@ -240,12 +241,14 @@ export class PartReader {
     this._inflight.set(id, task);
     try {
       const frames = await task;
+      this._chunkErrors.delete(id);
       this._cache.set(id, frames);
       while (this._cache.size > CHUNK_CACHE_LIMIT) {
         this._cache.delete(this._cache.keys().next().value);
       }
       return frames;
     } catch (err) {
+      this._chunkErrors.set(id, err.message);
       if (err instanceof ChunkUnavailableError) {
         this._unavailable.set(id, err);
       }
@@ -253,6 +256,20 @@ export class PartReader {
     } finally {
       this._inflight.delete(id);
     }
+  }
+
+  get sourceDiagnostics() {
+    return {
+      dropped:
+        (this.header?.dropped_non_monotonic ?? 0) +
+        this.chunks.reduce(
+          (count, chunk) =>
+            count + (this._chunkErrors.has(chunk.c) ? chunk.n : 0),
+          0,
+        ),
+      errors: this._chunkErrors.size,
+      lastError: Array.from(this._chunkErrors.values()).at(-1),
+    };
   }
 
   /** Whether offset `us` is in a chunk known to be unavailable. */

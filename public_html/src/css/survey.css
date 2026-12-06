@@ -1940,6 +1940,35 @@ body:has(.sv-shell) {
   border-top: 1px solid rgba(207, 227, 232, 0.24);
   border-radius: 8px;
 }
+.scene-source select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  color: var(--text);
+  background: var(--panel);
+}
+.scene-source dl {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+}
+.scene-source dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.scene-source dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.scene-source output {
+  max-width: 30ch;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+}
 .sv-lens__fullscreen[hidden] {
   display: none;
 }
