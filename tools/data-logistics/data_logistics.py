@@ -311,11 +311,12 @@ def stash_commits(path: str) -> List[str]:
 
 
 def unpushed_refs(worktree: bool, stashes: Iterable[str] = ()) -> List[str]:
-    """Revisions whose commits are lost with the folder: HEAD, plus every local branch, tag
-    and stash entry of a standalone clone (a linked worktree's refs and stash live on in its
-    main repository). Stash entries are passed as commit ids: --glob=refs/stash would mean
-    refs/stash/*, which selects nothing."""
-    local = [] if worktree else ["--branches", "--tags", *stashes]
+    """Revisions whose commits are lost with the folder: HEAD, plus, for a standalone clone,
+    every ref (--all: branches, tags, notes, refs/stash and any other namespace) and every
+    stash entry (a linked worktree's refs and stash live on in its main repository). Stash
+    entries are passed as commit ids, because --all reaches only the newest one.
+    Notes refs have no remote-tracking copy, so notes always count as unpushed."""
+    local = [] if worktree else ["--all", *stashes]
     return ["HEAD", *local, "--not", "--remotes"]
 
 

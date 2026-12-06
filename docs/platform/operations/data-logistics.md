@@ -76,13 +76,13 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 
 `w` writes `<lidar dest>/<folder name>.work/` and verifies it before removing the checkout:
 
-| File              | Contents                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------- |
-| `files.tar`       | every modified, added and untracked file as it was on disk                            |
-| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout                            |
-| `staged.patch`    | `git diff --cached --binary`: the index, which can differ from the file on disk       |
-| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local branch, tag and stash) |
-| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256                 |
+| File              | Contents                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `files.tar`       | every modified, added and untracked file as it was on disk                                        |
+| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout                                        |
+| `staged.patch`    | `git diff --cached --binary`: the index, which can differ from the file on disk                   |
+| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local ref: branches, tags, notes, stash) |
+| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256                             |
 
 `files.tar` is read back and every file's hash is checked; the bundle passes
 `git bundle verify`, and its pack is read in full with `git index-pack`, since `verify` alone

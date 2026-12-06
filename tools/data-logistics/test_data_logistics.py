@@ -1202,6 +1202,37 @@ class NinthReviewRegressionTests(Base):
         self.assertTrue((inner / "x.txt").exists())
 
 
+class TenthReviewRegressionTests(Base):
+    def test_local_notes_are_unpushed_and_saved(self):
+        work = self.repo_with_remote()
+        git(work, "notes", "add", "-m", "only copy of this note", "HEAD")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertGreaterEqual(g.unpushed, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        bundle = os.path.join(lidar, "wt.work/unpushed.bundle")
+        git(restored, "fetch", "-q", bundle, "refs/notes/*:refs/notes/*")
+        note = subprocess.run(
+            ["git", "notes", "show", "origin/main"],
+            cwd=restored,
+            capture_output=True,
+            text=True,
+        ).stdout
+        self.assertEqual(note.strip(), "only copy of this note")
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
