@@ -2,6 +2,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { sites } = require("./scenes.json");
 const { timelineFrames } = require("./surveys.js");
+const replayPath = "replay-source/stride-1";
 const openingCarIds = ["v", "1b", "2r", "3a"];
 
 function replayTrack(track) {
@@ -28,7 +29,8 @@ function replayTrack(track) {
 module.exports = async () => {
   const { analyseStopFrames, captureCadence } =
     await import("../js/survey-stop-metrics.js");
-  const { marinaTrackReview } = await import("../js/marina-track-review.js");
+  const { marinaHomepageTrackReview } =
+    await import("../js/marina-track-review.js");
   const { formatSurveyTrackId } = await import("../js/survey-model.js");
   const { marinaCrossingEncounter } =
     await import("../js/marina-crossing-encounter.js");
@@ -38,18 +40,22 @@ module.exports = async () => {
     throw new Error(
       "The homepage requires the Marina–Broderick survey in scenes.json.",
     );
-  const dir = path.join(__dirname, "../scenes", site.id, "assets");
+  const dir = path.join(__dirname, "../scenes", site.id, replayPath);
   const part = path.join(dir, "part-000");
   const readPart = (name) =>
     JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
   const header = readPart("header.json");
-  const reviewFrame = marinaTrackReview(header);
+  const reviewFrame = marinaHomepageTrackReview(header);
+  if (!reviewFrame)
+    throw new Error(
+      "The Marina–Broderick homepage needs a reviewed stride-1 export.",
+    );
   const frames = timelineFrames(part, readPart("index.json").chunks);
   const encounterFrames = [];
   function* reviewedFrames() {
     for (const frame of frames) {
-      const reviewed = reviewFrame ? reviewFrame(frame) : frame;
-      if (reviewFrame && reviewed.tr?.some(({ id }) => id === "2r"))
+      const reviewed = reviewFrame(frame);
+      if (reviewed.tr?.some(({ id }) => id === "2r"))
         encounterFrames.push(reviewed);
       yield reviewed;
     }
@@ -65,31 +71,30 @@ module.exports = async () => {
       "The Marina–Broderick replay is missing Grandma’s pedestrian track (13).",
     );
   // The curated cars and reviewed encounter belong to this recording.
-  const encounterCar = reviewFrame && tracks.find(({ id }) => id === "2r");
+  const encounterCar = tracks.find(({ id }) => id === "2r");
   const encounter =
     encounterCar &&
     marinaCrossingEncounter(encounterFrames, encounterCar, granny);
-  const openingTracks = reviewFrame
-    ? openingCarIds.map((id) => {
-        const car = tracks.find(
-          (track) => track.id === id && track.classification === "car",
-        );
-        if (!car)
-          throw new Error(
-            `The Marina–Broderick replay is missing opening car ${formatSurveyTrackId(id)}.`,
-          );
-        return {
-          ...replayTrack(car),
-          displayId: formatSurveyTrackId(id),
-          minimum: car.minimum,
-          trackMinimum: car.trackMinimum,
-        };
-      })
-    : [];
+  const openingTracks = openingCarIds.map((id) => {
+    const car = tracks.find(
+      (track) => track.id === id && track.classification === "car",
+    );
+    if (!car)
+      throw new Error(
+        `The Marina–Broderick replay is missing opening car ${formatSurveyTrackId(id)}.`,
+      );
+    return {
+      ...replayTrack(car),
+      displayId: formatSurveyTrackId(id),
+      minimum: car.minimum,
+      trackMinimum: car.trackMinimum,
+    };
+  });
   return {
     siteId: site.id,
     surveyPage: site.page,
     assets: `${site.page}assets`,
+    replayAssets: `${site.page}${replayPath}`,
     northAzimuthDeg: site.north_azimuth_deg,
     vantages: [
       {

@@ -3,6 +3,26 @@ export function autoplayScene() {
   return true;
 }
 
+/** Track elapsed visible time independently of the camera's animation steps. */
+export function createPlaybackWallClock(readNow, visible) {
+  let last = readNow();
+  return {
+    elapsed() {
+      const now = readNow();
+      const seconds = (now - last) / 1000;
+      last = now;
+      return visible ? seconds : 0;
+    },
+    reset() {
+      last = readNow();
+    },
+    setVisible(next) {
+      visible = next;
+      last = readNow();
+    },
+  };
+}
+
 /** Advance a scene clock and wrap it cleanly at the end. */
 export function advanceSceneClock(seconds, wallSeconds, rate, duration) {
   if (!(duration > 0)) return { seconds: 0, wrapped: false };

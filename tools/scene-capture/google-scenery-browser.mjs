@@ -89,6 +89,11 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   const page = await context.newPage();
   consoleError(page);
+  const replayHeader = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+      "/surveys/marina-broderick/replay-source/stride-1/part-000/header.json",
+  );
   const seenVideo = [];
   page.on("request", (request) => {
     if (new URL(request.url()).hostname.endsWith("youtube-nocookie.com"))
@@ -101,6 +106,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
+  assert.equal((await (await replayHeader).json()).frame_stride, 1);
   assert.doesNotMatch(await tracks.innerText(), /Accelerated while.*crossing/i);
   assert.doesNotMatch(await tracks.innerText(), /closest gap/i);
   assert.equal(
@@ -119,10 +125,10 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.deepEqual(
     [openingChart.duration, openingChart.maximum],
     {
-      "Track 000v": ["10.2s", "Max 30.46 mph"],
-      "Track 001b": ["22s", "Max 29.16 mph"],
-      "Track 002r": ["23.6s", "Max 20.98 mph"],
-      "Track 003a": ["15.4s", "Max 30.78 mph"],
+      "Track 000v": ["10.3s", "Max 30.46 mph"],
+      "Track 001b": ["22s", "Max 29.19 mph"],
+      "Track 002r": ["23.7s", "Max 20.98 mph"],
+      "Track 003a": ["15.6s", "Max 30.82 mph"],
     }[openingChart.title],
   );
   assert.equal(
@@ -613,7 +619,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
       );
     }),
   );
-  const card = page.locator('[data-track-card="2a"]');
+  const card = page.locator('[data-track-card="29"]');
   await card.waitFor({ state: "attached" });
   assert.equal(await card.isVisible(), false);
   const hoverBox = async () => {
@@ -641,7 +647,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   await card.waitFor({ state: "hidden" });
   await page.touchscreen.tap(point.x, point.y);
   await page
-    .getByRole("heading", { name: "Track 002a", exact: true })
+    .getByRole("heading", { name: "Track 0029", exact: true })
     .waitFor();
   const loop = page.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.isEnabled(), true);
@@ -657,7 +663,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   assert.ok(await selectedBox.locator("path").first().getAttribute("d"));
   assert.ok((await zIndex(selectedBox)) > (await zIndex(grannyBadge)));
   const callout = page.locator("[data-stop-minimum-callout]");
-  assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
+  assert.equal(await callout.locator("text").textContent(), "Min 0 mph");
   assert.equal(await callout.locator("line").count(), 1);
   assert.equal(await page.locator(homeStatRows).count(), 0);
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
@@ -667,7 +673,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
     "10s",
     "15s",
     "20s",
-    "22s",
+    "22.4s",
   ]);
   const playhead = page.locator("[data-home-track-chart] [data-stop-playhead]");
   const chart = page.locator("[data-home-track-chart] svg");
@@ -685,7 +691,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   );
   await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  await chart.getByText("22s", { exact: true }).click();
+  await chart.getByText("22.4s", { exact: true }).click();
   const beforeWrap = Number(await playhead.getAttribute("x1"));
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(
@@ -722,7 +728,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   await hoverBox();
   await card.click();
   await page
-    .getByRole("heading", { name: "Track 002a", exact: true })
+    .getByRole("heading", { name: "Track 0029", exact: true })
     .waitFor();
 });
 
@@ -758,8 +764,8 @@ test("home speed popups stay near the object, hold their band colour and fade", 
     .evaluate((node) => JSON.parse(node.textContent));
   const { start } = config.featuredTrack;
   const cards = new Map(config.trackCards);
-  const [carStart, , , minimumTime] = cards.get("2a");
-  for (const id of ["s", "1j", "3b", "3f", "1z", "2v", "32"])
+  const [carStart, , , minimumTime] = cards.get("29");
+  for (const id of ["t", "1j", "3b", "3g", "1z", "2v", "32"])
     assert.equal(cards.has(id), false, `unexpected replay card for ${id}`);
   const [, , , , maxSpeed, maximumTime] = cards.get("1e");
   const plot = page.locator("[data-home-track-chart]");
@@ -770,20 +776,20 @@ test("home speed popups stay near the object, hold their band colour and fade", 
     // where the popup is measured.
     await chart.dispatchEvent("click", { clientX: point.x, clientY: point.y });
   };
-  const minimum = page.locator('[data-track-minimum-popup="2a"]');
-  const speed = page.locator('[data-track-card="2a"]');
+  const minimum = page.locator('[data-track-minimum-popup="29"]');
+  const speed = page.locator('[data-track-card="29"]');
   await seek(minimumTime + 0.8, start);
   assert.equal(await speed.isVisible(), false);
   // Grandma's label can cover the badge at this point in the replay.
   await minimum.press("Enter", { timeout: 6000 });
   await page
-    .getByRole("heading", { name: "Track 002a", exact: true })
+    .getByRole("heading", { name: "Track 0029", exact: true })
     .waitFor();
   await seek(minimumTime - 0.5, carStart);
   assert.equal(await minimum.count(), 0);
   await seek(minimumTime + 0.5, carStart);
   await minimum.waitFor();
-  assert.equal(await minimum.innerText(), "Min\n0.02 mph");
+  assert.equal(await minimum.innerText(), "Min\n0 mph");
   const style = (locator) =>
     locator.evaluate((node) => {
       const computed = getComputedStyle(node);
@@ -870,7 +876,7 @@ test("Marina replay shows the two reviewed fragments as one selectable track", a
   await page
     .getByRole("heading", { name: "Track 0010", exact: true })
     .waitFor();
-  assert.equal(await chart.getByText("18s", { exact: true }).count(), 1);
+  assert.equal(await chart.getByText("18.1s", { exact: true }).count(), 1);
   assert.equal(
     await page
       .getByRole("button", { name: "Loop", exact: true })
@@ -914,7 +920,7 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   });
   const summary = controls.locator("output");
   assert.equal(await cutoff.inputValue(), "3");
-  assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
+  assert.match(await summary.textContent(), /3 s · 1,283 tracks filtered/);
   const chart = page.locator("[data-home-track-chart] svg");
   await chart.scrollIntoViewIfNeeded();
   const shortTrackPoint = await homeTimelinePoint(chart, 14.3);
@@ -931,9 +937,9 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   await cutoff.press("Home");
   assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
   await cutoff.press("End");
-  assert.match(await summary.textContent(), /20 s · 1,697 tracks filtered/);
+  assert.match(await summary.textContent(), /20 s · 1,694 tracks filtered/);
   await preview.tap();
-  assert.match(await summary.textContent(), /20 s · 1,697 tracks flagged/);
+  assert.match(await summary.textContent(), /20 s · 1,694 tracks flagged/);
 
   const tick = chart.locator(".stop-time-tick").nth(1);
   const x = Number(await tick.getAttribute("x"));
@@ -1307,7 +1313,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     (selector) => document.querySelector(selector)?.disabled === false,
     imagery,
   );
-  await page.locator(".scene-stage__controls summary").press("Enter");
+  await page.locator("details.sv-lens__layers summary").press("Enter");
   assert.equal(trace.requests.length, beforeReload);
   await page.locator(imagery).press("Space");
   assert.ok(
@@ -1656,7 +1662,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         document.querySelector(selector).getBoundingClientRect().toJSON();
       return {
         research: box(".sv-preview"),
-        layers: box(".scene-stage__controls summary"),
+        layers: box("details.sv-lens__layers summary"),
         fly: box("#scene-fly"),
         camera: box("#scene-scenery-camera"),
         switches: box(".scene-stage__switches"),
@@ -1680,7 +1686,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     });
   const verticalCentre = (box) => (box.top + box.bottom) / 2;
   const collapse = page.locator("[data-lens-collapse]");
-  const layers = page.locator(".scene-stage__controls summary");
+  const layers = page.locator("details.sv-lens__layers summary");
   assert.match(await layers.textContent(), /Layers\s*$/);
   const fly = page.getByRole("switch", { name: "Fly", exact: true });
   const radius = (button) =>
@@ -1955,7 +1961,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await collapse.press("Enter");
   }
   await collapse.press("Enter");
-  await page.locator(".scene-stage__controls summary").press("Enter");
+  await page.locator("details.sv-lens__layers summary").press("Enter");
 
   const research = page.locator(".sv-preview summary");
   await research.press("Enter");
@@ -2222,7 +2228,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   );
   const survey = page.locator("[data-lens-recording] .sv-recchip");
   const share = page.locator("[data-share]");
-  const layers = page.locator(".sv-lens__layers summary");
+  const layers = page.locator("details.sv-lens__layers summary");
   const fly = page.getByRole("switch", { name: "Fly", exact: true });
   const checkLayout = async () => {
     const [plot, list, key] = await Promise.all([
@@ -2858,9 +2864,11 @@ test("Marina debug geometry supports dragging, segment JSON and Gerardus draft e
   const trace = await intercept(context, server);
   const page = await context.newPage();
   consoleError(page);
-  await page.goto(server.url + "/surveys/marina-broderick/?debug=true", {
-    waitUntil: "domcontentloaded",
-  });
+  // The geometry editor is only available on the published recording.
+  await page.goto(
+    server.url + "/surveys/marina-broderick/?debug=true&replay-source=published",
+    { waitUntil: "domcontentloaded" },
+  );
   const editor = page.locator("#scene-marina-review");
   await editor.locator("summary").click();
   const map = editor.locator("[data-marina-map]");

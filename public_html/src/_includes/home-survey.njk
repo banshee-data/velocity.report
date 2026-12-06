@@ -1,4 +1,4 @@
-<section class="home-survey" data-home-survey data-assets="{{ homepageSurvey.assets | url }}" aria-labelledby="home-survey-title">
+<section class="home-survey" data-home-survey data-assets="{{ homepageSurvey.assets | url }}" data-replay-assets="{{ homepageSurvey.replayAssets | url }}" aria-labelledby="home-survey-title">
   <div class="home-survey__sticky" data-home-sticky{% if googleSceneryEnabled and mapsBrowserKey %} data-home-google data-key="{{ mapsBrowserKey | escape }}"{% endif %}>
     <div class="home-survey__stage">
       <canvas data-home-canvas aria-label="LiDAR replay at Marina Boulevard and Broderick Street"></canvas>

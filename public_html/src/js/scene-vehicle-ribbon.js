@@ -69,6 +69,17 @@ export function groundRibbonSection(track, time, pose, grounding, heading) {
   return { time, mph: track.spd * MPS_TO_MPH, ends };
 }
 
+/** Match the edges of an undirected cross-section when the fitted box yaw flips. */
+export function alignRibbonSection(reference, section) {
+  const [a, b] = reference.ends;
+  const [c, d] = section.ends;
+  const alignment = a.reduce(
+    (dot, value, axis) => dot + (b[axis] - value) * (d[axis] - c[axis]),
+    0,
+  );
+  return alignment < 0 ? { ...section, ends: [d, c] } : section;
+}
+
 function clipSection(from, to, time) {
   const fraction = (time - from.time) / (to.time - from.time);
   return {
@@ -81,16 +92,37 @@ function clipSection(from, to, time) {
   };
 }
 
+/** Sample the moving cap between the recorded cross-sections on the terrain. */
+export function sampleGroundRibbon(from, to, time, grounding, up) {
+  const sample = clipSection(from, alignRibbonSection(from, to), time);
+  if (grounding && up) {
+    // Recover the unlifted cross-section before projecting it onto the road.
+    sample.ends = sample.ends.map((point) => {
+      const base = point.map((value, axis) => value - TRAIL_LIFT_M * up[axis]);
+      return grounding
+        .onGround(base)
+        .map((value, axis) => value + TRAIL_LIFT_M * up[axis]);
+    });
+  }
+  return { ...sample, mph: from.mph };
+}
+
 /**
  * Fill a reusable triangle buffer from the connected run ending at the
- * displayed frame. Trim the oldest sample against exactly two seconds of
- * recording time and fade the ribbon back to zero.
+ * displayed sample. Trim and fade at the replay playhead, which may be ahead
+ * of the current anchor when there is no next measured position.
  */
-export function updateVehicleRibbon(geometry, segments, now, highlightColour) {
+export function updateVehicleRibbon(
+  geometry,
+  segments,
+  headTime,
+  highlightColour,
+  now = headTime,
+) {
   let first = segments.length;
   let last = segments.at(-1)?.section?.[1];
   const cutoff = now - HISTORY_US;
-  if (last?.time === now) {
+  if (last?.time === headTime) {
     while (first > 0 && last.time > cutoff) {
       const section = segments[first - 1].section;
       if (section?.[1] !== last) break;

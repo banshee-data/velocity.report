@@ -14,7 +14,10 @@ import {
   openingCarTiming,
   speedEventPopupOpacity,
 } from "../home-survey-model.js";
-import { marinaTrackReview } from "../marina-track-review.js";
+import {
+  marinaHomepageTrackReview,
+  marinaTrackReview,
+} from "../marina-track-review.js";
 import { mountFeaturedTrack } from "../home-survey-track.js";
 import {
   marinaDisplayLanes,
@@ -39,7 +42,13 @@ const betweenLanes = { x: -1, y: 30 };
 import { timeChart } from "../survey-stop-review.js";
 
 test("the homepage opens with all four reviewed Marina cars in recording order", async () => {
-  const { openingTracks, reviewedEncounter } = await homepageSurvey();
+  const { openingTracks, featuredTrack, replayAssets, reviewedEncounter } =
+    await homepageSurvey();
+  assert.equal(
+    replayAssets,
+    "/surveys/marina-broderick/replay-source/stride-1",
+  );
+  assert.equal(featuredTrack.id, "13");
   assert.deepEqual(
     openingTracks.map(
       ({ displayId, start, end, samples, trackMinimum, trackMaximum }) => {
@@ -55,10 +64,10 @@ test("the homepage opens with all four reviewed Marina cars in recording order",
       },
     ),
     [
-      ["000v", "10.2", "8.36 mph", "30.46 mph"],
-      ["001b", "22.0", "1.67 mph", "29.16 mph"],
-      ["002r", "23.6", "1.27 mph", "20.98 mph"],
-      ["003a", "15.4", "5.95 mph", "30.78 mph"],
+      ["000v", "10.3", "8.36 mph", "30.46 mph"],
+      ["001b", "22.0", "1.65 mph", "29.19 mph"],
+      ["002r", "23.7", "1.27 mph", "20.98 mph"],
+      ["003a", "15.6", "5.95 mph", "30.82 mph"],
     ],
   );
   assert.equal(reviewedEncounter.id, "2r");
@@ -638,6 +647,75 @@ test("Marina review deduplicates and removes the flagged detections in the publi
     ["32", 60_624_144],
     ["3f", 75_823_898],
   ]);
+});
+
+test("the homepage review follows the same observed subjects through the new export", () => {
+  function readOpening(variant) {
+    const part = new URL(
+      `../../scenes/marina-broderick/${variant}/part-000/`,
+      import.meta.url,
+    );
+    const read = (name) =>
+      JSON.parse(readFileSync(new URL(name, part), "utf8"));
+    return {
+      header: read("header.json"),
+      frames: surveyData.timelineFrames(
+        fileURLToPath(part),
+        read("index.json").chunks.slice(0, 2),
+      ),
+    };
+  }
+
+  const published = readOpening("assets");
+  const homepage = readOpening("replay-source/stride-1");
+  const review = marinaHomepageTrackReview(homepage.header);
+  assert.equal(typeof review, "function");
+  assert.equal(marinaHomepageTrackReview(published.header), undefined);
+  assert.equal(marinaTrackReview(homepage.header), undefined);
+
+  const matches = new Map([
+    ["v", "v"],
+    ["1b", "1b"],
+    ["2r", "2r"],
+    ["3a", "3a"],
+    ["13", "13"],
+    ["10", "10"],
+    ["1s", "1s"],
+    ["3b", "3b"],
+    ["3h", "3h"],
+    ["3f", "3g"],
+    ["1o", "1o"],
+    ["1z", "1z"],
+    ["2v", "2v"],
+    ["2a", "29"],
+    ["33", "33"],
+    ["32", "32"],
+    ["s", "t"],
+    ["1j", "1j"],
+  ]);
+  const seen = new Set();
+  const byRotation = new Map(
+    Array.from(homepage.frames, (frame) => [frame.f, frame]),
+  );
+  for (const frame of published.frames) {
+    if (frame.t > 90_000_000) break;
+    const native = byRotation.get(frame.f);
+    assert.equal(native.t, frame.t);
+    const reviewed = review(native);
+    for (const { id, bx, by, coasted } of frame.tr ?? []) {
+      const replayId = matches.get(id);
+      if (!replayId || coasted) continue;
+      const row = native.tr?.find((track) => track.id === replayId);
+      assert.deepEqual(
+        [row?.bx, row?.by, Boolean(row?.coasted)],
+        [bx, by, false],
+      );
+      if (id === "s" || id === "1j" || id === "3f")
+        assert.ok(!reviewed.tr.some((track) => track.id === replayId));
+      seen.add(id);
+    }
+  }
+  assert.deepEqual(seen, new Set(matches.keys()));
 });
 
 test("Min and Max hold for five and three seconds, then fade over 600 ms", () => {

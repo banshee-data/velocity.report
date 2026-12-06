@@ -47,10 +47,10 @@ test("switching sources retains the survey, playhead and debug mode", () => {
   assert.equal(switched.searchParams.get("replay-rate"), "2");
   assert.equal(switched.searchParams.get("replay-source"), "interpolated");
   assert.equal(
-    replaySourceURL(switched, "published", { seconds: 25 }).searchParams.has(
+    replaySourceURL(switched, "published", { seconds: 25 }).searchParams.get(
       "replay-source",
     ),
-    false,
+    "published",
   );
 });
 
@@ -59,5 +59,20 @@ test("recovering from a source that could not open keeps the previous playhead",
     "https://example.test/surveys/marina-broderick/?replay-source=stride-1&replay-time=14.2";
   const recovery = replaySourceURL(href, "published");
   assert.equal(recovery.searchParams.get("replay-time"), "14.2");
-  assert.equal(recovery.searchParams.has("replay-source"), false);
+  assert.equal(recovery.searchParams.get("replay-source"), "published");
+});
+
+test("the Debug default uses full-rate interpolation and honours an explicit source", () => {
+  assert.deepEqual(
+    surveyReplaySource(new URLSearchParams(), true, "interpolated"),
+    {
+      mode: "interpolated",
+      path: "replay-source/stride-1",
+    },
+  );
+  const choice = new URLSearchParams({ "replay-source": "published" });
+  assert.deepEqual(surveyReplaySource(choice, true, "interpolated"), {
+    mode: "published",
+    path: null,
+  });
 });

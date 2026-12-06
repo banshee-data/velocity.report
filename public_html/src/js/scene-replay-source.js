@@ -4,8 +4,8 @@ const pairedSources = new Map([
   ["interpolated", "stride-1"],
 ]);
 
-export function surveyReplaySource(params, hasPair) {
-  const mode = hasPair ? params.get("replay-source") : null;
+export function surveyReplaySource(params, hasPair, defaultMode = "published") {
+  const mode = hasPair ? (params.get("replay-source") ?? defaultMode) : null;
   return pairedSources.has(mode)
     ? { mode, path: `replay-source/${pairedSources.get(mode)}` }
     : { mode: "published", path: null };
@@ -13,8 +13,7 @@ export function surveyReplaySource(params, hasPair) {
 
 export function replaySourceURL(href, mode, playback) {
   const url = new URL(href);
-  if (mode === "published") url.searchParams.delete("replay-source");
-  else url.searchParams.set("replay-source", mode);
+  url.searchParams.set("replay-source", mode);
   url.searchParams.set("debug", "true");
   if (playback) {
     const { seconds, playing, rate } = playback;

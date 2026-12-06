@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   advanceSceneClock,
   autoplayScene,
+  createPlaybackWallClock,
   pointCloudOverlayOpacity,
   sceneLoopDuration,
   sceneGeneratorVersions,
@@ -103,4 +104,39 @@ test("the loop boundary can follow the opening or the full recording", () => {
   assert.equal(sceneLoopDuration(1994, 29.8, false), 1994);
   assert.equal(sceneLoopDuration(1994, 29.8, true), 29.8);
   assert.equal(sceneLoopDuration(1994, 0, true), 1994);
+});
+
+test("visible playback accounts for all elapsed time after a slow draw", () => {
+  let now = 50;
+  const clock = createPlaybackWallClock(() => now, true);
+  now = 66;
+  const first = advanceSceneClock(20, clock.elapsed(), 1, 100);
+  now = 506;
+  const afterStall = advanceSceneClock(first.seconds, clock.elapsed(), 1, 100);
+  assert.ok(Math.abs(afterStall.seconds - 20.456) < 1e-9);
+  now = 606;
+  const slower = advanceSceneClock(
+    afterStall.seconds,
+    clock.elapsed(),
+    0.25,
+    100,
+  );
+  assert.ok(Math.abs(slower.seconds - 20.481) < 1e-9);
+});
+
+test("hidden and paused time can be omitted without losing the next visible interval", () => {
+  let now = 0;
+  const clock = createPlaybackWallClock(() => now, true);
+  now = 20;
+  assert.equal(clock.elapsed(), 0.02);
+  clock.setVisible(false);
+  now = 5_000;
+  assert.equal(clock.elapsed(), 0);
+  clock.setVisible(true);
+  now = 5_050;
+  assert.equal(clock.elapsed(), 0.05);
+  now = 8_000;
+  clock.reset();
+  now = 8_030;
+  assert.equal(clock.elapsed(), 0.03);
 });
