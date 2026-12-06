@@ -113,7 +113,8 @@ checkout's own git directory, which may hold submodule commits no remote has. Us
 whole directories the patch and file list do not capture; use `l` for those.
 `w` also refuses a checkout where a changed file, or a folder holding one, carries extended attributes (other than the
 few macOS adds itself, such as `com.apple.provenance` and `com.apple.quarantine`):
-`files.tar` would not keep them. Use `l`. `x` and `w` likewise refuse when an unchanged
+`files.tar` would not keep them. Use `l`. With `core.filemode=false`, `x` and `w` also refuse a tracked file whose executable bit
+differs from git's: git status hides that change. `x` and `w` likewise refuse when an unchanged
 tracked file, or a directory holding one, carries such an attribute (a resource fork, Finder
 info or a `user.*` tag): git status does not see it and the remote does not hold it; both
 check again just before removal. `w` refuses when the unpushed commits cannot be
@@ -285,7 +286,8 @@ Anything older than 8 quarters (about two years) is dropped.
   symlink with an absolute target inside the folder; a relative symlink leading outside it
   (`../evidence`) is made absolute in the copy, and an absolute `lfs.storage` inside the
   folder (in a checkout's or a bare store's config) is pointed at the copy; a relative one
-  leading out of the folder is made absolute so the copy still finds the same store. `w` refuses a changed symlink whose target depends on where
+  leading out of the folder is made absolute so the copy still finds the same store. The same
+  applies to `core.worktree` in a checkout's or bare store's config. `w` refuses a changed symlink whose target depends on where
   the checkout is (absolute inside it, or relative out of it); use `l`. In each copy
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,

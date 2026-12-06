@@ -640,6 +640,98 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
     return ""
 
 
+def _config_dir(cfg: str, key: str) -> str:
+    """The resolved directory cfg's key names (relative to the git directory holding cfg,
+    as git reads core.worktree), or "" if unset."""
+    rc, v = run(["git", "config", "--file", cfg, "--get", key])
+    v = os.path.expanduser(v.strip())
+    if rc or not v:
+        return ""
+    return os.path.realpath(os.path.join(os.path.dirname(cfg), v))
+
+
+def inner_core_worktree(src: str) -> List[str]:
+    """Repository config files inside src whose core.worktree a copy would misread: an
+    absolute path inside src, or a relative path leading out of it."""
+    root = os.path.realpath(src)
+    found = []
+    for cfg in _git_configs(root):
+        rc, v = run(["git", "config", "--file", cfg, "--get", "core.worktree"])
+        v = os.path.expanduser(v.strip())
+        if rc or not v:
+            continue
+        inside = _inside(_config_dir(cfg, "core.worktree"), root)
+        if inside if os.path.isabs(v) else not inside:
+            found.append(os.path.relpath(cfg, root))
+    return found
+
+
+def repair_core_worktree(src: str, dest: str, configs: List[str]) -> str:
+    """Point each copied core.worktree at the same tree: under dest if it is inside src,
+    else at its absolute path. Check git in the copy then finds that work tree."""
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel in configs:
+        old = _config_dir(os.path.join(root, rel), "core.worktree")
+        if not old:
+            continue
+        new = (
+            os.path.normpath(os.path.join(real, os.path.relpath(old, root)))
+            if _inside(old, root)
+            else old
+        )
+        cfg = os.path.join(real, rel)
+        rc, _ = run(["git", "config", "--file", cfg, "core.worktree", new])
+        if rc or _config_dir(cfg, "core.worktree") != os.path.realpath(new):
+            return f"could not repair core.worktree in the copied {rel}"
+        if os.path.isdir(new):
+            env = dict(os.environ, GIT_DIR=os.path.dirname(cfg))
+            p = subprocess.run(
+                ["git", "rev-parse", "--show-toplevel"],
+                cwd=new,
+                env=env,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            if p.returncode or os.path.realpath(p.stdout.strip()) != os.path.realpath(
+                new
+            ):
+                return f"could not repair core.worktree in the copied {rel}"
+    return ""
+
+
+def hidden_mode_changes(src: str) -> str:
+    """Why save or delete would lose an executable-bit change git status does not show, or
+    "". With core.filemode false git ignores the bit, so neither the patch nor files.tar
+    records a tracked file made executable (or no longer executable)."""
+    rc, v = run(["git", "config", "--bool", "--get", "core.filemode"], cwd=src)
+    if rc or v.strip() != "false":
+        return ""
+    rc, z = run(["git", "ls-files", "-s", "-z"], cwd=src)
+    if rc:
+        return "git ls-files failed, so executable bits cannot be checked"
+    for entry in z.split("\0"):
+        if not entry or "\t" not in entry:
+            continue
+        meta, path = entry.split("\t", 1)
+        mode = meta.split()[0]
+        if mode not in ("100644", "100755"):
+            continue
+        p = os.path.join(src, path)
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            continue
+        if bool(st.st_mode & 0o100) != (mode == "100755"):
+            return (
+                f"{path}'s executable bit differs from git's, which core.filemode=false "
+                "hides from the saved changes - use l to copy the whole checkout"
+            )
+    return ""
+
+
 def inner_alternates(src: str) -> List[str]:
     """objects/info/alternates files inside src naming an absolute object directory inside
     src: a clone borrowing objects from a repository moved with it. Relative entries stay
@@ -1973,7 +2065,7 @@ def _apply_step(
             f"contains another git checkout, {nested[0][0]} - use l to copy everything"
         )
     if git and step.dest in ("save", "delete"):
-        attr = tracked_attrs(src)
+        attr = tracked_attrs(src) or hidden_mode_changes(src)
         if attr:
             return False, attr
     if git and git.worktree and step.dest in ("lidar", "nas", "both"):
@@ -2046,11 +2138,12 @@ def _apply_step(
         alternates = inner_alternates(src)
         abs_links = inner_absolute_links(src)
         lfs_stores = inner_lfs_storage(src)
+        work_trees = inner_core_worktree(src)
         for t in targets:
             if packed and t.startswith(nas):
-                if inner or alternates or abs_links or lfs_stores:
+                if inner or alternates or abs_links or lfs_stores or work_trees:
                     what = (inner and inner[0][0]) or (
-                        alternates or abs_links or lfs_stores
+                        alternates or abs_links or lfs_stores or work_trees
                     )[0]
                     return False, (
                         f"{what} records absolute paths a tar cannot repair - use l, or "
@@ -2096,6 +2189,11 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_links"] = abs_links
+            if work_trees:
+                problem = repair_core_worktree(src, t, work_trees)
+                if problem:
+                    return False, problem
+                receipt["repaired_core_worktree"] = work_trees
             if lfs_stores:
                 problem = repair_lfs_storage(src, t, lfs_stores)
                 if problem:
@@ -2174,7 +2272,7 @@ def _apply_step(
                 f"contains another git checkout, {late_nested[0][0]} "
                 "- use l to copy everything"
             )
-        attr = tracked_attrs(src) if git else ""
+        attr = (tracked_attrs(src) or hidden_mode_changes(src)) if git else ""
         if attr:
             return False, attr
     if git and (step.dest in ("save", "delete") or git.worktree):

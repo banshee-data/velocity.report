@@ -2565,6 +2565,56 @@ class LfsIndirectReferenceRegressionTests(Base):
         self.assertIn("consumer/.git/lfs", why)
         self.assertTrue(supplier.exists())
 
+    def test_absolute_core_worktree_follows_the_copy(self):
+        work = self.repo_with_remote()
+        git(work, "config", "core.worktree", str(work.resolve()))
+        self.assertEqual(dl.inner_core_worktree(str(work)), [".git/config"])
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/wt").resolve()
+        p = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=copy, capture_output=True, text=True
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        got = subprocess.run(
+            ["git", "config", "--get", "core.worktree"],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy))
+
+    def test_hidden_executable_bit_change_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        git(work, "config", "core.filemode", "false")
+        os.chmod(work / "a.txt", 0o755)
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertFalse(g.dirty)
+        make_tree(work, {}, old=True)
+        for dest in ("save", "delete"):
+            with mock.patch.object(dl, "pr_states", NO_PRS):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                    links=[],
+                )
+            self.assertFalse(ok, dest)
+            self.assertIn("core.filemode", why)
+        self.assertTrue(work.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
