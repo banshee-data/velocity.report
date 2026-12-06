@@ -342,7 +342,9 @@ struct AnnotationWiringTests {
 
     @Test func theGuardChecksNavigationGuardBeforeActing() throws {
         let window = try source("UI/AnnotationWindow.swift")
-        #expect(window.contains("session.navigationGuard() != nil"))
+        #expect(
+            window.contains(
+                "guard session.navigationGuard(includingProposalGeneration: false) != nil"))
     }
 
     @Test func discardingCallsReloadBeforeThePendingAction() throws {

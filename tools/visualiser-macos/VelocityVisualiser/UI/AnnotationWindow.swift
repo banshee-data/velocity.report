@@ -223,8 +223,9 @@ func annotationFramingHalfHeight(
             let prepared = try await Self.prepareMembership(pack, readOnlyReason: access.reason)
             guard openingID == id else { return }
             // Menu commands can still edit the previous session while the
-            // replacement is loading. Recheck before dropping that session.
-            guard session?.navigationGuard() == nil else {
+            // replacement is loading. Proposal generation can stop when the
+            // session closes, so it need not hold up an otherwise clean switch.
+            guard session?.navigationGuard(includingProposalGeneration: false) == nil else {
                 report(
                     "Save your edits or finish the current operation before opening \(directory.lastPathComponent)."
                 )
@@ -311,6 +312,7 @@ func annotationFramingHalfHeight(
     }
 
     private func releaseSession() {
+        session?.endProposalGeneration()
         session = nil
         grant?.end()
         grant = nil
@@ -640,22 +642,24 @@ struct AnnotationWorkspace: View {
             editingColumn
         }.background { brushSizeKeys }.background { saveKeys }.background {
             AnnotationArrowKeys(session: session)
-        }.background { WindowCloseGuard(blocked: session.navigationGuard() != nil) }
-            .focusedSceneValue(\.annotationSession, session).alert(
-                "Unsaved changes", isPresented: showDiscardPrompt
-            ) {
-                Button("Keep Editing", role: .cancel) { pendingAction = nil }
-                Button("Discard and Continue", role: .destructive) {
-                    let action = pendingAction
-                    pendingAction = nil
-                    session.discardAllUnsaved()
-                    action?()
-                }
-            } message: {
-                Text(
-                    "There are unsaved changes: this sample's membership or the physical-reference "
-                        + "draft. Save them, or discard them, before continuing.")
+        }.background {
+            WindowCloseGuard(
+                blocked: session.navigationGuard(includingProposalGeneration: false) != nil)
+        }.focusedSceneValue(\.annotationSession, session).alert(
+            "Unsaved changes", isPresented: showDiscardPrompt
+        ) {
+            Button("Keep Editing", role: .cancel) { pendingAction = nil }
+            Button("Discard and Continue", role: .destructive) {
+                let action = pendingAction
+                pendingAction = nil
+                session.discardAllUnsaved()
+                action?()
             }
+        } message: {
+            Text(
+                "There are unsaved changes: this sample's membership or the physical-reference "
+                    + "draft. Save them, or discard them, before continuing.")
+        }
     }
 
     @State private var showFreezeSheet = false
@@ -704,7 +708,7 @@ struct AnnotationWorkspace: View {
     /// the same check applied to the window's other three ways to leave the
     /// current pack.
     private func guardedNavigate(_ action: @escaping () -> Void) {
-        guard session.navigationGuard() != nil else {
+        guard session.navigationGuard(includingProposalGeneration: false) != nil else {
             action()
             return
         }

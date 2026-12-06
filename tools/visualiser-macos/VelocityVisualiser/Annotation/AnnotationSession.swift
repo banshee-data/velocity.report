@@ -620,6 +620,7 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
     @Published private(set) var proposals: [ObjectProposal] = [] { didSet { sceneRevision &+= 1 } }
     private var nextProposalID = 0
     private var proposalLayerFiles: [URL] = []
+    private var proposalGenerationEnded = false
     /// Set while the proposer runs: the frame it has reached.
     @Published private(set) var proposalProgress: Int?
     /// The proposal being looked at. Its returns are drawn in every frame it
@@ -1148,8 +1149,12 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
 
     /// What would block leaving this sample, if anything. Exposed so a caller
     /// can ask before offering navigation rather than after refusing it.
-    func navigationGuard() -> AnnotationGuard? {
-        if propagationProgress != nil || proposalProgress != nil { return .propagating }
+    /// A pack change may ignore proposal generation when it ends that work
+    /// before releasing the session.
+    func navigationGuard(includingProposalGeneration: Bool = true) -> AnnotationGuard? {
+        if propagationProgress != nil || (includingProposalGeneration && proposalProgress != nil) {
+            return .propagating
+        }
         if strokeInProgress { return .strokeInProgress }
         if let sample = currentSample, let objectID = activeObjectID,
             dirtySamples.contains(sample.sampleID)
@@ -2228,6 +2233,7 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
     /// the search, so the run finds only what is genuinely uncovered and
     /// nothing comes back twice.
     func proposeObjects() async {
+        guard !proposalGenerationEnded else { return }
         lastError = nil
         guard navigationGuard() == nil else {
             lastError = "Save or discard this frame's changes before proposing objects."
@@ -2269,6 +2275,7 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
             if index % 8 == 0 {
                 proposalProgress = index / 2
                 await Task.yield()
+                guard !proposalGenerationEnded else { return }
             }
         }
         let persistent = persistence.persistent
@@ -2282,6 +2289,7 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
             if index % 8 == 0 {
                 proposalProgress = (orderedSamples.count + index) / 2
                 await Task.yield()
+                guard !proposalGenerationEnded else { return }
             }
         }
         // Ids carry on from the ones already listed, so a proposal an operator
@@ -2306,6 +2314,10 @@ enum AnnotationWorkMode: String, CaseIterable, Equatable {
             "Proposed \(moving.count) moving and \(fixed.count) fixed objects, "
                 + "\(self.proposals.count) listed")
     }
+
+    /// A closing or replaced session must stop before writing derived layers
+    /// with the folder access its window is about to release.
+    func endProposalGeneration() { proposalGenerationEnded = true }
 
     private func hasCurrentProposalLayers(_ layers: ProposalLayerStore) -> Bool {
         do {

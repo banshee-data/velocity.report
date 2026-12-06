@@ -11,6 +11,7 @@
 //  the machine they run on.
 //
 
+import Combine
 import Foundation
 import Testing
 import simd
@@ -335,6 +336,29 @@ struct PackFolderAccessTests {
         #expect(opened.lastError?.contains(replacement.lastPathComponent) == true)
         #expect(bookmarking.started == [firstFolder.path, replacementFolder.path])
         #expect(bookmarking.stopped == [replacementFolder.path])
+    }
+
+    @Test func aCleanSessionCanBeReplacedWhileItsProposalSearchIsRunning() async throws {
+        let directory = try PackFixture.writeLabellable()
+        defer { removePack(directory) }
+        let pack = try AnnotationPack.open(directory: directory)
+        let session = try AnnotationSession(pack: pack)
+        var hasChecked = false
+        let progress = session.$proposalProgress.sink { next in
+            // The publisher announces each value before storing it. Wait
+            // for a progress update after the search has started.
+            guard next != nil, session.proposalProgress != nil, !hasChecked else { return }
+            hasChecked = true
+            #expect(session.navigationGuard() == .propagating)
+            #expect(session.navigationGuard(includingProposalGeneration: false) == nil)
+            session.endProposalGeneration()
+        }
+        defer { progress.cancel() }
+
+        await session.proposeObjects()
+        #expect(hasChecked)
+        #expect(session.proposalProgress == nil)
+        #expect(try ProposalLayerStore(pack: pack).layerFiles().isEmpty)
     }
 
     @Test func aLaterPackInARememberedFolderOpensWithoutAsking() async throws {
