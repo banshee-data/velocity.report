@@ -46,6 +46,7 @@ name: Static build CI
 on:
   pull_request:
     paths:
+      - ".github/actions/setup-capture-policy/**"
       - "cmd/velocity/**"
       - "internal/cmd/server/**"
       - "internal/**"
@@ -219,9 +220,33 @@ jobs:
           bin=$(ls build/static/velocity-report-*-linux-"$ARCH"-*-static | head -1)
           ./scripts/smoke-test-static.sh "$bin"
 
+      - name: Locate release binary for ledger migration
+        if: matrix.arch == 'amd64'
+        id: policy-binary
+        run: |
+          binaries=(build/static/velocity-report-*-linux-amd64-*-static)
+          test -x "${binaries[0]}"
+          echo "path=${binaries[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up capture eligibility
+        if: matrix.arch == 'amd64'
+        uses: ./.github/actions/setup-capture-policy
+        with:
+          snapshot-repository: ${{ vars.VELOCITY_POLICY_REPOSITORY }}
+          snapshot-commit: ${{ vars.VELOCITY_POLICY_COMMIT }}
+          velocity-binary: ${{ steps.policy-binary.outputs.path }}
+
       - name: Validate canonical LiDAR capture with release binary
         if: matrix.arch == 'amd64'
         run: make test-velocity-static-golden-pcap
+
+      - name: Retain capture use ledger
+        if: ${{ always() && env.VELOCITY_ELIGIBILITY_DB != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: capture-use-ledger
+          path: ${{ env.VELOCITY_ELIGIBILITY_DB }}
+          if-no-files-found: error
 
       - name: Test ARM64 binary under the runner's ARM64 kernel
         if: matrix.arch == 'arm64'

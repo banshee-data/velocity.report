@@ -11,6 +11,7 @@ name: ⚡ Perf A/B
 on:
   pull_request:
     paths:
+      - ".github/actions/setup-capture-policy/**"
       - ".github/workflows/perf-ab.yml"
       - "cmd/tools/lidar-bench/**"
       - "config/**"
@@ -59,6 +60,12 @@ jobs:
           cpu="$(lscpu | grep -m1 'Model name' | sed 's/^Model name:[[:space:]]*//' || true)"
           echo "Runner CPU: ${cpu:-unknown}" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Set up capture eligibility
+        uses: ./.github/actions/setup-capture-policy
+        with:
+          snapshot-repository: ${{ vars.VELOCITY_POLICY_REPOSITORY }}
+          snapshot-commit: ${{ vars.VELOCITY_POLICY_COMMIT }}
+
       - name: Benchmark base and head
         env:
           CI: "true"
@@ -71,6 +78,14 @@ jobs:
           status=$?
           [ -f "$OUT/summary.md" ] && cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
           exit $status
+
+      - name: Retain capture use ledger
+        if: ${{ always() && env.VELOCITY_ELIGIBILITY_DB != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: capture-use-ledger
+          path: ${{ env.VELOCITY_ELIGIBILITY_DB }}
+          if-no-files-found: error
 
       - name: Upload runs
         if: always()
