@@ -286,7 +286,7 @@ test("track telemetry maps the gradient, fill and extrema to the shared mph scal
   assert.match(html, /data-stop-speed-area fill="url\(#stop-speed-scale-/);
   assert.match(html, /class="stop-series" stroke="url\(#stop-speed-scale-/);
   assert.match(html, /data-stop-harm-threshold stroke-dasharray="4 3"/);
-  assert.match(html, /20 mph harm threshold/);
+  assert.doesNotMatch(html, /20 mph harm threshold/);
   assert.match(
     html,
     /class="stop-track-minimum"[^>]*fill="#10B981" stroke="#10B981"/,
@@ -339,6 +339,21 @@ test("the speed fill holds each run's colour up to a gap", () => {
     [1, "#F97316"],
   ]);
   assert.equal([...html.matchAll(/data-stop-speed-area/g)].length, 2);
+});
+
+test("encounter marks appear only when a survey view supplies them", () => {
+  const samples = [0, 1, 2].map((time) => ({ time, speed: 2, usable: true }));
+  const encounter = {
+    approach: { start: samples[0], end: samples[1] },
+    closest: { time: 1.5, distance: 2 },
+  };
+  const track = { start: 0, samples, encounter };
+  // The homepage can carry the reviewed encounter in its data without drawing it.
+  const home = timeChart(track, 460, { markBox: true });
+  assert.doesNotMatch(home.html, /data-stop-(crossing|closest)-approach/);
+  const fullscreen = timeChart(track, 460, { encounter });
+  assert.match(fullscreen.html, /data-stop-crossing-approach/);
+  assert.match(fullscreen.html, /data-stop-closest-approach/);
 });
 
 test("speed charts end before the final coast while the replay keeps its full lifetime", () => {

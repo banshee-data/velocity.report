@@ -127,6 +127,7 @@ export function histogramSvg(speed, opts = {}) {
     showPercentileLabels = !compact,
     showTrackCount = true,
     label = "Vehicle speed distribution",
+    trackNoun = "vehicle tracks",
     overall = null,
     approachLabel = "Selected direction",
   } = opts;
@@ -146,7 +147,7 @@ export function histogramSvg(speed, opts = {}) {
     overall
       ? `${approachLabel}, ${speed.count} tracks, compared with ${overall.count} overall tracks, darker bars`
       : showTrackCount
-        ? `${speed.count} vehicle tracks`
+        ? `${speed.count} ${trackNoun}`
         : "",
     ...HISTOGRAM_PERCENTILES.filter(({ key }) =>
       Number.isFinite(speed[key]),

@@ -244,23 +244,70 @@ export function analyseStopFrames(
   });
 }
 
+const minimumSample = (track) => track.reviewMinimum ?? track.minimum;
+
+export const TRACK_REVIEW_METRICS = Object.freeze([
+  {
+    key: "minimum",
+    label: "Minimum speed",
+    shortLabel: "Min mph",
+    sample: minimumSample,
+    scope: (scoredSite) =>
+      scoredSite ? "Counted junction lanes" : "Whole track",
+  },
+  {
+    key: "maximum",
+    label: "Maximum speed",
+    shortLabel: "Max mph",
+    sample: (track) => track.trackMaximum,
+    scope: () => "Whole track",
+  },
+]);
+
+export const TRACK_METRIC_BIN_MPH = 5;
+
+export function trackMetricDistribution(tracks, metric) {
+  const buckets = new Map();
+  let count = 0;
+  for (const track of tracks) {
+    const speed = metric.sample(track)?.speed;
+    if (!Number.isFinite(speed) || speed < 0) continue;
+    // Compare in the native unit so an exact mph boundary enters its upper bin.
+    let from =
+      Math.floor((speed * MPS_TO_MPH) / TRACK_METRIC_BIN_MPH) *
+      TRACK_METRIC_BIN_MPH;
+    if (speed >= (from + TRACK_METRIC_BIN_MPH) / MPS_TO_MPH)
+      from += TRACK_METRIC_BIN_MPH;
+    else if (speed < from / MPS_TO_MPH) from -= TRACK_METRIC_BIN_MPH;
+    buckets.set(from, (buckets.get(from) ?? 0) + 1);
+    count++;
+  }
+  const bins = [...buckets]
+    .sort(([a], [b]) => a - b)
+    .map(([from, entries]) => ({
+      from,
+      to: from + TRACK_METRIC_BIN_MPH,
+      count: entries,
+      share: entries / count,
+    }));
+  return { count, bins };
+}
+
 export function nearbyCleanTracks(
   tracks,
   seconds,
-  { requireClean = true } = {},
+  { requireClean = true, sample = minimumSample } = {},
 ) {
   return tracks
-    .filter((track) => (requireClean ? track.clean : track.reviewMinimum))
+    .filter((track) => sample(track) && (!requireClean || track.clean))
     .map((track) => ({
       track,
       distance: Math.max(track.start - seconds, seconds - track.end, 0),
-      distanceToMinimum: Math.abs(
-        (track.reviewMinimum ?? track.minimum).time - seconds,
-      ),
+      distanceToSample: Math.abs(sample(track).time - seconds),
     }))
     .sort(
       (a, b) =>
-        a.distance - b.distance || a.distanceToMinimum - b.distanceToMinimum,
+        a.distance - b.distance || a.distanceToSample - b.distanceToSample,
     )
     .map(({ track }) => track);
 }
@@ -280,11 +327,11 @@ export function highMinimumPassages(tracks) {
     );
 }
 
-export function sortStopCandidates(candidates, order) {
+export function sortStopCandidates(candidates, order, sample = minimumSample) {
   const descending = order === "minimum-desc";
   return [...candidates].sort((a, b) => {
-    const left = (a.reviewMinimum ?? a.minimum)?.speed;
-    const right = (b.reviewMinimum ?? b.minimum)?.speed;
+    const left = sample(a)?.speed;
+    const right = sample(b)?.speed;
     if (left == null || right == null) {
       if (left != null) return -1;
       if (right != null) return 1;

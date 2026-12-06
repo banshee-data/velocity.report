@@ -6,6 +6,7 @@ import {
 } from "./survey-model.js";
 import { formatTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
 import { SPEED_HARM_BANDS, SPEED_HARM_THRESHOLD_MPH } from "./speed-harm.js";
+import { histogramSvg, shareCeiling, speedScale } from "./survey-charts.js";
 import {
   analyseStopFrames,
   captureCadence,
@@ -14,6 +15,9 @@ import {
   nearbyCleanTracks,
   sortStopCandidates,
   SPEED_ROUNDING,
+  TRACK_METRIC_BIN_MPH,
+  TRACK_REVIEW_METRICS,
+  trackMetricDistribution,
 } from "./survey-stop-metrics.js";
 
 const PAGE = 60;
@@ -122,6 +126,8 @@ export function timeChart(
     markExtrema = markBox,
     scored = true,
     hideExtrema = false,
+    metric = null,
+    encounter = null,
     startTrimSeconds = 0,
   } = {},
 ) {
@@ -148,7 +154,6 @@ export function timeChart(
   const y = (mph) => 95 - (mph * 74) / upper;
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
-  const encounter = markBox ? track.encounter : null;
   const runs = [];
   for (const row of samples) {
     if (!runs.length || row.gap) runs.push([]);
@@ -179,7 +184,6 @@ export function timeChart(
     harmY,
     'class="stop-harm-threshold" data-stop-harm-threshold stroke-dasharray="4 3"',
   );
-  marks += `<text class="stop-harm-threshold-label" x="${right}" y="${n(harmY - 4, 1)}" text-anchor="end">${SPEED_HARM_THRESHOLD_MPH} mph harm threshold</text>`;
   const elapsed = end - start;
   const labelEveryTick = Math.max(
     1,
@@ -214,12 +218,19 @@ export function timeChart(
   );
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
-  if (!hideExtrema && inChart(minimum?.time))
+  if (
+    !hideExtrema &&
+    (!metric || metric.key === "minimum") &&
+    inChart(minimum?.time)
+  )
     marks += minimumMarker(minimum, start, x, y, samplingAllowance);
-  for (const [event, sample] of [
-    ["minimum", hideExtrema ? null : track.trackMinimum],
-    ["maximum", markExtrema ? track.trackMaximum : null],
-  ]) {
+  const extrema = metric
+    ? [[metric.key, metric.sample(track)]]
+    : [
+        ["minimum", track.trackMinimum],
+        ["maximum", markExtrema ? track.trackMaximum : null],
+      ];
+  for (const [event, sample] of hideExtrema ? [] : extrema) {
     if (!inChart(sample?.time)) continue;
     const { time, speed } = sample;
     const mph = speed * MPS_TO_MPH;
@@ -231,7 +242,9 @@ export function timeChart(
     const title =
       event === "minimum"
         ? scored
-          ? "Track minimum inside the scoring box"
+          ? metric
+            ? "Track minimum inside a counted lane"
+            : "Track minimum inside the scoring box"
           : "Track minimum"
         : "Track maximum";
     marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="${band.fillCss}" stroke="${band.css}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
@@ -279,7 +292,7 @@ function kindLabel(classification) {
     : classification.charAt(0).toUpperCase() + classification.slice(1);
 }
 
-function candidateRow(track, active, hovered, suggested) {
+function candidateRow(track, active, hovered, suggested, metric) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
@@ -293,20 +306,22 @@ function candidateRow(track, active, hovered, suggested) {
   );
 
   const kind = document.createElement("span");
-  const minimum = document.createElement("span");
+  const value = document.createElement("span");
+  const label = kindLabel(track.classification);
+  const id = formatSurveyTrackId(track.id);
   kind.className = "stop-review__type";
-  kind.textContent = kindLabel(track.classification);
-  minimum.className = "stop-review__minimum";
-  const speed = track.reviewMinimum?.speed;
+  kind.textContent = `${id} ${label}`;
+  value.className = "stop-review__metric-value";
+  const speed = metric.sample(track)?.speed;
   const mph = speed != null ? speed * MPS_TO_MPH : null;
-  minimum.textContent = speedValue(mph);
+  value.textContent = speedValue(mph);
   const band = trackSpeedBand(speed, MPS_TO_MPH);
-  if (band) minimum.style.color = band.css;
+  if (band) value.style.color = band.css;
   button.setAttribute(
     "aria-label",
-    `${kind.textContent}, minimum speed ${mph == null ? "unavailable" : `${minimum.textContent} mph`}, track ${formatSurveyTrackId(track.id)}`,
+    `${label}, ${metric.label.toLowerCase()} ${mph == null ? "unavailable" : `${value.textContent} mph`}, track ${id}`,
   );
-  button.append(kind, minimum);
+  button.append(kind, value);
   item.append(button);
   return item;
 }
@@ -314,7 +329,12 @@ function candidateRow(track, active, hovered, suggested) {
 export function mountStopReview(
   root,
   session,
-  { initialTrackId, scoredSite = false, featuredTrackId } = {},
+  {
+    initialTrackId,
+    scoredSite = false,
+    featuredTrackId,
+    reviewedEncounter,
+  } = {},
 ) {
   const canvas = root.querySelector(
     "#scene-canvas, [data-survey-staged-id='scene-canvas']",
@@ -323,7 +343,16 @@ export function mountStopReview(
   if (!review) return () => {};
   const controller = new AbortController();
   const { signal } = controller;
-  const find = (selector) => root.querySelector(`[data-stop-${selector}]`);
+  const find = (selector) => review.querySelector(`[data-stop-${selector}]`);
+  const doc = review.ownerDocument;
+  const touchLayout = doc.defaultView.matchMedia("(max-width: 1023px)");
+  const distributionToggle = find("distribution-toggle");
+  const distributionPanel = find("distribution");
+  const distributionChart = find("histogram");
+  const distributionTitle = find("distribution-title");
+  const distributionContext = find("distribution-context");
+  const metricPicker = find("metric");
+  const metricUnit = find("metric-unit");
   const status = find("status");
   const rows = find("rows");
   const sort = find("sort");
@@ -333,6 +362,7 @@ export function mountStopReview(
   const loop = find("loop");
   const play = find("play");
   const plot = find("chart");
+  const plotPanel = plot.closest(".stop-review__plot");
   const plotTitle = find("chart-title");
   const plotSummary = find("chart-summary");
   const part = session.parts[0];
@@ -356,6 +386,50 @@ export function mountStopReview(
   let xToTime;
   let playhead;
   let chartWidth;
+  let layout;
+  let showDistribution = false;
+  let metric = TRACK_REVIEW_METRICS[0];
+  let distributions = new Map();
+
+  function renderDistribution() {
+    distributionTitle.textContent = `${metric.label} distribution`;
+    if (!candidates) return;
+    const series = distributions.get(metric.key);
+    const allMetrics = [...distributions.values()];
+    const scope = metric.scope(scoredSite);
+    distributionContext.textContent =
+      `${scope} · ${series.count} of ${filtered.length} tracks · share by ${TRACK_METRIC_BIN_MPH} mph bin` +
+      (unavailable ? " · partial recording" : "");
+    distributionChart.innerHTML = series.count
+      ? histogramSvg(series, {
+          width: 250,
+          height: 100,
+          compact: true,
+          showMph: true,
+          trackNoun: "tracks with samples",
+          label: `${metric.label} distribution · share of tracks · ${scope}`,
+          scale: speedScale(allMetrics),
+          ymax: shareCeiling(allMetrics),
+        })
+      : '<p class="stop-review__note">No samples for this metric.</p>';
+  }
+
+  function syncLayout() {
+    layout = doc.fullscreenElement?.contains(review)
+      ? "fullscreen"
+      : touchLayout.matches
+        ? "compact"
+        : "desktop";
+    review.dataset.surveyReviewView = layout;
+    distributionToggle.hidden = layout !== "compact";
+    distributionToggle.setAttribute(
+      "aria-pressed",
+      String(layout === "compact" && showDistribution),
+    );
+    distributionPanel.hidden = layout === "compact" && !showDistribution;
+    plotPanel.hidden = layout === "compact" && showDistribution;
+    redraw();
+  }
 
   function redraw() {
     const track = hovered ?? active;
@@ -370,20 +444,26 @@ export function mountStopReview(
           markExtrema: !track.ids.includes(featuredTrackId),
           hideExtrema: track.ids.includes(featuredTrackId),
           scored: scoredSite,
+          metric,
+          encounter:
+            layout === "fullscreen" && track.ids.includes(reviewedEncounter?.id)
+              ? reviewedEncounter.data
+              : null,
         })
       : { html: "" };
     plot.innerHTML = result.html;
     timeToX = result.x;
     xToTime = result.timeAt;
     playhead = plot.querySelector("[data-stop-playhead]");
-    const minimum = track?.reviewMinimum;
-    const lane = minimum?.lane ? ` · ${minimum.lane}` : "";
-    plotSummary.textContent = minimum
-      ? `${formatTrackSpeed(minimum.speed * MPS_TO_MPH)} minimum${lane} · ${n(minimum.time - track.start, 1)} s into track`
+    plotSummary.hidden = !track;
+    const sample = track && metric.sample(track);
+    const lane =
+      sample?.lane && metric.key === "minimum" ? ` · ${sample.lane}` : "";
+    const scope = lane || ` · ${metric.scope(scoredSite).toLowerCase()}`;
+    plotSummary.textContent = sample
+      ? `${metric.label} ${formatTrackSpeed(sample.speed * MPS_TO_MPH)}${scope} · ${n(sample.time - track.start, 1)} s into track`
       : track
-        ? scoredSite
-          ? "No usable speed samples in the counted lanes near the junction."
-          : "No usable speed samples on this track."
+        ? `No usable samples · ${metric.scope(scoredSite).toLowerCase()}`
         : "No track selected.";
     updatePlayhead(session.playback.snapshot().seconds);
   }
@@ -428,11 +508,17 @@ export function mountStopReview(
   }
 
   function renderRows() {
+    const focus = rows.contains(doc.activeElement)
+      ? doc.activeElement.dataset.stopCandidate
+      : null;
     rows.replaceChildren(
       ...ordered
         .slice(0, displayed)
-        .map((track) => candidateRow(track, active, hovered, suggested)),
+        .map((track) =>
+          candidateRow(track, active, hovered, suggested, metric),
+        ),
     );
+    if (focus) rowFor(focus)?.focus({ preventScroll: true });
     more.hidden = displayed >= ordered.length;
   }
 
@@ -444,10 +530,10 @@ export function mountStopReview(
     });
   }
 
-  function rowFor(track) {
-    return [...rows.querySelectorAll("[data-stop-candidate]")].find(
-      (entry) => entry.dataset.stopCandidate === track?.id,
-    );
+  function rowFor(id) {
+    return id == null
+      ? null
+      : rows.querySelector(`[data-stop-candidate="${CSS.escape(id)}"]`);
   }
 
   function select(track, seek) {
@@ -455,9 +541,9 @@ export function mountStopReview(
     syncTrackFocus();
     const old = rows.querySelector('[aria-pressed="true"]');
     old?.setAttribute("aria-pressed", "false");
-    rowFor(track)?.setAttribute("aria-pressed", "true");
+    rowFor(track?.id)?.setAttribute("aria-pressed", "true");
     if (track && seek)
-      session.playback.seek(track.reviewMinimum?.time ?? track.start, {
+      session.playback.seek(metric.sample(track)?.time ?? track.start, {
         fromTrackReview: true,
       });
     redraw();
@@ -467,10 +553,13 @@ export function mountStopReview(
     const nearby = sort.value === "nearby";
     positionBin = Math.floor(seconds / 5);
     ordered = nearby
-      ? nearbyCleanTracks(filtered, seconds)
-      : sortStopCandidates(filtered, sort.value);
+      ? nearbyCleanTracks(filtered, seconds, { sample: metric.sample })
+      : sortStopCandidates(filtered, sort.value, metric.sample);
     if (nearby && !ordered.length && !scoredSite)
-      ordered = nearbyCleanTracks(filtered, seconds, { requireClean: false });
+      ordered = nearbyCleanTracks(filtered, seconds, {
+        requireClean: false,
+        sample: metric.sample,
+      });
     suggested = suggestionAt(seconds);
     const nextTrack =
       pinned || mode
@@ -514,7 +603,19 @@ export function mountStopReview(
     filtered = candidates.filter(({ classification }) =>
       types.has(trackType(classification)),
     );
-    highMinimum = highMinimumPassages(filtered);
+    distributions = new Map(
+      TRACK_REVIEW_METRICS.map((item) => [
+        item.key,
+        trackMetricDistribution(filtered, item),
+      ]),
+    );
+    refreshMetric();
+  }
+
+  function refreshMetric() {
+    highMinimum = metric.key === "minimum" ? highMinimumPassages(filtered) : [];
+    metricUnit.textContent = metric.shortLabel;
+    renderDistribution();
     if (!filtered.includes(active)) pinned = false;
     refreshAt(session.playback.snapshot().seconds, true);
   }
@@ -569,10 +670,13 @@ export function mountStopReview(
 
   function selectManually(track, seek) {
     if (!track) return;
-    endMode();
-    session.playback.setPlaying(false);
     pinned = true;
-    select(track, seek);
+    if (mode === "loop") playTrack(track);
+    else {
+      endMode();
+      session.playback.setPlaying(false);
+      select(track, seek);
+    }
     refreshAt(session.playback.snapshot().seconds);
     revealSelectedRow();
   }
@@ -584,9 +688,9 @@ export function mountStopReview(
 
   function setHover(track) {
     if (track === hovered) return;
-    rowFor(hovered)?.removeAttribute("data-stop-hovered");
+    rowFor(hovered?.id)?.removeAttribute("data-stop-hovered");
     hovered = track;
-    rowFor(hovered)?.setAttribute("data-stop-hovered", "");
+    rowFor(hovered?.id)?.setAttribute("data-stop-hovered", "");
     syncTrackFocus();
     redraw();
   }
@@ -659,6 +763,31 @@ export function mountStopReview(
     },
     { signal },
   );
+
+  metricPicker.addEventListener(
+    "change",
+    () => {
+      metric = TRACK_REVIEW_METRICS.find(
+        ({ key }) => key === metricPicker.value,
+      );
+      if (candidates) {
+        refreshMetric();
+        redraw();
+      } else renderDistribution();
+    },
+    { signal },
+  );
+  distributionToggle.addEventListener(
+    "click",
+    () => {
+      showDistribution = !showDistribution;
+      syncLayout();
+    },
+    { signal },
+  );
+  touchLayout.addEventListener("change", syncLayout, { signal });
+  doc.addEventListener("fullscreenchange", syncLayout, { signal });
+  syncLayout();
 
   rows.addEventListener(
     "click",

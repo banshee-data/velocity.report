@@ -225,6 +225,9 @@ export async function mountSurveySite(
             initialTrackId: granny?.id,
             featuredTrackId: reviewedRecording ? featured.id : undefined,
             scoredSite: isMarina && reviewedRecording,
+            reviewedEncounter: reviewedRecording
+              ? config.reviewedEncounter
+              : null,
           })
         : null;
     if (granny && !staged) session.playback.setPlaying(true);

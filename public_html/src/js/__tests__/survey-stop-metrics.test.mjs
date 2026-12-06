@@ -1,3 +1,4 @@
+import { MPS_TO_MPH } from "../survey-model.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -6,6 +7,8 @@ import {
   nearbyCleanTracks,
   highMinimumPassages,
   sortStopCandidates,
+  TRACK_REVIEW_METRICS,
+  trackMetricDistribution,
 } from "../survey-stop-metrics.js";
 
 const track = (id, spd, changes = {}) => ({
@@ -184,5 +187,40 @@ test("automatic highlights select clean cars with higher sampled minima and favo
   assert.deepEqual(
     highlighted.map(({ id }) => id),
     ["fastest", "long", "rolling"],
+  );
+});
+
+test("metric distributions include one value per eligible track at its measured bin", () => {
+  const [minimum, maximum] = TRACK_REVIEW_METRICS;
+  const tracks = [
+    {
+      id: "a",
+      start: 0,
+      reviewMinimum: { speed: 0 },
+      trackMaximum: { speed: 10 / MPS_TO_MPH },
+    },
+    { id: "b", start: 1, reviewMinimum: null, trackMaximum: { speed: 1 } },
+    { id: "missing", start: 2 },
+  ];
+  assert.deepEqual(trackMetricDistribution(tracks, minimum), {
+    count: 1,
+    bins: [{ from: 0, to: 5, count: 1, share: 1 }],
+  });
+  assert.deepEqual(trackMetricDistribution(tracks, maximum), {
+    count: 2,
+    bins: [
+      { from: 0, to: 5, count: 1, share: 0.5 },
+      { from: 10, to: 15, count: 1, share: 0.5 },
+    ],
+  });
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum", maximum.sample).map(({ id }) => id),
+    ["b", "a", "missing"],
+  );
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum-desc", maximum.sample).map(
+      ({ id }) => id,
+    ),
+    ["a", "b", "missing"],
   );
 });
