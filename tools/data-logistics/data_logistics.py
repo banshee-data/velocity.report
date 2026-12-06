@@ -480,6 +480,19 @@ def inner_worktrees(src: str) -> List[Tuple[str, str]]:
     return pairs
 
 
+def _shared(path: str, real: str) -> str:
+    """A problem if writing path in the copy at real would write somewhere else: path (or
+    a directory on the way) is a symlink out of the copy, so a repair would change the
+    source's or another repository's file. "" when the write stays in the copy."""
+    if _inside(os.path.realpath(path), real):
+        return ""
+    return (
+        f"{os.path.relpath(path, real)} in the copy is a link to "
+        f"{os.path.realpath(path)}; repairing it would change that file - keep the "
+        "source"
+    )
+
+
 def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
     """Point copied worktrees and their administrative directories at each other under dest
     by rewriting the two pointer files in the copy (git worktree repair would follow the
@@ -488,6 +501,14 @@ def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
     real = os.path.realpath(dest)
     for wt_rel, admin_rel in pairs:
         wt, admin = os.path.join(real, wt_rel), os.path.join(real, admin_rel)
+        for target in (
+            os.path.join(wt, ".git"),
+            os.path.join(admin, "gitdir"),
+            os.path.join(admin, "config"),
+        ):
+            problem = _shared(target, real)
+            if problem:
+                return problem
         with open(os.path.join(wt, ".git"), "w") as f:
             f.write(f"gitdir: {admin}\n")
         if os.path.basename(os.path.dirname(admin)) == "worktrees":
@@ -703,6 +724,9 @@ def repair_includes(src: str, dest: str, items: List[Tuple[str, str, str]]) -> s
             else old
         )
         cfg = os.path.join(real, rel)
+        problem = _shared(cfg, real)
+        if problem:
+            return problem
         rc, _ = run(
             [
                 "git",
@@ -904,6 +928,9 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
             else old
         )
         cfg = os.path.join(real, rel)
+        problem = _shared(_setting_file(cfg, "lfs.storage"), real)
+        if problem:
+            return problem
         rc, _ = run(
             [
                 "git",
@@ -964,8 +991,8 @@ def repair_linked_lfs_storage(src: str, dest: str, pairs: List[Tuple[str, str]])
                 cwd=copied,
             )
             cfg = os.path.join(real, admin_rel, "config.worktree")
-            if rc or enabled.strip() != "true" or os.path.islink(cfg):
-                return problem
+            if rc or enabled.strip() != "true" or _shared(cfg, real):
+                return _shared(cfg, real) or problem
             rc, _ = run(
                 ["git", "config", "--worktree", "lfs.storage", expected], cwd=copied
             )
@@ -1012,6 +1039,9 @@ def repair_core_worktree(src: str, dest: str, configs: List[str]) -> str:
             else old
         )
         cfg = os.path.join(real, rel)
+        problem = _shared(_setting_file(cfg, "core.worktree"), real)
+        if problem:
+            return problem
         rc, _ = run(
             [
                 "git",
@@ -1116,6 +1146,9 @@ def repair_alternates(src: str, dest: str, files: List[str]) -> str:
     root, real = os.path.realpath(src), os.path.realpath(dest)
     for rel in files:
         p = os.path.join(real, rel)
+        problem = _shared(p, real)
+        if problem:
+            return problem
         with open(p, encoding="utf-8", errors="surrogateescape") as f:
             lines = f.read().splitlines()
         fixed = []

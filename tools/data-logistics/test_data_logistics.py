@@ -3146,5 +3146,30 @@ class WorktreeConfigIncludeRegressionTests(Base):
         self.relocate_worktree_include(linked=True, conditional=True)
 
 
+class SharedConfigRepairRegressionTests(Base):
+    def test_symlinked_config_is_not_repaired_through(self):
+        work = self.repo_with_remote()
+        outside = self.tmp / "shared-config"
+        shutil.move(str(work / ".git/config"), outside)
+        os.symlink(outside, work / ".git/config")
+        git(work, "config", "core.worktree", str(work.resolve()))
+        before = outside.read_text()
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok)
+        self.assertIn("link to", why)
+        self.assertEqual(outside.read_text(), before)
+        self.assertTrue(work.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
