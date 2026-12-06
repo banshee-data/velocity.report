@@ -3347,7 +3347,7 @@ class FortyThirdReviewRegressionTests(Base):
         consumer = session / "consumer"
         git(session, "clone", "-q", str(bare.resolve()), str(consumer))
         self.assertEqual(
-            dl.inner_remote_urls(str(session)),
+            [r[:3] for r in dl.inner_remote_urls(str(session))],
             [("consumer/.git/config", "remote.origin.url", str(bare.resolve()))],
         )
         make_tree(session, {}, old=True)
@@ -3392,7 +3392,7 @@ class IncludedRemoteUrlRegressionTests(Base):
         )
         git(consumer, "config", "include.path", "remote.inc")
         self.assertEqual(
-            dl.inner_remote_urls(str(session)),
+            [r[:3] for r in dl.inner_remote_urls(str(session))],
             [("consumer/.git/remote.inc", "remote.origin.url", str(bare.resolve()))],
         )
         make_tree(session, {}, old=True)
@@ -3421,6 +3421,41 @@ class IncludedRemoteUrlRegressionTests(Base):
             text=True,
         ).stdout.strip()
         self.assertEqual(got, str(copy / "remote.git"))
+
+
+class RelativeRemoteUrlRegressionTests(Base):
+    def test_outward_relative_remote_keeps_its_target(self):
+        session = self.repo_with_remote("session")  # remote at tmp/remote.git
+        git(session, "config", "remote.origin.url", "../../remote.git")
+        self.assertEqual(
+            [r[:3] for r in dl.inner_remote_urls(str(session))],
+            [(".git/config", "remote.origin.url", "../../remote.git")],
+        )
+        make_tree(session, {}, old=True)
+        g = dl.asdict(dl.git_info(str(session), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar", g),
+                str(self.tmp / "volume/offload"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "volume/offload/session").resolve()
+        p = subprocess.run(
+            ["git", "ls-remote", "origin"], cwd=copy, capture_output=True, text=True
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_inward_relative_remote_needs_no_repair(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        git(session, "init", "-q", "--bare", str(session / "remote.git"))
+        git(session, "clone", "-q", str(session / "remote.git"), str(session / "c"))
+        git(session / "c", "config", "remote.origin.url", "../remote.git")
+        self.assertEqual(dl.inner_remote_urls(str(session)), [])
 
 
 if __name__ == "__main__":

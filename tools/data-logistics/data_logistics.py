@@ -695,12 +695,29 @@ def _local_remote_path(value: str) -> str:
     return os.path.expanduser(value)
 
 
-def inner_remote_urls(src: str) -> List[Tuple[str, str, str]]:
+def _remote_base(cfg: str) -> str:
+    """The directory git resolves a relative local remote URL in cfg's repository from:
+    the checkout holding .git/config, or a bare repository itself. "" when unknown."""
+    git_dir = os.path.dirname(cfg)
+    if os.path.basename(git_dir) == ".git":
+        return os.path.dirname(git_dir)
+    if (
+        os.path.isfile(os.path.join(git_dir, "HEAD"))
+        and os.path.isdir(os.path.join(git_dir, "objects"))
+        and not os.path.isfile(os.path.join(git_dir, "commondir"))
+    ):
+        return git_dir
+    return ""
+
+
+def inner_remote_urls(src: str) -> List[Tuple[str, str, str, str]]:
     """(file relative to src, key, value) for each effective remote URL naming a
     repository inside src by absolute path or file://: the copy would keep fetching from
-    (and pushing to) the source. The file is the one setting it, the repository config
-    or a file it includes; one outside src cannot be repaired in the copy, and is
-    reported with its absolute path so the move refuses. Relative paths are left."""
+    (and pushing to) the source, or a relative path leading out of src (the copy would
+    resolve it beside the destination). The file is the one setting it, the repository
+    config or a file it includes; one outside src cannot be repaired in the copy, and is
+    reported with its absolute path so the move refuses. The fourth field is the
+    repository the URL names now."""
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
@@ -724,9 +741,14 @@ def inner_remote_urls(src: str) -> List[Tuple[str, str, str]]:
         for origin, record in zip(fields[::2], fields[1::2]):
             key, _, value = record.partition("\n")
             path = _local_remote_path(value)
-            if not (
-                path and os.path.isabs(path) and _inside(os.path.realpath(path), root)
-            ):
+            if not path:
+                continue
+            base = _remote_base(cfg)
+            if not os.path.isabs(path) and not base:
+                continue  # no checkout to resolve it from; git would not either
+            target = os.path.realpath(os.path.join(base, path))
+            inside = _inside(target, root)
+            if not (inside if os.path.isabs(path) else not inside):
                 continue
             holder = (
                 os.path.realpath(os.path.join(git_dir, origin[len("file:") :]))
@@ -734,16 +756,22 @@ def inner_remote_urls(src: str) -> List[Tuple[str, str, str]]:
                 else origin
             )
             rel = os.path.relpath(holder, root) if _inside(holder, root) else holder
-            found.append((rel, key, value))
+            found.append((rel, key, value, target))
     return list(dict.fromkeys(found))
 
 
-def repair_remote_urls(src: str, dest: str, items: List[Tuple[str, str, str]]) -> str:
+def repair_remote_urls(
+    src: str, dest: str, items: List[Tuple[str, str, str, str]]
+) -> str:
     """Point each such remote URL in the copy at the copied repository, and check it."""
     root, real = os.path.realpath(src), os.path.realpath(dest)
-    for rel, key, value in items:
-        old = os.path.realpath(_local_remote_path(value))
-        new = os.path.join(real, os.path.relpath(old, root))
+    for rel, key, value, old in items:
+        # Inside the folder: the copied repository. Outside: the same one, by absolute path.
+        new = (
+            os.path.join(real, os.path.relpath(old, root))
+            if _inside(old, root)
+            else old
+        )
         if value.startswith("file://"):
             new = "file://" + new
         if os.path.isabs(rel):
@@ -2847,7 +2875,7 @@ def _apply_step(
                 problem = repair_remote_urls(src, t, remotes)
                 if problem:
                     return False, problem
-                receipt["repaired_remote_urls"] = [r for r, _, _ in remotes]
+                receipt["repaired_remote_urls"] = [r[0] for r in remotes]
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's
