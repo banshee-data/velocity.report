@@ -1307,7 +1307,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     (selector) => document.querySelector(selector)?.disabled === false,
     imagery,
   );
-  await page.locator(".scene-stage__controls summary").press("Enter");
+  await page.locator("details.sv-lens__layers summary").press("Enter");
   assert.equal(trace.requests.length, beforeReload);
   await page.locator(imagery).press("Space");
   assert.ok(
@@ -1656,7 +1656,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         document.querySelector(selector).getBoundingClientRect().toJSON();
       return {
         research: box(".sv-preview"),
-        layers: box(".scene-stage__controls summary"),
+        layers: box("details.sv-lens__layers summary"),
         fly: box("#scene-fly"),
         camera: box("#scene-scenery-camera"),
         switches: box(".scene-stage__switches"),
@@ -1680,7 +1680,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     });
   const verticalCentre = (box) => (box.top + box.bottom) / 2;
   const collapse = page.locator("[data-lens-collapse]");
-  const layers = page.locator(".scene-stage__controls summary");
+  const layers = page.locator("details.sv-lens__layers summary");
   assert.match(await layers.textContent(), /Layers\s*$/);
   const fly = page.getByRole("switch", { name: "Fly", exact: true });
   const radius = (button) =>
@@ -1955,7 +1955,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await collapse.press("Enter");
   }
   await collapse.press("Enter");
-  await page.locator(".scene-stage__controls summary").press("Enter");
+  await page.locator("details.sv-lens__layers summary").press("Enter");
 
   const research = page.locator(".sv-preview summary");
   await research.press("Enter");
@@ -2858,9 +2858,11 @@ test("Marina debug geometry supports dragging, segment JSON and Gerardus draft e
   const trace = await intercept(context, server);
   const page = await context.newPage();
   consoleError(page);
-  await page.goto(server.url + "/surveys/marina-broderick/?debug=true", {
-    waitUntil: "domcontentloaded",
-  });
+  // The geometry editor is only available on the published recording.
+  await page.goto(
+    server.url + "/surveys/marina-broderick/?debug=true&replay-source=published",
+    { waitUntil: "domcontentloaded" },
+  );
   const editor = page.locator("#scene-marina-review");
   await editor.locator("summary").click();
   const map = editor.locator("[data-marina-map]");
