@@ -1685,7 +1685,10 @@ class NineteenthReviewRegressionTests(Base):
 
     def test_inner_worktree_is_repaired_in_the_copy(self):
         session = self.session_with_worktree()
-        self.assertEqual(dl.inner_worktrees(str(session)), [("linked", "repo")])
+        self.assertEqual(
+            dl.inner_worktrees(str(session)), [("linked", "repo/.git/worktrees/linked")]
+        )
+        before = (session / "linked/.git").read_text()
         ok, why = self.move(session)
         self.assertTrue(ok, why)
         copy = os.path.realpath(self.tmp / "lidar/session")
@@ -1706,6 +1709,7 @@ class NineteenthReviewRegressionTests(Base):
         ).stdout
         self.assertIn(os.path.join(copy, "linked"), listed)
         self.assertNotIn(str(session), listed)
+        self.assertIn(str(session), before)  # the source pointed at itself
 
     def test_inner_worktree_is_not_packed(self):
         session = self.session_with_worktree()
@@ -1740,6 +1744,96 @@ class NineteenthReviewRegressionTests(Base):
         self.assertTrue(ok, why)
         mode = os.stat(self.tmp / "lidar/scratch/run.sh").st_mode
         self.assertEqual(stat.S_IMODE(mode), 0o750)
+
+
+class TwentiethReviewRegressionTests(Base):
+    def move(self, src, dest="lidar", **kw):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), dest),
+                str(self.tmp / "lidar"),
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+                **kw,
+            )
+
+    def test_repair_never_touches_the_source(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(repo, "worktree", "add", "-q", "--detach", str(session / "linked"), "HEAD")
+        make_tree(session, {}, old=True)
+        pointer = (session / "linked/.git").read_text()
+        admin = (repo / ".git/worktrees/linked/gitdir").read_text()
+        dest = self.tmp / "copy"
+        self.assertEqual(dl.copy_tree(str(session), str(dest))[0], 0)
+        pairs = dl.inner_worktrees(str(session))
+        self.assertEqual(dl.repair_worktrees(str(dest), pairs), "")
+        self.assertEqual((session / "linked/.git").read_text(), pointer)
+        self.assertEqual((repo / ".git/worktrees/linked/gitdir").read_text(), admin)
+
+    def test_shared_clone_alternates_are_repaired_in_the_copy(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(session, "clone", "-q", "--shared", str(repo), str(session / "borrower"))
+        make_tree(session, {}, old=True)
+        self.assertEqual(
+            dl.inner_alternates(str(session)),
+            ["borrower/.git/objects/info/alternates"],
+        )
+        ok, why = self.move(session)
+        self.assertTrue(ok, why)
+        subprocess.run(
+            ["git", "status"],
+            cwd=self.tmp / "lidar/session/borrower",
+            check=True,
+            capture_output=True,
+        )
+
+    def test_unpublished_annotated_tag_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        git(work, "tag", "-a", "-m", "release notes only here", "v1")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.unpushed, g.unpushed_tags), (0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("annotated tag", why)
+        git(work, "push", "-q", "origin", "v1")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed_tags, 0)
+
+    def test_symlink_made_during_the_copy_keeps_the_source(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"data.bin": b"x"})
+        consumer = self.tmp / "consumer"
+        consumer.mkdir()
+
+        def relink():
+            os.symlink(src / "data.bin", consumer / "dataset")
+            return dl.link_index([str(consumer)])
+
+        ok, why = self.move(src, links=[], relink=relink)
+        self.assertFalse(ok)
+        self.assertIn("made during the copy", why)
+        self.assertTrue(src.exists())
 
 
 class FormatTests(unittest.TestCase):

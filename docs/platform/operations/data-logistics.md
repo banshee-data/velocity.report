@@ -253,7 +253,9 @@ Anything older than 8 quarters (about two years) is dropped.
   using its files.
 - Before running a plan, the tool indexes the symlinks under the scan roots, `~/code` and
   `~/.local/state` (`DATA_LOGISTICS_REF_ROOTS` replaces that list) and keeps any folder that a
-  link from outside it points into: moving it would leave the link dangling. It does not
+  link from outside it points into: moving it would leave the link dangling. The index is
+  taken again just before each folder is removed, so a link made during a long copy also
+  keeps it. It does not
   search databases, indexes or configuration for paths. If other work refers to a folder that
   way, trace and update those references first, as the
   [storage policy](local-evidence-storage.md#cleanup-and-moves) describes.
@@ -265,9 +267,14 @@ Anything older than 8 quarters (about two years) is dropped.
   nested repository with worktrees outside it, keeps the whole folder. A self-contained
   nested repository is copied with the rest; `x` and `w` refuse any nested checkout, since
   they would not keep its commits. A linked worktree moved
-  together with its repository records absolute paths, so each copy is repaired with
-  `git worktree repair` and checked to resolve inside the destination before the source
-  goes; such a folder is not packed into a tar, which cannot be repaired.
+  together with its repository, and a clone borrowing objects from one beside it
+  (`git clone --shared`, `objects/info/alternates`), record absolute paths. In each copy
+  those pointers are rewritten to the destination (the source's are never touched) and
+  checked to resolve there before the source goes; such a folder is not packed into a tar,
+  which cannot be repaired.
+- `x` and `w` refuse a standalone clone with annotated tags no remote has
+  (`git ls-remote --tags`, asked only when annotated tags exist): a tag object can be local
+  even when the commit it names is pushed. Push the tags or use `l`.
 - `--dry-run` works in the picker as well as with `apply`: the plan is saved and every check
   runs, but nothing is copied or removed.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and

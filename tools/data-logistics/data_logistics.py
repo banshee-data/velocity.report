@@ -97,6 +97,8 @@ class GitInfo:
     # A rebase, merge, cherry-pick, revert or bisect in progress: its state (an autostash
     # commit, the original branch) lives only in this checkout's git directory.
     operation: str = ""
+    # Annotated tags no remote has: a tag object can be local even on a pushed commit.
+    unpushed_tags: int = 0
     # Tracked files marked assume-unchanged or skip-worktree that exist on disk: git status
     # does not report edits to them, so their contents are unknown.
     hidden: int = 0
@@ -207,6 +209,9 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
         1 for line in sm.splitlines() if line and not line.startswith("-")
     )
     if not g.worktree:
+        g.unpushed_tags = unpublished_tags(path)
+        if g.unpushed_tags < 0:
+            g.error = g.error or "git ls-remote --tags failed"
         g.linked = external_worktrees(path)
         g.lfs_objects = has_lfs_objects(path, common.strip())
         # A deinitialised submodule ("-" in status) can still hold commits only it has in
@@ -218,6 +223,44 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
+
+
+def unpublished_tags(path: str) -> int:
+    """Annotated tags whose tag object no remote advertises (git ls-remote --tags), or -1
+    if a remote cannot be asked. Lightweight tags name commits, which the commit count
+    already covers. Asks the network only when annotated tags exist."""
+    rc, out = run(
+        ["git", "for-each-ref", "--format=%(objectname) %(objecttype)", "refs/tags"],
+        cwd=path,
+    )
+    if rc:
+        return -1
+    tags = {line.split()[0] for line in out.splitlines() if line.endswith(" tag")}
+    if not tags:
+        return 0
+    rc, remotes = run(["git", "remote"], cwd=path)
+    if rc:
+        return -1
+    published = set()
+    env = dict(
+        os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+    )
+    for r in remotes.split():
+        try:
+            p = subprocess.run(
+                ["git", "ls-remote", "--tags", r],
+                cwd=path,
+                capture_output=True,
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+                env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return -1
+        if p.returncode:
+            return -1
+        published |= {ln.split()[0] for ln in p.stdout.decode().splitlines() if ln}
+    return len(tags - published)
 
 
 OPERATION_MARKERS = (
@@ -339,9 +382,9 @@ def nested_checkouts(src: str) -> List[Tuple[str, str]]:
 
 
 def inner_worktrees(src: str) -> List[Tuple[str, str]]:
-    """(worktree, main) relative paths of linked worktrees inside src whose repository is
-    inside src too. Git records both links as absolute paths, so a copy needs repairing.
-    """
+    """(worktree, its administrative git directory) relative paths of linked worktrees inside
+    src whose repository is inside src too. Git records both links as absolute paths, so a
+    copy needs repairing."""
     root = os.path.realpath(src)
     pairs = []
     for d, why in nested_checkouts(root):
@@ -353,32 +396,96 @@ def inner_worktrees(src: str) -> List[Tuple[str, str]]:
         gd = os.path.realpath(os.path.join(d, line[len("gitdir:") :].strip()))
         if os.path.basename(os.path.dirname(gd)) != "worktrees":
             continue  # a submodule: its links are relative
-        main_git = os.path.dirname(os.path.dirname(gd))
-        main = (
-            os.path.dirname(main_git)
-            if os.path.basename(main_git) == ".git"
-            else main_git
-        )
-        pairs.append((os.path.relpath(d, root), os.path.relpath(main, root)))
+        pairs.append((os.path.relpath(d, root), os.path.relpath(gd, root)))
     return pairs
 
 
 def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
-    """Point copied worktrees and their repositories at each other under dest, then check
-    each resolves there. Returns a problem, or ""."""
+    """Point copied worktrees and their administrative directories at each other under dest
+    by rewriting the two pointer files in the copy (git worktree repair would follow the
+    copy's old pointer and rewrite the source). Then check each resolves inside dest.
+    Returns a problem, or ""."""
     real = os.path.realpath(dest)
-    for wt_rel, main_rel in pairs:
-        wt, main = os.path.join(real, wt_rel), os.path.join(real, main_rel)
-        rc, _ = run(["git", "worktree", "repair", wt], cwd=main)
-        _, gd = run(["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=wt)
-        _, listed = run(["git", "worktree", "list", "--porcelain", "-z"], cwd=main)
-        paths = {
-            os.path.realpath(x[len("worktree ") :])
-            for x in listed.split("\0")
-            if x.startswith("worktree ")
-        }
-        if rc or not _inside(os.path.realpath(gd.strip()), real) or wt not in paths:
+    for wt_rel, admin_rel in pairs:
+        wt, admin = os.path.join(real, wt_rel), os.path.join(real, admin_rel)
+        with open(os.path.join(wt, ".git"), "w") as f:
+            f.write(f"gitdir: {admin}\n")
+        with open(os.path.join(admin, "gitdir"), "w") as f:
+            f.write(os.path.join(wt, ".git") + "\n")
+        rc, gd = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=wt
+        )
+        rc2, common = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=wt
+        )
+        if (
+            rc
+            or rc2
+            or os.path.realpath(gd.strip()) != os.path.realpath(admin)
+            or not _inside(os.path.realpath(common.strip()), real)
+        ):
             return f"could not repair the copied worktree {wt_rel} to its repository"
+    return ""
+
+
+def inner_alternates(src: str) -> List[str]:
+    """objects/info/alternates files inside src naming an absolute object directory inside
+    src: a clone borrowing objects from a repository moved with it. Relative entries stay
+    valid in a copy; absolute ones would keep reading from the source."""
+    root = os.path.realpath(src)
+    found = []
+    for d, dirs, files in os.walk(root):
+        if "alternates" in files and d.endswith(os.path.join("objects", "info")):
+            p = os.path.join(d, "alternates")
+            with open(p, encoding="utf-8", errors="surrogateescape") as f:
+                lines = f.read().splitlines()
+            if any(
+                os.path.isabs(x) and _inside(os.path.realpath(x), root) for x in lines
+            ):
+                found.append(os.path.relpath(p, root))
+    return found
+
+
+def repair_alternates(src: str, dest: str, files: List[str]) -> str:
+    """Rewrite absolute alternates inside src to the same place under dest, in the copy,
+    and check the borrowing repository's HEAD tree resolves there. Returns a problem, or "".
+    """
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel in files:
+        p = os.path.join(real, rel)
+        with open(p, encoding="utf-8", errors="surrogateescape") as f:
+            lines = f.read().splitlines()
+        fixed = []
+        for x in lines:
+            rx = os.path.realpath(x) if os.path.isabs(x) else ""
+            if rx and _inside(rx, root):
+                x = os.path.join(real, os.path.relpath(rx, root))
+            fixed.append(x)
+        with open(p, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("".join(x + "\n" for x in fixed))
+        git_rel = os.path.dirname(os.path.dirname(os.path.dirname(rel)))
+        has_head, _ = run(
+            [
+                "git",
+                f"--git-dir={os.path.join(root, git_rel)}",
+                "rev-parse",
+                "-q",
+                "--verify",
+                "HEAD",
+            ]
+        )
+        if has_head == 0:
+            rc, _ = run(
+                [
+                    "git",
+                    f"--git-dir={os.path.join(real, git_rel)}",
+                    "cat-file",
+                    "-e",
+                    "HEAD^{tree}",
+                ]
+            )
+            if rc:
+                return f"could not repair the copied object alternates {rel}"
     return ""
 
 
@@ -576,6 +683,11 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
         )
     if g.operation:
         return False, f"a {g.operation} is in progress - finish or abort it, or use l"
+    if g.unpushed_tags:
+        return (
+            False,
+            f"{g.unpushed_tags} annotated tag(s) on no remote - push them or use l",
+        )
     if g.lfs_objects:
         # Commits can reach the remote without their LFS payloads (a push with
         # --no-verify skips the upload hook), so pushed refs do not prove them kept.
@@ -1256,11 +1368,21 @@ def apply_step(
     snapshot: Optional[Callable[[], List[Tuple[str, str]]]] = None,
     pack_nas: bool = True,
     links: Optional[List[Tuple[str, str]]] = None,
+    relink: Optional[Callable[[], List[Tuple[str, str]]]] = None,
 ) -> Tuple[bool, str]:
     """Copy, verify, re-check and remove one folder. Returns (removed, reason)."""
     with ExitStack() as reservations:
         return _apply_step(
-            step, lidar, nas, dry_run, log, snapshot, pack_nas, links, reservations
+            step,
+            lidar,
+            nas,
+            dry_run,
+            log,
+            snapshot,
+            pack_nas,
+            links,
+            reservations,
+            relink,
         )
 
 
@@ -1274,6 +1396,7 @@ def _apply_step(
     pack_nas: bool,
     links: Optional[List[Tuple[str, str]]],
     reservations: ExitStack,
+    relink: Optional[Callable[[], List[Tuple[str, str]]]] = None,
 ) -> Tuple[bool, str]:
     """Apply a step with destination locks held through removal.
 
@@ -1339,6 +1462,11 @@ def _apply_step(
         return False, (
             f"{git.submodules} submodule(s): their commits live in this checkout's git "
             "directory, which save does not keep - use l to copy the whole checkout"
+        )
+    if step.dest == "save" and git and git.unpushed_tags:
+        return False, (
+            f"{git.unpushed_tags} annotated tag(s) on no remote, which the bundle of "
+            "commits does not keep - push them or use l"
         )
     if step.dest == "save" and git and git.lfs_objects:
         # Any local LFS object may be the only copy: commits and staged changes can point at
@@ -1432,12 +1560,14 @@ def _apply_step(
             return False, str(e)
         receipt["files"] = len(src_man)
         inner = inner_worktrees(src)
+        alternates = inner_alternates(src)
         for t in targets:
             if packed and t.startswith(nas):
-                if inner:
+                if inner or alternates:
+                    what = inner[0][0] if inner else alternates[0]
                     return False, (
-                        f"worktree {inner[0][0]} records absolute paths a tar cannot "
-                        "repair - use l, or --no-pack"
+                        f"{what} records absolute paths a tar cannot repair - use l, or "
+                        "--no-pack"
                     )
                 if any(XATTR_KEY in k for k in src_man):
                     attr = next(k for k in src_man if XATTR_KEY in k)
@@ -1469,6 +1599,11 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_worktrees"] = [w for w, _ in inner]
+            if alternates:
+                problem = repair_alternates(src, t, alternates)
+                if problem:
+                    return False, problem
+                receipt["repaired_alternates"] = alternates
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's
@@ -1528,6 +1663,11 @@ def _apply_step(
         reason = linked_index_blocker(src)
         if reason:
             return False, reason
+    if relink:
+        # A link made into the folder while it was copying (copies can take hours).
+        refs = references_into(src, relink())
+        if refs:
+            return False, f"referenced by symlink {refs[0]}, made during the copy"
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1557,7 +1697,17 @@ def apply_plan(
     for s in steps:
         log(f"{s.dest:6} {human(s.size):>7}  {s.path}")
         try:
-            ok, why = apply_step(s, lidar, nas, dry_run, log, snapshot, pack_nas, links)
+            ok, why = apply_step(
+                s,
+                lidar,
+                nas,
+                dry_run,
+                log,
+                snapshot,
+                pack_nas,
+                links,
+                relink=lambda: link_index(roots),
+            )
         except Exception as e:  # keep going; the folder stays where it was
             ok, why = False, f"error: {e}"
         log(f"  -> {'REMOVED' if ok else 'KEPT'}: {why}")
