@@ -91,8 +91,8 @@ class GitInfo:
     # Worktrees registered to this repository outside the folder: they depend on its .git.
     linked: List[str] = field(default_factory=list)
     lfs_objects: bool = False  # a standalone clone holding Git LFS content in .git/lfs
-    # Initialised submodules. Their object databases live in this checkout's git directory
-    # (.git/modules), which can hold submodule commits no remote has.
+    # Submodules: initialised ones, and any repository retained in .git/modules (a
+    # deinitialised one keeps its objects there), which can hold commits no remote has.
     submodules: int = 0
     # Tracked files marked assume-unchanged or skip-worktree that exist on disk: git status
     # does not report edits to them, so their contents are unknown.
@@ -205,9 +205,29 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     if not g.worktree:
         g.linked = external_worktrees(path)
         g.lfs_objects = has_lfs_objects(path, common.strip())
+        # A deinitialised submodule ("-" in status) can still hold commits only it has in
+        # .git/modules: count every retained module repository, not just initialised ones.
+        retained = retained_modules(common.strip() or os.path.join(path, ".git"))
+        if retained < 0:
+            g.error = g.error or "cannot read .git/modules"
+        g.submodules = max(g.submodules, retained)
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
+
+
+def retained_modules(git_dir: str) -> int:
+    """Submodule repositories kept under git_dir/modules (initialised or not), counted by
+    their HEAD files at any depth; -1 if the directory cannot be read."""
+    root = os.path.join(git_dir, "modules")
+    if not os.path.lexists(root):
+        return 0
+    count, failed = 0, []
+    for d, dirs, files in os.walk(root, onerror=failed.append):
+        if "HEAD" in files and "objects" in dirs:
+            count += 1
+            dirs[:] = [x for x in dirs if x == "modules"]  # nested submodules only
+    return -1 if failed else count
 
 
 def has_lfs_objects(path: str, git_dir: str) -> bool:

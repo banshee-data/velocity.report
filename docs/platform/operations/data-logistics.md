@@ -100,7 +100,8 @@ cannot be read counts as holding content.
 (and present on disk): `git status` cannot show edits to them. Both patches are written as
 plain diffs (no external diff helper or textconv) and checked to apply to `HEAD`, and a
 commit made while `w` runs keeps the checkout.
-`x` and `w` refuse any checkout with initialised submodules: their commits live in the
+`x` and `w` refuse any checkout with submodules, initialised or kept in `.git/modules` after
+`git submodule deinit`: their commits live in the
 checkout's own git directory, which may hold submodule commits no remote has. Use `l`.
 `w` refuses a checkout whose submodule or nested repository has changes, because those are
 whole directories the patch and file list do not capture; use `l` for those.

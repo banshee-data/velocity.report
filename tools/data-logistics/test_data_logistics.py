@@ -1572,6 +1572,30 @@ class FifteenthReviewRegressionTests(Base):
         self.assertTrue(obj.exists())
 
 
+class SeventeenthReviewRegressionTests(Base):
+    def test_deinitialised_submodule_history_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        mod = work / ".git/modules/sub"
+        git(self.tmp, "init", "-q", "--bare", str(mod))
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed), (0, 0))
+        self.assertEqual(g.submodules, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        for dest in ("delete", "save"):
+            with mock.patch.object(dl, "pr_states", NO_PRS):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+            self.assertFalse(ok, dest)
+            self.assertIn("submodule", why)
+        self.assertTrue(mod.exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
