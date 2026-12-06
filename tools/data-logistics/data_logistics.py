@@ -1537,14 +1537,17 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
         for d, dirs, files in os.walk(root):
             if ".git" in dirs:  # before .git is pruned from the walk below
                 out += borrowed_objects(os.path.join(d, ".git"))
+                out += lfs_store_reference(os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
                 out += borrowed_objects(d)
+                out += lfs_store_reference(d)
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
                 # That directory (and a linked worktree's common one) can borrow objects
-                # too, wherever it is kept: --separate-git-dir with --shared.
+                # or name an LFS store too, wherever it is kept: --separate-git-dir.
                 for gd in pointed_git_dirs(os.path.join(d, ".git")):
                     out += borrowed_objects(gd)
+                    out += lfs_store_reference(gd)
             dirs[:] = [
                 x
                 for x in dirs
@@ -1599,6 +1602,16 @@ def pointed_git_dirs(dotgit: str) -> List[str]:
     except (OSError, UnicodeDecodeError):
         pass
     return found
+
+
+def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:
+    """(config, resolved LFS store) when git_dir's config sets lfs.storage: a repository
+    keeping its LFS payloads in another folder depends on that folder like a link."""
+    cfg = os.path.join(git_dir, "config")
+    if not os.path.isfile(cfg):
+        return []
+    store = _lfs_storage(cfg)
+    return [(cfg, store)] if store else []
 
 
 def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:

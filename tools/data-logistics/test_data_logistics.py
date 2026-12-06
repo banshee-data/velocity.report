@@ -2476,6 +2476,32 @@ class ThirtyFirstReviewRegressionTests(Base):
         git(work, "config", "lfs.storage", "custom-lfs")
         self.assertEqual(dl.inner_lfs_storage(str(work)), [])
 
+    def test_outside_lfs_storage_consumer_keeps_the_store(self):
+        supplier = self.tmp / "roots/session"
+        (supplier / "lfs/objects/ab").mkdir(parents=True)
+        (supplier / "lfs/objects/ab/x").write_bytes(b"payload")
+        consumer = self.tmp / "roots/consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        git(consumer, "config", "lfs.storage", str(supplier / "lfs"))
+        links = dl.link_index([str(self.tmp / "roots")])
+        self.assertIn(
+            (str(consumer / ".git/config"), str((supplier / "lfs").resolve())), links
+        )
+        make_tree(supplier, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(supplier), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok)
+        self.assertIn("consumer/.git/config", why)
+        self.assertTrue(supplier.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
