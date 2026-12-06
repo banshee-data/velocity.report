@@ -281,7 +281,8 @@ Anything older than 8 quarters (about two years) is dropped.
   (`git clone --shared`, `objects/info/alternates`), record absolute paths, as does a
   symlink with an absolute target inside the folder; a relative symlink leading outside it
   (`../evidence`) is made absolute in the copy, and an absolute `lfs.storage` inside the
-  folder (in a checkout's or a bare store's config) is pointed at the copy. `w` refuses a changed symlink whose target depends on where
+  folder (in a checkout's or a bare store's config) is pointed at the copy; a relative one
+  leading out of the folder is made absolute so the copy still finds the same store. `w` refuses a changed symlink whose target depends on where
   the checkout is (absolute inside it, or relative out of it); use `l`. In each copy
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,

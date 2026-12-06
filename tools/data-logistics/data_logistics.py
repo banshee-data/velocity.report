@@ -582,31 +582,54 @@ def _git_configs(root: str) -> List[str]:
     return found
 
 
+def _lfs_storage(cfg: str) -> str:
+    """The resolved directory cfg's lfs.storage names, or "" if unset. Git LFS reads a
+    relative value against the repository's git directory, which holds cfg."""
+    rc, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
+    v = os.path.expanduser(v.strip())
+    if rc or not v:
+        return ""
+    return os.path.realpath(os.path.join(os.path.dirname(cfg), v))
+
+
 def inner_lfs_storage(src: str) -> List[str]:
-    """Repository config files inside src whose lfs.storage is an absolute path inside src:
-    the copy would keep its LFS objects in the source (relative paths follow the copy).
-    """
+    """Repository config files inside src whose lfs.storage a copy would misread: an
+    absolute path inside src (the copy would keep using the source) or a relative path
+    leading out of src (the copy would look beside the destination instead). A relative
+    path inside src follows the copy."""
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
         rc, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
         v = os.path.expanduser(v.strip())
-        if rc == 0 and os.path.isabs(v) and _inside(os.path.realpath(v), root):
+        if rc or not v:
+            continue
+        inside = _inside(_lfs_storage(cfg), root)
+        if inside if os.path.isabs(v) else not inside:
             found.append(os.path.relpath(cfg, root))
     return found
 
 
 def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
-    """Point each copied lfs.storage at the same place under dest, and check it is there."""
+    """Point each copied lfs.storage at the same store: under dest if it is inside src,
+    else at its absolute path. Check the copy resolves it there."""
     root, real = os.path.realpath(src), os.path.realpath(dest)
     for rel in configs:
+        old = _lfs_storage(os.path.join(root, rel))
+        if not old:
+            continue
+        new = (
+            os.path.join(real, os.path.relpath(old, root))
+            if _inside(old, root)
+            else old
+        )
         cfg = os.path.join(real, rel)
-        _, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
-        old = os.path.realpath(os.path.expanduser(v.strip()))
-        new = os.path.join(real, os.path.relpath(old, root))
         rc, _ = run(["git", "config", "--file", cfg, "lfs.storage", new])
-        _, got = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
-        if rc or got.strip() != new or (os.path.isdir(old) and not os.path.isdir(new)):
+        if (
+            rc
+            or _lfs_storage(cfg) != os.path.realpath(new)
+            or (os.path.isdir(old) and not os.path.isdir(new))
+        ):
             return f"could not repair lfs.storage in the copied {rel}"
     return ""
 

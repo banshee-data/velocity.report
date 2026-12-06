@@ -2442,6 +2442,40 @@ class ThirtyFirstReviewRegressionTests(Base):
         self.assertIn("alternates", why)
         self.assertTrue(lender.exists())
 
+    def test_outward_relative_lfs_storage_keeps_its_store(self):
+        work = self.repo_with_remote()
+        store = self.tmp / "storage"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        rel = os.path.relpath(store, work / ".git")
+        git(work, "config", "lfs.storage", rel)
+        self.assertEqual(dl.inner_lfs_storage(str(work)), [".git/config"])
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "offload/lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "offload/lidar/wt").resolve()
+        got = subprocess.run(
+            ["git", "config", "--get", "lfs.storage"],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(store.resolve()))
+
+    def test_inward_relative_lfs_storage_follows_the_copy(self):
+        work = self.repo_with_remote()
+        git(work, "config", "lfs.storage", "custom-lfs")
+        self.assertEqual(dl.inner_lfs_storage(str(work)), [])
+
 
 if __name__ == "__main__":
     unittest.main()
