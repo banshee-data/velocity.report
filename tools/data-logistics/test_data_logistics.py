@@ -3171,5 +3171,37 @@ class SharedConfigRepairRegressionTests(Base):
         self.assertTrue(work.exists())
 
 
+class GlobalLfsStorageRegressionTests(Base):
+    def test_global_lfs_storage_inside_the_checkout_follows_the_copy(self):
+        work = self.repo_with_remote()
+        store = work / ".git/custom-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        user_cfg = self.tmp / "user.gitconfig"
+        user_cfg.write_text(f"[lfs]\n\tstorage = {store.resolve()}\n")
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(user_cfg)}):
+            self.assertEqual(dl.inner_lfs_storage(str(work)), [".git/config"])
+            make_tree(work, {}, old=True)
+            g = dl.asdict(dl.git_info(str(work), NO_PRS))
+            with mock.patch.object(dl, "pr_states", NO_PRS):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), "lidar", g),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                    links=[],
+                )
+            self.assertTrue(ok, why)
+            copy = (self.tmp / "lidar/wt").resolve()
+            got = subprocess.run(
+                ["git", "config", "--get", "lfs.storage"],
+                cwd=copy,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+        self.assertEqual(got, str(copy / ".git/custom-lfs"))
+
+
 if __name__ == "__main__":
     unittest.main()

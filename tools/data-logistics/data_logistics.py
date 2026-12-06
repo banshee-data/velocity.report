@@ -874,10 +874,27 @@ def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
         ]
     )
     fields = output.split("\0")
-    if rc or len(fields) < 3:
+    if not rc and len(fields) >= 3:
+        origin, value = fields[:2]
+        return os.path.expanduser(value), origin != f"file:{cfg}"
+    # Global or system settings apply to every repository (git lfs reads them too): one
+    # naming a store inside the folder needs a local override in the copy, written by
+    # the same repair. Relative values resolve per repository and follow the copy.
+    rc, output = run(
+        [
+            "git",
+            "--git-dir",
+            os.path.dirname(cfg),
+            "config",
+            "--includes",
+            "--null",
+            "--get",
+            key,
+        ]
+    )
+    if rc or not output:
         return "", False
-    origin, value = fields[:2]
-    return os.path.expanduser(value), origin != f"file:{cfg}"
+    return os.path.expanduser(output.split("\0")[0]), False
 
 
 def _lfs_storage_path(cfg: str) -> str:
