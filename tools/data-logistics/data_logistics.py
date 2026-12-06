@@ -176,9 +176,11 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
 
 
 def unpushed_refs(worktree: bool) -> List[str]:
-    """Revisions whose commits are lost with the folder: HEAD, plus every local branch of a
-    standalone clone (a linked worktree's branches live on in its main repository)."""
-    return ["HEAD"] + ([] if worktree else ["--branches"]) + ["--not", "--remotes"]
+    """Revisions whose commits are lost with the folder: HEAD, plus every local branch, tag
+    and stash of a standalone clone (a linked worktree's refs live on in its main
+    repository)."""
+    local = [] if worktree else ["--branches", "--tags", "--glob=refs/stash"]
+    return ["HEAD", *local, "--not", "--remotes"]
 
 
 def pr_states(repo: str, _cache: Dict[str, Dict[str, str]] = {}) -> Dict[str, str]:
@@ -254,6 +256,7 @@ def scan(
             snap = None
     out: List[Candidate] = []
     for root in roots:
+        root = os.path.realpath(root)  # absolute and canonical, as lsof reports paths
         try:
             entries = sorted(os.scandir(root), key=lambda e: e.name)
         except OSError:
@@ -354,8 +357,53 @@ def describe(c: Candidate, now: Optional[float] = None) -> str:
 # --------------------------------------------------------------------------- copy + verify
 
 
+# Extended attributes macOS manages itself (provenance, quarantine, Finder and Spotlight
+# metadata). They are not compared; every other attribute is part of the manifest.
+SYSTEM_XATTR_PREFIX = "com.apple."
+XATTR_KEY = "\0xattr:"  # manifest key for an attribute: <relative path>\0xattr:<name>
+
+
+def xattrs(path: str) -> Dict[str, bytes]:
+    """Extended attributes of path (not following a final symlink), system ones left out."""
+    names: List[str] = []
+    if hasattr(os, "listxattr"):  # Linux
+        try:
+            names = os.listxattr(path, follow_symlinks=False)
+            vals = {n: os.getxattr(path, n, follow_symlinks=False) for n in names}
+        except OSError:
+            return {}
+    else:  # macOS: libc listxattr/getxattr with XATTR_NOFOLLOW
+        import ctypes
+
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.listxattr.restype = libc.getxattr.restype = ctypes.c_ssize_t
+        bpath = os.fsencode(path)
+        size = libc.listxattr(bpath, None, 0, 1)
+        if size <= 0:
+            return {}
+        buf = ctypes.create_string_buffer(size)
+        size = libc.listxattr(bpath, buf, size, 1)
+        names = [
+            n.decode("utf-8", "surrogateescape")
+            for n in buf.raw[:size].split(b"\0")
+            if n
+        ]
+        vals = {}
+        for n in names:
+            bn = n.encode("utf-8", "surrogateescape")
+            vsize = libc.getxattr(bpath, bn, None, 0, 0, 1)
+            if vsize < 0:
+                continue
+            vbuf = ctypes.create_string_buffer(max(vsize, 1))
+            got = libc.getxattr(bpath, bn, vbuf, vsize, 0, 1)
+            vals[n] = vbuf.raw[: max(got, 0)]
+    return {n: v for n, v in vals.items() if not n.startswith(SYSTEM_XATTR_PREFIX)}
+
+
 def manifest(root: str) -> Dict[str, str]:
-    """Relative path -> sha256 for files, 'link:<target>' for symlinks, under root."""
+    """Relative path -> sha256 for files, 'link:<target>' for symlinks, under root; plus
+    <path>\0xattr:<name> -> sha256 of the value for each non-system extended attribute.
+    """
     out: Dict[str, str] = {}
     for d, dirs, files in os.walk(root):
         for name in dirs + files:
@@ -363,12 +411,15 @@ def manifest(root: str) -> Dict[str, str]:
             rel = os.path.relpath(p, root)
             if os.path.islink(p):
                 out[rel] = "link:" + os.readlink(p)
-            elif name in files:
+                continue
+            if name in files:
                 h = hashlib.sha256()
                 with open(p, "rb") as f:
                     for chunk in iter(lambda: f.read(1 << 20), b""):
                         h.update(chunk)
                 out[rel] = h.hexdigest()
+            for an, av in xattrs(p).items():
+                out[rel + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
     return out
 
 
@@ -376,13 +427,27 @@ def compare(src: Dict[str, str], dst: Dict[str, str]) -> List[str]:
     """Differences that make a copy unverified (destination extras are allowed)."""
     probs = [f"missing {p}" for p in src if p not in dst]
     probs += [f"differs {p}" for p in src if p in dst and dst[p] != src[p]]
-    return probs
+    return [p.replace(XATTR_KEY, " extended attribute ") for p in probs]
 
 
-def rsync(src: str, dst: str) -> Tuple[int, str]:
+def copy_tree(src: str, dst: str) -> Tuple[int, str]:
+    """Copy src's contents into dst, keeping symlinks, modes, times and extended attributes.
+
+    macOS ships openrsync, which cannot copy extended attributes, so ditto is used there.
+    """
     os.makedirs(dst, exist_ok=True)
+    if shutil.which("ditto"):
+        cmd = ["ditto", src, dst]
+    else:
+        cmd = [
+            "rsync",
+            "-aX",
+            "--partial",
+            src.rstrip("/") + "/",
+            dst.rstrip("/") + "/",
+        ]
     p = subprocess.run(
-        ["rsync", "-a", "--partial", src.rstrip("/") + "/", dst.rstrip("/") + "/"],
+        cmd,
         capture_output=True,
         text=True,
         stdin=subprocess.DEVNULL,
@@ -701,7 +766,9 @@ def apply_step(
 
     Git state is read again here rather than trusted from the plan: a checkout can gain
     uncommitted files or commits between the scan and the move."""
-    src = step.path
+    # lsof reports canonical absolute paths: match against the same form, or a relative
+    # --root or a symlinked root (/tmp -> /private/tmp) would never match an open file.
+    src = os.path.realpath(step.path)
     if not os.path.isdir(src):
         return False, "already gone"
 
@@ -774,7 +841,8 @@ def apply_step(
         ok, why, info = save_work(src, asdict(git), targets[0] + ".work", log)
         if not ok:
             return False, why
-        receipt.update(saved=targets[0] + ".work", files=len(info["files"]))
+        saved_files = info["files"]
+        receipt.update(saved=targets[0] + ".work", files=len(saved_files))
         receipt["unpushed_commits"] = info["unpushed_commits"]
         targets = []
     if targets:
@@ -783,6 +851,12 @@ def apply_step(
         receipt["files"] = len(src_man)
         for t in targets:
             if packed and t.startswith(nas):
+                if any(XATTR_KEY in k for k in src_man):
+                    attr = next(k for k in src_man if XATTR_KEY in k)
+                    attr = attr.replace(XATTR_KEY, " extended attribute ")
+                    return False, (
+                        f"{attr}: a tar would drop it - use l, or --no-pack to copy file by file"
+                    )
                 log(f"  packing to {t}.tar")
                 os.makedirs(os.path.dirname(t), exist_ok=True)
                 pack(src, t + ".tar", name)
@@ -795,9 +869,9 @@ def apply_step(
                     return False, f"{t}.tar: {len(probs)} problems, e.g. {probs[0]}"
                 continue
             log(f"  copying to {t}")
-            rc, err = rsync(src, t)
-            if rc not in (0, 24):  # 24: some source files vanished during the copy
-                return False, f"rsync to {t} failed ({rc}): {err[:200]}"
+            rc, err = copy_tree(src, t)
+            if rc:
+                return False, f"copy to {t} failed ({rc}): {err[:200]}"
             log(f"  verifying {t}")
             probs = compare(src_man, manifest(t))
             if probs:
@@ -819,6 +893,22 @@ def apply_step(
     moved = changed_since(src, start) if step.dest != "delete" else []
     if moved:
         return False, f"{len(moved)} entries changed during the copy, e.g. {moved[0]}"
+    # mtimes miss a file renamed in with its old timestamp: compare the whole source with
+    # what was verified, both ways, before removing it.
+    if step.dest == "save":
+        try:
+            now_files = hash_paths(src, work_paths(src))
+        except WorkNotSaveable as e:
+            return False, f"{e} after the save"
+        if now_files != saved_files:
+            diff = sorted(set(now_files.items()) ^ set(saved_files.items()))
+            return False, f"changed files differ from what was saved, e.g. {diff[0][0]}"
+    elif step.dest != "delete":
+        log("  re-reading the source")
+        final = manifest(src)
+        if final != src_man:
+            extra = compare(final, src_man) or compare(src_man, final)
+            return False, f"source changed during the copy: {extra[0]}"
     busy = in_use()
     if busy:
         return False, busy

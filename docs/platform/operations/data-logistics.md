@@ -76,13 +76,13 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 
 `w` writes `<lidar dest>/<folder name>.work/` and verifies it before removing the checkout:
 
-| File              | Contents                                                                        |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `files.tar`       | every modified, added and untracked file as it was on disk                      |
-| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout                      |
-| `staged.patch`    | `git diff --cached --binary`: the index, which can differ from the file on disk |
-| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local branch)          |
-| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256           |
+| File              | Contents                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `files.tar`       | every modified, added and untracked file as it was on disk                            |
+| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout                            |
+| `staged.patch`    | `git diff --cached --binary`: the index, which can differ from the file on disk       |
+| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local branch, tag and stash) |
+| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256                 |
 
 `files.tar` is read back and every file's hash is checked; the bundle passes
 `git bundle verify`. Ignored files (build output, caches) are not saved. Use `l` for a
@@ -110,18 +110,23 @@ For each selected folder, in order:
 2. Pick a destination name nothing has used: `<folder name>`, or `<folder name>-2` and so on
    if an earlier offload of a same-named folder is already there. Nothing is overwritten.
 3. Hash every file in the source (SHA-256). Symlinks are recorded by target, not followed.
-4. `rsync -a` to each destination. On the NAS, a folder with 2,000 files or more is written
+4. Copy to each destination with `ditto` on macOS (`rsync -aX` elsewhere), which keeps symlinks,
+   modes, times and extended attributes. On the NAS, a folder with 2,000 files or more is written
    instead as one uncompressed `<name>.tar`, which turns hours of per-file round trips into
    one sequential write. `--no-pack` turns this off. Copies to lidar are always plain folders.
 5. Re-read and hash every destination file (or every file inside the tar), and compare it
    with the source manifest. Any missing or different file keeps the source.
+   Extended attributes are part of the manifest (except the `com.apple.*` ones macOS
+   manages), so one that did not survive the copy keeps the source. A tar cannot hold
+   them: a folder with such attributes is kept rather than packed; use `l` or `--no-pack`.
 6. For a linked worktree, write `<name>.unpushed.bundle` beside each copy when it has commits
    on no remote. The copy's `.git` is only a pointer into the main repository, and a detached
    `HEAD`'s commits would otherwise become unreachable once the worktree is removed.
 7. Write `<name>.data-logistics-receipt.json` next to each copy. It holds the manifest, the
    source path, branch, `HEAD` and the times.
 8. Keep the source if anything inside it changed after the copy started, or if a process
-   now has a file open in it. For `x`, check the git state once more.
+   now has a file open in it. The whole source is hashed again and compared with what was
+   verified, which also catches a file moved in with an old timestamp. For `x`, check the git state once more.
 9. Remove the source, and append the receipt to
    `~/.local/state/data-logistics/receipts.jsonl`.
 

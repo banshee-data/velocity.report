@@ -231,8 +231,8 @@ class MoveTests(Base):
             Path(dst, "c.txt").write_bytes(b"HELLO")
             return rc
 
-        real = dl.rsync
-        with mock.patch.object(dl, "rsync", corrupt):
+        real = dl.copy_tree
+        with mock.patch.object(dl, "copy_tree", corrupt):
             ok, why = dl.apply_step(
                 self.step("lidar"),
                 self.lidar,
@@ -249,8 +249,8 @@ class MoveTests(Base):
             Path(src, "new.txt").write_text("late")
             return real(src, dst)
 
-        real = dl.rsync
-        with mock.patch.object(dl, "rsync", touch_then_copy):
+        real = dl.copy_tree
+        with mock.patch.object(dl, "copy_tree", touch_then_copy):
             ok, why = dl.apply_step(
                 self.step("lidar"),
                 self.lidar,
@@ -649,6 +649,134 @@ class SecondReviewRegressionTests(Base):
         dl.remove(str(src), None)
         self.assertFalse(src.exists())
         self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+
+
+def set_xattr(path, name, value: bytes):
+    if hasattr(os, "setxattr"):
+        os.setxattr(path, name, value)
+    else:
+        subprocess.run(["xattr", "-w", name, value.decode(), str(path)], check=True)
+
+
+class ThirdReviewRegressionTests(Base):
+    """One test per finding from the third review."""
+
+    def test_tag_only_commits_in_a_standalone_clone_are_unpushed(self):
+        work = self.repo_with_remote()
+        (work / "t.txt").write_text("only reachable from a tag")
+        git(work, "add", "t.txt")
+        git(work, "commit", "-q", "-m", "tagged")
+        git(work, "tag", "keep-me")
+        git(work, "reset", "-q", "--hard", "origin/main")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        git(
+            restored,
+            "fetch",
+            "-q",
+            os.path.join(lidar, "wt.work/unpushed.bundle"),
+            "refs/tags/keep-me:refs/tags/keep-me",
+        )
+        git(restored, "checkout", "-q", "keep-me")
+        self.assertEqual((restored / "t.txt").read_text(), "only reachable from a tag")
+
+    def test_file_renamed_in_with_an_old_mtime_keeps_the_source(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        late = self.tmp / "late.txt"
+        late.write_text("finished by another job")
+        old = time.time() - 5 * 86400
+        os.utime(late, (old, old))
+        real = dl.copy_tree
+
+        def copy_then_rename_in(s, d):
+            rc = real(s, d)
+            os.rename(late, src / "late.txt")
+            os.utime(src, (old, old))  # hide the root directory change as well
+            return rc
+
+        with mock.patch.object(dl, "copy_tree", copy_then_rename_in):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "lidar"),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("source changed during the copy", why)
+        self.assertTrue((src / "late.txt").exists())
+
+    def test_extended_attributes_are_copied_and_verified(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        set_xattr(src / "a.txt", "user.evidence", b"keep")
+        man = dl.manifest(str(src))
+        self.assertIn("a.txt" + dl.XATTR_KEY + "user.evidence", man)
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("a tar would drop it", why)
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"), lidar, "", log=lambda s: None, snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertEqual(
+            dl.xattrs(os.path.join(lidar, "scratch/a.txt")), {"user.evidence": b"keep"}
+        )
+
+    def test_lost_extended_attribute_fails_verification(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        set_xattr(src / "a.txt", "user.evidence", b"keep")
+
+        def plain_copy(s, d):
+            os.makedirs(d, exist_ok=True)
+            Path(d, "a.txt").write_bytes(b"a")
+            return 0, ""
+
+        with mock.patch.object(dl, "copy_tree", plain_copy):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "lidar"),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("missing a.txt extended attribute user.evidence", why)
+
+    def test_relative_root_still_matches_open_files(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        cwd = os.getcwd()
+        os.chdir(self.tmp)
+        try:
+            found = dl.scan(["roots"], min_bytes=0, with_git=False, with_lsof=False)
+            self.assertTrue(os.path.isabs(found[0].path))
+            step = dl.Step("roots/scratch", "lidar")
+            snap = lambda: [("python", str(src / "a.txt"))]  # noqa: E731
+            ok, why = dl.apply_step(step, str(self.tmp / "l"), "", snapshot=snap)
+        finally:
+            os.chdir(cwd)
+        self.assertEqual((ok, why), (False, "open by python"))
 
 
 class FormatTests(unittest.TestCase):
