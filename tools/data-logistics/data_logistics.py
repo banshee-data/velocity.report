@@ -1542,18 +1542,15 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
         log(f"  indexing symlinks under {root}")
         for d, dirs, files in os.walk(root):
             if ".git" in dirs:  # before .git is pruned from the walk below
-                out += borrowed_objects(os.path.join(d, ".git"))
-                out += lfs_store_reference(os.path.join(d, ".git"))
+                out += git_dir_references(os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
-                out += borrowed_objects(d)
-                out += lfs_store_reference(d)
+                out += git_dir_references(d)
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
                 # That directory (and a linked worktree's common one) can borrow objects
                 # or name an LFS store too, wherever it is kept: --separate-git-dir.
                 for gd in pointed_git_dirs(os.path.join(d, ".git")):
-                    out += borrowed_objects(gd)
-                    out += lfs_store_reference(gd)
+                    out += git_dir_references(gd)
             dirs[:] = [
                 x
                 for x in dirs
@@ -1608,6 +1605,31 @@ def pointed_git_dirs(dotgit: str) -> List[str]:
     except (OSError, UnicodeDecodeError):
         pass
     return found
+
+
+# Places in a git directory where a storage symlink can stand in for a real directory
+# (git dir itself: lfs, objects, modules ...; then their immediate children).
+GIT_DIR_LINK_PARENTS = ("", "lfs", "objects", "objects/info", "modules", "info")
+
+
+def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
+    """Everything a git directory depends on outside itself: borrowed objects, a configured
+    LFS store, and storage symlinks inside it (.git/lfs -> elsewhere), which the walk never
+    reaches because it does not descend into git directories."""
+    out = borrowed_objects(git_dir) + lfs_store_reference(git_dir)
+    for parent in GIT_DIR_LINK_PARENTS:
+        base = os.path.join(git_dir, parent) if parent else git_dir
+        if os.path.islink(base) and parent:
+            continue  # already recorded from its own parent
+        try:
+            names = os.listdir(base)
+        except OSError:
+            continue
+        for name in names:
+            p = os.path.join(base, name)
+            if os.path.islink(p):
+                out.extend((p, target) for target in link_targets(p))
+    return out
 
 
 def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:

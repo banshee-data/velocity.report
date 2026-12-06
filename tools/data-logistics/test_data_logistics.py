@@ -2539,6 +2539,32 @@ class LfsIndirectReferenceRegressionTests(Base):
                     (alias / "objects/ab/cd/payload").read_bytes(), b"LFS data"
                 )
 
+    def test_lfs_symlink_inside_outside_git_dir_keeps_the_store(self):
+        supplier = self.tmp / "roots/session"
+        (supplier / "lfs/objects").mkdir(parents=True)
+        (supplier / "lfs/objects/payload").write_bytes(b"payload")
+        consumer = self.tmp / "roots/consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        (consumer / ".git/lfs").symlink_to(supplier / "lfs")
+        links = dl.link_index([str(self.tmp / "roots")])
+        self.assertIn(
+            (str(consumer / ".git/lfs"), str((supplier / "lfs").resolve())), links
+        )
+        make_tree(supplier, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(supplier), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok)
+        self.assertIn("consumer/.git/lfs", why)
+        self.assertTrue(supplier.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
