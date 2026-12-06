@@ -185,6 +185,7 @@ struct StreetReference: Sendable {
     @Published var tool: StreetPaintTool = .select {
         didSet {
             guard tool != oldValue else { return }
+            lineAction = nil
             drawing = []
             cursor = nil
             joinFirst = nil
@@ -467,6 +468,13 @@ struct StreetReference: Sendable {
         var reasons = [String]()
         if loadedToken == nil { reasons.append("No marks read for this site yet.") }
         if !edit.isDirty { reasons.append("No changes to save.") }
+        if edit.marks.contains(where: {
+            $0.kind == .stopLine
+                && ($0.tags["source_ref"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    .isEmpty
+        }) {
+            reasons.append("Enter a measurement source for the painted stop line.")
+        }
         if !drawing.isEmpty { reasons.append("Finish or cancel the mark being drawn first.") }
         if author.trimmingCharacters(in: .whitespaces).isEmpty {
             reasons.append(
@@ -664,6 +672,67 @@ struct StreetReference: Sendable {
         edit.add(mark)
         selectedKey = mark.key
         savedMessage = nil
+        refresh()
+    }
+
+    /// Seed once from saved source rows. Subsequent edits use the polygon handles.
+    func createStopZone(laneID: String, crossingID: String, depth: Double) {
+        guard !edit.isDirty, depth.isFinite, depth > 0, let line = selected, line.kind == .stopLine,
+            line.points.count == 2, let lane = edit.mark(laneID), lane.kind == .travelLane,
+            lane.points.count >= 2, let cross = edit.mark(crossingID),
+            cross.tags["surface"] == "crossing"
+        else { return }
+        let midpoint = (line.plan[0] + line.plan[1]) / 2
+        let path = lane.plan
+        let candidates = (0..<(path.count - 1)).filter { path[$0] != path[$0 + 1] }
+        guard
+            let station = candidates.min(by: {
+                StreetGeometry.closestOnSegment(midpoint, path[$0], path[$0 + 1]).distance
+                    < StreetGeometry.closestOnSegment(midpoint, path[$1], path[$1 + 1]).distance
+            })
+        else { return }
+        let d = path[station + 1] - path[station]
+        let width = line.plan[1] - line.plan[0]
+        guard simd_length(d) > 0, abs(width.x * d.y - width.y * d.x) / simd_length(d) > 1e-6 else {
+            return
+        }
+        let shift = depth * d / simd_length(d)
+        let upstream = line.plan.map { point -> SIMD3<Double> in
+            let p = point - shift
+            return SIMD3(p, reference.groundZ(at: p))
+        }
+        var tags = [
+            "analysis": "directed_stop_zone_v1", "length_m": String(depth),
+            "lane_segment": String(station),
+        ]
+        for (role, source) in [("stop_line", line), ("lane", lane), ("crosswalk", cross)] {
+            guard !source.rowID.isEmpty else { return }
+            tags[role] = source.featureID
+            tags[role + "_row"] = source.rowID
+        }
+        let zone = StreetMark(
+            key: newKey(), featureID: "", kind: .stopZone,
+            points: upstream + [line.points[1], line.points[0]], tags: tags)
+        edit.add(zone)
+        selectedKey = zone.key
+        refresh()
+    }
+
+    enum LineAction { case extendStart, extendEnd, moveStart }
+    @Published var lineAction: LineAction?
+
+    @Published var mergeKey: String? { didSet { refresh() } }
+
+    var mergePreview: StreetMark? {
+        guard !edit.isDirty, let a = selected, let b = edit.mark(mergeKey) else { return nil }
+        return StreetUseEditing.merged(a, b)
+    }
+
+    func applyMerge() {
+        guard let merged = mergePreview, let other = mergeKey else { return }
+        edit.change(
+            edit.marks.filter { $0.key != other }.map { $0.key == merged.key ? merged : $0 })
+        mergeKey = nil
         refresh()
     }
 
@@ -936,7 +1005,7 @@ struct StreetReference: Sendable {
         excluding key: String?, lane: Bool = false
     ) -> [StreetGeometry.SnapTarget] {
         reference.targets + (lane ? [] : reference.markings)
-            + edit.marks.filter { $0.key != key }.map {
+            + edit.marks.filter { $0.key != key && $0.kind != .stopZone }.map {
                 StreetGeometry.SnapTarget(
                     id: $0.key, layer: .mark, points: $0.plan, closed: $0.kind.closed)
             }
@@ -957,6 +1026,12 @@ struct StreetReference: Sendable {
     ) -> (point: SIMD3<Double>, snapped: Bool)? {
         guard let plan else { return nil }
         let site = plan.sitePoint(atView: p, size: viewSize)
+        if key.flatMap({ edit.mark($0)?.kind }) == .stopZone
+            || key.flatMap({ edit.mark($0)?.kind }) == .stopLine
+            || (key == nil && tool == .stopLine)
+        {
+            return (SIMD3(site, reference.groundZ(at: site)), false)
+        }
         let lane = placingLane(excluding: key)
         var snap = StreetGeometry.snap(site, to: snapTargets(excluding: key, lane: lane))
         if lane, snap.on != .vertex,
@@ -1013,7 +1088,7 @@ struct StreetReference: Sendable {
 
     func mouseDown(at p: CGPoint) {
         guard isPainting, let plan else { return }
-        if tool == .select, let mark = selected {
+        if tool == .select, lineAction == nil, let mark = selected {
             if let index = vertex(of: mark, atView: p) {
                 gesture = .vertex(key: mark.key, index: index, start: p)
                 dragPoint = mark.points[index]
@@ -1073,6 +1148,35 @@ struct StreetReference: Sendable {
 
     private func click(at p: CGPoint, clickCount: Int) {
         if tool == .select {
+            if let action = lineAction, let mark = selected, !mark.kind.closed,
+                let target = point(atView: p, excluding: mark.key)?.point,
+                let first = mark.points.first
+            {
+                edit.update(mark.key) { original in
+                    var next = original
+                    switch action {
+                    case .moveStart:
+                        let dx = target.x - first.x
+                        let dy = target.y - first.y
+                        next.points = original.points.map {
+                            let xy = PlanPoint($0.x + dx, $0.y + dy)
+                            return SIMD3(xy, reference.groundZ(at: xy))
+                        }
+                    case .extendStart, .extendEnd:
+                        guard mark.kind == .travelLane, !mark.points.contains(target) else {
+                            return original
+                        }
+                        if action == .extendStart {
+                            next.points.insert(target, at: 0)
+                        } else {
+                            next.points.append(target)
+                        }
+                    }
+                    return next
+                }
+                lineAction = nil
+                return
+            }
             selectedKey = mark(atView: p)?.key
             if selectedKey == nil { proposals.selectedID = proposal(atView: p)?.featureID }
             return
@@ -1219,6 +1323,10 @@ struct StreetReference: Sendable {
     var scene: StreetPaintScene {
         var scene = StreetPaintScene()
         scene.marks = edit.marks
+        if let preview = mergePreview {
+            scene.marks =
+                scene.marks.filter { $0.key != mergeKey && $0.key != preview.key } + [preview]
+        }
         if case .vertex(let key, let index, _) = gesture, let dragPoint,
             let i = scene.marks.firstIndex(where: { $0.key == key })
         {
