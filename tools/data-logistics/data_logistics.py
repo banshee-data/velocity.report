@@ -626,6 +626,80 @@ def _module_configs(git_dir: str) -> List[str]:
     return found
 
 
+INCLUDE_KEYS = r"^include(if\..*)?\.path$"
+
+
+def inner_includes(src: str) -> List[Tuple[str, str, str]]:
+    """(config file relative to src, key, value) for each include.path or includeIf.*.path
+    a copy would misread: an absolute path inside src (the copy would keep reading the
+    source's file) or a relative one leading out of it. Git reads a relative include
+    against the file holding it. Included files inside src are checked too."""
+    root = os.path.realpath(src)
+    queue, seen, found = list(_git_configs(root)), set(), []
+    while queue:
+        cfg = queue.pop()
+        if cfg in seen:
+            continue
+        seen.add(cfg)
+        rc, out = run(
+            ["git", "config", "--file", cfg, "--null", "--get-regexp", INCLUDE_KEYS]
+        )
+        if rc:
+            continue
+        for record in out.split("\0"):
+            if "\n" not in record:
+                continue
+            key, value = record.split("\n", 1)
+            path = os.path.expanduser(value)
+            target = os.path.realpath(os.path.join(os.path.dirname(cfg), path))
+            inside = _inside(target, root)
+            if inside and os.path.isfile(target):
+                queue.append(target)
+            if inside if os.path.isabs(path) else not inside:
+                found.append((os.path.relpath(cfg, root), key, value))
+    return found
+
+
+def repair_includes(src: str, dest: str, items: List[Tuple[str, str, str]]) -> str:
+    """Point each such include in the copy at the same file: under dest if it is inside
+    src, else at its absolute path. Check the copy's config then names it."""
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel, key, value in items:
+        holder = os.path.join(root, rel)
+        old = os.path.realpath(
+            os.path.join(os.path.dirname(holder), os.path.expanduser(value))
+        )
+        new = (
+            os.path.join(real, os.path.relpath(old, root))
+            if _inside(old, root)
+            else old
+        )
+        cfg = os.path.join(real, rel)
+        rc, _ = run(
+            [
+                "git",
+                "config",
+                "--file",
+                cfg,
+                "--fixed-value",
+                "--replace-all",
+                key,
+                new,
+                value,
+            ]
+        )
+        _, got = run(["git", "config", "--file", cfg, "--null", "--get-all", key])
+        values = got.split("\0")
+        if (
+            rc
+            or new not in values
+            or value in values
+            or (os.path.isfile(old) and not os.path.isfile(new))
+        ):
+            return f"could not repair {key} in the copied {rel}"
+    return ""
+
+
 def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
     """Value and origin in this copy's actual Git-directory context."""
     rc, output = run(
@@ -2244,12 +2318,22 @@ def _apply_step(
         abs_links = inner_absolute_links(src)
         lfs_stores = inner_lfs_storage(src)
         work_trees = inner_core_worktree(src)
+        includes = inner_includes(src)
         for t in targets:
             if packed and t.startswith(nas):
-                if inner or alternates or abs_links or lfs_stores or work_trees:
-                    what = (inner and inner[0][0]) or (
-                        alternates or abs_links or lfs_stores or work_trees
-                    )[0]
+                if (
+                    inner
+                    or alternates
+                    or abs_links
+                    or lfs_stores
+                    or work_trees
+                    or includes
+                ):
+                    what = (
+                        (inner and inner[0][0])
+                        or (includes and includes[0][0])
+                        or (alternates or abs_links or lfs_stores or work_trees)[0]
+                    )
                     return False, (
                         f"{what} records absolute paths a tar cannot repair - use l, or "
                         "--no-pack"
@@ -2294,6 +2378,12 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_links"] = abs_links
+            if includes:
+                # Before the settings below, whose effective values read the includes.
+                problem = repair_includes(src, t, includes)
+                if problem:
+                    return False, problem
+                receipt["repaired_includes"] = [r for r, _, _ in includes]
             if work_trees:
                 problem = repair_core_worktree(src, t, work_trees)
                 if problem:

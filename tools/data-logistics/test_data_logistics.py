@@ -2924,5 +2924,50 @@ class RetainedModuleReferenceRegressionTests(Base):
         self.assertEqual(got, str(copy / ".git/modules/module/custom-lfs"))
 
 
+class IncludeRelocationRegressionTests(Base):
+    def test_absolute_internal_include_follows_the_copy(self):
+        work = self.repo_with_remote()
+        extra = work / ".git/extra.inc"
+        extra.write_text('[remote "mirror"]\n\turl = https://example.invalid/m.git\n')
+        git(work, "config", "include.path", str(extra.resolve()))
+        self.assertEqual(
+            dl.inner_includes(str(work)),
+            [(".git/config", "include.path", str(extra.resolve()))],
+        )
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/wt").resolve()
+        got = subprocess.run(
+            ["git", "config", "--get", "include.path"],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy / ".git/extra.inc"))
+        url = subprocess.run(
+            ["git", "config", "--get", "remote.mirror.url"],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(url, "https://example.invalid/m.git")
+
+    def test_relative_internal_include_needs_no_repair(self):
+        work = self.repo_with_remote()
+        (work / ".git/extra.inc").write_text("[core]\n\tautocrlf = false\n")
+        git(work, "config", "include.path", "extra.inc")
+        self.assertEqual(dl.inner_includes(str(work)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
