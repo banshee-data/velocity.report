@@ -125,14 +125,19 @@ struct IdentityTimeline {
 
     func moments(for ids: [String]) -> [IdentityMoment] {
         var previous: IdentityRotation?
+        var seenInSegment = Set<String>()
         let relevant = Set(ids)
         return rotations.values.sorted { $0.index < $1.index }.compactMap { rotation in
-            defer { previous = rotation }
             let current = Set(rotation.sources.keys).intersection(relevant)
-            guard !current.isEmpty else { return nil }
-            guard let previous, rotation.index > 0, previous.index == rotation.index - 1 else {
-                return IdentityMoment(rotation: rotation, kind: .start)
+            defer {
+                previous = rotation
+                seenInSegment.formUnion(current)
             }
+            guard let previous, rotation.index > 0, previous.index == rotation.index - 1 else {
+                seenInSegment.removeAll()
+                return current.isEmpty ? nil : IdentityMoment(rotation: rotation, kind: .start)
+            }
+            guard !current.isEmpty else { return nil }
             let prior = Set(previous.sources.keys).intersection(relevant)
             if current.count > 1 && prior.count < 2 {
                 return IdentityMoment(rotation: rotation, kind: .overlap)
@@ -140,8 +145,12 @@ struct IdentityTimeline {
             if current.count == 1, !prior.isEmpty, current != prior {
                 return IdentityMoment(rotation: rotation, kind: .handoff)
             }
+            if prior.isEmpty, current.isDisjoint(with: seenInSegment) {
+                return IdentityMoment(rotation: rotation, kind: .start)
+            }
             if current.contains(where: {
-                rotation.sources[$0]?.observed == true && previous.sources[$0]?.observed != true
+                seenInSegment.contains($0) && rotation.sources[$0]?.observed == true
+                    && previous.sources[$0]?.observed != true
             }) {
                 return IdentityMoment(rotation: rotation, kind: .reacquired)
             }

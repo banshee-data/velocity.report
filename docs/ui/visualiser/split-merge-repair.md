@@ -15,7 +15,8 @@ an observed row, a coasted row and an absent source. A dashed box has recorded m
 
 - Use comma and full stop to step the normal native replay one frame at a time. Use
   Option–Shift–Left/Right to find events in rotations already visited. A skipped part of the
-  recording leaves a break in the inspected timeline.
+  recording leaves a break in the inspected timeline. A first-seen source starts a segment;
+  reacquisition requires evidence that the same source was present in that visited segment.
 - **Open masks** reads an annotation pack and its saved revision. A mask appears when source frame
   ID and timestamp agree and the replay contains every packet from that sample. One extra
   replay packet is allowed at the rotation edge. Purple indicates reviewed membership and

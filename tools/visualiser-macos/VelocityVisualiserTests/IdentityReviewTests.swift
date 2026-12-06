@@ -61,6 +61,21 @@ struct IdentityReviewTests {
         #expect(timeline.moments(for: ["car"]).map(\.kind) == [.start, .reacquired, .start])
     }
 
+    @Test func firstSeenSourceStartsAndOnlyReturnsWithinVisitedSegmentReacquire() {
+        var timeline = IdentityTimeline()
+        for frame in [
+            rotation(at: 100, [("other", 0, 1)]),
+            rotation(at: 101, [("car", 0, 2)]),
+            rotation(at: 102, []),
+            rotation(at: 103, [("car", 0, 3)]),
+            rotation(at: 105, []),
+            rotation(at: 106, [("car", 0, 4)]),
+        ] { timeline.record(frame) }
+        let moments = timeline.moments(for: ["car"])
+        #expect(moments.map(\.rotation.timestamp) == [101, 103, 106])
+        #expect(moments.map(\.kind) == [.start, .reacquired, .start])
+    }
+
     @Test func saveReopenAndUndoPreserveTheTimedSplitAndRawRows() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
             UUID().uuidString, isDirectory: true)
