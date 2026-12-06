@@ -2877,6 +2877,52 @@ class RetainedModuleReferenceRegressionTests(Base):
         self.assertIn("modules/module", why)
         self.assertTrue(lender.exists())
 
+    def test_deinitialised_submodule_lfs_storage_follows_the_copy(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        (sub_src / "s.txt").write_text("s")
+        git(sub_src, "add", "s.txt")
+        git(sub_src, "commit", "-q", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        module_git = (work / ".git/modules/module").resolve()
+        store = module_git / "custom-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        git(work / "module", "config", "lfs.storage", str(store))
+        git(work, "submodule", "deinit", "-q", "-f", "module")
+        self.assertIn(".git/modules/module/config", dl.inner_lfs_storage(str(work)))
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/wt").resolve()
+        dest = str(copy / ".git/modules/module/config")
+        got = subprocess.run(
+            ["git", "config", "--file", dest, "--get", "lfs.storage"],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy / ".git/modules/module/custom-lfs"))
+
 
 if __name__ == "__main__":
     unittest.main()

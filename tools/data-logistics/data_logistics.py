@@ -604,7 +604,26 @@ def _git_configs(root: str) -> List[str]:
             and os.path.isfile(os.path.join(d, "config"))
         ):
             found.append(os.path.join(d, "config"))
+    # Submodule repositories retained in a git directory's modules/ (deinitialised ones
+    # have no working-tree .git pointer to find them by), nested modules included.
+    for cfg in list(found):
+        found += _module_configs(os.path.dirname(cfg))
     return list(dict.fromkeys(found))
+
+
+def _module_configs(git_dir: str) -> List[str]:
+    """config files of the module repositories under git_dir/modules, recursively."""
+    modules = os.path.join(git_dir, "modules")
+    if not os.path.isdir(modules) or os.path.islink(modules):
+        return []
+    found = []
+    for d, dirs, files in os.walk(modules):
+        if "HEAD" in files and "objects" in dirs:
+            if "config" in files:
+                found.append(os.path.join(d, "config"))
+            found += _module_configs(d)
+            dirs[:] = []
+    return found
 
 
 def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
