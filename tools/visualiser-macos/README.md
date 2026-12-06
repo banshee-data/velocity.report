@@ -128,6 +128,7 @@ probabilities; the operation saves no reference and does not update the online t
 
 The full workflow is in
 [point-annotation-tool.md](../../docs/lidar/operations/point-annotation-tool.md).
+The [Marina–Broderick annotation checkpoint](../../docs/lidar/operations/marina-broderick-annotation-checkpoint.md) records a paired pack and replay for review.
 
 ### Aligning a capture with Gerardus
 
