@@ -7,7 +7,7 @@ import {
 import { mountFeaturedTrack } from "./home-survey-track.js";
 import { mountMarinaCrosswalkExtents } from "./marina-crosswalk-extents.js";
 import { marinaCrosswalkPaint } from "./marina-review-editor.js";
-import { marinaTrackReview } from "./marina-track-review.js";
+import { marinaHomepageTrackReview } from "./marina-track-review.js";
 import {
   MARINA_MINIMUM_BOUNDARY_COLOUR,
   marinaMinimumBoundary,
@@ -49,7 +49,7 @@ async function mountHomeSurvey(root) {
   let minimumTrailSeconds = HOME_MINIMUM_TRACK_SECONDS;
   let previewShortTrails = false;
   let tracks;
-  const { assets } = root.dataset;
+  const { assets, replayAssets } = root.dataset;
   if (debug) {
     root.classList.add("home-survey--debug");
     canvas.tabIndex = 0;
@@ -59,10 +59,11 @@ async function mountHomeSurvey(root) {
   try {
     session = await mountScenePlayer({
       canvas,
-      manifestURL: `${assets}/manifest.json`,
+      manifestURL: `${replayAssets}/manifest.json`,
       ui: {
         siteId,
-        reviewFrameFor: marinaTrackReview,
+        reviewFrameFor: marinaHomepageTrackReview,
+        fullRateTrailMode: "linear",
         northAzimuthDeg,
         fixedCamera: start,
         startPaused: true,

@@ -1,13 +1,9 @@
-// Reviewed tracks for one exact Marina–Broderick export. These
-// identifiers are local to the part and must not be reused after a refresh.
-const REVIEWED_RECORDING = {
-  site: "marina-broderick",
-  startNs: "1788368604602530330",
-  digest: "e8fad59d1262159ce3880b5efece6b9fe9763eecd1bbbf48820a51fae9e005d7",
-};
+// Reviews apply to exact Marina–Broderick exports. Track IDs are part-local.
+const SITE = "marina-broderick";
+const START_NS = "1788368604602530330";
 
 const MERGES = [
-  // The first new box is undersized. Begin at the next recorded frame.
+  // Skip undersized boxes before the reviewed handoff.
   { id: "10", fragment: "1s", handoffUs: 26_224_231 },
   // Prefer the primary sample in the overlap. Keep any observed prefix or tail.
   { id: "3a", fragment: "3b" },
@@ -16,33 +12,46 @@ const MERGES = [
   { id: "2r", fragment: "2v" },
   { id: "33", fragment: "32" },
 ];
-const MERGE_BY_ID = new Map(
-  MERGES.flatMap((merge) => [
-    [merge.id, merge],
-    [merge.fragment, merge],
-  ]),
-);
-const REMOVED = new Set(["s", "1j"]);
+const PUBLISHED_REVIEW = {
+  stride: 2,
+  digest: "e8fad59d1262159ce3880b5efece6b9fe9763eecd1bbbf48820a51fae9e005d7",
+  merges: MERGES,
+  removed: ["s", "1j"],
+};
+const HOMEPAGE_REVIEW = {
+  stride: 1,
+  digest: "e89dfd2ba0f8c3135cd122c5124cee35c8d04698707e9fa902590cf63f1573ef",
+  merges: MERGES.map((merge) =>
+    merge.fragment === "3f" ? { ...merge, fragment: "3g" } : merge,
+  ),
+  removed: ["t", "1j"],
+};
 
-export function marinaTrackReview(header) {
-  const { site, startNs, digest } = REVIEWED_RECORDING;
+function reviewFor(header, { stride, digest, merges, removed }) {
   if (
-    header?.site !== site ||
-    header.start_ns !== startNs ||
+    header?.site !== SITE ||
+    header.start_ns !== START_NS ||
     header.source_vrlog_sha256 !== digest ||
-    header.frame_stride !== 2
+    header.frame_stride !== stride
   )
     return undefined;
 
+  const mergeById = new Map(
+    merges.flatMap((merge) => [
+      [merge.id, merge],
+      [merge.fragment, merge],
+    ]),
+  );
+  const removedIds = new Set(removed);
   return (frame) => {
-    if (!frame.tr?.some(({ id }) => MERGE_BY_ID.has(id) || REMOVED.has(id)))
+    if (!frame.tr?.some(({ id }) => mergeById.has(id) || removedIds.has(id)))
       return frame;
     const ids = new Set(frame.tr.map(({ id }) => id));
     return {
       ...frame,
       tr: frame.tr.flatMap((track) => {
-        if (REMOVED.has(track.id)) return [];
-        const merge = MERGE_BY_ID.get(track.id);
+        if (removedIds.has(track.id)) return [];
+        const merge = mergeById.get(track.id);
         if (!merge) return [track];
         const usePrimary =
           merge.handoffUs == null
@@ -55,4 +64,12 @@ export function marinaTrackReview(header) {
       }),
     };
   };
+}
+
+export function marinaTrackReview(header) {
+  return reviewFor(header, PUBLISHED_REVIEW);
+}
+
+export function marinaHomepageTrackReview(header) {
+  return reviewFor(header, HOMEPAGE_REVIEW);
 }

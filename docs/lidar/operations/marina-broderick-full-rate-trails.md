@@ -193,3 +193,14 @@ is the largest horizontal distance from the filled end's centre to the grounded 
 The playhead held its position when paused. The counts describe the geometry submitted by
 this browser run. The main-thread stall still interrupts drawing until the browser can
 present again.
+
+## Homepage default
+
+The homepage uses the stride-1 export at 1× for both the replay and the track charts.
+The four opening cars and the featured pedestrian retain their IDs. We matched 610
+observed boxes for those five tracks across shared rotations by capture timestamp and
+ground-plane box centre. The homepage also uses the reviewed handoffs and exclusions
+after checking the corresponding boxes in the new export. The fragment paired with
+track `3h` changed from `3f` to `3g`, and excluded detection `s` became `t`.
+Both reviews are tied to the digests of their respective VRLOGs. Chart values are
+calculated from the samples in the export the homepage plays.
