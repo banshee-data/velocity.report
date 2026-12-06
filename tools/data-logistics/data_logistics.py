@@ -1,0 +1,2004 @@
+#!/usr/bin/env python3
+"""data-logistics: free internal-disk space by moving folders to lidar and/or the NAS.
+
+Scans the folders that fill the internal disk (agent worktrees, scratch areas, /private/tmp),
+shows each one's size, how recently it changed and its git state (branch, uncommitted work,
+unpushed commits, pull request), and lets you pick folders in a curses list and choose where
+each goes:
+
+    lidar   copy to the directly attached lidar volume, verify, remove the original
+    nas     copy to the NAS archive share, verify, remove the original
+    both    copy to both, verify both, remove the original
+    save    git checkouts: save only the uncommitted files and unpushed commits to lidar,
+            verify, remove the checkout (seconds, where a full copy takes hours)
+    delete  remove without copying - only for git worktrees whose work is safe on a remote
+
+A folder with many files is written to the NAS as one .tar rather than file by file: over
+SMB each small file costs several network round trips, so a 50,000-file checkout copies at
+a few files a second but packs in minutes.
+
+A folder is removed only after every copy verified by SHA-256 (the source is hashed, each
+destination is re-read and hashed independently), nothing in it changed after the copy
+started, and no process has a file open inside it. Anything else is kept, with the reason.
+
+    data_logistics.py                  curses picker (default)
+    data_logistics.py scan [--json]    print the candidate table
+    data_logistics.py apply PLAN.json  run a saved plan (--dry-run checks only)
+
+Policy: required evidence belongs on lidar (docs/platform/operations/local-evidence-storage.md).
+The NAS is an archive, so a NAS-only move is for material no local work needs.
+Standard library only; runs with the system python3.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from contextlib import ExitStack
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+
+HOME = Path.home()
+DEFAULT_ROOTS = [
+    "/private/tmp",
+    str(HOME / ".codex/worktrees"),
+    str(HOME / "code/velocity.report/.claude/worktrees"),
+    str(HOME / "vr-scratch"),
+]
+TODAY = dt.date.today().strftime("%Y%m%d")
+DEFAULT_LIDAR = f"/Volumes/lidar/offload/internal-{TODAY}"
+DEFAULT_NAS = f"/Volumes/banshee-results/internal-offload-{TODAY}"
+STATE_DIR = HOME / ".local/state/data-logistics"
+DESTS = ("lidar", "nas", "both", "save", "delete")
+PACK_MIN_FILES = 2000  # NAS copies of folders with at least this many files are packed
+# Untracked entries that do not count as uncommitted work: links agents make to shared caches,
+# matched by final path component (web/node_modules) or by whole relative path.
+IGNORED_UNTRACKED = ("node_modules", "_site", ".claude/launch.json")
+
+
+def ignored_status(line: str) -> bool:
+    """True for an untracked `git status --porcelain` entry that is only an agent's cache
+    link. A tracked file at such a path (this repository tracks .claude/launch.json) always
+    counts as work when modified or deleted."""
+    if not line.startswith("??"):
+        return False
+    path = line[3:].strip().strip('"').rstrip("/")
+    return path in IGNORED_UNTRACKED or os.path.basename(path) in IGNORED_UNTRACKED
+
+
+# --------------------------------------------------------------------------- scanning
+
+
+@dataclass
+class GitInfo:
+    branch: str = ""
+    dirty: int = 0  # uncommitted changes, ignoring IGNORED_UNTRACKED
+    unpushed: int = 0  # commits reachable from HEAD that are on no remote
+    last_commit: float = 0.0
+    pr: str = ""  # OPEN / MERGED / CLOSED / "" (none or unknown)
+    worktree: bool = False  # a linked worktree (.git is a file)
+    repo: str = ""  # main repository's top level, for linked worktrees
+    error: str = ""  # a git command whose answer the safety checks need failed
+    # Worktrees registered to this repository outside the folder: they depend on its .git.
+    linked: List[str] = field(default_factory=list)
+    lfs_objects: bool = False  # a standalone clone holding Git LFS content in .git/lfs
+    # Submodules: initialised ones, and any repository retained in .git/modules (a
+    # deinitialised one keeps its objects there), which can hold commits no remote has.
+    submodules: int = 0
+    # A rebase, merge, cherry-pick, revert or bisect in progress: its state (an autostash
+    # commit, the original branch) lives only in this checkout's git directory.
+    operation: str = ""
+    # Annotated tags no remote has: a tag object can be local even on a pushed commit.
+    unpushed_tags: int = 0
+    # Tracked files marked assume-unchanged or skip-worktree that exist on disk: git status
+    # does not report edits to them, so their contents are unknown.
+    hidden: int = 0
+
+
+@dataclass
+class Candidate:
+    path: str
+    size: int = 0
+    files: int = 0
+    newest: float = 0.0  # newest mtime of anything inside
+    git: Optional[GitInfo] = None
+    in_use: List[str] = field(default_factory=list)  # processes with files open inside
+
+    @property
+    def name(self) -> str:
+        return Path(self.path).name
+
+
+def allocated(st: os.stat_result) -> int:
+    """Bytes a file occupies on disk. A sparse file can occupy none, whatever its length;
+    st_size is only a fallback for platforms with no st_blocks."""
+    blocks = getattr(st, "st_blocks", None)
+    return blocks * 512 if blocks is not None else st.st_size
+
+
+def walk_stats(root: str) -> Tuple[int, int, float]:
+    """Allocated bytes, file count and newest mtime under root, without following links."""
+    size = files = 0
+    newest = 0.0
+    stack = [root]
+    while stack:
+        d = stack.pop()
+        try:
+            it = os.scandir(d)
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                newest = max(newest, st.st_mtime)
+                size += allocated(st)
+                if e.is_dir(follow_symlinks=False):
+                    stack.append(e.path)
+                else:
+                    files += 1
+    return size, files, newest
+
+
+def run(
+    cmd: List[str], cwd: Optional[str] = None, timeout: int = 60
+) -> Tuple[int, str]:
+    try:
+        p = subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+        )
+        # Decoded without newline translation (text=True would turn a \r inside a
+        # NUL-delimited path into \n), and undecodable bytes kept as surrogates so the
+        # path round-trips through os functions.
+        return p.returncode, p.stdout.decode("utf-8", "surrogateescape")
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInfo]:
+    """Git state of a checkout at path, or None if path is not the top of one."""
+    dotgit = Path(path, ".git")
+    if not dotgit.exists():
+        return None
+    rc, top = run(["git", "rev-parse", "--show-toplevel"], cwd=path)
+    if rc or os.path.realpath(top.strip()) != os.path.realpath(path):
+        return None
+    g = GitInfo(worktree=dotgit.is_file())
+    g.branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)[1].strip()
+    # Submodules are inspected: an edit inside one shows as " M module" and counts as work.
+    # --untracked-files=all overrides a status.showUntrackedFiles=no setting that would
+    # otherwise hide untracked work from this check.
+    rc, st = run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=path)
+    if rc:
+        g.error = "git status failed"
+    g.dirty = sum(1 for line in st.splitlines() if line and not ignored_status(line))
+    stashes = [] if g.worktree else stash_commits(path)
+    rc, n = run(
+        ["git", "rev-list", "--count", *unpushed_refs(g.worktree, stashes)], cwd=path
+    )
+    if rc or not n.strip().isdigit():
+        g.error = g.error or "git rev-list failed"
+    g.unpushed = int(n.strip()) if n.strip().isdigit() else 0
+    _, ct = run(["git", "log", "-1", "--format=%ct"], cwd=path)
+    g.last_commit = float(ct.strip() or 0)
+    _, common = run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path
+    )
+    g.repo = str(Path(common.strip()).parent) if common.strip() else path
+    g.hidden = len(hidden_tracked(path))
+    g.operation = operation_in_progress(path)
+    rc, sm = run(["git", "submodule", "status", "--recursive"], cwd=path)
+    if rc:
+        g.error = g.error or "git submodule status failed"
+    g.submodules = sum(
+        1 for line in sm.splitlines() if line and not line.startswith("-")
+    )
+    if not g.worktree:
+        g.unpushed_tags = unpublished_tags(path)
+        if g.unpushed_tags < 0:
+            g.error = g.error or "git ls-remote --tags failed"
+        g.linked = external_worktrees(path)
+        g.lfs_objects = has_lfs_objects(path, common.strip())
+        # A deinitialised submodule ("-" in status) can still hold commits only it has in
+        # .git/modules: count every retained module repository, not just initialised ones.
+        retained = retained_modules(common.strip() or os.path.join(path, ".git"))
+        if retained < 0:
+            g.error = g.error or "cannot read .git/modules"
+        g.submodules = max(g.submodules, retained)
+    if g.branch and g.branch != "HEAD":
+        g.pr = prs(g.repo).get(g.branch, "")
+    return g
+
+
+def unpublished_tags(path: str) -> int:
+    """Annotated tags whose tag object no remote advertises (git ls-remote --tags), or -1
+    if a remote cannot be asked. Lightweight tags name commits, which the commit count
+    already covers. Asks the network only when annotated tags exist."""
+    rc, out = run(
+        ["git", "for-each-ref", "--format=%(objectname) %(objecttype)", "refs/tags"],
+        cwd=path,
+    )
+    if rc:
+        return -1
+    tags = {line.split()[0] for line in out.splitlines() if line.endswith(" tag")}
+    if not tags:
+        return 0
+    rc, remotes = run(["git", "remote"], cwd=path)
+    if rc:
+        return -1
+    published = set()
+    env = dict(
+        os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+    )
+    for r in remotes.split():
+        try:
+            p = subprocess.run(
+                ["git", "ls-remote", "--tags", r],
+                cwd=path,
+                capture_output=True,
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+                env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return -1
+        if p.returncode:
+            return -1
+        published |= {ln.split()[0] for ln in p.stdout.decode().splitlines() if ln}
+    return len(tags - published)
+
+
+OPERATION_MARKERS = (
+    ("rebase-merge", "rebase"),
+    ("rebase-apply", "rebase or am"),
+    ("MERGE_HEAD", "merge"),
+    ("CHERRY_PICK_HEAD", "cherry-pick"),
+    ("REVERT_HEAD", "revert"),
+    ("sequencer", "cherry-pick or revert sequence"),
+    ("BISECT_LOG", "bisect"),
+)
+
+
+def operation_in_progress(path: str) -> str:
+    """The git operation paused in this checkout, from its own git directory, or ""."""
+    rc, gd = run(["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=path)
+    if rc or not gd.strip():
+        return "unknown (git rev-parse --git-dir failed)"
+    for marker, name in OPERATION_MARKERS:
+        if os.path.lexists(os.path.join(gd.strip(), marker)):
+            return name
+    return ""
+
+
+def retained_modules(git_dir: str) -> int:
+    """Submodule repositories kept under git_dir/modules (initialised or not), counted by
+    their HEAD files at any depth; -1 if the directory cannot be read."""
+    root = os.path.join(git_dir, "modules")
+    if not os.path.lexists(root):
+        return 0
+    count, failed = 0, []
+    for d, dirs, files in os.walk(root, onerror=failed.append):
+        if "HEAD" in files and "objects" in dirs:
+            count += 1
+            dirs[:] = [x for x in dirs if x == "modules"]  # nested submodules only
+    return -1 if failed else count
+
+
+def has_lfs_objects(path: str, git_dir: str) -> bool:
+    """True if the clone's Git LFS store holds any object, or its location cannot be told.
+
+    The store is <git dir>/lfs unless lfs.storage moves it; a relative lfs.storage is
+    relative to the git directory (git lfs help config)."""
+    rc, storage = run(["git", "config", "--get", "lfs.storage"], cwd=path)
+    if rc not in (0, 1):  # 1 means unset; anything else is a config that cannot be read
+        return True
+    stores = [os.path.join(git_dir or os.path.join(path, ".git"), "lfs")]
+    if rc == 0 and storage.strip():
+        custom = os.path.expanduser(storage.strip())
+        stores.append(os.path.join(git_dir, custom) if git_dir else custom)
+    for store in stores:
+        objects = os.path.join(store, "objects")
+        try:
+            if any(os.scandir(objects)):
+                return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True  # present but unreadable: assume it holds content
+    return False
+
+
+def hidden_tracked(path: str) -> List[str]:
+    """Tracked files whose edits git status cannot see: assume-unchanged (lower-case tag in
+    `git ls-files -v`) or skip-worktree (S), and present on disk. A sparse checkout's absent
+    skip-worktree files hold nothing and are not counted."""
+    rc, out = run(["git", "ls-files", "-v", "-z"], cwd=path)
+    if rc:
+        return ["(git ls-files failed)"]
+    found = []
+    for entry in out.split("\0"):
+        if len(entry) < 3:
+            continue
+        tag, name = entry[0], entry[2:]
+        if (tag.islower() or tag == "S") and os.path.lexists(os.path.join(path, name)):
+            found.append(name)
+    return found
+
+
+def external_worktrees(path: str) -> List[str]:
+    """Worktrees registered to the repository at path that lie outside it and still exist.
+    They keep their commits and index in this repository's .git, so it must not go first.
+    """
+    # -z: a path may itself contain a newline, which would split a line-based record.
+    rc, out = run(["git", "worktree", "list", "--porcelain", "-z"], cwd=path)
+    if rc:
+        return ["(git worktree list failed)"]
+    real = os.path.realpath(path)
+    found = []
+    for line in out.split("\0"):
+        if line.startswith("worktree "):
+            wt = os.path.realpath(line[len("worktree ") :])
+            inside = wt == real or wt.startswith(real + os.sep)
+            if not inside and os.path.exists(wt):
+                found.append(wt)
+    return found
+
+
+def _inside(path: str, root: str) -> bool:
+    return path == root or path.startswith(root + os.sep)
+
+
+def nested_checkouts(src: str) -> List[Tuple[str, str]]:
+    """Git checkouts below the top of src, each with the first git dependency it has outside
+    src ("" when it has none). A nested linked worktree or submodule whose git directory is
+    elsewhere would be stranded by the move, as would an outside worktree of a nested
+    repository. Read from the .git files themselves: a folder can hold many checkouts, and
+    git_info() inspects only the top one."""
+    root = os.path.realpath(src)
+    found: List[Tuple[str, str]] = []
+    for d, dirs, files in os.walk(root):
+        if ".git" in dirs:
+            dirs.remove(".git")  # never descend into a git directory
+            if d != root:
+                found.append((d, _outside_worktree(os.path.join(d, ".git"), root)))
+        elif ".git" in files and d != root:
+            found.append((d, _outside_gitdir(d, root)))
+    return found
+
+
+def inner_worktrees(src: str) -> List[Tuple[str, str]]:
+    """(worktree, its administrative git directory) relative paths of linked worktrees inside
+    src whose repository is inside src too. Git records both links as absolute paths, so a
+    copy needs repairing."""
+    root = os.path.realpath(src)
+    pairs = []
+    for d, why in nested_checkouts(root):
+        dotgit = os.path.join(d, ".git")
+        if why or not os.path.isfile(dotgit):
+            continue
+        with open(dotgit, encoding="utf-8", errors="surrogateescape") as f:
+            line = f.readline().strip()
+        gd = os.path.realpath(os.path.join(d, line[len("gitdir:") :].strip()))
+        if os.path.basename(os.path.dirname(gd)) != "worktrees":
+            continue  # a submodule: its links are relative
+        pairs.append((os.path.relpath(d, root), os.path.relpath(gd, root)))
+    return pairs
+
+
+def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
+    """Point copied worktrees and their administrative directories at each other under dest
+    by rewriting the two pointer files in the copy (git worktree repair would follow the
+    copy's old pointer and rewrite the source). Then check each resolves inside dest.
+    Returns a problem, or ""."""
+    real = os.path.realpath(dest)
+    for wt_rel, admin_rel in pairs:
+        wt, admin = os.path.join(real, wt_rel), os.path.join(real, admin_rel)
+        with open(os.path.join(wt, ".git"), "w") as f:
+            f.write(f"gitdir: {admin}\n")
+        with open(os.path.join(admin, "gitdir"), "w") as f:
+            f.write(os.path.join(wt, ".git") + "\n")
+        rc, gd = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=wt
+        )
+        rc2, common = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=wt
+        )
+        if (
+            rc
+            or rc2
+            or os.path.realpath(gd.strip()) != os.path.realpath(admin)
+            or not _inside(os.path.realpath(common.strip()), real)
+        ):
+            return f"could not repair the copied worktree {wt_rel} to its repository"
+    return ""
+
+
+def inner_alternates(src: str) -> List[str]:
+    """objects/info/alternates files inside src naming an absolute object directory inside
+    src: a clone borrowing objects from a repository moved with it. Relative entries stay
+    valid in a copy; absolute ones would keep reading from the source."""
+    root = os.path.realpath(src)
+    found = []
+    for d, dirs, files in os.walk(root):
+        if "alternates" in files and d.endswith(os.path.join("objects", "info")):
+            p = os.path.join(d, "alternates")
+            with open(p, encoding="utf-8", errors="surrogateescape") as f:
+                lines = f.read().splitlines()
+            if any(
+                os.path.isabs(x) and _inside(os.path.realpath(x), root) for x in lines
+            ):
+                found.append(os.path.relpath(p, root))
+    return found
+
+
+def repair_alternates(src: str, dest: str, files: List[str]) -> str:
+    """Rewrite absolute alternates inside src to the same place under dest, in the copy,
+    and check the borrowing repository's HEAD tree resolves there. Returns a problem, or "".
+    """
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel in files:
+        p = os.path.join(real, rel)
+        with open(p, encoding="utf-8", errors="surrogateescape") as f:
+            lines = f.read().splitlines()
+        fixed = []
+        for x in lines:
+            rx = os.path.realpath(x) if os.path.isabs(x) else ""
+            if rx and _inside(rx, root):
+                x = os.path.join(real, os.path.relpath(rx, root))
+            fixed.append(x)
+        with open(p, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("".join(x + "\n" for x in fixed))
+        git_rel = os.path.dirname(os.path.dirname(os.path.dirname(rel)))
+        has_head, _ = run(
+            [
+                "git",
+                f"--git-dir={os.path.join(root, git_rel)}",
+                "rev-parse",
+                "-q",
+                "--verify",
+                "HEAD",
+            ]
+        )
+        if has_head == 0:
+            rc, _ = run(
+                [
+                    "git",
+                    f"--git-dir={os.path.join(real, git_rel)}",
+                    "cat-file",
+                    "-e",
+                    "HEAD^{tree}",
+                ]
+            )
+            if rc:
+                return f"could not repair the copied object alternates {rel}"
+    return ""
+
+
+def _outside_gitdir(checkout: str, root: str) -> str:
+    """For a checkout whose .git is a file: its git directory if that lies outside root."""
+    try:
+        with open(os.path.join(checkout, ".git"), encoding="utf-8") as f:
+            line = f.readline().strip()
+    except (OSError, UnicodeDecodeError):
+        return f"{checkout}/.git cannot be read"
+    if not line.startswith("gitdir:"):
+        return f"{checkout}/.git is not a gitdir pointer"
+    gd = os.path.realpath(os.path.join(checkout, line[len("gitdir:") :].strip()))
+    return "" if _inside(gd, root) else f"{checkout} uses git directory {gd}"
+
+
+def _outside_worktree(dotgit: str, root: str) -> str:
+    """For a repository's .git directory: a registered worktree outside root that exists."""
+    wts = os.path.join(dotgit, "worktrees")
+    try:
+        names = sorted(os.listdir(wts))
+    except FileNotFoundError:
+        return ""
+    except OSError:
+        return f"{wts} cannot be read"
+    for n in names:
+        try:
+            with open(os.path.join(wts, n, "gitdir"), encoding="utf-8") as f:
+                wt = os.path.dirname(os.path.realpath(f.read().strip()))
+        except (OSError, UnicodeDecodeError):
+            continue  # a worktree git itself would prune
+        if not _inside(wt, root) and os.path.exists(wt):
+            return f"{os.path.dirname(dotgit)} has worktree {wt}"
+    return ""
+
+
+def stash_commits(path: str) -> List[str]:
+    """Every stash entry's commit (refs/stash and its reflog), newest first."""
+    rc, out = run(["git", "log", "-g", "--format=%H", "refs/stash", "--"], cwd=path)
+    return out.split() if rc == 0 else []
+
+
+def unpushed_refs(worktree: bool, stashes: Iterable[str] = ()) -> List[str]:
+    """Revisions whose commits are lost with the folder: HEAD, plus, for a standalone clone,
+    every ref (--all: branches, tags, notes, refs/stash and any other namespace) and every
+    stash entry (a linked worktree's refs and stash live on in its main repository). Stash
+    entries are passed as commit ids, because --all reaches only the newest one.
+    Notes refs have no remote-tracking copy, so notes always count as unpushed."""
+    local = [] if worktree else ["--all", *stashes]
+    return ["HEAD", *local, "--not", "--remotes"]
+
+
+def pr_states(repo: str, _cache: Dict[str, Dict[str, str]] = {}) -> Dict[str, str]:
+    """Branch -> PR state for a repo, one gh call per repo; OPEN beats MERGED beats CLOSED."""
+    if repo not in _cache:
+        rank = {"OPEN": 3, "MERGED": 2, "CLOSED": 1}
+        out: Dict[str, str] = {}
+        rc, js = run(
+            [
+                "gh",
+                "pr",
+                "list",
+                "--state",
+                "all",
+                "--limit",
+                "2000",
+                "--json",
+                "headRefName,state",
+            ],
+            cwd=repo,
+            timeout=120,
+        )
+        if rc == 0:
+            for pr in json.loads(js or "[]"):
+                b, s = pr["headRefName"], pr["state"]
+                if rank.get(s, 0) > rank.get(out.get(b, ""), 0):
+                    out[b] = s
+        _cache[repo] = out
+    return _cache[repo]
+
+
+class OpenFilesUnknown(RuntimeError):
+    """lsof could not run, so whether a folder is in use is unknown."""
+
+
+def open_files() -> List[Tuple[str, str]]:
+    """(process, path) for every open file, from one lsof snapshot.
+
+    Raises OpenFilesUnknown when lsof is missing, times out or prints nothing (a running
+    system always has open files), so callers keep folders rather than assume none are used.
+    lsof exits 1 when it cannot inspect some processes; its output is still used then.
+    """
+    rc, out = run(["lsof", "-n", "-Fcn"], timeout=300)
+    if not out.strip():
+        raise OpenFilesUnknown(f"lsof gave no output (exit {rc})")
+    res, proc = [], ""
+    for line in out.splitlines():
+        if line.startswith("c"):
+            proc = line[1:]
+        elif line.startswith("n/"):
+            res.append((proc, line[1:]))
+    return res
+
+
+def users_of(path: str, snapshot: Iterable[Tuple[str, str]]) -> List[str]:
+    p = path.rstrip("/")
+    return sorted({c for c, f in snapshot if f == p or f.startswith(p + "/")})
+
+
+def scan(
+    roots: Iterable[str],
+    min_bytes: int = 100 << 20,
+    with_git: bool = True,
+    with_lsof: bool = True,
+    progress: Callable[[str], None] = lambda s: None,
+) -> List[Candidate]:
+    """Every top-level folder under each root that is at least min_bytes, largest first."""
+    snap: Optional[List[Tuple[str, str]]] = []
+    if with_lsof:
+        try:
+            snap = open_files()
+        except OpenFilesUnknown:
+            snap = None
+    out: List[Candidate] = []
+    for root in roots:
+        root = os.path.realpath(root)  # absolute and canonical, as lsof reports paths
+        try:
+            entries = sorted(os.scandir(root), key=lambda e: e.name)
+        except OSError:
+            continue
+        for e in entries:
+            if not e.is_dir(follow_symlinks=False):
+                continue
+            progress(e.path)
+            size, files, newest = walk_stats(e.path)
+            if size < min_bytes:
+                continue
+            c = Candidate(e.path, size, files, newest)
+            if with_git:
+                c.git = git_info(e.path, pr_states)
+            c.in_use = (
+                users_of(e.path, snap) if snap is not None else ["unknown (lsof)"]
+            )
+            out.append(c)
+    out.sort(key=lambda c: -c.size)
+    return out
+
+
+# --------------------------------------------------------------------------- judgement
+
+
+def blockers(
+    c: Candidate, recent_hours: float, now: Optional[float] = None
+) -> List[str]:
+    """Reasons this folder looks active. Empty means idle and safe to move."""
+    now = now or time.time()
+    why = []
+    if c.in_use:
+        why.append("open by " + ",".join(c.in_use[:3]))
+    if now - c.newest < recent_hours * 3600:
+        why.append(f"changed {age(now - c.newest)} ago")
+    g = c.git
+    if g:
+        if g.error:
+            why.append(g.error)
+        if g.linked:
+            why.append(f"owns {len(g.linked)} other worktree(s)")
+        if g.pr == "OPEN":
+            why.append("open PR")
+        if g.dirty:
+            why.append(f"{g.dirty} uncommitted")
+        if g.unpushed:
+            why.append(f"{g.unpushed} unpushed")
+    return why
+
+
+def can_delete(c: Candidate) -> Tuple[bool, str]:
+    """Delete without copying only a git checkout whose work is all on a remote."""
+    g = c.git
+    if not g:
+        return False, "not a git checkout - move it instead"
+    if g.error:
+        return False, f"git state unknown ({g.error})"
+    if g.linked:
+        return False, f"other worktrees depend on its .git, e.g. {g.linked[0]}"
+    if g.submodules:
+        return (
+            False,
+            f"{g.submodules} submodule(s) may hold commits no remote has - use l",
+        )
+    if g.hidden:
+        return (
+            False,
+            f"{g.hidden} tracked file(s) marked assume-unchanged or skip-worktree - use l",
+        )
+    if g.operation:
+        return False, f"a {g.operation} is in progress - finish or abort it, or use l"
+    if g.unpushed_tags:
+        return (
+            False,
+            f"{g.unpushed_tags} annotated tag(s) on no remote - push them or use l",
+        )
+    if g.lfs_objects:
+        # Commits can reach the remote without their LFS payloads (a push with
+        # --no-verify skips the upload hook), so pushed refs do not prove them kept.
+        return False, "holds Git LFS content the remote may lack - use l"
+    if g.dirty:
+        return False, f"{g.dirty} uncommitted changes"
+    if g.unpushed:
+        return False, f"{g.unpushed} commits on no remote"
+    if g.pr == "OPEN":
+        return False, "branch has an open PR"
+    return True, ""
+
+
+def age(seconds: float) -> str:
+    s = max(0, seconds)
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if s >= n:
+            return f"{int(s // n)}{unit}"
+    return f"{int(s)}s"
+
+
+def human(n: float) -> str:
+    for unit in ("B", "K", "M", "G", "T"):
+        if abs(n) < 1024 or unit == "T":
+            return f"{n:.0f}{unit}" if unit in "BK" else f"{n:.1f}{unit}"
+        n /= 1024
+    return f"{n:.1f}T"
+
+
+def describe(c: Candidate, now: Optional[float] = None) -> str:
+    now = now or time.time()
+    parts = [f"idle {age(now - c.newest)}"]
+    g = c.git
+    if g:
+        parts.append(g.branch or "?")
+        parts.append("clean" if not g.dirty else f"{g.dirty} dirty")
+        if g.unpushed:
+            parts.append(f"{g.unpushed} unpushed")
+        parts.append(f"PR {g.pr.lower()}" if g.pr else "no PR")
+    else:
+        parts.append("not git")
+    if c.in_use:
+        parts.append("IN USE")
+    return " · ".join(parts)
+
+
+# --------------------------------------------------------------------------- copy + verify
+
+
+# Extended attributes macOS manages itself (provenance, quarantine, Finder and Spotlight
+# metadata). They are not compared; every other attribute is part of the manifest.
+# Attributes macOS adds and manages itself, which a copy may drop or rewrite without loss.
+# Every other attribute, com.apple.ResourceFork and com.apple.FinderInfo included, is
+# content: it is verified, and a tar that cannot hold it is refused.
+DISPOSABLE_XATTRS = {
+    "com.apple.provenance",
+    "com.apple.quarantine",
+    "com.apple.macl",
+    "com.apple.lastuseddate#PS",
+}
+MODE_KEY = "\0mode"  # manifest key for permission bits: <relative path>\0mode
+XATTR_KEY = "\0xattr:"  # manifest key for an attribute: <relative path>\0xattr:<name>
+
+
+def xattrs(path: str) -> Dict[str, bytes]:
+    """Extended attributes of path (not following a final symlink), system ones left out."""
+    names: List[str] = []
+    if hasattr(os, "listxattr"):  # Linux
+        try:
+            names = os.listxattr(path, follow_symlinks=False)
+            vals = {n: os.getxattr(path, n, follow_symlinks=False) for n in names}
+        except OSError:
+            return {}
+    else:  # macOS: libc listxattr/getxattr with XATTR_NOFOLLOW
+        import ctypes
+
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.listxattr.restype = libc.getxattr.restype = ctypes.c_ssize_t
+        bpath = os.fsencode(path)
+        size = libc.listxattr(bpath, None, 0, 1)
+        if size <= 0:
+            return {}
+        buf = ctypes.create_string_buffer(size)
+        size = libc.listxattr(bpath, buf, size, 1)
+        names = [
+            n.decode("utf-8", "surrogateescape")
+            for n in buf.raw[:size].split(b"\0")
+            if n
+        ]
+        vals = {}
+        for n in names:
+            bn = n.encode("utf-8", "surrogateescape")
+            vsize = libc.getxattr(bpath, bn, None, 0, 0, 1)
+            if vsize < 0:
+                continue
+            vbuf = ctypes.create_string_buffer(max(vsize, 1))
+            got = libc.getxattr(bpath, bn, vbuf, vsize, 0, 1)
+            vals[n] = vbuf.raw[: max(got, 0)]
+    return {n: v for n, v in vals.items() if n not in DISPOSABLE_XATTRS}
+
+
+class UnsupportedFile(RuntimeError):
+    """A named pipe, socket or device: reading it could block forever, and no copy holds it."""
+
+
+def manifest(root: str) -> Dict[str, str]:
+    """Relative path -> sha256 for files, 'link:<target>' for symlinks, under root; plus
+    <path>\0xattr:<name> -> sha256 of the value for each non-system extended attribute, and
+    <path>\0mode -> permission bits of each file and directory (the folder's own as ".").
+    chmod does not move mtime, so a permission change is caught only by comparing these.
+    """
+    out: Dict[str, str] = {"." + MODE_KEY: mode_of(os.lstat(root).st_mode)}
+    # The folder's own attributes too: walking visits only its descendants.
+    for an, av in xattrs(root).items():
+        out["." + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
+    for d, dirs, files in os.walk(root):
+        for name in dirs + files:
+            p = os.path.join(d, name)
+            rel = os.path.relpath(p, root)
+            if os.path.islink(p):
+                out[rel] = "link:" + os.readlink(p)
+                continue
+            mode = os.lstat(p).st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                raise UnsupportedFile(
+                    f"{rel} is not a regular file (pipe, socket or device)"
+                )
+            if name in files:
+                h = hashlib.sha256()
+                with open(p, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+                out[rel] = h.hexdigest()
+            out[rel + MODE_KEY] = mode_of(mode)
+            for an, av in xattrs(p).items():
+                out[rel + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
+    return out
+
+
+def mode_of(st_mode: int) -> str:
+    return format(stat.S_IMODE(st_mode), "04o")
+
+
+def compare(src: Dict[str, str], dst: Dict[str, str]) -> List[str]:
+    """Differences that make a copy unverified (destination extras are allowed)."""
+    probs = [f"missing {p}" for p in src if p not in dst]
+    probs += [f"differs {p}" for p in src if p in dst and dst[p] != src[p]]
+    return [
+        p.replace(XATTR_KEY, " extended attribute ").replace(MODE_KEY, " permissions")
+        for p in probs
+    ]
+
+
+def copy_tree(src: str, dst: str) -> Tuple[int, str]:
+    """Copy src's contents into dst, keeping symlinks, modes, times and extended attributes.
+
+    macOS ships openrsync, which cannot copy extended attributes, so ditto is used there.
+    ditto gives src's own attributes only to a destination it creates, so dst is not made
+    first; rsync applies them from the trailing-slash source either way.
+    """
+    os.makedirs(os.path.dirname(dst.rstrip("/")) or ".", exist_ok=True)
+    if shutil.which("ditto"):
+        cmd = ["ditto", src, dst]
+    else:
+        cmd = [
+            "rsync",
+            "-aX",
+            "--partial",
+            src.rstrip("/") + "/",
+            dst.rstrip("/") + "/",
+        ]
+    p = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    return p.returncode, p.stderr.strip()
+
+
+# Written by this tool's own git commands (index refresh, temporary refs), so not a sign of
+# other activity.
+# Anything else under .git - a new commit, ref or object - still counts.
+GIT_SELF_WRITES = (
+    ".git",
+    os.path.join(".git", "index"),
+    os.path.join(
+        ".git", "refs"
+    ),  # the temporary stash refs bundle_unpushed adds and removes
+)
+
+
+def changed_since(root: str, start: float) -> List[str]:
+    out = []
+    for d, dirs, files in os.walk(root):
+        for name in dirs + files:
+            p = os.path.join(d, name)
+            rel = os.path.relpath(p, root)
+            try:
+                if os.lstat(p).st_mtime > start and rel not in GIT_SELF_WRITES:
+                    out.append(rel)
+            except OSError:
+                pass
+    return out
+
+
+def remove(c_path: str, git: Optional[dict]) -> None:
+    """Remove a folder; a linked worktree goes through git so its admin entry goes too."""
+    if git and git.get("worktree") and git.get("repo"):
+        rc, _ = run(
+            ["git", "-C", git["repo"], "worktree", "remove", "--force", c_path],
+            timeout=600,
+        )
+        run(["git", "-C", git["repo"], "worktree", "prune"])
+        if rc == 0 and not os.path.exists(c_path):
+            return
+    for d, dirs, _ in os.walk(
+        c_path
+    ):  # read-only trees (Go module cache) need write bits
+        for name in dirs:
+            if os.path.islink(os.path.join(d, name)):
+                continue  # chmod would follow the link to a directory outside the tree
+            try:
+                os.chmod(os.path.join(d, name), 0o755)
+            except OSError:
+                pass
+    shutil.rmtree(c_path)
+
+
+class _NoHardLinks(dict):
+    """tarfile's inode table that never matches, so every file is stored in full."""
+
+    def __contains__(self, key) -> bool:
+        return False
+
+
+def pack(src: str, tar_path: str, arcroot: str) -> None:
+    """Write src into one uncompressed tar at tar_path (via .part, then rename)."""
+    import tarfile
+
+    part = tar_path + ".part"
+    with tarfile.open(part, "w", format=tarfile.PAX_FORMAT) as tf:
+        tf.inodes = _NoHardLinks()
+        tf.add(src, arcname=arcroot)
+    os.replace(part, tar_path)
+
+
+def tar_manifest(tar_path: str, arcroot: str = "") -> Dict[str, str]:
+    """The manifest() of a tar's contents, read back sequentially from tar_path."""
+    import tarfile
+
+    out: Dict[str, str] = {}
+    with tarfile.open(tar_path, "r|") as tf:
+        for m in tf:
+            rel = m.name
+            if arcroot:
+                if rel == arcroot:
+                    rel = "."
+                else:
+                    rel = (
+                        rel[len(arcroot) + 1 :]
+                        if rel.startswith(arcroot + "/")
+                        else rel
+                    )
+            if not m.issym():
+                out[rel + MODE_KEY] = mode_of(m.mode)
+            if m.issym():
+                out[rel] = "link:" + m.linkname
+            elif m.isfile():
+                h = hashlib.sha256()
+                f = tf.extractfile(m)
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+                out[rel] = h.hexdigest()
+    return out
+
+
+def hash_paths(root: str, rels: Iterable[str]) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    for rel in rels:
+        p = os.path.join(root, rel)
+        if os.path.islink(p):
+            out[rel] = "link:" + os.readlink(p)
+        elif os.path.isfile(p):
+            h = hashlib.sha256()
+            with open(p, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            out[rel] = h.hexdigest()
+            out[rel + MODE_KEY] = mode_of(os.lstat(p).st_mode)
+    return out
+
+
+class WorkNotSaveable(RuntimeError):
+    """The checkout holds work that save cannot capture; copy the whole folder instead."""
+
+
+def work_paths(src: str) -> List[str]:
+    """Files a checkout would lose: modified, added and untracked (not ignored) paths.
+
+    Raises WorkNotSaveable if git status fails, if a submodule or nested repository has
+    changes (directories whose work the saved files and patch would not hold), if an
+    untracked path git reports cannot be found, or if a changed file carries extended
+    attributes, which files.tar does not keep.
+    """
+    rc, z = run(
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=src
+    )
+    if rc:
+        raise WorkNotSaveable("git status failed")
+    parts = z.split("\0")
+    paths, i = [], 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        xy, path = entry[:2], entry[3:]
+        if "R" in xy or "C" in xy:
+            i += 1  # the rename's original path follows
+        if ignored_status(entry) or (
+            xy == "??" and any(seg in IGNORED_UNTRACKED for seg in Path(path).parts)
+        ):
+            continue
+        p = os.path.join(src, path.rstrip("/"))
+        if os.path.isdir(p) and not os.path.islink(p):
+            raise WorkNotSaveable(
+                f"{path.rstrip('/')} is a submodule or nested repository with changes"
+            )
+        if xy == "??" and not os.path.lexists(p):
+            raise WorkNotSaveable(f"untracked {path!r} cannot be found to save")
+        if os.path.islink(p) or os.path.isfile(p):
+            attrs = xattrs(p)
+            if attrs:
+                raise WorkNotSaveable(
+                    f"{path} has extended attribute {sorted(attrs)[0]}, which files.tar "
+                    "would drop"
+                )
+            paths.append(path)
+    return sorted(set(paths))
+
+
+def patch_applies_to_head(src: str, patch: str) -> bool:
+    """True if patch applies cleanly to HEAD, checked in a scratch index (the checkout's own
+    index and files are untouched). An empty patch applies trivially."""
+    if os.path.getsize(patch) == 0:
+        return True
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="data-logistics-index-") as scratch:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(scratch, "index"))
+        for cmd in (
+            ["git", "read-tree", "HEAD"],
+            ["git", "apply", "--cached", "--check", patch],
+        ):
+            p = subprocess.run(
+                cmd, cwd=src, env=env, capture_output=True, stdin=subprocess.DEVNULL
+            )
+            if p.returncode:
+                return False
+    return True
+
+
+# Plain patches whatever the checkout's configuration: no external diff helper or textconv
+# filter (their output is for reading, not applying), no colour, a/ b/ prefixes.
+PLAIN_DIFF = [
+    "git",
+    "-c",
+    "diff.noprefix=false",
+    "-c",
+    "diff.mnemonicPrefix=false",
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--binary",
+]
+
+UNKNOWN = "unknown"
+
+
+def plain_diff(src: str, which: str) -> Optional[bytes]:
+    """`git diff HEAD` (which="HEAD") or `git diff --cached`, as bytes; None on failure."""
+    p = subprocess.run(
+        PLAIN_DIFF + [which], cwd=src, capture_output=True, stdin=subprocess.DEVNULL
+    )
+    return None if p.returncode else p.stdout
+
+
+def history_state(src: str, worktree: bool) -> Tuple[str, ...]:
+    """HEAD, every commit on no remote, and hashes of the unstaged and staged changes: what
+    a save or a worktree's bundle captured. Diffs write nothing a check would miss, so a
+    file staged, deleted or edited after the patches were written shows here, including a
+    deletion, which no surviving file reveals. Any part that cannot be read is UNKNOWN,
+    and an UNKNOWN keeps the checkout."""
+    rc, head = run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=src)
+    refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
+    rc2, out = run(["git", "rev-list", *refs], cwd=src)
+    commits = UNKNOWN if rc2 else ",".join(sorted(out.split()))
+    parts = [head.strip() if rc == 0 else "unborn", commits]
+    for which in ("HEAD", "--cached"):
+        d = plain_diff(src, which) if rc == 0 else b""
+        parts.append(UNKNOWN if d is None else hashlib.sha256(d).hexdigest())
+    return tuple(parts)
+
+
+def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict]:
+    """Save a checkout's uncommitted files and unpushed commits to out, verified.
+
+    out/files.tar holds every modified, added and untracked file as it is on disk;
+    out/changes.patch is `git diff HEAD --binary` and out/staged.patch is
+    `git diff --cached --binary` (the index, which can differ from the working file);
+    out/unpushed.bundle holds commits that are
+    on no remote (git clone or git fetch from it); out/info.json records branch and HEAD.
+    """
+    try:
+        paths = work_paths(src)
+    except WorkNotSaveable as e:
+        return False, f"{e} - use l to copy the whole checkout", {}
+    os.makedirs(out, exist_ok=True)
+    expected = hash_paths(src, paths)
+    log(f"  saving {len(paths)} changed files to {out}")
+    tar_path = os.path.join(out, "files.tar")
+    part = tar_path + ".part"
+    import tarfile
+
+    with tarfile.open(part, "w", format=tarfile.PAX_FORMAT) as tf:
+        tf.inodes = _NoHardLinks()
+        for rel in paths:
+            tf.add(os.path.join(src, rel), arcname=rel, recursive=False)
+    os.replace(part, tar_path)
+    probs = compare(expected, tar_manifest(tar_path))
+    if probs:
+        return False, f"files.tar: {len(probs)} problems, e.g. {probs[0]}", {}
+    # changes.patch: working tree against HEAD. staged.patch: the index against HEAD,
+    # which differs when a file was staged and then edited or reverted on disk.
+    for fname, which in (("changes.patch", "HEAD"), ("staged.patch", "--cached")):
+        diff = plain_diff(src, which)
+        if diff is None:
+            return False, f"git diff {which} failed", {}
+        patch_path = os.path.join(out, fname)
+        with open(patch_path, "wb") as f:
+            f.write(diff)
+        with open(patch_path, "rb") as f:
+            if f.read() != diff:
+                return False, f"{fname} did not read back identically", {}
+        if not patch_applies_to_head(src, patch_path):
+            return (
+                False,
+                f"{fname} does not apply to HEAD, so it could not restore the work",
+                {},
+            )
+    worktree = bool(git.get("worktree"))
+    refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
+    unpushed, problem = bundle_unpushed(src, refs, os.path.join(out, "unpushed.bundle"))
+    if problem:
+        return False, problem, {}
+    head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
+    info = {
+        "source": src,
+        "repo": git.get("repo", ""),
+        "branch": git.get("branch", ""),
+        "head": head,
+        "files": expected,
+        "unpushed_commits": unpushed,
+    }
+    with open(os.path.join(out, "info.json"), "w") as f:
+        json.dump(info, f, indent=1)
+    return True, "", info
+
+
+# Where to look for symlinks that point into a folder before removing it. A link elsewhere
+# into the folder means other work refers to it by path; moving it would leave the link
+# dangling (and evidence only in an archive), so the move is refused until the reference is
+# updated. Database rows and configuration that name paths are not searched.
+REF_SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv"}
+
+
+def default_ref_roots(scan_roots: Iterable[str]) -> List[str]:
+    env = os.environ.get("DATA_LOGISTICS_REF_ROOTS", "")
+    if env:
+        return [r for r in env.split(":") if r]
+    return list(
+        dict.fromkeys([*scan_roots, str(HOME / "code"), str(HOME / ".local/state")])
+    )
+
+
+def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]]:
+    """(link, resolved target) for every symlink under roots, without following links."""
+    out: List[Tuple[str, str]] = []
+    for root in roots:
+        log(f"  indexing symlinks under {root}")
+        for d, dirs, files in os.walk(root):
+            dirs[:] = [
+                x
+                for x in dirs
+                if x not in REF_SKIP_DIRS or os.path.islink(os.path.join(d, x))
+            ]
+            for name in dirs + files:
+                p = os.path.join(d, name)
+                if os.path.islink(p):
+                    out.append((p, os.path.realpath(p)))
+    return out
+
+
+def references_into(src: str, links: Iterable[Tuple[str, str]]) -> List[str]:
+    """Symlinks outside src whose target is src or something inside it."""
+    real = os.path.realpath(src)
+    inside = lambda p: p == real or p.startswith(real + os.sep)  # noqa: E731
+    return sorted(
+        link
+        for link, target in links
+        if inside(target) and not inside(os.path.realpath(os.path.dirname(link)))
+    )
+
+
+DEST_SUFFIXES = (
+    "",
+    ".tar",
+    ".work",
+    ".data-logistics-receipt.json",
+    ".unpushed.bundle",
+)
+
+
+def unique_name(dirs: Iterable[str], name: str) -> str:
+    """name, or name-2, name-3 ... so that nothing this tool writes for it already exists in
+    any destination: an earlier offload of a same-named folder is never overwritten."""
+    dirs = list(dirs)
+    n, cand = 1, name
+    while any(
+        os.path.lexists(os.path.join(d, cand + s)) for d in dirs for s in DEST_SUFFIXES
+    ):
+        n += 1
+        cand = f"{name}-{n}"
+    return cand
+
+
+STASH_REF = "refs/data-logistics-stash/"
+
+
+def pack_is_whole(src: str, bundle: str) -> bool:
+    """Read every object in a bundle's pack with git index-pack, which checks each object's
+    hash and the pack's trailing checksum. The pack is thin (deltas against the source's
+    commits), so the scratch repository borrows the source's objects to resolve those
+    bases; index-pack still reads the whole pack, so a truncated or damaged one fails.
+    """
+    import tempfile
+
+    _, objects = run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"], cwd=src
+    )
+    # Unbuffered, so the file position handed to index-pack is exactly the end of the header.
+    with open(bundle, "rb", buffering=0) as f:
+        while True:
+            line = f.readline()
+            if not line:
+                return False
+            if line == b"\n":
+                break
+        with tempfile.TemporaryDirectory(prefix="data-logistics-bundle-") as scratch:
+            run(["git", "init", "-q", "--bare", scratch])
+            with open(os.path.join(scratch, "objects/info/alternates"), "w") as alt:
+                alt.write(objects.strip() + "\n")
+            try:
+                p = subprocess.run(
+                    ["git", "index-pack", "--stdin", "--fix-thin"],
+                    cwd=scratch,
+                    stdin=f,
+                    capture_output=True,
+                    timeout=1800,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return False
+    return p.returncode == 0
+
+
+def bundle_unpushed(src: str, refs: List[str], path: str) -> Tuple[int, str]:
+    """Write commits on no remote to a bundle and prove it restores. Returns (count, problem).
+
+    A bundle's tips must be refs, so stash commits (passed as ids) get temporary refs for
+    the bundle. `git bundle verify` only checks that prerequisites exist, not the packed
+    objects, so the pack itself is then read in full by pack_is_whole().
+    """
+    _, n = run(["git", "rev-list", "--count", *refs], cwd=src)
+    count = int(n.strip() or 0)
+    if not count:
+        return 0, ""
+    cut = refs.index("--not")
+    shas = [
+        r
+        for r in refs[:cut]
+        if len(r) == 40 and all(c in "0123456789abcdef" for c in r)
+    ]
+    tips = [r for r in refs[:cut] if r not in shas]
+    for i, sha in enumerate(shas):
+        run(["git", "update-ref", f"{STASH_REF}{i}", sha], cwd=src)
+    if shas:
+        tips.append(f"--glob={STASH_REF}*")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        rc, _ = run(
+            ["git", "bundle", "create", path, *tips, *refs[cut:]], cwd=src, timeout=600
+        )
+    finally:
+        for i in range(len(shas)):
+            run(["git", "update-ref", "-d", f"{STASH_REF}{i}"], cwd=src)
+        if shas:  # git leaves the emptied ref directory behind
+            _, d = run(
+                ["git", "rev-parse", "--path-format=absolute", "--git-path", STASH_REF],
+                cwd=src,
+            )
+            try:
+                os.rmdir(d.strip())
+            except OSError:
+                pass
+    if rc or run(["git", "bundle", "verify", path], cwd=src, timeout=600)[0]:
+        return count, "git bundle of unpushed commits failed to create or verify"
+    if not pack_is_whole(src, path):
+        return count, "the bundle's pack is damaged (git index-pack could not read it)"
+    return count, ""
+
+
+@dataclass
+class Step:
+    path: str
+    dest: str  # one of DESTS
+    git: Optional[dict] = None
+    size: int = 0
+
+
+def dest_dirs(dest: str, lidar: str, nas: str) -> List[str]:
+    return {
+        "lidar": [lidar],
+        "nas": [nas],
+        "both": [lidar, nas],
+        "save": [lidar],
+        "delete": [],
+    }[dest]
+
+
+def release_destination(lock: str, log: Callable[[str], None]) -> None:
+    try:
+        os.rmdir(lock)
+    except OSError as e:
+        log(f"  could not release destination lock {lock}: {e}")
+
+
+def linked_index_blocker(src: str) -> str:
+    rc, _ = run(
+        [
+            "git",
+            "diff-index",
+            "--cached",
+            "--quiet",
+            "--ignore-submodules=none",
+            "HEAD",
+            "--",
+        ],
+        cwd=src,
+    )
+    if rc not in (0, 1):
+        return "cannot read the linked worktree index"
+    if rc == 1:
+        return (
+            "linked worktree has staged changes that a full copy cannot preserve; "
+            "use w to save the index or commit them first"
+        )
+    return ""
+
+
+def apply_step(
+    step: Step,
+    lidar: str,
+    nas: str,
+    dry_run: bool = False,
+    log: Callable[[str], None] = print,
+    snapshot: Optional[Callable[[], List[Tuple[str, str]]]] = None,
+    pack_nas: bool = True,
+    links: Optional[List[Tuple[str, str]]] = None,
+    relink: Optional[Callable[[], List[Tuple[str, str]]]] = None,
+) -> Tuple[bool, str]:
+    """Copy, verify, re-check and remove one folder. Returns (removed, reason)."""
+    with ExitStack() as reservations:
+        return _apply_step(
+            step,
+            lidar,
+            nas,
+            dry_run,
+            log,
+            snapshot,
+            pack_nas,
+            links,
+            reservations,
+            relink,
+        )
+
+
+def _apply_step(
+    step: Step,
+    lidar: str,
+    nas: str,
+    dry_run: bool,
+    log: Callable[[str], None],
+    snapshot: Optional[Callable[[], List[Tuple[str, str]]]],
+    pack_nas: bool,
+    links: Optional[List[Tuple[str, str]]],
+    reservations: ExitStack,
+    relink: Optional[Callable[[], List[Tuple[str, str]]]] = None,
+) -> Tuple[bool, str]:
+    """Apply a step with destination locks held through removal.
+
+    links is a link_index() of the reference roots; a symlink there into the folder keeps it.
+
+    Git state is read again here rather than trusted from the plan: a checkout can gain
+    uncommitted files or commits between the scan and the move."""
+    # lsof reports canonical absolute paths: match against the same form, or a relative
+    # --root or a symlinked root (/tmp -> /private/tmp) would never match an open file.
+    src = os.path.realpath(step.path)
+    if not os.path.isdir(src):
+        return False, "already gone"
+
+    def in_use() -> str:
+        try:
+            users = users_of(src, (snapshot or open_files)())
+        except OpenFilesUnknown as e:
+            return f"cannot tell whether it is in use: {e}"
+        return ("open by " + ",".join(users[:3])) if users else ""
+
+    def fresh_git() -> Tuple[Optional[GitInfo], str]:
+        g = git_info(src, pr_states)
+        if step.git and not g:
+            return (
+                None,
+                "was a git checkout when scanned, but its git state cannot be read",
+            )
+        return g, ""
+
+    busy = in_use()
+    if busy:
+        return False, busy
+    refs = references_into(src, links or [])
+    if refs:
+        more = f" and {len(refs) - 1} more" if len(refs) > 1 else ""
+        return (
+            False,
+            f"referenced by symlink {refs[0]}{more} - update the reference first",
+        )
+    git, why = fresh_git()
+    if why:
+        return False, why
+    if git and git.error and (step.dest == "save" or git.worktree):
+        # save and a worktree's bundle depend on knowing which commits are unpushed.
+        return False, f"git state unknown ({git.error}), so its history cannot be saved"
+    if git and git.linked:
+        # Moving or deleting the repository strands those worktrees and any commit only
+        # they reference; remove or relocate them first.
+        return False, f"other worktrees depend on its .git, e.g. {git.linked[0]}"
+    nested = nested_checkouts(src)
+    stranded = [why for _, why in nested if why]
+    if stranded:
+        return False, (
+            f"a nested checkout depends on git data outside it: {stranded[0]} - move or "
+            "remove that checkout first"
+        )
+    if step.dest == "save" and git and git.hidden:
+        return False, (
+            f"{git.hidden} tracked file(s) are marked assume-unchanged or skip-worktree, so "
+            "git status cannot show their edits - use l to copy the whole checkout"
+        )
+    if step.dest == "save" and git and git.submodules:
+        return False, (
+            f"{git.submodules} submodule(s): their commits live in this checkout's git "
+            "directory, which save does not keep - use l to copy the whole checkout"
+        )
+    if step.dest == "save" and git and git.unpushed_tags:
+        return False, (
+            f"{git.unpushed_tags} annotated tag(s) on no remote, which the bundle of "
+            "commits does not keep - push them or use l"
+        )
+    if step.dest == "save" and git and git.lfs_objects:
+        # Any local LFS object may be the only copy: commits and staged changes can point at
+        # payloads the remote never received, and save keeps only pointers.
+        return False, (
+            "holds Git LFS content the remote may lack; save keeps only pointers - use l "
+            "to copy the whole checkout"
+        )
+    if git and git.operation and (step.dest == "save" or git.worktree):
+        # Its state (an autostash commit, the branch being rebased) is in the checkout's own
+        # git directory: neither saved nor, for a linked worktree, copied.
+        return False, (
+            f"a {git.operation} is in progress - finish or abort it"
+            + ("" if git.worktree else ", or use l to copy the whole checkout")
+        )
+    dirs = dest_dirs(step.dest, lidar, nas)
+    for base in dirs:
+        mount = "/".join(base.split("/")[:3])
+        if base.startswith("/Volumes/") and not os.path.ismount(mount):
+            return False, f"{mount} is not mounted"
+    if step.dest == "save" and not git:
+        return False, "not a git checkout - move it instead"
+    if step.dest == "delete":
+        ok, why = can_delete(Candidate(src, git=git))
+        if not ok:
+            return False, why
+    if step.dest in ("save", "delete") and nested:
+        # save keeps only the top checkout's changes and delete keeps nothing: a nested
+        # repository's own commits, ignored or not, would go with it.
+        return False, (
+            f"contains another git checkout, {nested[0][0]} - use l to copy everything"
+        )
+    if git and git.worktree and step.dest in ("lidar", "nas", "both"):
+        reason = linked_index_blocker(src)
+        if reason:
+            return False, reason
+    if not dry_run:
+        # mkdir is atomic across cooperating processes and hosts sharing the same
+        # destination. Hold every destination's lock through verification and removal.
+        # Sort canonical roots so overlapping multi-volume moves acquire in the same order.
+        for base in sorted({os.path.realpath(d) for d in dirs}):
+            os.makedirs(base, exist_ok=True)
+            lock = os.path.join(base, ".data-logistics-offload.lock")
+            try:
+                os.mkdir(lock)
+            except FileExistsError:
+                return (
+                    False,
+                    f"destination is locked: {lock} - retry after the other move",
+                )
+            reservations.callback(release_destination, lock, log)
+    name = unique_name(dirs, Path(src).name)
+    targets = [os.path.join(d, name) for d in dirs]
+    packed = (
+        pack_nas
+        and step.dest in ("nas", "both")
+        and walk_stats(src)[1] >= PACK_MIN_FILES
+    )
+    if dry_run:
+        verb = {"delete": "delete", "save": "save changed files to"}.get(
+            step.dest, "copy to"
+        )
+        where = ", ".join(
+            t + (".tar" if packed and t.startswith(nas) else "") for t in targets
+        )
+        return False, f"dry run - would {verb} {where}".rstrip()
+    start = time.time() - 1
+    receipt = {
+        "source": src,
+        "dest": step.dest,
+        "targets": targets,
+        "started": dt.datetime.now().isoformat(timespec="seconds"),
+    }
+    if git:
+        head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
+        receipt.update(branch=git.branch, head=head)
+    history = history_state(src, git.worktree) if git else None
+    if step.dest == "save":
+        ok, why, info = save_work(src, asdict(git), targets[0] + ".work", log)
+        if not ok:
+            return False, why
+        saved_files = info["files"]
+        receipt.update(saved=targets[0] + ".work", files=len(saved_files))
+        receipt["unpushed_commits"] = info["unpushed_commits"]
+        targets = []
+    if targets:
+        log(f"  hashing {src}")
+        try:
+            src_man = manifest(src)
+        except UnsupportedFile as e:
+            return False, str(e)
+        receipt["files"] = len(src_man)
+        inner = inner_worktrees(src)
+        alternates = inner_alternates(src)
+        for t in targets:
+            if packed and t.startswith(nas):
+                if inner or alternates:
+                    what = inner[0][0] if inner else alternates[0]
+                    return False, (
+                        f"{what} records absolute paths a tar cannot repair - use l, or "
+                        "--no-pack"
+                    )
+                if any(XATTR_KEY in k for k in src_man):
+                    attr = next(k for k in src_man if XATTR_KEY in k)
+                    attr = attr.replace(XATTR_KEY, " extended attribute ")
+                    return False, (
+                        f"{attr}: a tar would drop it - use l, or --no-pack to copy file by file"
+                    )
+                log(f"  packing to {t}.tar")
+                os.makedirs(os.path.dirname(t), exist_ok=True)
+                pack(src, t + ".tar", name)
+                log(f"  verifying {t}.tar")
+                try:
+                    probs = compare(src_man, tar_manifest(t + ".tar", name))
+                except Exception as e:  # tarfile.TarError or a read error on the share
+                    probs = [f"unreadable: {e}"]
+                if probs:
+                    return False, f"{t}.tar: {len(probs)} problems, e.g. {probs[0]}"
+                continue
+            log(f"  copying to {t}")
+            rc, err = copy_tree(src, t)
+            if rc:
+                return False, f"copy to {t} failed ({rc}): {err[:200]}"
+            log(f"  verifying {t}")
+            probs = compare(src_man, manifest(t))
+            if probs:
+                return False, f"{t}: {len(probs)} problems, e.g. {probs[0]}"
+            if inner:
+                problem = repair_worktrees(t, inner)
+                if problem:
+                    return False, problem
+                receipt["repaired_worktrees"] = [w for w, _ in inner]
+            if alternates:
+                problem = repair_alternates(src, t, alternates)
+                if problem:
+                    return False, problem
+                receipt["repaired_alternates"] = alternates
+        if git and git.worktree:
+            # A linked worktree's copy holds only a .git pointer file: its commits live in
+            # the main repository. Bundle any commit on no remote, which a detached HEAD's
+            # would otherwise lose once the worktree is removed.
+            for t in targets:
+                n, problem = bundle_unpushed(
+                    src, unpushed_refs(True), t + ".unpushed.bundle"
+                )
+                if problem:
+                    return False, problem
+                receipt["unpushed_commits"] = n
+        for t in targets:
+            with open(t + ".data-logistics-receipt.json", "w") as f:
+                json.dump(dict(receipt, manifest=src_man), f, indent=1)
+    moved = changed_since(src, start) if step.dest != "delete" else []
+    if moved:
+        return False, f"{len(moved)} entries changed during the copy, e.g. {moved[0]}"
+    # mtimes miss a file renamed in with its old timestamp: compare the whole source with
+    # what was verified, both ways, before removing it.
+    # A commit made during the save or copy lives in .git (for a linked worktree, outside
+    # the folder entirely), which the file checks below cannot see.
+    if history is not None:
+        now_history = history_state(src, git.worktree)
+        if UNKNOWN in history + now_history:
+            return False, "could not read the git history or changes to compare"
+        if now_history != history:
+            return (
+                False,
+                "HEAD, unpushed commits, staged or unstaged changes changed during the copy",
+            )
+    if step.dest == "save":
+        try:
+            now_files = hash_paths(src, work_paths(src))
+        except WorkNotSaveable as e:
+            return False, f"{e} after the save"
+        if now_files != saved_files:
+            diff = sorted(set(now_files.items()) ^ set(saved_files.items()))
+            return False, f"changed files differ from what was saved, e.g. {diff[0][0]}"
+    elif step.dest != "delete":
+        log("  re-reading the source")
+        try:
+            final = manifest(src)
+        except UnsupportedFile as e:
+            return False, f"{e} after the copy"
+        if final != src_man:
+            extra = compare(final, src_man) or compare(src_man, final)
+            return False, f"source changed during the copy: {extra[0]}"
+    busy = in_use()
+    if busy:
+        return False, busy
+    if step.dest == "delete":  # last look, immediately before removal
+        git, why = fresh_git()
+        ok, why = can_delete(Candidate(src, git=git)) if not why else (False, why)
+        if not ok:
+            return False, why
+    if git and git.worktree and step.dest in ("lidar", "nas", "both"):
+        reason = linked_index_blocker(src)
+        if reason:
+            return False, reason
+    if relink:
+        # A link made into the folder while it was copying (copies can take hours).
+        refs = references_into(src, relink())
+        if refs:
+            return False, f"referenced by symlink {refs[0]}, made during the copy"
+    remove(src, asdict(git) if git else None)
+    receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(STATE_DIR / "receipts.jsonl", "a") as f:
+        f.write(json.dumps(receipt) + "\n")
+    return True, "removed"
+
+
+def apply_plan(
+    steps: List[Step],
+    lidar: str,
+    nas: str,
+    dry_run: bool = False,
+    log=print,
+    snapshot=None,
+    pack_nas: bool = True,
+    ref_roots: Optional[List[str]] = None,
+) -> List[Tuple[Step, bool, str]]:
+    def free() -> str:
+        return human(shutil.disk_usage("/").free)
+
+    log(f"internal free before: {free()}" + ("   (dry run)" if dry_run else ""))
+    roots = default_ref_roots(DEFAULT_ROOTS) if ref_roots is None else ref_roots
+    log("checking for symlinks that point into the selected folders")
+    links = link_index(roots, log)
+    results = []
+    for s in steps:
+        log(f"{s.dest:6} {human(s.size):>7}  {s.path}")
+        try:
+            ok, why = apply_step(
+                s,
+                lidar,
+                nas,
+                dry_run,
+                log,
+                snapshot,
+                pack_nas,
+                links,
+                relink=lambda: link_index(roots),
+            )
+        except Exception as e:  # keep going; the folder stays where it was
+            ok, why = False, f"error: {e}"
+        log(f"  -> {'REMOVED' if ok else 'KEPT'}: {why}")
+        results.append((s, ok, why))
+    log(f"internal free after:  {free()}")
+    return results
+
+
+def plan_from(cands: List[Candidate], choice: Dict[str, str]) -> List[Step]:
+    by = {c.path: c for c in cands}
+    return [
+        Step(p, d, asdict(by[p].git) if by[p].git else None, by[p].size)
+        for p, d in choice.items()
+        if d in DESTS
+    ]
+
+
+# --------------------------------------------------------------------------- picker
+
+
+class Picker:
+    """Selection state for the curses list, kept apart from curses so it can be tested."""
+
+    def __init__(self, cands: List[Candidate], recent_hours: float = 24):
+        self.cands = cands
+        self.recent_hours = recent_hours
+        self.choice: Dict[str, str] = {}
+        self.pos = 0
+        self.hide_active = False
+        self.message = ""
+
+    def rows(self) -> List[Candidate]:
+        if not self.hide_active:
+            return self.cands
+        return [c for c in self.cands if not blockers(c, self.recent_hours)]
+
+    def current(self) -> Optional[Candidate]:
+        r = self.rows()
+        return r[min(self.pos, len(r) - 1)] if r else None
+
+    def move(self, delta: int) -> None:
+        self.pos = max(0, min(len(self.rows()) - 1, self.pos + delta))
+
+    def set(self, dest: str) -> None:
+        c = self.current()
+        if not c:
+            return
+        if self.choice.get(c.path) == dest:
+            del self.choice[c.path]
+            return
+        if dest == "delete":
+            ok, why = can_delete(c)
+            if not ok:
+                self.message = f"cannot delete without a copy: {why}"
+                return
+        if dest == "save" and not c.git:
+            self.message = "save needs a git checkout - use l, n or b to move it"
+            return
+        self.choice[c.path] = dest
+        b = blockers(c, self.recent_hours)
+        self.message = ("warning: " + "; ".join(b)) if b else ""
+        if dest == "nas":
+            self.message = (self.message + "  " if self.message else "") + (
+                "NAS is archive only - required evidence belongs on lidar"
+            )
+
+    def select_idle(self, dest: str) -> None:
+        for c in self.cands:
+            if not blockers(c, self.recent_hours) and (
+                dest != "delete" or can_delete(c)[0]
+            ):
+                self.choice[c.path] = dest
+
+    def total(self) -> int:
+        by = {c.path: c.size for c in self.cands}
+        return sum(by[p] for p in self.choice)
+
+
+HELP = (
+    "↑↓ move  l lidar  n nas  b both  w save work  x delete  space clear  "
+    "I idle→lidar  h hide active  Enter review  q quit"
+)
+KEYS = {
+    ord("l"): "lidar",
+    ord("n"): "nas",
+    ord("b"): "both",
+    ord("w"): "save",
+    ord("x"): "delete",
+}
+
+
+def tui(stdscr, picker: Picker) -> Optional[str]:
+    """Returns 'apply', 'save' or None."""
+    import curses
+
+    curses.curs_set(0)
+    curses.use_default_colors()
+    for i, col in enumerate(
+        (curses.COLOR_GREEN, curses.COLOR_YELLOW, curses.COLOR_RED), 1
+    ):
+        curses.init_pair(i, col, -1)
+    reviewing = False
+    while True:
+        stdscr.erase()
+        h, w = stdscr.getmaxyx()
+        rows = picker.rows()
+        if reviewing:
+            stdscr.addnstr(
+                0, 0, "Review - these will be copied, verified and removed:", w - 1
+            )
+            y = 2
+            for c in picker.cands:
+                if c.path in picker.choice and y < h - 4:
+                    line = f"{picker.choice[c.path]:6} {human(c.size):>7}  {c.path}"
+                    stdscr.addnstr(y, 0, line, w - 1)
+                    y += 1
+            total = human(picker.total())
+            stdscr.addnstr(
+                h - 3,
+                0,
+                f"Total {total}.  Every copy is SHA-256 verified first.",
+                w - 1,
+            )
+            stdscr.addnstr(
+                h - 2,
+                0,
+                "y run now   s save plan and quit   any other key: back",
+                w - 1,
+            )
+            k = stdscr.getch()
+            if k == ord("y"):
+                return "apply"
+            if k == ord("s"):
+                return "save"
+            reviewing = False
+            continue
+        free = human(shutil.disk_usage("/").free)
+        head = (
+            f"data-logistics  internal free {free}   selected {human(picker.total())}"
+        )
+        stdscr.addnstr(0, 0, head, w - 1, curses.A_BOLD)
+        top = max(0, picker.pos - (h - 5))
+        for i, c in enumerate(rows[top : top + h - 4]):
+            idx = top + i
+            dest = picker.choice.get(c.path, "")
+            b = blockers(c, picker.recent_hours)
+            color = curses.color_pair(3 if c.in_use else 2 if b else 1)
+            line = (
+                f"{dest or '·':6} {human(c.size):>7}  {c.name[:40]:40}  {describe(c)}"
+            )
+            attr = color | (curses.A_REVERSE if idx == picker.pos else 0)
+            stdscr.addnstr(1 + i, 0, line, w - 1, attr)
+        cur = picker.current()
+        if cur:
+            stdscr.addnstr(h - 3, 0, cur.path, w - 1, curses.A_DIM)
+        stdscr.addnstr(h - 2, 0, picker.message, w - 1, curses.color_pair(2))
+        stdscr.addnstr(h - 1, 0, HELP, w - 1, curses.A_DIM)
+        k = stdscr.getch()
+        picker.message = ""
+        if k in (curses.KEY_UP, ord("k")):
+            picker.move(-1)
+        elif k in (curses.KEY_DOWN, ord("j")):
+            picker.move(1)
+        elif k == curses.KEY_NPAGE:
+            picker.move(h - 5)
+        elif k == curses.KEY_PPAGE:
+            picker.move(-(h - 5))
+        elif k in KEYS:
+            picker.set(KEYS[k])
+            picker.move(1)
+        elif k == ord(" ") and cur:
+            picker.choice.pop(cur.path, None)
+        elif k == ord("I"):
+            picker.select_idle("lidar")
+        elif k == ord("h"):
+            picker.hide_active = not picker.hide_active
+            picker.pos = 0
+        elif k in (10, 13, curses.KEY_ENTER) and picker.choice:
+            reviewing = True
+        elif k in (ord("q"), 27):
+            return None
+
+
+# --------------------------------------------------------------------------- CLI
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
+    ap.add_argument(
+        "command", nargs="?", default="pick", choices=["pick", "scan", "apply"]
+    )
+    ap.add_argument("plan", nargs="?", help="plan file for apply")
+    ap.add_argument(
+        "--root", action="append", help="folder whose children are candidates"
+    )
+    ap.add_argument("--min-mb", type=int, default=100)
+    ap.add_argument("--recent-hours", type=float, default=24)
+    ap.add_argument(
+        "--lidar-dest", default=os.environ.get("DATA_LOGISTICS_LIDAR") or DEFAULT_LIDAR
+    )
+    ap.add_argument(
+        "--nas-dest", default=os.environ.get("DATA_LOGISTICS_NAS") or DEFAULT_NAS
+    )
+    ap.add_argument(
+        "--no-git", action="store_true", help="skip git and gh checks (faster)"
+    )
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument(
+        "--no-pack",
+        action="store_true",
+        help=f"copy file by file to the NAS even with {PACK_MIN_FILES}+ files",
+    )
+    a = ap.parse_args(argv)
+    env_roots = os.environ.get("DATA_LOGISTICS_ROOTS", "")
+    roots = a.root or [r for r in env_roots.split(":") if r] or DEFAULT_ROOTS
+
+    if a.command == "apply":
+        if not a.plan:
+            ap.error("apply needs a plan file")
+        with open(a.plan) as f:
+            plan = json.load(f)
+        steps = [Step(**s) for s in plan["steps"]]
+        lidar, nas = plan.get("lidar", a.lidar_dest), plan.get("nas", a.nas_dest)
+        # The roots indexed when the plan was made, plus today's: a custom --root at plan
+        # time must still be searched for links into the folders.
+        refs = list(
+            dict.fromkeys([*plan.get("ref_roots", []), *default_ref_roots(roots)])
+        )
+        res = apply_plan(
+            steps,
+            lidar,
+            nas,
+            a.dry_run,
+            pack_nas=not a.no_pack,
+            ref_roots=refs,
+        )
+        return 0 if all(ok or a.dry_run for _, ok, _ in res) else 1
+
+    def progress(p: str) -> None:
+        sys.stderr.write(f"\r\033[Kscanning {p[-80:]}")
+        sys.stderr.flush()
+
+    cands = scan(roots, a.min_mb << 20, not a.no_git, True, progress)
+    sys.stderr.write("\r\033[K")
+    if a.command == "scan":
+        if a.json:
+            print(json.dumps([asdict(c) for c in cands], indent=1))
+        else:
+            for c in cands:
+                b = blockers(c, a.recent_hours)
+                flag = "ACTIVE" if b else "idle"
+                print(f"{human(c.size):>7}  {flag:6}  {c.path}  ({describe(c)})")
+        return 0
+
+    import curses
+
+    picker = Picker(cands, a.recent_hours)
+    action = curses.wrapper(tui, picker)
+    if not action:
+        return 0
+    steps = plan_from(cands, picker.choice)
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    plan_path = STATE_DIR / f"plan-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+    with open(plan_path, "w") as f:
+        json.dump(
+            {
+                "lidar": a.lidar_dest,
+                "nas": a.nas_dest,
+                "ref_roots": default_ref_roots(roots),
+                "steps": [asdict(s) for s in steps],
+            },
+            f,
+            indent=1,
+        )
+    print(f"plan saved: {plan_path}")
+    if action == "save":
+        print(f"run it with: {sys.argv[0]} apply {plan_path}")
+        return 0
+    res = apply_plan(
+        steps,
+        a.lidar_dest,
+        a.nas_dest,
+        a.dry_run,
+        pack_nas=not a.no_pack,
+        ref_roots=default_ref_roots(roots),
+    )
+    return 0 if all(ok or a.dry_run for _, ok, _ in res) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -39,6 +39,10 @@ including WAL contents and referenced objects.
 5. Propose deletion of redundant internal-disk copies only after these checks. Hand the user
    a guarded dry run; deletion remains the user's step in the free-space workflow.
 
+For whole worktrees and scratch folders, [`make data-logistics`](data-logistics.md) runs steps 2,
+3 and 5 interactively: the user picks the folders and destinations, and each original is removed
+only after its copies verify. It does not trace references (step 1) or update them (step 4).
+
 Files already on lidar are retained by default. An archive `PASS` receipt proves only that a
 particular copy was verified at a particular time. It never authorises deleting the last local
 copy of required evidence. Optional NAS archival can happen later, when connectivity permits;

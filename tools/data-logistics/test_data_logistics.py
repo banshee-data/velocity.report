@@ -1,0 +1,1854 @@
+"""Tests for data_logistics.py: scanning, git judgement, the picker and verified moves.
+
+Each test builds folders and git repositories in a temporary directory; lsof and gh are
+replaced, so nothing outside the temporary directory is read or changed.
+"""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+spec = importlib.util.spec_from_file_location(
+    "data_logistics", Path(__file__).with_name("data_logistics.py")
+)
+dl = importlib.util.module_from_spec(spec)
+sys.modules["data_logistics"] = dl  # dataclasses look the module up
+spec.loader.exec_module(dl)
+
+NO_PRS = lambda repo: {}  # noqa: E731
+NOBODY = lambda: []  # noqa: E731
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+    )
+
+
+def make_tree(root: Path, files: dict, old: bool = True) -> None:
+    for rel, data in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    if old:
+        t = time.time() - 3 * 86400
+        for d, dirs, fs in os.walk(root):
+            for n in dirs + fs:
+                os.utime(os.path.join(d, n), (t, t), follow_symlinks=False)
+        os.utime(root, (t, t))
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name).resolve()
+        self.state = mock.patch.object(dl, "STATE_DIR", self.tmp / "state")
+        self.state.start()
+        # Hermetic git: no global or system config (commit signing, hooks, aliases).
+        self.env = mock.patch.dict(
+            os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        )
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.state.stop()
+        self._tmp.cleanup()
+
+    def repo_with_remote(self, name="wt"):
+        """A clone whose only commit is on its remote: clean and fully pushed."""
+        bare = self.tmp / "remote.git"
+        git(self.tmp, "init", "-q", "--bare", str(bare))
+        work = self.tmp / "roots" / name
+        work.parent.mkdir(exist_ok=True)
+        git(self.tmp, "clone", "-q", str(bare), str(work))
+        (work / "a.txt").write_text("a")
+        git(work, "add", "a.txt")
+        git(work, "commit", "-q", "-m", "a")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        return work
+
+
+class ScanTests(Base):
+    def test_sizes_newest_and_threshold(self):
+        make_tree(
+            self.tmp / "roots/big", {"x/a.bin": b"1" * 300_000, "b.bin": b"2" * 10}
+        )
+        make_tree(self.tmp / "roots/small", {"a": b"1"})
+        os.symlink("/", self.tmp / "roots/big/link-to-root")  # never followed
+        old = time.time() - 3 * 86400
+        os.utime(self.tmp / "roots/big/link-to-root", (old, old), follow_symlinks=False)
+        found = dl.scan([str(self.tmp / "roots")], min_bytes=200_000, with_lsof=False)
+        self.assertEqual([c.name for c in found], ["big"])
+        self.assertEqual(found[0].files, 3)
+        self.assertLess(found[0].newest, time.time() - 86400)
+        self.assertIsNone(found[0].git)
+
+    def test_users_of_matches_folder_not_prefix(self):
+        snap = [("vim", "/a/wt/file"), ("zsh", "/a/wt2/x"), ("go", "/a/wt")]
+        self.assertEqual(dl.users_of("/a/wt", snap), ["go", "vim"])
+
+
+class GitJudgementTests(Base):
+    def test_clean_pushed_old_checkout_is_idle_and_deletable(self):
+        work = self.repo_with_remote()
+        make_tree(work, {}, old=True)
+        c = dl.Candidate(str(work), 1, 1, time.time() - 3 * 86400)
+        c.git = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((c.git.dirty, c.git.unpushed), (0, 0))
+        self.assertEqual(dl.blockers(c, 24), [])
+        self.assertEqual(dl.can_delete(c), (True, ""))
+
+    def test_uncommitted_unpushed_and_open_pr_block(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        (work / "c.txt").write_text("c")
+        # an agent's cache links inside a tracked folder are not work
+        (work / "web").mkdir()
+        (work / "web/package.json").write_text("{}")
+        git(work, "add", "web/package.json")
+        git(work, "commit", "-q", "-m", "web")
+        os.symlink("/tmp", work / "web/node_modules")
+        os.symlink("/tmp", work / "node_modules")
+        g = dl.git_info(str(work), lambda repo: {g_branch(work): "OPEN"})
+        c = dl.Candidate(str(work), 1, 1, time.time() - 3 * 86400, g)
+        self.assertEqual((g.dirty, g.unpushed, g.pr), (1, 2, "OPEN"))
+        self.assertEqual(dl.blockers(c, 24), ["open PR", "1 uncommitted", "2 unpushed"])
+        self.assertFalse(dl.can_delete(c)[0])
+
+    def test_recent_and_in_use_block(self):
+        c = dl.Candidate("/x", 1, 1, time.time() - 60, in_use=["node"])
+        b = dl.blockers(c, 24)
+        self.assertTrue(b[0].startswith("open by node"))
+        self.assertTrue(b[1].startswith("changed"))
+
+    def test_subfolder_of_repo_is_not_a_checkout(self):
+        work = self.repo_with_remote()
+        (work / "sub").mkdir()
+        self.assertIsNone(dl.git_info(str(work / "sub"), NO_PRS))
+
+
+def g_branch(work):
+    return subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+class PickerTests(Base):
+    def cands(self):
+        old = time.time() - 3 * 86400
+        clean = dl.Candidate(
+            "/r/clean", 5 << 30, 1, old, dl.GitInfo(branch="b", pr="MERGED")
+        )
+        busy = dl.Candidate("/r/busy", 2 << 30, 1, time.time(), None)
+        plain = dl.Candidate("/r/plain", 1 << 30, 1, old, None)
+        return [clean, busy, plain]
+
+    def test_choices_toggle_and_delete_needs_git(self):
+        p = dl.Picker(self.cands())
+        p.set("delete")
+        self.assertEqual(p.choice, {"/r/clean": "delete"})
+        p.set("delete")
+        self.assertEqual(p.choice, {})
+        p.pos = 2
+        p.set("delete")
+        self.assertEqual(p.choice, {})
+        self.assertIn("not a git checkout", p.message)
+        p.set("nas")
+        self.assertIn("archive only", p.message)
+        p.pos = 1
+        p.set("both")
+        self.assertIn("warning: changed", p.message)
+        self.assertEqual(p.total(), 3 << 30)
+
+    def test_select_idle_and_hide_active(self):
+        p = dl.Picker(self.cands())
+        p.select_idle("lidar")
+        self.assertEqual(sorted(p.choice), ["/r/clean", "/r/plain"])
+        p.hide_active = True
+        self.assertEqual([c.name for c in p.rows()], ["clean", "plain"])
+
+    def test_plan_round_trip(self):
+        cands = self.cands()
+        steps = dl.plan_from(cands, {"/r/clean": "both"})
+        data = json.loads(json.dumps({"steps": [dl.asdict(s) for s in steps]}))
+        back = [dl.Step(**s) for s in data["steps"]]
+        self.assertEqual(back[0].dest, "both")
+        self.assertEqual(back[0].git["pr"], "MERGED")
+
+
+class MoveTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.src = self.tmp / "roots/scratch"
+        make_tree(self.src, {"a/b.bin": os.urandom(5000), "c.txt": b"hello"})
+        os.symlink("c.txt", self.src / "link")
+        old = time.time() - 3 * 86400
+        os.utime(self.src / "link", (old, old), follow_symlinks=False)
+        self.lidar, self.nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+
+    def step(self, dest="both"):
+        return dl.Step(str(self.src), dest, None, 1)
+
+    def test_both_copies_verify_then_remove(self):
+        man = dl.manifest(str(self.src))
+        ok, why = dl.apply_step(
+            self.step(), self.lidar, self.nas, log=lambda s: None, snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertFalse(self.src.exists())
+        for d in (self.lidar, self.nas):
+            self.assertEqual(dl.manifest(os.path.join(d, "scratch")), man)
+            receipt = json.loads(
+                Path(d, "scratch.data-logistics-receipt.json").read_text()
+            )
+            self.assertEqual(receipt["manifest"], man)
+        self.assertEqual(man["link"], "link:c.txt")
+        self.assertTrue((self.tmp / "state/receipts.jsonl").exists())
+
+    def test_dry_run_changes_nothing(self):
+        ok, why = dl.apply_step(
+            self.step(), self.lidar, self.nas, dry_run=True, snapshot=NOBODY
+        )
+        self.assertFalse(ok)
+        self.assertIn("would copy", why)
+        self.assertTrue(self.src.exists())
+        self.assertFalse(os.path.exists(self.lidar))
+
+    def test_bad_copy_keeps_source(self):
+        def corrupt(src, dst):
+            rc = real(src, dst)
+            Path(dst, "c.txt").write_bytes(b"HELLO")
+            return rc
+
+        real = dl.copy_tree
+        with mock.patch.object(dl, "copy_tree", corrupt):
+            ok, why = dl.apply_step(
+                self.step("lidar"),
+                self.lidar,
+                self.nas,
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("differs c.txt", why)
+        self.assertTrue(self.src.exists())
+
+    def test_change_during_copy_keeps_source(self):
+        def touch_then_copy(src, dst):
+            Path(src, "new.txt").write_text("late")
+            return real(src, dst)
+
+        real = dl.copy_tree
+        with mock.patch.object(dl, "copy_tree", touch_then_copy):
+            ok, why = dl.apply_step(
+                self.step("lidar"),
+                self.lidar,
+                self.nas,
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("changed during the copy", why)
+        self.assertTrue(self.src.exists())
+
+    def test_open_file_keeps_source(self):
+        snap = lambda: [("python", str(self.src / "c.txt"))]  # noqa: E731
+        ok, why = dl.apply_step(self.step(), self.lidar, self.nas, snapshot=snap)
+        self.assertEqual((ok, why), (False, "open by python"))
+
+    def test_unmounted_volume_is_refused(self):
+        ok, why = dl.apply_step(
+            self.step("nas"), self.lidar, "/Volumes/no-such-share/x", snapshot=NOBODY
+        )
+        self.assertEqual((ok, why), (False, "/Volumes/no-such-share is not mounted"))
+
+    def test_delete_removes_linked_worktree_through_git(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        g = dl.git_info(str(wt), NO_PRS)
+        self.assertTrue(g.worktree)
+        ok, why = dl.apply_step(
+            dl.Step(str(wt), "delete", dl.asdict(g)), "", "", snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertFalse(wt.exists())
+        out = subprocess.run(
+            ["git", "worktree", "list"], cwd=work, capture_output=True, text=True
+        )
+        self.assertNotIn("linked", out.stdout)
+
+    def test_delete_refuses_a_plain_folder_the_plan_called_git(self):
+        g = dl.asdict(dl.GitInfo(branch="b"))
+        ok, why = dl.apply_step(
+            dl.Step(str(self.src), "delete", g), "", "", snapshot=NOBODY
+        )
+        self.assertFalse(ok)
+        self.assertIn("git state cannot be read", why)
+        self.assertTrue(self.src.exists())
+
+
+class ReviewRegressionTests(Base):
+    """One test per finding from the first review of the tool."""
+
+    def test_delete_rereads_git_state_instead_of_trusting_the_plan(self):
+        work = self.repo_with_remote()
+        step = dl.Step(str(work), "delete", dl.asdict(dl.git_info(str(work), NO_PRS)))
+        (work / "late.txt").write_text("written after the plan was saved")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(step, "", "", snapshot=NOBODY)
+        self.assertEqual((ok, why), (False, "1 uncommitted changes"))
+        self.assertTrue((work / "late.txt").exists())
+
+    def test_same_named_folders_never_overwrite_each_other(self):
+        nas = str(self.tmp / "nas")
+        for i, root in enumerate(("a", "b")):
+            src = self.tmp / root / "scratch"
+            make_tree(src, {"f.txt": f"copy {i}".encode()})
+            with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+                ok, why = dl.apply_step(
+                    dl.Step(str(src), "nas"),
+                    "",
+                    nas,
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+            self.assertTrue(ok, why)
+        first = dl.tar_manifest(os.path.join(nas, "scratch.tar"), "scratch")
+        second = dl.tar_manifest(os.path.join(nas, "scratch-2.tar"), "scratch-2")
+        self.assertNotEqual(first, second)
+        self.assertEqual(dl.unique_name([nas], "scratch"), "scratch-3")
+
+    def test_concurrent_move_cannot_overwrite_same_named_archive(self):
+        nas = str(self.tmp / "nas")
+        first = self.tmp / "a" / "scratch"
+        second = self.tmp / "b" / "scratch"
+        make_tree(first, {"f.txt": b"first"})
+        make_tree(second, {"f.txt": b"second"})
+        real_pack = dl.pack
+        blocked = []
+
+        def pack_with_other_move(src, path, name):
+            if src == str(first):
+                blocked.append(move(second))
+            return real_pack(src, path, name)
+
+        def move(src):
+            return dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, log=lambda _: None, snapshot=NOBODY
+            )
+
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            with mock.patch.object(dl, "pack", pack_with_other_move):
+                self.assertEqual(move(first), (True, "removed"))
+            self.assertEqual(len(blocked), 1)
+            self.assertFalse(blocked[0][0])
+            self.assertIn("destination is locked", blocked[0][1])
+            self.assertTrue(second.exists())
+            self.assertEqual(move(second), (True, "removed"))
+        with tarfile.open(Path(nas) / "scratch.tar") as archive:
+            self.assertEqual(archive.extractfile("scratch/f.txt").read(), b"first")
+        with tarfile.open(Path(nas) / "scratch-2.tar") as archive:
+            self.assertEqual(archive.extractfile("scratch-2/f.txt").read(), b"second")
+
+    def test_full_move_refuses_staged_only_linked_worktree_contents(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        (wt / "a.txt").write_text("first; only in the index")
+        git(wt, "add", "a.txt")
+        (wt / "a.txt").write_text("second; committed baseline differs too")
+        make_tree(wt, {}, old=True)
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            for dest in ("lidar", "nas", "both"):
+                with self.subTest(dest=dest):
+                    ok, why = dl.apply_step(
+                        dl.Step(str(wt), dest), lidar, nas, snapshot=NOBODY
+                    )
+                    self.assertFalse(ok)
+                    self.assertIn("linked worktree has staged changes", why)
+                    self.assertEqual(
+                        subprocess.check_output(
+                            ["git", "show", ":a.txt"], cwd=wt, text=True
+                        ).strip(),
+                        "first; only in the index",
+                    )
+        self.assertFalse(Path(lidar).exists())
+        self.assertFalse(Path(nas).exists())
+
+    def test_moving_a_detached_linked_worktree_keeps_its_commits(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        (wt / "d.txt").write_text("only on this detached HEAD")
+        git(wt, "add", "d.txt")
+        git(wt, "commit", "-q", "-m", "detached")
+        make_tree(wt, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        step = dl.Step(str(wt), "lidar", dl.asdict(dl.git_info(str(wt), NO_PRS)))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                step, lidar, "", log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        git(
+            restored,
+            "fetch",
+            "-q",
+            os.path.join(lidar, "linked.unpushed.bundle"),
+            "HEAD:saved",
+        )
+        git(restored, "checkout", "-q", "saved")
+        self.assertEqual((restored / "d.txt").read_text(), "only on this detached HEAD")
+
+    def test_failed_open_file_check_keeps_the_folder(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a": b"a"})
+
+        def broken():
+            raise dl.OpenFilesUnknown("lsof gave no output (exit 1)")
+
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"), str(self.tmp / "l"), "", snapshot=broken
+        )
+        self.assertFalse(ok)
+        self.assertIn("cannot tell whether it is in use", why)
+        self.assertTrue(src.exists())
+        with mock.patch.object(dl, "run", lambda *a, **k: (1, "")):
+            with self.assertRaises(dl.OpenFilesUnknown):
+                dl.open_files()
+
+    def test_tracked_files_at_cache_paths_still_count_as_work(self):
+        work = self.repo_with_remote()
+        (work / ".claude").mkdir()
+        (work / ".claude/launch.json").write_text("{}")
+        git(work, "add", ".claude/launch.json")
+        git(work, "commit", "-q", "-m", "launch")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        (work / ".claude/launch.json").write_text('{"edited": true}')
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.dirty, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        self.assertEqual(dl.work_paths(str(work)), [".claude/launch.json"])
+        self.assertFalse(dl.ignored_status(" M .claude/launch.json"))
+        self.assertTrue(dl.ignored_status("?? .claude/launch.json"))
+
+
+class PackTests(Base):
+    def test_many_files_go_to_the_nas_as_one_verified_tar(self):
+        src = self.tmp / "roots/many"
+        make_tree(src, {f"d{i % 7}/f{i}.txt": str(i).encode() for i in range(30)})
+        os.symlink("d0/f0.txt", src / "link")
+        os.link(
+            src / "d1/f1.txt", src / "hard"
+        )  # stored in full, not as a tar hard link
+        old = time.time() - 3 * 86400
+        os.utime(src / "link", (old, old), follow_symlinks=False)
+        man = dl.manifest(str(src))
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "PACK_MIN_FILES", 10):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "both"),
+                lidar,
+                nas,
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertEqual(
+            dl.manifest(os.path.join(lidar, "many")), man
+        )  # lidar: plain copy
+        self.assertFalse(os.path.exists(os.path.join(nas, "many")))
+        self.assertEqual(dl.tar_manifest(os.path.join(nas, "many.tar"), "many"), man)
+        self.assertTrue(
+            os.path.exists(os.path.join(nas, "many.data-logistics-receipt.json"))
+        )
+
+    def test_few_files_or_no_pack_copy_file_by_file(self):
+        src = self.tmp / "roots/few"
+        make_tree(src, {"a.txt": b"a", "b/c.txt": b"c"})
+        nas = str(self.tmp / "nas")
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "nas"), "", nas, dry_run=True, snapshot=NOBODY
+        )
+        self.assertIn(os.path.join(nas, "few"), why)
+        self.assertNotIn(".tar", why)
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            _, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, True, snapshot=NOBODY
+            )
+            self.assertIn("few.tar", why)
+            _, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, True, snapshot=NOBODY, pack_nas=False
+            )
+            self.assertNotIn(".tar", why)
+
+    def test_unreadable_tar_keeps_source(self):
+        src = self.tmp / "roots/many"
+        make_tree(src, {f"f{i}": b"x" * 100 for i in range(5)})
+
+        def bad_pack(s, tar_path, arc):
+            Path(tar_path).write_bytes(b"\x01" * 2048)
+
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1), mock.patch.object(
+            dl, "pack", bad_pack
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"),
+                "",
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("unreadable", why)
+        self.assertTrue(src.exists())
+
+    def test_corrupt_tar_keeps_source(self):
+        src = self.tmp / "roots/many"
+        make_tree(src, {f"f{i}": b"x" * 100 for i in range(5)})
+        real = dl.pack
+
+        def bad_pack(s, tar_path, arc):
+            real(s, tar_path, arc)
+            data = bytearray(Path(tar_path).read_bytes())
+            i = data.index(b"x" * 100)  # a file's content, past the headers
+            data[i] ^= 0xFF
+            Path(tar_path).write_bytes(bytes(data))
+
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1), mock.patch.object(
+            dl, "pack", bad_pack
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"),
+                "",
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("differs", why)
+        self.assertTrue(src.exists())
+
+
+class SaveWorkTests(Base):
+    def test_saves_changed_files_and_unpushed_commits_then_removes(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("committed, not pushed")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        (work / "a.txt").write_text("edited")
+        (work / "notes").mkdir()
+        (work / "notes/new.md").write_text("untracked")
+        os.symlink("/tmp", work / "node_modules")  # cache link: not saved
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True
+        ).stdout.strip()
+        g = dl.git_info(str(work), NO_PRS)
+        make_tree(work, {}, old=True)  # nothing changes during the save
+        lidar = str(self.tmp / "lidar")
+        ok, why = dl.apply_step(
+            dl.Step(str(work), "save", dl.asdict(g)),
+            lidar,
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+        )
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        out = Path(lidar, "wt.work")
+        files = dl.tar_manifest(str(out / "files.tar"))
+        self.assertEqual(
+            sorted(k for k in files if dl.MODE_KEY not in k), ["a.txt", "notes/new.md"]
+        )
+        self.assertIn(b"edited", (out / "changes.patch").read_bytes())
+        info = json.loads((out / "info.json").read_text())
+        self.assertEqual((info["head"], info["unpushed_commits"]), (head, 1))
+        # the bundle holds only what the remote lacks: fetch it into a fresh clone
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        git(restored, "fetch", "-q", str(out / "unpushed.bundle"), "HEAD:saved")
+        git(restored, "checkout", "-q", "saved")
+        self.assertEqual((restored / "b.txt").read_text(), "committed, not pushed")
+
+    def test_documented_restore_recovers_worktree_and_index(self):
+        docs = (
+            Path(__file__).resolve().parents[2]
+            / "docs/platform/operations/data-logistics.md"
+        ).read_text()
+        recipe = (
+            docs.split("### Restore a saved checkout", 1)[1]
+            .split("```bash\n", 1)[1]
+            .split("```", 1)[0]
+        )
+
+        for unpushed, stashes in ((False, False), (False, True), (True, True)):
+            with self.subTest(
+                unpushed=unpushed, stashes=stashes
+            ), tempfile.TemporaryDirectory(dir=self.tmp) as fixture:
+                sandbox = Path(fixture)
+                remote = sandbox / "remote.git"
+                source = sandbox / "source"
+                git(sandbox, "init", "-q", "--bare", str(remote))
+                git(sandbox, "clone", "-q", str(remote), str(source))
+                paths = ("both", "staged-only", "delete-staged", "delete-at-worktree")
+                for path in paths:
+                    (source / path).write_text("base\n")
+                git(source, "add", ".")
+                git(source, "commit", "-qm", "original base")
+                git(source, "push", "-qu", "origin", "HEAD:refs/heads/main")
+                git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
+                if unpushed:
+                    git(source, "commit", "-qm", "local only", "--allow-empty")
+                if stashes:
+                    for data in ("old stash", "new stash"):
+                        (source / "both").write_text(data)
+                        git(source, "stash", "push", "-qm", data)
+                (source / "both").write_bytes(b"staged\x00binary\n")
+                (source / "staged-only").write_text("staged, not on disk\n")
+                git(source, "add", "both", "staged-only")
+                (source / "both").write_bytes(b"unstaged\x00binary\n")
+                (source / "staged-only").write_text("base\n")
+                git(source, "rm", "-q", "delete-staged")
+                (source / "delete-at-worktree").unlink()
+                (source / "new file").write_bytes(b"untracked\x00binary")
+                archive = sandbox / "archive"
+                ok, problem, info = dl.save_work(
+                    str(source),
+                    dl.asdict(dl.git_info(str(source), NO_PRS)),
+                    str(archive),
+                    log=lambda _: None,
+                )
+                self.assertTrue(ok, problem)
+                self.assertEqual(
+                    (archive / "unpushed.bundle").exists(), unpushed or stashes
+                )
+                # Advance the remote after saving, without touching the original fixture.
+                later = sandbox / "later"
+                git(sandbox, "clone", "-q", str(remote), str(later))
+                git(later, "commit", "-qm", "advanced remote", "--allow-empty")
+                git(later, "push", "-q")
+                subprocess.run(
+                    ["bash", "-c", recipe],
+                    cwd=sandbox,
+                    check=True,
+                    capture_output=True,
+                    env=dict(os.environ, repository=str(remote), archive=str(archive)),
+                )
+                restored = sandbox / "restored"
+                self.assertEqual(
+                    dl.run(["git", "rev-parse", "HEAD"], cwd=restored)[1].strip(),
+                    info["head"],
+                )
+                for mode in ("--cached", "HEAD"):
+                    self.assertEqual(
+                        dl.plain_diff(str(source), mode),
+                        dl.plain_diff(str(restored), mode),
+                    )
+                for path in (*paths, "new file"):
+                    expected = source / path
+                    recovered = restored / path
+                    self.assertEqual(recovered.exists(), expected.exists(), path)
+                    if expected.exists():
+                        self.assertEqual(
+                            recovered.read_bytes(), expected.read_bytes(), path
+                        )
+                if stashes:
+                    for number in range(2):
+                        ref = f"refs/data-logistics-recovered/data-logistics-stash/{number}"
+                        _, expected = dl.run(
+                            ["git", "rev-parse", f"stash@{{{number}}}"], cwd=source
+                        )
+                        self.assertEqual(
+                            dl.run(["git", "rev-parse", ref], cwd=restored),
+                            (0, expected),
+                        )
+
+    def test_save_refuses_a_plain_folder(self):
+        src = self.tmp / "roots/plain"
+        make_tree(src, {"a": b"a"})
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "save"), str(self.tmp / "l"), "", snapshot=NOBODY
+        )
+        self.assertEqual((ok, why), (False, "not a git checkout - move it instead"))
+        p = dl.Picker([dl.Candidate(str(src), 1, 1, 0)])
+        p.set("save")
+        self.assertEqual(p.choice, {})
+
+    def test_standalone_clone_counts_other_branches_as_unpushed(self):
+        work = self.repo_with_remote()
+        git(work, "checkout", "-q", "-b", "side")
+        (work / "s.txt").write_text("s")
+        git(work, "add", "s.txt")
+        git(work, "commit", "-q", "-m", "s")
+        git(work, "checkout", "-q", "-")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed, 1)
+
+
+class SecondReviewRegressionTests(Base):
+    """One test per finding from the second review."""
+
+    def test_failed_git_inspection_blocks_delete(self):
+        work = self.repo_with_remote()
+        (work / "untracked.txt").write_text("work")
+        (work / ".git/index").write_bytes(b"corrupt")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.error)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "delete", dl.asdict(g)), "", "", snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("git state unknown", why)
+        self.assertTrue((work / "untracked.txt").exists())
+
+    def test_save_keeps_staged_contents_that_differ_from_disk(self):
+        work = self.repo_with_remote()
+        (work / "a.txt").write_text("staged only")
+        git(work, "add", "a.txt")
+        (work / "a.txt").write_text("a")  # back to the HEAD version on disk
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertIn(b"staged only", Path(lidar, "wt.work/staged.patch").read_bytes())
+
+    def test_submodule_changes_count_and_block_save(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        (sub_src / "s.txt").write_text("s")
+        git(sub_src, "add", "s.txt")
+        git(sub_src, "commit", "-q", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        git(work, "commit", "-q", "-m", "module")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        (work / "module/s.txt").write_text("edited inside the submodule")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.dirty, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        with self.assertRaises(dl.WorkNotSaveable):
+            dl.work_paths(str(work))
+
+    def test_symlink_into_the_folder_blocks_removal(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"data.bin": b"evidence"})
+        other = self.tmp / "elsewhere"
+        other.mkdir()
+        os.symlink(src / "data.bin", other / "dataset")
+        links = dl.link_index([str(self.tmp / "roots"), str(other)])
+        self.assertEqual(dl.references_into(str(src), links), [str(other / "dataset")])
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"),
+            str(self.tmp / "l"),
+            "",
+            snapshot=NOBODY,
+            links=links,
+        )
+        self.assertFalse(ok)
+        self.assertIn("referenced by symlink", why)
+        self.assertTrue(src.exists())
+        res = dl.apply_plan(
+            [dl.Step(str(src), "lidar")],
+            str(self.tmp / "l"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(other)],
+        )
+        self.assertFalse(res[0][1])
+
+    def test_removal_does_not_chmod_through_directory_links(self):
+        private = self.tmp / "private"
+        private.mkdir(mode=0o700)
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a": b"a"})
+        os.symlink(private, src / "link")
+        dl.remove(str(src), None)
+        self.assertFalse(src.exists())
+        self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+
+
+def set_xattr(path, name, value: bytes):
+    if hasattr(os, "setxattr"):
+        os.setxattr(path, name, value)
+    else:
+        subprocess.run(["xattr", "-w", name, value.decode(), str(path)], check=True)
+
+
+class ThirdReviewRegressionTests(Base):
+    """One test per finding from the third review."""
+
+    def test_tag_only_commits_in_a_standalone_clone_are_unpushed(self):
+        work = self.repo_with_remote()
+        (work / "t.txt").write_text("only reachable from a tag")
+        git(work, "add", "t.txt")
+        git(work, "commit", "-q", "-m", "tagged")
+        git(work, "tag", "keep-me")
+        git(work, "reset", "-q", "--hard", "origin/main")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        git(
+            restored,
+            "fetch",
+            "-q",
+            os.path.join(lidar, "wt.work/unpushed.bundle"),
+            "refs/tags/keep-me:refs/tags/keep-me",
+        )
+        git(restored, "checkout", "-q", "keep-me")
+        self.assertEqual((restored / "t.txt").read_text(), "only reachable from a tag")
+
+    def test_file_renamed_in_with_an_old_mtime_keeps_the_source(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        late = self.tmp / "late.txt"
+        late.write_text("finished by another job")
+        old = time.time() - 5 * 86400
+        os.utime(late, (old, old))
+        real = dl.copy_tree
+
+        def copy_then_rename_in(s, d):
+            rc = real(s, d)
+            os.rename(late, src / "late.txt")
+            os.utime(src, (old, old))  # hide the root directory change as well
+            return rc
+
+        with mock.patch.object(dl, "copy_tree", copy_then_rename_in):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "lidar"),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("source changed during the copy", why)
+        self.assertTrue((src / "late.txt").exists())
+
+    def test_extended_attributes_are_copied_and_verified(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        set_xattr(src / "a.txt", "user.evidence", b"keep")
+        man = dl.manifest(str(src))
+        self.assertIn("a.txt" + dl.XATTR_KEY + "user.evidence", man)
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("a tar would drop it", why)
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"), lidar, "", log=lambda s: None, snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertEqual(
+            dl.xattrs(os.path.join(lidar, "scratch/a.txt")), {"user.evidence": b"keep"}
+        )
+
+    def test_lost_extended_attribute_fails_verification(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        set_xattr(src / "a.txt", "user.evidence", b"keep")
+
+        def plain_copy(s, d):
+            os.makedirs(d, exist_ok=True)
+            Path(d, "a.txt").write_bytes(b"a")
+            return 0, ""
+
+        with mock.patch.object(dl, "copy_tree", plain_copy):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "lidar"),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("missing a.txt extended attribute user.evidence", why)
+
+    def test_relative_root_still_matches_open_files(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        cwd = os.getcwd()
+        os.chdir(self.tmp)
+        try:
+            found = dl.scan(["roots"], min_bytes=0, with_git=False, with_lsof=False)
+            self.assertTrue(os.path.isabs(found[0].path))
+            step = dl.Step("roots/scratch", "lidar")
+            snap = lambda: [("python", str(src / "a.txt"))]  # noqa: E731
+            ok, why = dl.apply_step(step, str(self.tmp / "l"), "", snapshot=snap)
+        finally:
+            os.chdir(cwd)
+        self.assertEqual((ok, why), (False, "open by python"))
+
+
+class FourthReviewRegressionTests(Base):
+    """One test per finding from the fourth review."""
+
+    def test_untracked_files_count_even_when_status_hides_them(self):
+        work = self.repo_with_remote()
+        git(work, "config", "status.showUntrackedFiles", "no")
+        (work / "notes.txt").write_text("untracked work")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.dirty, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+
+    def test_stash_entries_are_unpushed_and_saved(self):
+        work = self.repo_with_remote()
+        for text in ("older stash", "newer stash"):
+            (work / "a.txt").write_text(text)
+            git(work, "stash", "-q")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertGreaterEqual(
+            g.unpushed, 2
+        )  # an entry holds work tree and index commits
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        bundle = os.path.join(lidar, "wt.work/unpushed.bundle")
+        git(restored, "fetch", "-q", bundle, "refs/data-logistics-stash/*:refs/saved/*")
+        texts = sorted(
+            subprocess.run(
+                ["git", "show", f"refs/saved/{i}:a.txt"],
+                cwd=restored,
+                capture_output=True,
+                text=True,
+            ).stdout
+            for i in (0, 1)
+        )
+        self.assertEqual(texts, ["newer stash", "older stash"])
+
+    def test_truncated_bundle_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("unpushed")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        make_tree(work, {}, old=True)
+        real_run = dl.run
+
+        def truncate_after_verify(cmd, *a, **k):
+            res = real_run(cmd, *a, **k)
+            if cmd[:3] == ["git", "bundle", "verify"]:
+                data = Path(cmd[3]).read_bytes()
+                Path(cmd[3]).write_bytes(data[: data.index(b"\n\n") + 2 + 12])
+            return res
+
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+            dl, "run", truncate_after_verify
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("pack is damaged", why)
+        self.assertTrue(work.exists())
+
+    def test_named_pipe_is_refused_without_blocking(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        os.mkfifo(src / "pipe")
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"),
+            str(self.tmp / "l"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+        )
+        self.assertFalse(ok)
+        self.assertIn("pipe is not a regular file", why)
+        self.assertTrue(src.exists())
+
+
+class FifthReviewRegressionTests(Base):
+    """One test per finding from the fifth review."""
+
+    def test_repository_owning_an_outside_worktree_is_kept(self):
+        work = self.repo_with_remote("main-clone")
+        outside = self.tmp / "elsewhere/wt"
+        git(work, "worktree", "add", "-q", "--detach", str(outside), "HEAD")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.linked, [os.path.realpath(outside)])
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", dl.asdict(g)),
+                str(self.tmp / "l"),
+                "",
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("other worktrees depend on its .git", why)
+        self.assertTrue(work.exists())
+
+    def test_save_refuses_unpushed_commits_with_lfs_content(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        lfs = work / ".git/lfs/objects/ab/cd"
+        lfs.mkdir(parents=True)
+        (lfs / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.lfs_objects)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "l"),
+                "",
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(work.exists())
+
+    def test_picker_honours_dry_run(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+
+        def choose_and_apply(fn, picker):
+            picker.choice[picker.cands[0].path] = "lidar"
+            return "apply"
+
+        import curses
+
+        with mock.patch.object(curses, "wrapper", choose_and_apply), mock.patch.object(
+            dl, "open_files", lambda: [("x", "/nowhere")]
+        ):
+            rc = dl.main(
+                [
+                    "pick",
+                    "--dry-run",
+                    "--no-git",
+                    "--min-mb",
+                    "0",
+                    "--root",
+                    str(self.tmp / "roots"),
+                    "--lidar-dest",
+                    str(self.tmp / "l"),
+                ]
+            )
+        self.assertEqual(rc, 0)
+        self.assertTrue((src / "a.txt").exists())
+        self.assertFalse((self.tmp / "l").exists())
+
+
+class SixthReviewRegressionTests(Base):
+    def test_local_only_submodule_commit_blocks_delete_and_save(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        (sub_src / "s.txt").write_text("s")
+        git(sub_src, "add", "s.txt")
+        git(sub_src, "commit", "-q", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        git(
+            work / "module",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "only in .git/modules",
+        )
+        git(work, "add", "module")
+        git(work, "commit", "-q", "-m", "record the local-only submodule commit")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed, g.submodules), (0, 0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            for dest in ("delete", "save"):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "l"),
+                    "",
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok)
+                self.assertIn("submodule", why)
+        self.assertTrue(work.exists())
+
+
+class SeventhReviewRegressionTests(Base):
+    """One test per finding from the seventh review."""
+
+    def test_assume_unchanged_edits_block_delete_and_save(self):
+        work = self.repo_with_remote()
+        git(work, "update-index", "--assume-unchanged", "a.txt")
+        (work / "a.txt").write_text("edit git status cannot see")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.hidden), (0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            for dest in ("delete", "save"):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "l"),
+                    "",
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok)
+                self.assertIn("assume-unchanged", why)
+        self.assertEqual((work / "a.txt").read_text(), "edit git status cannot see")
+
+    def test_commit_made_during_a_save_keeps_the_worktree(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        git(wt, "commit", "-q", "--allow-empty", "-m", "saved")
+        make_tree(wt, {}, old=True)
+        real = dl.bundle_unpushed
+
+        def commit_after_bundle(*a, **k):
+            res = real(*a, **k)
+            git(wt, "commit", "-q", "--allow-empty", "-m", "made during the save")
+            return res
+
+        step = dl.Step(str(wt), "save", dl.asdict(dl.git_info(str(wt), NO_PRS)))
+        with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+            dl, "bundle_unpushed", commit_after_bundle
+        ):
+            ok, why = dl.apply_step(
+                step, str(self.tmp / "l"), "", log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("changed during the copy", why)
+        self.assertTrue(wt.exists())
+
+    def test_external_diff_helper_cannot_replace_the_patches(self):
+        work = self.repo_with_remote()
+        helper = self.tmp / "helper.sh"
+        helper.write_text("#!/bin/sh\necho 'pretty output from a diff helper'\n")
+        helper.chmod(0o755)
+        git(work, "config", "diff.external", str(helper))
+        (work / "a.txt").write_text("staged only")
+        git(work, "add", "a.txt")
+        (work / "a.txt").write_text("a")
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        staged = Path(lidar, "wt.work/staged.patch").read_bytes()
+        self.assertNotIn(b"diff helper", staged)
+        self.assertIn(b"+staged only", staged)
+
+    def test_patch_that_does_not_apply_is_detected(self):
+        work = self.repo_with_remote()
+        bad = self.tmp / "bad.patch"
+        bad.write_text(
+            "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-not there\n+x\n"
+        )
+        self.assertFalse(dl.patch_applies_to_head(str(work), str(bad)))
+
+
+class EighthReviewRegressionTests(Base):
+    def test_index_change_after_the_save_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "a.txt").write_text("first staged version")
+        git(work, "add", "a.txt")
+        (work / "a.txt").write_text("a")
+        make_tree(work, {}, old=True)
+        real = dl.save_work
+
+        def restage_after_save(src, *a, **k):
+            res = real(src, *a, **k)
+            # Index-only change: stage HEAD's existing blob again, writing no new object.
+            blob = subprocess.run(
+                ["git", "rev-parse", "HEAD:a.txt"],
+                cwd=src,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            git(src, "update-index", "--cacheinfo", f"100644,{blob},a.txt")
+            return res
+
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+            dl, "save_work", restage_after_save
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("staged changes changed", why)
+        self.assertTrue(work.exists())
+
+    def test_sparse_file_counts_allocated_bytes_only(self):
+        src = self.tmp / "roots/sparse"
+        src.mkdir(parents=True)
+        with open(src / "hole.bin", "wb") as f:
+            f.truncate(1 << 30)
+        st = os.stat(src / "hole.bin")
+        size, files, _ = dl.walk_stats(str(src))
+        self.assertEqual(files, 1)
+        self.assertEqual(size, st.st_blocks * 512)
+        self.assertLess(size, 1 << 30)
+        self.assertEqual(dl.allocated(mock.Mock(spec=["st_size"], st_size=7)), 7)
+
+
+class NinthReviewRegressionTests(Base):
+    def move(self, src, dest="lidar", g=None):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), dest, g),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_nested_repository_with_an_outside_worktree_is_kept(self):
+        (self.tmp / "roots/session").mkdir(parents=True)
+        work = self.repo_with_remote("session/repo")
+        outside = self.tmp / "elsewhere/wt"
+        git(work, "worktree", "add", "-q", "--detach", str(outside), "HEAD")
+        session = work.parent
+        make_tree(session, {}, old=True)
+        ok, why = self.move(session)
+        self.assertFalse(ok)
+        self.assertIn("has worktree", why)
+        self.assertTrue(work.exists())
+        subprocess.run(["git", "status"], cwd=outside, check=True, capture_output=True)
+
+    def test_nested_linked_worktree_of_an_outside_repository_is_kept(self):
+        work = self.repo_with_remote("main-clone")
+        session = self.tmp / "roots/session"
+        git(work, "worktree", "add", "-q", "--detach", str(session / "wt"), "HEAD")
+        make_tree(session, {}, old=True)
+        ok, why = self.move(session)
+        self.assertFalse(ok)
+        self.assertIn("uses git directory", why)
+        self.assertTrue((session / "wt").exists())
+
+    def test_self_contained_nested_repository_still_moves(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(repo, "worktree", "add", "-q", "--detach", str(session / "inner"), "HEAD")
+        make_tree(session, {}, old=True)
+        self.assertEqual([w for _, w in dl.nested_checkouts(str(session))], ["", ""])
+        ok, why = self.move(session)
+        self.assertTrue(ok, why)
+
+    def test_delete_refuses_a_checkout_holding_an_ignored_repository(self):
+        work = self.repo_with_remote()
+        (work / ".gitignore").write_text("scratch/\n")
+        git(work, "add", ".gitignore")
+        git(work, "commit", "-q", "-m", "ignore")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        inner = work / "scratch"
+        inner.mkdir()
+        git(inner, "init", "-q")
+        (inner / "x.txt").write_text("only here")
+        git(inner, "add", "x.txt")
+        git(inner, "commit", "-q", "-m", "local only")
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        for dest in ("delete", "save"):
+            ok, why = self.move(work, dest, g)
+            self.assertFalse(ok)
+            self.assertIn("contains another git checkout", why)
+        self.assertTrue((inner / "x.txt").exists())
+
+
+class TenthReviewRegressionTests(Base):
+    def test_local_notes_are_unpushed_and_saved(self):
+        work = self.repo_with_remote()
+        git(work, "notes", "add", "-m", "only copy of this note", "HEAD")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertGreaterEqual(g.unpushed, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        bundle = os.path.join(lidar, "wt.work/unpushed.bundle")
+        git(restored, "fetch", "-q", bundle, "refs/notes/*:refs/notes/*")
+        note = subprocess.run(
+            ["git", "notes", "show", "origin/main"],
+            cwd=restored,
+            capture_output=True,
+            text=True,
+        ).stdout
+        self.assertEqual(note.strip(), "only copy of this note")
+
+
+class EleventhReviewRegressionTests(Base):
+    def test_folder_own_extended_attributes_are_verified(self):
+        src = self.tmp / "roots/scratch"
+        src.mkdir(parents=True)
+        set_xattr(src, "user.evidence", b"on the folder")
+        make_tree(src, {"a.txt": b"a"})
+        self.assertIn("." + dl.XATTR_KEY + "user.evidence", dl.manifest(str(src)))
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("a tar would drop it", why)
+        self.assertTrue(src.exists())
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"), lidar, "", log=lambda s: None, snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertEqual(
+            dl.xattrs(os.path.join(lidar, "scratch")),
+            {"user.evidence": b"on the folder"},
+        )
+
+
+class TwelfthReviewRegressionTests(Base):
+    def save(self, work):
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        return ok, why, lidar
+
+    def test_save_refuses_a_changed_file_with_extended_attributes(self):
+        work = self.repo_with_remote()
+        (work / "a.txt").write_text("edited")
+        set_xattr(work / "a.txt", "user.evidence", b"keep")
+        ok, why, _ = self.save(work)
+        self.assertFalse(ok)
+        self.assertIn("extended attribute user.evidence", why)
+        self.assertTrue((work / "a.txt").exists())
+
+    def test_carriage_return_in_an_untracked_name_is_saved(self):
+        work = self.repo_with_remote()
+        name = "notes\rfinal.txt"
+        (work / name).write_text("only copy")
+        self.assertEqual(dl.work_paths(str(work)), [name])
+        ok, why, lidar = self.save(work)
+        self.assertTrue(ok, why)
+        import tarfile
+
+        with tarfile.open(os.path.join(lidar, "wt.work/files.tar")) as tf:
+            self.assertEqual(tf.getnames(), [name])
+
+
+class ThirteenthReviewRegressionTests(Base):
+    def apply(self, work, dest, g):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(work), dest, g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_save_refuses_when_unpushed_history_cannot_be_read(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "local only")
+        # A branch ref naming a missing object makes rev-list --all fail.
+        (work / ".git/refs/heads/broken").write_text("1" * 40 + "\n")
+        make_tree(work, {}, old=True)
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.error, "git rev-list failed")
+        ok, why = self.apply(work, "save", dl.asdict(g))
+        self.assertFalse(ok)
+        self.assertIn("git state unknown", why)
+        self.assertTrue(work.exists())
+        self.assertIn(dl.UNKNOWN, dl.history_state(str(work), False))
+
+    def test_deletion_after_the_save_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("untracked")
+        make_tree(work, {}, old=True)
+        real = dl.save_work
+
+        def delete_after_save(src, *a, **k):
+            res = real(src, *a, **k)
+            os.remove(os.path.join(src, "a.txt"))
+            return res
+
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "save_work", delete_after_save):
+            ok, why = self.apply(work, "save", g)
+        self.assertFalse(ok)
+        self.assertIn("unstaged changes changed", why)
+        self.assertTrue(work.exists())
+
+    def test_resource_fork_is_content_not_system_metadata(self):
+        self.assertNotIn("com.apple.ResourceFork", dl.DISPOSABLE_XATTRS)
+        self.assertNotIn("com.apple.FinderInfo", dl.DISPOSABLE_XATTRS)
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        fake = {"com.apple.ResourceFork": b"fork", "com.apple.provenance": b"p"}
+        with mock.patch.object(
+            dl.os, "listxattr", lambda p, **k: list(fake), create=True
+        ), mock.patch.object(dl.os, "getxattr", lambda p, n, **k: fake[n], create=True):
+            man = dl.manifest(str(src))
+        self.assertIn("a.txt" + dl.XATTR_KEY + "com.apple.ResourceFork", man)
+        self.assertNotIn("a.txt" + dl.XATTR_KEY + "com.apple.provenance", man)
+
+    def test_outside_worktree_with_a_newline_in_its_path_is_found(self):
+        work = self.repo_with_remote("main-clone")
+        outside = self.tmp / "elsewhere/linked\nworktree"
+        git(work, "worktree", "add", "-q", "--detach", str(outside), "HEAD")
+        self.assertEqual(dl.external_worktrees(str(work)), [os.path.realpath(outside)])
+
+
+class FourteenthReviewRegressionTests(Base):
+    def test_custom_lfs_storage_is_checked(self):
+        work = self.repo_with_remote()
+        git(work, "config", "lfs.storage", "custom-lfs")
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "unpushed")
+        obj = work / ".git/custom-lfs/objects/ab/cd"
+        obj.mkdir(parents=True)
+        (obj / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.lfs_objects)
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(obj.exists())
+
+    def test_absolute_lfs_storage_is_checked(self):
+        work = self.repo_with_remote()
+        store = self.tmp / "shared-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"recording")
+        git(work, "config", "lfs.storage", str(store))
+        self.assertTrue(dl.git_info(str(work), NO_PRS).lfs_objects)
+
+
+class FifteenthReviewRegressionTests(Base):
+    def test_staged_lfs_content_blocks_save_without_unpushed_commits(self):
+        work = self.repo_with_remote()
+        (work / "rec.bin").write_text("pointer")
+        git(work, "add", "rec.bin")
+        os.remove(work / "rec.bin")
+        obj = work / ".git/lfs/objects/ab/cd"
+        obj.mkdir(parents=True)
+        (obj / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed, 0)
+        self.assertTrue(g.lfs_objects)
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(obj.exists())
+
+
+class SeventeenthReviewRegressionTests(Base):
+    def test_deinitialised_submodule_history_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        mod = work / ".git/modules/sub"
+        git(self.tmp, "init", "-q", "--bare", str(mod))
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed), (0, 0))
+        self.assertEqual(g.submodules, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        for dest in ("delete", "save"):
+            with mock.patch.object(dl, "pr_states", NO_PRS):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+            self.assertFalse(ok, dest)
+            self.assertIn("submodule", why)
+        self.assertTrue(mod.exists())
+
+
+class EighteenthReviewRegressionTests(Base):
+    def save(self, work, g):
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_lfs_content_blocks_delete_and_save_even_when_pushed(self):
+        work = self.repo_with_remote()
+        obj = work / ".git/lfs/objects/ab/cd"
+        obj.mkdir(parents=True)
+        (obj / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed, g.lfs_objects), (0, 0, True))
+        ok, why = dl.can_delete(dl.Candidate(str(work), git=g))
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        ok, why = self.save(work, g)
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(obj.exists())
+
+    def test_operation_in_progress_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        (work / ".git/rebase-merge").mkdir()
+        (work / ".git/rebase-merge/autostash").write_text("0" * 40 + "\n")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.operation, "rebase")
+        ok, why = dl.can_delete(dl.Candidate(str(work), git=g))
+        self.assertFalse(ok)
+        self.assertIn("rebase is in progress", why)
+        ok, why = self.save(work, g)
+        self.assertFalse(ok)
+        self.assertIn("rebase is in progress", why)
+        self.assertTrue(work.exists())
+
+    def test_saved_plan_keeps_its_reference_roots(self):
+        custom = self.tmp / "custom-root"
+        plan = self.tmp / "plan.json"
+        seen = {}
+
+        def fake_apply(steps, lidar, nas, dry_run, pack_nas=True, ref_roots=None):
+            seen["refs"] = ref_roots
+            return []
+
+        plan.write_text(
+            json.dumps(
+                {"lidar": "", "nas": "", "ref_roots": [str(custom)], "steps": []}
+            )
+        )
+        with mock.patch.object(dl, "apply_plan", fake_apply):
+            dl.main(["apply", str(plan)])
+        self.assertIn(str(custom), seen["refs"])
+
+
+class NineteenthReviewRegressionTests(Base):
+    def move(self, src, dest="lidar", **kw):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), dest),
+                str(self.tmp / "lidar"),
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+                **kw,
+            )
+
+    def session_with_worktree(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(repo, "worktree", "add", "-q", "--detach", str(session / "linked"), "HEAD")
+        make_tree(session, {}, old=True)
+        return session
+
+    def test_inner_worktree_is_repaired_in_the_copy(self):
+        session = self.session_with_worktree()
+        self.assertEqual(
+            dl.inner_worktrees(str(session)), [("linked", "repo/.git/worktrees/linked")]
+        )
+        before = (session / "linked/.git").read_text()
+        ok, why = self.move(session)
+        self.assertTrue(ok, why)
+        copy = os.path.realpath(self.tmp / "lidar/session")
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=os.path.join(copy, "linked"),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(top), os.path.join(copy, "linked"))
+        listed = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"],
+            cwd=os.path.join(copy, "repo"),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.assertIn(os.path.join(copy, "linked"), listed)
+        self.assertNotIn(str(session), listed)
+        self.assertIn(str(session), before)  # the source pointed at itself
+
+    def test_inner_worktree_is_not_packed(self):
+        session = self.session_with_worktree()
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            ok, why = self.move(session, "nas")
+        self.assertFalse(ok)
+        self.assertIn("absolute paths", why)
+        self.assertTrue(session.exists())
+
+    def test_permission_change_after_the_copy_keeps_the_source(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"run.sh": b"echo"})
+        os.chmod(src / "run.sh", 0o644)
+        real = dl.copy_tree
+
+        def chmod_after_copy(s, d):
+            res = real(s, d)
+            os.chmod(os.path.join(s, "run.sh"), 0o755)
+            return res
+
+        with mock.patch.object(dl, "copy_tree", chmod_after_copy):
+            ok, why = self.move(src)
+        self.assertFalse(ok)
+        self.assertIn("run.sh permissions", why)
+        self.assertTrue(src.exists())
+
+    def test_copy_keeps_permissions(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"run.sh": b"echo"})
+        os.chmod(src / "run.sh", 0o750)
+        ok, why = self.move(src)
+        self.assertTrue(ok, why)
+        mode = os.stat(self.tmp / "lidar/scratch/run.sh").st_mode
+        self.assertEqual(stat.S_IMODE(mode), 0o750)
+
+
+class TwentiethReviewRegressionTests(Base):
+    def move(self, src, dest="lidar", **kw):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), dest),
+                str(self.tmp / "lidar"),
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+                **kw,
+            )
+
+    def test_repair_never_touches_the_source(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(repo, "worktree", "add", "-q", "--detach", str(session / "linked"), "HEAD")
+        make_tree(session, {}, old=True)
+        pointer = (session / "linked/.git").read_text()
+        admin = (repo / ".git/worktrees/linked/gitdir").read_text()
+        dest = self.tmp / "copy"
+        self.assertEqual(dl.copy_tree(str(session), str(dest))[0], 0)
+        pairs = dl.inner_worktrees(str(session))
+        self.assertEqual(dl.repair_worktrees(str(dest), pairs), "")
+        self.assertEqual((session / "linked/.git").read_text(), pointer)
+        self.assertEqual((repo / ".git/worktrees/linked/gitdir").read_text(), admin)
+
+    def test_shared_clone_alternates_are_repaired_in_the_copy(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(session, "clone", "-q", "--shared", str(repo), str(session / "borrower"))
+        make_tree(session, {}, old=True)
+        self.assertEqual(
+            dl.inner_alternates(str(session)),
+            ["borrower/.git/objects/info/alternates"],
+        )
+        ok, why = self.move(session)
+        self.assertTrue(ok, why)
+        subprocess.run(
+            ["git", "status"],
+            cwd=self.tmp / "lidar/session/borrower",
+            check=True,
+            capture_output=True,
+        )
+
+    def test_unpublished_annotated_tag_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        git(work, "tag", "-a", "-m", "release notes only here", "v1")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.unpushed, g.unpushed_tags), (0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("annotated tag", why)
+        git(work, "push", "-q", "origin", "v1")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed_tags, 0)
+
+    def test_symlink_made_during_the_copy_keeps_the_source(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"data.bin": b"x"})
+        consumer = self.tmp / "consumer"
+        consumer.mkdir()
+
+        def relink():
+            os.symlink(src / "data.bin", consumer / "dataset")
+            return dl.link_index([str(consumer)])
+
+        ok, why = self.move(src, links=[], relink=relink)
+        self.assertFalse(ok)
+        self.assertIn("made during the copy", why)
+        self.assertTrue(src.exists())
+
+
+class FormatTests(unittest.TestCase):
+    def test_ignored_status(self):
+        self.assertTrue(dl.ignored_status("?? web/node_modules"))
+        self.assertTrue(dl.ignored_status("?? .claude/launch.json"))
+        self.assertFalse(dl.ignored_status("?? node_modules_notes.md"))
+        self.assertFalse(dl.ignored_status(" M web/package.json"))
+
+    def test_human_and_age(self):
+        self.assertEqual(dl.human(512), "512B")
+        self.assertEqual(dl.human(3 << 30), "3.0G")
+        self.assertEqual(dl.age(90061), "1d")
+        self.assertEqual(dl.age(7200), "2h")
+
+
+if __name__ == "__main__":
+    unittest.main()
