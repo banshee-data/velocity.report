@@ -54,8 +54,14 @@ class Base(unittest.TestCase):
         self.tmp = Path(self._tmp.name).resolve()
         self.state = mock.patch.object(dl, "STATE_DIR", self.tmp / "state")
         self.state.start()
+        # Hermetic git: no global or system config (commit signing, hooks, aliases).
+        self.env = mock.patch.dict(
+            os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        )
+        self.env.start()
 
     def tearDown(self):
+        self.env.stop()
         self.state.stop()
         self._tmp.cleanup()
 
@@ -994,6 +1000,87 @@ class SixthReviewRegressionTests(Base):
                 self.assertFalse(ok)
                 self.assertIn("submodule", why)
         self.assertTrue(work.exists())
+
+
+class SeventhReviewRegressionTests(Base):
+    """One test per finding from the seventh review."""
+
+    def test_assume_unchanged_edits_block_delete_and_save(self):
+        work = self.repo_with_remote()
+        git(work, "update-index", "--assume-unchanged", "a.txt")
+        (work / "a.txt").write_text("edit git status cannot see")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.hidden), (0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            for dest in ("delete", "save"):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "l"),
+                    "",
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok)
+                self.assertIn("assume-unchanged", why)
+        self.assertEqual((work / "a.txt").read_text(), "edit git status cannot see")
+
+    def test_commit_made_during_a_save_keeps_the_worktree(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        git(wt, "commit", "-q", "--allow-empty", "-m", "saved")
+        make_tree(wt, {}, old=True)
+        real = dl.bundle_unpushed
+
+        def commit_after_bundle(*a, **k):
+            res = real(*a, **k)
+            git(wt, "commit", "-q", "--allow-empty", "-m", "made during the save")
+            return res
+
+        step = dl.Step(str(wt), "save", dl.asdict(dl.git_info(str(wt), NO_PRS)))
+        with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+            dl, "bundle_unpushed", commit_after_bundle
+        ):
+            ok, why = dl.apply_step(
+                step, str(self.tmp / "l"), "", log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("HEAD or unpushed commits changed", why)
+        self.assertTrue(wt.exists())
+
+    def test_external_diff_helper_cannot_replace_the_patches(self):
+        work = self.repo_with_remote()
+        helper = self.tmp / "helper.sh"
+        helper.write_text("#!/bin/sh\necho 'pretty output from a diff helper'\n")
+        helper.chmod(0o755)
+        git(work, "config", "diff.external", str(helper))
+        (work / "a.txt").write_text("staged only")
+        git(work, "add", "a.txt")
+        (work / "a.txt").write_text("a")
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        staged = Path(lidar, "wt.work/staged.patch").read_bytes()
+        self.assertNotIn(b"diff helper", staged)
+        self.assertIn(b"+staged only", staged)
+
+    def test_patch_that_does_not_apply_is_detected(self):
+        work = self.repo_with_remote()
+        bad = self.tmp / "bad.patch"
+        bad.write_text(
+            "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-not there\n+x\n"
+        )
+        self.assertFalse(dl.patch_applies_to_head(str(work), str(bad)))
 
 
 class FormatTests(unittest.TestCase):

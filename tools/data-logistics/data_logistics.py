@@ -93,6 +93,9 @@ class GitInfo:
     # Initialised submodules. Their object databases live in this checkout's git directory
     # (.git/modules), which can hold submodule commits no remote has.
     submodules: int = 0
+    # Tracked files marked assume-unchanged or skip-worktree that exist on disk: git status
+    # does not report edits to them, so their contents are unknown.
+    hidden: int = 0
 
 
 @dataclass
@@ -182,6 +185,7 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path
     )
     g.repo = str(Path(common.strip()).parent) if common.strip() else path
+    g.hidden = len(hidden_tracked(path))
     rc, sm = run(["git", "submodule", "status", "--recursive"], cwd=path)
     if rc:
         g.error = g.error or "git submodule status failed"
@@ -201,6 +205,23 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
+
+
+def hidden_tracked(path: str) -> List[str]:
+    """Tracked files whose edits git status cannot see: assume-unchanged (lower-case tag in
+    `git ls-files -v`) or skip-worktree (S), and present on disk. A sparse checkout's absent
+    skip-worktree files hold nothing and are not counted."""
+    rc, out = run(["git", "ls-files", "-v", "-z"], cwd=path)
+    if rc:
+        return ["(git ls-files failed)"]
+    found = []
+    for entry in out.split("\0"):
+        if len(entry) < 3:
+            continue
+        tag, name = entry[0], entry[2:]
+        if (tag.islower() or tag == "S") and os.path.lexists(os.path.join(path, name)):
+            found.append(name)
+    return found
 
 
 def external_worktrees(path: str) -> List[str]:
@@ -373,6 +394,11 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
         return (
             False,
             f"{g.submodules} submodule(s) may hold commits no remote has - use l",
+        )
+    if g.hidden:
+        return (
+            False,
+            f"{g.hidden} tracked file(s) marked assume-unchanged or skip-worktree - use l",
         )
     if g.lfs_objects and g.unpushed:
         return False, "unpushed commits may hold Git LFS files the remote lacks - use l"
@@ -672,6 +698,35 @@ def work_paths(src: str) -> List[str]:
     return sorted(set(paths))
 
 
+def patch_applies_to_head(src: str, patch: str) -> bool:
+    """True if patch applies cleanly to HEAD, checked in a scratch index (the checkout's own
+    index and files are untouched). An empty patch applies trivially."""
+    if os.path.getsize(patch) == 0:
+        return True
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="data-logistics-index-") as scratch:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(scratch, "index"))
+        for cmd in (
+            ["git", "read-tree", "HEAD"],
+            ["git", "apply", "--cached", "--check", patch],
+        ):
+            p = subprocess.run(
+                cmd, cwd=src, env=env, capture_output=True, stdin=subprocess.DEVNULL
+            )
+            if p.returncode:
+                return False
+    return True
+
+
+def history_state(src: str, worktree: bool) -> Tuple[str, Tuple[str, ...]]:
+    """HEAD and every commit on no remote: what a save or a worktree's bundle captured."""
+    head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
+    refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
+    _, out = run(["git", "rev-list", *refs], cwd=src)
+    return head, tuple(sorted(out.split()))
+
+
 def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict]:
     """Save a checkout's uncommitted files and unpushed commits to out, verified.
 
@@ -702,18 +757,35 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
         return False, f"files.tar: {len(probs)} problems, e.g. {probs[0]}", {}
     # changes.patch: working tree against HEAD. staged.patch: the index against HEAD,
     # which differs when a file was staged and then edited or reverted on disk.
-    for fname, args in (
-        ("changes.patch", ["git", "diff", "HEAD", "--binary"]),
-        ("staged.patch", ["git", "diff", "--cached", "--binary"]),
-    ):
-        p = subprocess.run(args, cwd=src, capture_output=True, stdin=subprocess.DEVNULL)
+    # Plain patches whatever the checkout's configuration: no external diff helper or
+    # textconv filter (their output is for reading, not applying), no colour, a/ b/ prefixes.
+    plain = [
+        "git",
+        "-c",
+        "diff.noprefix=false",
+        "-c",
+        "diff.mnemonicPrefix=false",
+        "diff",
+    ]
+    plain += ["--no-ext-diff", "--no-textconv", "--no-color", "--binary"]
+    for fname, extra in (("changes.patch", ["HEAD"]), ("staged.patch", ["--cached"])):
+        p = subprocess.run(
+            plain + extra, cwd=src, capture_output=True, stdin=subprocess.DEVNULL
+        )
         if p.returncode:
-            return False, f"{' '.join(args[:3])} failed", {}
-        with open(os.path.join(out, fname), "wb") as f:
+            return False, f"git diff {extra[0]} failed", {}
+        patch_path = os.path.join(out, fname)
+        with open(patch_path, "wb") as f:
             f.write(p.stdout)
-        with open(os.path.join(out, fname), "rb") as f:
+        with open(patch_path, "rb") as f:
             if f.read() != p.stdout:
                 return False, f"{fname} did not read back identically", {}
+        if not patch_applies_to_head(src, patch_path):
+            return (
+                False,
+                f"{fname} does not apply to HEAD, so it could not restore the work",
+                {},
+            )
     worktree = bool(git.get("worktree"))
     refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
     unpushed, problem = bundle_unpushed(src, refs, os.path.join(out, "unpushed.bundle"))
@@ -958,6 +1030,11 @@ def apply_step(
         # Moving or deleting the repository strands those worktrees and any commit only
         # they reference; remove or relocate them first.
         return False, f"other worktrees depend on its .git, e.g. {git.linked[0]}"
+    if step.dest == "save" and git and git.hidden:
+        return False, (
+            f"{git.hidden} tracked file(s) are marked assume-unchanged or skip-worktree, so "
+            "git status cannot show their edits - use l to copy the whole checkout"
+        )
     if step.dest == "save" and git and git.submodules:
         return False, (
             f"{git.submodules} submodule(s): their commits live in this checkout's git "
@@ -1004,6 +1081,7 @@ def apply_step(
     if git:
         head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
         receipt.update(branch=git.branch, head=head)
+    history = history_state(src, git.worktree) if git else None
     if step.dest == "save":
         ok, why, info = save_work(src, asdict(git), targets[0] + ".work", log)
         if not ok:
@@ -1065,6 +1143,10 @@ def apply_step(
         return False, f"{len(moved)} entries changed during the copy, e.g. {moved[0]}"
     # mtimes miss a file renamed in with its old timestamp: compare the whole source with
     # what was verified, both ways, before removing it.
+    # A commit made during the save or copy lives in .git (for a linked worktree, outside
+    # the folder entirely), which the file checks below cannot see.
+    if history is not None and history_state(src, git.worktree) != history:
+        return False, "HEAD or unpushed commits changed during the copy"
     if step.dest == "save":
         try:
             now_files = hash_paths(src, work_paths(src))

@@ -90,6 +90,10 @@ checks only that the bundle's prerequisite commits exist. Ignored files (build o
 checkout whose ignored files matter. Stashes in a standalone clone are not saved either.
 `w` refuses a standalone clone whose unpushed commits may hold Git LFS files: a bundle
 keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
+`x` and `w` refuse a checkout with tracked files marked assume-unchanged or skip-worktree
+(and present on disk): `git status` cannot show edits to them. Both patches are written as
+plain diffs (no external diff helper or textconv) and checked to apply to `HEAD`, and a
+commit made while `w` runs keeps the checkout.
 `x` and `w` refuse any checkout with initialised submodules: their commits live in the
 checkout's own git directory, which may hold submodule commits no remote has. Use `l`.
 `w` refuses a checkout whose submodule or nested repository has changes, because those are
