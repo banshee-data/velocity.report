@@ -3203,5 +3203,63 @@ class GlobalLfsStorageRegressionTests(Base):
         self.assertEqual(got, str(copy / ".git/custom-lfs"))
 
 
+class LinkedRetentionAndPrivateArchiveTests(Base):
+    def test_retained_module_in_linked_admin_blocks_save_and_delete(self):
+        main = self.repo_with_remote()
+        work = self.tmp / "roots/side"
+        git(main, "worktree", "add", "--detach", str(work), "HEAD")
+        mod = main / ".git/worktrees/side/modules/deinitialized"
+        git(self.tmp, "init", "--bare", str(mod))
+        payload = (
+            subprocess.check_output(
+                ["git", "--git-dir", str(mod), "hash-object", "-w", "--stdin"],
+                input=b"retained unpublished module object",
+            )
+            .decode()
+            .strip()
+        )
+        make_tree(work, {}, old=True)
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.submodules, 1)
+        for action in ("save", "delete", "lidar"):
+            with self.subTest(action=action), mock.patch.object(
+                dl, "pr_states", NO_PRS
+            ):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), action, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok)
+                self.assertIn("submodule", why)
+                self.assertTrue(work.exists())
+                git(self.tmp, "--git-dir", str(mod), "cat-file", "-e", payload)
+
+    def test_save_work_is_private_and_never_reuses_existing_output(self):
+        work = self.repo_with_remote()
+        private = work / "owner-only"
+        private.write_bytes(b"private contents")
+        private.chmod(0o600)
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        safe = self.tmp / "archive/safe.work"
+        existing = self.tmp / "archive/existing.work"
+        existing.mkdir(parents=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why, _ = dl.save_work(str(work), g, str(existing), log=lambda s: None)
+            self.assertFalse(ok, why)
+            self.assertEqual(list(existing.iterdir()), [])
+            old_umask = os.umask(0o022)
+            try:
+                ok, why, _ = dl.save_work(str(work), g, str(safe), log=lambda s: None)
+            finally:
+                os.umask(old_umask)
+        self.assertTrue(ok, why)
+        self.assertEqual(safe.stat().st_mode & 0o777, 0o700)
+        self.assertTrue((safe / "files.tar").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -216,12 +216,12 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
             g.error = g.error or "git ls-remote --tags failed"
         g.linked = external_worktrees(path)
         g.lfs_objects = has_lfs_objects(path, common.strip())
-        # A deinitialised submodule ("-" in status) can still hold commits only it has in
-        # .git/modules: count every retained module repository, not just initialised ones.
-        retained = retained_modules(common.strip() or os.path.join(path, ".git"))
-        if retained < 0:
-            g.error = g.error or "cannot read .git/modules"
-        g.submodules = max(g.submodules, retained)
+    # --absolute-git-dir points to this linked worktree's own admin, not the
+    # common store. Deinitialization leaves its private module objects there.
+    retained = checkout_retained_modules(path)
+    if retained < 0:
+        g.error = g.error or "cannot read checkout git modules"
+    g.submodules = max(g.submodules, retained)
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
@@ -365,6 +365,11 @@ def retained_modules(git_dir: str) -> int:
             count += 1
             dirs[:] = [x for x in dirs if x == "modules"]  # nested submodules only
     return -1 if failed else count
+
+
+def checkout_retained_modules(path: str) -> int:
+    rc, admin = run(["git", "rev-parse", "--absolute-git-dir"], cwd=path)
+    return -1 if rc else retained_modules(admin.removesuffix("\n"))
 
 
 def has_lfs_objects(path: str, git_dir: str) -> bool:
@@ -1917,7 +1922,12 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
         paths = work_paths(src)
     except WorkNotSaveable as e:
         return False, f"{e} - use l to copy the whole checkout", {}
-    os.makedirs(out, exist_ok=True)
+    # The tar and patches can contain files whose source permissions were 0600.
+    # Never write into a pre-existing directory or symlink, even after allocation.
+    try:
+        os.makedirs(out, mode=0o700, exist_ok=False)
+    except OSError as e:
+        return False, f"could not create a private saved-work directory: {e}", {}
     expected = hash_paths(src, paths)
     log(f"  saving {len(paths)} changed files to {out}")
     tar_path = os.path.join(out, "files.tar")
@@ -2744,6 +2754,13 @@ def _apply_step(
         stale = stale_remote_refs(src)
         if stale:
             return False, stale
+    if git and (git.worktree or step.dest in ("save", "delete")):
+        retained = checkout_retained_modules(src)
+        if retained:
+            return (
+                False,
+                "checkout has retained submodule history or unreadable modules",
+            )
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
