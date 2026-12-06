@@ -6,7 +6,7 @@
  * ========================================================================== */
 
 .site-footer {
-  border-top: 1px solid #1b2632;
+  border-top: 1px solid var(--site-line);
   margin-top: 96px;
   padding: 48px 0 36px;
   background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.01));
@@ -17,7 +17,7 @@
     -apple-system,
     "Segoe UI",
     sans-serif;
-  color: #a7b2c0;
+  color: var(--site-text-soft);
   -webkit-font-smoothing: antialiased;
 }
 .site-footer .wrap {
@@ -27,11 +27,11 @@
   position: relative;
 }
 .site-footer a {
-  color: #a7b2c0;
+  color: var(--site-text-soft);
   text-decoration: none;
 }
 .site-footer a:hover {
-  color: #e6ebf2;
+  color: var(--site-text);
 }
 .site-footer .brand {
   display: inline-flex;
@@ -40,7 +40,7 @@
   font-weight: 700;
   font-size: 16px;
   letter-spacing: -0.01em;
-  color: #e6ebf2;
+  color: var(--site-text);
   margin-bottom: 6px;
 }
 .site-footer .brand .dot {
@@ -69,7 +69,7 @@
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #6b7787;
+  color: var(--site-muted);
   margin: 0 0 10px;
   font-weight: 600;
 }
@@ -77,10 +77,10 @@
   display: block;
   padding: 4px 0;
   font-size: 14px;
-  color: #a7b2c0;
+  color: var(--site-text-soft);
 }
 .foot-col a:hover {
-  color: #e6ebf2;
+  color: var(--site-text);
 }
 .foot-bottom {
   display: flex;
@@ -90,17 +90,17 @@
     "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11px;
   letter-spacing: 0.06em;
-  color: #6b7787;
+  color: var(--site-muted);
   margin-top: 36px;
   padding-top: 18px;
-  border-top: 1px solid #1b2632;
+  border-top: 1px solid var(--site-line);
 }
 .foot-bottom a {
-  color: #a7b2c0;
+  color: var(--site-text-soft);
 }
 .foot-blurb {
   font-size: 13.5px;
-  color: #a7b2c0;
+  color: var(--site-text-soft);
   margin: 10px 0 0;
   max-width: 38ch;
   line-height: 1.5;
@@ -116,17 +116,17 @@
   justify-content: center;
   padding: 6px;
   border-radius: 6px;
-  border: 1px solid #1b2632;
-  color: #a7b2c0;
+  border: 1px solid var(--site-line);
+  color: var(--site-text-soft);
 }
 .foot-icons a:hover {
-  color: #e6ebf2;
-  border-color: #243140;
+  color: var(--site-text);
+  border-color: var(--site-line-strong);
 }
 .site-footer .inline-link {
-  color: #34d399;
+  color: var(--site-link);
 }
 .site-footer .inline-link:hover {
-  color: #6ee7b7;
+  color: var(--site-link-hover);
   text-decoration: underline;
 }

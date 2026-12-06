@@ -3,11 +3,50 @@ import { test } from "node:test";
 import published from "../marina-review-geometry.js";
 import placement from "../../scenes/marina-broderick/assets/placement.json" with { type: "json" };
 import {
+  curveOutlineEdge,
   marinaCrosswalkPaint,
   marinaReviewRegions,
+  outlineFromSegments,
+  outlineSegments,
+  paintFromSegments,
   validRing,
 } from "../marina-review-editor.js";
 import { inMarinaMinimumArea, scoringArea } from "../marina-stop-lanes.js";
+
+test("editable line JSON round-trips the scoring and paint source format", () => {
+  const segments = JSON.parse(
+    JSON.stringify(outlineSegments(published.scoring)),
+  );
+  assert.deepEqual(outlineFromSegments(segments), published.scoring);
+  segments[1].from[0] += 0.5;
+  assert.throws(() => outlineFromSegments(segments), /next segment/);
+  assert.throws(() => outlineFromSegments([null]), /segment/);
+  const rows = published.crosswalks[0].paint;
+  const paint = rows.map(([a, b, c, d, width]) => ({
+    from: [a, b],
+    to: [c, d],
+    width,
+  }));
+  assert.deepEqual(paintFromSegments(paint), rows);
+  assert.throws(
+    () => paintFromSegments([{ ...paint[0], width: 0 }]),
+    /positive width/,
+  );
+});
+
+test("bending an outline edge through a point keeps its neighbours joined", () => {
+  const outline = [
+    [0, 0],
+    [4, 0],
+    [4, 4],
+    [0, 4],
+  ];
+  const curved = curveOutlineEdge(outline, 3, [-2, 2]);
+  assert.deepEqual(curved.slice(0, 4), outline);
+  assert.deepEqual(curved[6], [-2, 2]);
+  assert.equal(curved.length, 9);
+  assert.deepEqual(outlineFromSegments(outlineSegments(curved)), curved);
+});
 
 test("published overlays share the validated Marina placement and scoring ring", () => {
   assert.equal(published.placement, placement.record.record_id);

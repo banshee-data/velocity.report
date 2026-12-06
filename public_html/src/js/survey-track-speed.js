@@ -7,6 +7,10 @@ import {
 
 export { TRACK_SPEED_BANDS, trackSpeedBand };
 
+export function lastNonCoastedTime(samples) {
+  return samples.findLast(({ coasted }) => !coasted)?.time;
+}
+
 /** Use the same sampled-speed label in badges, cards and graph details. */
 export function formatTrackSpeed(mph) {
   if (!Number.isFinite(mph)) return "—";

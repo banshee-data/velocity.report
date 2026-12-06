@@ -28,6 +28,7 @@ import {
   recordingColour,
   shareCeiling,
   speedScale,
+  SURVEY_CHART_THEME_TOKENS,
   surveyHistogramSvg,
 } from "./survey-charts.js";
 
@@ -618,6 +619,9 @@ function download(name, blob) {
 /** Rasterise a chart SVG with a caption line, for sharing in slides or posts. */
 async function saveChartPNG(svg, name, caption) {
   const clone = svg.cloneNode(true);
+  const palette = getComputedStyle(svg);
+  for (const token of SURVEY_CHART_THEME_TOKENS)
+    clone.style.setProperty(token, palette.getPropertyValue(token).trim());
   const w = Number(clone.getAttribute("width")) || svg.viewBox.baseVal.width;
   const h = Number(clone.getAttribute("height")) || svg.viewBox.baseVal.height;
   const scale = 2;
@@ -640,10 +644,11 @@ async function saveChartPNG(svg, name, caption) {
     canvas.height = (h + pad * 2 + footer) * scale;
     const ctx = canvas.getContext("2d");
     ctx.scale(scale, scale);
-    ctx.fillStyle = "#07090c";
+    ctx.fillStyle = clone.style.getPropertyValue("--site-bg") || "#07090c";
     ctx.fillRect(0, 0, w + pad * 2, h + pad * 2 + footer);
     ctx.drawImage(img, pad, pad, w, h);
-    ctx.fillStyle = "#a7b2c0";
+    ctx.fillStyle =
+      clone.style.getPropertyValue("--site-text-soft") || "#a7b2c0";
     ctx.font = "11px JetBrains Mono, ui-monospace, Menlo, monospace";
     ctx.fillText(caption, pad, h + pad + footer - 6, w);
     const blob = await new Promise((resolve) =>

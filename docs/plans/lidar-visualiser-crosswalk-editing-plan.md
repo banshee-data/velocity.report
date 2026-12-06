@@ -2,14 +2,16 @@
 
 Extend the Street Painter so an operator can trace a crosswalk, edit it on a later visit and see the same geometry in a published survey. Use Marina at Broderick to prove that an editable scoring outline can also reproduce today's track results.
 
-- **Status:** Marina closed-outline spike implemented. Native open paint lines, browser-to-Gerardus writes and general alignment controls remain proposed.
+- **Status:** Marina outline and stripe editing implemented with a reviewed JSON handoff. Native open paint features, direct browser writes and general alignment controls remain proposed.
 - **Owners:** Gerardus stores site geometry and its revisions. Velocity Visualiser (VV) edits it. velocity.report defines what a scoring region means for a recording and publishes the reviewed revision.
 
 ## Marina spike results
 
 The Marina debug view reads the [versioned review geometry](../../public_html/src/js/marina-review-geometry.js). The homepage and survey analysis use its same sensor-XY scoring ring. The web debug editor downloads a JSON draft. Review it, update the data in the browser module and rebuild to publish the overlay and scores together. Closing the editor switches the 3D overlay back to the published version. This is a Git review path for the static site.
 
-Use `/surveys/marina-broderick/?dev=true&debug=true`, then open **Developer alignment → Crosswalks and scoring outline** below the player. Both crossings appear by default as white paint vectors in the survey replay. Use the Crosswalks layer switch to hide them. The editor shows an amber outline around each crossing. Add a crossing by clicking its corners and choosing **Finish crosswalk**. Select a ring to drag its handles or enter sensor coordinates. Insertion adds a midpoint after the selected vertex. **Clear crosswalk** removes the selected crossing from the draft. **Download geometry** checks the rings and includes any removals. Reload after building the reviewed file to check the new result. Add `dev=false` to turn off the remembered developer panel.
+Use `/surveys/marina-broderick/?debug=true#scene-marina-review`, then open **Crosswalks and scoring outline**. Select the scoring outline, a crossing outline or a set of paint stripes. Drag a vertex or enter its sensor coordinates. Drag an edge to move it, set **Connected edges** to move a run of edges together, or use **Bend line into curve** to drag an outline edge into a sampled quadratic curve. Paint stripes have endpoints and a width. Use the Crosswalks layer switch to control their replay visibility.
+
+**Segment JSON** gives each edge as a `from` and `to` pair in sensor XY metres, with `width` on paint stripes. For a closed outline, the end of each edge must match the start of the next, including the last edge. **Apply segment JSON** previews the edited geometry. **Download geometry** validates the draft and keeps the placement, feature IDs and source revisions required by Gerardus. Closing the editor restores the published geometry. New or cleared crossing outlines can be previewed here. Create or remove the corresponding features in VV before capturing the next source revision.
 
 In VV, place the Marina reference and select **Paint streets → Surface → crossing**. The saved crossing shows its white paint at the recorded stripe widths. Open a saved crossing with Select. Move or insert a vertex and save with an author. Delete and save to clear a feature. To bring a saved VV revision into the web draft, capture its Gerardus feature ID to a separate file, review the diff and update the web export.
 
@@ -18,7 +20,7 @@ python3 tools/s2-archive/capture-marina-crosswalk.py \
   gms:FEATURE_ID 'Broderick approach' --module > /tmp/marina-review-geometry.js
 ```
 
-For homepage edge edits, open `/?debug=true` and download the reviewed draft. Apply it to the local Gerardus service with `grpcurl` installed. This updates both existing crossing revisions in one request and rejects a draft based on an older revision. The command writes the saved geometry back out for web review.
+Apply a downloaded homepage or survey draft to the local Gerardus service with `grpcurl` installed. This updates the edited existing crossing revisions in one request and rejects a draft based on an older revision. The command writes the saved geometry back out for web review.
 
 ```sh
 python3 tools/s2-archive/capture-marina-crosswalk.py \

@@ -286,6 +286,9 @@ module.exports = async function (eleventyConfig) {
     "src/css/stop-review.css": "css/stop-review.css",
   });
   eleventyConfig.addPassthroughCopy({ "src/css/header.css": "css/header.css" });
+  eleventyConfig.addPassthroughCopy({
+    "src/css/site-theme.css": "css/site-theme.css",
+  });
   eleventyConfig.addPassthroughCopy({ "src/css/footer.css": "css/footer.css" });
   eleventyConfig.addPassthroughCopy({ "src/css/fonts.css": "css/fonts.css" });
   // three.module.js re-exports from ./three.core.js (a sibling relative import),

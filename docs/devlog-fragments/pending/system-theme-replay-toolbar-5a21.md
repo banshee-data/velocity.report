@@ -1,0 +1,2 @@
+- Added a system-driven light theme and deep-green navigation across the public site.
+- Expanded the homepage speed chart and grouped its replay, imagery and track controls above the plot.

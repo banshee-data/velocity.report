@@ -199,8 +199,19 @@ test("metric distributions include one value per eligible track at its measured 
       reviewMinimum: { speed: 0 },
       trackMaximum: { speed: 10 / MPS_TO_MPH },
     },
-    { id: "b", start: 1, reviewMinimum: null, trackMaximum: { speed: 1 } },
-    { id: "missing", start: 2 },
+    {
+      id: "b",
+      start: 1,
+      reviewMinimum: null,
+      trackMaximum: { speed: 5 / MPS_TO_MPH },
+    },
+    {
+      id: "slow",
+      start: 2,
+      reviewMinimum: { speed: 0.01 },
+      trackMaximum: null,
+    },
+    { id: "missing", start: 3 },
   ];
   assert.deepEqual(trackMetricDistribution(tracks, minimum), {
     count: 1,
@@ -209,18 +220,46 @@ test("metric distributions include one value per eligible track at its measured 
   assert.deepEqual(trackMetricDistribution(tracks, maximum), {
     count: 2,
     bins: [
-      { from: 0, to: 5, count: 1, share: 0.5 },
+      { from: 5, to: 10, count: 1, share: 0.5 },
       { from: 10, to: 15, count: 1, share: 0.5 },
     ],
   });
   assert.deepEqual(
     sortStopCandidates(tracks, "minimum", maximum.sample).map(({ id }) => id),
-    ["b", "a", "missing"],
+    ["b", "a", "slow", "missing"],
   );
   assert.deepEqual(
     sortStopCandidates(tracks, "minimum-desc", maximum.sample).map(
       ({ id }) => id,
     ),
-    ["a", "b", "missing"],
+    ["a", "b", "slow", "missing"],
   );
+});
+
+test("a 5 mph observed sample qualifies a track without removing slow samples or positions", () => {
+  const peak = 5 / MPS_TO_MPH;
+  const frames = [
+    frame(
+      0,
+      track("slow", 0, { support: "observed" }),
+      track("exact", 0, { support: "observed" }),
+    ),
+    frame(
+      1,
+      track("slow", peak - 0.00001, { support: "observed" }),
+      track("exact", peak, { support: "observed" }),
+    ),
+    frame(2, track("slow", peak * 2, { support: "coasted", x: 9 })),
+  ];
+  const [slow, exact] = analyseStopFrames(
+    frames,
+    { retainedHz: 1 },
+    { scoringArea: null, joinFragments: false },
+  );
+  assert.equal(slow.trackMaximum, null);
+  assert.equal(slow.trackMinimum.speed, 0);
+  assert.equal(slow.samples.length, 3);
+  assert.equal(slow.samples.at(-1).x, 9);
+  assert.equal(exact.trackMaximum.speed, peak);
+  assert.equal(exact.trackMinimum.speed, 0);
 });

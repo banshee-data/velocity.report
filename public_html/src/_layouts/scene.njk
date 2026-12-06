@@ -26,7 +26,10 @@ layout: survey.njk
   .scene-dev p { font-size: 0.85rem; }
   .scene-marina-review summary { cursor: pointer; margin: 0.65rem 0; }
   .scene-marina-review svg { display: block; width: min(100%, 42rem); margin: 0.65rem 0; background: #0b1013; touch-action: none; cursor: crosshair; }
+  .scene-marina-review svg [data-segment], .scene-marina-review svg [data-vertex] { cursor: grab; }
+  .scene-marina-review svg:active [data-segment], .scene-marina-review svg:active [data-vertex] { cursor: grabbing; }
   .scene-marina-review select { color-scheme: dark; }
+  .scene-marina-review textarea { display: block; box-sizing: border-box; width: min(100%, 42rem); margin-top: 0.35rem; padding: 0.45rem; resize: vertical; background: #0b1013; color: #cfe3e8; border: 1px solid #2c4049; font: 0.8rem monospace; }
   .scene-marina-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   .scene-page__privacy {
     font-size: 0.9rem; line-height: 1.55; max-width: 62ch; opacity: 0.75;
@@ -729,17 +732,30 @@ layout: survey.njk
             <button type="button" class="scene-chip" data-action="save">Save to map marks…</button>
             <p>Save to <code>tools/s2-archive/map-marks.json</code>, then rebuild the scene index.</p>
             <output class="scene-vantage__output" aria-live="polite"></output>
-            {% if sceneId == "marina-broderick" %}
-            <details id="scene-marina-review" class="scene-marina-review">
+            {% if googleSceneryEnabled %}
+            <pre data-scenery-registration></pre>
+            <pre data-scenery-stats></pre>
+            {% endif %}
+          </fieldset>
+
+          {% if sceneId == "marina-broderick" %}
+            <details id="scene-marina-review" class="scene-dev scene-marina-review" hidden>
               <summary>Crosswalks and scoring outline</summary>
-              <p>Trace on the independent USGS 3DEP intensity view. Drag a handle or click one and enter its coordinates. Close the editor to see the published outline.</p>
+              <p>Edit on the USGS 3DEP LiDAR intensity plan. Drag a dot to move a vertex or drag a line using the selected tool. Close the editor to see the published geometry.</p>
               <div class="scene-marina-controls">
-                <label>Outline <select data-marina-feature></select></label>
+                <label>Geometry <select data-marina-feature></select></label>
+                <label>Drag tool
+                  <select data-marina-mode>
+                    <option value="move">Move line or curve</option>
+                    <option value="curve">Bend line into curve</option>
+                  </select>
+                </label>
+                <label>Connected edges <input type="number" min="1" step="1" value="1" data-marina-span></label>
                 <button type="button" class="scene-chip" data-marina-add>New crosswalk</button>
                 <button type="button" class="scene-chip" data-marina-finish>Finish crosswalk</button>
                 <button type="button" class="scene-chip" data-marina-clear>Clear crosswalk</button>
               </div>
-              <svg data-marina-map aria-label="Ground-classified USGS 3DEP intensity with editable outlines">
+              <svg data-marina-map aria-label="Ground-classified USGS 3DEP intensity with editable outlines and paint">
                 <g data-marina-shapes></g>
               </svg>
               <div class="scene-marina-controls">
@@ -750,14 +766,13 @@ layout: survey.njk
                 <button type="button" class="scene-chip" data-marina-reset>Reset draft</button>
                 <button type="button" class="scene-chip" data-marina-capture>Download geometry</button>
               </div>
+              <label>Segment JSON (sensor metres)
+                <textarea data-marina-json rows="7" spellcheck="false" wrap="off"></textarea>
+              </label>
+              <button type="button" class="scene-chip" data-marina-apply>Apply segment JSON</button>
               <output data-marina-status aria-live="polite"></output>
             </details>
-            {% endif %}
-            {% if googleSceneryEnabled %}
-            <pre data-scenery-registration></pre>
-            <pre data-scenery-stats></pre>
-            {% endif %}
-          </fieldset>
+          {% endif %}
 
         </section>
         {% endif %}
@@ -832,10 +847,7 @@ layout: survey.njk
     assets: homepageSurvey.assets
   } if sceneId == homepageSurvey.siteId else null,
   marinaTrackCards: homepageSurvey.trackCards if sceneId == homepageSurvey.siteId else null,
-  reviewedEncounter: {
-    id: homepageSurvey.openingTrack.id,
-    data: homepageSurvey.openingTrack.encounter
-  } if sceneId == homepageSurvey.siteId and homepageSurvey.openingTrack.encounter else null,
+  reviewedEncounter: homepageSurvey.reviewedEncounter if sceneId == homepageSurvey.siteId else null,
   prefix: sitePrefix,
   playlist: surveys.playbackSites,
   citySites: surveys.picker,

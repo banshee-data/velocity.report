@@ -2,6 +2,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { sites } = require("./scenes.json");
 const { timelineFrames } = require("./surveys.js");
+const openingCarIds = ["v", "1b", "2r", "3a"];
 
 function replayTrack(track) {
   const { id, classification, start, end, samples, trackMaximum } = track;
@@ -63,10 +64,28 @@ module.exports = async () => {
     throw new Error(
       "The Marina–Broderick replay is missing Grandma’s pedestrian track (13).",
     );
-  // Like the identity review, this featured pair is bound to this recording.
-  const car = reviewFrame && tracks.find(({ id }) => id === "2r");
+  // The curated cars and reviewed encounter belong to this recording.
+  const encounterCar = reviewFrame && tracks.find(({ id }) => id === "2r");
   const encounter =
-    car && marinaCrossingEncounter(encounterFrames, car, granny);
+    encounterCar &&
+    marinaCrossingEncounter(encounterFrames, encounterCar, granny);
+  const openingTracks = reviewFrame
+    ? openingCarIds.map((id) => {
+        const car = tracks.find(
+          (track) => track.id === id && track.classification === "car",
+        );
+        if (!car)
+          throw new Error(
+            `The Marina–Broderick replay is missing opening car ${formatSurveyTrackId(id)}.`,
+          );
+        return {
+          ...replayTrack(car),
+          displayId: formatSurveyTrackId(id),
+          minimum: car.minimum,
+          trackMinimum: car.trackMinimum,
+        };
+      })
+    : [];
   return {
     siteId: site.id,
     surveyPage: site.page,
@@ -99,14 +118,9 @@ module.exports = async () => {
       },
     ],
     featuredTrack: { ...replayTrack(granny), trackMaximum: null },
-    openingTrack: car
-      ? {
-          ...replayTrack(car),
-          displayId: formatSurveyTrackId(car.id),
-          minimum: car.minimum,
-          trackMinimum: car.trackMinimum,
-          encounter,
-        }
+    openingTracks,
+    reviewedEncounter: encounter
+      ? { id: encounterCar.id, data: encounter }
       : null,
     trackCards: tracks.map((track) => {
       const { id, start, end } = track;

@@ -1,8 +1,7 @@
 /**
  * Survey charts as SVG strings. Used at build time (Eleventy filters) and in
- * the browser (compare view), so a chart looks the same either way. Colours
- * are presentation attributes rather than CSS classes so a chart serialised
- * for "Save chart" keeps them.
+ * the browser (compare view). Presentation attributes use site theme tokens
+ * for axes and labels, and fixed speed bands for observations.
  */
 import {
   PERCENTILES,
@@ -14,14 +13,26 @@ import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
 
 import { speedHarmSegments } from "./speed-harm.js";
 
+const neutral = {
+  bg: ["bg", SCENE_CSS_COLOURS.canvas],
+  line: ["line", "#1b2632"],
+  line2: ["line-strong", "#243140"],
+  text: ["text", SCENE_CSS_COLOURS.text],
+  soft: ["text-soft", SCENE_CSS_COLOURS.textSoft],
+  mute: ["muted", "#7c8898"],
+  dim: ["dim", "#4a5563"],
+};
+export const SURVEY_CHART_THEME_TOKENS = Object.values(neutral).map(
+  ([name]) => `--site-${name}`,
+);
+
 export const C = {
-  bg: SCENE_CSS_COLOURS.canvas,
-  line: "#1b2632",
-  line2: "#243140",
-  text: SCENE_CSS_COLOURS.text,
-  soft: SCENE_CSS_COLOURS.textSoft,
-  mute: "#7c8898",
-  dim: "#4a5563",
+  ...Object.fromEntries(
+    Object.entries(neutral).map(([key, [name, fallback]]) => [
+      key,
+      `var(--site-${name}, ${fallback})`,
+    ]),
+  ),
   ...SURVEY_CAR_CSS_COLOURS,
   latest: SCENE_CSS_COLOURS.primaryText,
 };
@@ -71,7 +82,7 @@ const mphTickLabel = (x, y, mph) =>
     y,
     mph,
     mph === SURVEY_SPEED_THRESHOLD_MPH
-      ? 'font-size="14" font-weight="700" fill="#fff" text-anchor="middle"'
+      ? `font-size="14" font-weight="700" fill="${C.text}" text-anchor="middle"`
       : `font-size="9" fill="${C.soft}" text-anchor="middle"`,
   );
 
@@ -218,12 +229,12 @@ export function histogramSvg(speed, opts = {}) {
     const limitX = x(limit);
     const alignRight = limitX > width - 65;
     out.push(
-      `<line x1="${n(limitX)}" x2="${n(limitX)}" y1="${pt - 8}" y2="${baseline}" stroke="#fff" stroke-width="1.5"/>`,
+      `<line x1="${n(limitX)}" x2="${n(limitX)}" y1="${pt - 8}" y2="${baseline}" stroke="${C.text}" stroke-width="1.5"/>`,
       text(
         limitX + (alignRight ? -4 : 4),
         pt - 2,
         `LIMIT: ${limit}`,
-        `font-size="10" font-weight="600" fill="#fff" text-anchor="${alignRight ? "end" : "start"}"`,
+        `font-size="10" font-weight="600" fill="${C.text}" text-anchor="${alignRight ? "end" : "start"}"`,
       ),
     );
   }
@@ -360,7 +371,7 @@ export function percentileStripSvg(speed, opts = {}) {
     const tick = n(x(mph));
     const threshold = mph === SURVEY_SPEED_THRESHOLD_MPH;
     out.push(
-      `<line x1="${tick}" x2="${tick}" y1="${axisY}" y2="${axisY + 4}" stroke="${threshold ? "#fff" : C.soft}"/>`,
+      `<line x1="${tick}" x2="${tick}" y1="${axisY}" y2="${axisY + 4}" stroke="${threshold ? C.text : C.soft}"/>`,
       mphTickLabel(tick, height - 3, mph),
     );
   }
@@ -477,7 +488,7 @@ export function sparklineSvg(speed, opts = {}) {
   }
   if (limit !== null && limit < hi)
     out.push(
-      `<line x1="${n(x(limit))}" x2="${n(x(limit))}" y1="0" y2="${height}" stroke="#fff" stroke-width="1"/>`,
+      `<line x1="${n(x(limit))}" x2="${n(x(limit))}" y1="0" y2="${height}" stroke="${C.text}" stroke-width="1"/>`,
     );
   out.push("</svg>");
   return out.join("");

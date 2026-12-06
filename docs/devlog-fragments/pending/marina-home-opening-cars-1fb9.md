@@ -1,0 +1,2 @@
+- Made the homepage replay one continuous stretch with four selected Marina cars, holding the chart through gaps and looping at the end.
+- Reduced the homepage replay controls' vertical padding to give the 3D view more room.

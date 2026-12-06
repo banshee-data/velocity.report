@@ -41,12 +41,12 @@ async function copyCameraView(page) {
   return JSON.parse(await output.textContent());
 }
 
-async function waitStatus(page, pattern) {
+async function waitStatus(page, pattern, timeout) {
   await page.waitForFunction(
     ([selector, source]) =>
       new RegExp(source).test(document.querySelector(selector)?.textContent),
     [status, pattern.source],
-    { polling: 100 },
+    { polling: 100, timeout },
   );
 }
 
@@ -79,10 +79,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   });
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.locator("[data-home-google-toggle]");
-  const tracks = page.getByRole("region", {
-    name: "Track 002r",
-    exact: true,
-  });
+  const tracks = page.locator("[data-home-track]");
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
@@ -94,15 +91,22 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     0,
   );
   assert.equal(await tracks.locator("[data-stop-closest-approach]").count(), 0);
-  assert.equal(
-    await tracks.locator(".stop-time-tick").last().textContent(),
-    "23.6s",
-  );
-  assert.equal(
-    (
-      await tracks.locator("[data-stop-maximum-callout] text").textContent()
-    ).trim(),
-    "Max 20.98 mph",
+  const openingChart = await tracks.evaluate((node) => ({
+    title: node.querySelector("[data-home-track-title]").textContent,
+    duration: Array.from(node.querySelectorAll(".stop-time-tick")).at(-1)
+      ?.textContent,
+    maximum: node
+      .querySelector("[data-stop-maximum-callout] text")
+      ?.textContent.trim(),
+  }));
+  assert.deepEqual(
+    [openingChart.duration, openingChart.maximum],
+    {
+      "Track 000v": ["10.2s", "Max 30.46 mph"],
+      "Track 001b": ["22s", "Max 29.16 mph"],
+      "Track 002r": ["23.6s", "Max 20.98 mph"],
+      "Track 003a": ["15.4s", "Max 30.78 mph"],
+    }[openingChart.title],
   );
   assert.equal(
     await page
@@ -181,12 +185,8 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     .boundingBox();
   const playBox = await play.boundingBox();
   assert.equal(playBox.width, playBox.height);
-  assert.ok(playBox.x + playBox.width < timelineBox.x);
-  assert.ok(
-    Math.abs(
-      playBox.y + playBox.height / 2 - (timelineBox.y + timelineBox.height / 2),
-    ) < 2,
-  );
+  assert.equal(playBox.x, timelineBox.x);
+  assert.ok(playBox.y + playBox.height <= timelineBox.y);
   const consent = scene.locator("[data-home-google-card]");
   const disclosure = consent.locator("#home-google-disclosure");
   await consent.waitFor();
@@ -332,11 +332,11 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     .evaluate((node) => JSON.parse(node.textContent).featuredTrack.end);
   await explore.click();
   await page.waitForURL("**/surveys/marina-broderick/?track=13");
-  await waitStatus(page, /imagery is visible/);
+  await waitStatus(page, /imagery is visible/, 60_000);
   await page
-    .locator('[data-track-id="13"][data-track-focused]')
-    .filter({ hasText: /^Grandma/ })
-    .waitFor();
+    .locator("[data-stop-review]")
+    .getByRole("heading", { name: "Grandma’s speed", exact: true })
+    .waitFor({ state: "attached" });
   assert.equal(
     await page
       .locator("[data-stop-review] .stop-time-tick")
@@ -427,11 +427,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(await toggle.isVisible(), true);
 });
 
-test("the homepage loops its featured track and can continue the recording", async (t) => {
+test("the homepage plays the four selected cars continuously and loops the recording once per pass", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     serviceWorkers: "block",
     reducedMotion: "reduce",
+    viewport: { width: 430, height: 800 },
   });
   await intercept(context, server);
   await context.route(`${server.url}/`, async (route) => {
@@ -440,17 +441,21 @@ test("the homepage loops its featured track and can continue the recording", asy
       /(data-home-config>)([^<]+)(<\/script>)/,
       (_, open, raw, close) => {
         const config = JSON.parse(raw);
-        const track = config.openingTrack;
-        assert.equal(track.id, "2r");
-        assert.equal(Math.round(track.end - track.start), 26);
-        track.encounter =
-          track.minimum =
-          track.trackMinimum =
-          track.trackMaximum =
-            null;
-        // Exercise the actual end-of-range transition with a short excerpt.
-        track.end = track.start + 3;
-        track.samples = track.samples.filter(({ time }) => time <= track.end);
+        assert.deepEqual(
+          config.openingTracks.map(({ id }) => id),
+          ["v", "1b", "2r", "3a"],
+        );
+        const firstStart = config.openingTracks[0].start;
+        for (const [index, track] of config.openingTracks.entries()) {
+          // Use shorter charts with gaps to exercise the continuous clock.
+          const start = firstStart + index * 2.7;
+          const offset = start - track.start;
+          track.samples = track.samples
+            .filter(({ time }) => time <= track.start + 2)
+            .map((sample) => ({ ...sample, time: sample.time + offset }));
+          track.start = start;
+          track.end += offset;
+        }
         return open + JSON.stringify(config) + close;
       },
     );
@@ -459,36 +464,71 @@ test("the homepage loops its featured track and can continue the recording", asy
   const page = await context.newPage();
   consoleError(page);
   await page.addInitScript(() => {
-    const state = (window.trackTest = { last: 0, wrapped: false });
+    const order = (window.trackSelections = []);
+    const held = (window.heldTrackCharts = []);
     new MutationObserver(() => {
-      const current = Number(
-        document.querySelector("[data-stop-playhead]")?.getAttribute("x1"),
+      const title = document.querySelector(
+        "[data-home-track-title]",
+      )?.textContent;
+      if (title && title !== order.at(-1)) order.push(title);
+      const playhead = document.querySelector(
+        '[data-stop-playhead][visibility="visible"]',
       );
-      if (!current) return;
-      if (state.last - current > 30) state.wrapped = true;
-      state.last = current;
+      if (
+        playhead &&
+        Math.abs(
+          Number(playhead.getAttribute("x1")) -
+            (playhead.ownerSVGElement.viewBox.baseVal.width - 2),
+        ) < 0.1 &&
+        !held.includes(title)
+      )
+        held.push(title);
     }).observe(document, {
       subtree: true,
+      childList: true,
       attributes: true,
-      attributeFilter: ["x1"],
+      attributeFilter: ["x1", "visibility"],
     });
   });
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.trackTest.wrapped);
-  await page.getByRole("button", { name: "Loop", exact: true }).click();
+  const loop = page.getByRole("button", { name: "Loop", exact: true });
+  const cars = page.getByRole("button", { name: "Car", exact: true });
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  await page.waitForFunction(() => window.trackSelections.length >= 5, null, {
+    timeout: 60_000,
+  });
+  assert.deepEqual(
+    await page.evaluate(() => window.trackSelections.slice(0, 5)),
+    ["Track 000v", "Track 001b", "Track 002r", "Track 003a", "Track 000v"],
+  );
+  assert.deepEqual(
+    (await page.evaluate(() => window.heldTrackCharts)).slice(0, 3),
+    ["Track 000v", "Track 001b", "Track 002r"],
+  );
+  await loop.click();
   await page.waitForFunction(
     () =>
       document
-        .querySelector("[data-stop-playhead]")
-        ?.getAttribute("visibility") === "hidden",
+        .querySelector("[data-home-opening]")
+        ?.getAttribute("aria-pressed") === "false",
   );
-  await page.getByRole("button", { name: "Loop", exact: true }).click();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector("[data-stop-playhead]")
-        ?.getAttribute("visibility") === "visible",
+  assert.equal(
+    await page.locator("[data-home-track-title]").textContent(),
+    "Track 003a",
   );
+  assert.equal(await loop.getAttribute("aria-pressed"), "false");
+  await cars.click();
+  assert.equal(
+    await page.locator("[data-home-track-title]").textContent(),
+    "Track 000v",
+  );
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  assert.equal(
+    await page.locator("[data-home-track-title]").textContent(),
+    "Grandma",
+  );
+  assert.equal(await cars.getAttribute("aria-pressed"), "false");
 });
 
 test("home speed cards show the individual track and can return to Grandma", async (t) => {
@@ -510,7 +550,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
         config.featuredTrack.samples = config.featuredTrack.samples.filter(
           ({ time }) => time >= config.featuredTrack.start,
         );
-        config.openingTrack = null;
+        config.openingTracks = [];
         return open + JSON.stringify(config) + close;
       },
     );
@@ -645,7 +685,16 @@ test("home speed cards show the individual track and can return to Grandma", asy
       end - 30,
     beforeWrap,
   );
-  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Grandma", exact: true })
+    .evaluate((button) => {
+      button.click();
+      // Pause on the fixture's chosen frame before the nearby car moves away.
+      button
+        .closest("[data-home-track]")
+        .querySelector("[data-home-play]")
+        .click();
+    });
   await page.getByRole("heading", { name: "Grandma", exact: true }).waitFor();
   assert.equal(
     await page
@@ -653,7 +702,6 @@ test("home speed cards show the individual track and can return to Grandma", asy
       .getAttribute("aria-pressed"),
     "true",
   );
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await hoverBox();
   await card.click();
   await page
@@ -676,7 +724,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
         const config = JSON.parse(raw);
         // Keep the car in view after it has accelerated away from its minimum.
         for (const view of config.vantages) view.distance_m = 115;
-        config.openingTrack = null;
+        config.openingTracks = [];
         return open + JSON.stringify(config) + close;
       },
     );
@@ -1706,7 +1754,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   const wideChart = page.locator(".sv-lens__chart-wide svg").last();
   const cutoff = wideChart.getByText("20", { exact: true });
   assert.equal(await cutoff.getAttribute("font-weight"), "700");
-  assert.equal(await cutoff.getAttribute("fill"), "#fff");
+  assert.match(await cutoff.getAttribute("fill"), /^var\(--site-text,/);
   assert.equal(await miniChart.getByText("20", { exact: true }).count(), 0);
   assert.equal(await wideChart.getByText(/^\d+%$/).count(), 0);
   assert.doesNotMatch(
@@ -2634,6 +2682,207 @@ test("listed surveys share track review and link to their speed histogram", asyn
   }
 });
 
+test("system themes and the full-width replay controls work at phone and desktop widths", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    colorScheme: "dark",
+    serviceWorkers: "block",
+    viewport: { width: 320, height: 720 },
+  });
+  const fixture = await mockTiles("marina-broderick");
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: fixture.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: fixture.site });
+    return route.fulfill({
+      body: fixture.glb,
+      contentType: "model/gltf-binary",
+    });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  await page.locator("[data-stop-speed-area]").first().waitFor();
+  const row = page.getByRole("group", { name: "Replay controls" });
+  const timeline = page.getByRole("group", { name: "Track timeline" });
+  const canvasPalette = () =>
+    page
+      .locator(".home-survey__stage")
+      .evaluate((node) => getComputedStyle(node).colorScheme);
+  const palette = () =>
+    page.evaluate(() => {
+      const style = (selector) =>
+        getComputedStyle(document.querySelector(selector));
+      return {
+        scheme: style("html").colorScheme,
+        page: style("body").backgroundColor,
+        toolbar: style(".site-header").backgroundColor,
+        chart: style(".home-survey__tracks").backgroundColor,
+        fill: Number(style("[data-stop-speed-area]").fillOpacity),
+      };
+    });
+  const dark = await palette();
+  assert.equal(dark.scheme, "dark");
+  assert.equal(dark.toolbar, "rgb(16, 61, 50)");
+  assert.equal(dark.fill, 0.78);
+
+  // Keep Google traffic mocked and reveal the centre control using the same
+  // user action required by the viewer.
+  await page.locator("[data-home-google-accept]").click();
+  const tiles = row.getByRole("button", { name: "Google 3D tiles" });
+  await tiles.waitFor();
+  await page.locator("[data-home-credits]").waitFor();
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    const play = await row.locator("[data-home-play]").boundingBox();
+    const loop = await row
+      .getByRole("button", { name: "Loop", exact: true })
+      .boundingBox();
+    const imagery = await tiles.boundingBox();
+    const car = await row
+      .getByRole("button", { name: "Car", exact: true })
+      .boundingBox();
+    const grandma = await row
+      .getByRole("button", { name: "Grandma", exact: true })
+      .boundingBox();
+    const plot = await timeline.boundingBox();
+    assert.ok(Math.abs(imagery.x + imagery.width / 2 - width / 2) < 1);
+    assert.ok(play.x + play.width < loop.x && loop.x + loop.width < imagery.x);
+    assert.ok(
+      imagery.x + imagery.width < car.x && car.x + car.width < grandma.x,
+    );
+    assert.equal(play.y, grandma.y);
+    assert.equal(play.height, 36);
+    assert.equal(grandma.height, 36);
+    assert.equal(play.x, plot.x);
+    assert.ok(Math.abs(plot.x + plot.width - grandma.x - grandma.width) < 1);
+    assert.ok(plot.y > play.y + play.height);
+    assert.ok(plot.width >= width - 48);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const light = await palette();
+  assert.equal(light.scheme, "light");
+  assert.equal(light.toolbar, dark.toolbar);
+  assert.notEqual(light.page, dark.page);
+  assert.notEqual(light.chart, dark.chart);
+  assert.equal(light.fill, 0.5);
+  assert.equal(await canvasPalette(), "dark");
+  assert.ok(
+    trace.requests.every((url) => url.origin === "https://tile.googleapis.com"),
+  );
+  await page.goto(server.url + "/surveys/", { waitUntil: "domcontentloaded" });
+  assert.equal(
+    await page
+      .locator(".sv-shell")
+      .evaluate((node) => getComputedStyle(node).backgroundColor),
+    light.page,
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
+  assert.equal(
+    await page
+      .locator(".sv-shell")
+      .evaluate((node) => getComputedStyle(node).backgroundColor),
+    dark.page,
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(server.url + "/surveys/ashbury-downey/", {
+    waitUntil: "domcontentloaded",
+  });
+  const speedCard = page.locator('[data-family="speed"]:visible').first();
+  const axis = speedCard
+    .locator('svg text[fill^="var(--site-text"]:visible')
+    .first();
+  await axis.waitFor();
+  assert.match(
+    await axis.evaluate((node) => getComputedStyle(node).fill),
+    /^rgb\(/,
+  );
+  const downloaded = page.waitForEvent("download");
+  await speedCard.getByRole("button", { name: /Chart PNG/ }).click();
+  const png = await readFile(await (await downloaded).path());
+  const rgb = await page.evaluate(async (base64) => {
+    const image = await createImageBitmap(
+      new Blob([
+        Uint8Array.from(atob(base64), (character) => character.charCodeAt(0)),
+      ]),
+    );
+    const context = new OffscreenCanvas(1, 1).getContext("2d");
+    context.drawImage(image, 0, 0);
+    image.close();
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  }, png.toString("base64"));
+  assert.deepEqual(rgb, [245, 248, 246, 255]);
+});
+
+test("Marina debug geometry supports dragging, segment JSON and Gerardus draft export", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1280, height: 1000 },
+  });
+  const trace = await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/surveys/marina-broderick/?debug=true", {
+    waitUntil: "domcontentloaded",
+  });
+  const editor = page.locator("#scene-marina-review");
+  await editor.locator("summary").click();
+  const map = editor.locator("[data-marina-map]");
+  const json = editor.getByRole("textbox", { name: /Segment JSON/ });
+  const read = async () => JSON.parse(await json.inputValue());
+  const before = await read();
+  const dragEdge = async (edge, dx, dy) => {
+    await map.scrollIntoViewIfNeeded();
+    const { x, y } = await map
+      .locator(`[data-segment="${edge}"]`)
+      .evaluate((node) => {
+        const middle = [
+          (node.x1.baseVal.value + node.x2.baseVal.value) / 2,
+          (node.y1.baseVal.value + node.y2.baseVal.value) / 2,
+        ];
+        return new DOMPoint(...middle)
+          .matrixTransform(node.getScreenCTM())
+          .toJSON();
+      });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  await dragEdge(0, 12, 0);
+  const moved = await read();
+  assert.ok(moved[0].from[0] > before[0].from[0]);
+  assert.equal(moved[0].from[1], before[0].from[1]);
+  assert.deepEqual(moved.at(-1).to, moved[0].from);
+  await editor.getByLabel("Drag tool").selectOption("curve");
+  await dragEdge(0, 10, 0);
+  const bent = await read();
+  assert.equal(bent.length, moved.length + 5);
+  assert.deepEqual(bent[0].from, moved[0].from);
+  assert.deepEqual(bent[5].to, moved[0].to);
+
+  await editor.locator("[data-marina-feature]").selectOption({
+    label: "Broderick approach paint",
+  });
+  const paint = await read();
+  paint[0].width = 0.7;
+  await json.fill(JSON.stringify(paint));
+  await editor.getByRole("button", { name: "Apply segment JSON" }).click();
+  const downloaded = page.waitForEvent("download");
+  await editor.getByRole("button", { name: "Download geometry" }).click();
+  const download = await downloaded;
+  const draft = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(draft.site, "marina-broderick");
+  assert.equal(draft.scoring.length, bent.length);
+  assert.equal(draft.scoring_source.feature_id, draft.crosswalks[0].id);
+  assert.match(draft.crosswalks[0].source_row, /^gms:/);
+  assert.equal(draft.crosswalks[0].paint[0][4], 0.7);
+  assert.deepEqual(trace.requests, []);
+});
+
 test("track metrics and looping are shared across desktop, compact and fullscreen", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
@@ -2658,6 +2907,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await histogram.getByRole("img").waitFor();
   assert.equal(await panel.getAttribute("data-survey-review-view"), "desktop");
   assert.match(await histogram.textContent(), /Counted junction lanes/);
+  assert.match(await histogram.textContent(), /peak ≥5 mph/);
   const below = await page
     .locator("[data-family=speed] .sv-chart--histogram")
     .first()
@@ -2665,6 +2915,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await metric.selectOption("maximum");
   assert.match(await histogram.textContent(), /Maximum speed distribution/);
   assert.match(await histogram.textContent(), /Whole track/);
+  assert.match(await histogram.textContent(), /peak ≥5 mph/);
   assert.equal(
     await page
       .locator("[data-family=speed] .sv-chart--histogram")

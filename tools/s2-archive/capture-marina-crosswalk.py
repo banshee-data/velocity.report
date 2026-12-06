@@ -291,7 +291,7 @@ def apply_review(geometry, placement, server, author, *, scoring_only=False):
             {
                 "author": author,
                 "note": (
-                    "Reviewed Marina scoring outline against DataSF kerb curves"
+                    "Reviewed Marina scoring outline"
                     if scoring_only
                     else "Reviewed Marina crossing outlines and paint"
                 ),

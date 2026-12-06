@@ -39,6 +39,9 @@ export function downloadMarinaGeometry(geometry) {
 
 const turn = ([ax, ay], [bx, by], [cx, cy]) =>
   Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+const validPoint = (p) =>
+  Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+const samePoint = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 function segmentsMeet(a, b, c, d) {
   const on = (p, q, r) =>
@@ -61,7 +64,7 @@ function segmentsMeet(a, b, c, d) {
 export function validRing(points) {
   if (
     points.length < 3 ||
-    points.some((p) => p.length !== 2 || !p.every(Number.isFinite)) ||
+    points.some((p) => !validPoint(p)) ||
     new Set(points.map((p) => p.join(","))).size !== points.length
   )
     return false;
@@ -78,6 +81,87 @@ export function validRing(points) {
   }
   return Math.abs(area) > 1e-6;
 }
+
+export function outlineSegments(points) {
+  if (points.length < 2) return [];
+  return points.map((from, i) => ({
+    from,
+    to: points[(i + 1) % points.length],
+  }));
+}
+
+export function outlineFromSegments(segments) {
+  if (
+    !Array.isArray(segments) ||
+    segments.some(
+      (segment) => !validPoint(segment?.from) || !validPoint(segment?.to),
+    ) ||
+    segments.some(
+      ({ to }, i) => !samePoint(to, segments[(i + 1) % segments.length].from),
+    )
+  )
+    throw new Error(
+      "Each segment needs X and Y coordinates and must end at the next segment’s start.",
+    );
+  const points = segments.map(({ from }) => from);
+  if (!validRing(points))
+    throw new Error(
+      "The outline must close with at least three corners and no crossing edges.",
+    );
+  return points;
+}
+
+export function paintFromSegments(segments) {
+  if (
+    !Array.isArray(segments) ||
+    segments.some(
+      (segment) =>
+        !validPoint(segment?.from) ||
+        !validPoint(segment?.to) ||
+        samePoint(segment.from, segment.to) ||
+        !Number.isFinite(segment.width) ||
+        segment.width <= 0,
+    )
+  )
+    throw new Error(
+      "Each stripe needs two distinct endpoints and a positive width in metres.",
+    );
+  return segments.map(({ from, to, width }) => [...from, ...to, width]);
+}
+
+const midpoint = (a, b) => a.map((value, i) => (value + b[i]) / 2);
+
+export function curveOutlineEdge(points, edge, through) {
+  const from = points[edge];
+  const to = points[(edge + 1) % points.length];
+  const control = midpoint(from, to).map((value, i) => 2 * through[i] - value);
+  const interior = Array.from({ length: 5 }, (_, i) => {
+    const t = (i + 1) / 6;
+    return from.map(
+      (value, axis) =>
+        (1 - t) ** 2 * value +
+        2 * t * (1 - t) * control[axis] +
+        t ** 2 * to[axis],
+    );
+  });
+  return points.toSpliced(edge + 1, 0, ...interior);
+}
+
+const paintSegments = (paint) =>
+  paint.map(([x0, y0, x1, y1, width]) => ({
+    from: [x0, y0],
+    to: [x1, y1],
+    width,
+  }));
+
+const line = ({ from, to }, attributes) =>
+  svgNode("line", {
+    x1: from[0],
+    y1: -from[1],
+    x2: to[0],
+    y2: -to[1],
+    ...attributes,
+  });
 
 function svgNode(tag, attributes) {
   const node = document.createElementNS(ns, tag);
@@ -100,15 +184,68 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
   const insert = find("insert");
   const x = find("x");
   const y = find("y");
+  const mode = find("mode");
+  const span = find("span");
+  const json = find("json");
+  const apply = find("apply");
   let draft = structuredClone(published);
   let selected = "scoring";
   let vertex = null;
+  let selectedEdge = null;
   let drag = null;
   let drawing = false;
+  let syncedJSON;
+  const inPaint = () => selected.startsWith("paint:");
+  const crossing = () =>
+    draft.crosswalks.find(({ id }) => id === selected.replace(/^paint:/, ""));
   const current = () =>
-    selected === "scoring"
-      ? draft.scoring
-      : draft.crosswalks.find((row) => row.id === selected).points;
+    inPaint()
+      ? paintSegments(crossing().paint ?? []).flatMap(({ from, to }) => [
+          from,
+          to,
+        ])
+      : selected === "scoring"
+        ? draft.scoring
+        : crossing().points;
+  const segments = () =>
+    inPaint()
+      ? paintSegments(crossing().paint ?? [])
+      : outlineSegments(current());
+  const writePoints = (points) => {
+    if (inPaint()) {
+      crossing().paint = crossing().paint.map((row, i) => [
+        ...points[2 * i],
+        ...points[2 * i + 1],
+        row[4],
+      ]);
+    } else if (selected === "scoring") draft.scoring = points;
+    else crossing().points = points;
+  };
+  const moveSpan = () =>
+    Math.max(
+      1,
+      Math.min(current().length, Math.floor(span.valueAsNumber) || 1),
+    );
+  const drawPreview = () => {
+    interaction.setRegions(
+      marinaReviewRegions(panel.open ? draft : published, {
+        showCrosswalks: panel.open,
+      }),
+    );
+    interaction.setCrosswalkPaint(
+      marinaCrosswalkPaint(panel.open ? draft : published),
+    );
+  };
+  const syncJSON = () => {
+    syncedJSON =
+      "[\n" +
+      segments()
+        .map((entry) => "  " + JSON.stringify(entry))
+        .join(",\n") +
+      "\n]";
+    json.value = syncedJSON;
+    apply.disabled = drawing;
+  };
   map.setAttribute("viewBox", bounds.join(" "));
   map.prepend(
     svgNode("image", {
@@ -135,12 +272,41 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
         }),
       );
     }
+    for (const segment of paintSegments(marinaCrosswalkPaint(draft))) {
+      shapes.append(
+        line(segment, {
+          stroke: "#fff",
+          "stroke-opacity": 0.8,
+          "stroke-width": segment.width,
+        }),
+      );
+    }
+    const edges = drawing ? [] : segments();
+    const edgeCount = inPaint() || mode.value === "curve" ? 1 : moveSpan();
+    edges.forEach((segment, i) => {
+      const highlighted =
+        selectedEdge !== null &&
+        (i - selectedEdge + edges.length) % edges.length < edgeCount;
+      shapes.append(
+        line(segment, {
+          stroke: highlighted ? "#ffc45c" : "#a2f3f2",
+          "stroke-width": highlighted ? 3 : 1,
+          "vector-effect": "non-scaling-stroke",
+        }),
+        line(segment, {
+          stroke: "transparent",
+          "stroke-width": 12,
+          "vector-effect": "non-scaling-stroke",
+          "data-segment": i,
+        }),
+      );
+    });
     current().forEach(([a, b], i) => {
       shapes.append(
         svgNode("circle", {
           cx: a,
           cy: -b,
-          r: 0.7,
+          r: inPaint() ? 0.45 : 0.26,
           fill: i === vertex ? "#ffc45c" : "#fff",
           stroke: "#172227",
           "stroke-width": 0.2,
@@ -157,20 +323,27 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       input.value = point ? point[axis].toFixed(3) : "";
     }
     remove.disabled =
-      !point || (selected === "scoring" && current().length <= 3);
-    insert.disabled = !point || current().length < 2;
-    clear.disabled = selected === "scoring";
+      inPaint() || !point || (selected === "scoring" && current().length <= 3);
+    insert.disabled = inPaint() || !point || current().length < 2;
+    clear.disabled = inPaint() || selected === "scoring";
+    mode.disabled = inPaint() || drawing;
+    span.disabled = mode.disabled || mode.value === "curve";
+    span.max = current().length;
     find("finish").disabled = !drawing || !validRing(current());
-    if (panel.open) interaction.setRegions(marinaReviewRegions(draft));
+    if (panel.open) drawPreview();
   }
 
   function populate() {
     select.replaceChildren(
       new Option("Scoring outline", "scoring"),
-      ...draft.crosswalks.map(({ id, label }) => new Option(label, id)),
+      ...draft.crosswalks.flatMap(({ id, label }) => [
+        new Option(label, id),
+        new Option(`${label} paint`, `paint:${id}`),
+      ]),
     );
     select.value = selected;
     draw();
+    syncJSON();
   }
 
   function pointAt(event) {
@@ -189,7 +362,9 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       selected = select.value;
       drawing = false;
       vertex = null;
+      selectedEdge = null;
       draw();
+      syncJSON();
     },
     { signal },
   );
@@ -204,9 +379,33 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
         points: [],
       });
       vertex = null;
+      selectedEdge = null;
       status.textContent =
         "Click the corners of the crosswalk on the LiDAR plan.";
       populate();
+    },
+    { signal },
+  );
+  mode.addEventListener("change", draw, { signal });
+  span.addEventListener("input", draw, { signal });
+  apply.addEventListener(
+    "click",
+    () => {
+      try {
+        const entries = JSON.parse(json.value);
+        if (inPaint()) crossing().paint = paintFromSegments(entries);
+        else writePoints(outlineFromSegments(entries));
+        selectedEdge = null;
+        vertex = null;
+        draw();
+        syncJSON();
+        status.textContent = "Applied the segment JSON to the draft.";
+      } catch (error) {
+        status.textContent =
+          error instanceof SyntaxError
+            ? "Enter a valid JSON array."
+            : error.message;
+      }
     },
     { signal },
   );
@@ -215,15 +414,28 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
     (event) => {
       if (event.button !== 0 || drag) return;
       const handle = event.target.getAttribute("data-vertex");
-      if (handle !== null) {
-        vertex = Number(handle);
-        drag = event.pointerId;
-        map.setPointerCapture(drag);
+      const hit = event.target.getAttribute("data-segment");
+      if (handle !== null || hit !== null) {
+        vertex = handle === null ? null : Number(handle);
+        selectedEdge = hit === null ? null : Number(hit);
+        drag = {
+          pointer: event.pointerId,
+          points: structuredClone(current()),
+          start: pointAt(event),
+          edge: selectedEdge,
+          vertex,
+          span: moveSpan(),
+          mode: mode.value,
+          moved: false,
+        };
+        map.setPointerCapture(drag.pointer);
       } else if (drawing) {
         vertex = current().length;
         current().push(pointAt(event));
+        syncJSON();
       } else {
         vertex = null;
+        selectedEdge = null;
       }
       draw();
     },
@@ -232,16 +444,50 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
   map.addEventListener(
     "pointermove",
     (event) => {
-      if (event.pointerId !== drag) return;
-      current()[vertex] = pointAt(event);
+      if (event.pointerId !== drag?.pointer) return;
+      const position = pointAt(event);
+      const delta = position.map((value, i) => value - drag.start[i]);
+      if (!drag.moved && Math.hypot(...delta) < 0.015) return;
+      drag.moved = true;
+      const { points, edge } = drag;
+      if (drag.vertex !== null) {
+        writePoints(points.with(drag.vertex, position));
+      } else if (!inPaint() && drag.mode === "curve") {
+        const centre = midpoint(
+          points[edge],
+          points[(edge + 1) % points.length],
+        );
+        writePoints(
+          curveOutlineEdge(
+            points,
+            edge,
+            centre.map((value, i) => value + delta[i]),
+          ),
+        );
+      } else {
+        const affected = inPaint()
+          ? [2 * edge, 2 * edge + 1]
+          : Array.from(
+              { length: Math.min(drag.span + 1, points.length) },
+              (_, i) => (edge + i) % points.length,
+            );
+        writePoints(
+          points.map((point, i) =>
+            affected.includes(i)
+              ? point.map((value, axis) => value + delta[axis])
+              : point,
+          ),
+        );
+      }
       draw();
+      syncJSON();
     },
     { signal },
   );
   map.addEventListener(
     "lostpointercapture",
     (event) => {
-      if (event.pointerId === drag) drag = null;
+      if (event.pointerId === drag?.pointer) drag = null;
     },
     { signal },
   );
@@ -252,8 +498,13 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
     input.addEventListener(
       "change",
       () => {
-        if (vertex !== null && Number.isFinite(input.valueAsNumber))
-          current()[vertex][axis] = input.valueAsNumber;
+        if (vertex !== null && Number.isFinite(input.valueAsNumber)) {
+          const points = current();
+          writePoints(
+            points.with(vertex, points[vertex].with(axis, input.valueAsNumber)),
+          );
+          syncJSON();
+        }
         draw();
       },
       { signal },
@@ -271,6 +522,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
         a.map((n, i) => (n + b[i]) / 2),
       );
       draw();
+      syncJSON();
     },
     { signal },
   );
@@ -280,6 +532,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       current().splice(vertex, 1);
       vertex = null;
       draw();
+      syncJSON();
     },
     { signal },
   );
@@ -289,6 +542,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       drawing = false;
       status.textContent = "Crosswalk added to the draft.";
       draw();
+      syncJSON();
     },
     { signal },
   );
@@ -299,6 +553,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       selected = "scoring";
       drawing = false;
       vertex = null;
+      selectedEdge = null;
       populate();
     },
     { signal },
@@ -310,6 +565,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       selected = "scoring";
       drawing = false;
       vertex = null;
+      selectedEdge = null;
       status.textContent = "Restored the published geometry.";
       populate();
     },
@@ -318,6 +574,10 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
   find("capture").addEventListener(
     "click",
     () => {
+      if (json.value !== syncedJSON) {
+        status.textContent = "Apply the segment JSON before downloading.";
+        return;
+      }
       if (
         !validRing(draft.scoring) ||
         draft.crosswalks.some(({ points }) => !validRing(points))
@@ -326,23 +586,19 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
           "Each outline needs three or more corners and edges that do not cross.";
         return;
       }
+      try {
+        paintFromSegments(paintSegments(marinaCrosswalkPaint(draft)));
+      } catch (error) {
+        status.textContent = error.message;
+        return;
+      }
       downloadMarinaGeometry(draft);
       status.textContent =
         "Downloaded the draft. Save the reviewed revision in Gerardus before publishing.";
     },
     { signal },
   );
-  panel.addEventListener(
-    "toggle",
-    () => {
-      interaction.setRegions(
-        marinaReviewRegions(panel.open ? draft : published, {
-          showCrosswalks: panel.open,
-        }),
-      );
-    },
-    { signal },
-  );
+  panel.addEventListener("toggle", drawPreview, { signal });
   populate();
   return () => controller.abort();
 }
