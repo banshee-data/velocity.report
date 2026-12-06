@@ -762,8 +762,50 @@ def check_included_config(dest: str, original: Dict[str, List[str]]) -> str:
     return ""
 
 
+def _worktree_config(cfg: str) -> str:
+    """The per-worktree config file that overrides cfg (extensions.worktreeConfig with
+    git config --worktree), or "" when there is none."""
+    wt = os.path.join(os.path.dirname(cfg), "config.worktree")
+    if not os.path.isfile(wt):
+        return ""
+    rc, on = run(
+        ["git", "config", "--file", cfg, "--bool", "--get", "extensions.worktreeConfig"]
+    )
+    return wt if not rc and on.strip() == "true" else ""
+
+
+def _setting_file(cfg: str, key: str) -> str:
+    """The file whose value of key the repository uses: its config.worktree when that
+    sets key, else cfg. A repair written to cfg would be overridden otherwise."""
+    wt = _worktree_config(cfg)
+    if wt:
+        rc, _ = run(["git", "config", "--file", wt, "--get", key])
+        if not rc:
+            return wt
+    return cfg
+
+
 def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
     """Value and origin in this copy's actual Git-directory context."""
+    wt = _worktree_config(cfg)
+    if wt:
+        # Per-worktree settings override the repository config (and its includes).
+        rc, output = run(
+            [
+                "git",
+                "--git-dir",
+                os.path.dirname(cfg),
+                "config",
+                "--file",
+                wt,
+                "--includes",
+                "--null",
+                "--get",
+                key,
+            ]
+        )
+        if not rc and output:
+            return os.path.expanduser(output.split("\0")[0]), True
     rc, output = run(
         [
             "git",
@@ -833,7 +875,16 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
             else old
         )
         cfg = os.path.join(real, rel)
-        rc, _ = run(["git", "config", "--file", cfg, "lfs.storage", new])
+        rc, _ = run(
+            [
+                "git",
+                "config",
+                "--file",
+                _setting_file(cfg, "lfs.storage"),
+                "lfs.storage",
+                new,
+            ]
+        )
         if (
             rc
             or _lfs_storage(cfg) != os.path.realpath(new)
@@ -879,7 +930,16 @@ def repair_core_worktree(src: str, dest: str, configs: List[str]) -> str:
             else old
         )
         cfg = os.path.join(real, rel)
-        rc, _ = run(["git", "config", "--file", cfg, "core.worktree", new])
+        rc, _ = run(
+            [
+                "git",
+                "config",
+                "--file",
+                _setting_file(cfg, "core.worktree"),
+                "core.worktree",
+                new,
+            ]
+        )
         if rc or _config_dir(cfg, "core.worktree") != os.path.realpath(new):
             return f"could not repair core.worktree in the copied {rel}"
         if os.path.isdir(new):
