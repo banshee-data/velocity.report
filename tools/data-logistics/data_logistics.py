@@ -584,14 +584,36 @@ def _git_configs(root: str) -> List[str]:
     return found
 
 
+def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
+    """Value and origin in this copy's actual Git-directory context."""
+    rc, output = run(
+        [
+            "git",
+            "--git-dir",
+            os.path.dirname(cfg),
+            "config",
+            "--local",
+            "--includes",
+            "--show-origin",
+            "--null",
+            "--get",
+            key,
+        ]
+    )
+    fields = output.split("\0")
+    if rc or len(fields) < 3:
+        return "", False
+    origin, value = fields[:2]
+    return os.path.expanduser(value), origin != f"file:{cfg}"
+
+
 def _lfs_storage_path(cfg: str) -> str:
     """Configured LFS path before symlink resolution, or "" if unset.
 
     Git LFS reads a relative value against the Git directory holding cfg.
     """
-    rc, v = run(["git", "config", "--includes", "--file", cfg, "--get", "lfs.storage"])
-    v = os.path.expanduser(v.strip())
-    return os.path.join(os.path.dirname(cfg), v) if not rc and v else ""
+    value, _ = _relocation_config(cfg, "lfs.storage")
+    return os.path.join(os.path.dirname(cfg), value) if value else ""
 
 
 def _lfs_storage(cfg: str) -> str:
@@ -608,14 +630,13 @@ def inner_lfs_storage(src: str) -> List[str]:
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
-        rc, v = run(
-            ["git", "config", "--includes", "--file", cfg, "--get", "lfs.storage"]
-        )
-        v = os.path.expanduser(v.strip())
-        if rc or not v:
+        v, included = _relocation_config(cfg, "lfs.storage")
+        if not v:
             continue
         inside = _inside(_lfs_storage(cfg), root)
-        if inside if os.path.isabs(v) else not inside:
+        # A conditional include might disappear at the new location even if
+        # the setting itself is an otherwise portable relative path.
+        if included or (inside if os.path.isabs(v) else not inside):
             found.append(os.path.relpath(cfg, root))
     return found
 
@@ -647,11 +668,8 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
 def _config_dir(cfg: str, key: str) -> str:
     """The resolved directory cfg's key names (relative to the git directory holding cfg,
     as git reads core.worktree), or "" if unset."""
-    rc, v = run(["git", "config", "--includes", "--file", cfg, "--get", key])
-    v = os.path.expanduser(v.strip())
-    if rc or not v:
-        return ""
-    return os.path.realpath(os.path.join(os.path.dirname(cfg), v))
+    v, _ = _relocation_config(cfg, key)
+    return os.path.realpath(os.path.join(os.path.dirname(cfg), v)) if v else ""
 
 
 def inner_core_worktree(src: str) -> List[str]:
@@ -660,14 +678,11 @@ def inner_core_worktree(src: str) -> List[str]:
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
-        rc, v = run(
-            ["git", "config", "--includes", "--file", cfg, "--get", "core.worktree"]
-        )
-        v = os.path.expanduser(v.strip())
-        if rc or not v:
+        v, included = _relocation_config(cfg, "core.worktree")
+        if not v:
             continue
         inside = _inside(_config_dir(cfg, "core.worktree"), root)
-        if inside if os.path.isabs(v) else not inside:
+        if included or (inside if os.path.isabs(v) else not inside):
             found.append(os.path.relpath(cfg, root))
     return found
 

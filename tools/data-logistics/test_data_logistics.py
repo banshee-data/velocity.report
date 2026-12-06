@@ -2718,6 +2718,36 @@ class LfsIncludedConfigRegressionTests(Base):
         ).stdout.strip()
         self.assertEqual(got, str(copy / ".git/custom-lfs"))
 
+    def test_gitdir_conditional_relative_lfs_survives_real_relocation(self):
+        work = self.repo_with_remote()
+        git_dir = work.resolve() / ".git"
+        store = git_dir / "custom-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"conditional payload")
+        (git_dir / "lfs.inc").write_text("[lfs]\n\tstorage = custom-lfs\n")
+        git(work, "config", f"includeIf.gitdir:{git_dir}.path", "lfs.inc")
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        copy = (self.tmp / "lidar/wt").resolve()
+        value = subprocess.check_output(
+            ["git", "config", "--get", "lfs.storage"], cwd=copy, text=True
+        ).strip()
+        self.assertEqual(Path(value), copy / ".git/custom-lfs")
+        self.assertEqual(
+            (Path(value) / "objects/ab/x").read_bytes(), b"conditional payload"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
