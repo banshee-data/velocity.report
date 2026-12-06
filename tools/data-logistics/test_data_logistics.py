@@ -1596,6 +1596,66 @@ class SeventeenthReviewRegressionTests(Base):
         self.assertTrue(mod.exists())
 
 
+class EighteenthReviewRegressionTests(Base):
+    def save(self, work, g):
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_lfs_content_blocks_delete_and_save_even_when_pushed(self):
+        work = self.repo_with_remote()
+        obj = work / ".git/lfs/objects/ab/cd"
+        obj.mkdir(parents=True)
+        (obj / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed, g.lfs_objects), (0, 0, True))
+        ok, why = dl.can_delete(dl.Candidate(str(work), git=g))
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        ok, why = self.save(work, g)
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(obj.exists())
+
+    def test_operation_in_progress_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        (work / ".git/rebase-merge").mkdir()
+        (work / ".git/rebase-merge/autostash").write_text("0" * 40 + "\n")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.operation, "rebase")
+        ok, why = dl.can_delete(dl.Candidate(str(work), git=g))
+        self.assertFalse(ok)
+        self.assertIn("rebase is in progress", why)
+        ok, why = self.save(work, g)
+        self.assertFalse(ok)
+        self.assertIn("rebase is in progress", why)
+        self.assertTrue(work.exists())
+
+    def test_saved_plan_keeps_its_reference_roots(self):
+        custom = self.tmp / "custom-root"
+        plan = self.tmp / "plan.json"
+        seen = {}
+
+        def fake_apply(steps, lidar, nas, dry_run, pack_nas=True, ref_roots=None):
+            seen["refs"] = ref_roots
+            return []
+
+        plan.write_text(
+            json.dumps(
+                {"lidar": "", "nas": "", "ref_roots": [str(custom)], "steps": []}
+            )
+        )
+        with mock.patch.object(dl, "apply_plan", fake_apply):
+            dl.main(["apply", str(plan)])
+        self.assertIn(str(custom), seen["refs"])
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

@@ -94,6 +94,9 @@ class GitInfo:
     # Submodules: initialised ones, and any repository retained in .git/modules (a
     # deinitialised one keeps its objects there), which can hold commits no remote has.
     submodules: int = 0
+    # A rebase, merge, cherry-pick, revert or bisect in progress: its state (an autostash
+    # commit, the original branch) lives only in this checkout's git directory.
+    operation: str = ""
     # Tracked files marked assume-unchanged or skip-worktree that exist on disk: git status
     # does not report edits to them, so their contents are unknown.
     hidden: int = 0
@@ -196,6 +199,7 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     )
     g.repo = str(Path(common.strip()).parent) if common.strip() else path
     g.hidden = len(hidden_tracked(path))
+    g.operation = operation_in_progress(path)
     rc, sm = run(["git", "submodule", "status", "--recursive"], cwd=path)
     if rc:
         g.error = g.error or "git submodule status failed"
@@ -214,6 +218,28 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
+
+
+OPERATION_MARKERS = (
+    ("rebase-merge", "rebase"),
+    ("rebase-apply", "rebase or am"),
+    ("MERGE_HEAD", "merge"),
+    ("CHERRY_PICK_HEAD", "cherry-pick"),
+    ("REVERT_HEAD", "revert"),
+    ("sequencer", "cherry-pick or revert sequence"),
+    ("BISECT_LOG", "bisect"),
+)
+
+
+def operation_in_progress(path: str) -> str:
+    """The git operation paused in this checkout, from its own git directory, or ""."""
+    rc, gd = run(["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=path)
+    if rc or not gd.strip():
+        return "unknown (git rev-parse --git-dir failed)"
+    for marker, name in OPERATION_MARKERS:
+        if os.path.lexists(os.path.join(gd.strip(), marker)):
+            return name
+    return ""
 
 
 def retained_modules(git_dir: str) -> int:
@@ -504,8 +530,12 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
             False,
             f"{g.hidden} tracked file(s) marked assume-unchanged or skip-worktree - use l",
         )
-    if g.lfs_objects and g.unpushed:
-        return False, "unpushed commits may hold Git LFS files the remote lacks - use l"
+    if g.operation:
+        return False, f"a {g.operation} is in progress - finish or abort it, or use l"
+    if g.lfs_objects:
+        # Commits can reach the remote without their LFS payloads (a push with
+        # --no-verify skips the upload hook), so pushed refs do not prove them kept.
+        return False, "holds Git LFS content the remote may lack - use l"
     if g.dirty:
         return False, f"{g.dirty} uncommitted changes"
     if g.unpushed:
@@ -1247,12 +1277,19 @@ def _apply_step(
             f"{git.submodules} submodule(s): their commits live in this checkout's git "
             "directory, which save does not keep - use l to copy the whole checkout"
         )
-    if step.dest == "save" and git and git.lfs_objects and (git.unpushed or git.dirty):
-        # Unpushed commits or staged changes may point at LFS objects held only in this
-        # clone's store; the bundle and staged.patch keep only their pointers.
+    if step.dest == "save" and git and git.lfs_objects:
+        # Any local LFS object may be the only copy: commits and staged changes can point at
+        # payloads the remote never received, and save keeps only pointers.
         return False, (
-            "local Git LFS content may back unpushed commits or staged changes; save keeps "
-            "only their pointers - use l to copy the whole checkout"
+            "holds Git LFS content the remote may lack; save keeps only pointers - use l "
+            "to copy the whole checkout"
+        )
+    if git and git.operation and (step.dest == "save" or git.worktree):
+        # Its state (an autostash commit, the branch being rebased) is in the checkout's own
+        # git directory: neither saved nor, for a linked worktree, copied.
+        return False, (
+            f"a {git.operation} is in progress - finish or abort it"
+            + ("" if git.worktree else ", or use l to copy the whole checkout")
         )
     dirs = dest_dirs(step.dest, lidar, nas)
     for base in dirs:
@@ -1673,13 +1710,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             plan = json.load(f)
         steps = [Step(**s) for s in plan["steps"]]
         lidar, nas = plan.get("lidar", a.lidar_dest), plan.get("nas", a.nas_dest)
+        # The roots indexed when the plan was made, plus today's: a custom --root at plan
+        # time must still be searched for links into the folders.
+        refs = list(
+            dict.fromkeys([*plan.get("ref_roots", []), *default_ref_roots(roots)])
+        )
         res = apply_plan(
             steps,
             lidar,
             nas,
             a.dry_run,
             pack_nas=not a.no_pack,
-            ref_roots=default_ref_roots(roots),
+            ref_roots=refs,
         )
         return 0 if all(ok or a.dry_run for _, ok, _ in res) else 1
 
@@ -1713,6 +1755,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             {
                 "lidar": a.lidar_dest,
                 "nas": a.nas_dest,
+                "ref_roots": default_ref_roots(roots),
                 "steps": [asdict(s) for s in steps],
             },
             f,

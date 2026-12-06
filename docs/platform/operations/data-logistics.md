@@ -91,9 +91,13 @@ checkout whose ignored files matter. Standalone clone stash commits are saved in
 linked worktree stashes stay in the main repository. A full move of a linked worktree
 refuses staged changes because its copied `.git` file does not contain the index. Use `w`
 to preserve the staged patch, or commit the changes before doing a full move.
-`w` refuses a standalone clone whose unpushed commits or uncommitted changes may hold
-Git LFS files: a bundle
-keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
+`x` and `w` refuse a standalone clone whose LFS store holds any object, pushed or not: a
+push with `--no-verify` sends commits without their LFS files, so a pushed branch does not
+prove the remote has them, and a bundle keeps only LFS pointers. Use `l` to copy the whole
+checkout, `.git/lfs` included.
+`x` and `w` also refuse a checkout with a rebase, merge, cherry-pick, revert or bisect in
+progress (a moved linked worktree is refused too): an autostash and the operation's state
+live only in its git directory. Finish or abort it first.
 The store checked is `.git/lfs` and, if set, the one `lfs.storage` names; a store that
 cannot be read counts as holding content.
 `x` and `w` refuse a checkout with tracked files marked assume-unchanged or skip-worktree
@@ -205,7 +209,8 @@ DATA_LOGISTICS_NAS = /Volumes/banshee-results/internal-offload
 
 Pressing `s` in the review screen writes the plan to
 `~/.local/state/data-logistics/plan-<time>.json`. The plan lists each folder, its destination
-and its git state at scan time, plus the destination roots. Run it later, or check it first:
+and its git state at scan time, plus the destination roots and the roots searched for
+symlinks into the folders, which `apply` searches again. Run it later, or check it first:
 
 ```bash
 /usr/bin/python3 tools/data-logistics/data_logistics.py apply PLAN.json --dry-run
