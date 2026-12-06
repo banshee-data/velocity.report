@@ -125,7 +125,9 @@ Google tile materials dim to 65% brightness and 40% saturation in the display pa
 
 ### Track telemetry
 
-The curve and area use one vertical gradient with hard stops at the speed thresholds.
+The curve and the fill below it use the same speed colour at each point in time. The
+bands run vertically from the curve to the baseline. They change where a chart segment
+crosses a speed threshold, and gaps in the trace stay empty.
 The chart labels the dashed 20 mph line as the harm threshold. Its extrema use the
 corresponding speed colour and the extreme curve remains crimson.
 

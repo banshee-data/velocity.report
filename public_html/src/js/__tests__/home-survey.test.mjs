@@ -231,7 +231,7 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
   assert.equal(survey.timeAt(34), 10);
   assert.match(
     survey.html,
-    /gradientUnits="userSpaceOnUse"[^>]*y1="95" y2="21"/,
+    /gradientUnits="userSpaceOnUse" x1="34" x2="444" y1="0" y2="0"/,
   );
   assert.match(survey.html, /class="stop-track-minimum"[^>]+stroke="#10B981"/);
   const home = timeChart(track, 460, {
@@ -251,6 +251,12 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
   );
 });
 
+function gradientStops(html) {
+  return [...html.matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)"/g)].map(
+    ([, offset, colour]) => [Number(offset), colour],
+  );
+}
+
 test("track telemetry maps the gradient, fill and extrema to the shared mph scale", () => {
   const samples = [0, 5, 15, 20, 30, 40, 49].map((mph, time) => ({
     time,
@@ -265,11 +271,18 @@ test("track telemetry maps the gradient, fill and extrema to the shared mph scal
     trackMaximum: samples[5],
   };
   const { html } = timeChart(track, 480, { markBox: true });
-  assert.match(html, /offset="0.1" stop-color="#10B981"/);
-  assert.match(html, /offset="0.1" stop-color="#06B6D4"/);
-  assert.match(html, /offset="0.3" stop-color="#F59E0B"/);
-  assert.match(html, /offset="0.4" stop-color="#F97316"/);
-  assert.match(html, /offset="0.6" stop-color="#EF4444"/);
+  assert.deepEqual(gradientStops(html), [
+    [0, "#10B981"],
+    [1 / 6, "#10B981"],
+    [1 / 6, "#06B6D4"],
+    [2 / 6, "#06B6D4"],
+    [2 / 6, "#F59E0B"],
+    [3 / 6, "#F59E0B"],
+    [3 / 6, "#F97316"],
+    [4 / 6, "#F97316"],
+    [4 / 6, "#EF4444"],
+    [1, "#EF4444"],
+  ]);
   assert.match(html, /data-stop-speed-area fill="url\(#stop-speed-scale-/);
   assert.match(html, /class="stop-series" stroke="url\(#stop-speed-scale-/);
   assert.match(html, /data-stop-harm-threshold stroke-dasharray="4 3"/);
@@ -282,6 +295,50 @@ test("track telemetry maps the gradient, fill and extrema to the shared mph scal
     html,
     /class="stop-track-maximum"[^>]*fill="#EF4444" stroke="#FFFFFF"/,
   );
+});
+
+test("the area uses orange through the full 21 mph interval between threshold crossings", () => {
+  const samples = [
+    [0, 19],
+    [2, 21],
+    [6, 21],
+    [8, 19],
+  ].map(([time, mph]) => ({
+    time,
+    speed: mph / MPS_TO_MPH,
+    usable: true,
+  }));
+  const { html } = timeChart({ start: 0, samples }, 480);
+  assert.deepEqual(gradientStops(html), [
+    [0, "#F59E0B"],
+    [0.125, "#F59E0B"],
+    [0.125, "#F97316"],
+    [0.875, "#F97316"],
+    [0.875, "#F59E0B"],
+    [1, "#F59E0B"],
+  ]);
+});
+
+test("the speed fill holds each run's colour up to a gap", () => {
+  const samples = [
+    [0, 12],
+    [1, 12],
+    [3, 21],
+    [4, 21],
+  ].map(([time, mph]) => ({
+    time,
+    speed: mph / MPS_TO_MPH,
+    usable: true,
+    gap: time === 3,
+  }));
+  const { html } = timeChart({ start: 0, samples }, 480);
+  assert.deepEqual(gradientStops(html), [
+    [0, "#06B6D4"],
+    [0.25, "#06B6D4"],
+    [0.75, "#F97316"],
+    [1, "#F97316"],
+  ]);
+  assert.equal([...html.matchAll(/data-stop-speed-area/g)].length, 2);
 });
 
 test("speed charts end before the final coast while the replay keeps its full lifetime", () => {

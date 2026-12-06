@@ -2244,14 +2244,20 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     await page.locator("[data-survey-repeat] + [data-survey-next]").count(),
     1,
   );
+  const gradient = chart.locator("linearGradient");
+  assert.equal(await gradient.getAttribute("x1"), "34");
+  assert.equal(
+    await gradient.getAttribute("y1"),
+    await gradient.getAttribute("y2"),
+  );
   const stops = await chart
     .locator("linearGradient stop")
     .evaluateAll((nodes) => [
       ...new Set(nodes.map((stop) => stop.getAttribute("stop-color"))),
     ]);
   assert.deepEqual(stops, [
-    "#10B981",
     "#06B6D4",
+    "#10B981",
     "#F59E0B",
     "#F97316",
     "#EF4444",

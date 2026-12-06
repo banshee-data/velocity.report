@@ -21,18 +21,46 @@ const SPEED_STEP_MPH = 5;
 const n = (value, digits = 2) => value.toFixed(digits);
 let chartNumber = 0;
 
-function speedGradient(id, upper) {
-  const stop = (speed, colour) =>
-    `<stop offset="${speed / upper}" stop-color="${colour}"/>`;
-  const stops = SPEED_HARM_BANDS.flatMap(({ from, fillCss }, i) =>
-    from > upper
-      ? []
-      : [
-          ...(i ? [stop(from, SPEED_HARM_BANDS[i - 1].fillCss)] : []),
-          stop(from, fillCss),
-        ],
-  );
-  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="95" y2="21">${stops.join("")}</linearGradient></defs>`;
+const speedTransitions = SPEED_HARM_BANDS.slice(1)
+  .map(({ from, fillCss }, i) => ({
+    speed: from / MPS_TO_MPH,
+    below: SPEED_HARM_BANDS[i].fillCss,
+    above: fillCss,
+  }))
+  .filter(({ below, above }) => below !== above);
+
+function speedGradient(id, runs, start, duration, left, right) {
+  const stops = [];
+  const at = (time, colour) =>
+    stops.push(
+      `<stop offset="${(time - start) / duration}" stop-color="${colour}"/>`,
+    );
+  const colourFor = ({ speed }) => trackSpeedBand(speed, MPS_TO_MPH).fillCss;
+  for (const run of runs) {
+    if (run.length < 2) continue;
+    at(run[0].time, colourFor(run[0]));
+    for (let i = 1; i < run.length; i++) {
+      const [a, b] = [run[i - 1], run[i]];
+      const rising = b.speed > a.speed;
+      const low = Math.min(a.speed, b.speed);
+      const high = Math.max(a.speed, b.speed);
+      const crossed = speedTransitions.filter(
+        ({ speed }) => low < speed && speed <= high,
+      );
+      if (!rising) crossed.reverse();
+      for (const { speed, below, above } of crossed) {
+        // Match the straight chart segment between these observed samples.
+        const fraction = (speed - a.speed) / (b.speed - a.speed);
+        const time = a.time + (b.time - a.time) * fraction;
+        at(time, rising ? below : above);
+        at(time, rising ? above : below);
+      }
+    }
+    const last = run.at(-1);
+    at(last.time, colourFor(last));
+  }
+  if (!stops.length) return "";
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${left}" x2="${right}" y1="0" y2="0">${stops.join("")}</linearGradient></defs>`;
 }
 
 function speedValue(mph) {
@@ -127,7 +155,7 @@ export function timeChart(
     runs.at(-1).push(row);
   }
   const gradient = `stop-speed-scale-${++chartNumber}`;
-  let marks = speedGradient(gradient, upper);
+  let marks = speedGradient(gradient, runs, chartStart, duration, left, right);
   if (encounter) {
     const startTime = Math.max(chartStart, encounter.approach.start.time);
     const endTime = Math.min(end, encounter.approach.end.time);
