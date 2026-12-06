@@ -289,13 +289,106 @@ class MoveTests(Base):
         )
         self.assertNotIn("linked", out.stdout)
 
-    def test_delete_refuses_unpushed_work(self):
-        g = dl.asdict(dl.GitInfo(branch="b", unpushed=2))
+    def test_delete_refuses_a_plain_folder_the_plan_called_git(self):
+        g = dl.asdict(dl.GitInfo(branch="b"))
         ok, why = dl.apply_step(
             dl.Step(str(self.src), "delete", g), "", "", snapshot=NOBODY
         )
-        self.assertEqual((ok, why), (False, "2 commits on no remote"))
+        self.assertFalse(ok)
+        self.assertIn("git state cannot be read", why)
         self.assertTrue(self.src.exists())
+
+
+class ReviewRegressionTests(Base):
+    """One test per finding from the first review of the tool."""
+
+    def test_delete_rereads_git_state_instead_of_trusting_the_plan(self):
+        work = self.repo_with_remote()
+        step = dl.Step(str(work), "delete", dl.asdict(dl.git_info(str(work), NO_PRS)))
+        (work / "late.txt").write_text("written after the plan was saved")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(step, "", "", snapshot=NOBODY)
+        self.assertEqual((ok, why), (False, "1 uncommitted changes"))
+        self.assertTrue((work / "late.txt").exists())
+
+    def test_same_named_folders_never_overwrite_each_other(self):
+        nas = str(self.tmp / "nas")
+        for i, root in enumerate(("a", "b")):
+            src = self.tmp / root / "scratch"
+            make_tree(src, {"f.txt": f"copy {i}".encode()})
+            with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+                ok, why = dl.apply_step(
+                    dl.Step(str(src), "nas"),
+                    "",
+                    nas,
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+            self.assertTrue(ok, why)
+        first = dl.tar_manifest(os.path.join(nas, "scratch.tar"), "scratch")
+        second = dl.tar_manifest(os.path.join(nas, "scratch-2.tar"), "scratch-2")
+        self.assertNotEqual(first, second)
+        self.assertEqual(dl.unique_name([nas], "scratch"), "scratch-3")
+
+    def test_moving_a_detached_linked_worktree_keeps_its_commits(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        (wt / "d.txt").write_text("only on this detached HEAD")
+        git(wt, "add", "d.txt")
+        git(wt, "commit", "-q", "-m", "detached")
+        make_tree(wt, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        step = dl.Step(str(wt), "lidar", dl.asdict(dl.git_info(str(wt), NO_PRS)))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                step, lidar, "", log=lambda s: None, snapshot=NOBODY
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        git(
+            restored,
+            "fetch",
+            "-q",
+            os.path.join(lidar, "linked.unpushed.bundle"),
+            "HEAD:saved",
+        )
+        git(restored, "checkout", "-q", "saved")
+        self.assertEqual((restored / "d.txt").read_text(), "only on this detached HEAD")
+
+    def test_failed_open_file_check_keeps_the_folder(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a": b"a"})
+
+        def broken():
+            raise dl.OpenFilesUnknown("lsof gave no output (exit 1)")
+
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"), str(self.tmp / "l"), "", snapshot=broken
+        )
+        self.assertFalse(ok)
+        self.assertIn("cannot tell whether it is in use", why)
+        self.assertTrue(src.exists())
+        with mock.patch.object(dl, "run", lambda *a, **k: (1, "")):
+            with self.assertRaises(dl.OpenFilesUnknown):
+                dl.open_files()
+
+    def test_tracked_files_at_cache_paths_still_count_as_work(self):
+        work = self.repo_with_remote()
+        (work / ".claude").mkdir()
+        (work / ".claude/launch.json").write_text("{}")
+        git(work, "add", ".claude/launch.json")
+        git(work, "commit", "-q", "-m", "launch")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        (work / ".claude/launch.json").write_text('{"edited": true}')
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.dirty, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        self.assertEqual(dl.work_paths(str(work)), [".claude/launch.json"])
+        self.assertFalse(dl.ignored_status(" M .claude/launch.json"))
+        self.assertTrue(dl.ignored_status("?? .claude/launch.json"))
 
 
 class PackTests(Base):

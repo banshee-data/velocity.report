@@ -100,19 +100,26 @@ tar -xf /Volumes/lidar/offload/internal-<date>/<name>.work/files.tar
 
 For each selected folder, in order:
 
-1. Refuse if a process has a file open inside it, or if a destination volume is not mounted.
-2. Hash every file in the source (SHA-256). Symlinks are recorded by target, not followed.
-3. `rsync -a` to each destination: `<dest>/<folder name>`. On the NAS, a folder with 2,000
-   files or more is written instead as one uncompressed `<dest>/<folder name>.tar`, which
-   turns hours of per-file round trips into one sequential write. `--no-pack` turns this
-   off. Copies to lidar are always plain folders.
-4. Re-read and hash every destination file (or every file inside the tar), and compare it
+1. Refuse if a process has a file open inside it, if `lsof` cannot run (unknown counts as in
+   use), or if a destination volume is not mounted. Read the folder's git state again rather
+   than trusting the scan or a saved plan: a checkout that has gained uncommitted files or
+   commits since then is judged on what it holds now.
+2. Pick a destination name nothing has used: `<folder name>`, or `<folder name>-2` and so on
+   if an earlier offload of a same-named folder is already there. Nothing is overwritten.
+3. Hash every file in the source (SHA-256). Symlinks are recorded by target, not followed.
+4. `rsync -a` to each destination. On the NAS, a folder with 2,000 files or more is written
+   instead as one uncompressed `<name>.tar`, which turns hours of per-file round trips into
+   one sequential write. `--no-pack` turns this off. Copies to lidar are always plain folders.
+5. Re-read and hash every destination file (or every file inside the tar), and compare it
    with the source manifest. Any missing or different file keeps the source.
-5. Write `<folder name>.data-logistics-receipt.json` next to each copy. It holds the
-   manifest, the source path and the times.
-6. Keep the source if anything inside it changed after the copy started, or if a process
-   now has a file open in it.
-7. Remove the source, and append the receipt to
+6. For a linked worktree, write `<name>.unpushed.bundle` beside each copy when it has commits
+   on no remote. The copy's `.git` is only a pointer into the main repository, and a detached
+   `HEAD`'s commits would otherwise become unreachable once the worktree is removed.
+7. Write `<name>.data-logistics-receipt.json` next to each copy. It holds the manifest, the
+   source path, branch, `HEAD` and the times.
+8. Keep the source if anything inside it changed after the copy started, or if a process
+   now has a file open in it. For `x`, check the git state once more.
+9. Remove the source, and append the receipt to
    `~/.local/state/data-logistics/receipts.jsonl`.
 
 Each folder is reported as `REMOVED` or `KEPT` with the reason. Internal free space is shown

@@ -64,7 +64,11 @@ IGNORED_UNTRACKED = ("node_modules", "_site", ".claude/launch.json")
 
 
 def ignored_status(line: str) -> bool:
-    """True for a `git status --porcelain` line that is only an agent's cache link."""
+    """True for an untracked `git status --porcelain` entry that is only an agent's cache
+    link. A tracked file at such a path (this repository tracks .claude/launch.json) always
+    counts as work when modified or deleted."""
+    if not line.startswith("??"):
+        return False
     path = line[3:].strip().strip('"').rstrip("/")
     return path in IGNORED_UNTRACKED or os.path.basename(path) in IGNORED_UNTRACKED
 
@@ -200,9 +204,20 @@ def pr_states(repo: str, _cache: Dict[str, Dict[str, str]] = {}) -> Dict[str, st
     return _cache[repo]
 
 
+class OpenFilesUnknown(RuntimeError):
+    """lsof could not run, so whether a folder is in use is unknown."""
+
+
 def open_files() -> List[Tuple[str, str]]:
-    """(process, path) for every open file, from one lsof snapshot."""
-    _, out = run(["lsof", "-n", "-Fcn"], timeout=300)
+    """(process, path) for every open file, from one lsof snapshot.
+
+    Raises OpenFilesUnknown when lsof is missing, times out or prints nothing (a running
+    system always has open files), so callers keep folders rather than assume none are used.
+    lsof exits 1 when it cannot inspect some processes; its output is still used then.
+    """
+    rc, out = run(["lsof", "-n", "-Fcn"], timeout=300)
+    if not out.strip():
+        raise OpenFilesUnknown(f"lsof gave no output (exit {rc})")
     res, proc = [], ""
     for line in out.splitlines():
         if line.startswith("c"):
@@ -225,7 +240,12 @@ def scan(
     progress: Callable[[str], None] = lambda s: None,
 ) -> List[Candidate]:
     """Every top-level folder under each root that is at least min_bytes, largest first."""
-    snap = open_files() if with_lsof else []
+    snap: Optional[List[Tuple[str, str]]] = []
+    if with_lsof:
+        try:
+            snap = open_files()
+        except OpenFilesUnknown:
+            snap = None
     out: List[Candidate] = []
     for root in roots:
         try:
@@ -242,7 +262,9 @@ def scan(
             c = Candidate(e.path, size, files, newest)
             if with_git:
                 c.git = git_info(e.path, pr_states)
-            c.in_use = users_of(e.path, snap)
+            c.in_use = (
+                users_of(e.path, snap) if snap is not None else ["unknown (lsof)"]
+            )
             out.append(c)
     out.sort(key=lambda c: -c.size)
     return out
@@ -477,8 +499,8 @@ def work_paths(src: str) -> List[str]:
         xy, path = entry[:2], entry[3:]
         if "R" in xy or "C" in xy:
             i += 1  # the rename's original path follows
-        if ignored_status(entry) or any(
-            seg in IGNORED_UNTRACKED for seg in Path(path).parts
+        if ignored_status(entry) or (
+            xy == "??" and any(seg in IGNORED_UNTRACKED for seg in Path(path).parts)
         ):
             continue
         p = os.path.join(src, path)
@@ -522,17 +544,9 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
         if f.read() != p.stdout:
             return False, "changes.patch did not read back identically", {}
     refs = unpushed_refs(bool(git.get("worktree")))
-    _, n = run(["git", "rev-list", "--count", *refs], cwd=src)
-    unpushed = int(n.strip() or 0)
-    if unpushed:
-        bundle = os.path.join(out, "unpushed.bundle")
-        rc, _ = run(["git", "bundle", "create", bundle, *refs], cwd=src, timeout=600)
-        if rc or run(["git", "bundle", "verify", bundle], cwd=src, timeout=600)[0]:
-            return (
-                False,
-                "git bundle of unpushed commits failed to create or verify",
-                {},
-            )
+    unpushed, problem = bundle_unpushed(src, refs, os.path.join(out, "unpushed.bundle"))
+    if problem:
+        return False, problem, {}
     head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
     info = {
         "source": src,
@@ -545,6 +559,41 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
     with open(os.path.join(out, "info.json"), "w") as f:
         json.dump(info, f, indent=1)
     return True, "", info
+
+
+DEST_SUFFIXES = (
+    "",
+    ".tar",
+    ".work",
+    ".data-logistics-receipt.json",
+    ".unpushed.bundle",
+)
+
+
+def unique_name(dirs: Iterable[str], name: str) -> str:
+    """name, or name-2, name-3 ... so that nothing this tool writes for it already exists in
+    any destination: an earlier offload of a same-named folder is never overwritten."""
+    dirs = list(dirs)
+    n, cand = 1, name
+    while any(
+        os.path.lexists(os.path.join(d, cand + s)) for d in dirs for s in DEST_SUFFIXES
+    ):
+        n += 1
+        cand = f"{name}-{n}"
+    return cand
+
+
+def bundle_unpushed(src: str, refs: List[str], path: str) -> Tuple[int, str]:
+    """Write commits on no remote to a verified bundle. Returns (commit count, problem)."""
+    _, n = run(["git", "rev-list", "--count", *refs], cwd=src)
+    count = int(n.strip() or 0)
+    if not count:
+        return 0, ""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    rc, _ = run(["git", "bundle", "create", path, *refs], cwd=src, timeout=600)
+    if rc or run(["git", "bundle", "verify", path], cwd=src, timeout=600)[0]:
+        return count, "git bundle of unpushed commits failed to create or verify"
+    return count, ""
 
 
 @dataclass
@@ -574,28 +623,49 @@ def apply_step(
     snapshot: Optional[Callable[[], List[Tuple[str, str]]]] = None,
     pack_nas: bool = True,
 ) -> Tuple[bool, str]:
-    """Copy, verify, re-check and remove one folder. Returns (removed, reason)."""
-    src, name = step.path, Path(step.path).name
+    """Copy, verify, re-check and remove one folder. Returns (removed, reason).
+
+    Git state is read again here rather than trusted from the plan: a checkout can gain
+    uncommitted files or commits between the scan and the move."""
+    src = step.path
     if not os.path.isdir(src):
         return False, "already gone"
-    snap = (snapshot or open_files)()
-    users = users_of(src, snap)
-    if users:
-        return False, "open by " + ",".join(users[:3])
-    targets = [os.path.join(d, name) for d in dest_dirs(step.dest, lidar, nas)]
-    for t in targets:
-        base = os.path.dirname(t)
+
+    def in_use() -> str:
+        try:
+            users = users_of(src, (snapshot or open_files)())
+        except OpenFilesUnknown as e:
+            return f"cannot tell whether it is in use: {e}"
+        return ("open by " + ",".join(users[:3])) if users else ""
+
+    def fresh_git() -> Tuple[Optional[GitInfo], str]:
+        g = git_info(src, pr_states)
+        if step.git and not g:
+            return (
+                None,
+                "was a git checkout when scanned, but its git state cannot be read",
+            )
+        return g, ""
+
+    busy = in_use()
+    if busy:
+        return False, busy
+    git, why = fresh_git()
+    if why:
+        return False, why
+    dirs = dest_dirs(step.dest, lidar, nas)
+    for base in dirs:
         mount = "/".join(base.split("/")[:3])
         if base.startswith("/Volumes/") and not os.path.ismount(mount):
             return False, f"{mount} is not mounted"
-    if step.dest == "save" and not step.git:
+    if step.dest == "save" and not git:
         return False, "not a git checkout - move it instead"
     if step.dest == "delete":
-        ok, why = can_delete(
-            Candidate(src, git=GitInfo(**step.git) if step.git else None)
-        )
+        ok, why = can_delete(Candidate(src, git=git))
         if not ok:
             return False, why
+    name = unique_name(dirs, Path(src).name)
+    targets = [os.path.join(d, name) for d in dirs]
     packed = (
         pack_nas
         and step.dest in ("nas", "both")
@@ -616,8 +686,11 @@ def apply_step(
         "targets": targets,
         "started": dt.datetime.now().isoformat(timespec="seconds"),
     }
+    if git:
+        head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
+        receipt.update(branch=git.branch, head=head)
     if step.dest == "save":
-        ok, why, info = save_work(src, step.git or {}, targets[0] + ".work", log)
+        ok, why, info = save_work(src, asdict(git), targets[0] + ".work", log)
         if not ok:
             return False, why
         receipt.update(saved=targets[0] + ".work", files=len(info["files"]))
@@ -648,16 +721,32 @@ def apply_step(
             probs = compare(src_man, manifest(t))
             if probs:
                 return False, f"{t}: {len(probs)} problems, e.g. {probs[0]}"
+        if git and git.worktree:
+            # A linked worktree's copy holds only a .git pointer file: its commits live in
+            # the main repository. Bundle any commit on no remote, which a detached HEAD's
+            # would otherwise lose once the worktree is removed.
+            for t in targets:
+                n, problem = bundle_unpushed(
+                    src, unpushed_refs(True), t + ".unpushed.bundle"
+                )
+                if problem:
+                    return False, problem
+                receipt["unpushed_commits"] = n
         for t in targets:
             with open(t + ".data-logistics-receipt.json", "w") as f:
                 json.dump(dict(receipt, manifest=src_man), f, indent=1)
     moved = changed_since(src, start) if step.dest != "delete" else []
     if moved:
         return False, f"{len(moved)} entries changed during the copy, e.g. {moved[0]}"
-    users = users_of(src, (snapshot or open_files)())
-    if users:
-        return False, "open by " + ",".join(users[:3])
-    remove(src, step.git)
+    busy = in_use()
+    if busy:
+        return False, busy
+    if step.dest == "delete":  # last look, immediately before removal
+        git, why = fresh_git()
+        ok, why = can_delete(Candidate(src, git=git)) if not why else (False, why)
+        if not ok:
+            return False, why
+    remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     with open(STATE_DIR / "receipts.jsonl", "a") as f:
