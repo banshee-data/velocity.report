@@ -1,4 +1,4 @@
-import published from "./marina-review-geometry.json" with { type: "json" };
+import published from "./marina-review-geometry.js";
 import { MARINA_MINIMUM_BOUNDARY_COLOUR } from "./marina-stop-lanes.js";
 
 // Sensor metres. The top-left pixel of the independent 3DEP intensity view
@@ -7,14 +7,34 @@ const bounds = [-50, -58, 82, 90];
 const crossingColour = "#ffc45c";
 const ns = "http://www.w3.org/2000/svg";
 
-export function marinaReviewRegions(geometry = published) {
+export function marinaCrosswalkPaint(geometry = published) {
+  return geometry.crosswalks.flatMap(({ paint = [] }) => paint);
+}
+
+export function marinaReviewRegions(
+  geometry = published,
+  { showCrosswalks = true } = {},
+) {
   return [
     { corners: geometry.scoring, colour: MARINA_MINIMUM_BOUNDARY_COLOUR },
-    ...geometry.crosswalks.map(({ points }) => ({
+    ...(showCrosswalks ? geometry.crosswalks : []).map(({ points }) => ({
       corners: points,
       colour: crossingColour,
     })),
   ].filter(({ corners }) => corners.length > 1);
+}
+
+export function downloadMarinaGeometry(geometry) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(geometry, null, 2) + "\n"], {
+      type: "application/json",
+    }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "marina-review-geometry.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const turn = ([ax, ay], [bx, by], [cx, cy]) =>
@@ -306,16 +326,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
           "Each outline needs three or more corners and edges that do not cross.";
         return;
       }
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(draft, null, 2) + "\n"], {
-          type: "application/json",
-        }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "marina-review-geometry.json";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadMarinaGeometry(draft);
       status.textContent =
         "Downloaded the reviewed geometry. Commit it and rebuild to publish the new outline and scores.";
     },
@@ -325,7 +336,9 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
     "toggle",
     () => {
       interaction.setRegions(
-        marinaReviewRegions(panel.open ? draft : published),
+        marinaReviewRegions(panel.open ? draft : published, {
+          showCrosswalks: panel.open,
+        }),
       );
     },
     { signal },

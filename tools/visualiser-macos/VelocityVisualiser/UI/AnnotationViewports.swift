@@ -548,6 +548,27 @@ struct AnnotationSceneView: NSViewRepresentable {
 
 // MARK: - Main view link
 
+/// Only the most recently focused annotation window can move the replay
+/// automatically. Focusing the main window keeps that choice for playback.
+struct AnnotationReplayFocus {
+    private var recentWindows: [UUID] = []
+    var activeWindow: UUID? { recentWindows.last }
+
+    mutating func activate(_ window: UUID) {
+        remove(window)
+        recentWindows.append(window)
+    }
+
+    mutating func remove(_ window: UUID) { recentWindows.removeAll { $0 == window } }
+
+    @MainActor func loopTarget(
+        for window: UUID, session: AnnotationSession, playback: MainViewPlayback
+    ) -> Int64? {
+        guard window == activeWindow else { return nil }
+        return session.loopTarget(for: playback)
+    }
+}
+
 /// Keeps the annotation window and the main view on one frame.
 ///
 /// Its own view, so that it alone depends on AppState. AppState publishes at
@@ -558,6 +579,7 @@ struct MainViewLink: View {
     @ObservedObject var session: AnnotationSession
     @ObservedObject var appState: AppState
     let scene: AnnotationSceneModel
+    let windowID: UUID
 
     @State private var throttle = FollowThrottle()
     @State private var followScheduled = false
@@ -588,7 +610,8 @@ struct MainViewLink: View {
                 Toggle("Loop this pack's frames", isOn: $session.loopPackFrames).font(.caption)
                     .help(
                         "While the main view plays, send it back to this pack's first frame when "
-                            + "it runs past the last. Space plays and pauses the main view.")
+                            + "it runs past the last. The last annotation window you focused "
+                            + "controls looping. Space plays and pauses the main view.")
                 // Two lines' room whatever it says, so a status that changes
                 // as frames step does not move the column below it.
                 Text(session.syncStatus.label).font(.caption2).foregroundStyle(
@@ -631,7 +654,9 @@ struct MainViewLink: View {
         // Keep a playing main view inside the pack. Not more than once a
         // second: the seek takes a moment, and the frames that arrive before
         // it lands are still past the end.
-        if let first = session.loopTarget(for: main) {
+        if let first = appState.annotationReplayFocus.loopTarget(
+            for: windowID, session: session, playback: main)
+        {
             if now - lastLoopSeekAt > 1 {
                 lastLoopSeekAt = now
                 appState.seekToTimestamp(first)
@@ -673,7 +698,11 @@ struct MainViewLink: View {
     private func align() {
         guard session.syncWithMainView else { return }
         session.follow(playback)
-        if session.syncStatus == .outsidePack { leadMainView() }
+        if session.syncStatus == .outsidePack,
+            appState.annotationReplayFocus.activeWindow == windowID
+        {
+            leadMainView()
+        }
     }
 }
 

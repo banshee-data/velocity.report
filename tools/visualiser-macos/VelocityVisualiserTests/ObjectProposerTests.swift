@@ -177,7 +177,10 @@ struct ProposalGradingTests {
         #expect(session.acceptProposal(car.id, objectClass: "car") == 8)
 
         // One revision for every frame, after the label set's creation.
-        #expect(session.revisionHistory().map(\.operation) == ["create_from_pack", "accept_proposal"])
+        #expect(
+            await session.revisionHistory().map(\.operation) == [
+                "create_from_pack", "accept_proposal",
+            ])
         #expect(session.sidecar.objects.map(\.objectClass) == ["car"])
         #expect(session.activeObjectName == "car 1")
         #expect(session.savedSampleCount(objectID: session.activeObjectID ?? "") == 8)
@@ -536,6 +539,22 @@ struct ProposalGradingTests {
         let afterDismissal = try AnnotationSession(pack: try AnnotationPack.open(directory: dir))
         #expect(!afterDismissal.proposals.contains { $0.id == car.id })
         #expect(afterDismissal.proposals.contains { $0.kind == .fixed })
+    }
+
+    @Test func twoOpenSessionsCannotPublishTheSameProposalIDs() async throws {
+        let (first, dir) = try street()
+        defer { removePack(dir) }
+        let second = try AnnotationSession(pack: try AnnotationPack.open(directory: dir))
+
+        async let firstRun: Void = first.proposeObjects()
+        async let secondRun: Void = second.proposeObjects()
+        _ = await (firstRun, secondRun)
+
+        let reloaded = try ProposalLayerStore(pack: first.pack).load()
+        #expect(reloaded.count == 2)
+        #expect(first.proposals.isEmpty != second.proposals.isEmpty)
+        let stale = first.proposals.isEmpty ? first : second
+        #expect(stale.lastError?.contains("Reopen the pack") == true)
     }
 
     @Test func aReviewedMaskSuppressesItsImmutableProposalOnReopen() async throws {

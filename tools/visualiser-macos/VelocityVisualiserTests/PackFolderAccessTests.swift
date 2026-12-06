@@ -11,8 +11,10 @@
 //  the machine they run on.
 //
 
+import Combine
 import Foundation
 import Testing
+import simd
 
 @testable import VelocityVisualiser
 
@@ -133,7 +135,9 @@ struct PackFolderAccessTests {
         let elsewhere = URL(fileURLWithPath: "/Volumes/lidar/annotation-packs/run-9")
 
         #expect(access.beginAccess(for: elsewhere) == nil)
-        #expect(bookmarking.started.isEmpty, "access must not be started on a folder that does not cover the pack")
+        #expect(
+            bookmarking.started.isEmpty,
+            "access must not be started on a folder that does not cover the pack")
     }
 
     /// Packs will not always live under one root.
@@ -228,9 +232,9 @@ struct PackFolderAccessTests {
         }
     }
 
-    private func makeController(answer: URL?) -> (
-        AnnotationController, Asker, PathBookmarking, MemoryStorage
-    ) {
+    private func makeController(
+        answer: URL?
+    ) -> (AnnotationController, Asker, PathBookmarking, MemoryStorage) {
         let (access, bookmarking, storage) = makeAccess()
         let asker = Asker()
         asker.answer = answer
@@ -238,55 +242,159 @@ struct PackFolderAccessTests {
         return (controller, asker, bookmarking, storage)
     }
 
-    @Test func theFirstGeneratedPackAsksOnceThenOpensAndRemembers() throws {
+    @Test func theFirstGeneratedPackAsksOnceThenOpensAndRemembers() async throws {
         let pack = try PackFixture.write()
         defer { removePack(pack) }
         let folder = pack.deletingLastPathComponent()
         let (controller, asker, bookmarking, storage) = makeController(answer: folder)
 
-        controller.openGeneratedPack(at: pack)
+        await controller.openGeneratedPack(at: pack)
 
         #expect(controller.session != nil)
         #expect(controller.lastError == nil)
-        #expect(asker.askedAbout.map(\.path) == [folder.path], "the panel opens on the pack's folder")
+        #expect(
+            asker.askedAbout.map(\.path) == [folder.path], "the panel opens on the pack's folder")
         #expect(storage.bookmarks.count == 1)
         #expect(bookmarking.started.count == 1, "access is held for the session, for saves")
         #expect(bookmarking.stopped.isEmpty)
     }
 
-    @Test func aLaterPackInARememberedFolderOpensWithoutAsking() throws {
+    @Test func aWaitingGrantDoesNotBlockAnotherAnnotationWindow() async throws {
+        let firstPack = try PackFixture.write()
+        let secondPack = try PackFixture.write()
+        defer {
+            removePack(firstPack)
+            removePack(secondPack)
+        }
+        let (access, _, _) = makeAccess()
+        let (requests, requestAnchor) = AsyncStream<CheckedContinuation<URL?, Never>>.makeStream()
+        let first = AnnotationController(
+            folderAccess: access,
+            askForFolder: { _ in await withCheckedContinuation { requestAnchor.yield($0) } })
+        let second = AnnotationController()
+        let waiting = Task { await first.openGeneratedPack(at: firstPack) }
+        var iterator = requests.makeAsyncIterator()
+        let request = try #require(await iterator.next())
+        #expect(first.isOpening)
+
+        await second.openPack(at: secondPack)
+        #expect(second.packName == secondPack.lastPathComponent)
+        #expect(first.session == nil)
+        first.close()
+        request.resume(returning: firstPack.deletingLastPathComponent())
+        await waiting.value
+        #expect(first.session == nil)
+        #expect(!first.isOpening)
+        #expect(second.packName == secondPack.lastPathComponent)
+    }
+
+    @Test func undoDuringReplacementKeepsTheEditedSessionAndItsGrant() async throws {
+        let first = try PackFixture.writeLabellable()
+        let replacement = try PackFixture.write()
+        defer {
+            removePack(first)
+            removePack(replacement)
+        }
+        let proposals = ProposalLayerStore(pack: try AnnotationPack.open(directory: first))
+        try proposals.save([], algorithm: "cluster_chain")
+        try proposals.save([], algorithm: "persistent_voxels")
+
+        let firstFolder = first.deletingLastPathComponent()
+        let replacementFolder = replacement.deletingLastPathComponent()
+        let (access, bookmarking, _) = makeAccess()
+        try access.remember(firstFolder)
+        let (requests, requestAnchor) = AsyncStream<CheckedContinuation<URL?, Never>>.makeStream()
+        let controller = AnnotationController(
+            folderAccess: access,
+            askForFolder: { _ in await withCheckedContinuation { requestAnchor.yield($0) } })
+        defer { controller.close() }
+
+        await controller.openGeneratedPack(at: first)
+        let opened = try #require(controller.session)
+        opened.operatorName = "dd"
+        _ = opened.createObject(objectClass: "car")
+        let lasso = SelectionPolygon(rectFrom: simd_float2(0, 0), to: simd_float2(3, 3))
+        try #require(opened.select(polygon: lasso, mode: .replace))
+        try #require(opened.save())
+        #expect(opened.canonicalSelection == [0, 1, 2])
+        #expect(opened.navigationGuard() == nil)
+
+        let waiting = Task { await controller.openGeneratedPack(at: replacement) }
+        var iterator = requests.makeAsyncIterator()
+        let request = try #require(await iterator.next())
+        #expect(controller.isOpening)
+        opened.undo()
+        #expect(opened.canonicalSelection.isEmpty)
+        #expect(opened.navigationGuard() != nil)
+        request.resume(returning: replacementFolder)
+        await waiting.value
+
+        #expect(controller.session === opened)
+        #expect(!controller.isOpening)
+        #expect(opened.canonicalSelection.isEmpty)
+        #expect(opened.navigationGuard() != nil)
+        #expect(opened.lastError?.contains(replacement.lastPathComponent) == true)
+        #expect(bookmarking.started == [firstFolder.path, replacementFolder.path])
+        #expect(bookmarking.stopped == [replacementFolder.path])
+    }
+
+    @Test func aCleanSessionCanBeReplacedWhileItsProposalSearchIsRunning() async throws {
+        let directory = try PackFixture.writeLabellable()
+        defer { removePack(directory) }
+        let pack = try AnnotationPack.open(directory: directory)
+        let session = try AnnotationSession(pack: pack)
+        var hasChecked = false
+        let progress = session.$proposalProgress.sink { next in
+            // The publisher announces each value before storing it. Wait
+            // for a progress update after the search has started.
+            guard next != nil, session.proposalProgress != nil, !hasChecked else { return }
+            hasChecked = true
+            #expect(session.navigationGuard() == .propagating)
+            #expect(session.navigationGuard(includingProposalGeneration: false) == nil)
+            session.endProposalGeneration()
+        }
+        defer { progress.cancel() }
+
+        await session.proposeObjects()
+        #expect(hasChecked)
+        #expect(session.proposalProgress == nil)
+        #expect(try ProposalLayerStore(pack: pack).layerFiles().isEmpty)
+    }
+
+    @Test func aLaterPackInARememberedFolderOpensWithoutAsking() async throws {
         let first = try PackFixture.write()
         defer { removePack(first) }
         let (controller, asker, _, _) = makeController(answer: first.deletingLastPathComponent())
-        controller.openGeneratedPack(at: first)
+        await controller.openGeneratedPack(at: first)
 
         let second = try PackFixture.write(in: first.deletingLastPathComponent())
-        controller.openGeneratedPack(at: second)
+        await controller.openGeneratedPack(at: second)
 
         #expect(controller.packName == second.lastPathComponent)
-        #expect(asker.askedAbout.count == 1, "the operator is asked once per folder, not once per pack")
+        #expect(
+            asker.askedAbout.count == 1, "the operator is asked once per folder, not once per pack")
     }
 
-    @Test func replacingTheSessionReleasesThePreviousGrant() throws {
+    @Test func replacingTheSessionReleasesThePreviousGrant() async throws {
         let first = try PackFixture.write()
         defer { removePack(first) }
         let (controller, _, bookmarking, _) = makeController(
             answer: first.deletingLastPathComponent())
-        controller.openGeneratedPack(at: first)
+        await controller.openGeneratedPack(at: first)
 
-        controller.openGeneratedPack(
+        await controller.openGeneratedPack(
             at: try PackFixture.write(in: first.deletingLastPathComponent()))
 
         #expect(bookmarking.started.count == 2)
         #expect(bookmarking.stopped.count == 1)
     }
 
-    @Test func closingReleasesTheGrant() throws {
+    @Test func closingReleasesTheGrant() async throws {
         let pack = try PackFixture.write()
         defer { removePack(pack) }
         let (controller, _, bookmarking, _) = makeController(
             answer: pack.deletingLastPathComponent())
-        controller.openGeneratedPack(at: pack)
+        await controller.openGeneratedPack(at: pack)
 
         controller.close()
 
@@ -294,48 +402,70 @@ struct PackFolderAccessTests {
         #expect(bookmarking.stopped.count == bookmarking.started.count)
     }
 
-    @Test func decliningToGrantLeavesAnExplanationAndNoSession() throws {
+    @Test func decliningToGrantLeavesAnExplanationAndNoSession() async throws {
         let pack = try PackFixture.write()
         defer { removePack(pack) }
         let (controller, _, bookmarking, storage) = makeController(answer: nil)
 
-        controller.openGeneratedPack(at: pack)
+        await controller.openGeneratedPack(at: pack)
 
         #expect(controller.session == nil)
-        #expect(controller.lastError?.contains(pack.path) == true, "the operator needs to know where the pack went")
+        #expect(
+            controller.lastError?.contains(pack.path) == true,
+            "the operator needs to know where the pack went")
         #expect(storage.bookmarks.isEmpty)
         #expect(bookmarking.started.isEmpty)
     }
 
-    @Test func grantingAFolderThatDoesNotHoldThePackIsRefused() throws {
+    @Test func grantingAFolderThatDoesNotHoldThePackIsRefused() async throws {
         let pack = try PackFixture.write()
         defer { removePack(pack) }
         let unrelated = URL(fileURLWithPath: "/Volumes/lidar/somewhere-else")
         let (controller, _, _, storage) = makeController(answer: unrelated)
 
-        controller.openGeneratedPack(at: pack)
+        await controller.openGeneratedPack(at: pack)
 
         #expect(controller.session == nil)
         #expect(controller.lastError?.contains("does not contain") == true)
         #expect(storage.bookmarks.isEmpty, "a folder that does not help must not be remembered")
     }
 
-    @Test func aPackThatFailsToOpenDoesNotKeepItsGrant() throws {
+    @Test func aPackThatFailsToOpenDoesNotKeepItsGrant() async throws {
         let broken = try PackFixture.write { files in files["manifest.json"] = Data("{".utf8) }
         defer { removePack(broken) }
         let (controller, _, bookmarking, _) = makeController(
             answer: broken.deletingLastPathComponent())
 
-        controller.openGeneratedPack(at: broken)
+        await controller.openGeneratedPack(at: broken)
 
         #expect(controller.session == nil)
         #expect(controller.lastError != nil)
         #expect(bookmarking.stopped.count == bookmarking.started.count)
     }
 
+    @Test func aBrokenReplacementKeepsTheOpenSessionAndItsGrant() async throws {
+        let pack = try PackFixture.write()
+        defer { removePack(pack) }
+        let folder = pack.deletingLastPathComponent()
+        let broken = try PackFixture.write(in: folder) { files in
+            files["manifest.json"] = Data("{".utf8)
+        }
+        let (controller, _, bookmarking, _) = makeController(answer: folder)
+        await controller.openGeneratedPack(at: pack)
+        let opened = try #require(controller.session)
+
+        await controller.openGeneratedPack(at: broken)
+
+        #expect(controller.session === opened)
+        #expect(opened.lastError?.contains(broken.lastPathComponent) == true)
+        #expect(!controller.isOpening)
+        #expect(bookmarking.started.count == 2)
+        #expect(bookmarking.stopped.count == 1, "only the failed replacement releases its grant")
+    }
+
     /// A pack that cannot be opened while another is open is reported in the
     /// open window, where the operator is looking, and that pack stays open.
-    @Test func decliningWhileAPackIsOpenKeepsItAndSaysWhyInTheWindow() throws {
+    @Test func decliningWhileAPackIsOpenKeepsItAndSaysWhyInTheWindow() async throws {
         let open = try PackFixture.write()
         let generated = try PackFixture.write()
         defer {
@@ -343,9 +473,9 @@ struct PackFolderAccessTests {
             removePack(generated)
         }
         let (controller, _, bookmarking, storage) = makeController(answer: nil)
-        controller.openPack(at: open)
+        await controller.openPack(at: open)
 
-        controller.openGeneratedPack(at: generated)
+        await controller.openGeneratedPack(at: generated)
 
         #expect(controller.packName == open.lastPathComponent)
         #expect(controller.session?.lastError?.contains(generated.path) == true)
@@ -355,12 +485,12 @@ struct PackFolderAccessTests {
     }
 
     /// An operator-chosen pack needs no folder grant: the panel is the grant.
-    @Test func anOperatorChosenPackNeitherAsksNorStartsAccess() throws {
+    @Test func anOperatorChosenPackNeitherAsksNorStartsAccess() async throws {
         let pack = try PackFixture.write()
         defer { removePack(pack) }
         let (controller, asker, bookmarking, _) = makeController(answer: nil)
 
-        controller.openPack(at: pack)
+        await controller.openPack(at: pack)
 
         #expect(controller.session != nil)
         #expect(asker.askedAbout.isEmpty)
@@ -395,26 +525,26 @@ struct PackFolderAccessTests {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    @Test func aWritableFolderNeedsNoQuestion() throws {
+    @Test func aWritableFolderNeedsNoQuestion() async throws {
         let pack = try SyntheticPack.write([SyntheticPack.car(at: .zero)])
         defer { removePack(pack) }
         let asker = Asker()
         let (access, _, _) = makeAccess()
         let controller = AnnotationController(
             folderAccess: access, askForFolder: { _ in nil }, askForLabelFolder: asker.ask)
-        controller.openPack(at: pack)
+        await controller.openPack(at: pack)
         #expect(controller.session?.readOnlyReason == nil)
         #expect(asker.askedAbout.isEmpty)
     }
 
-    @Test func refusingTheFolderOpensReadOnlyAndSaysWhy() throws {
+    @Test func refusingTheFolderOpensReadOnlyAndSaysWhy() async throws {
         let (pack, folder) = try lockedPack()
         defer { unlock(folder) }
         let asker = Asker()
         let (access, _, storage) = makeAccess()
         let controller = AnnotationController(
             folderAccess: access, askForFolder: { _ in nil }, askForLabelFolder: asker.ask)
-        controller.openPack(at: pack)
+        await controller.openPack(at: pack)
 
         let session = try #require(controller.session)
         #expect(asker.askedAbout.map(\.path) == [folder.path], "asked for the pack's parent")
@@ -430,7 +560,7 @@ struct PackFolderAccessTests {
         #expect(session.lastError?.contains("Not saved") == true)
     }
 
-    @Test func grantingTheFolderIsRememberedAndHeldForTheSession() throws {
+    @Test func grantingTheFolderIsRememberedAndHeldForTheSession() async throws {
         let (pack, folder) = try lockedPack()
         defer { unlock(folder) }
         let asker = Asker()
@@ -438,7 +568,7 @@ struct PackFolderAccessTests {
         let (access, bookmarking, storage) = makeAccess()
         let controller = AnnotationController(
             folderAccess: access, askForFolder: { _ in nil }, askForLabelFolder: asker.ask)
-        controller.openPack(at: pack)
+        await controller.openPack(at: pack)
 
         #expect(controller.session?.readOnlyReason == nil)
         #expect(storage.bookmarks.count == 1)
@@ -447,7 +577,7 @@ struct PackFolderAccessTests {
         #expect(bookmarking.stopped == [folder.path])
 
         // Opened again, the remembered folder is used without asking.
-        controller.openPack(at: pack)
+        await controller.openPack(at: pack)
         #expect(asker.askedAbout.count == 1)
         #expect(controller.session?.readOnlyReason == nil)
     }

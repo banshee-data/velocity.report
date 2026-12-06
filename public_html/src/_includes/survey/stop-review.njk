@@ -1,6 +1,11 @@
-  <section class="stop-review__tracks" id="lens-summary" aria-labelledby="stop-tracks-title" data-stop-review>
+  <section class="stop-review__tracks" id="survey-track-review" aria-labelledby="stop-tracks-title" data-stop-review>
     <h2 class="sr-only" id="stop-tracks-title">Tracks</h2>
     <div class="stop-review__toolbar">
+      <select class="scene-chip stop-review__metric" aria-label="Track metric" data-stop-metric>
+        {% for metric in surveys.trackReviewMetrics %}
+          <option value="{{ metric.key }}">{{ metric.label }}</option>
+        {% endfor %}
+      </select>
       <details class="stop-review__filter" data-stop-filter>
         <summary class="scene-chip">Types</summary>
         <div class="stop-review__filter-menu">
@@ -13,8 +18,8 @@
             <span>Order</span>
             <select aria-label="Track list order" data-stop-sort>
               <option value="nearby">Clean near playhead</option>
-              <option value="minimum">Lowest min speed</option>
-              <option value="minimum-desc">Highest min speed</option>
+              <option value="minimum">Lowest first</option>
+              <option value="minimum-desc">Highest first</option>
             </select>
           </label>
         </div>
@@ -23,6 +28,10 @@
         <button type="button" class="scene-chip" data-stop-loop aria-pressed="false" disabled>Loop</button>
         <button type="button" class="scene-chip" data-stop-play aria-pressed="false" disabled>Playlist</button>
       </div>
+      <button type="button" class="scene-chip stop-review__distribution-toggle" data-stop-distribution-toggle aria-controls="survey-metric-distribution" aria-pressed="false" hidden>Distribution</button>
+      {% for rec in view.recordings %}{% if rec.speed %}
+        <a class="scene-chip" href="#family-speed-{{ rec.id }}" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>Speed histogram ↓</a>
+      {% endif %}{% endfor %}
     </div>
     <p class="stop-review__note" data-stop-status role="status">Loading tracks…</p>
     <div class="stop-review__columns">
@@ -32,17 +41,19 @@
         <p class="stop-review__note" data-stop-chart-summary hidden>Speed unavailable</p>
       </section>
       <div class="stop-review__list">
-        <div class="stop-review__list-head" aria-hidden="true"><span>Type</span><span>Min mph</span></div>
+        <div class="stop-review__list-head" aria-hidden="true"><span>Type</span><span data-stop-metric-unit>{{ surveys.trackReviewMetrics[0].shortLabel }}</span></div>
         <div class="stop-review__scroller" data-stop-scroller>
           <ul class="stop-review__rows" data-stop-rows></ul>
           <button class="scene-chip stop-review__more" type="button" data-stop-more hidden>Show more tracks</button>
         </div>
       </div>
-      <div class="scene-timeline__key stop-review__legend" id="scene-timeline-key" role="group" aria-label="Track speed bands in miles per hour">
-        <span class="scene-timeline__axis">mph</span>
-        {% for band in surveys.trackSpeedBands %}
-        <span><i aria-hidden="true" style="background:{{ band.css }}"></i>{{ band.label | escape }}</span>
-        {% endfor %}
+      <section class="stop-review__distribution" id="survey-metric-distribution" aria-labelledby="stop-distribution-title" data-stop-distribution hidden>
+        <h3 id="stop-distribution-title" data-stop-distribution-title>Minimum speed distribution</h3>
+        <div data-stop-histogram></div>
+        <p class="stop-review__note" data-stop-distribution-context>Loading tracks…</p>
+      </section>
+      <div class="stop-review__legend" id="scene-timeline-key">
+        {% include "speed-harm-legend.njk" %}
       </div>
     </div>
   </section>

@@ -4,10 +4,7 @@
  * the Eleventy build and the tests use it as the browser does.
  */
 
-import {
-  SURVEY_HIGH_SPEED_MPH,
-  SURVEY_SPEED_THRESHOLD_MPH,
-} from "./survey-model.js";
+import { SURVEY_HIGH_SPEED_MPH, surveySpeedTier } from "./survey-model.js";
 
 /**
  * The overview's origin, the city frame of the Google 3D scenery work: 37.76° N,
@@ -80,8 +77,7 @@ export function pinHeight(p50) {
 /** A site's upper tail takes precedence over its median. */
 export function pinTone(p50, p98Exceeds30 = false) {
   if (p98Exceeds30) return "high";
-  if (!Number.isFinite(p50)) return "none";
-  return p50 < SURVEY_SPEED_THRESHOLD_MPH ? "under" : "over";
+  return surveySpeedTier(p50) ?? "none";
 }
 
 export function pickerSiteLabel(site) {

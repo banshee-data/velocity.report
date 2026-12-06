@@ -10,6 +10,17 @@
  * adding a card include for it. Nothing here assumes speed is the only one.
  */
 
+import {
+  getSpeedHarmBand,
+  SPEED_HARM_THRESHOLD_MPH as SURVEY_SPEED_THRESHOLD_MPH,
+  SPEED_HARM_HIGH_MPH as SURVEY_HIGH_SPEED_MPH,
+} from "./speed-harm.js";
+
+/** Four-character display IDs for the compact IDs in published surveys. */
+export function formatSurveyTrackId(id) {
+  return String(id).padStart(4, "0");
+}
+
 /** Metric families, in page order. `sensors` lists the sensor kinds that can measure it. */
 export const FAMILIES = [
   {
@@ -92,24 +103,15 @@ export function recordingWhen(startMs, durationSec) {
   };
 }
 
-export const SURVEY_SPEED_THRESHOLD_MPH = 20;
-export const SURVEY_HIGH_SPEED_MPH = 30;
-export const SURVEY_SPEED_BANDS = [
-  { key: "under", from: 0, label: "Below 20 mph" },
-  { key: "over", from: SURVEY_SPEED_THRESHOLD_MPH, label: "20–29.99 mph" },
-  { key: "high", from: SURVEY_HIGH_SPEED_MPH, label: "30–39.99 mph" },
-  { key: "extreme", from: 40, label: "40 mph and above" },
-];
-export const MPS_TO_MPH = 2.2369362920544;
+export {
+  MPS_TO_MPH,
+  SPEED_HARM_BANDS as SURVEY_SPEED_BANDS,
+} from "./speed-harm.js";
+export { SURVEY_SPEED_THRESHOLD_MPH, SURVEY_HIGH_SPEED_MPH };
 
 /** Compare with the fixed mph thresholds in the speed's native units. */
 export function surveySpeedTier(speed, mphPerUnit = 1) {
-  if (!Number.isFinite(speed)) return null;
-  for (let i = SURVEY_SPEED_BANDS.length - 1; i > 0; i--) {
-    const band = SURVEY_SPEED_BANDS[i];
-    if (speed >= band.from / mphPerUnit) return band.key;
-  }
-  return SURVEY_SPEED_BANDS[0].key;
+  return getSpeedHarmBand(speed, mphPerUnit)?.key ?? null;
 }
 
 export function truncateMph(value, digits = 1) {

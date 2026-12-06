@@ -7,6 +7,7 @@ import {
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
 import { MPS_TO_MPH } from "../../public_html/src/js/survey-model.js";
+import { HOME_CHART_START_TRIM_SECONDS } from "../../public_html/src/js/home-survey-model.js";
 import {
   cutaway,
   imagery,
@@ -22,6 +23,8 @@ const site = "columbus-broadway";
 const first = `/surveys/${site}/`;
 const second = "/surveys/ashbury-downey/";
 const status = "[data-scenery-status]";
+const homeStatRows =
+  "[data-home-track-speed], [data-home-track-minimum], [data-home-lane-minimum]";
 const consoleError = (page) =>
   page.on("pageerror", (error) => {
     throw error;
@@ -77,24 +80,33 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
   const toggle = page.locator("[data-home-google-toggle]");
   const tracks = page.getByRole("region", {
-    name: "Granny",
+    name: "Track 002r",
     exact: true,
   });
   await page.waitForFunction(
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
-  const stoppedBadge = page.locator(
-    '[data-track-card="s"][data-track-zero-minimum]',
+  assert.doesNotMatch(await tracks.innerText(), /Accelerated while.*crossing/i);
+  assert.doesNotMatch(await tracks.innerText(), /closest gap/i);
+  assert.equal(
+    await tracks.locator("[data-stop-crossing-approach]").count(),
+    0,
   );
-  await stoppedBadge.waitFor();
-  assert.equal(await stoppedBadge.textContent(), "Min 0 mph");
-  const zeroOutline = page.locator("[data-zero-minimum-outline]");
-  assert.equal(await zeroOutline.getAttribute("stroke"), "#ffc45c");
-  assert.ok(await zeroOutline.getAttribute("d"));
+  assert.equal(await tracks.locator("[data-stop-closest-approach]").count(), 0);
+  assert.equal(
+    await tracks.locator(".stop-time-tick").last().textContent(),
+    "23.6s",
+  );
+  assert.equal(
+    (
+      await tracks.locator("[data-stop-maximum-callout] text").textContent()
+    ).trim(),
+    "Max 20.98 mph",
+  );
   assert.equal(
     await page
-      .locator("[data-track-zero-minimum]")
+      .locator("[data-track-minimum-popup]")
       .filter({ hasText: "Min —" })
       .count(),
     0,
@@ -112,15 +124,9 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   assert.equal(
     await page
-      .getByRole("heading", { name: "Is it safe for granny to cross here?" })
+      .getByRole("heading", { name: "Is it safe for Grandma to cross here?" })
       .count(),
     1,
-  );
-  assert.equal(
-    await toggle.evaluate((button) =>
-      Boolean(button.closest(".home-survey__stage")),
-    ),
-    true,
   );
   assert.equal(await page.locator("[data-home-debug]").isVisible(), false);
   assert.equal(
@@ -132,11 +138,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(trace.requests.length, 0);
   assert.equal(trace.modules.length, 0);
   assert.equal(seenVideo.length, 0);
+  assert.equal(await tracks.locator(homeStatRows).count(), 0);
   const stage = page.locator("[data-home-sticky]");
   const stickyTop = await stage.evaluate((element) => {
     const top = Number.parseFloat(getComputedStyle(element).top);
     window.scrollBy({
-      top: element.getBoundingClientRect().top - top + 950,
+      top: element.getBoundingClientRect().top - top + 1950,
       behavior: "instant",
     });
     return top;
@@ -159,17 +166,58 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok((await toggle.boundingBox()).width < 220);
-  assert.equal(await page.locator("#home-google-disclosure").isVisible(), true);
-  await toggle.click();
+  const scene = page.locator(".home-survey__stage");
+  const explore = scene.getByRole("link", { name: "Full survey", exact: true });
+  const anchor = () =>
+    explore.evaluate((link) => {
+      const stage = link.closest(".home-survey__stage").getBoundingClientRect();
+      const button = link.getBoundingClientRect();
+      return [stage.right - button.right, stage.bottom - button.bottom];
+    });
+  const originalAnchor = await anchor();
+  const play = page.locator("[data-home-play]");
+  const timelineBox = await tracks
+    .getByRole("group", { name: "Track timeline" })
+    .boundingBox();
+  const playBox = await play.boundingBox();
+  assert.equal(playBox.width, playBox.height);
+  assert.ok(playBox.x + playBox.width < timelineBox.x);
+  assert.ok(
+    Math.abs(
+      playBox.y + playBox.height / 2 - (timelineBox.y + timelineBox.height / 2),
+    ) < 2,
+  );
+  const consent = scene.locator("[data-home-google-card]");
+  const disclosure = consent.locator("#home-google-disclosure");
+  await consent.waitFor();
+  assert.equal(await toggle.isVisible(), false);
+  assert.equal(
+    await disclosure.getByRole("link", { name: "Terms" }).isVisible(),
+    true,
+  );
+  assert.equal(
+    await disclosure.getByRole("link", { name: "Privacy" }).isVisible(),
+    true,
+  );
+  const offer = await consent.boundingBox();
+  const consentStage = await scene.boundingBox();
+  const surveyLink = await explore.boundingBox();
+  assert.ok(offer.x - consentStage.x < 24);
+  assert.ok(
+    consentStage.y + consentStage.height - (offer.y + offer.height) < 24,
+  );
+  assert.ok(offer.x + offer.width <= surveyLink.x);
+  assert.equal(trace.requests.length, 0);
+  await consent.getByRole("button", { name: "Add Google 3D imagery" }).click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-  await toggle.waitFor({ state: "hidden" });
+  assert.equal(await toggle.isVisible(), true);
   assert.equal(
     await page.locator("#home-google-disclosure").isVisible(),
     false,
   );
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.locator("[data-home-credits]").waitFor();
+  assert.deepEqual(await anchor(), originalAnchor);
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
       .length,
@@ -179,36 +227,26 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     await page.locator("[data-home-credits]").textContent(),
     /Mock Aerial Survey/,
   );
-  await page.locator("[data-home-google]").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("[data-home-google]").isVisible(), true);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     GOOGLE_ACK_VERSION,
   );
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
-  assert.equal(await tracks.getByRole("button").count(), 3);
+  assert.equal(await tracks.getByRole("button").count(), 5);
   assert.equal(
-    await tracks.locator("[data-home-track-minimum]").textContent(),
-    "Track min 0.02 mph",
+    await tracks
+      .getByRole("button", { name: "Car", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
   );
-  assert.match(
-    await tracks.locator("[data-home-lane-minimum]").textContent(),
-    /Lane min 3\.22 mph · Marina westbound outer/,
-  );
+  assert.equal(await tracks.locator(homeStatRows).count(), 0);
+  assert.equal(await tracks.locator("[data-stop-minimum-callout]").count(), 1);
   await tracks
     .getByRole("img", { name: "Selected track speed over time" })
     .waitFor();
-  await tracks
-    .getByRole("img", {
-      name: "Plan of the scoring box, counted lanes and minimum-speed samples",
-    })
-    .waitFor();
-  assert.equal(
-    await tracks
-      .locator("[data-home-track-map] polygon[stroke]")
-      .getAttribute("stroke"),
-    "#63f0db",
-  );
+  assert.equal(await tracks.locator("figure").count(), 0);
   await page.waitForFunction(() =>
     Boolean(
       document.querySelector(".scene-review-outline path")?.getAttribute("d"),
@@ -224,10 +262,24 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const playhead = tracks.locator("[data-stop-playhead]");
   await tracks.getByRole("button", { name: "Pause", exact: true }).click();
   const pausedAt = await playhead.getAttribute("x1");
+  await toggle.press("Space");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator("[data-home-credits]").isVisible(), false);
+  assert.equal(await disclosure.isVisible(), true);
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    GOOGLE_ACK_VERSION,
+  );
+  const offRequestCount = trace.requests.length;
   await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "false");
   await loop.click();
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  assert.equal(await playhead.getAttribute("x1"), pausedAt);
+  assert.equal(trace.requests.length, offRequestCount);
+  await toggle.press("Space");
+  await page.locator("[data-home-credits]").waitFor();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
   assert.equal(await playhead.getAttribute("x1"), pausedAt);
   await tracks.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(
@@ -236,27 +288,44 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     pausedAt,
   );
   assert.equal(
-    await tracks.locator("[data-home-track-speed]").isVisible(),
-    false,
-  );
-  assert.equal(
-    await tracks.locator("[data-home-lane-name]").isVisible(),
-    false,
-  );
-  assert.equal(await tracks.locator("figcaption").isVisible(), false);
-  assert.equal(
     await tracks.locator("[data-home-lane-speed]").isVisible(),
-    true,
+    false,
   );
   assert.equal(await tracks.isVisible(), true);
   assert.equal(
     await tracks.evaluate((node) => node.scrollWidth <= node.clientWidth),
     true,
   );
-  const explore = page.getByRole("link", { name: "Explore the full survey" });
   assert.equal(
     await explore.getAttribute("href"),
     "/surveys/marina-broderick/?track=13",
+  );
+  const frame = await scene.boundingBox();
+  const link = await explore.boundingBox();
+  const credits = await scene.locator("[data-home-credits]").boundingBox();
+  const rightGap = frame.x + frame.width - (link.x + link.width);
+  assert.ok(rightGap >= 0 && rightGap <= 24);
+  assert.ok(credits.width < frame.width * 0.67);
+  assert.ok(credits.x + credits.width <= link.x);
+  assert.deepEqual(await anchor(), originalAnchor);
+  assert.ok(
+    await scene.evaluate((stage) => {
+      const small = stage.querySelector("[data-scenery-credits]");
+      const previous = small.textContent;
+      const button = stage.querySelector(".home-survey__explore");
+      const before = button.getBoundingClientRect();
+      small.textContent = "Mock provider attribution wraps on mobile. ".repeat(
+        5,
+      );
+      const after = button.getBoundingClientRect();
+      const credits = small.parentElement.getBoundingClientRect();
+      small.textContent = previous;
+      return (
+        before.x === after.x &&
+        before.y === after.y &&
+        credits.right <= after.left
+      );
+    }),
   );
   const grannyEnd = await page
     .locator("[data-home-config]")
@@ -266,8 +335,15 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await waitStatus(page, /imagery is visible/);
   await page
     .locator('[data-track-id="13"][data-track-focused]')
-    .filter({ hasText: /^Granny/ })
+    .filter({ hasText: /^Grandma/ })
     .waitFor();
+  assert.equal(
+    await page
+      .locator("[data-stop-review] .stop-time-tick")
+      .first()
+      .textContent(),
+    "0s",
+  );
   assert.equal(
     await page.locator("#scene-play").getAttribute("aria-label"),
     "Pause",
@@ -317,12 +393,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   const start = JSON.parse(await view.inputValue());
   for (const [key, value] of Object.entries({
-    azimuth_deg: 169.47079977647843,
-    polar_deg: 70.7084628717822,
-    zoom: 0.23698385792002744,
-    offset_x: 7.060168622274734,
-    offset_y: -7.123401935607509,
-    distance_m: 42.515280000000004,
+    azimuth_deg: 183.22201416831365,
+    polar_deg: 71.78665471547308,
+    zoom: 0.17398489422203117,
+    offset_x: 5.881680961407514,
+    offset_y: -17.668973865011015,
+    distance_m: 31.21316598751732,
   })) {
     assert.ok(Math.abs(start[key] - value) < 1e-9, `${key}: ${start[key]}`);
   }
@@ -345,7 +421,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
       .length,
-    3,
+    4,
   );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await toggle.isVisible(), true);
@@ -364,13 +440,17 @@ test("the homepage loops its featured track and can continue the recording", asy
       /(data-home-config>)([^<]+)(<\/script>)/,
       (_, open, raw, close) => {
         const config = JSON.parse(raw);
-        const track = config.featuredTrack;
-        assert.equal(track.id, "13");
-        assert.equal(Math.round(track.end - track.start), 63);
+        const track = config.openingTrack;
+        assert.equal(track.id, "2r");
+        assert.equal(Math.round(track.end - track.start), 26);
+        track.encounter =
+          track.minimum =
+          track.trackMinimum =
+          track.trackMaximum =
+            null;
         // Exercise the actual end-of-range transition with a short excerpt.
-        track.end = track.start + 1.5;
+        track.end = track.start + 3;
         track.samples = track.samples.filter(({ time }) => time <= track.end);
-        track.minimum = null;
         return open + JSON.stringify(config) + close;
       },
     );
@@ -398,8 +478,9 @@ test("the homepage loops its featured track and can continue the recording", asy
   await page.getByRole("button", { name: "Loop", exact: true }).click();
   await page.waitForFunction(
     () =>
-      document.querySelector("[data-home-track-speed]")?.textContent ===
-      "Track outside the current replay time",
+      document
+        .querySelector("[data-stop-playhead]")
+        ?.getAttribute("visibility") === "hidden",
   );
   await page.getByRole("button", { name: "Loop", exact: true }).click();
   await page.waitForFunction(
@@ -410,11 +491,12 @@ test("the homepage loops its featured track and can continue the recording", asy
   );
 });
 
-test("home speed cards show the individual track and can return to Granny", async (t) => {
+test("home speed cards show the individual track and can return to Grandma", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { width: 1440, height: 900 },
+    hasTouch: true,
   });
   await intercept(context, server);
   await context.route(`${server.url}/`, async (route) => {
@@ -428,6 +510,7 @@ test("home speed cards show the individual track and can return to Granny", asyn
         config.featuredTrack.samples = config.featuredTrack.samples.filter(
           ({ time }) => time >= config.featuredTrack.start,
         );
+        config.openingTrack = null;
         return open + JSON.stringify(config) + close;
       },
     );
@@ -438,11 +521,28 @@ test("home speed cards show the individual track and can return to Granny", asyn
   await page.goto(`${server.url}/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   const grannyBadge = page.locator("[data-track-label-below]");
+  const grannySpeed = page.locator('[data-track-card="13"]');
   await grannyBadge.waitFor();
+  assert.equal(await grannyBadge.textContent(), "Grandma");
+  assert.match(await grannySpeed.textContent(), /^\d+(?:\.\d+)? mph$/);
+  const nameSize = await grannyBadge.evaluate((badge) =>
+    parseFloat(getComputedStyle(badge).fontSize),
+  );
+  const speedSize = await grannySpeed.evaluate((badge) =>
+    parseFloat(getComputedStyle(badge).fontSize),
+  );
+  assert.ok(Math.abs(nameSize / speedSize - 1.6) < 0.01);
+  assert.ok(
+    (await grannySpeed.boundingBox()).y +
+      (await grannySpeed.boundingBox()).height <
+      (await grannyBadge.boundingBox()).y,
+  );
   assert.ok(
     await grannyBadge.evaluate((badge) => {
       const layer = badge.parentElement;
-      const focusedOutline = layer.querySelector(".scene-review-outline path");
+      const focusedOutline = layer.querySelector(
+        "[data-featured-track-box] path",
+      );
       const corners = [
         ...focusedOutline
           .getAttribute("d")
@@ -457,35 +557,342 @@ test("home speed cards show the individual track and can return to Granny", asyn
     }),
   );
   const card = page.locator('[data-track-card="2a"]');
-  await card.waitFor({ state: "visible" });
-  await card.press("Enter");
-  await page.getByRole("heading", { name: "Track 2a", exact: true }).waitFor();
-  assert.equal(await card.textContent(), "Min 0.02 mph");
-  assert.equal(
-    await page.locator("[data-home-track-minimum]").textContent(),
-    "Track min 0.02 mph",
-  );
-  assert.match(
-    await page.locator("[data-home-lane-minimum]").textContent(),
-    /^Lane min 0\.02 mph/,
-  );
+  await card.waitFor({ state: "attached" });
+  assert.equal(await card.isVisible(), false);
+  const hoverBox = async () => {
+    const roof = await card.evaluate((element) => {
+      const layer = element.parentElement.getBoundingClientRect();
+      return {
+        x: layer.left + parseFloat(element.style.left),
+        y: layer.top + parseFloat(element.style.top),
+      };
+    });
+    for (let offset = 6; offset <= 30; offset += 4) {
+      const point = { x: roof.x, y: roof.y + offset };
+      await page.mouse.move(point.x, point.y);
+      try {
+        await card.waitFor({ state: "visible", timeout: 400 });
+        return point;
+      } catch (error) {
+        if (error.name !== "TimeoutError") throw error;
+      }
+    }
+    assert.fail("The car's box did not reveal its speed on hover");
+  };
+  const point = await hoverBox();
+  await page.mouse.move(0, 0);
+  await card.waitFor({ state: "hidden" });
+  await page.touchscreen.tap(point.x, point.y);
+  await page
+    .getByRole("heading", { name: "Track 002a", exact: true })
+    .waitFor();
+  const loop = page.getByRole("button", { name: "Loop", exact: true });
+  assert.equal(await loop.isEnabled(), true);
+  assert.equal(await loop.getAttribute("aria-pressed"), "false");
+  assert.match(await card.textContent(), /^\d+(?:\.\d+)? mph$/);
+  const grannyBox = page.locator("[data-featured-track-box]");
+  const zIndex = (locator) =>
+    locator.evaluate((node) => Number(getComputedStyle(node).zIndex));
+  assert.ok(await grannyBox.locator("path").first().getAttribute("d"));
+  assert.ok((await zIndex(grannyBadge)) > (await zIndex(grannyBox)));
+  assert.ok((await zIndex(grannySpeed)) > (await zIndex(grannyBox)));
+  const selectedBox = page.locator("[data-selected-track-box]");
+  assert.ok(await selectedBox.locator("path").first().getAttribute("d"));
+  assert.ok((await zIndex(selectedBox)) > (await zIndex(grannyBadge)));
+  const callout = page.locator("[data-stop-minimum-callout]");
+  assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
+  assert.equal(await callout.locator("line").count(), 1);
+  assert.equal(await page.locator(homeStatRows).count(), 0);
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
   assert.deepEqual(await ticks.allTextContents(), [
-    "0s",
+    "1.5s",
     "5s",
     "10s",
     "15s",
     "20s",
-    "24.6s",
+    "22s",
   ]);
-  await page.getByRole("button", { name: "Granny", exact: true }).click();
-  await page.getByRole("heading", { name: "Granny", exact: true }).waitFor();
+  const playhead = page.locator("[data-home-track-chart] [data-stop-playhead]");
+  const chart = page.locator("[data-home-track-chart] svg");
+  const beforeSeek = await playhead.getAttribute("x1");
+  await chart.getByText("20s", { exact: true }).click();
+  await page.waitForFunction(
+    (before) =>
+      document.querySelector("[data-stop-playhead]").getAttribute("x1") !==
+      before,
+    beforeSeek,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Play", exact: true }).isVisible(),
+    true,
+  );
+  await loop.click();
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  await chart.getByText("22s", { exact: true }).click();
+  const beforeWrap = Number(await playhead.getAttribute("x1"));
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-stop-playhead]")
+        .getAttribute("visibility") === "hidden",
+  );
+  await page.waitForFunction(
+    (end) =>
+      Number(
+        document.querySelector("[data-stop-playhead]").getAttribute("x1"),
+      ) <
+      end - 30,
+    beforeWrap,
+  );
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  await page.getByRole("heading", { name: "Grandma", exact: true }).waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "Loop", exact: true })
       .getAttribute("aria-pressed"),
     "true",
   );
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await hoverBox();
+  await card.click();
+  await page
+    .getByRole("heading", { name: "Track 002a", exact: true })
+    .waitFor();
+});
+
+test("home speed popups stay near the object, hold their band colour and fade", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    serviceWorkers: "block",
+  });
+  await intercept(context, server);
+  await context.route(server.url + "/", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        // Keep the car in view after it has accelerated away from its minimum.
+        for (const view of config.vantages) view.distance_m = 115;
+        config.openingTrack = null;
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("[data-home-play]")?.disabled === false,
+  );
+  const config = await page
+    .locator("[data-home-config]")
+    .evaluate((node) => JSON.parse(node.textContent));
+  const { start } = config.featuredTrack;
+  const cards = new Map(config.trackCards);
+  const [carStart, , , minimumTime] = cards.get("2a");
+  for (const id of ["s", "1j", "3b", "3f", "1z", "2v", "32"])
+    assert.equal(cards.has(id), false, `unexpected replay card for ${id}`);
+  const [, , , , maxSpeed, maximumTime] = cards.get("1e");
+  const plot = page.locator("[data-home-track-chart]");
+  const seek = async (seconds, rangeStart) => {
+    await plot.scrollIntoViewIfNeeded();
+    const chartSeconds = parseFloat(
+      await plot.locator(".stop-time-tick").last().textContent(),
+    );
+    const point = await plot.evaluate(
+      (element, fraction) => {
+        const svg = element.querySelector("svg");
+        const x = 34 + fraction * (svg.viewBox.baseVal.width - 50);
+        const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
+        return { x: point.x, y: point.y };
+      },
+      (seconds - rangeStart - HOME_CHART_START_TRIM_SECONDS) /
+        (chartSeconds - HOME_CHART_START_TRIM_SECONDS),
+    );
+    await page.mouse.click(point.x, point.y);
+  };
+  const minimum = page.locator('[data-track-minimum-popup="2a"]');
+  const speed = page.locator('[data-track-card="2a"]');
+  await seek(minimumTime + 0.8, start);
+  assert.equal(await speed.isVisible(), false);
+  // Grandma's label can cover the badge at this point in the replay.
+  await minimum.press("Enter", { timeout: 6000 });
+  await page
+    .getByRole("heading", { name: "Track 002a", exact: true })
+    .waitFor();
+  await seek(minimumTime - 0.5, carStart);
+  assert.equal(await minimum.count(), 0);
+  await seek(minimumTime + 0.5, carStart);
+  await minimum.waitFor();
+  assert.equal(await minimum.innerText(), "Min\n0.02 mph");
+  const style = (locator) =>
+    locator.evaluate((node) => {
+      const computed = getComputedStyle(node);
+      return {
+        size: parseFloat(computed.fontSize),
+        colour: computed.color,
+        border: computed.borderTopColor,
+        opacity: Number(computed.opacity),
+      };
+    });
+  const popup = await minimum.boundingBox();
+  const top = await speed.boundingBox();
+  assert.ok(Math.abs(popup.x + popup.width / 2 - top.x - top.width / 2) < 1);
+  assert.ok(popup.y > top.y + top.height);
+  const popupStyle = await style(minimum);
+  assert.equal(popupStyle.colour, "rgb(255, 255, 255)");
+  assert.equal(popupStyle.border, "rgb(16, 185, 129)");
+  assert.ok(
+    Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
+  );
+  await seek(minimumTime + 4.6, carStart);
+  await minimum.waitFor();
+  assert.deepEqual(await style(minimum), popupStyle);
+  await seek(minimumTime + 5.3, carStart);
+  await minimum.waitFor();
+  const faded = await style(minimum);
+  assert.equal(faded.colour, popupStyle.colour);
+  assert.ok(faded.opacity > 0 && faded.opacity < 1);
+  await seek(minimumTime + 5.9, carStart);
+  await minimum.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  const maximum = page.locator('[data-track-maximum-popup="1e"]');
+  await seek(maximumTime - 0.5, start);
+  assert.equal(await maximum.count(), 0);
+  await seek(maximumTime + 0.5, start);
+  await maximum.waitFor();
+  assert.equal(
+    await maximum.innerText(),
+    `Max\n${(Math.trunc(maxSpeed * MPS_TO_MPH * 100) / 100).toFixed(2)} mph`,
+  );
+  const maxStyle = await style(maximum);
+  await seek(maximumTime + 2.6, start);
+  assert.deepEqual(await style(maximum), maxStyle);
+  await seek(maximumTime + 3.3, start);
+  const fadedMax = await style(maximum);
+  assert.equal(fadedMax.colour, maxStyle.colour);
+  assert.ok(fadedMax.opacity > 0 && fadedMax.opacity < 1);
+  await seek(maximumTime + 3.9, start);
+  await maximum.waitFor({ state: "detached" });
+  const grandmaPeak = config.featuredTrack.samples
+    .filter(({ usable }) => usable)
+    .reduce((peak, sample) => (sample.speed > peak.speed ? sample : peak));
+  await seek(grandmaPeak.time + 0.5, start);
+  assert.equal(
+    await page
+      .locator(
+        '[data-track-minimum-popup="13"], [data-track-maximum-popup="13"]',
+      )
+      .count(),
+    0,
+  );
+  assert.equal(await plot.locator("[data-stop-maximum-callout]").count(), 0);
+  assert.equal(await plot.locator("[data-stop-minimum-callout]").count(), 0);
+});
+
+test("Marina replay shows the two reviewed fragments as one selectable track", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+    serviceWorkers: "block",
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Grandma", exact: true }).click();
+  const chart = page.locator("[data-home-track-chart] svg");
+  await chart.getByText("10s", { exact: true }).click();
+  const merged = page.locator('[data-track-card="10"]');
+  await merged.waitFor({ state: "attached" });
+  assert.equal(await page.locator('[data-track-card="1s"]').count(), 0);
+  await page.locator('[data-track-minimum-popup="10"]').click();
+  await page
+    .getByRole("heading", { name: "Track 0010", exact: true })
+    .waitFor();
+  assert.equal(await chart.getByText("18s", { exact: true }).count(), 1);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Loop", exact: true })
+      .getAttribute("aria-pressed"),
+    "false",
+  );
+});
+
+test("touch seeks the home timeline and debug controls compare trail cutoffs", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: "block",
+  });
+  const trace = await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/?debug=true", {
+    waitUntil: "domcontentloaded",
+  });
+  const controls = page.getByRole("group", { name: "Track filter debug" });
+  const cutoff = controls.getByRole("slider", {
+    name: "Minimum track duration",
+  });
+  const summary = controls.locator("output");
+  assert.equal(await cutoff.inputValue(), "3");
+  assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
+  const chart = page.locator("[data-home-track-chart] svg");
+  await chart.scrollIntoViewIfNeeded();
+  const chartEnd = parseFloat(
+    await chart.locator(".stop-time-tick").last().textContent(),
+  );
+  const shortTrackPoint = await chart.evaluate(
+    (svg, { trim, end }) => {
+      const fraction = (14.3 - trim) / (end - trim);
+      const x = 34 + fraction * (svg.viewBox.baseVal.width - 50);
+      const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
+      return { x: point.x, y: point.y };
+    },
+    { trim: HOME_CHART_START_TRIM_SECONDS, end: chartEnd },
+  );
+  await page.touchscreen.tap(shortTrackPoint.x, shortTrackPoint.y);
+  const glitch = page.locator('[data-track-card="31"]');
+  assert.equal(await glitch.count(), 0);
+  const preview = controls.getByRole("checkbox", {
+    name: "Show filtered tracks in red",
+  });
+  await preview.tap();
+  await glitch.waitFor({ state: "attached" });
+  await preview.tap();
+  await glitch.waitFor({ state: "detached" });
+  await cutoff.press("Home");
+  assert.match(await summary.textContent(), /0 s · 0 tracks filtered/);
+  await cutoff.press("End");
+  assert.match(await summary.textContent(), /20 s · 1,697 tracks filtered/);
+  await preview.tap();
+  assert.match(await summary.textContent(), /20 s · 1,697 tracks flagged/);
+
+  const tick = chart.locator(".stop-time-tick").nth(1);
+  const x = Number(await tick.getAttribute("x"));
+  await tick.tap();
+  await page.waitForFunction(
+    (expected) =>
+      Math.abs(
+        Number(
+          document.querySelector("[data-stop-playhead]").getAttribute("x1"),
+        ) - expected,
+      ) < 2,
+    x,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Play", exact: true }).isVisible(),
+    true,
+  );
+  assert.equal(trace.requests.length, 0);
 });
 
 test("the survey flight keeps the active imagery and one Google root", async (t) => {
@@ -685,6 +1092,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     const labels = box(".scene-stage__notes");
     const research = box(".scene-stage__notes .sv-preview");
     const pipeline = box(".scene-stage__notes [data-scene-generator]");
+    const review = box("[data-stop-review]");
     const transport = box(".scene-transport");
     const tools = box("[data-scene-tools]");
     const tip = box("#scene-fly-tip");
@@ -699,8 +1107,12 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
         Math.abs(tip.right - card.right) < 1,
       creditFirst: credit.bottom <= labels.top,
       equalGaps:
-        transport.top - Math.max(research.bottom, pipeline.bottom) ===
-        research.left - pipeline.right,
+        Math.abs(
+          review.top -
+            Math.max(research.bottom, pipeline.bottom) -
+            (research.left - pipeline.right),
+        ) < 1,
+      reviewBeforeTransport: review.bottom <= transport.top,
       sharedRow:
         Math.abs(
           research.top + research.bottom - pipeline.top - pipeline.bottom,
@@ -713,6 +1125,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     toolsBelowHistogram: true,
     creditFirst: true,
     equalGaps: true,
+    reviewBeforeTransport: true,
     sharedRow: true,
     duplicateDate: false,
   });
@@ -1233,7 +1646,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(await miniChart.getByText(/^LIMIT: \d+$/).isVisible());
   assert.equal(
     await miniChart.getByText("P98", { exact: true }).getAttribute("fill"),
-    "#dc7840",
+    "#F97316",
   );
   assert.ok(
     await page
@@ -1243,7 +1656,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(
     await page
       .locator(".sv-lens__stats .sv-lens__over:visible")
-      .evaluate((node) => getComputedStyle(node).color === "rgb(220, 120, 64)"),
+      .evaluate((node) => getComputedStyle(node).color === "rgb(249, 115, 22)"),
   );
   assert.equal(
     await page.locator(".sv-lens__eyebrow:visible").textContent(),
@@ -1253,7 +1666,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.equal(await medianPoint.textContent(), "18.9");
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
-    "rgb(56, 189, 248)",
+    "rgb(245, 158, 11)",
   );
   for (const role of ["over", "p85", "p98"]) {
     const stat = page.locator(`.sv-lens__stats .sv-lens__${role}:visible`);
@@ -1272,7 +1685,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         node.dataset.speedTone,
         getComputedStyle(node.querySelector("dd")).color,
       ]),
-    ["high", "rgb(242, 95, 92)"],
+    ["high", "rgb(239, 68, 68)"],
   );
   assert.ok(
     await page
@@ -1633,31 +2046,33 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   });
   await walker.press("Enter");
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
-  await checkSpeedGrid(5);
-  const carSpeed = page.locator(".scene-label").filter({
-    hasText: /^12\.0 mph$/,
-  });
-  await carSpeed.waitFor({ state: "visible" });
-  assert.ok(
-    await carSpeed.evaluate((label) => {
-      const opacity = Number(label.style.opacity);
-      return opacity >= 0.6 && opacity < 0.8;
-    }),
+  await checkSpeedGrid(20);
+  const carSpeed = page.locator(
+    ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
   );
-  const roof = await carSpeed.boundingBox();
+  await carSpeed.waitFor({ state: "attached" });
+  assert.equal(await carSpeed.isVisible(), false);
+  assert.ok(
+    Math.abs(Number.parseFloat(await carSpeed.textContent()) - 12) < 0.011,
+  );
+  const roof = await carSpeed.evaluate((label) =>
+    label.getBoundingClientRect().toJSON(),
+  );
   const boxX = roof.x + roof.width / 2;
   const boxY = roof.y + roof.height + 3;
   await page.mouse.move(boxX, boxY);
   await page.getByRole("heading", { name: "Car speed", exact: true }).waitFor();
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
   await page.waitForFunction(() => {
-    const labels = [...document.querySelectorAll(".scene-label")];
-    const hovered = labels.find((label) => label.textContent === "12.0 mph");
-    const pinned = labels.find((label) =>
-      label.textContent.startsWith("Track walker-a ·"),
+    const hovered = document.querySelector(
+      ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
+    );
+    const pinned = document.querySelector(
+      ".scene-label[data-track-id='walker-a']:not(.scene-label--speed-event)",
     );
     return (
-      Number(hovered?.style.opacity) >= 0.95 &&
+      hovered?.style.visibility === "visible" &&
+      Number(hovered.style.opacity) >= 0.95 &&
       Number(pinned?.style.opacity) >= 0.95
     );
   });
@@ -1706,8 +2121,8 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   const camera = page.getByRole("combobox", { name: "Camera", exact: true });
   await camera.selectOption("chase");
   const selectedCarInCentre = () => {
-    const label = [...document.querySelectorAll(".scene-label")].find((node) =>
-      node.textContent.startsWith("Track car-a ·"),
+    const label = document.querySelector(
+      ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
     );
     if (!label || label.style.visibility === "hidden") return false;
     const canvas = document.querySelector("#scene-canvas");
@@ -1732,7 +2147,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     1,
   );
   const legend = page.locator("#scene-timeline-key");
-  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
   assert.ok(
     await page
       .getByRole("slider", { name: /Track counts by speed/ })
@@ -1759,11 +2174,11 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     assert.ok(plot.x + plot.width <= list.x && list.x + list.width <= key.x);
     assert.ok(Math.abs(plot.y - key.y) < 2 && Math.abs(list.y - key.y) < 2);
     const bands = await legend
-      .locator("span")
+      .locator("[data-speed-tone]")
       .evaluateAll((spans) =>
-        spans.slice(1).map((span) => span.getBoundingClientRect().toJSON()),
+        spans.map((span) => span.getBoundingClientRect().toJSON()),
       );
-    assert.equal(bands.length, 7);
+    assert.equal(bands.length, 6);
     assert.ok(
       bands
         .slice(1)
@@ -1775,11 +2190,11 @@ test("Marina track review uses mph and trail colours and filters playback by tra
 
     const toolbar = panel.locator(".stop-review__toolbar");
     const toolbarLabels = await toolbar
-      .locator("summary, button")
+      .locator("summary, [data-stop-loop], [data-stop-play]")
       .allTextContents();
     assert.deepEqual(toolbarLabels, ["Types", "Loop", "Playlist"]);
     const buttons = await toolbar
-      .locator("summary, button")
+      .locator("summary, [data-stop-loop], [data-stop-play]")
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON()),
       );
@@ -1814,7 +2229,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     assert.ok(cameraBounds.width < 85);
   };
   await checkLayout();
-  assert.match(await car.innerText(), /^Car\s+0$/);
+  assert.match(await car.innerText(), /^car-a Car\s+0$/);
   assert.equal(await survey.isVisible(), false);
   assert.equal(await share.isVisible(), false);
   const map = page.locator(".sv-flight-map");
@@ -1835,39 +2250,42 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     await page.locator("[data-survey-repeat] + [data-survey-next]").count(),
     1,
   );
-  const segments = await chart
-    .locator(".stop-series")
-    .evaluateAll((paths) =>
-      paths.map((element) => [
-        element.dataset.stopSpeedTier,
-        element.getAttribute("stroke"),
-        element.getAttribute("d"),
-      ]),
-    );
-  assert.deepEqual(
-    segments.map(([tier, colour]) => [tier, colour]),
-    [
-      ["near-stop", "#86efac"],
-      ["slow", "#10b981"],
-      ["moderate", "#bc98f2"],
-      ["under", "#38bdf8"],
-      ["over", "#dc7840"],
-      ["high", "#f25f5c"],
-      ["extreme", "#ffffff"],
-    ],
-  );
+  const gradient = chart.locator("linearGradient");
+  assert.equal(await gradient.getAttribute("x1"), "34");
   assert.equal(
-    segments.reduce(
-      (count, [, , trace]) => count + trace.split("L").length - 1,
+    await gradient.getAttribute("y1"),
+    await gradient.getAttribute("y2"),
+  );
+  const stops = await chart
+    .locator("linearGradient stop")
+    .evaluateAll((nodes) => [
+      ...new Set(nodes.map((stop) => stop.getAttribute("stop-color"))),
+    ]);
+  assert.deepEqual(stops, [
+    "#06B6D4",
+    "#10B981",
+    "#F59E0B",
+    "#F97316",
+    "#EF4444",
+  ]);
+  const series = chart.locator(".stop-series");
+  for (const path of await series.all()) {
+    assert.match(await path.getAttribute("stroke"), /^url\(#stop-speed-scale-/);
+  }
+  const segments = await series.evaluateAll((paths) =>
+    paths.reduce(
+      (count, path) => count + path.getAttribute("d").split("L").length - 1,
       0,
     ),
-    7,
   );
+  assert.equal(segments, 7);
+  assert.equal(await chart.locator("[data-stop-harm-threshold]").count(), 1);
+  assert.equal(await legend.locator("[data-speed-tone]").count(), 6);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await chart.waitFor({ state: "visible" });
   await checkSpeedGrid(50);
-  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
   await checkLayout();
   assert.ok(await survey.getByText("SURVEY", { exact: true }).isVisible());
   assert.ok(await share.isVisible());
@@ -2188,3 +2606,117 @@ test(
     }
   },
 );
+
+test("listed surveys share track review and link to their speed histogram", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/surveys/", { waitUntil: "domcontentloaded" });
+  assert.equal(await page.locator('a[href*="/soma1/"]').count(), 0);
+  for (const site of ["ashbury-downey", "marina-broderick"]) {
+    await page.goto(server.url + `/surveys/${site}/`, {
+      waitUntil: "domcontentloaded",
+    });
+    const panel = page.getByRole("region", { name: "Tracks", exact: true });
+    const link = panel.getByRole("link", { name: /Speed histogram/ });
+    await link.waitFor({ state: "visible" });
+    await link.click();
+    const target = await link.getAttribute("href");
+    assert.equal(new URL(page.url()).hash, target);
+    assert.ok(
+      await page.locator(target).locator(".sv-chart--histogram").isVisible(),
+    );
+  }
+});
+
+test("track metrics and looping are shared across desktop, compact and fullscreen", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/surveys/marina-broderick/", {
+    waitUntil: "domcontentloaded",
+  });
+  const panel = page.locator("[data-stop-review]");
+  const chart = panel.getByRole("img", {
+    name: "Selected track speed over time",
+  });
+  const metric = panel.getByRole("combobox", { name: "Track metric" });
+  const histogram = panel.locator("[data-stop-distribution]");
+  const loop = panel.getByRole("button", { name: "Loop", exact: true });
+  const filter = panel.getByText("Types", { exact: true });
+  const sort = panel.getByRole("combobox", { name: "Track list order" });
+  await histogram.getByRole("img").waitFor();
+  assert.equal(await panel.getAttribute("data-survey-review-view"), "desktop");
+  assert.match(await histogram.textContent(), /Counted junction lanes/);
+  const below = await page
+    .locator("[data-family=speed] .sv-chart--histogram")
+    .first()
+    .innerHTML();
+  await metric.selectOption("maximum");
+  assert.match(await histogram.textContent(), /Maximum speed distribution/);
+  assert.match(await histogram.textContent(), /Whole track/);
+  assert.equal(
+    await page
+      .locator("[data-family=speed] .sv-chart--histogram")
+      .first()
+      .innerHTML(),
+    below,
+  );
+
+  await filter.press("Enter");
+  await sort.selectOption("minimum");
+  await sort.press("Escape");
+  const reviewed = panel.locator('[data-stop-candidate="2r"]');
+  const more = panel.getByRole("button", { name: "Show more tracks" });
+  while (!(await reviewed.count()) && (await more.isVisible()))
+    await more.press("Enter");
+  await reviewed.press("Enter");
+  assert.match(
+    await reviewed.getAttribute("aria-label"),
+    /maximum speed .*track 002r/,
+  );
+  assert.equal(await chart.locator("[data-stop-crossing-approach]").count(), 0);
+  assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
+  assert.equal(await chart.locator(".stop-harm-threshold-label").count(), 0);
+  await loop.press("Enter");
+
+  await page.setViewportSize({ width: 850, height: 900 });
+  await panel.locator("[data-stop-distribution-toggle]").waitFor();
+  assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
+  assert.equal(await histogram.isVisible(), false);
+  await panel.locator("[data-stop-distribution-toggle]").press("Enter");
+  assert.ok(await histogram.getByRole("img").isVisible());
+  assert.equal(await chart.isVisible(), false);
+  assert.equal(await metric.inputValue(), "maximum");
+
+  await page.getByRole("button", { name: "Full screen" }).press("Enter");
+  await panel
+    .locator("[data-stop-crossing-approach]")
+    .waitFor({ state: "attached" });
+  assert.equal(
+    await panel.getAttribute("data-survey-review-view"),
+    "fullscreen",
+  );
+  assert.ok(await histogram.isVisible());
+  assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 1);
+  assert.equal(await reviewed.getAttribute("aria-pressed"), "true");
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+
+  const other = panel
+    .locator('[data-stop-candidate]:not([data-stop-candidate="2r"])')
+    .first();
+  await other.press("Enter");
+  assert.equal(await other.getAttribute("aria-pressed"), "true");
+  assert.equal(await loop.getAttribute("aria-pressed"), "true");
+  assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
+});

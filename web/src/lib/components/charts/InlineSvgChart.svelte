@@ -102,8 +102,11 @@
 
 		const theme: InlineSvgChartTheme = isDashboardDarkTheme ? 'dark' : 'light';
 		const colours = theme === 'dark' ? resolveInlineSvgChartDarkColours(frameElement) : undefined;
-		const themedSvg =
-			themeMode === 'dashboard' ? transformInlineSvgChartSvg(sourceSvg, theme, colours) : sourceSvg;
+		const themedSvg = transformInlineSvgChartSvg(
+			sourceSvg,
+			themeMode === 'dashboard' ? theme : 'light',
+			colours
+		);
 
 		revokeImageUrl();
 		imageUrl = buildInlineSvgChartBlobUrl(themedSvg);

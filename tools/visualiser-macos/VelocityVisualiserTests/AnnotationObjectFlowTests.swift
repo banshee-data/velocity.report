@@ -47,7 +47,8 @@ enum SyntheticPack {
         intensities: [[UInt8]]? = nil, hasIntensity: Bool = true, directory: URL? = nil,
         sampleIntensity: [Bool?]? = nil, sourceStride: Int = 2,
         packets explicitPackets: [UInt64]? = nil, frames explicitFrames: [Frame]? = nil,
-        run: String = "synthetic.vrlog", configHash: String? = nil
+        run: String = "synthetic.vrlog", configHash: String? = nil,
+        firstTimestampNs: Int64 = 1_000_000_000
     ) throws -> URL {
         // The frames: each sample on packets of its own, its points on the
         // first returns of its first packet onwards.
@@ -97,7 +98,7 @@ enum SyntheticPack {
             entries.append(
                 """
                 {"sample_id": \(id), "source_ordinal": \(sourceStride * id + 1), "source_frame_id": \(100 + id), \
-                "timestamp_ns": \(1_000_000_000 + id * 100_000_000), "sensor_id": "synthetic", \
+                "timestamp_ns": \(firstTimestampNs + Int64(id) * 100_000_000), "sensor_id": "synthetic", \
                 "point_count": \(points.count), "byte_offset": \(offset)\(presence)\(range)}
                 """)
         }

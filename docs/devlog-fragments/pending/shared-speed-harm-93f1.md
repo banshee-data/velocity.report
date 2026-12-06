@@ -1,0 +1,2 @@
+- Unified web speed colours across surveys and the homepage, added a speed-tier legend and a 20 mph chart guide, and improved replay contrast with ground ribbons and dimmed Google scenery.
+- Applied shared track review and speed annotations across public surveys, restored the Marina–Broderick histogram, and removed Soma1 from survey discovery.

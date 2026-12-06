@@ -94,7 +94,7 @@ struct MaskReviewTests {
         #expect(referenceTruth(session.sidecar).isEmpty)
     }
 
-    @Test func reviewingEveryFrameTurnsWhatWasFilledInIntoAgreed() throws {
+    @Test func reviewingEveryFrameTurnsWhatWasFilledInIntoAgreed() async throws {
         let frame = SyntheticPack.car(at: .zero) + SyntheticPack.wall
         let (session, dir) = try openSession([frame, frame, frame])
         defer { removePack(dir) }
@@ -118,7 +118,7 @@ struct MaskReviewTests {
         // has its creation from the pack, the fill, and the review.
         #expect(session.sidecar.revision == 3)
         #expect(
-            session.revisionHistory().map(\.operation) == [
+            await session.revisionHistory().map(\.operation) == [
                 "create_from_pack", "apply_fixed_mask", "review_object_masks",
             ])
     }

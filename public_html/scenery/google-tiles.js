@@ -5,7 +5,7 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { Group, Matrix3, Raycaster, Vector2, Vector3 } from "three";
+import { EdgesGeometry, Matrix3, Raycaster, Vector2, Vector3 } from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -16,37 +16,28 @@ import {
   LANE_CLEARANCE_M,
 } from "../src/js/scene-road-alignment.js";
 
-export function createTrackOutline(edges, colour) {
-  const geometry = new LineSegmentsGeometry().fromEdgesGeometry(edges);
-  const group = new Group();
-  const stroke = (color, linewidth, order) => {
-    const material = new LineMaterial({
-      color,
-      linewidth,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    const line = new LineSegments2(geometry, material);
-    line.renderOrder = order;
-    group.add(line);
-    return material;
-  };
-  // Width is in screen pixels, so a distant box keeps its contrast.
-  const casing = stroke(0x11181f, 5, 8);
-  const front = stroke(colour, 2.5, 9);
+export function createRoadMarkingCasing(mark) {
+  const perimeter = new EdgesGeometry(mark.geometry);
+  const geometry = new LineSegmentsGeometry().fromEdgesGeometry(perimeter);
+  perimeter.dispose();
+  const material = new LineMaterial({
+    color: 0x000000,
+    // The colour pass covers the inner half of this two-pixel stroke.
+    linewidth: 2,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const line = new LineSegments2(geometry, material);
+  line.renderOrder = mark.renderOrder - 0.0625;
+  line.visible = false;
+  mark.add(line);
   return {
-    group,
-    setColour: (color) => front.color.setHex(color),
-    setOpacity(opacity) {
-      casing.opacity = opacity;
-      front.opacity = opacity;
-    },
+    line,
     dispose() {
-      group.removeFromParent();
-      casing.dispose();
-      front.dispose();
+      line.removeFromParent();
+      material.dispose();
       geometry.dispose();
     },
   };
@@ -236,9 +227,31 @@ export function createSceneryLayer({
   const tiles = new TilesRenderer(rootURL);
   let foreground;
   const viewport = new Vector2();
-  tiles.addEventListener("load-model", ({ scene: model }) =>
-    foreground?.apply(model),
-  );
+  const shaded = new WeakSet();
+  tiles.addEventListener("load-model", ({ scene: model }) => {
+    model.traverse((node) => {
+      for (const material of [node.material].flat()) {
+        if (!material || shaded.has(material)) continue;
+        shaded.add(material);
+        const compile = material.onBeforeCompile;
+        const cacheKey = material.customProgramCacheKey();
+        material.customProgramCacheKey = () => `${cacheKey}:scenery-contrast`;
+        material.onBeforeCompile = (shader, renderer) => {
+          compile.call(material, shader, renderer);
+          // Match CSS brightness(.65) saturate(.4) in display colour space.
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <colorspace_fragment>",
+            `#include <colorspace_fragment>
+              vec3 imagery = gl_FragColor.rgb;
+              float grey = dot(imagery, vec3(0.213, 0.715, 0.072));
+              gl_FragColor.rgb = 0.65 * mix(vec3(grey), imagery, 0.4);`,
+          );
+        };
+        material.needsUpdate = true;
+      }
+    });
+    foreground?.apply(model);
+  });
   const decoderBase = new URL("./decoders/", import.meta.url);
   const draco = new DRACOLoader().setDecoderPath(
     new URL("draco/", decoderBase).href,

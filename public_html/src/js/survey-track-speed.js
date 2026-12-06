@@ -1,26 +1,11 @@
-import { roadUserKind, SCENE_COLOURS } from "./scene-colours.js";
+import { roadUserKind } from "./scene-colours.js";
 import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
+import {
+  SPEED_HARM_BANDS as TRACK_SPEED_BANDS,
+  getSpeedHarmBand as trackSpeedBand,
+} from "./speed-harm.js";
 
-export const TRACK_SPEED_BANDS = [
-  ["near-stop", 0, "0–<0.5", 0x86efac],
-  ["slow", 0.5, "0.5–<5", SCENE_COLOURS.walking],
-  ["moderate", 5, "5–<10", SCENE_COLOURS.surveyCycle],
-  ["under", 10, "10–<20", SCENE_COLOURS.surveyCarSlow],
-  ["over", 20, "20–<30", SCENE_COLOURS.surveyCarFast],
-  ["high", 30, "30–<40", SCENE_COLOURS.surveyCarHigh],
-  ["extreme", 40, "40+", SCENE_COLOURS.surveyCarExtreme],
-].map(([key, from, label, colour]) => ({
-  key,
-  from,
-  label,
-  colour,
-  css: `#${colour.toString(16).padStart(6, "0")}`,
-}));
-
-export function trackSpeedBand(speed, mphPerUnit = 1) {
-  if (!Number.isFinite(speed) || speed < 0) return null;
-  return TRACK_SPEED_BANDS.findLast(({ from }) => speed >= from / mphPerUnit);
-}
+export { TRACK_SPEED_BANDS, trackSpeedBand };
 
 /** Use the same sampled-speed label in badges, cards and graph details. */
 export function formatTrackSpeed(mph) {
@@ -38,13 +23,18 @@ export function hasSampledTrackSpeed({ spd, mspd, support }) {
 }
 
 /** Count one ID per interval, using its highest speed and prevailing mode. */
-export function trackSpeedCounts(frames, { buckets, bucket_seconds: seconds }) {
+export function trackSpeedCounts(
+  frames,
+  { buckets, bucket_seconds: seconds },
+  reviewFrame,
+) {
   const intervals = buckets.map(() => ({ frames: 0, peaks: new Map() }));
   for (const frame of frames) {
     const interval = intervals[Math.floor(frame.t / 1e6 / seconds)];
     if (!interval) continue;
     interval.frames++;
-    for (const { id, spd, c } of frame.tr ?? []) {
+    const reviewed = reviewFrame ? reviewFrame(frame) : frame;
+    for (const { id, spd, c } of reviewed.tr ?? []) {
       if (id == null) continue;
       const track = interval.peaks.get(id) ?? {
         speed: -1,

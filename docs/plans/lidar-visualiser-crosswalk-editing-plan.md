@@ -7,17 +7,28 @@ Extend the Street Painter so an operator can trace a crosswalk, edit it on a lat
 
 ## Marina spike results
 
-The Marina debug view reads the [versioned review geometry](../../public_html/src/js/marina-review-geometry.json). The homepage and survey analysis use its same sensor-XY scoring ring. The web debug editor holds a draft until the operator downloads it. Replace that file with the reviewed download and rebuild to publish the overlay and scores together. Closing the editor switches the 3D overlay back to the published version. This is a Git review path for the static site.
+The Marina debug view reads the [versioned review geometry](../../public_html/src/js/marina-review-geometry.js). The homepage and survey analysis use its same sensor-XY scoring ring. The web debug editor downloads a JSON draft. Review it, update the data in the browser module and rebuild to publish the overlay and scores together. Closing the editor switches the 3D overlay back to the published version. This is a Git review path for the static site.
 
-Use `/surveys/marina-broderick/?dev=true&debug=true`, then open **Developer alignment → Crosswalks and scoring outline** below the player. The amber ring is the Broderick approach crosswalk. Add a crossing by clicking its corners and choosing **Finish crosswalk**. Select a ring to drag its handles or enter sensor coordinates. Insertion adds a midpoint after the selected vertex. **Clear crosswalk** removes the selected crossing from the draft. **Download geometry** checks the rings and includes any removals. Reload after building the reviewed file to check the new result. Add `dev=false` to turn off the remembered developer panel.
+Use `/surveys/marina-broderick/?dev=true&debug=true`, then open **Developer alignment → Crosswalks and scoring outline** below the player. Both crossings appear by default as white paint vectors in the survey replay. Use the Crosswalks layer switch to hide them. The editor shows an amber outline around each crossing. Add a crossing by clicking its corners and choosing **Finish crosswalk**. Select a ring to drag its handles or enter sensor coordinates. Insertion adds a midpoint after the selected vertex. **Clear crosswalk** removes the selected crossing from the draft. **Download geometry** checks the rings and includes any removals. Reload after building the reviewed file to check the new result. Add `dev=false` to turn off the remembered developer panel.
 
-In VV, place the Marina reference and select **Paint streets → Surface → crossing**. Open a saved crossing with Select. Move or insert a vertex and save with an author. Delete and save to clear a feature. To bring a saved VV revision into the web draft, capture its Gerardus feature ID to a separate file, review the diff and replace the canonical file.
+In VV, place the Marina reference and select **Paint streets → Surface → crossing**. The saved crossing shows its white paint at the recorded stripe widths. Open a saved crossing with Select. Move or insert a vertex and save with an author. Delete and save to clear a feature. To bring a saved VV revision into the web draft, capture its Gerardus feature ID to a separate file, review the diff and update the web export.
 
 ```sh
-python3 tools/s2-archive/capture-marina-crosswalk.py gms:FEATURE_ID 'Broderick approach' > /tmp/marina-review-geometry.json
+python3 tools/s2-archive/capture-marina-crosswalk.py \
+  gms:FEATURE_ID 'Broderick approach' --module > /tmp/marina-review-geometry.js
 ```
 
-The initial capture follows ground-classified USGS 3DEP intensity (`sf-b23`, Gerardus aerial asset `sha256:4881cf62f0b0d8259e3816f4e5f2b19ac3a7904189c9f384a848359913e7b728`). The operator view uses an 82 × 90 m crop projected into the recording's sensor XY using the accepted pose. It shows intensity from class 2 returns with nonzero intensity, binned at 12 pixels per metre and resized for display. The western painted crossing is clearly resolved. The date of the imagery and the source pixels limit what can be asserted about current paint.
+For homepage edge edits, open `/?debug=true` and download the reviewed draft. Apply it to the local Gerardus service with `grpcurl` installed. This updates both existing crossing revisions in one request and rejects a draft based on an older revision. The command writes the saved geometry back out for web review.
+
+```sh
+python3 tools/s2-archive/capture-marina-crosswalk.py \
+  --apply ~/Downloads/marina-review-geometry.json --author 'Survey reviewer' --module \
+  > /tmp/marina-review-geometry.js
+```
+
+Gerardus stores the stripe endpoints and widths on each crossing revision in the `crosswalk_paint_enu_v1` tag. Values are in the site's east, north, up frame and use the same placement as the crossing. VV draws the bands at those heights, and the web exporter transforms the endpoints back into sensor XY. The transfer uses the ground-draped outline's local plane for endpoint heights. The browser previews outlines and paint together and exports a draft for review before the local write.
+
+The initial capture follows ground-classified USGS 3DEP intensity (`sf-b23`, Gerardus aerial asset `sha256:4881cf62f0b0d8259e3816f4e5f2b19ac3a7904189c9f384a848359913e7b728`). The operator view uses an 82 × 90 m crop projected into the recording's sensor XY using the accepted pose. It shows intensity from class 2 returns with nonzero intensity, binned at 12 pixels per metre and resized for display. Both striped crosswalks are clearly resolved. The Broderick outline follows the stripes across the side street, and the Marina Boulevard outline follows the stripes across the boulevard. The thin stop bar on the opposite boulevard approach is visible as a separate marking. The white stripes drape onto the survey surface. A common axis, width and pitch for each crossing give seven stripes on Broderick and twelve on Marina Boulevard. The Marina fit includes two faint stripe positions at the regular pitch. The paint coordinates are stored alongside the review rings, so editing a review boundary leaves the traced paint in place. The date of the imagery and the source pixels limit what can be asserted about current paint.
 
 Gerardus's isolated Marina copy supplied the create, exact retry, reload, edit, stale rejection and remove checks. A fresh capture of the seed feature through its site-frame HTTP view differed from the gRPC seed by at most 0.000056 m in plan after coordinate rounding. This is the transfer error. Absolute field alignment remains unmeasured. The spike stores a crossing outline in VV and one editable closed outline per crossing on the web.
 

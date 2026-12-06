@@ -1,6 +1,8 @@
-import { surveySpeedTier } from "./survey-model.js";
-
-const SPEED_RED = 0xf25f5c;
+import {
+  getSpeedHarmBand,
+  SPEED_HARM_BANDS,
+  SPEED_HARM_BY_KEY,
+} from "./speed-harm.js";
 
 // Shared colour roles for the game, the homepage illustration and the surveys.
 // The site stylesheet exposes these same values to the DOM.
@@ -13,13 +15,10 @@ export const SCENE_COLOURS = Object.freeze({
   vehicle: 0xf2504b,
   vehicleShade: 0x7f2a33,
   cycle: 0x6aa9ff,
-  surveyCarSlow: 0x38bdf8,
-  surveyCarFast: 0xdc7840,
+  surveyCarSlow: SPEED_HARM_BY_KEY.human.colour,
+  surveyCarFast: SPEED_HARM_BY_KEY.over.colour,
   surveyCycle: 0xbc98f2,
   surveyBird: 0x9d9ba3,
-  surveyCarHigh: SPEED_RED,
-  surveyCarExtreme: 0xffffff,
-  speedP98: SPEED_RED,
   walking: 0x10b981,
   primary: 0x10b981,
   primaryInk: 0x07090c,
@@ -71,41 +70,19 @@ export function sceneTrackColour(className) {
   return SCENE_COLOURS.dynamic;
 }
 
-const SURVEY_COLOUR_ROLES = {
-  under: "surveyCarSlow",
-  over: "surveyCarFast",
-  high: "surveyCarHigh",
-  extreme: "surveyCarExtreme",
-};
 export function surveyPinColour(tone) {
   return SURVEY_CAR_COLOURS[tone] ?? 0x7c8898;
 }
 
 export const SURVEY_CAR_COLOURS = Object.freeze(
-  Object.fromEntries(
-    Object.entries(SURVEY_COLOUR_ROLES).map(([tier, role]) => [
-      tier,
-      SCENE_COLOURS[role],
-    ]),
-  ),
+  Object.fromEntries(SPEED_HARM_BANDS.map(({ key, colour }) => [key, colour])),
 );
 export const SURVEY_CAR_CSS_COLOURS = Object.freeze(
-  Object.fromEntries(
-    Object.entries(SURVEY_COLOUR_ROLES).map(([tier, role]) => [
-      tier,
-      SCENE_CSS_COLOURS[role],
-    ]),
-  ),
+  Object.fromEntries(SPEED_HARM_BANDS.map(({ key, css }) => [key, css])),
 );
 
 export function surveyTrackColour(className, speed, mphPerUnit = 1) {
-  const kind = roadUserKind(className);
-  if (kind === "vehicle")
-    return (
-      SURVEY_CAR_COLOURS[surveySpeedTier(speed, mphPerUnit)] ??
-      SCENE_COLOURS.dynamic
-    );
-  if (kind === "cycle") return SCENE_COLOURS.surveyCycle;
-  if (className === "bird") return SCENE_COLOURS.surveyBird;
-  return sceneTrackColour(className);
+  return (
+    getSpeedHarmBand(speed, mphPerUnit)?.colour ?? sceneTrackColour(className)
+  );
 }

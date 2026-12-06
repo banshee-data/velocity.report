@@ -1,0 +1,1 @@
+- Moved the full-survey link into the Marina homepage scene, removed the replay mini-map and crossing headline, and calculated Max across each full track.

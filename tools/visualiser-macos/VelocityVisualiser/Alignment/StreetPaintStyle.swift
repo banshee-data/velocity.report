@@ -240,6 +240,16 @@ enum StreetPaintStyle {
         case .surface, .stopZone:
             out.fill(points, colour: SIMD4(colour.x, colour.y, colour.z, fillAlpha))
             out.polyline(points, closed: true, colour: SIMD4(colour.x, colour.y, colour.z, 0.9))
+            if mark.tags[StreetUseTags.surface] == "crossing",
+                let paint = mark.tags[StreetUseTags.crosswalkPaint],
+                let stripes = try? JSONDecoder().decode([[Double]].self, from: Data(paint.utf8))
+            {
+                for stripe in stripes where stripe.count == 7 && stripe[6] > 0 {
+                    let start = SIMD3(stripe[0], stripe[1], stripe[2])
+                    let end = SIMD3(stripe[3], stripe[4], stripe[5])
+                    out.band([start, end], width: stripe[6], colour: SIMD4(repeating: 1))
+                }
+            }
         case .parkingSpace:
             out.fill(points, colour: SIMD4(colour.x, colour.y, colour.z, 0.12))
             out.polyline(points, closed: true, colour: colour)

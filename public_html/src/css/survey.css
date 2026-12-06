@@ -297,22 +297,6 @@ body:has(.sv-shell) {
   height: 9px;
   border-radius: 2px;
 }
-[data-median-tone="under"],
-[data-speed-tone="under"] {
-  --speed-band: var(--scene-survey-car-slow);
-}
-[data-median-tone="over"],
-[data-speed-tone="over"] {
-  --speed-band: var(--scene-survey-car-fast);
-}
-[data-median-tone="high"],
-[data-speed-tone="high"] {
-  --speed-band: var(--scene-survey-car-high);
-}
-[data-median-tone="extreme"],
-[data-speed-tone="extreme"] {
-  --speed-band: var(--scene-survey-car-extreme);
-}
 .sv-swatch {
   background: var(--speed-band, var(--mute));
 }
@@ -2398,6 +2382,7 @@ body:has(.sv-shell) {
     border-bottom: 1px solid rgba(207, 227, 232, 0.48);
   }
   .sv-lens--scene [data-collapsed] .sv-lens__summary,
+  .sv-lens--scene [data-collapsed] .stop-review__tracks,
   .sv-lens--scene
     .sv-lens__summary:not(:has(.sv-lens__headline:not([hidden]))) {
     display: none;
@@ -2608,21 +2593,55 @@ body:has(.sv-shell) {
 .stop-review__tracks {
   display: grid;
   gap: 5px;
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px solid var(--line-2);
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line-2);
 }
 .stop-review__toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }
 .stop-review__columns {
   display: grid;
+  grid-template-areas: "plot tracks legend";
   grid-template-columns: minmax(0, 1fr) clamp(112px, 29%, 250px) max-content;
   gap: 8px;
 }
-.scene-page--stop-review .sv-lens__transport .stop-review__legend {
+:is([data-survey-review-view="desktop"], [data-survey-review-view="fullscreen"])
+  .stop-review__columns {
+  grid-template-areas: "plot tracks distribution legend";
+  grid-template-columns: minmax(0, 1fr) minmax(116px, 19%) minmax(
+      148px,
+      24%
+    ) max-content;
+}
+.stop-review__plot {
+  grid-area: plot;
+}
+.stop-review__list {
+  grid-area: tracks;
+}
+.stop-review__legend {
+  grid-area: legend;
+}
+.stop-review__distribution {
+  grid-area: distribution;
+  min-width: 0;
+}
+[data-survey-review-view="compact"] .stop-review__distribution {
+  grid-area: plot;
+}
+.stop-review__distribution svg {
+  display: block;
+  width: 100%;
+  height: 100px;
+}
+.stop-review__metric {
+  color-scheme: dark;
+}
+.sv-lens__transport .stop-review__legend {
   display: grid;
   align-content: start;
   gap: 2px;
@@ -2632,9 +2651,10 @@ body:has(.sv-shell) {
   font-size: 0.65rem;
   white-space: nowrap;
 }
-.stop-review__legend .scene-timeline__axis {
-  opacity: 1;
-  color: var(--mute);
+.stop-review__legend .speed-harm-legend {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 .stop-review__legend i {
   flex: none;
@@ -2758,13 +2778,13 @@ body:has(.sv-shell) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stop-review__minimum {
+.stop-review__metric-value {
   color: var(--mute);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.stop-review__row[data-stop-highlight] .stop-review__minimum {
+.stop-review__row[data-stop-highlight] .stop-review__metric-value {
   font-weight: 700;
 }
 .stop-review__more {
@@ -2773,7 +2793,7 @@ body:has(.sv-shell) {
 .stop-review__plot {
   min-width: 0;
 }
-.stop-review__plot h3 {
+:is(.stop-review__plot, .stop-review__distribution) h3 {
   margin: 0 0 2px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -2836,6 +2856,12 @@ body:has(.sv-shell) {
   .stop-review__columns {
     grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 128px) max-content;
     gap: 6px;
+  }
+  [data-survey-review-view="fullscreen"] .stop-review__columns {
+    grid-template-areas:
+      "plot tracks"
+      "distribution legend";
+    grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 150px);
   }
   .stop-review__row {
     padding-inline: 4px;

@@ -172,12 +172,26 @@ The Google renderer uses a spread of supported lane stations as visual controls.
 loaded mesh within four metres either side of each control, filters steep faces and requires a
 consistent offset across at least 60% of the controls, with a minimum of five. It applies the
 height correction to the scenery render group in memory. Lane and replay data use the survey
-frame. A depth test shows solid marks where the lane is clear and dashes where a foreground
-surface hides it. Both forms follow the **Lane geometry** switch and the recording’s placement coverage.
+frame. With imagery visible, the solid lane marks, direction arrows and crosswalk paint draw
+over the scenery at their survey positions. The **Lane geometry** and **Crosswalk markings**
+switches continue to control their respective overlays. Approved time windows still apply to
+the survey lanes.
 The **Developer alignment** panel shows whether the imagery found a usable fit and how many
 controls matched. Each fit is specific to a loaded set of tiles and a camera view.
 
-### Site checks
+### Marking draw checks
+
+On 4 December 2026, the live preview on port 8091 loaded Google imagery after opt-in.
+A wide Overhead camera in desktop Chromium checked 55 replay frames across the 24 registered
+surveys. The browser recorded 1,452 arrow draws across those frames with the scenery depth
+test disabled for the marks. The Marina homepage also drew its scoring outline, crossing paint
+and lane marks over live imagery at its normal opening camera. The legacy SOMA replay has no
+registered lane export.
+
+The check covered mark visibility inside the camera frame at the sampled playback times.
+It did not measure alignment against the imagery or assess every camera pose.
+
+### Earlier alignment checks
 
 The implementation uses saved `street_use` geometry from the native survey vector export.
 The table records the earlier pilot, when the reviewed lanes were carried in separate files.

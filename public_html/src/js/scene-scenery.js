@@ -36,6 +36,7 @@ function setImageryToggle(toggle, enabled) {
 export function mountGoogleConsent({
   panel,
   toggle,
+  acceptButton,
   revoke = panel.querySelector("[data-scenery-revoke]"),
   clickThrough = false,
   autoStart = true,
@@ -47,10 +48,15 @@ export function mountGoogleConsent({
   let acknowledged = storedAcknowledgment();
   let activeView = autoStart;
   toggle.disabled = !available;
+  if (acceptButton) acceptButton.disabled = !available;
   setImageryToggle(toggle, false);
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
     target?.addEventListener(event, handler, { signal });
+  const syncDisclosure = () => {
+    if (clickThrough) panel.toggleAttribute("data-acknowledged", acknowledged);
+  };
+  syncDisclosure();
 
   function onImagery() {
     setImageryToggle(toggle, true);
@@ -59,6 +65,7 @@ export function mountGoogleConsent({
 
   function accept() {
     acknowledged = true;
+    syncDisclosure();
     writeAcknowledgment(true);
     if (revoke) revoke.disabled = false;
     onImagery();
@@ -68,6 +75,7 @@ export function mountGoogleConsent({
     activeView = true;
     if (!storedAcknowledgment()) return;
     acknowledged = true;
+    syncDisclosure();
     if (revoke) revoke.disabled = false;
     const enabled =
       toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
@@ -81,16 +89,27 @@ export function mountGoogleConsent({
 
   function forget(message) {
     acknowledged = false;
+    syncDisclosure();
     if (revoke) revoke.disabled = true;
     off(message);
   }
 
   if (clickThrough) {
+    on(acceptButton, "click", () => {
+      if (
+        acceptButton.disabled ||
+        toggle.getAttribute("aria-pressed") === "true"
+      )
+        return;
+      if (acknowledged) onImagery();
+      else accept();
+      toggle.focus({ preventScroll: true });
+    });
     on(toggle, "click", () => {
       if (toggle.disabled) return;
       if (toggle.getAttribute("aria-pressed") === "true") off();
       else if (acknowledged) onImagery();
-      else accept();
+      else if (!acceptButton) accept();
     });
   } else {
     const allow = dialog.querySelector("[data-scenery-allow]");
@@ -168,6 +187,7 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  acceptButton,
   clickThrough = false,
   autoStart = true,
   cutawayToggle,
@@ -180,6 +200,7 @@ export function mountSceneScenery({
   renderer,
   geography,
   roadAlignment,
+  roadMarks = [],
   cutaway,
   onChange,
   signal,
@@ -193,7 +214,7 @@ export function mountSceneScenery({
   const { key } = panel.dataset;
   let request = 0;
   let layer = null;
-  let createOutline = null;
+  const roadCasings = [];
   let firstTileMs;
   let enabledAt;
   let lastStatsAt = -Infinity;
@@ -250,8 +271,8 @@ export function mountSceneScenery({
     request++;
     layer?.dispose();
     layer = null;
+    for (const casing of roadCasings.splice(0)) casing.dispose();
     resetCutaway();
-    createOutline = null;
     setImageryToggle(toggle, false);
     creditBar.hidden = true;
     credits.textContent = "";
@@ -283,7 +304,7 @@ export function mountSceneScenery({
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
     try {
-      const { createSceneryLayer, createTrackOutline } = await import(
+      const { createSceneryLayer, createRoadMarkingCasing } = await import(
         /* @vite-ignore */ SCENERY_BUNDLE
       );
       if (current !== request || signal.aborted) return;
@@ -292,8 +313,9 @@ export function mountSceneScenery({
         session,
         ...layerTarget(current),
       });
+      for (const mark of roadMarks)
+        roadCasings.push(createRoadMarkingCasing(mark));
       resetCutaway();
-      createOutline = createTrackOutline;
       onChange();
     } catch {
       if (current === request)
@@ -307,6 +329,7 @@ export function mountSceneScenery({
     consent = mountGoogleConsent({
       panel,
       toggle,
+      acceptButton,
       clickThrough,
       autoStart,
       revoke,
@@ -323,8 +346,7 @@ export function mountSceneScenery({
       consent?.enableRemembered();
     },
     transferTo(target) {
-      if (!layer || !target?.adopt({ key, layer, createOutline, enabledAt }))
-        return false;
+      if (!layer || !target?.adopt({ key, layer, enabledAt })) return false;
       layer = null;
       stop();
       return true;
@@ -334,7 +356,7 @@ export function mountSceneScenery({
         return false;
       active.layer.moveTo(layerTarget(++request));
       layer?.dispose();
-      ({ layer, createOutline, enabledAt } = active);
+      ({ layer, enabledAt } = active);
       resetCutaway();
       consent.inheritAcknowledgment();
       setImageryToggle(toggle, true);
@@ -359,6 +381,7 @@ export function mountSceneScenery({
         renderTarget,
       );
       const d = layer.diagnostics;
+      for (const { line } of roadCasings) line.visible = d.visible > 0;
       if (panel.dataset.roadAlignment !== d.road.state)
         panel.dataset.roadAlignment = d.road.state;
       const roadControls = `${d.road.matches}/${d.road.controls}`;
@@ -372,11 +395,11 @@ export function mountSceneScenery({
           ? "Google 3D imagery is visible."
           : "Loading Google 3D imagery…";
       showStatus(message, d.tileFailure || !d.visible);
-      const outline = d.visible ? createOutline : null;
-      if (!stats || diagnosticsPanel.hidden) return outline;
+      const visible = d.visible > 0;
+      if (!stats || diagnosticsPanel.hidden) return visible;
       const now = performance.now();
       if (d.visible && firstTileMs === undefined) firstTileMs = now - enabledAt;
-      if (now - lastStatsAt < 250) return outline;
+      if (now - lastStatsAt < 250) return visible;
       lastStatsAt = now;
       const { render, memory } = renderer.info;
       stats.textContent = [
@@ -390,7 +413,7 @@ export function mountSceneScenery({
         `Last draw ${render.calls} calls · ${render.triangles} triangles`,
         `Renderer resources ${memory.geometries} geometries · ${memory.textures} textures`,
       ].join("\n");
-      return outline;
+      return visible;
     },
   };
 }

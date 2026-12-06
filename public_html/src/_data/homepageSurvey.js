@@ -3,9 +3,35 @@ const fs = require("node:fs");
 const { sites } = require("./scenes.json");
 const { timelineFrames } = require("./surveys.js");
 
+function replayTrack(track) {
+  const { id, classification, start, end, samples, trackMaximum } = track;
+  return {
+    id,
+    classification,
+    start,
+    end,
+    trackMaximum,
+    samples: samples.map(
+      ({ time, speed, usable, coasted, gap, inMinimumBox }) => ({
+        time,
+        speed,
+        usable,
+        ...(coasted ? { coasted } : {}),
+        gap,
+        inMinimumBox,
+      }),
+    ),
+  };
+}
+
 module.exports = async () => {
   const { analyseStopFrames, captureCadence } =
     await import("../js/survey-stop-metrics.js");
+  const { marinaTrackReview } = await import("../js/marina-track-review.js");
+  const { formatSurveyTrackId } = await import("../js/survey-model.js");
+  const { marinaCrossingEncounter } =
+    await import("../js/marina-crossing-encounter.js");
+  const { marinaStraightBoxYaw } = await import("../js/marina-travel-lanes.js");
   const site = sites.find(({ id }) => id === "marina-broderick");
   if (!site)
     throw new Error(
@@ -15,20 +41,32 @@ module.exports = async () => {
   const part = path.join(dir, "part-000");
   const readPart = (name) =>
     JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
-  const tracks = analyseStopFrames(
-    timelineFrames(part, readPart("index.json").chunks),
-    captureCadence(readPart("header.json")),
-    { joinFragments: false },
-  );
+  const header = readPart("header.json");
+  const reviewFrame = marinaTrackReview(header);
+  const frames = timelineFrames(part, readPart("index.json").chunks);
+  const encounterFrames = [];
+  function* reviewedFrames() {
+    for (const frame of frames) {
+      const reviewed = reviewFrame ? reviewFrame(frame) : frame;
+      if (reviewFrame && reviewed.tr?.some(({ id }) => id === "2r"))
+        encounterFrames.push(reviewed);
+      yield reviewed;
+    }
+  }
+  const tracks = analyseStopFrames(reviewedFrames(), captureCadence(header), {
+    joinFragments: false,
+  });
   const granny = tracks.find(
     ({ id, classification }) => id === "13" && classification === "pedestrian",
   );
   if (!granny)
     throw new Error(
-      "The Marina–Broderick replay is missing Granny’s pedestrian track (13).",
+      "The Marina–Broderick replay is missing Grandma’s pedestrian track (13).",
     );
-  const { id, samples, start, end, classification, minimum, trackMinimum } =
-    granny;
+  // Like the identity review, this featured pair is bound to this recording.
+  const car = reviewFrame && tracks.find(({ id }) => id === "2r");
+  const encounter =
+    car && marinaCrossingEncounter(encounterFrames, car, granny);
   return {
     siteId: site.id,
     surveyPage: site.page,
@@ -36,12 +74,12 @@ module.exports = async () => {
     northAzimuthDeg: site.north_azimuth_deg,
     vantages: [
       {
-        azimuth_deg: 169.47079977647843,
-        polar_deg: 70.7084628717822,
-        zoom: 0.23698385792002744,
-        offset_x: 7.060168622274734,
-        offset_y: -7.123401935607509,
-        distance_m: 42.515280000000004,
+        azimuth_deg: 183.22201416831365,
+        polar_deg: 71.78665471547308,
+        zoom: 0.17398489422203117,
+        offset_x: 5.881680961407514,
+        offset_y: -17.668973865011015,
+        distance_m: 31.21316598751732,
       },
       {
         azimuth_deg: 90.88941436264719,
@@ -51,30 +89,41 @@ module.exports = async () => {
         offset_y: -16.148413410871765,
         distance_m: 42.515280000000004,
       },
+      {
+        azimuth_deg: 93.34535367873582,
+        polar_deg: 0,
+        zoom: 0.25032619404359424,
+        offset_x: 1.7956233903245118,
+        offset_y: -14.099662165857236,
+        distance_m: 44.90891626335674,
+      },
     ],
-    featuredTrack: {
-      id,
-      classification,
-      trackMinimum,
-      start,
-      end,
-      minimum,
-      samples: samples.map(
-        ({ time, x, y, speed, usable, gap, lane, inMinimumBox }) => ({
-          time,
-          x,
-          y,
-          speed,
-          usable,
-          gap,
-          lane,
-          inMinimumBox,
-        }),
-      ),
-    },
-    trackCards: tracks.map(({ id, start, end, trackMinimum }) => [
-      id,
-      [start, end, trackMinimum?.speed ?? null],
-    ]),
+    featuredTrack: { ...replayTrack(granny), trackMaximum: null },
+    openingTrack: car
+      ? {
+          ...replayTrack(car),
+          displayId: formatSurveyTrackId(car.id),
+          minimum: car.minimum,
+          trackMinimum: car.trackMinimum,
+          encounter,
+        }
+      : null,
+    trackCards: tracks.map((track) => {
+      const { id, start, end } = track;
+      const minimum = id === granny.id ? null : track.trackMinimum;
+      const maximum = id === granny.id ? null : track.trackMaximum;
+      return [
+        id,
+        [
+          start,
+          end,
+          minimum?.speed ?? null,
+          minimum?.time ?? null,
+          maximum?.speed ?? null,
+          maximum?.time ?? null,
+          marinaStraightBoxYaw(track) ?? null,
+        ],
+      ];
+    }),
   };
 };

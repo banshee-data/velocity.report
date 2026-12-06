@@ -1,12 +1,12 @@
-import { SCENE_CSS_COLOURS } from "./scene-colours.js";
+import { getSpeedHarmColor, speedHarmSegments } from "./speed-harm.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const METRICS = [
-  ["max", "Maximum", "#2d1e2f"],
-  ["p98", "p98", SCENE_CSS_COLOURS.speedP98],
-  ["p85", "p85", "#f7b32b"],
-  ["p50", "p50", "#fbd92f"],
+  ["max", "Maximum"],
+  ["p98", "p98"],
+  ["p85", "p85"],
+  ["p50", "p50"],
 ];
 
 /** Build the percentage geometry shared by the renderer and its tests. */
@@ -76,17 +76,24 @@ function renderHistogram(target, summary) {
   model.values.forEach((bucket, index) => {
     const barHeight = (bucket.percentage / model.ceiling) * plotHeight;
     const x = plot.left + index * slot + slot * 0.14;
-    const bar = svgElement("rect", {
-      x,
-      y: plot.bottom - barHeight,
-      width: Math.max(1, slot * 0.72),
-      height: barHeight,
-      class: "scene-speed__bar",
-    });
-    const title = svgElement("title");
-    title.textContent = `${bucket.start}-${bucket.end} mph: ${bucket.count} tracks (${bucket.percentage.toFixed(1)}%)`;
-    bar.append(title);
-    svg.append(bar);
+    const unit = Math.max(1, slot * 0.72) / (bucket.end - bucket.start);
+    for (const { start, end, band } of speedHarmSegments(
+      bucket.start,
+      bucket.end,
+    )) {
+      const bar = svgElement("rect", {
+        x: x + (start - bucket.start) * unit,
+        y: plot.bottom - barHeight,
+        width: (end - start) * unit,
+        height: barHeight,
+        fill: band.fillCss,
+        ...(band.key === "extreme" && { stroke: band.css }),
+      });
+      const title = svgElement("title");
+      title.textContent = `${bucket.start}-${bucket.end} mph: ${bucket.count} tracks (${bucket.percentage.toFixed(1)}%)`;
+      bar.append(title);
+      svg.append(bar);
+    }
 
     const label = svgElement("text", {
       x: plot.left + index * slot + slot / 2,
@@ -112,12 +119,12 @@ function renderHistogram(target, summary) {
 
 function renderTable(target, summary) {
   target.replaceChildren();
-  for (const [key, label, colour] of METRICS) {
+  for (const [key, label] of METRICS) {
     const row = document.createElement("tr");
     const heading = document.createElement("th");
     heading.scope = "row";
     const swatch = document.createElement("i");
-    swatch.style.background = colour;
+    swatch.style.background = getSpeedHarmColor(summary[key]) ?? "";
     swatch.setAttribute("aria-hidden", "true");
     heading.append(swatch, label);
     const value = document.createElement("td");

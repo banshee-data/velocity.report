@@ -75,6 +75,8 @@ enum StreetUseKind: String, CaseIterable, Sendable {
 /// The tag values each kind offers, as Gerardus's proto comments list them.
 enum StreetUseTags {
     static let surface = "surface"
+    // JSON rows [east0, north0, up0, east1, north1, up1, width] in site metres.
+    static let crosswalkPaint = "crosswalk_paint_enu_v1"
     static let laneType = "lane_type"
     static let widthM = "width_m"
     static let spaceType = "space_type"
