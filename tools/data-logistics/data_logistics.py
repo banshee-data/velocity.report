@@ -85,6 +85,7 @@ class GitInfo:
     pr: str = ""  # OPEN / MERGED / CLOSED / "" (none or unknown)
     worktree: bool = False  # a linked worktree (.git is a file)
     repo: str = ""  # main repository's top level, for linked worktrees
+    error: str = ""  # a git command whose answer the safety checks need failed
 
 
 @dataclass
@@ -154,10 +155,15 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
         return None
     g = GitInfo(worktree=dotgit.is_file())
     g.branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)[1].strip()
-    _, st = run(["git", "status", "--porcelain", "--ignore-submodules"], cwd=path)
+    # Submodules are inspected: an edit inside one shows as " M module" and counts as work.
+    rc, st = run(["git", "status", "--porcelain"], cwd=path)
+    if rc:
+        g.error = "git status failed"
     g.dirty = sum(1 for line in st.splitlines() if line and not ignored_status(line))
-    _, n = run(["git", "rev-list", "--count", *unpushed_refs(g.worktree)], cwd=path)
-    g.unpushed = int(n.strip() or 0)
+    rc, n = run(["git", "rev-list", "--count", *unpushed_refs(g.worktree)], cwd=path)
+    if rc or not n.strip().isdigit():
+        g.error = g.error or "git rev-list failed"
+    g.unpushed = int(n.strip()) if n.strip().isdigit() else 0
     _, ct = run(["git", "log", "-1", "--format=%ct"], cwd=path)
     g.last_commit = float(ct.strip() or 0)
     _, common = run(
@@ -285,6 +291,8 @@ def blockers(
         why.append(f"changed {age(now - c.newest)} ago")
     g = c.git
     if g:
+        if g.error:
+            why.append(g.error)
         if g.pr == "OPEN":
             why.append("open PR")
         if g.dirty:
@@ -299,6 +307,8 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
     g = c.git
     if not g:
         return False, "not a git checkout - move it instead"
+    if g.error:
+        return False, f"git state unknown ({g.error})"
     if g.dirty:
         return False, f"{g.dirty} uncommitted changes"
     if g.unpushed:
@@ -413,6 +423,8 @@ def remove(c_path: str, git: Optional[dict]) -> None:
         c_path
     ):  # read-only trees (Go module cache) need write bits
         for name in dirs:
+            if os.path.islink(os.path.join(d, name)):
+                continue  # chmod would follow the link to a directory outside the tree
             try:
                 os.chmod(os.path.join(d, name), 0o755)
             except OSError:
@@ -476,19 +488,21 @@ def hash_paths(root: str, rels: Iterable[str]) -> Dict[str, str]:
     return out
 
 
+class WorkNotSaveable(RuntimeError):
+    """The checkout holds work that save cannot capture; copy the whole folder instead."""
+
+
 def work_paths(src: str) -> List[str]:
-    """Files a checkout would lose: modified, added and untracked (not ignored) paths."""
-    _, z = run(
-        [
-            "git",
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules",
-        ],
-        cwd=src,
+    """Files a checkout would lose: modified, added and untracked (not ignored) paths.
+
+    Raises WorkNotSaveable if git status fails, or if a submodule or nested repository has
+    changes: those are directories whose work the saved files and patch would not hold.
+    """
+    rc, z = run(
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=src
     )
+    if rc:
+        raise WorkNotSaveable("git status failed")
     parts = z.split("\0")
     paths, i = [], 0
     while i < len(parts):
@@ -503,7 +517,11 @@ def work_paths(src: str) -> List[str]:
             xy == "??" and any(seg in IGNORED_UNTRACKED for seg in Path(path).parts)
         ):
             continue
-        p = os.path.join(src, path)
+        p = os.path.join(src, path.rstrip("/"))
+        if os.path.isdir(p) and not os.path.islink(p):
+            raise WorkNotSaveable(
+                f"{path.rstrip('/')} is a submodule or nested repository with changes"
+            )
         if os.path.islink(p) or os.path.isfile(p):
             paths.append(path)
     return sorted(set(paths))
@@ -513,11 +531,16 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
     """Save a checkout's uncommitted files and unpushed commits to out, verified.
 
     out/files.tar holds every modified, added and untracked file as it is on disk;
-    out/changes.patch is `git diff HEAD --binary`; out/unpushed.bundle holds commits that are
+    out/changes.patch is `git diff HEAD --binary` and out/staged.patch is
+    `git diff --cached --binary` (the index, which can differ from the working file);
+    out/unpushed.bundle holds commits that are
     on no remote (git clone or git fetch from it); out/info.json records branch and HEAD.
     """
+    try:
+        paths = work_paths(src)
+    except WorkNotSaveable as e:
+        return False, f"{e} - use l to copy the whole checkout", {}
     os.makedirs(out, exist_ok=True)
-    paths = work_paths(src)
     expected = hash_paths(src, paths)
     log(f"  saving {len(paths)} changed files to {out}")
     tar_path = os.path.join(out, "files.tar")
@@ -532,17 +555,20 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
     probs = compare(expected, tar_manifest(tar_path))
     if probs:
         return False, f"files.tar: {len(probs)} problems, e.g. {probs[0]}", {}
-    p = subprocess.run(
-        ["git", "diff", "HEAD", "--binary"],
-        cwd=src,
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-    )
-    with open(os.path.join(out, "changes.patch"), "wb") as f:
-        f.write(p.stdout)
-    with open(os.path.join(out, "changes.patch"), "rb") as f:
-        if f.read() != p.stdout:
-            return False, "changes.patch did not read back identically", {}
+    # changes.patch: working tree against HEAD. staged.patch: the index against HEAD,
+    # which differs when a file was staged and then edited or reverted on disk.
+    for fname, args in (
+        ("changes.patch", ["git", "diff", "HEAD", "--binary"]),
+        ("staged.patch", ["git", "diff", "--cached", "--binary"]),
+    ):
+        p = subprocess.run(args, cwd=src, capture_output=True, stdin=subprocess.DEVNULL)
+        if p.returncode:
+            return False, f"{' '.join(args[:3])} failed", {}
+        with open(os.path.join(out, fname), "wb") as f:
+            f.write(p.stdout)
+        with open(os.path.join(out, fname), "rb") as f:
+            if f.read() != p.stdout:
+                return False, f"{fname} did not read back identically", {}
     refs = unpushed_refs(bool(git.get("worktree")))
     unpushed, problem = bundle_unpushed(src, refs, os.path.join(out, "unpushed.bundle"))
     if problem:
@@ -559,6 +585,51 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
     with open(os.path.join(out, "info.json"), "w") as f:
         json.dump(info, f, indent=1)
     return True, "", info
+
+
+# Where to look for symlinks that point into a folder before removing it. A link elsewhere
+# into the folder means other work refers to it by path; moving it would leave the link
+# dangling (and evidence only in an archive), so the move is refused until the reference is
+# updated. Database rows and configuration that name paths are not searched.
+REF_SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv"}
+
+
+def default_ref_roots(scan_roots: Iterable[str]) -> List[str]:
+    env = os.environ.get("DATA_LOGISTICS_REF_ROOTS", "")
+    if env:
+        return [r for r in env.split(":") if r]
+    return list(
+        dict.fromkeys([*scan_roots, str(HOME / "code"), str(HOME / ".local/state")])
+    )
+
+
+def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]]:
+    """(link, resolved target) for every symlink under roots, without following links."""
+    out: List[Tuple[str, str]] = []
+    for root in roots:
+        log(f"  indexing symlinks under {root}")
+        for d, dirs, files in os.walk(root):
+            dirs[:] = [
+                x
+                for x in dirs
+                if x not in REF_SKIP_DIRS or os.path.islink(os.path.join(d, x))
+            ]
+            for name in dirs + files:
+                p = os.path.join(d, name)
+                if os.path.islink(p):
+                    out.append((p, os.path.realpath(p)))
+    return out
+
+
+def references_into(src: str, links: Iterable[Tuple[str, str]]) -> List[str]:
+    """Symlinks outside src whose target is src or something inside it."""
+    real = os.path.realpath(src)
+    inside = lambda p: p == real or p.startswith(real + os.sep)  # noqa: E731
+    return sorted(
+        link
+        for link, target in links
+        if inside(target) and not inside(os.path.realpath(os.path.dirname(link)))
+    )
 
 
 DEST_SUFFIXES = (
@@ -622,8 +693,11 @@ def apply_step(
     log: Callable[[str], None] = print,
     snapshot: Optional[Callable[[], List[Tuple[str, str]]]] = None,
     pack_nas: bool = True,
+    links: Optional[List[Tuple[str, str]]] = None,
 ) -> Tuple[bool, str]:
     """Copy, verify, re-check and remove one folder. Returns (removed, reason).
+
+    links is a link_index() of the reference roots; a symlink there into the folder keeps it.
 
     Git state is read again here rather than trusted from the plan: a checkout can gain
     uncommitted files or commits between the scan and the move."""
@@ -650,6 +724,13 @@ def apply_step(
     busy = in_use()
     if busy:
         return False, busy
+    refs = references_into(src, links or [])
+    if refs:
+        more = f" and {len(refs) - 1} more" if len(refs) > 1 else ""
+        return (
+            False,
+            f"referenced by symlink {refs[0]}{more} - update the reference first",
+        )
     git, why = fresh_git()
     if why:
         return False, why
@@ -762,16 +843,20 @@ def apply_plan(
     log=print,
     snapshot=None,
     pack_nas: bool = True,
+    ref_roots: Optional[List[str]] = None,
 ) -> List[Tuple[Step, bool, str]]:
     def free() -> str:
         return human(shutil.disk_usage("/").free)
 
     log(f"internal free before: {free()}" + ("   (dry run)" if dry_run else ""))
+    roots = default_ref_roots(DEFAULT_ROOTS) if ref_roots is None else ref_roots
+    log("checking for symlinks that point into the selected folders")
+    links = link_index(roots, log)
     results = []
     for s in steps:
         log(f"{s.dest:6} {human(s.size):>7}  {s.path}")
         try:
-            ok, why = apply_step(s, lidar, nas, dry_run, log, snapshot, pack_nas)
+            ok, why = apply_step(s, lidar, nas, dry_run, log, snapshot, pack_nas, links)
         except Exception as e:  # keep going; the folder stays where it was
             ok, why = False, f"error: {e}"
         log(f"  -> {'REMOVED' if ok else 'KEPT'}: {why}")
@@ -998,7 +1083,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             plan = json.load(f)
         steps = [Step(**s) for s in plan["steps"]]
         lidar, nas = plan.get("lidar", a.lidar_dest), plan.get("nas", a.nas_dest)
-        res = apply_plan(steps, lidar, nas, a.dry_run, pack_nas=not a.no_pack)
+        res = apply_plan(
+            steps,
+            lidar,
+            nas,
+            a.dry_run,
+            pack_nas=not a.no_pack,
+            ref_roots=default_ref_roots(roots),
+        )
         return 0 if all(ok or a.dry_run for _, ok, _ in res) else 1
 
     def progress(p: str) -> None:
@@ -1040,7 +1132,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     if action == "save":
         print(f"run it with: {sys.argv[0]} apply {plan_path}")
         return 0
-    res = apply_plan(steps, a.lidar_dest, a.nas_dest, pack_nas=not a.no_pack)
+    res = apply_plan(
+        steps,
+        a.lidar_dest,
+        a.nas_dest,
+        pack_nas=not a.no_pack,
+        ref_roots=default_ref_roots(roots),
+    )
     return 0 if all(ok for _, ok, _ in res) else 1
 
 

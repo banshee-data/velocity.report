@@ -123,6 +123,36 @@ class GrowthTests(Base):
         self.assertIn("+100B", lines[1])
         self.assertTrue(any("(gone)" in line for line in lines))
 
+    def test_concurrent_thinning_cannot_break_a_report(self):
+        # The scanner thins on its own connection while the dashboard reads. Simulate a
+        # thin that deletes every sample right after growth() issues its first query.
+        for ago, size in ((W, 100), (D, 500), (H, 900), (0, 1000)):
+            self.put("/grow", NOW - ago, size)
+        real = self.conn
+
+        class Racing:
+            def __init__(self):
+                self.calls = 0
+
+            def execute(self, *args):
+                cur = real.execute(*args)
+                rows = cur.fetchall()
+                self.calls += 1
+                if self.calls == 1:
+                    with real:
+                        real.execute("DELETE FROM samples")
+                return iter_cursor(rows)
+
+        class iter_cursor(list):
+            def fetchall(self):
+                return list(self)
+
+            def fetchone(self):
+                return self[0] if self else None
+
+        rows = gr.growth(Racing(), NOW)
+        self.assertEqual(rows[0]["d24h"], 500)
+
     def test_signed(self):
         self.assertEqual(gr.signed(None), "new")
         self.assertEqual(gr.signed(0), "0")

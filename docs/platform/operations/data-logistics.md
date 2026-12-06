@@ -76,16 +76,19 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 
 `w` writes `<lidar dest>/<folder name>.work/` and verifies it before removing the checkout:
 
-| File              | Contents                                                               |
-| ----------------- | ---------------------------------------------------------------------- |
-| `files.tar`       | every modified, added and untracked file as it was on disk             |
-| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout             |
-| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local branch) |
-| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256  |
+| File              | Contents                                                                        |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `files.tar`       | every modified, added and untracked file as it was on disk                      |
+| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout                      |
+| `staged.patch`    | `git diff --cached --binary`: the index, which can differ from the file on disk |
+| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local branch)          |
+| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256           |
 
 `files.tar` is read back and every file's hash is checked; the bundle passes
 `git bundle verify`. Ignored files (build output, caches) are not saved. Use `l` for a
 checkout whose ignored files matter. Stashes in a standalone clone are not saved either.
+`w` refuses a checkout whose submodule or nested repository has changes, because those are
+whole directories the patch and file list do not capture; use `l` for those.
 
 To restore, fetch the bundle into a fresh clone, then unpack the files over it:
 
@@ -177,10 +180,14 @@ Anything older than 8 quarters (about two years) is dropped.
 - Hashing reads every byte twice per destination. A NAS copy over SMB runs at network speed,
   and lidar is a USB disk that other jobs share. Unpack a NAS `.tar` with `tar -xf` before
   using its files.
-- The tool moves whole top-level folders. It does not trace references into a folder from
-  databases, symlinks or configuration elsewhere. If other work refers to a folder by path,
-  move it to lidar and update those references, as the
+- Before running a plan, the tool indexes the symlinks under the scan roots, `~/code` and
+  `~/.local/state` (`DATA_LOGISTICS_REF_ROOTS` replaces that list) and keeps any folder that a
+  link from outside it points into: moving it would leave the link dangling. It does not
+  search databases, indexes or configuration for paths. If other work refers to a folder that
+  way, trace and update those references first, as the
   [storage policy](local-evidence-storage.md#cleanup-and-moves) describes.
+- Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and
+  `x` and `w` are refused. Edits inside a submodule count as uncommitted work.
 - `gh` must be signed in for the PR column. Without it the column is blank, and `x` treats
   the branch as having no open PR, so its other checks (uncommitted, unpushed) still apply.
 

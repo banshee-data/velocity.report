@@ -547,6 +547,110 @@ class SaveWorkTests(Base):
         self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed, 1)
 
 
+class SecondReviewRegressionTests(Base):
+    """One test per finding from the second review."""
+
+    def test_failed_git_inspection_blocks_delete(self):
+        work = self.repo_with_remote()
+        (work / "untracked.txt").write_text("work")
+        (work / ".git/index").write_bytes(b"corrupt")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.error)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "delete", dl.asdict(g)), "", "", snapshot=NOBODY
+            )
+        self.assertFalse(ok)
+        self.assertIn("git state unknown", why)
+        self.assertTrue((work / "untracked.txt").exists())
+
+    def test_save_keeps_staged_contents_that_differ_from_disk(self):
+        work = self.repo_with_remote()
+        (work / "a.txt").write_text("staged only")
+        git(work, "add", "a.txt")
+        (work / "a.txt").write_text("a")  # back to the HEAD version on disk
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertIn(b"staged only", Path(lidar, "wt.work/staged.patch").read_bytes())
+
+    def test_submodule_changes_count_and_block_save(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        (sub_src / "s.txt").write_text("s")
+        git(sub_src, "add", "s.txt")
+        git(sub_src, "commit", "-q", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        git(work, "commit", "-q", "-m", "module")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        (work / "module/s.txt").write_text("edited inside the submodule")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.dirty, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        with self.assertRaises(dl.WorkNotSaveable):
+            dl.work_paths(str(work))
+
+    def test_symlink_into_the_folder_blocks_removal(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"data.bin": b"evidence"})
+        other = self.tmp / "elsewhere"
+        other.mkdir()
+        os.symlink(src / "data.bin", other / "dataset")
+        links = dl.link_index([str(self.tmp / "roots"), str(other)])
+        self.assertEqual(dl.references_into(str(src), links), [str(other / "dataset")])
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"),
+            str(self.tmp / "l"),
+            "",
+            snapshot=NOBODY,
+            links=links,
+        )
+        self.assertFalse(ok)
+        self.assertIn("referenced by symlink", why)
+        self.assertTrue(src.exists())
+        res = dl.apply_plan(
+            [dl.Step(str(src), "lidar")],
+            str(self.tmp / "l"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(other)],
+        )
+        self.assertFalse(res[0][1])
+
+    def test_removal_does_not_chmod_through_directory_links(self):
+        private = self.tmp / "private"
+        private.mkdir(mode=0o700)
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a": b"a"})
+        os.symlink(private, src / "link")
+        dl.remove(str(src), None)
+        self.assertFalse(src.exists())
+        self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

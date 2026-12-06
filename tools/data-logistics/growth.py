@@ -170,16 +170,19 @@ def growth(
     before the newest scan is reported with gone=True.
     """
     now = int(now or time.time())
-    latest_ts = conn.execute("SELECT max(ts) FROM samples").fetchone()[0]
-    out = []
-    paths = conn.execute(
-        "SELECT path, max(ts) FROM samples WHERE path LIKE ? GROUP BY path",
+    # One SELECT is one consistent snapshot: the scanner's thin() on another connection
+    # cannot delete a sample between this read and the lookups that use it.
+    samples = conn.execute(
+        "SELECT path, ts, size, files FROM samples WHERE path LIKE ? ORDER BY path, ts",
         (prefix + "%",),
     ).fetchall()
-    for path, ts in paths:
-        size, files = conn.execute(
-            "SELECT size, files FROM samples WHERE path = ? AND ts = ?", (path, ts)
-        ).fetchone()
+    latest_ts = max((r[1] for r in samples), default=None)
+    by_path: Dict[str, List[Tuple[int, int, int]]] = {}
+    for path, ts, size, files in samples:
+        by_path.setdefault(path, []).append((ts, size, files))
+    out = []
+    for path, rows in by_path.items():
+        ts, size, files = rows[-1]
         row = {
             "path": path,
             "size": size,
@@ -188,16 +191,10 @@ def growth(
             "gone": ts != latest_ts,
         }
         for name, w in WINDOWS:
-            base = conn.execute(
-                "SELECT size, ts FROM samples WHERE path = ? AND ts <= ? ORDER BY ts DESC LIMIT 1",
-                (path, ts - w),
-            ).fetchone()
-            row["d" + name] = None if base is None else size - base[0]
-            row["since" + name] = None if base is None else ts - base[1]
-        first = conn.execute(
-            "SELECT min(ts) FROM samples WHERE path = ?", (path,)
-        ).fetchone()[0]
-        row["first_seen"] = first
+            base = next((r for r in reversed(rows) if r[0] <= ts - w), None)
+            row["d" + name] = None if base is None else size - base[1]
+            row["since" + name] = None if base is None else ts - base[0]
+        row["first_seen"] = rows[0][0]
         out.append(row)
     return out
 
