@@ -1,0 +1,1 @@
+- Added `pcap-analyse` for Pandar40P sequence continuity, rotation timing and capture-clock jitter, with optional L1–L6 replay metrics. The [iPad capture fidelity audit](../../lidar/operations/ipad-capture-fidelity.md) found continuous packet sequences alongside burstier capture-clock timestamps.

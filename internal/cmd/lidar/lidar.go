@@ -18,6 +18,7 @@ Usage:
   velocity lidar <command> [flags]
 
 Commands:
+  pcap-analyse    Audit Pandar40P packet continuity, rotation and capture timing
   pcap-split      Scan a PCAP for capture/motion stats and segment it into
                   non-overlapping motion and static periods
   settling-eval   Evaluate background settling convergence; recommend warmup frames
@@ -59,6 +60,8 @@ func Main(args []string) int {
 		return 0
 	}
 	switch args[0] {
+	case "pcap-analyse":
+		return AnalyseMain(args[1:])
 	case "pcap-split":
 		return SplitMain(args[1:])
 	case "settling-eval":

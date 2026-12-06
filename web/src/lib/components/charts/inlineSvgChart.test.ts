@@ -95,4 +95,31 @@ describe('inlineSvgChart helpers', () => {
 		expect(borderedRect?.getAttribute('fill')).toBe('rgb(39, 39, 42)');
 		expect(borderedRect?.getAttribute('stroke')).toBe('rgb(244, 244, 245)');
 	});
+
+	it('colours speed bins by mph in both themes and splits bins at the shared thresholds', () => {
+		const source =
+			'<svg xmlns="http://www.w3.org/2000/svg">' +
+			'<rect data-speed-from-mph="14" data-speed-to-mph="22"/>' +
+			'<rect data-speed-from-mph="40" data-speed-to-mph="45"/>' +
+			'</svg>';
+		for (const theme of ['light', 'dark'] as const) {
+			const svg = transformInlineSvgChartSvg(source, theme);
+			const root = new DOMParser().parseFromString(svg, 'image/svg+xml');
+			const stops = [...root.querySelectorAll('linearGradient stop')].map((stop) => [
+				stop.getAttribute('offset'),
+				stop.getAttribute('stop-color')
+			]);
+			expect(stops).toEqual([
+				['0', '#06B6D4'],
+				['0.125', '#06B6D4'],
+				['0.125', '#F59E0B'],
+				['0.75', '#F59E0B'],
+				['0.75', '#F97316'],
+				['1', '#F97316']
+			]);
+			const extreme = root.querySelector('rect[data-speed-from-mph="40"]');
+			expect(extreme?.getAttribute('fill')).toBe('#EF4444');
+			expect(extreme?.getAttribute('stroke')).toBe('#FFFFFF');
+		}
+	});
 });

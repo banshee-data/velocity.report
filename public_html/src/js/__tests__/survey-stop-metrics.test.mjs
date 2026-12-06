@@ -1,3 +1,4 @@
+import { MPS_TO_MPH } from "../survey-model.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -6,6 +7,8 @@ import {
   nearbyCleanTracks,
   highMinimumPassages,
   sortStopCandidates,
+  TRACK_REVIEW_METRICS,
+  trackMetricDistribution,
 } from "../survey-stop-metrics.js";
 
 const track = (id, spd, changes = {}) => ({
@@ -39,10 +42,10 @@ for (const retainedHz of [5, 10, 20]) {
   test(`uses capture-time intervals for the minimum-speed allowance at ${retainedHz} Hz`, () => {
     const interval = 1 / retainedHz;
     const frames = [
-      frame(0, track("a", 0, { x: 24.2 })),
+      frame(0, track("a", 0, { x: 24.2, support: "observed" })),
       frame(interval, track("a", 2)),
       frame(2 * interval, track("a", 1)),
-      frame(3 * interval, track("a", 0, { x: 24.2 })),
+      frame(3 * interval, track("a", 0, { x: 24.2, support: "observed" })),
     ];
     const [candidate] = analyseStopFrames(frames, { retainedHz });
     assert.equal(candidate.minimum.speed, 1);
@@ -70,6 +73,32 @@ test("excludes coasts from the minimum and breaks the speed trace at gaps", () =
       .filter((row) => row.usable && row.gap)
       .map(({ time }) => time),
     [0.6, 1],
+  );
+});
+
+test("unscored surveys measure extrema across retained observations at their own site", () => {
+  const rows = [12, 0, 7, 40].map((speed, i) =>
+    frame(
+      i * 0.2,
+      track("a", speed, {
+        x: 100,
+        support: i === 3 ? "coasted" : "observed",
+      }),
+    ),
+  );
+  const [candidate] = analyseStopFrames(
+    rows,
+    { retainedHz: 5 },
+    {
+      scoringArea: null,
+      joinFragments: false,
+    },
+  );
+  assert.equal(candidate.minimum, null);
+  assert.equal(candidate.reviewMinimum.speed, 0);
+  assert.equal(candidate.trackMaximum.speed, 12);
+  assert.ok(
+    candidate.samples.every(({ lane, inMinimumBox }) => !lane && !inMinimumBox),
   );
 });
 
@@ -158,5 +187,40 @@ test("automatic highlights select clean cars with higher sampled minima and favo
   assert.deepEqual(
     highlighted.map(({ id }) => id),
     ["fastest", "long", "rolling"],
+  );
+});
+
+test("metric distributions include one value per eligible track at its measured bin", () => {
+  const [minimum, maximum] = TRACK_REVIEW_METRICS;
+  const tracks = [
+    {
+      id: "a",
+      start: 0,
+      reviewMinimum: { speed: 0 },
+      trackMaximum: { speed: 10 / MPS_TO_MPH },
+    },
+    { id: "b", start: 1, reviewMinimum: null, trackMaximum: { speed: 1 } },
+    { id: "missing", start: 2 },
+  ];
+  assert.deepEqual(trackMetricDistribution(tracks, minimum), {
+    count: 1,
+    bins: [{ from: 0, to: 5, count: 1, share: 1 }],
+  });
+  assert.deepEqual(trackMetricDistribution(tracks, maximum), {
+    count: 2,
+    bins: [
+      { from: 0, to: 5, count: 1, share: 0.5 },
+      { from: 10, to: 15, count: 1, share: 0.5 },
+    ],
+  });
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum", maximum.sample).map(({ id }) => id),
+    ["b", "a", "missing"],
+  );
+  assert.deepEqual(
+    sortStopCandidates(tracks, "minimum-desc", maximum.sample).map(
+      ({ id }) => id,
+    ),
+    ["a", "b", "missing"],
   );
 });

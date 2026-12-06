@@ -22,8 +22,8 @@ import Testing
         NSApp.windows.filter { $0.title == title && $0.isVisible }
     }
 
-    private func choose(_ item: String) throws {
-        let menu = try #require(NSApp.windowsMenu)
+    private func choose(_ item: String, in menu: NSMenu? = nil) throws {
+        let menu = try #require(menu ?? NSApp.windowsMenu)
         let index = try #require(menu.items.firstIndex { $0.title == item })
         menu.performActionForItem(at: index)
     }
@@ -56,13 +56,26 @@ import Testing
         #expect(windows(titled: title).count == 1)
     }
 
-    @Test(arguments: ["About VelocityVisualiser.app", "Annotation"])
-    func auxiliaryWindowIsNotRestored(_ item: String) async throws {
+    @Test func aboutWindowIsNotRestored() async throws {
+        let item = "About VelocityVisualiser.app"
         try choose(item)
         #expect(await settle(item, at: 1))
         let window = try #require(windows(titled: item).first)
         #expect(!window.isRestorable)
         window.close()
         #expect(await settle(item, at: 0))
+    }
+
+    @Test func annotationMenuOpensIndependentNonrestorableWindows() async throws {
+        let title = "Annotation"
+        let menu = try #require(NSApp.mainMenu?.item(withTitle: title)?.submenu)
+        defer { windows(titled: title).forEach { $0.close() } }
+
+        for count in 1...2 {
+            try choose("New Annotation Window", in: menu)
+            #expect(await settle(title, at: count))
+        }
+        #expect(windows(titled: title).allSatisfy { !$0.isRestorable })
+        #expect(NSApp.windowsMenu?.items.filter { $0.title == title }.count == 2)
     }
 }

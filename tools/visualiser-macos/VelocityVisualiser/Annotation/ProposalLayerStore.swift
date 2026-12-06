@@ -52,13 +52,18 @@ struct ProposalLayerStore {
         "\(proposal.kind == .fixed ? "persistent_voxels" : "cluster_chain")@1/\(proposal.id)"
     }
 
-    func load() throws -> [ObjectProposal] {
+    /// Proposal layers are immutable, so their paths identify the loaded version.
+    func layerFiles() throws -> [URL] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
-        let files = try FileManager.default.contentsOfDirectory(
+        return try FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
         ).filter { $0.pathExtension == "json" }.sorted {
             $0.lastPathComponent < $1.lastPathComponent
         }
+    }
+
+    func load(files: [URL]? = nil) throws -> [ObjectProposal] {
+        let files = try files ?? layerFiles()
         var proposals: [ObjectProposal] = []
         let sampleIndex = Dictionary(
             uniqueKeysWithValues: pack.chronologicalSamples.enumerated().map {

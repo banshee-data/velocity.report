@@ -297,22 +297,6 @@ body:has(.sv-shell) {
   height: 9px;
   border-radius: 2px;
 }
-[data-median-tone="under"],
-[data-speed-tone="under"] {
-  --speed-band: var(--scene-survey-car-slow);
-}
-[data-median-tone="over"],
-[data-speed-tone="over"] {
-  --speed-band: var(--scene-survey-car-fast);
-}
-[data-median-tone="high"],
-[data-speed-tone="high"] {
-  --speed-band: var(--scene-survey-car-high);
-}
-[data-median-tone="extreme"],
-[data-speed-tone="extreme"] {
-  --speed-band: var(--scene-survey-car-extreme);
-}
 .sv-swatch {
   background: var(--speed-band, var(--mute));
 }
@@ -2398,6 +2382,7 @@ body:has(.sv-shell) {
     border-bottom: 1px solid rgba(207, 227, 232, 0.48);
   }
   .sv-lens--scene [data-collapsed] .sv-lens__summary,
+  .sv-lens--scene [data-collapsed] .stop-review__tracks,
   .sv-lens--scene
     .sv-lens__summary:not(:has(.sv-lens__headline:not([hidden]))) {
     display: none;
@@ -2538,7 +2523,7 @@ body:has(.sv-shell) {
 
 /* Marina–Broderick stop review, inside the shared survey Lens. */
 .scene-page--stop-review {
-  --survey-controls-width: min(260px, calc(100vw - 100px));
+  --survey-controls-width: min(260px, calc(100vw - 112px));
 }
 .scene-page--stop-review [data-lens-recording],
 .scene-page--stop-review .scene-stage__tools {
@@ -2567,25 +2552,27 @@ body:has(.sv-shell) {
 .scene-page--stop-review .scene-stage__tools > .sv-flight-map-slot {
   width: 100%;
 }
-.scene-page--stop-review .scene-stage__tool-row {
-  width: 100%;
-  flex-wrap: wrap;
-}
-.scene-page--stop-review .sv-lens .sv-lens__layers {
-  position: relative;
-  flex: 0 0 100%;
-}
 .scene-page--stop-review .sv-lens__layers summary {
-  box-sizing: border-box;
-  width: 100%;
-  border-radius: 7px;
+  gap: 0.28rem;
+  padding-inline: 0.5rem;
+  line-height: 1.2;
 }
 .scene-page--stop-review .sv-lens .scene-stage__switches {
   right: auto;
   left: 0;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
+}
+.scene-page--stop-review .scene-camera-picker::after {
+  right: 0.5rem;
+}
+.scene-page--stop-review .scene-camera-picker .scene-camera-picker__select {
+  field-sizing: content;
+  padding-inline: 0.5rem 1.15rem;
+}
+@supports not (field-sizing: content) {
+  .scene-page--stop-review
+    .scene-camera-picker__select:has(option[value="aerial"]:checked) {
+    width: 5.15em;
+  }
 }
 .scene-page--stop-review .scene-stage__tip {
   text-align: left;
@@ -2606,20 +2593,71 @@ body:has(.sv-shell) {
 .stop-review__tracks {
   display: grid;
   gap: 5px;
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px solid var(--line-2);
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line-2);
 }
 .stop-review__toolbar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  align-items: center;
   gap: 5px;
 }
 .stop-review__columns {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(112px, 1fr);
+  grid-template-areas: "plot tracks legend";
+  grid-template-columns: minmax(0, 1fr) clamp(112px, 29%, 250px) max-content;
   gap: 8px;
+}
+:is([data-survey-review-view="desktop"], [data-survey-review-view="fullscreen"])
+  .stop-review__columns {
+  grid-template-areas: "plot tracks distribution legend";
+  grid-template-columns: minmax(0, 1fr) minmax(116px, 19%) minmax(
+      148px,
+      24%
+    ) max-content;
+}
+.stop-review__plot {
+  grid-area: plot;
+}
+.stop-review__list {
+  grid-area: tracks;
+}
+.stop-review__legend {
+  grid-area: legend;
+}
+.stop-review__distribution {
+  grid-area: distribution;
+  min-width: 0;
+}
+[data-survey-review-view="compact"] .stop-review__distribution {
+  grid-area: plot;
+}
+.stop-review__distribution svg {
+  display: block;
+  width: 100%;
+  height: 100px;
+}
+.stop-review__metric {
+  color-scheme: dark;
+}
+.sv-lens__transport .stop-review__legend {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--line-2);
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+.stop-review__legend .speed-harm-legend {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.stop-review__legend i {
+  flex: none;
 }
 .stop-review__list {
   min-width: 0;
@@ -2633,42 +2671,32 @@ body:has(.sv-shell) {
   padding: 0 5px 3px;
   color: var(--mute);
   font-size: 0.72rem;
-}
-.stop-review__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.stop-review__options select,
-.stop-review__filter summary {
-  border: 1px solid var(--line-2);
-  border-radius: 6px;
-  padding: 4px 6px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.75rem;
+  white-space: nowrap;
 }
 .stop-review__filter {
   position: relative;
 }
-.stop-review__options select {
-  max-width: 148px;
-}
 .stop-review__filter summary {
-  cursor: pointer;
-  white-space: nowrap;
+  list-style: none;
 }
-.stop-review__filter fieldset {
+.stop-review__filter summary::-webkit-details-marker {
+  display: none;
+}
+.stop-review__filter-menu {
   position: absolute;
   z-index: 1;
   inset: auto auto calc(100% + 4px) 0;
-  min-width: max-content;
-  margin: 0;
-  padding: 4px 8px;
+  width: max-content;
+  padding: 4px 8px 8px;
   border: 1px solid var(--line-2);
   border-radius: 6px;
   background: var(--panel);
+}
+.stop-review__filter-menu fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .stop-review__filter label {
   display: flex;
@@ -2677,6 +2705,18 @@ body:has(.sv-shell) {
   gap: 8px;
   font-size: 0.75rem;
   cursor: pointer;
+}
+.stop-review__sort {
+  border-top: 1px solid var(--line-2);
+}
+.stop-review__sort select {
+  max-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
 }
 .stop-review__filter input {
   accent-color: var(--em-fg);
@@ -2691,9 +2731,6 @@ body:has(.sv-shell) {
   display: flex;
   align-items: center;
   gap: 5px;
-}
-.stop-review__actions [data-stop-previous] {
-  margin-inline-start: auto;
 }
 .stop-review__scroller {
   max-height: 110px;
@@ -2741,13 +2778,13 @@ body:has(.sv-shell) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stop-review__minimum {
+.stop-review__metric-value {
   color: var(--mute);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.stop-review__row[data-stop-highlight] .stop-review__minimum {
+.stop-review__row[data-stop-highlight] .stop-review__metric-value {
   font-weight: 700;
 }
 .stop-review__more {
@@ -2756,14 +2793,14 @@ body:has(.sv-shell) {
 .stop-review__plot {
   min-width: 0;
 }
-.stop-review__plot h3 {
+:is(.stop-review__plot, .stop-review__distribution) h3 {
   margin: 0 0 2px;
   font-size: 0.75rem;
   font-weight: 600;
 }
 .stop-review__chart {
   width: 100%;
-  height: 102px;
+  height: 117px;
   display: block;
   overflow: visible;
   color: var(--text);
@@ -2771,6 +2808,9 @@ body:has(.sv-shell) {
 .stop-review__chart text {
   fill: var(--mute);
   font: 10px var(--mono);
+}
+.stop-review__chart .stop-speed-tick {
+  font-size: 8px;
 }
 .stop-review__chart .stop-grid {
   stroke: var(--line-2);
@@ -2782,6 +2822,15 @@ body:has(.sv-shell) {
 .stop-review__chart .stop-series {
   fill: none;
   stroke-width: 1.6px;
+}
+@media (min-width: 768px) {
+  .scene-page--stop-review .sv-loc-controls {
+    display: none;
+  }
+  .scene-page--stop-review .sv-lens .scene-stage__tools:not([hidden]) {
+    top: 100px;
+    top: calc(anchor(--survey-heading bottom, 92px) + 8px);
+  }
 }
 @media (max-width: 767px) {
   .scene-page--stop-review
@@ -2798,21 +2847,26 @@ body:has(.sv-shell) {
   .scene-page--stop-review .sv-lens .sv-lens__panel {
     display: contents;
   }
+  .scene-page--stop-review .sv-lens .sv-lens__timeline {
+    padding-inline: 0;
+  }
   .stop-review__scroller {
     max-height: 95px;
   }
   .stop-review__columns {
-    grid-template-columns: minmax(0, 1.4fr) minmax(132px, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 128px) max-content;
+    gap: 6px;
+  }
+  [data-survey-review-view="fullscreen"] .stop-review__columns {
+    grid-template-areas:
+      "plot tracks"
+      "distribution legend";
+    grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 150px);
   }
   .stop-review__row {
     padding-inline: 4px;
     gap: 4px;
     font-size: 0.74rem;
-  }
-  .scene-page--stop-review .sv-lens__transport .scene-timeline__key {
-    display: flex;
-    gap: 3px 8px;
-    font-size: 0.65rem;
   }
 }
 .scene-page--stop-review .sv-board {

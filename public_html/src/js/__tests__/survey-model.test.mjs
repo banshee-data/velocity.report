@@ -70,7 +70,7 @@ test("speed summary rounds percentiles and turns counts into shares", () => {
 
 test("fixed speed colours and displayed values agree at all three band edges", () => {
   for (const [mph, tier, label] of [
-    [19.99, "under", "19.9 mph"],
+    [19.99, "neighbourhood", "19.9 mph"],
     [20, "over", "20.0 mph"],
     [29.99, "over", "29.9 mph"],
     [30, "high", "30.0 mph"],

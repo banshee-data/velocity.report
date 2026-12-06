@@ -77,6 +77,9 @@ func TestRenderHistogram_Structure(t *testing.T) {
 	if rectCount != 3 {
 		t.Errorf("rect count = %d, want 3 (one per bucket)", rectCount)
 	}
+	if !strings.Contains(string(svg), `data-speed-from-mph="15" data-speed-to-mph="20"`) {
+		t.Error("expected the web preview to receive the exact mph bounds of each bar")
+	}
 }
 
 func TestRenderHistogram_Empty(t *testing.T) {

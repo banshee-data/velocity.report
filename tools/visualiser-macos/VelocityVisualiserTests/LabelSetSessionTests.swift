@@ -194,7 +194,7 @@ private func labelSetDirectory(of pack: URL) throws -> URL {
         #expect(session.navigationGuard() != nil, "the unsaved selection is kept")
     }
 
-    @Test func undoAndRestoreAppendRatherThanRewrite() throws {
+    @Test func undoAndRestoreAppendRatherThanRewrite() async throws {
         let dir = try SyntheticPack.write(street())
         defer { removePack(dir) }
         let session = try openLabelled(dir)
@@ -202,7 +202,9 @@ private func labelSetDirectory(of pack: URL) throws -> URL {
         #expect(session.select(polygon: roundTheCar, mode: .replace))
         #expect(session.save())  // revision 2
         // Listed once from the journal; later saves here extend the list.
-        #expect(session.revisionHistory().map(\.operation) == ["create_from_pack", "save_mask"])
+        #expect(
+            await session.revisionHistory().map(\.operation) == ["create_from_pack", "save_mask"])
+        let otherWindow = try openLabelled(dir)
         #expect(session.select(polygon: roundTheWall, mode: .add))
         #expect(session.save())  // revision 3
         #expect(session.sidecar.mask(objectID: car.objectID, sampleID: 0)?.pointIndices.count == 24)
@@ -221,14 +223,18 @@ private func labelSetDirectory(of pack: URL) throws -> URL {
         #expect(session.restoreRevision(1))
         #expect(session.savedRevision == 5)
         #expect(session.sidecar.masks.isEmpty)
-        #expect(session.revisionHistory().map(\.revision) == [1, 2, 3, 4, 5])
+        #expect(await session.revisionHistory().map(\.revision) == [1, 2, 3, 4, 5])
         let fromJournal = try LabelSetStore.history(labels).map {
             MembershipRevision(
                 revision: $0.revision, author: $0.change.author, operation: $0.change.operation,
                 createdUTC: $0.change.createdUTC,
                 restoredFrom: $0.restoredFrom > 0 ? $0.restoredFrom : nil)
         }
-        #expect(session.revisionHistory() == fromJournal)
+        #expect(await session.revisionHistory() == fromJournal)
+        // A lazy read sees only the other window's loaded head until it reloads.
+        #expect(await otherWindow.revisionHistory().map(\.revision) == [1, 2])
+        otherWindow.reload()
+        #expect(await otherWindow.revisionHistory() == fromJournal)
         #expect(try LabelSetStore.verify(labels) == 5)
     }
 

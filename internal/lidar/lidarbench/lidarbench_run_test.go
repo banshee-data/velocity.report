@@ -144,6 +144,26 @@ func TestRunProducesBenchmarkResult(t *testing.T) {
 	}
 }
 
+func TestMeasureCaptureReturnsSummaryWithoutWriting(t *testing.T) {
+	cfg := benchConfig(t)
+	cfg.DurationSeconds = 0.5
+	got, err := MeasureCapture(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PCAPFile != filepath.Base(fixturePCAP) || got.TuningFingerprint == "" || got.Metrics.Work.Frames == 0 {
+		t.Fatalf("missing replay summary: %+v", got)
+	}
+	entries, err := os.ReadDir(cfg.OutputDir)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("measurement output directory = %v (%v), want empty", entries, err)
+	}
+	cfg.PCAPFile = filepath.Join(cfg.OutputDir, "missing.pcap")
+	if _, err := MeasureCapture(cfg); err == nil || !strings.Contains(err.Error(), "read PCAP") {
+		t.Fatalf("missing capture error = %v", err)
+	}
+}
+
 // runOnceForBaseline replays the fixture and returns the document it produced,
 // so a test baseline can carry the same workload identity as the run it will be
 // compared against. Hand-built identity fields would only prove that the

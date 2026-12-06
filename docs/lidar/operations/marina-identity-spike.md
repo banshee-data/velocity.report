@@ -378,6 +378,10 @@ The overnight budget needs a timed case on the worker with its evidence database
 The [screen specification](../../../data/experiments/l5id/l5id0025.md#worker-and-pilot) records
 the worker toolchain, disk requirement and verified Ashbury capture path.
 
+The [completed development-site screen](student-t-development-sites-2026-12.md) includes
+Student-t on the shipped geometry scored against the same frozen Marina passages, plus
+the three-arm comparison across 18 development sites.
+
 ## Foreground labelling baseline
 
 The follow-up measured how much foreground could be assigned to a point-only draft across
@@ -508,5 +512,6 @@ unknown class and await inspection alongside the road-user masks.
 An independent census of the saved ranges checked for duplicate claims and confirmed the
 draft status and algorithm provenance on every object and mask. All three journals replayed
 through revision 3. The revised masks are available in the Visualiser's Objects list. The
-operator's second-view confirmation governs the reviewed coverage, which starts at zero
-for this queue.
+operator's second-view confirmation governs the reviewed coverage. At the revision 3
+baseline, no returns in this queue had been reviewed. These point-level percentages do
+not measure the share of tracks accepted by an operator and are not tracker ground truth.

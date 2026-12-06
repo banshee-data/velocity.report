@@ -14,11 +14,11 @@
     "frame_id": "site/hesai-pandar40p",
     "reference_frame": "ENU"
   },
-  "source_vrlog_sha256": "3297e2241e46b5b1cda7cb4ff0398db320db147ef06750a789fe07f459cf6f54",
-  "tuning_hash": "sha256:c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d",
-  "build_version": "0.5.1-pre52",
-  "build_git_sha": "42c8b39d909e4b077aa355e3cc7a8fae1df77f18",
-  "generated_at": "2026-11-14T06:15:58Z",
+  "source_vrlog_sha256": "31b0c5815e409d5f0d365ebb321864a95806a8b4df4b721a4c54ef946fa9684d",
+  "tuning_hash": "sha256:74bd4288c9b820a47572d578a3836fb07259f01d9918d2467d01e7e1dfad8d2b",
+  "build_version": "0.5.1-pre53",
+  "build_git_sha": "8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16",
+  "generated_at": "2026-12-04T10:40:10Z",
   "units": {
     "length": "m",
     "speed": "m/s",

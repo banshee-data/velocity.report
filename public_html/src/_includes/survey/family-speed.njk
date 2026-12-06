@@ -32,9 +32,7 @@
       {{ sv.chart(rec.charts.wide, rec.charts.narrow, "sv-chart--histogram") }}
       {% if rec.approachProfile %}{{ sv.approachLegend() }}{% endif %}
       <figcaption class="sv-legend">
-        {% for band in surveys.speedBands %}
-          <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
-        {% endfor %}
+        {% include "speed-harm-legend.njk" %}
         <span>{{ rec.aboveThresholdText }} overall above {{ view.speedThresholdMph }} mph</span>
         <span>share of vehicles · {{ rec.speed.bucketSize }} mph bins</span>
       </figcaption>

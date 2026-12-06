@@ -22,7 +22,6 @@ import {
   isSavedTravelLane,
 } from "./scene-lane-markings.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
-import { LANE_CLEARANCE_M } from "./scene-road-alignment.js";
 
 /**
  * How each layer is drawn. Colours avoid the class colours (vehicle red,
@@ -84,16 +83,6 @@ export const VECTOR_STYLE = {
 };
 
 const toScene = (p) => [toSceneX(p[0]), toSceneY(p[2] ?? 0), toSceneZ(p[1])];
-
-const hiddenLaneGuide = "street_use:occluded";
-
-function liftReviewedLane(p, { up }) {
-  return [
-    p[0] + up[0] * LANE_CLEARANCE_M,
-    p[1] - up[2] * LANE_CLEARANCE_M,
-    (p[2] ?? 0) + up[1] * LANE_CLEARANCE_M,
-  ];
-}
 
 /** A ring without its closing repeat. */
 function openRing(ring) {
@@ -334,12 +323,64 @@ export function vectorLayers(collection) {
   }));
 }
 
+/** White paint strokes in sensor metres, sampled along the survey surface. */
+export function createCrosswalkPaint(strokes, heightAt) {
+  const positions = [];
+  const indices = [];
+  for (const [x0, y0, x1, y1, width] of strokes) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const length = Math.hypot(dx, dy);
+    if (!length || width <= 0) continue;
+    const acrossX = (-dy / length) * width * 0.5;
+    const acrossY = (dx / length) * width * 0.5;
+    const steps = Math.ceil(length);
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + (dx * i) / steps;
+      const y = y0 + (dy * i) / steps;
+      const start = positions.length / 3;
+      for (const side of [-1, 1]) {
+        const sx = x + side * acrossX;
+        const sy = y + side * acrossY;
+        positions.push(toSceneX(sx), heightAt(sx, sy) + 0.06, toSceneZ(sy));
+      }
+      if (i > 0) {
+        indices.push(start - 2, start - 1, start, start - 1, start + 1, start);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  mesh.name = "crosswalk-paint";
+  mesh.renderOrder = -0.75;
+  return mesh;
+}
+
 /**
  * A group holding every layer's lines and fills. Fills are drawn before the
  * boxes and write no depth, so a wall never hides a car behind it; lines
  * test depth against nothing but each other for the same reason.
  */
-export function createVectorGroup(collection, { publicSurvey = false } = {}) {
+export function createVectorGroup(
+  collection,
+  { publicSurvey = false, wireframe = false } = {},
+) {
   if (publicSurvey) {
     // Basemap centrelines connect street-network nodes. Keep them out of the
     // public replay, where their junction arms can be mistaken for lanes.
@@ -355,7 +396,7 @@ export function createVectorGroup(collection, { publicSurvey = false } = {}) {
   const group = new THREE.Group();
   group.name = "vectors";
   for (const l of vectorLayers(collection)) {
-    if (l.fill) {
+    if (l.fill && !wireframe) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute(
         "position",
@@ -420,52 +461,14 @@ export function createVectorGroup(collection, { publicSurvey = false } = {}) {
     marks.renderOrder = kind === "chevrons" ? -0.25 : -0.5;
     group.add(marks);
   }
-  const saved = collection.surfaceAligned
-    ? collection.features.filter(isSavedTravelLane)
-    : [];
-  if (saved.length)
-    group.add(
-      createHiddenLaneGuide(
-        saved,
-        horizonBasis(collection.placement?.up_sensor),
-      ),
-    );
   return group;
 }
 
-function createHiddenLaneGuide(features, basis) {
-  const segments = [];
-  for (const { geometry } of features)
-    pushSegments(
-      segments,
-      geometry.coordinates.map((p) => liftReviewedLane(p, basis)),
-      false,
-    );
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(segments.flatMap(toScene), 3),
-  );
-  // The dashed guide renders only where another surface wins the depth test.
-  // The solid lane lines retain their normal depth and position.
-  const guide = new THREE.LineSegments(
-    geometry,
-    new THREE.LineDashedMaterial({
-      color: VECTOR_STYLE.street_use.colour,
-      dashSize: 0.9,
-      gapSize: 0.45,
-      transparent: true,
-      opacity: 0.9,
-      depthFunc: THREE.GreaterDepth,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  guide.computeLineDistances();
-  guide.name = hiddenLaneGuide;
-  guide.renderOrder = 0;
-  guide.visible = false;
-  return guide;
+/** Draw the independent road markings over scenery without moving them. */
+export function setRoadMarkingsOverImagery(markings, overImagery) {
+  for (const mark of markings) {
+    if (mark) mark.material.depthTest = !overImagery;
+  }
 }
 
 /** Ground at its registered heights, independent of the street-geometry switch. */

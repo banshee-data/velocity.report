@@ -20,7 +20,7 @@ test("revocation stops imagery and clears a staged survey's cached acknowledgmen
     delete globalThis.window;
   });
 
-  function connectViewer() {
+  function connectViewer(autoStart = true) {
     const toggle = Object.assign(new EventTarget(), { focus() {} });
     const revoke = new EventTarget();
     const dialog = Object.assign(new EventTarget(), {
@@ -35,6 +35,7 @@ test("revocation stops imagery and clears a staged survey's cached acknowledgmen
       toggle,
       revoke,
       available: true,
+      autoStart,
       setEnabled: (enabled) => calls.push(enabled),
       signal: lifetime.signal,
     });
@@ -50,8 +51,7 @@ test("revocation stops imagery and clears a staged survey's cached acknowledgmen
   }
 
   const source = connectViewer();
-  const staged = connectViewer();
-  source.enable();
+  const staged = connectViewer(false);
   assert.deepEqual(source.calls, [true]);
   assert.deepEqual(staged.calls, []);
 

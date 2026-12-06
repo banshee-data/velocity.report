@@ -9,7 +9,7 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
   {% set value = recording.speed[key] if recording and recording.speed else null %}
   {% set tone = recording.speedTones[key] if value !== null else null %}
   {% if value !== null %}
-    <span class="sv-speed-ink" data-speed-tone="{{ 'high' if tone === 'extreme' else tone }}">{{ value | fixed1 }}</span>
+    <span class="sv-speed-ink" data-speed-tone="{{ tone }}">{{ value | fixed1 }}</span>
   {% else %}—{% endif %}
 {%- endmacro %}
 
@@ -47,10 +47,8 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
       </div>
     </div>
     <figcaption class="sv-list__legend">
-      <span><i class="sv-picker3d__dot" data-speed-tone="high" aria-hidden="true"></i> P98 above 30 mph</span>
-      <span><i class="sv-picker3d__dot" data-speed-tone="under" aria-hidden="true"></i> P50 below 20 mph</span>
-      <span><i class="sv-picker3d__dot" data-speed-tone="over" aria-hidden="true"></i> P50 at least 20 mph</span>
-      <span class="sv-mono">Red takes precedence. <span data-picker-instructions>Stem height shows P50. Drag to turn.</span></span>
+      {% include "speed-harm-legend.njk" %}
+      <span class="sv-mono">Pins show P50 bands. Crimson also flags a P98 above {{ surveys.highSpeedThresholdMph }} mph. <span data-picker-instructions>Stem height shows P50. Drag to turn.</span></span>
     </figcaption>
   </figure>
 

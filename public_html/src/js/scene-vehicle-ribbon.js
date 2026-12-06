@@ -1,23 +1,22 @@
 import * as THREE from "../vendor/three/three.module.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
-import { trackBoxAnchor, trackBoxSize } from "./scene-track-box.js";
-import { MPS_TO_MPH, surveySpeedTier } from "./survey-model.js";
+import { trackBoxAnchor } from "./scene-track-box.js";
+import { MPS_TO_MPH } from "./survey-model.js";
+import { getSpeedHarmBand } from "./speed-harm.js";
 import { sceneFade } from "./scene-fade.js";
 
 const HISTORY_US = 2_000_000;
-const TRAIL_LIFT_M = 0.025;
+const TRAIL_LIFT_M = 0.045;
 
-// One shallow, smooth wall-clock pulse per 1.6 seconds. The brightest band
-// stays visible throughout, with no alternating black/white frames.
-export const EXTREME_SPEED_PULSE_SECONDS = 1.6;
+export const EXTREME_SPEED_PULSE_SECONDS = 3.6;
 export function extremeSpeedPulse(seconds) {
   return (
-    0.94 +
-    0.06 * Math.cos((2 * Math.PI * seconds) / EXTREME_SPEED_PULSE_SECONDS)
+    0.96 +
+    0.04 * Math.cos((2 * Math.PI * seconds) / EXTREME_SPEED_PULSE_SECONDS)
   );
 }
 
-export function vehicleRibbonMaterial(pulse, sceneryContrast) {
+export function vehicleRibbonMaterial(fadeExponent) {
   const material = sceneFade(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -29,60 +28,45 @@ export function vehicleRibbonMaterial(pulse, sceneryContrast) {
   const applyRangeFade = material.onBeforeCompile;
   material.onBeforeCompile = (shader) => {
     applyRangeFade(shader);
-    shader.uniforms.speedPulse = pulse;
-    shader.uniforms.sceneryTrailContrast = sceneryContrast;
+    shader.uniforms.trailFadeExponent = fadeExponent;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float speedPulse;\nuniform float sceneryTrailContrast;",
+        "#include <common>\nuniform float trailFadeExponent;",
       )
       .replace(
         "#include <color_fragment>",
         `float ribbonOpacity = diffuseColor.a;
         #include <color_fragment>
         #ifdef USE_COLOR_ALPHA
-          diffuseColor.a = ribbonOpacity * mix(vColor.a, sqrt(vColor.a), sceneryTrailContrast);
-        #endif
-        float whiteSegment = step(0.99, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
-        diffuseColor.rgb *= mix(1.0, speedPulse, whiteSegment);`,
+          diffuseColor.a = ribbonOpacity * pow(vColor.a, trailFadeExponent);
+        #endif`,
       );
   };
-  material.customProgramCacheKey = () => "survey-ribbon-speed-pulse";
+  material.customProgramCacheKey = () => "survey-ground-ribbon";
   return material;
 }
 
-// An upright section through the rear centreline, from ground to the roof edge.
-// A box heading describes an axis; use travel to find the rear face.
-export function vehicleRearSection(
-  track,
-  time,
-  pose,
-  grounding,
-  travelHeading = track.hdg,
-) {
+/** Project a strip across the track centre onto the independent road surface. */
+export function groundRibbonSection(track, time, pose, grounding, heading) {
   const [cx, cy] = trackBoxAnchor(track);
-  const [length, height] = trackBoxSize(track);
-  const yaw = track.bh ?? track.hdg ?? 0;
-  const heading = travelHeading ?? yaw;
-  if (![cx, cy, track.z, length, height, yaw, heading].every(Number.isFinite))
-    return null;
-  const dir = Math.cos(yaw - heading) < 0 ? -1 : 1;
+  if (![cx, cy, track.z, track.spd].every(Number.isFinite)) return null;
+  const yaw = heading ?? track.bh ?? track.hdg ?? 0;
   const base = pose?.base ?? [toSceneX(cx), toSceneY(track.z), toSceneZ(cy)];
   const forward = pose?.forward ?? [Math.cos(yaw), 0, -Math.sin(yaw)];
   const up = pose?.up ?? [0, 1, 0];
-  const rear = base.map((v, axis) => v - (length / 2) * dir * forward[axis]);
-  const ground = grounding?.onGround(rear) ?? rear;
-  const bottom = ground.map((v, axis) => v + TRAIL_LIFT_M * up[axis]);
-  const top = rear.map((v, axis) => v + height * up[axis]);
-  const clearance = top.reduce(
-    (sum, v, axis) => sum + (v - bottom[axis]) * up[axis],
-    0,
-  );
-  return {
-    time,
-    mph: track.spd * MPS_TO_MPH,
-    ends: [bottom, clearance > 0 ? top : bottom],
-  };
+  const side = [
+    forward[1] * up[2] - forward[2] * up[1],
+    forward[2] * up[0] - forward[0] * up[2],
+    forward[0] * up[1] - forward[1] * up[0],
+  ];
+  const halfWidth = Math.max(0.22, Math.min(0.6, (track.w || 0) * 0.3));
+  const ends = [-halfWidth, halfWidth].map((offset) => {
+    const point = base.map((value, axis) => value + offset * side[axis]);
+    const ground = grounding?.onGround(point) ?? point;
+    return ground.map((value, axis) => value + TRAIL_LIFT_M * up[axis]);
+  });
+  return { time, mph: track.spd * MPS_TO_MPH, ends };
 }
 
 function clipSection(from, to, time) {
@@ -102,15 +86,15 @@ function clipSection(from, to, time) {
  * displayed frame. Trim the oldest sample against exactly two seconds of
  * recording time and fade the ribbon back to zero.
  */
-export function updateVehicleRibbon(geometry, segments, now, colourForSpeed) {
+export function updateVehicleRibbon(geometry, segments, now, highlightColour) {
   let first = segments.length;
-  let last = segments.at(-1)?.rear?.[1];
+  let last = segments.at(-1)?.section?.[1];
   const cutoff = now - HISTORY_US;
   if (last?.time === now) {
     while (first > 0 && last.time > cutoff) {
-      const rear = segments[first - 1].rear;
-      if (rear?.[1] !== last) break;
-      last = rear[0];
+      const section = segments[first - 1].section;
+      if (section?.[1] !== last) break;
+      last = section[0];
       first--;
     }
   }
@@ -131,24 +115,22 @@ export function updateVehicleRibbon(geometry, segments, now, colourForSpeed) {
   const positions = geometry.getAttribute("position");
   const colours = geometry.getAttribute("color");
   let index = 0;
-  let hasExtreme = false;
   const colour = new THREE.Color();
   for (let i = first; i < segments.length; i++) {
-    const [older, newer] = segments[i].rear;
+    const [older, newer] = segments[i].section;
     const a = older.time < cutoff ? clipSection(older, newer, cutoff) : older;
     const alphaA = ((a.time - cutoff) / HISTORY_US) ** 1.6;
     const alphaB = ((newer.time - cutoff) / HISTORY_US) ** 1.6;
-    colour.setHex(colourForSpeed(newer.mph));
-    hasExtreme ||= surveySpeedTier(newer.mph) === "extreme";
-    const [bottom, top] = a.ends;
-    const [nextBottom, nextTop] = newer.ends;
+    colour.setHex(highlightColour ?? getSpeedHarmBand(newer.mph).colour);
+    const [left, right] = a.ends;
+    const [nextLeft, nextRight] = newer.ends;
     for (const [point, alpha] of [
-      [bottom, alphaA],
-      [top, alphaA],
-      [nextBottom, alphaB],
-      [top, alphaA],
-      [nextTop, alphaB],
-      [nextBottom, alphaB],
+      [left, alphaA],
+      [right, alphaA],
+      [nextLeft, alphaB],
+      [right, alphaA],
+      [nextRight, alphaB],
+      [nextLeft, alphaB],
     ]) {
       positions.setXYZ(index, ...point);
       colours.setXYZW(index, colour.r, colour.g, colour.b, alpha);
@@ -157,5 +139,5 @@ export function updateVehicleRibbon(geometry, segments, now, colourForSpeed) {
   }
   positions.needsUpdate = true;
   colours.needsUpdate = true;
-  return hasExtreme;
+  return true;
 }

@@ -192,6 +192,7 @@ export function createSceneCamera({
   onPlaybackKey,
   wheelZoomNeedsModifier,
   onWheelPassed,
+  inputEnabled = true,
 }) {
   const target = new THREE.Vector3(0, 0, 0);
 
@@ -476,15 +477,6 @@ export function createSceneCamera({
     e.preventDefault();
   }
 
-  // touch-action:none is what stops the browser scrolling the page instead
-  // of handing us the gesture.
-  element.style.touchAction = "none";
-  element.addEventListener("pointerdown", onPointerDown);
-  element.addEventListener("pointermove", onPointerMove, { passive: false });
-  element.addEventListener("pointerup", onPointerUp);
-  element.addEventListener("pointercancel", onPointerUp);
-  element.addEventListener("wheel", onWheel, { passive: false });
-
   /** Keyboard access, so the viewport is not mouse-and-touch only. */
   function onKeyDown(e) {
     if (onPlaybackKey?.(e)) {
@@ -519,7 +511,15 @@ export function createSceneCamera({
     onUserInput?.();
     e.preventDefault();
   }
-  element.addEventListener("keydown", onKeyDown);
+  if (inputEnabled) {
+    element.style.touchAction = "none";
+    element.addEventListener("pointerdown", onPointerDown);
+    element.addEventListener("pointermove", onPointerMove, { passive: false });
+    element.addEventListener("pointerup", onPointerUp);
+    element.addEventListener("pointercancel", onPointerUp);
+    element.addEventListener("wheel", onWheel, { passive: false });
+    element.addEventListener("keydown", onKeyDown);
+  }
 
   apply();
 
@@ -537,6 +537,9 @@ export function createSceneCamera({
     },
     get target() {
       return target.clone();
+    },
+    get orbitDistanceM() {
+      return state.distance;
     },
     get upSensor() {
       return [basis.up[0], -basis.up[2], basis.up[1]];

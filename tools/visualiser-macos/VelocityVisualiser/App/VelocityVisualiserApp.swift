@@ -56,8 +56,9 @@ private let appLogger = DevLogger(category: "App")
         // confirming view and a 3D view at once. It is given AppState so that
         // the two windows can be kept on the same frame; it draws nothing
         // from the stream.
-        Window("Annotation", id: "annotation") { AnnotationWindow().environmentObject(appState) }
-            .defaultSize(width: 1560, height: 940).restorationBehavior(.disabled)
+        WindowGroup("Annotation", id: "annotation") {
+            AnnotationWindow().environmentObject(appState)
+        }.defaultSize(width: 1560, height: 940).restorationBehavior(.disabled)
 
         Window("Follower review", id: "following-review") {
             FollowingReviewWindow().environmentObject(appState)
@@ -233,7 +234,7 @@ struct AppCommands: Commands {
         // window it opens is not a mode of the main view: opening it must not
         // disturb whatever the main window is showing.
         CommandMenu("Annotation") {
-            Button("Open Annotation Window") { openWindow(id: "annotation") }.keyboardShortcut(
+            Button("New Annotation Window") { openWindow(id: "annotation") }.keyboardShortcut(
                 "a", modifiers: [.command, .shift])
         }
 

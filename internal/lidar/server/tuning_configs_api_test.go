@@ -184,6 +184,22 @@ func TestApplyTuningConfigFile(t *testing.T) {
 	ws := newConfigTestServer(t, "sensor-apply", dir)
 	bm := l3grid.GetBackgroundManager("sensor-apply")
 
+	legacy := cfgpkg.MustLoadDefaultConfig()
+	legacy.L5.CvKfV1.Association = nil
+	data, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "earlier-association.json"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ws.applyTuningConfigFile("earlier-association.json"); err == nil || !strings.Contains(err.Error(), "startup-only settings") {
+		t.Fatalf("changing the tracker score in a running server: %v", err)
+	}
+	if !ws.tracker.GetConfig().RobustLikelihoodAssociationCost {
+		t.Fatal("refused file changed the running association score")
+	}
+
 	// The defaults' box model keeps the members on from the start.
 	membersBefore := ws.clusterMembers.Load()
 	for _, bad := range []string{"", "../tuning.defaults.json", "/etc/passwd", "README.md", "experiments/missing.json", "profiles/detect.json"} {

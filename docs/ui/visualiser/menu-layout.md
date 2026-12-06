@@ -14,7 +14,7 @@ Defines the menu bar structure and keyboard shortcuts for VelocityVisualiser on 
 | **Overlays**   | Points (p), Boxes (b), Trails (t), Velocity (v), Grid (g)    |
 | **Labels**     | Label Selected Track (l), Classify submenu (1–9)             |
 | **View**       | Clear (⇧⌘K), Camera Pane (⌥⌘C)                               |
-| **Annotation** | Open Annotation Window (⇧⌘A)                                 |
+| **Annotation** | New Annotation Window (⇧⌘A)                                  |
 | **Edit**       | Undo (⌘Z), Redo (⇧⌘Z)                                        |
 | **Window**     | VelocityVisualiser, About VelocityVisualiser.app, Annotation |
 

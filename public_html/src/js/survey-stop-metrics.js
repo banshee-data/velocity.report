@@ -1,9 +1,11 @@
+import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
+import { hasSampledTrackSpeed } from "./survey-track-speed.js";
 
-// Marina–Broderick's DataSF centreline junction in the published sensor frame.
-// The circle is a review area for the spike. A directed surveyed stop line
-// and observed/coasted state are required for a stop-outcome classification.
-const JUNCTION = { x: 6.16, y: 14.08, radius: 18 };
+export const MARINA_SCORING_AREA = {
+  contains: inMarinaMinimumArea,
+  laneAt: marinaLaneAt,
+};
 export const SPEED_ROUNDING = 0.005;
 const EXAMPLE_ACCELERATION = 3;
 const MAX_JOIN_SECONDS = 0.55;
@@ -15,10 +17,6 @@ export function captureCadence(header) {
   const stride = header.frame_stride ?? 1;
   const retainedHz = (header.frame_count - 1) / header.duration_sec;
   return { retainedHz, sourceHz: retainedHz * stride, stride };
-}
-
-function inReviewArea(row) {
-  return Math.hypot(row.x - JUNCTION.x, row.y - JUNCTION.y) <= JUNCTION.radius;
 }
 
 function compatible(a, b) {
@@ -95,17 +93,24 @@ function joinUnambiguous(trails) {
     });
 }
 
-function continuity(rows, maxGap) {
-  return rows.map((row, i) => ({
-    ...row,
-    gap:
-      i > 0 &&
-      (row.gap ||
-        !row.usable ||
-        !rows[i - 1].usable ||
-        row.time - rows[i - 1].time > maxGap),
-    inZone: inReviewArea(row),
-  }));
+function continuity(rows, maxGap, scoringArea) {
+  return rows.map((row, i) => {
+    const inMinimumBox = scoringArea?.contains(row) ?? false;
+    const lane = inMinimumBox ? scoringArea.laneAt(row) : null;
+    return {
+      ...row,
+      gap:
+        i > 0 &&
+        (row.gap ||
+          row.replayFragmentId !== rows[i - 1].replayFragmentId ||
+          !row.usable ||
+          !rows[i - 1].usable ||
+          row.time - rows[i - 1].time > maxGap),
+      lane,
+      inMinimumBox,
+      inZone: Boolean(lane),
+    };
+  });
 }
 
 // Screen for discontinuities between retained estimates. These thresholds
@@ -135,8 +140,12 @@ function cleanPass(samples) {
   return travelled >= MIN_CLEAN_TRAVEL;
 }
 
-// The legacy export supplies tracker estimates, including potential coasts.
-export function analyseStopFrames(frames, cadence) {
+// Keep the full recorded lifetime, including predictions after a missed return.
+export function analyseStopFrames(
+  frames,
+  cadence,
+  { joinFragments = true, scoringArea = MARINA_SCORING_AREA } = {},
+) {
   const trails = new Map();
   let lastTime = -Infinity;
   for (const frame of frames) {
@@ -155,6 +164,7 @@ export function analyseStopFrames(frames, cadence) {
       const rows = trails.get(id).rows;
       if (rows.at(-1)?.time === time) continue;
       rows.push({
+        id,
         time,
         x: track.x,
         y: track.y,
@@ -163,18 +173,26 @@ export function analyseStopFrames(frames, cadence) {
         bx: track.bx,
         by: track.by,
         speed: track.spd,
+        replayFragmentId: track.replayFragmentId,
+        coasted: track.coasted === true || track.support === "coasted",
         // Legacy exports omit support and supply tracker estimates only.
-        usable: track.support == null || track.support === "observed",
+        usable: hasSampledTrackSpeed(track),
         classification: track.c === "dynamic" ? null : track.c || null,
       });
     }
   }
 
   const maxGap = 1.5 / cadence.retainedHz;
-  return joinUnambiguous([...trails.values()]).map(({ id, ids, rows }) => {
-    const samples = continuity(rows, maxGap);
+  const recorded = [...trails.values()];
+  const trackList = joinFragments
+    ? joinUnambiguous(recorded)
+    : recorded.map((trail) => ({ ...trail, ids: [trail.id] }));
+  return trackList.map(({ id, ids, rows }) => {
+    const samples = continuity(rows, maxGap, scoringArea);
     const counts = new Map();
     let minimum = null;
+    let trackMinimum = null;
+    let trackMaximum = null;
     let maxAllowance = 0;
     let hasCoverageGap = samples[0].inZone || samples.at(-1).inZone;
     samples.forEach((row, i) => {
@@ -183,8 +201,13 @@ export function analyseStopFrames(frames, cadence) {
           row.classification,
           (counts.get(row.classification) ?? 0) + 1,
         );
-      if (row.inZone && row.usable && (!minimum || row.speed < minimum.speed))
-        minimum = row;
+      if (row.usable && (!trackMaximum || row.speed > trackMaximum.speed))
+        trackMaximum = row;
+      if (row.usable && (!scoringArea || row.inMinimumBox)) {
+        if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
+        if (row.inZone && (!minimum || row.speed < minimum.speed))
+          minimum = row;
+      }
       if (row.inZone && !row.usable) hasCoverageGap = true;
       if (i > 0 && (row.inZone || samples[i - 1].inZone)) {
         const interval = row.time - samples[i - 1].time;
@@ -206,7 +229,14 @@ export function analyseStopFrames(frames, cadence) {
       samples,
       classification,
       minimum,
-      clean: Boolean(minimum && ids.length === 1 && cleanPass(samples)),
+      reviewMinimum: scoringArea ? minimum : trackMinimum,
+      trackMinimum,
+      trackMaximum,
+      clean: Boolean(
+        (scoringArea ? minimum : trackMinimum) &&
+        ids.length === 1 &&
+        cleanPass(samples),
+      ),
       samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
       start: samples[0].time,
       end: samples.at(-1).time,
@@ -214,17 +244,70 @@ export function analyseStopFrames(frames, cadence) {
   });
 }
 
-export function nearbyCleanTracks(tracks, seconds) {
+const minimumSample = (track) => track.reviewMinimum ?? track.minimum;
+
+export const TRACK_REVIEW_METRICS = Object.freeze([
+  {
+    key: "minimum",
+    label: "Minimum speed",
+    shortLabel: "Min mph",
+    sample: minimumSample,
+    scope: (scoredSite) =>
+      scoredSite ? "Counted junction lanes" : "Whole track",
+  },
+  {
+    key: "maximum",
+    label: "Maximum speed",
+    shortLabel: "Max mph",
+    sample: (track) => track.trackMaximum,
+    scope: () => "Whole track",
+  },
+]);
+
+export const TRACK_METRIC_BIN_MPH = 5;
+
+export function trackMetricDistribution(tracks, metric) {
+  const buckets = new Map();
+  let count = 0;
+  for (const track of tracks) {
+    const speed = metric.sample(track)?.speed;
+    if (!Number.isFinite(speed) || speed < 0) continue;
+    // Compare in the native unit so an exact mph boundary enters its upper bin.
+    let from =
+      Math.floor((speed * MPS_TO_MPH) / TRACK_METRIC_BIN_MPH) *
+      TRACK_METRIC_BIN_MPH;
+    if (speed >= (from + TRACK_METRIC_BIN_MPH) / MPS_TO_MPH)
+      from += TRACK_METRIC_BIN_MPH;
+    else if (speed < from / MPS_TO_MPH) from -= TRACK_METRIC_BIN_MPH;
+    buckets.set(from, (buckets.get(from) ?? 0) + 1);
+    count++;
+  }
+  const bins = [...buckets]
+    .sort(([a], [b]) => a - b)
+    .map(([from, entries]) => ({
+      from,
+      to: from + TRACK_METRIC_BIN_MPH,
+      count: entries,
+      share: entries / count,
+    }));
+  return { count, bins };
+}
+
+export function nearbyCleanTracks(
+  tracks,
+  seconds,
+  { requireClean = true, sample = minimumSample } = {},
+) {
   return tracks
-    .filter((track) => track.clean)
+    .filter((track) => sample(track) && (!requireClean || track.clean))
     .map((track) => ({
       track,
       distance: Math.max(track.start - seconds, seconds - track.end, 0),
-      distanceToMinimum: Math.abs(track.minimum.time - seconds),
+      distanceToSample: Math.abs(sample(track).time - seconds),
     }))
     .sort(
       (a, b) =>
-        a.distance - b.distance || a.distanceToMinimum - b.distanceToMinimum,
+        a.distance - b.distance || a.distanceToSample - b.distanceToSample,
     )
     .map(({ track }) => track);
 }
@@ -235,7 +318,7 @@ export function highMinimumPassages(tracks) {
       (track) =>
         track.clean &&
         track.classification === "car" &&
-        track.minimum.speed >= 5 / MPS_TO_MPH,
+        track.minimum?.speed >= 5 / MPS_TO_MPH,
     )
     .sort(
       (a, b) =>
@@ -244,11 +327,11 @@ export function highMinimumPassages(tracks) {
     );
 }
 
-export function sortStopCandidates(candidates, order) {
+export function sortStopCandidates(candidates, order, sample = minimumSample) {
   const descending = order === "minimum-desc";
   return [...candidates].sort((a, b) => {
-    const left = a.minimum?.speed;
-    const right = b.minimum?.speed;
+    const left = sample(a)?.speed;
+    const right = sample(b)?.speed;
     if (left == null || right == null) {
       if (left != null) return -1;
       if (right != null) return 1;

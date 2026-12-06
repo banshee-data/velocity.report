@@ -536,6 +536,7 @@ func projectFrame(fb *l9endpoints.FrameBundle, opts Options, keys *trackKeyer, t
 					VY:       round2(vy),
 					Speed:    round2(t.SpeedMps),
 					MaxSpeed: round2(t.MaxSpeedMps),
+					Coasted:  t.Misses > 0,
 					Heading:  round3(t.HeadingRad),
 					Length:   round2(t.BBoxLength),
 					Width:    round2(t.BBoxWidth),

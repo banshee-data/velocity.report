@@ -56,14 +56,15 @@ func TestClassIdentityKeepsAMergeFromCarryingASmallRoadUsersIdentity(t *testing.
 		t.Run(tc.label, func(t *testing.T) {
 			sc := emergingCarScene(tc.label, tc.obs, tc.at, tc.speed)
 
-			off := runScripted(t, l5tracks.DefaultTrackerConfig(), sc)
+			cfg := l5tracks.DefaultTrackerConfig()
+			cfg.RobustLikelihoodAssociationCost = false
+			off := runScripted(t, cfg, sc)
 			t.Logf("off: %s", off.summary())
 			if len(off.shared) == 0 {
 				t.Fatalf("scene precondition: position alone kept the identities apart (%s); "+
 					"the scene no longer exercises K4", off.summary())
 			}
 
-			cfg := l5tracks.DefaultTrackerConfig()
 			cfg.ClassIdentity = true
 			on := runScripted(t, cfg, sc)
 			t.Logf("on:  %s refusals=%d", on.summary(), on.stats.ClassIdentityRefusals)

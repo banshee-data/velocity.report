@@ -17,7 +17,7 @@ const markById = new Map(marks.map((m) => [m.id, m]));
 
 test("all 24 street surveys ship placed, drawable travel lanes", async () => {
   const surveys = await loadSurveys();
-  const streets = surveys.sceneSites.filter(({ id }) => id !== "soma1");
+  const streets = surveys.sceneSites.filter(({ listed }) => listed);
   assert.ok(streets.length >= 24);
   assert.equal(surveys.featuredSite.id, "marina-broderick");
   assert.equal(surveys.featuredSite.page, "/surveys/marina-broderick/");
@@ -135,12 +135,20 @@ test("all 24 street surveys ship placed, drawable travel lanes", async () => {
 // holds the conventions it relies on against the real tree.
 test("every published survey site resolves to a recording with a speed summary", async () => {
   const surveys = await loadSurveys();
-  assert.ok(surveys.sites.length >= 25);
+  assert.ok(surveys.sites.length >= 24);
+  assert.ok(!surveys.sites.some(({ id }) => id === "soma1"));
+  assert.ok(!surveys.playbackSites.some(({ id }) => id === "soma1"));
+  assert.equal(surveys.pickerById.soma1, undefined);
+  assert.ok(surveys.sceneSites.some(({ id }) => id === "soma1"));
   assert.equal(surveys.totals.sites, surveys.sites.length);
   for (const site of surveys.sites.filter((s) => s.published)) {
     assert.ok(site.recordings.length >= 1, `${site.id} has no recording`);
     assert.ok(site.latest.speed, `${site.id} has no speed summary`);
     assert.ok(site.latest.hasPlayback, `${site.id} has no 3D playback`);
+    assert.ok(
+      site.latest.trackTimelineBands.some((bucket) => bucket?.vehicles),
+      `${site.id} has no speed-banded replay timeline`,
+    );
     assert.equal(site.latest.sensor, "lidar");
     assert.match(site.latest.id, /^\d{4}-\d{2}-\d{2}T\d{4}Z$/);
     assert.ok(site.latest.when.minutes > 0);
@@ -185,9 +193,9 @@ test("every published survey site resolves to a recording with a speed summary",
     columbus.latest.raw.download,
     "https://huggingface.co/datasets/banshee-data/sf-street-speeds/resolve/main/raw/lidar/20260902T1320_80858-0f4_columbus-broadway.pcapng?download=true",
   );
-  assert.equal(columbus.latest.speed.count, 1173);
-  assert.equal(columbus.latest.speed.p85, 24.2);
-  assert.equal(columbus.latest.build, "0.5.1-pre52");
+  assert.equal(columbus.latest.speed.count, 1296);
+  assert.equal(columbus.latest.speed.p85, 23.8);
+  assert.equal(columbus.latest.build, "0.5.1-pre53");
   assert.equal(columbus.latest.assetsUrl, "/surveys/columbus-broadway/assets");
   assert.equal(columbus.latest.hasPointCloud, true);
   assert.ok(surveys.pipeline.build);
@@ -383,9 +391,16 @@ test("survey timeline bands average the per-frame counts using current vehicle s
   try {
     const { byId } = await loadSurveys({ scenesDir: root, index: INDEX });
     assert.deepEqual(byId.x.latest.vehicleTimelineBands, [
-      { under: 0.5, over: 1.5, high: 0.5, extreme: 0.5 },
+      {
+        yield: 0,
+        human: 0,
+        neighbourhood: 0.5,
+        over: 1.5,
+        high: 0.5,
+        extreme: 0.5,
+      },
       null,
-      { under: 0, over: 0, high: 0, extreme: 0 },
+      { yield: 0, human: 0, neighbourhood: 0, over: 0, high: 0, extreme: 0 },
       null,
     ]);
   } finally {

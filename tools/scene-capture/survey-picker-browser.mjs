@@ -49,7 +49,7 @@ const loaded = "[data-picker-site-view] #scene-loading[hidden]";
 
 test("the root address serves the product homepage", async (t) => {
   const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext();
+  const context = await browser.newContext({ javaScriptEnabled: false });
   await offline(context, server);
   const page = await context.newPage();
   const response = await page.goto(`${server.url}/`, {
@@ -60,7 +60,8 @@ test("the root address serves the product homepage", async (t) => {
   assert.ok(
     await page
       .getByRole("heading", {
-        name: "Measure traffic speeds. Demand safer streets.",
+        name: "Is it safe for Grandma to cross here?",
+        level: 1,
       })
       .isVisible(),
   );
@@ -157,18 +158,18 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
     await page
       .locator(`[data-site-row][data-site="${site}"] .sv-picker3d__dot`)
       .getAttribute("data-speed-tone"),
-    "under",
+    "neighbourhood",
   );
   const orange = page.locator(
     '[data-site-row][data-site="ashbury-downey"] td:nth-child(3) [data-speed-tone="over"]',
   );
   assert.equal(
     await orange.evaluate((node) => getComputedStyle(node).color),
-    "rgb(220, 120, 64)",
+    "rgb(249, 115, 22)",
   );
   assert.match(
     await page.locator(".sv-list__legend").textContent(),
-    /P50 below 20 mph/,
+    /Pins show P50 bands/,
   );
 
   await row.click();
@@ -392,9 +393,7 @@ test("the playlist warms the incoming recording before routing inside full scree
     await targetPin.getAttribute("aria-label"),
   );
   assert.equal(await currentPin.getAttribute("transform"), mapPose);
-  // Next site must still depart after a reader has stopped Fly to inspect a frame.
-  assert.equal(await fly.getAttribute("aria-checked"), "true");
-  await fly.click();
+  // Next site must still depart when starting from a still view.
   assert.equal(await fly.getAttribute("aria-checked"), "false");
 
   await active.locator("[data-survey-playlist-status]").evaluate((status) => {
@@ -597,7 +596,8 @@ test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mo
     await destinationReady;
     await route.fallback();
   });
-  assert.equal(await fly.getAttribute("aria-checked"), "true");
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
+  await fly.tap();
   await repeat.tap();
   if ((await play.getAttribute("aria-label")) === "Pause")
     await play.press("Enter");
@@ -805,6 +805,7 @@ test("survey presets use physical metres and opt-in cutaway defaults", async (t)
       assert.equal(await cutawayControl.isChecked(), cutawayOn, id);
       await cutawayControl.press("Space");
       assert.equal(await cutawayControl.isChecked(), !cutawayOn, id);
+      await page.locator("#scene-scenery-revoke").press("Enter");
     } finally {
       await page.close();
     }

@@ -18,6 +18,8 @@ The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-va
 
 ## Quick links
 
+The [full-rate trail playback report](operations/higher-rate-trails-spike.md) compares export stride and interpolation on Columbus–Broadway.
+
 The [survey trail inventory](operations/survey-trail-inventory-2026-11.md) counts every indexed trail sample in the available scenes without a radius cutoff; the original full-resolution survey evidence remains to be read.
 
 The [motion-capture operations runbook](operations/motion-capture-following-operations.md)
@@ -215,6 +217,8 @@ while preserving the path. It records two exact turn windows, the viewer correct
 physical-pose checks still needed when the capture volume returns.
 The [scene refresh](operations/scene-export-refresh-2026-11.md) records the subsequent exports,
 their source and registration choices, and the separate playback acceptance checks.
+The [Student-t refresh](operations/student-t-survey-refresh.md) records the pre53 tracker
+rerun, the updated speed statistics and reviewed lane windows across the public surveys.
 
 ## Terminology
 

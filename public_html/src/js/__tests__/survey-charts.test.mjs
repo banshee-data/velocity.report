@@ -31,11 +31,11 @@ const speed = summariseSpeed({
 test("histograms keep the posted limit separate from the fixed band colours", () => {
   for (const limit of [null, 20, 25]) {
     const svg = histogramSvg(speed, { width: 400, height: 200, limit });
-    assert.match(svg, /data-band="15"[^>]*fill="#38bdf8"/);
+    assert.match(svg, /data-band="15"[^>]*fill="#F59E0B"/);
     assert.doesNotMatch(svg, /<text[^>]*>[0-9]+%<\/text>/);
     for (const bin of [20, 25])
-      assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#dc7840"`));
-    assert.doesNotMatch(svg, /data-band="25"[^>]*fill="#f25f5c"/);
+      assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#F97316"`));
+    assert.doesNotMatch(svg, /data-band="25"[^>]*fill="#EF4444"/);
     assert.match(svg, /font-weight="700" fill="#fff"[^>]*>20<\/text>/);
     if (limit === null) {
       assert.doesNotMatch(svg, /LIMIT/);
@@ -216,20 +216,23 @@ test("all chart markers follow their own speed and white labels have black ink",
   const histogram = histogramSvg(sample);
   assert.match(
     histogram,
-    /data-band="30" data-speed-tier="high"[^>]*fill="#f25f5c"/,
+    /data-band="30" data-speed-tier="high"[^>]*fill="#EF4444"/,
   );
   assert.match(
     histogram,
-    /data-band="40" data-speed-tier="extreme"[^>]*fill="#ffffff"/,
+    /data-band="40" data-speed-tier="extreme"[^>]*fill="#EF4444" stroke="#FFFFFF"/,
   );
   for (const svg of [
     histogram,
     percentileStripSvg(sample),
     percentileRowsSvg([{ label: "First", colour: "#fff", speed: sample }]),
   ]) {
-    assert.match(svg, /data-speed-tier="under"[^>]*fill="#38bdf8"[^>]*>P50</);
-    assert.match(svg, /data-speed-tier="over"[^>]*fill="#dc7840"[^>]*>P85</);
-    assert.match(svg, /data-speed-tier="high"[^>]*fill="#f25f5c"[^>]*>P98</);
+    assert.match(
+      svg,
+      /data-speed-tier="neighbourhood"[^>]*fill="#F59E0B"[^>]*>P50</,
+    );
+    assert.match(svg, /data-speed-tier="over"[^>]*fill="#F97316"[^>]*>P85</);
+    assert.match(svg, /data-speed-tier="high"[^>]*fill="#EF4444"[^>]*>P98</);
   }
   assert.match(
     percentileStripSvg(sample),
