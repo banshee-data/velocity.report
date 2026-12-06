@@ -7,7 +7,6 @@ import {
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
 import { MPS_TO_MPH } from "../../public_html/src/js/survey-model.js";
-import { HOME_CHART_START_TRIM_SECONDS } from "../../public_html/src/js/home-survey-model.js";
 import {
   cutaway,
   imagery,
@@ -48,6 +47,24 @@ async function waitStatus(page, pattern, timeout) {
     [status, pattern.source],
     { polling: 100, timeout },
   );
+}
+
+async function homeTimelinePoint(chart, elapsed) {
+  return chart.evaluate((svg, time) => {
+    const ticks = Array.from(svg.querySelectorAll(".stop-time-tick"));
+    const first = ticks[0];
+    const last = ticks.at(-1);
+    const start = parseFloat(first.textContent);
+    const end = parseFloat(last.textContent);
+    const fraction = (time - start) / (end - start);
+    const left = Number(first.getAttribute("x"));
+    const right = Number(last.getAttribute("x"));
+    const point = new DOMPoint(
+      left + fraction * (right - left),
+      60,
+    ).matrixTransform(svg.getScreenCTM());
+    return { x: point.x, y: point.y };
+  }, elapsed);
 }
 
 test("the homepage scrolls a fixed-camera replay and opts into Google on click", async (t) => {
@@ -747,21 +764,11 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   const [, , , , maxSpeed, maximumTime] = cards.get("1e");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart) => {
-    await plot.scrollIntoViewIfNeeded();
-    const chartSeconds = parseFloat(
-      await plot.locator(".stop-time-tick").last().textContent(),
-    );
-    const point = await plot.evaluate(
-      (element, fraction) => {
-        const svg = element.querySelector("svg");
-        const x = 34 + fraction * (svg.viewBox.baseVal.width - 50);
-        const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
-        return { x: point.x, y: point.y };
-      },
-      (seconds - rangeStart - HOME_CHART_START_TRIM_SECONDS) /
-        (chartSeconds - HOME_CHART_START_TRIM_SECONDS),
-    );
-    await page.mouse.click(point.x, point.y);
+    const chart = plot.locator("svg");
+    const point = await homeTimelinePoint(chart, seconds - rangeStart);
+    // Exercise the chart's seek handler without scrolling away from the view
+    // where the popup is measured.
+    await chart.dispatchEvent("click", { clientX: point.x, clientY: point.y });
   };
   const minimum = page.locator('[data-track-minimum-popup="2a"]');
   const speed = page.locator('[data-track-card="2a"]');
@@ -881,6 +888,21 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
     serviceWorkers: "block",
   });
   const trace = await intercept(context, server);
+  await context.route(server.url + "/?debug=true", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        // Keep the chart containing the known short-track observation selected.
+        config.openingTracks = config.openingTracks.filter(
+          ({ id }) => id === "2r",
+        );
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
   const page = await context.newPage();
   consoleError(page);
   await page.goto(server.url + "/?debug=true", {
@@ -895,18 +917,7 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   assert.match(await summary.textContent(), /3 s · 1,300 tracks filtered/);
   const chart = page.locator("[data-home-track-chart] svg");
   await chart.scrollIntoViewIfNeeded();
-  const chartEnd = parseFloat(
-    await chart.locator(".stop-time-tick").last().textContent(),
-  );
-  const shortTrackPoint = await chart.evaluate(
-    (svg, { trim, end }) => {
-      const fraction = (14.3 - trim) / (end - trim);
-      const x = 34 + fraction * (svg.viewBox.baseVal.width - 50);
-      const point = new DOMPoint(x, 60).matrixTransform(svg.getScreenCTM());
-      return { x: point.x, y: point.y };
-    },
-    { trim: HOME_CHART_START_TRIM_SECONDS, end: chartEnd },
-  );
+  const shortTrackPoint = await homeTimelinePoint(chart, 14.3);
   await page.touchscreen.tap(shortTrackPoint.x, shortTrackPoint.y);
   const glitch = page.locator('[data-track-card="31"]');
   assert.equal(await glitch.count(), 0);
