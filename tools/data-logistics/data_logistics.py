@@ -757,15 +757,13 @@ def repair_includes(src: str, dest: str, items: List[Tuple[str, str, str]]) -> s
     return ""
 
 
-def _local_config_records(cfg: str) -> Optional[List[str]]:
-    scope = "--worktree" if os.path.basename(cfg) == "config.worktree" else "--local"
+def _effective_config_records(cfg: str) -> Optional[List[str]]:
     rc, out = run(
         [
             "git",
             "--git-dir",
             os.path.dirname(cfg),
             "config",
-            scope,
             "--includes",
             "--null",
             "--list",
@@ -791,13 +789,13 @@ def _ordinary_config(records: List[str]) -> List[str]:
 
 
 def config_include_snapshot(src: str) -> Tuple[Dict[str, List[str]], str, str]:
-    """Effective local and worktree config of include-bearing repos, plus first conditional and error."""
+    """Effective configuration of include-bearing checkout contexts, plus first conditional and error."""
     root = os.path.realpath(src)
     snapshot = {}
     conditional = ""
     for cfg in _include_scope_configs(root):
         rel = os.path.relpath(cfg, root)
-        entries = _local_config_records(cfg)
+        entries = _effective_config_records(cfg)
         if entries is None:
             return {}, "", f"could not read effective Git config for {rel}"
         keys = [entry.partition("\n")[0] for entry in entries]
@@ -812,10 +810,61 @@ def config_include_snapshot(src: str) -> Tuple[Dict[str, List[str]], str, str]:
 
 def check_included_config(dest: str, original: Dict[str, List[str]]) -> str:
     for rel, expected in original.items():
-        entries = _local_config_records(os.path.join(os.path.realpath(dest), rel))
+        entries = _effective_config_records(os.path.join(os.path.realpath(dest), rel))
         if entries is None or _ordinary_config(entries) != expected:
             return (
                 f"effective Git config changes after relocation: {rel}; keep the source"
+            )
+    return ""
+
+
+def _git_hooks_path(checkout: str) -> Optional[str]:
+    rc, out = run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-path", "hooks"],
+        cwd=checkout,
+    )
+    return None if rc or not out else os.path.realpath(out.removesuffix("\n"))
+
+
+def configured_hooks(src: str) -> Tuple[Dict[str, str], str]:
+    """Snapshot explicit hooks paths without reading or running any hook scripts."""
+    root = os.path.realpath(src)
+    hooks = {}
+    for checkout in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
+        if not (
+            os.path.lexists(os.path.join(checkout, ".git"))
+            or (
+                os.path.isfile(os.path.join(checkout, "HEAD"))
+                and os.path.isdir(os.path.join(checkout, "objects"))
+            )
+        ):
+            continue
+        rel = os.path.relpath(checkout, root)
+        rc, _ = run(["git", "config", "--get", "core.hooksPath"], cwd=checkout)
+        if rc == 1:
+            continue
+        hook_dir = _git_hooks_path(checkout) if not rc else None
+        if not hook_dir:
+            return {}, f"could not verify configured Git hooks path for {rel}"
+        hooks[rel] = hook_dir
+    return hooks, ""
+
+
+def check_hooks_paths(src: str, dest: str, hooks: Dict[str, str]) -> str:
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel, old in hooks.items():
+        expected = (
+            os.path.join(real, os.path.relpath(old, root))
+            if _inside(old, root)
+            else old
+        )
+        if _git_hooks_path(os.path.join(real, rel)) != expected:
+            return (
+                f"Git core.hooksPath changes after relocation: {rel}; keep the source"
+            )
+        if os.path.exists(old) and not os.path.exists(expected):
+            return (
+                f"copied Git core.hooksPath is unavailable for {rel}; keep the source"
             )
     return ""
 
@@ -899,7 +948,7 @@ def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
     )
     if rc or not output:
         return "", False
-    return os.path.expanduser(output.split("\0")[0]), False
+    return os.path.expanduser(output.split("\0")[0]), key == "lfs.storage"
 
 
 def _lfs_storage_path(cfg: str) -> str:
@@ -950,6 +999,10 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
             else old
         )
         cfg = os.path.join(real, rel)
+        if _lfs_storage(cfg) == os.path.realpath(new):
+            if os.path.isdir(old) and not os.path.isdir(new):
+                return f"could not preserve lfs.storage in the copied {rel}"
+            continue
         problem = _shared(_setting_file(cfg, "lfs.storage"), real)
         if problem:
             return problem
@@ -2586,8 +2639,16 @@ def _apply_step(
         include_snapshot, conditional, problem = config_include_snapshot(src)
         if problem:
             return False, problem
+        hooks, problem = configured_hooks(src)
+        if problem:
+            return False, problem
         for t in targets:
             if packed and t.startswith(nas):
+                if hooks:
+                    return False, (
+                        "configured Git core.hooksPath cannot be verified in a tar "
+                        "- use l, or --no-pack"
+                    )
                 if conditional:
                     return False, (
                         f"{conditional} has conditional Git includes a tar cannot verify "
@@ -2670,7 +2731,9 @@ def _apply_step(
                 problem = repair_linked_lfs_storage(src, t, inner)
                 if problem:
                     return False, problem
-            problem = check_included_config(t, include_snapshot)
+            problem = check_included_config(t, include_snapshot) or check_hooks_paths(
+                src, t, hooks
+            )
             if problem:
                 return False, problem
         if git and git.worktree:

@@ -3261,5 +3261,71 @@ class LinkedRetentionAndPrivateArchiveTests(Base):
         self.assertTrue((safe / "files.tar").exists())
 
 
+class ExternalConfigAndHooksTests(Base):
+    def move(self, work):
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(work), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_global_gitdir_condition_cannot_silently_drop_remote(self):
+        work = self.repo_with_remote()
+        git(work, "config", "--remove-section", "remote.origin")
+        repo_cfg, global_cfg = self.tmp / "remote.inc", self.tmp / "global.cfg"
+        repo_cfg.write_text(f'[remote "origin"]\n url = {self.tmp / "remote.git"}\n')
+        global_cfg.write_text(
+            f'[includeIf "gitdir:{work / ".git"}"]\n path = {repo_cfg}\n'
+        )
+        expected = global_cfg.read_bytes()
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(global_cfg)}):
+            ok, why = self.move(work)
+        self.assertFalse(ok, why)
+        self.assertIn("effective Git config changes", why)
+        self.assertTrue(work.exists())
+        self.assertEqual(global_cfg.read_bytes(), expected)
+
+    def test_global_gitdir_relative_lfs_is_pinned_in_the_copy(self):
+        work = self.repo_with_remote()
+        store = work / ".git/private-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"conditional payload")
+        repo_cfg, global_cfg = self.tmp / "lfs.inc", self.tmp / "global.cfg"
+        repo_cfg.write_text("[lfs]\n storage = private-lfs\n")
+        global_cfg.write_text(
+            f'[includeIf "gitdir:{work / ".git"}"]\n path = {repo_cfg}\n'
+        )
+        expected = global_cfg.read_bytes()
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(global_cfg)}):
+            ok, why = self.move(work)
+            self.assertTrue(ok, why)
+            self.assertFalse(work.exists())
+            copy = self.tmp / "lidar/wt"
+            value = subprocess.check_output(
+                ["git", "config", "--get", "lfs.storage"], cwd=copy, text=True
+            ).strip()
+        self.assertEqual(Path(value), copy / ".git/private-lfs")
+        self.assertEqual(
+            (Path(value) / "objects/ab/x").read_bytes(), b"conditional payload"
+        )
+        self.assertEqual(global_cfg.read_bytes(), expected)
+
+    def test_absolute_internal_hooks_path_keeps_source(self):
+        work = self.repo_with_remote()
+        hook = work / ".private-hooks/pre-commit"
+        hook.parent.mkdir()
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o700)
+        git(work, "config", "core.hooksPath", str(hook.parent))
+        ok, why = self.move(work)
+        self.assertFalse(ok, why)
+        self.assertIn("core.hooksPath", why)
+        self.assertTrue(hook.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
