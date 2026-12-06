@@ -597,8 +597,20 @@ python3 tools/s2-archive/directed_stop_zone.py site-street-use.json ZONE_ID plac
 Pass `--observations FILE --max-gap-s SECONDS` to score one pass against that revision.
 Each observation supplies increasing `time_s`, `observed`, `same_direction`, a measured
 site-frame `front_xy` and unsigned `speed_mph`. Emit missing observations explicitly.
-The producer records the minimum through the stop line, the longest uninterrupted observed
-zero-speed dwell and the first observed speed on entering the crossing. An isolated zero
-contributes no dwell. A gap at crossing leaves entry speed unavailable. Production use
-requires a reviewed physical line, a verified placement and an upstream source of observed
-front-bumper positions and direction.
+The approach minimum uses same-direction bumper observations inside the saved zone, up
+to and including the stop line. Once a directed observation is past the line, that
+minimum is frozen. A slowdown outside the zone does not count. Two uninterrupted
+zero-speed samples 0.5 s apart on the line record 0.5 s of observed dwell; an isolated
+zero can set the minimum to 0 mph but adds no dwell.
+
+Crosswalk entry speed is separate. It uses the first observed sample inside the
+crosswalk, at or downstream of the line, only when a preceding observed sample outside
+the crosswalk brackets entry within the allowed gap. A valid entry can be reported even
+if no approach minimum was observed. A hidden entry remains unknown, even if the track
+later leaves and re-enters the crosswalk.
+
+The automated tests cover scoring and revision provenance on fixtures. They do not
+verify the physical Broderick stop line. Before publishing a score, verify both painted
+endpoints against independent measurements, record that evidence with the saved line,
+and verify the recording placement and the source of bumper positions and directions.
+If measurement uncertainty changes the result, leave it unscored.
