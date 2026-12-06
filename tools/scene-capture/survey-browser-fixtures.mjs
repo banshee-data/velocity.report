@@ -125,7 +125,7 @@ export async function intercept(context, server, handleGoogle) {
 export async function openScene(page, url) {
   page.setDefaultTimeout(12_000);
   await page.goto(`${url}#evidence`, { waitUntil: "domcontentloaded" });
-  const controls = page.locator(".scene-stage__controls");
+  const controls = page.locator("details.sv-lens__layers");
   if (!(await controls.evaluate((element) => element.open))) {
     await controls.locator("summary").press("Enter");
   }

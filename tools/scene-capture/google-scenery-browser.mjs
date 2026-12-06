@@ -1164,7 +1164,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     (selector) => document.querySelector(selector)?.disabled === false,
     imagery,
   );
-  await page.locator(".scene-stage__controls summary").press("Enter");
+  await page.locator("details.sv-lens__layers summary").press("Enter");
   assert.equal(trace.requests.length, beforeReload);
   await page.locator(imagery).press("Space");
   assert.ok(
@@ -1513,7 +1513,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         document.querySelector(selector).getBoundingClientRect().toJSON();
       return {
         research: box(".sv-preview"),
-        layers: box(".scene-stage__controls summary"),
+        layers: box("details.sv-lens__layers summary"),
         fly: box("#scene-fly"),
         camera: box("#scene-scenery-camera"),
         switches: box(".scene-stage__switches"),
@@ -1537,7 +1537,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     });
   const verticalCentre = (box) => (box.top + box.bottom) / 2;
   const collapse = page.locator("[data-lens-collapse]");
-  const layers = page.locator(".scene-stage__controls summary");
+  const layers = page.locator("details.sv-lens__layers summary");
   assert.match(await layers.textContent(), /Layers\s*$/);
   const fly = page.getByRole("switch", { name: "Fly", exact: true });
   const radius = (button) =>
@@ -1812,7 +1812,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
     await collapse.press("Enter");
   }
   await collapse.press("Enter");
-  await page.locator(".scene-stage__controls summary").press("Enter");
+  await page.locator("details.sv-lens__layers summary").press("Enter");
 
   const research = page.locator(".sv-preview summary");
   await research.press("Enter");
