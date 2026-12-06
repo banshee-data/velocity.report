@@ -1046,7 +1046,7 @@ class SeventhReviewRegressionTests(Base):
                 step, str(self.tmp / "l"), "", log=lambda s: None, snapshot=NOBODY
             )
         self.assertFalse(ok)
-        self.assertIn("HEAD or unpushed commits changed", why)
+        self.assertIn("changed during the copy", why)
         self.assertTrue(wt.exists())
 
     def test_external_diff_helper_cannot_replace_the_patches(self):
@@ -1081,6 +1081,55 @@ class SeventhReviewRegressionTests(Base):
             "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-not there\n+x\n"
         )
         self.assertFalse(dl.patch_applies_to_head(str(work), str(bad)))
+
+
+class EighthReviewRegressionTests(Base):
+    def test_index_change_after_the_save_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "a.txt").write_text("first staged version")
+        git(work, "add", "a.txt")
+        (work / "a.txt").write_text("a")
+        make_tree(work, {}, old=True)
+        real = dl.save_work
+
+        def restage_after_save(src, *a, **k):
+            res = real(src, *a, **k)
+            # Index-only change: stage HEAD's existing blob again, writing no new object.
+            blob = subprocess.run(
+                ["git", "rev-parse", "HEAD:a.txt"],
+                cwd=src,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            git(src, "update-index", "--cacheinfo", f"100644,{blob},a.txt")
+            return res
+
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+            dl, "save_work", restage_after_save
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                str(self.tmp / "l"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("staged changes changed", why)
+        self.assertTrue(work.exists())
+
+    def test_sparse_file_counts_allocated_bytes_only(self):
+        src = self.tmp / "roots/sparse"
+        src.mkdir(parents=True)
+        with open(src / "hole.bin", "wb") as f:
+            f.truncate(1 << 30)
+        st = os.stat(src / "hole.bin")
+        size, files, _ = dl.walk_stats(str(src))
+        self.assertEqual(files, 1)
+        self.assertEqual(size, st.st_blocks * 512)
+        self.assertLess(size, 1 << 30)
+        self.assertEqual(dl.allocated(mock.Mock(spec=["st_size"], st_size=7)), 7)
 
 
 class FormatTests(unittest.TestCase):

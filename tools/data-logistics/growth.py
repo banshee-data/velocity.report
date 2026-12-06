@@ -87,10 +87,10 @@ def measure(root: str, depth: int = 1) -> Dict[str, Tuple[int, int]]:
                     continue
                 if e.is_dir(follow_symlinks=False):
                     s, f = walk(e.path, level + 1)
-                    size += s + getattr(st, "st_blocks", 0) * 512
+                    size += s + dl.allocated(st)
                     files += f
                 else:
-                    size += getattr(st, "st_blocks", 0) * 512 or st.st_size
+                    size += dl.allocated(st)
                     files += 1
         if 1 <= level <= depth:
             out[d] = (size, files)

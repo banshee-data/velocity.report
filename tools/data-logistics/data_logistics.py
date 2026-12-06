@@ -112,6 +112,13 @@ class Candidate:
         return Path(self.path).name
 
 
+def allocated(st: os.stat_result) -> int:
+    """Bytes a file occupies on disk. A sparse file can occupy none, whatever its length;
+    st_size is only a fallback for platforms with no st_blocks."""
+    blocks = getattr(st, "st_blocks", None)
+    return blocks * 512 if blocks is not None else st.st_size
+
+
 def walk_stats(root: str) -> Tuple[int, int, float]:
     """Allocated bytes, file count and newest mtime under root, without following links."""
     size = files = 0
@@ -130,7 +137,7 @@ def walk_stats(root: str) -> Tuple[int, int, float]:
                 except OSError:
                     continue
                 newest = max(newest, st.st_mtime)
-                size += getattr(st, "st_blocks", 0) * 512 or st.st_size
+                size += allocated(st)
                 if e.is_dir(follow_symlinks=False):
                     stack.append(e.path)
                 else:
@@ -719,12 +726,33 @@ def patch_applies_to_head(src: str, patch: str) -> bool:
     return True
 
 
-def history_state(src: str, worktree: bool) -> Tuple[str, Tuple[str, ...]]:
-    """HEAD and every commit on no remote: what a save or a worktree's bundle captured."""
+def history_state(src: str, worktree: bool) -> Tuple[str, Tuple[str, ...], str]:
+    """HEAD, every commit on no remote, and a hash of the staged changes: what a save or a
+    worktree's bundle captured. The index is read as a diff, which writes nothing into
+    .git, so staging a different version after staged.patch was written shows here."""
     head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
     refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
     _, out = run(["git", "rev-list", *refs], cwd=src)
-    return head, tuple(sorted(out.split()))
+    staged = subprocess.run(
+        [
+            "git",
+            "diff",
+            "--cached",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--binary",
+        ],
+        cwd=src,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+    )
+    index = (
+        hashlib.sha256(staged.stdout).hexdigest()
+        if staged.returncode == 0
+        else "unknown"
+    )
+    return head, tuple(sorted(out.split())), index
 
 
 def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict]:
@@ -1145,8 +1173,15 @@ def apply_step(
     # what was verified, both ways, before removing it.
     # A commit made during the save or copy lives in .git (for a linked worktree, outside
     # the folder entirely), which the file checks below cannot see.
-    if history is not None and history_state(src, git.worktree) != history:
-        return False, "HEAD or unpushed commits changed during the copy"
+    if history is not None:
+        now_history = history_state(src, git.worktree)
+        if "unknown" in (history[2], now_history[2]):
+            return False, "could not read the staged changes (git diff --cached failed)"
+        if now_history != history:
+            return (
+                False,
+                "HEAD, unpushed commits or staged changes changed during the copy",
+            )
     if step.dest == "save":
         try:
             now_files = hash_paths(src, work_paths(src))
