@@ -2344,5 +2344,29 @@ class FormatTests(unittest.TestCase):
         self.assertEqual(dl.age(7200), "2h")
 
 
+class ThirtyFirstReviewRegressionTests(Base):
+    def test_attribute_on_clean_tracked_file_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        tracked = dl.run(["git", "ls-files"], cwd=str(work))[1].split()[0]
+        set_xattr(str(work / tracked), "user.evidence", b"only copy")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertFalse(g.dirty)
+        self.assertIn("user.evidence", dl.tracked_attrs(str(work)))
+        make_tree(work, {}, old=True)
+        for dest in ("save", "delete"):
+            with mock.patch.object(dl, "pr_states", NO_PRS):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                    links=[],
+                )
+            self.assertFalse(ok, dest)
+            self.assertIn("user.evidence", why)
+        self.assertTrue((work / tracked).exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -113,7 +113,10 @@ checkout's own git directory, which may hold submodule commits no remote has. Us
 whole directories the patch and file list do not capture; use `l` for those.
 `w` also refuses a checkout where a changed file carries extended attributes (other than the
 few macOS adds itself, such as `com.apple.provenance` and `com.apple.quarantine`):
-`files.tar` would not keep them. Use `l`. `w` refuses when the unpushed commits cannot be
+`files.tar` would not keep them. Use `l`. `x` and `w` likewise refuse when an unchanged
+tracked file, or a directory holding one, carries such an attribute (a resource fork, Finder
+info or a `user.*` tag): git status does not see it and the remote does not hold it; both
+check again just before removal. `w` refuses when the unpushed commits cannot be
 listed, and before removal it compares `HEAD`, those commits, and the staged and unstaged
 diffs with what it saved, so a deletion made after the save keeps the checkout.
 

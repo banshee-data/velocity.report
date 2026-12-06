@@ -1218,6 +1218,38 @@ def check_staged_links(src: str) -> None:
             )
 
 
+def tracked_attrs(src: str) -> str:
+    """Why save or delete would lose an extended attribute on unchanged content, or "".
+
+    Git status ignores attributes, so a clean tracked file (or the directory holding it)
+    can carry one that neither the remote nor files.tar keeps: a resource fork, Finder
+    info or a user.* tag. Checks every tracked path, its directories and the root.
+    """
+    rc, z = run(["git", "ls-files", "-z"], cwd=src)
+    if rc:
+        return "git ls-files failed, so tracked files' attributes cannot be checked"
+    seen = set()
+    for path in z.split("\0"):
+        if not path:
+            continue
+        parts = Path(path).parts
+        for i in range(len(parts) + 1):
+            rel = os.path.join(*parts[:i]) if i else ""
+            if rel in seen:
+                continue
+            seen.add(rel)
+            p = os.path.join(src, rel) if rel else src
+            if not os.path.lexists(p):
+                continue
+            attrs = xattrs(p)
+            if attrs:
+                return (
+                    f"{rel or '.'} has extended attribute {sorted(attrs)[0]}, which git "
+                    "and files.tar do not keep - use l to copy the whole checkout"
+                )
+    return ""
+
+
 def work_paths(src: str) -> List[str]:
     """Files a checkout would lose: modified, added and untracked (not ignored) paths.
 
@@ -1827,6 +1859,10 @@ def _apply_step(
         return False, (
             f"contains another git checkout, {nested[0][0]} - use l to copy everything"
         )
+    if git and step.dest in ("save", "delete"):
+        attr = tracked_attrs(src)
+        if attr:
+            return False, attr
     if git and git.worktree and step.dest in ("lidar", "nas", "both"):
         reason = linked_index_blocker(src)
         if reason:
@@ -2025,6 +2061,9 @@ def _apply_step(
                 f"contains another git checkout, {late_nested[0][0]} "
                 "- use l to copy everything"
             )
+        attr = tracked_attrs(src) if git else ""
+        if attr:
+            return False, attr
     if git and (step.dest in ("save", "delete") or git.worktree):
         # A cached tracking tip can be displaced while the archive is being verified.
         stale = stale_remote_refs(src)
