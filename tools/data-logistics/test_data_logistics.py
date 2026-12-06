@@ -2997,5 +2997,32 @@ class IncludeRelocationRegressionTests(Base):
         self.assertEqual(got, str(remote))
 
 
+class IncomingIncludeRegressionTests(Base):
+    def test_outside_include_of_a_file_in_the_folder_keeps_it(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        settings = session / "settings.gitconfig"
+        settings.write_text('[remote "origin"]\n\turl = https://example.invalid/r\n')
+        consumer = self.tmp / "roots/consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        git(consumer, "config", "include.path", str(settings))
+        links = dl.link_index([str(self.tmp / "roots")])
+        self.assertIn(str(settings.resolve()), [t for _, t in links])
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok)
+        self.assertIn("consumer/.git/config", why)
+        self.assertTrue(settings.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

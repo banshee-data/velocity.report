@@ -1936,7 +1936,9 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
 
 
 def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:
-    """Effective LFS storage and the Git config files needed to resolve it."""
+    """Effective LFS storage and every Git config file the repository loads: an included
+    file inside another folder (remote, filter or LFS settings) is a dependency on that
+    folder whether or not lfs.storage is set."""
     cfg = os.path.join(git_dir, "config")
     # Passing --git-dir (rather than --file) lets Git evaluate conditional include
     # matching against the consumer. NUL records keep spaces/newlines in real paths.
@@ -1949,8 +1951,7 @@ def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:
             "--includes",
             "--null",
             "--show-origin",
-            "--get-regexp",
-            r"^(lfs\.storage|include\.path|includeif\..*\.path)$",
+            "--list",
         ],
         cwd=git_dir,
     )
@@ -1965,9 +1966,8 @@ def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:
             store = value
         if origin.startswith("file:"):
             files.add(os.path.join(git_dir, origin[len("file:") :]))
-    if not store:
-        return []
-    files.add(os.path.join(git_dir, os.path.expanduser(store)))
+    if store:
+        files.add(os.path.join(git_dir, os.path.expanduser(store)))
     # Attribute every dependency to the consumer even if the contributing include file
     # itself sits inside the selected supplier. Included files that only contain another
     # active include appear as origins too, so a bridge config cannot be removed silently.
