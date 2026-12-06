@@ -226,6 +226,52 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     return g
 
 
+def stale_remote_refs(path: str) -> str:
+    """A problem if a remote-tracking branch no longer matches its server (deleted or
+    force-pushed since the last fetch), else "". Commits are judged unpushed against those
+    tracking refs, so a stale one could hide commits the remote no longer has."""
+    rc, out = run(
+        ["git", "for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes"],
+        cwd=path,
+    )
+    if rc:
+        return "cannot list remote-tracking refs"
+    local: Dict[str, Dict[str, str]] = {}
+    for line in out.splitlines():
+        sha, ref = line.split(" ", 1)
+        parts = ref.split("/", 3)  # refs, remotes, <remote>, <branch>
+        if len(parts) == 4 and parts[3] != "HEAD":
+            local.setdefault(parts[2], {})[parts[3]] = sha
+    env = dict(
+        os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+    )
+    for remote, branches in local.items():
+        try:
+            p = subprocess.run(
+                ["git", "ls-remote", "--heads", remote],
+                cwd=path,
+                capture_output=True,
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+                env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return f"cannot reach remote {remote} to check its branches"
+        if p.returncode:
+            return f"cannot reach remote {remote} to check its branches"
+        server = {}
+        for ln in p.stdout.decode("utf-8", "surrogateescape").splitlines():
+            sha, ref = ln.split("\t", 1)
+            server[ref[len("refs/heads/") :]] = sha
+        for branch, sha in sorted(branches.items()):
+            if server.get(branch) != sha:
+                return (
+                    f"{remote}/{branch} is stale (deleted or moved on the remote) - run "
+                    "git fetch --prune and scan again"
+                )
+    return ""
+
+
 def unpublished_tags(path: str) -> int:
     """Annotated tags whose tag object no remote advertises (git ls-remote --tags), or -1
     if a remote cannot be asked. Lightweight tags name commits, which the commit count
@@ -1409,6 +1455,8 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 out += borrowed_objects(os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
                 out += borrowed_objects(d)
+            if ".git" in files:  # a pointer to a git directory kept elsewhere
+                out += git_pointer(os.path.join(d, ".git"))
             dirs[:] = [
                 x
                 for x in dirs
@@ -1419,6 +1467,21 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 if os.path.islink(p):
                     out.extend((p, target) for target in link_targets(p))
     return out
+
+
+def git_pointer(dotgit: str) -> List[Tuple[str, str]]:
+    """(.git file, resolved git directory) for a checkout whose git directory is elsewhere
+    (a linked worktree, a submodule or --separate-git-dir): it depends on that directory.
+    """
+    try:
+        with open(dotgit, encoding="utf-8", errors="surrogateescape") as f:
+            line = f.readline().strip()
+    except OSError:
+        return []
+    if not line.startswith("gitdir:"):
+        return []
+    target = line[len("gitdir:") :].strip()
+    return [(dotgit, os.path.realpath(os.path.join(os.path.dirname(dotgit), target)))]
 
 
 def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:
@@ -1687,6 +1750,11 @@ def _apply_step(
     git, why = fresh_git()
     if why:
         return False, why
+    if git and (step.dest in ("save", "delete") or git.worktree):
+        # What counts as pushed is read from remote-tracking refs: they must be current.
+        stale = stale_remote_refs(src)
+        if stale:
+            return False, stale
     if git and git.error and (step.dest == "save" or git.worktree):
         # save and a worktree's bundle depend on knowing which commits are unpushed.
         return False, f"git state unknown ({git.error}), so its history cannot be saved"

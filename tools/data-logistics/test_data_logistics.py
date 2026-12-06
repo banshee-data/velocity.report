@@ -2207,6 +2207,60 @@ class TwentyNinthReviewRegressionTests(Base):
         self.assertEqual(os.path.realpath(top), str(copy / "store"))
 
 
+class ThirtiethReviewRegressionTests(Base):
+    def test_stale_tracking_ref_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "pushed then rewound")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        # Rewind the server's branch; the checkout's origin/main still names b.
+        git(self.tmp / "remote.git", "update-ref", "refs/heads/main", "main~1")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed, 0)
+        self.assertIn("stale", dl.stale_remote_refs(str(work)))
+        make_tree(work, {}, old=True)
+        for dest in ("save", "delete"):
+            with mock.patch.object(dl, "pr_states", NO_PRS):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                    links=[],
+                )
+            self.assertFalse(ok, dest)
+            self.assertIn("stale", why)
+        git(work, "fetch", "-q", "--prune")
+        self.assertEqual(dl.stale_remote_refs(str(work)), "")
+
+    def test_outside_separate_git_dir_pointer_keeps_the_store(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        consumer = self.tmp / "consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q", "--separate-git-dir", str(session / "store"))
+        links = dl.link_index([str(consumer)])
+        self.assertIn(
+            (str(consumer / ".git"), str((session / "store").resolve())), links
+        )
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok)
+        self.assertIn("consumer/.git", why)
+        self.assertTrue(session.exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
