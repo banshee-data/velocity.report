@@ -77,6 +77,7 @@ export function mountFeaturedTrack(
     chart = timeChart(selected, Math.max(112, plot.clientWidth), {
       markBox: true,
       fullWidth: true,
+      height: plot.clientHeight || undefined,
       startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
     });
     plot.innerHTML = chart.html;

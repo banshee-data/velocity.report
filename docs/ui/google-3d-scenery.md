@@ -21,6 +21,9 @@ vehicle chase views. Absolute field accuracy and live performance measurements r
   [San Francisco Public Works centrelines](https://data.sf.gov/d/3psu-pn9h), using the same active
   street classes 1–3 as Gerardus. The checked-in PDDL-1.0 vector is built with
   [the arterial export tool](../../tools/s2-archive/survey-arterials.py).
+- On the homepage, dismiss the consent card with its close button. **3D tiles** reopens
+  the card until you select **Add Google 3D imagery**. After consent, **3D tiles** turns
+  imagery on and off and the card stays closed.
 - NASA-AMMOS 3DTilesRendererJS v0.5.4 is Apache-2.0 and accepts Three.js ≥0.167. The public
   player already uses Three.js 0.186.1. Tile traversal uses the current Three camera and screen
   resolution, with a 20-pixel screen-space error target and a 96 MiB in-memory tile cache target.

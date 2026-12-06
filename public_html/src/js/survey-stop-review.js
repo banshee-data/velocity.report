@@ -77,8 +77,10 @@ function speedValue(mph) {
   return mph === 0 ? "0" : n(truncateMph(mph, 2));
 }
 
-function chart(content, label, width) {
-  return `<svg class="stop-review__chart" viewBox="0 0 ${width} 117" role="img" aria-label="${label}">${content}</svg>`;
+const DEFAULT_CHART_HEIGHT = 117;
+
+function chart(content, label, width, height = DEFAULT_CHART_HEIGHT) {
+  return `<svg class="stop-review__chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}">${content}</svg>`;
 }
 
 function line(x1, y1, x2, y2, attributes = "") {
@@ -110,11 +112,11 @@ function minimumMarker(minimum, start, x, y, allowance) {
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
-function trackSpeedCallout(event, mph, markerX, markerY, width) {
+function trackSpeedCallout(event, mph, markerX, markerY, width, bottom) {
   const text = `${event === "minimum" ? "Min" : "Max"} ${formatTrackSpeed(mph)}`;
   const edge = text.length * 3.5 + 4;
   const labelX = Math.min(width - edge, Math.max(edge, markerX));
-  const below = event === "minimum" ? markerY < 38 : markerY <= 72;
+  const below = event === "minimum" ? markerY < 38 : markerY <= bottom - 23;
   const labelY = markerY + (below ? 23 : -17);
   const lineEnd = labelY + (labelY > markerY ? -10 : 4);
   return `<g class="stop-track-speed-callout" data-stop-${event}-callout>
@@ -135,6 +137,7 @@ export function timeChart(
     encounter = null,
     startTrimSeconds = 0,
     fullWidth = false,
+    height = DEFAULT_CHART_HEIGHT,
   } = {},
 ) {
   const { start, minimum, samplingAllowance } = track;
@@ -157,7 +160,9 @@ export function timeChart(
   const left = fullWidth ? 25 : 34;
   const right = width - (fullWidth ? 2 : 16);
   const x = (time) => left + ((time - chartStart) * (right - left)) / duration;
-  const y = (mph) => 95 - (mph * 74) / upper;
+  const bottom = height - 22;
+  const tickBaseline = height - 7;
+  const y = (mph) => bottom - (mph * (bottom - 21)) / upper;
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
   const runs = [];
@@ -171,14 +176,16 @@ export function timeChart(
     const startTime = Math.max(chartStart, encounter.approach.start.time);
     const endTime = Math.min(end, encounter.approach.end.time);
     if (endTime > startTime)
-      marks += `<rect data-stop-crossing-approach x="${n(x(startTime), 1)}" y="20" width="${n(x(endTime) - x(startTime), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
+      marks += `<rect data-stop-crossing-approach x="${n(x(startTime), 1)}" y="20" width="${n(x(endTime) - x(startTime), 1)}" height="${bottom - 20}" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
   }
   for (const run of runs) {
     if (run.length < 2) continue;
     const path = `M${run.map(point).join("L")}`;
-    marks += `<path data-stop-speed-area fill="url(#${gradient})" fill-opacity="var(--site-chart-fill, 0.78)" d="${path}L${n(x(run.at(-1).time), 1)},95L${n(x(run[0].time), 1)},95Z"/>`;
+    marks += `<path data-stop-speed-area fill="url(#${gradient})" fill-opacity="var(--site-chart-fill, 0.78)" d="${path}L${n(x(run.at(-1).time), 1)},${bottom}L${n(x(run[0].time), 1)},${bottom}Z"/>`;
   }
-  const labelEvery = Math.ceil(steps / 10);
+  const labelEvery = Math.ceil(
+    steps / (height < DEFAULT_CHART_HEIGHT ? 5 : 10),
+  );
   for (let step = 0; step <= steps; step++) {
     const speed = step * SPEED_STEP_MPH;
     const axisY = y(speed);
@@ -200,19 +207,19 @@ export function timeChart(
     1,
     Math.ceil(((end - chartStart) * 25) / (5 * (right - left))),
   );
-  marks += line(left, 95, left, 98, 'stroke="var(--line-2)"');
-  marks += `<text class="stop-time-tick" x="${left}" y="110" text-anchor="start">${startTrimSeconds}s</text>`;
+  marks += line(left, bottom, left, bottom + 3, 'stroke="var(--line-2)"');
+  marks += `<text class="stop-time-tick" x="${left}" y="${tickBaseline}" text-anchor="start">${startTrimSeconds}s</text>`;
   for (let second = 5; second < elapsed; second += 5) {
     if (second <= startTrimSeconds) continue;
     const tickX = x(start + second);
-    marks += line(tickX, 95, tickX, 98, 'stroke="var(--line-2)"');
+    marks += line(tickX, bottom, tickX, bottom + 3, 'stroke="var(--line-2)"');
     if ((second / 5) % labelEveryTick === 0 && x(end) - tickX >= 27) {
-      marks += `<text class="stop-time-tick" x="${n(tickX, 1)}" y="110" text-anchor="middle">${second}s</text>`;
+      marks += `<text class="stop-time-tick" x="${n(tickX, 1)}" y="${tickBaseline}" text-anchor="middle">${second}s</text>`;
     }
   }
   const endpoint = Number(elapsed.toFixed(1));
   if (!elapsed || x(end) - left >= 24)
-    marks += `<text class="stop-time-tick" x="${n(x(end), 1)}" y="110" text-anchor="end">${endpoint}s</text>`;
+    marks += `<text class="stop-time-tick" x="${n(x(end), 1)}" y="${tickBaseline}" text-anchor="end">${endpoint}s</text>`;
   for (const run of runs) {
     if (run.length === 1) {
       const [row] = run;
@@ -226,7 +233,7 @@ export function timeChart(
     markBox ? row.inMinimumBox : row.lane,
   );
   if (counted.length)
-    marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},97v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
+    marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},${bottom + 2}v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
   if (
     !hideExtrema &&
     (!metric || metric.key === "minimum") &&
@@ -246,7 +253,7 @@ export function timeChart(
     const markerX = x(time);
     const markerY = y(mph);
     if (markExtrema)
-      marks += trackSpeedCallout(event, mph, markerX, markerY, width);
+      marks += trackSpeedCallout(event, mph, markerX, markerY, width, bottom);
     const band = trackSpeedBand(speed, MPS_TO_MPH);
     const title =
       event === "minimum"
@@ -261,12 +268,11 @@ export function timeChart(
   if (inChart(encounter?.closest.time)) {
     const { time, distance } = encounter.closest;
     const xo = x(time);
-    marks += `<g data-stop-closest-approach><title>Closest estimated gap · ${distance.toFixed(1)} m at ${n(time - start, 1)}s</title>${line(xo, 20, xo, 95, 'stroke="#ffc45c" stroke-dasharray="3 3"')}</g>`;
+    marks += `<g data-stop-closest-approach><title>Closest estimated gap · ${distance.toFixed(1)} m at ${n(time - start, 1)}s</title>${line(xo, 20, xo, bottom, 'stroke="#ffc45c" stroke-dasharray="3 3"')}</g>`;
   }
-  marks +=
-    '<line class="stop-current" data-stop-playhead y1="20" y2="95" visibility="hidden"/>';
+  marks += `<line class="stop-current" data-stop-playhead y1="20" y2="${bottom}" visibility="hidden"/>`;
   return {
-    html: chart(marks, "Selected track speed over time", width),
+    html: chart(marks, "Selected track speed over time", width, height),
     start: chartStart,
     end,
     x: (time) => (inChart(time) ? x(time) : null),
@@ -281,12 +287,14 @@ export function timeChart(
 }
 
 export function timeAtChartPointer(plot, event, timeAt) {
-  const matrix = plot.firstElementChild?.getScreenCTM();
+  const svg = plot.firstElementChild;
+  const matrix = svg?.getScreenCTM();
   if (!matrix || !timeAt) return null;
   const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
     matrix.inverse(),
   );
-  return point.y >= 15 && point.y <= 117 ? timeAt(point.x) : null;
+  const height = svg.viewBox?.baseVal.height ?? DEFAULT_CHART_HEIGHT;
+  return point.y >= 15 && point.y <= height ? timeAt(point.x) : null;
 }
 
 function trackType(classification) {
