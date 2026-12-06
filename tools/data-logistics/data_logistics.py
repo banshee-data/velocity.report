@@ -582,14 +582,20 @@ def _git_configs(root: str) -> List[str]:
     return found
 
 
-def _lfs_storage(cfg: str) -> str:
-    """The resolved directory cfg's lfs.storage names, or "" if unset. Git LFS reads a
-    relative value against the repository's git directory, which holds cfg."""
+def _lfs_storage_path(cfg: str) -> str:
+    """Configured LFS path before symlink resolution, or "" if unset.
+
+    Git LFS reads a relative value against the Git directory holding cfg.
+    """
     rc, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
     v = os.path.expanduser(v.strip())
-    if rc or not v:
-        return ""
-    return os.path.realpath(os.path.join(os.path.dirname(cfg), v))
+    return os.path.join(os.path.dirname(cfg), v) if not rc and v else ""
+
+
+def _lfs_storage(cfg: str) -> str:
+    """Resolved directory cfg's lfs.storage names, or "" if unset."""
+    path = _lfs_storage_path(cfg)
+    return os.path.realpath(path) if path else ""
 
 
 def inner_lfs_storage(src: str) -> List[str]:
@@ -1605,13 +1611,12 @@ def pointed_git_dirs(dotgit: str) -> List[str]:
 
 
 def lfs_store_reference(git_dir: str) -> List[Tuple[str, str]]:
-    """(config, resolved LFS store) when git_dir's config sets lfs.storage: a repository
-    keeping its LFS payloads in another folder depends on that folder like a link."""
+    """LFS store and traversed symlinks referenced by git_dir's lfs.storage."""
     cfg = os.path.join(git_dir, "config")
     if not os.path.isfile(cfg):
         return []
-    store = _lfs_storage(cfg)
-    return [(cfg, store)] if store else []
+    store = _lfs_storage_path(cfg)
+    return [(cfg, target) for target in link_targets(store)] if store else []
 
 
 def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:

@@ -2503,5 +2503,42 @@ class ThirtyFirstReviewRegressionTests(Base):
         self.assertTrue(supplier.exists())
 
 
+class LfsIndirectReferenceRegressionTests(Base):
+    def test_external_lfs_configuration_through_source_link_keeps_source(self):
+        for relative in (False, True):
+            with self.subTest(relative=relative):
+                root = self.tmp / str(relative)
+                source, consumer = root / "session", root / "consumer"
+                store = self.tmp / f"payload-store-{relative}"
+                source.mkdir(parents=True)
+                consumer.mkdir()
+                make_tree(store, {"objects/ab/cd/payload": b"LFS data"})
+                git(consumer, "init", "-q")
+                alias = source / "alias"
+                alias.symlink_to(store)
+                value = (
+                    os.path.relpath(alias, consumer / ".git")
+                    if relative
+                    else str(alias)
+                )
+                git(consumer, "config", "lfs.storage", value)
+                make_tree(source, {}, old=True)
+                step = dl.Step(str(source), "lidar")
+                with mock.patch.object(dl, "pr_states", NO_PRS):
+                    [(_, ok, why)] = dl.apply_plan(
+                        [step],
+                        str(root / "offload"),
+                        "",
+                        log=lambda s: None,
+                        snapshot=NOBODY,
+                        ref_roots=[str(root)],
+                    )
+                self.assertFalse(ok)
+                self.assertIn("consumer/.git/config", why)
+                self.assertEqual(
+                    (alias / "objects/ab/cd/payload").read_bytes(), b"LFS data"
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
