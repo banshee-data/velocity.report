@@ -95,46 +95,51 @@ selected band outlines its bar and fades the others. A label dims with its box.
 
 ## Speed colours and traffic timeline
 
-The standard survey views use the same speed bands for chart bars, percentile markers, metrics and vehicle
-overlays. Each percentile takes the colour of its measured speed. The posted limit remains a
-separate reference.
+The homepage and survey views share one [speed scale](../../public_html/src/js/speed-harm.js) for
+histograms, percentile markers, telemetry plots, speed badges, boxes and trails. Each colour
+takes effect at its lower threshold. The posted speed limit remains an independent reference.
+The operator dashboard reads the same scale for its P98 value. Single-series radar histogram
+previews use the published bounds of each bar, converted to mph. Comparison series retain their
+series colours so the two datasets stay distinguishable.
 
-| Recorded speed         | Colour                |
-| ---------------------- | --------------------- |
-| Below 20 mph           | Blue                  |
-| 20 mph to below 30 mph | Orange                |
-| 30 mph to below 40 mph | Red                   |
-| 40 mph and above       | White with black text |
+| Recorded speed     | Display tier                   | Colour                                   |
+| ------------------ | ------------------------------ | ---------------------------------------- |
+| 0 to below 5 mph   | Yield / stopped                | Emerald green (`#10B981`)                |
+| 5 to below 15 mph  | Human-scale / bike pace        | Electric cyan (`#06B6D4`)                |
+| 15 to below 20 mph | Neighborhood Vision Zero limit | Warm amber (`#F59E0B`)                   |
+| 20 to below 30 mph | High injury risk               | Vibrant orange (`#F97316`)               |
+| 30 to below 40 mph | Lethal danger                  | Neon crimson (`#EF4444`)                 |
+| 40 mph and above   | Extreme danger                 | White edge (`#FFFFFF`) over crimson fill |
 
-Each playback bucket shows the mean number of vehicles present per retained frame. The stack
-starts at the zero line with white, then red, orange and blue. Pedestrian and cycle counts use
-the lower half of the strip. The public-site build derives the counts from current speeds in
-the published replay frames using the existing `timeline.json` bucket width. A partial frame
-bucket or a bucket missing vehicle speeds shows the exported total in grey.
+The public-site build counts each classified track once per published timeline bucket, using
+its peak speed in that bucket. Vehicles are above the line and people on foot and on cycles
+are below it. Incomplete buckets use the available aggregate counts in grey. The vehicle
+histogram is available from the track review controls on every published speed survey. Each
+vehicle eligible for the histogram contributes once, at its whole-track peak.
 
-The red beacon keeps its downward dashes, with two passes per second. The white beacon and
-white sections of the trail use a shallow brightness pulse once every 1.6 seconds. The cues
-stay steady while playback is paused or reduced motion is enabled.
+Trajectories are translucent, speed-coloured strips projected onto the independent road
+surface. Box outlines gain weight at 15 and 30 mph, the fill steps through 15%, 25%, 35%
+and 45% opacity, and the crimson tier adds a ground halo. The extreme box fill breathes
+once every 3.6 seconds during playback and stays steady when paused or with reduced motion.
+Google tile materials dim to 65% brightness and 40% saturation in the display pass.
 
-### Marina track colours and chart window
+### Track telemetry
 
-The Marina homepage and the full Marina survey use the same palette for sampled track
-speeds in boxes, trails and speed plots. The Marina survey timeline bar uses it for each
-track’s peak in the bucket.
-
-| Sampled speed      | Colour            |
-| ------------------ | ----------------- |
-| 0 to below 0.1 mph | Gold (`#ffc45c`)  |
-| 0.1 to below 5 mph | Green (`#10b981`) |
-| 5 to below 10 mph  | Purple            |
-| 10 to below 20 mph | Blue              |
-| 20 to below 30 mph | Orange            |
-| 30 to below 40 mph | Red               |
-| 40 mph and above   | White             |
+The curve and the fill below it use the same speed colour at each point in time. The
+bands run vertically from the curve to the baseline. They change where a chart segment
+crosses a speed threshold, and gaps in the trace stay empty.
+The chart labels the dashed 20 mph line as the harm threshold. Its extrema use the
+corresponding speed colour and the extreme curve remains crimson.
 
 The homepage plot starts 1.5 seconds into each track to omit the initial speed ramp.
 Tick labels stay relative to the recorded start. Chart clicks and the playhead use
 the same time scale, and extrema outside the chart’s visible interval stay off the plot.
+All public 3D playback views use the same renderer and speed annotations. Live speed labels
+appear for selected or hovered subjects. Minimum and maximum callouts follow their boxes
+for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderick the
+minimum uses the reviewed scoring area. Surveys without a scoring area use the full track
+for the minimum.
+
 The full survey starts its track chart at zero so the initial ramp is available for
 inspection. When the export records coasting, both charts end before the final
 predicted tail. Both views replay the complete track positions and trails.

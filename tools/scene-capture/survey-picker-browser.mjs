@@ -158,18 +158,18 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
     await page
       .locator(`[data-site-row][data-site="${site}"] .sv-picker3d__dot`)
       .getAttribute("data-speed-tone"),
-    "under",
+    "neighbourhood",
   );
   const orange = page.locator(
     '[data-site-row][data-site="ashbury-downey"] td:nth-child(3) [data-speed-tone="over"]',
   );
   assert.equal(
     await orange.evaluate((node) => getComputedStyle(node).color),
-    "rgb(220, 120, 64)",
+    "rgb(249, 115, 22)",
   );
   assert.match(
     await page.locator(".sv-list__legend").textContent(),
-    /P50 below 20 mph/,
+    /Pins show P50 bands/,
   );
 
   await row.click();

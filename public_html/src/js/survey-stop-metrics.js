@@ -2,6 +2,10 @@ import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
 import { hasSampledTrackSpeed } from "./survey-track-speed.js";
 
+export const MARINA_SCORING_AREA = {
+  contains: inMarinaMinimumArea,
+  laneAt: marinaLaneAt,
+};
 export const SPEED_ROUNDING = 0.005;
 const EXAMPLE_ACCELERATION = 3;
 const MAX_JOIN_SECONDS = 0.55;
@@ -89,10 +93,10 @@ function joinUnambiguous(trails) {
     });
 }
 
-function continuity(rows, maxGap) {
+function continuity(rows, maxGap, scoringArea) {
   return rows.map((row, i) => {
-    const inMinimumBox = inMarinaMinimumArea(row);
-    const lane = inMinimumBox ? marinaLaneAt(row) : null;
+    const inMinimumBox = scoringArea?.contains(row) ?? false;
+    const lane = inMinimumBox ? scoringArea.laneAt(row) : null;
     return {
       ...row,
       gap:
@@ -140,7 +144,7 @@ function cleanPass(samples) {
 export function analyseStopFrames(
   frames,
   cadence,
-  { joinFragments = true } = {},
+  { joinFragments = true, scoringArea = MARINA_SCORING_AREA } = {},
 ) {
   const trails = new Map();
   let lastTime = -Infinity;
@@ -160,6 +164,7 @@ export function analyseStopFrames(
       const rows = trails.get(id).rows;
       if (rows.at(-1)?.time === time) continue;
       rows.push({
+        id,
         time,
         x: track.x,
         y: track.y,
@@ -183,7 +188,7 @@ export function analyseStopFrames(
     ? joinUnambiguous(recorded)
     : recorded.map((trail) => ({ ...trail, ids: [trail.id] }));
   return trackList.map(({ id, ids, rows }) => {
-    const samples = continuity(rows, maxGap);
+    const samples = continuity(rows, maxGap, scoringArea);
     const counts = new Map();
     let minimum = null;
     let trackMinimum = null;
@@ -198,7 +203,7 @@ export function analyseStopFrames(
         );
       if (row.usable && (!trackMaximum || row.speed > trackMaximum.speed))
         trackMaximum = row;
-      if (row.usable && row.inMinimumBox) {
+      if (row.usable && (!scoringArea || row.inMinimumBox)) {
         if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
         if (row.inZone && (!minimum || row.speed < minimum.speed))
           minimum = row;
@@ -224,9 +229,14 @@ export function analyseStopFrames(
       samples,
       classification,
       minimum,
+      reviewMinimum: scoringArea ? minimum : trackMinimum,
       trackMinimum,
       trackMaximum,
-      clean: Boolean(minimum && ids.length === 1 && cleanPass(samples)),
+      clean: Boolean(
+        (scoringArea ? minimum : trackMinimum) &&
+        ids.length === 1 &&
+        cleanPass(samples),
+      ),
       samplingAllowance: minimum && !hasCoverageGap ? maxAllowance : null,
       start: samples[0].time,
       end: samples.at(-1).time,
@@ -234,13 +244,19 @@ export function analyseStopFrames(
   });
 }
 
-export function nearbyCleanTracks(tracks, seconds) {
+export function nearbyCleanTracks(
+  tracks,
+  seconds,
+  { requireClean = true } = {},
+) {
   return tracks
-    .filter((track) => track.clean)
+    .filter((track) => (requireClean ? track.clean : track.reviewMinimum))
     .map((track) => ({
       track,
       distance: Math.max(track.start - seconds, seconds - track.end, 0),
-      distanceToMinimum: Math.abs(track.minimum.time - seconds),
+      distanceToMinimum: Math.abs(
+        (track.reviewMinimum ?? track.minimum).time - seconds,
+      ),
     }))
     .sort(
       (a, b) =>
@@ -255,7 +271,7 @@ export function highMinimumPassages(tracks) {
       (track) =>
         track.clean &&
         track.classification === "car" &&
-        track.minimum.speed >= 5 / MPS_TO_MPH,
+        track.minimum?.speed >= 5 / MPS_TO_MPH,
     )
     .sort(
       (a, b) =>
@@ -267,8 +283,8 @@ export function highMinimumPassages(tracks) {
 export function sortStopCandidates(candidates, order) {
   const descending = order === "minimum-desc";
   return [...candidates].sort((a, b) => {
-    const left = a.minimum?.speed;
-    const right = b.minimum?.speed;
+    const left = (a.reviewMinimum ?? a.minimum)?.speed;
+    const right = (b.reviewMinimum ?? b.minimum)?.speed;
     if (left == null || right == null) {
       if (left != null) return -1;
       if (right != null) return 1;

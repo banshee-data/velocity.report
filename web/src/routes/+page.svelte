@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env';
+	import { getSpeedHarmBand, MPS_TO_MPH } from '$scene/speed-harm.js';
 	import { isoDate, isoEndOfDay, isoStartOfDay, tomorrowLocal } from '#lib/dateUtils.js';
 	import { buildReportRequest, resolveDashboardReportFilters } from '#lib/reportRequests.js';
 	import {
@@ -35,6 +36,10 @@
 	let config: Config = { units: 'mph', timezone: 'UTC' }; // default
 	let totalCount = 0;
 	let p98Speed = 0;
+	$: p98Band = getSpeedHarmBand(
+		p98Speed,
+		$displayUnits === 'mph' ? 1 : $displayUnits === 'mps' ? MPS_TO_MPH : MPS_TO_MPH / 3.6
+	);
 	let loading = true;
 	let error = '';
 	let refreshError = '';
@@ -556,7 +561,9 @@
 						<Card title="P98 Speed" role="article">
 							<div class="pt-0 pr-4 pb-4 pl-4">
 								<p
-									class="text-3xl font-bold text-green-600 dark:text-green-400"
+									class="w-fit rounded px-2 text-3xl font-bold"
+									style:color={p98Band?.css}
+									style:background-color={p98Band?.key === 'extreme' ? p98Band.fillCss : '#0F172A'}
 									aria-label="98th percentile speed"
 								>
 									{p98Speed.toFixed(1)}

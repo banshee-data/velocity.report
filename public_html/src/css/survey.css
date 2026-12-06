@@ -297,22 +297,6 @@ body:has(.sv-shell) {
   height: 9px;
   border-radius: 2px;
 }
-[data-median-tone="under"],
-[data-speed-tone="under"] {
-  --speed-band: var(--scene-survey-car-slow);
-}
-[data-median-tone="over"],
-[data-speed-tone="over"] {
-  --speed-band: var(--scene-survey-car-fast);
-}
-[data-median-tone="high"],
-[data-speed-tone="high"] {
-  --speed-band: var(--scene-survey-car-high);
-}
-[data-median-tone="extreme"],
-[data-speed-tone="extreme"] {
-  --speed-band: var(--scene-survey-car-extreme);
-}
 .sv-swatch {
   background: var(--speed-band, var(--mute));
 }
@@ -2398,6 +2382,7 @@ body:has(.sv-shell) {
     border-bottom: 1px solid rgba(207, 227, 232, 0.48);
   }
   .sv-lens--scene [data-collapsed] .sv-lens__summary,
+  .sv-lens--scene [data-collapsed] .stop-review__tracks,
   .sv-lens--scene
     .sv-lens__summary:not(:has(.sv-lens__headline:not([hidden]))) {
     display: none;
@@ -2608,12 +2593,13 @@ body:has(.sv-shell) {
 .stop-review__tracks {
   display: grid;
   gap: 5px;
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px solid var(--line-2);
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line-2);
 }
 .stop-review__toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }
@@ -2622,7 +2608,7 @@ body:has(.sv-shell) {
   grid-template-columns: minmax(0, 1fr) clamp(112px, 29%, 250px) max-content;
   gap: 8px;
 }
-.scene-page--stop-review .sv-lens__transport .stop-review__legend {
+.sv-lens__transport .stop-review__legend {
   display: grid;
   align-content: start;
   gap: 2px;
@@ -2632,9 +2618,10 @@ body:has(.sv-shell) {
   font-size: 0.65rem;
   white-space: nowrap;
 }
-.stop-review__legend .scene-timeline__axis {
-  opacity: 1;
-  color: var(--mute);
+.stop-review__legend .speed-harm-legend {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 .stop-review__legend i {
   flex: none;

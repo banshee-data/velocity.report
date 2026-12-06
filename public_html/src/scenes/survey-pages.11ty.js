@@ -23,6 +23,7 @@ class SurveyPages {
       },
       permalink: (data) => `/surveys/${data.survey.id}/index.html`,
       eleventyComputed: {
+        noindex: (data) => !data.survey.listed,
         sceneId: (data) => data.survey.id,
         sceneName: (data) => data.survey.title,
         title: (data) => `${data.survey.title}: LiDAR survey — velocity.report`,

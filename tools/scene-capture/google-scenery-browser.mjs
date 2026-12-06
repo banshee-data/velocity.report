@@ -735,6 +735,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
       return {
         size: parseFloat(computed.fontSize),
         colour: computed.color,
+        border: computed.borderTopColor,
         opacity: Number(computed.opacity),
       };
     });
@@ -743,7 +744,8 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(Math.abs(popup.x + popup.width / 2 - top.x - top.width / 2) < 1);
   assert.ok(popup.y > top.y + top.height);
   const popupStyle = await style(minimum);
-  assert.equal(popupStyle.colour, "rgb(255, 196, 92)");
+  assert.equal(popupStyle.colour, "rgb(255, 255, 255)");
+  assert.equal(popupStyle.border, "rgb(16, 185, 129)");
   assert.ok(
     Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
   );
@@ -1090,6 +1092,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     const labels = box(".scene-stage__notes");
     const research = box(".scene-stage__notes .sv-preview");
     const pipeline = box(".scene-stage__notes [data-scene-generator]");
+    const review = box("[data-stop-review]");
     const transport = box(".scene-transport");
     const tools = box("[data-scene-tools]");
     const tip = box("#scene-fly-tip");
@@ -1104,8 +1107,12 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
         Math.abs(tip.right - card.right) < 1,
       creditFirst: credit.bottom <= labels.top,
       equalGaps:
-        transport.top - Math.max(research.bottom, pipeline.bottom) ===
-        research.left - pipeline.right,
+        Math.abs(
+          review.top -
+            Math.max(research.bottom, pipeline.bottom) -
+            (research.left - pipeline.right),
+        ) < 1,
+      reviewBeforeTransport: review.bottom <= transport.top,
       sharedRow:
         Math.abs(
           research.top + research.bottom - pipeline.top - pipeline.bottom,
@@ -1118,6 +1125,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     toolsBelowHistogram: true,
     creditFirst: true,
     equalGaps: true,
+    reviewBeforeTransport: true,
     sharedRow: true,
     duplicateDate: false,
   });
@@ -1638,7 +1646,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(await miniChart.getByText(/^LIMIT: \d+$/).isVisible());
   assert.equal(
     await miniChart.getByText("P98", { exact: true }).getAttribute("fill"),
-    "#dc7840",
+    "#F97316",
   );
   assert.ok(
     await page
@@ -1648,7 +1656,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(
     await page
       .locator(".sv-lens__stats .sv-lens__over:visible")
-      .evaluate((node) => getComputedStyle(node).color === "rgb(220, 120, 64)"),
+      .evaluate((node) => getComputedStyle(node).color === "rgb(249, 115, 22)"),
   );
   assert.equal(
     await page.locator(".sv-lens__eyebrow:visible").textContent(),
@@ -1658,7 +1666,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.equal(await medianPoint.textContent(), "18.9");
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
-    "rgb(56, 189, 248)",
+    "rgb(245, 158, 11)",
   );
   for (const role of ["over", "p85", "p98"]) {
     const stat = page.locator(`.sv-lens__stats .sv-lens__${role}:visible`);
@@ -1677,7 +1685,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         node.dataset.speedTone,
         getComputedStyle(node.querySelector("dd")).color,
       ]),
-    ["high", "rgb(242, 95, 92)"],
+    ["high", "rgb(239, 68, 68)"],
   );
   assert.ok(
     await page
@@ -2038,31 +2046,33 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   });
   await walker.press("Enter");
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
-  await checkSpeedGrid(5);
-  const carSpeed = page.locator(".scene-label").filter({
-    hasText: /^12\.0 mph$/,
-  });
-  await carSpeed.waitFor({ state: "visible" });
-  assert.ok(
-    await carSpeed.evaluate((label) => {
-      const opacity = Number(label.style.opacity);
-      return opacity >= 0.6 && opacity < 0.8;
-    }),
+  await checkSpeedGrid(20);
+  const carSpeed = page.locator(
+    ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
   );
-  const roof = await carSpeed.boundingBox();
+  await carSpeed.waitFor({ state: "attached" });
+  assert.equal(await carSpeed.isVisible(), false);
+  assert.ok(
+    Math.abs(Number.parseFloat(await carSpeed.textContent()) - 12) < 0.011,
+  );
+  const roof = await carSpeed.evaluate((label) =>
+    label.getBoundingClientRect().toJSON(),
+  );
   const boxX = roof.x + roof.width / 2;
   const boxY = roof.y + roof.height + 3;
   await page.mouse.move(boxX, boxY);
   await page.getByRole("heading", { name: "Car speed", exact: true }).waitFor();
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
   await page.waitForFunction(() => {
-    const labels = [...document.querySelectorAll(".scene-label")];
-    const hovered = labels.find((label) => label.textContent === "12.0 mph");
-    const pinned = labels.find((label) =>
-      label.textContent.startsWith("Track walker-a ·"),
+    const hovered = document.querySelector(
+      ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
+    );
+    const pinned = document.querySelector(
+      ".scene-label[data-track-id='walker-a']:not(.scene-label--speed-event)",
     );
     return (
-      Number(hovered?.style.opacity) >= 0.95 &&
+      hovered?.style.visibility === "visible" &&
+      Number(hovered.style.opacity) >= 0.95 &&
       Number(pinned?.style.opacity) >= 0.95
     );
   });
@@ -2111,8 +2121,8 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   const camera = page.getByRole("combobox", { name: "Camera", exact: true });
   await camera.selectOption("chase");
   const selectedCarInCentre = () => {
-    const label = [...document.querySelectorAll(".scene-label")].find((node) =>
-      node.textContent.startsWith("Track car-a ·"),
+    const label = document.querySelector(
+      ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
     );
     if (!label || label.style.visibility === "hidden") return false;
     const canvas = document.querySelector("#scene-canvas");
@@ -2137,7 +2147,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     1,
   );
   const legend = page.locator("#scene-timeline-key");
-  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
   assert.ok(
     await page
       .getByRole("slider", { name: /Track counts by speed/ })
@@ -2164,11 +2174,11 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     assert.ok(plot.x + plot.width <= list.x && list.x + list.width <= key.x);
     assert.ok(Math.abs(plot.y - key.y) < 2 && Math.abs(list.y - key.y) < 2);
     const bands = await legend
-      .locator("span")
+      .locator("[data-speed-tone]")
       .evaluateAll((spans) =>
-        spans.slice(1).map((span) => span.getBoundingClientRect().toJSON()),
+        spans.map((span) => span.getBoundingClientRect().toJSON()),
       );
-    assert.equal(bands.length, 7);
+    assert.equal(bands.length, 6);
     assert.ok(
       bands
         .slice(1)
@@ -2240,39 +2250,42 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     await page.locator("[data-survey-repeat] + [data-survey-next]").count(),
     1,
   );
-  const segments = await chart
-    .locator(".stop-series")
-    .evaluateAll((paths) =>
-      paths.map((element) => [
-        element.dataset.stopSpeedTier,
-        element.getAttribute("stroke"),
-        element.getAttribute("d"),
-      ]),
-    );
-  assert.deepEqual(
-    segments.map(([tier, colour]) => [tier, colour]),
-    [
-      ["near-stop", "#ffc45c"],
-      ["slow", "#10b981"],
-      ["moderate", "#bc98f2"],
-      ["under", "#38bdf8"],
-      ["over", "#dc7840"],
-      ["high", "#f25f5c"],
-      ["extreme", "#ffffff"],
-    ],
-  );
+  const gradient = chart.locator("linearGradient");
+  assert.equal(await gradient.getAttribute("x1"), "34");
   assert.equal(
-    segments.reduce(
-      (count, [, , trace]) => count + trace.split("L").length - 1,
+    await gradient.getAttribute("y1"),
+    await gradient.getAttribute("y2"),
+  );
+  const stops = await chart
+    .locator("linearGradient stop")
+    .evaluateAll((nodes) => [
+      ...new Set(nodes.map((stop) => stop.getAttribute("stop-color"))),
+    ]);
+  assert.deepEqual(stops, [
+    "#06B6D4",
+    "#10B981",
+    "#F59E0B",
+    "#F97316",
+    "#EF4444",
+  ]);
+  const series = chart.locator(".stop-series");
+  for (const path of await series.all()) {
+    assert.match(await path.getAttribute("stroke"), /^url\(#stop-speed-scale-/);
+  }
+  const segments = await series.evaluateAll((paths) =>
+    paths.reduce(
+      (count, path) => count + path.getAttribute("d").split("L").length - 1,
       0,
     ),
-    7,
   );
+  assert.equal(segments, 7);
+  assert.equal(await chart.locator("[data-stop-harm-threshold]").count(), 1);
+  assert.equal(await legend.locator("[data-speed-tone]").count(), 6);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await chart.waitFor({ state: "visible" });
   await checkSpeedGrid(50);
-  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
   await checkLayout();
   assert.ok(await survey.getByText("SURVEY", { exact: true }).isVisible());
   assert.ok(await share.isVisible());
@@ -2593,3 +2606,30 @@ test(
     }
   },
 );
+
+test("listed surveys share track review and link to their speed histogram", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/surveys/", { waitUntil: "domcontentloaded" });
+  assert.equal(await page.locator('a[href*="/soma1/"]').count(), 0);
+  for (const site of ["ashbury-downey", "marina-broderick"]) {
+    await page.goto(server.url + `/surveys/${site}/`, {
+      waitUntil: "domcontentloaded",
+    });
+    const panel = page.getByRole("region", { name: "Tracks", exact: true });
+    const link = panel.getByRole("link", { name: /Speed histogram/ });
+    await link.waitFor({ state: "visible" });
+    await link.click();
+    const target = await link.getAttribute("href");
+    assert.equal(new URL(page.url()).hash, target);
+    assert.ok(
+      await page.locator(target).locator(".sv-chart--histogram").isVisible(),
+    );
+  }
+});

@@ -73,6 +73,32 @@ test("excludes coasts from the minimum and breaks the speed trace at gaps", () =
   );
 });
 
+test("unscored surveys measure extrema across retained observations at their own site", () => {
+  const rows = [12, 0, 7, 40].map((speed, i) =>
+    frame(
+      i * 0.2,
+      track("a", speed, {
+        x: 100,
+        support: i === 3 ? "coasted" : "observed",
+      }),
+    ),
+  );
+  const [candidate] = analyseStopFrames(
+    rows,
+    { retainedHz: 5 },
+    {
+      scoringArea: null,
+      joinFragments: false,
+    },
+  );
+  assert.equal(candidate.minimum, null);
+  assert.equal(candidate.reviewMinimum.speed, 0);
+  assert.equal(candidate.trackMaximum.speed, 12);
+  assert.ok(
+    candidate.samples.every(({ lane, inMinimumBox }) => !lane && !inMinimumBox),
+  );
+});
+
 test("trajectory joins require an unambiguous match and preserve the evidence gap", () => {
   const moving = (id, x) => track(id, 2, { x, vx: 2 });
   const frames = [
