@@ -240,7 +240,7 @@ def stale_remote_refs(path: str) -> str:
     for line in out.splitlines():
         sha, ref = line.split(" ", 1)
         parts = ref.split("/", 3)  # refs, remotes, <remote>, <branch>
-        if len(parts) == 4 and parts[3] != "HEAD":
+        if len(parts) == 4:
             local.setdefault(parts[2], {})[parts[3]] = sha
     env = dict(
         os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
@@ -264,7 +264,14 @@ def stale_remote_refs(path: str) -> str:
             sha, ref = ln.split("\t", 1)
             server[ref[len("refs/heads/") :]] = sha
         for branch, sha in sorted(branches.items()):
-            if server.get(branch) != sha:
+            # A regular ref can also be called HEAD (not all such refs are symbolic).
+            # git rev-list --remotes excludes it too, so prove its tip is published.
+            current = (
+                sha in server.values()
+                if branch == "HEAD"
+                else server.get(branch) == sha
+            )
+            if not current:
                 return (
                     f"{remote}/{branch} is stale (deleted or moved on the remote) - run "
                     "git fetch --prune and scan again"
@@ -1470,18 +1477,23 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
 
 
 def git_pointer(dotgit: str) -> List[Tuple[str, str]]:
-    """(.git file, resolved git directory) for a checkout whose git directory is elsewhere
-    (a linked worktree, a submodule or --separate-git-dir): it depends on that directory.
-    """
+    """Resolved Git directory and intermediate links the .git pointer depends on."""
+    if not os.path.isfile(dotgit):
+        return []
     try:
         with open(dotgit, encoding="utf-8", errors="surrogateescape") as f:
-            line = f.readline().strip()
+            contents = f.read(1 << 20)
     except OSError:
         return []
-    if not line.startswith("gitdir:"):
+    if not contents.startswith("gitdir:"):
         return []
-    target = line[len("gitdir:") :].strip()
-    return [(dotgit, os.path.realpath(os.path.join(os.path.dirname(dotgit), target)))]
+    target = contents[len("gitdir:") :].strip()
+    if not target or "\0" in target:
+        return []
+    return [
+        (dotgit, value)
+        for value in link_targets(os.path.join(os.path.dirname(dotgit), target))
+    ]
 
 
 def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:
@@ -2013,6 +2025,11 @@ def _apply_step(
                 f"contains another git checkout, {late_nested[0][0]} "
                 "- use l to copy everything"
             )
+    if git and (step.dest in ("save", "delete") or git.worktree):
+        # A cached tracking tip can be displaced while the archive is being verified.
+        stale = stale_remote_refs(src)
+        if stale:
+            return False, stale
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)

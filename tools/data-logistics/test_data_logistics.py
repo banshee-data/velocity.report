@@ -2260,6 +2260,74 @@ class ThirtiethReviewRegressionTests(Base):
         self.assertIn("consumer/.git", why)
         self.assertTrue(session.exists())
 
+    def test_direct_cached_remote_head_cannot_hide_an_unpublished_tip(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("unpublished")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "unpublished")
+        git(work, "update-ref", "--no-deref", "refs/remotes/origin/HEAD", "HEAD")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed, 0)
+        self.assertIn("stale", dl.stale_remote_refs(str(work)))
+
+    def test_save_rechecks_remote_tip_just_before_removal(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "pushed then rewound")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        make_tree(work, {}, old=True)
+        calls = 0
+
+        def snapshot():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                git(self.tmp / "remote.git", "update-ref", "refs/heads/main", "main~1")
+            return NOBODY()
+
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=snapshot,
+            )
+        self.assertFalse(ok)
+        self.assertIn("stale", why)
+        self.assertEqual(
+            subprocess.check_output(
+                ["git", "show", "refs/remotes/origin/main:b.txt"], cwd=work
+            ),
+            b"b",
+        )
+
+    def test_outside_git_pointer_through_source_symlink_keeps_source(self):
+        root = self.tmp / "roots"
+        session = root / "session"
+        consumer = root / "consumer"
+        supplier = self.tmp / "store"
+        for folder in (session, consumer):
+            folder.mkdir(parents=True)
+        git(consumer, "init", "-q", "--separate-git-dir", str(supplier))
+        (session / "alias").symlink_to(supplier)
+        (consumer / ".git").write_text("gitdir: ../session/alias\n")
+        git(consumer, "status")
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=dl.link_index([str(root)]),
+                relink=lambda: dl.link_index([str(root)]),
+            )
+        self.assertFalse(ok)
+        self.assertIn("consumer/.git", why)
+        git(consumer, "status")
+
 
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
