@@ -1092,6 +1092,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     const labels = box(".scene-stage__notes");
     const research = box(".scene-stage__notes .sv-preview");
     const pipeline = box(".scene-stage__notes [data-scene-generator]");
+    const review = box("[data-stop-review]");
     const transport = box(".scene-transport");
     const tools = box("[data-scene-tools]");
     const tip = box("#scene-fly-tip");
@@ -1106,8 +1107,12 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
         Math.abs(tip.right - card.right) < 1,
       creditFirst: credit.bottom <= labels.top,
       equalGaps:
-        transport.top - Math.max(research.bottom, pipeline.bottom) ===
-        research.left - pipeline.right,
+        Math.abs(
+          review.top -
+            Math.max(research.bottom, pipeline.bottom) -
+            (research.left - pipeline.right),
+        ) < 1,
+      reviewBeforeTransport: review.bottom <= transport.top,
       sharedRow:
         Math.abs(
           research.top + research.bottom - pipeline.top - pipeline.bottom,
@@ -1120,6 +1125,7 @@ test("affirmative opt-in, active session, disable, reload, stale version and rev
     toolsBelowHistogram: true,
     creditFirst: true,
     equalGaps: true,
+    reviewBeforeTransport: true,
     sharedRow: true,
     duplicateDate: false,
   });
