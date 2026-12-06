@@ -1,0 +1,1 @@
+- Added [Identity Review](../../ui/visualiser/split-merge-repair.md#identity-review-in-tracked-objects) to the macOS tracked-object inspector, with paired native replay, reversible timed decisions and a source-bound local journal.

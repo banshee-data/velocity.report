@@ -1223,6 +1223,10 @@ struct SidePanelView: View {
                         TrackInspectorHeaderView(trackID: trackID)
                     }
 
+                    if appState.currentRunID != nil, appState.displayPlaybackMode == .replaySeekable
+                    {
+                        IdentityReviewInspector(review: appState.identityReview)
+                    }
                     FollowingReviewInspector(review: appState.followingReview)
 
                     // History chart + detail cards (only when a track is selected)
@@ -1684,11 +1688,15 @@ struct TrackListView: View {
                 }.pickerStyle(.menu).labelsHidden().controlSize(.mini).frame(maxWidth: 90)
             }
 
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if isRunMode { runTrackListContent } else { frameTrackListContent }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollIndicators(.never)
+            ScrollViewReader { scroll in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if isRunMode { runTrackListContent } else { frameTrackListContent }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.scrollIndicators(.never).onChange(of: appState.selectedTrackID) { _, id in
+                    if isRunMode, let id { scroll.scrollTo(id, anchor: .center) }
+                }
+            }
             Spacer(minLength: 8)
         }.onChange(of: appState.currentRunID) { _, newRunID in
             previousRanks = [:]

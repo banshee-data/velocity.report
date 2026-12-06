@@ -120,6 +120,7 @@ jobs:
           MAC_TEST_OPTIONS='-only-testing:VelocityVisualiserTests/PackLoopTests
           -only-testing:VelocityVisualiserTests/GeneratedPackOpeningTests
           -only-testing:VelocityVisualiserTests/AnnotationWiringTests
+          -only-testing:VelocityVisualiserTests/IdentityReviewTests
           -only-testing:VelocityVisualiserTests/FollowingManagedReviewTests
           -only-testing:VelocityVisualiserTests/FollowingAuditTests
           -only-testing:VelocityVisualiserTests/FollowingEvidenceTests

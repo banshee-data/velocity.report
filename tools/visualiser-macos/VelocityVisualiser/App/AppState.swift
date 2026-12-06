@@ -20,6 +20,7 @@ private let logger = DevLogger(category: "AppState")
 
     let followingReview = FollowingReviewSession()
     var annotationReplayFocus = AnnotationReplayFocus()
+    let identityReview = IdentityReviewSession()
 
     private static let testEnvironmentKeys = [
         "XCTestConfigurationFilePath", "XCTestBundlePath", "XCInjectBundleInto",
@@ -510,12 +511,22 @@ private let logger = DevLogger(category: "AppState")
 
     @Published var currentRunID: String? {  // Current run being replayed
         didSet {
-            if currentRunID != oldValue { followingReview.recordingChanged(to: currentRunID) }
+            if currentRunID != oldValue {
+                followingReview.recordingChanged(to: currentRunID)
+                identityReview.runChanged(currentRunID)
+                highlightIdentityPin(nil)
+            }
         }
     }
     @Published var showRunBrowser: Bool = false  // Show run browser sheet
     @Published var reviewContextMessage: String?
     @Published private(set) var isResolvingReviewRun = false
+
+    func identityReviewRun(_ runID: String) async throws -> Run {
+        try await runTrackLabelClient.getRun(runID)
+    }
+
+    func highlightIdentityPin(_ id: String?) { renderer?.setIdentityPin(id) }
 
     /// Leave drawing mode without discarding marks, giving track picking and
     /// the review controls the viewport and one inspector column.
@@ -1987,6 +1998,7 @@ private let logger = DevLogger(category: "AppState")
 
         // Update non-published frame data immediately (bypasses SwiftUI)
         currentFrame = frame
+        identityReview.receive(frame)
         if followingReview.isManaged {
             followingReview.followPlayback(
                 at: frame.timestampNanos, selectedTrackID: selectedTrackID)

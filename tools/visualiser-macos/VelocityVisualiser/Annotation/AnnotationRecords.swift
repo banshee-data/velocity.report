@@ -168,7 +168,7 @@ struct FrameMask: Codable, Equatable {
 /// An optional link from a human object to predicted tracks. One reference
 /// object may map to several tracks, and one merged track to several objects.
 /// The label set codec reads and writes it (LabelSetModel.swift).
-struct TrackCorrespondence: Equatable {
+struct TrackCorrespondence: Codable, Equatable {
     var objectID: String
     var runID: String?
     /// Nil and empty are different to Go, which writes null for one and []
@@ -177,6 +177,15 @@ struct TrackCorrespondence: Equatable {
     var startNs: Int64 = 0
     var endNs: Int64 = 0
     var note: String?
+
+    enum CodingKeys: String, CodingKey {
+        case objectID = "object_id"
+        case runID = "run_id"
+        case trackIDs = "track_ids"
+        case startNs = "start_ns"
+        case endNs = "end_ns"
+        case note
+    }
 }
 
 /// One pack's view of its label set, as the window edits it: objects, and

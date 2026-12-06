@@ -158,3 +158,34 @@ competition between the incumbent and newborn tracks in the overlapping cases.
 Include genuine stopped vehicles and adjacent traffic as controls, so a candidate
 keeps real stops and separate objects. Track the same physical passage by capture
 time and position, since a new run assigns different IDs.
+
+## Native Identity Review validation
+
+The source on Hydra matches the first-part digest above. The full-rate read decoded the original
+length-prefixed VRLOG records and checked their frame IDs and nanosecond timestamps against the
+seek index. The export rows were matched by source frame, relative microsecond, position within
+0.011 m on each axis, and recorded coasting status. Each compact ID below matched one raw ID
+throughout the checked excerpt.
+
+| Export IDs      | Raw source IDs (suffixes) | Full-rate finding                                                                                                                                                                                                                |
+| --------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0010` / `001s` | `e2f5f9d6` / `3f1a3ef1`   | Frame 12281 at 25.924348 s has an observed `0010`, and the next frame begins the observed `001s` while `0010` coasts. The web handoff at frame 12284 has three misses on `0010`, an observed `001s`, and 3,043 recorded returns. |
+| `0032` / `0033` | `947e928c` / `aad7c3e7`   | `0032` is observed on both retained prefix frames, 12626 and 12628. Both IDs are observed at frame 12630.                                                                                                                        |
+| `003a` / `003b` | `e5cfad0a` / `65b9bdbe`   | Frames 12710–12720 contain 11 consecutive rotations with `003a` coasting and `003b` observed. The web retains six of those rotations. Return counts rise from 1,359 to 2,120 across the window.                                  |
+
+The separate [Car 7 checkpoint](marina-broderick-annotation-checkpoint.md#early-roof-returns-on-the-north-approach)
+was checked against its 90-second replay. Sample 101 is source frame 12124 with 421 recorded
+returns. Sample 112 is frame 12135 with 628 returns. The north-approach tracker ID ending
+in `f3c9ad8a` first appears on frame 12135. The independent roof assignment at sample 101
+is recorded in the checkpoint’s annotation journal.
+
+The [reviewed stop](survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
+at 96.224206 s is a negative control. The raw ID ending in `bfd5be99` has an observed speed of
+0.00235 m/s at frame 12984 and remains observed over all 45 rotations from 94.0 to 98.5 s.
+For the close-pass control, tracks ending in `6fd2c6e8` and `00a43942` have separate sets of
+returns inside their horizontal boxes on 30 consecutive rotations from 98.624118 to
+101.523874 s. Their centres are 3.52 m apart in the final rotation, with 710 and 156 returns
+inside the respective footprints. Keep both raw identities visible in review.
+
+The frame checks establish raw support and timing. Physical ownership remains a separate
+point-review decision. See [the native workflow](../../ui/visualiser/split-merge-repair.md#identity-review-in-tracked-objects).
