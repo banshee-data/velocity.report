@@ -481,7 +481,9 @@ def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
                 f.write(os.path.join(wt, ".git") + "\n")
         else:  # a separate git directory: its core.worktree, if set, names the checkout
             cfg = os.path.join(admin, "config")
-            rc0, cw = run(["git", "config", "--file", cfg, "--get", "core.worktree"])
+            rc0, cw = run(
+                ["git", "config", "--includes", "--file", cfg, "--get", "core.worktree"]
+            )
             if rc0 == 0 and os.path.isabs(cw.strip()):
                 run(["git", "config", "--file", cfg, "core.worktree", wt])
         rc, gd = run(
@@ -587,7 +589,7 @@ def _lfs_storage_path(cfg: str) -> str:
 
     Git LFS reads a relative value against the Git directory holding cfg.
     """
-    rc, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
+    rc, v = run(["git", "config", "--includes", "--file", cfg, "--get", "lfs.storage"])
     v = os.path.expanduser(v.strip())
     return os.path.join(os.path.dirname(cfg), v) if not rc and v else ""
 
@@ -606,7 +608,9 @@ def inner_lfs_storage(src: str) -> List[str]:
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
-        rc, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
+        rc, v = run(
+            ["git", "config", "--includes", "--file", cfg, "--get", "lfs.storage"]
+        )
         v = os.path.expanduser(v.strip())
         if rc or not v:
             continue
@@ -643,7 +647,7 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
 def _config_dir(cfg: str, key: str) -> str:
     """The resolved directory cfg's key names (relative to the git directory holding cfg,
     as git reads core.worktree), or "" if unset."""
-    rc, v = run(["git", "config", "--file", cfg, "--get", key])
+    rc, v = run(["git", "config", "--includes", "--file", cfg, "--get", key])
     v = os.path.expanduser(v.strip())
     if rc or not v:
         return ""
@@ -656,7 +660,9 @@ def inner_core_worktree(src: str) -> List[str]:
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
-        rc, v = run(["git", "config", "--file", cfg, "--get", "core.worktree"])
+        rc, v = run(
+            ["git", "config", "--includes", "--file", cfg, "--get", "core.worktree"]
+        )
         v = os.path.expanduser(v.strip())
         if rc or not v:
             continue

@@ -2689,6 +2689,35 @@ class LfsIncludedConfigRegressionTests(Base):
                     (payloads / "objects/ab/cd/payload").read_bytes(), b"LFS evidence"
                 )
 
+    def test_included_internal_lfs_storage_follows_the_copy(self):
+        work = self.repo_with_remote()
+        store = work / ".git/custom-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        (work / ".git/lfs.inc").write_text(f"[lfs]\n\tstorage = {store}\n")
+        git(work, "config", "include.path", "lfs.inc")
+        self.assertEqual(dl.inner_lfs_storage(str(work)), [".git/config"])
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/wt").resolve()
+        got = subprocess.run(
+            ["git", "config", "--get", "lfs.storage"],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy / ".git/custom-lfs"))
+
 
 if __name__ == "__main__":
     unittest.main()
