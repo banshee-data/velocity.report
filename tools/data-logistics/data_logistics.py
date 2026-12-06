@@ -700,6 +700,68 @@ def repair_includes(src: str, dest: str, items: List[Tuple[str, str, str]]) -> s
     return ""
 
 
+def _local_config_records(cfg: str) -> Optional[List[str]]:
+    rc, out = run(
+        [
+            "git",
+            "--git-dir",
+            os.path.dirname(cfg),
+            "config",
+            "--local",
+            "--includes",
+            "--null",
+            "--list",
+        ]
+    )
+    return None if rc else out.split("\0")[:-1]
+
+
+def _include_key(key: str) -> bool:
+    return key == "include.path" or (
+        key.startswith("includeif.") and key.endswith(".path")
+    )
+
+
+def _ordinary_config(records: List[str]) -> List[str]:
+    """Settings not explicitly relocated and validated by the path repair helpers."""
+    return [
+        entry
+        for entry in records
+        if not _include_key(entry.partition("\n")[0])
+        and entry.partition("\n")[0] not in ("core.worktree", "lfs.storage")
+    ]
+
+
+def config_include_snapshot(src: str) -> Tuple[Dict[str, List[str]], str, str]:
+    """Effective local config of include-bearing repos, plus first conditional and error."""
+    root = os.path.realpath(src)
+    snapshot = {}
+    conditional = ""
+    for cfg in _git_configs(root):
+        rel = os.path.relpath(cfg, root)
+        entries = _local_config_records(cfg)
+        if entries is None:
+            return {}, "", f"could not read effective Git config for {rel}"
+        keys = [entry.partition("\n")[0] for entry in entries]
+        if any(_include_key(key) for key in keys):
+            snapshot[rel] = _ordinary_config(entries)
+            if not conditional and any(
+                _include_key(key) and key.startswith("includeif.") for key in keys
+            ):
+                conditional = rel
+    return snapshot, conditional, ""
+
+
+def check_included_config(dest: str, original: Dict[str, List[str]]) -> str:
+    for rel, expected in original.items():
+        entries = _local_config_records(os.path.join(os.path.realpath(dest), rel))
+        if entries is None or _ordinary_config(entries) != expected:
+            return (
+                f"effective Git config changes after relocation: {rel}; keep the source"
+            )
+    return ""
+
+
 def _relocation_config(cfg: str, key: str) -> Tuple[str, bool]:
     """Value and origin in this copy's actual Git-directory context."""
     rc, output = run(
@@ -2319,8 +2381,16 @@ def _apply_step(
         lfs_stores = inner_lfs_storage(src)
         work_trees = inner_core_worktree(src)
         includes = inner_includes(src)
+        include_snapshot, conditional, problem = config_include_snapshot(src)
+        if problem:
+            return False, problem
         for t in targets:
             if packed and t.startswith(nas):
+                if conditional:
+                    return False, (
+                        f"{conditional} has conditional Git includes a tar cannot verify "
+                        "- use l, or --no-pack"
+                    )
                 if (
                     inner
                     or alternates
@@ -2394,6 +2464,9 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_lfs_storage"] = lfs_stores
+            problem = check_included_config(t, include_snapshot)
+            if problem:
+                return False, problem
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's

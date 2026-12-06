@@ -2968,6 +2968,34 @@ class IncludeRelocationRegressionTests(Base):
         git(work, "config", "include.path", "extra.inc")
         self.assertEqual(dl.inner_includes(str(work)), [])
 
+    def test_source_only_conditional_include_keeps_original_remote_config(self):
+        work = self.repo_with_remote()
+        admin = work.resolve() / ".git"
+        git(work, "config", "--remove-section", "remote.origin")
+        remote = self.tmp / "remote.git"
+        (admin / "remote.inc").write_text(f'[remote "origin"]\n url = {remote}\n')
+        (admin / "bridge.inc").write_text(
+            f"[include]\n path = {admin / 'remote.inc'}\n"
+        )
+        git(work, "config", f"includeIf.gitdir:{admin}.path", str(admin / "bridge.inc"))
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("effective Git config changes", why)
+        self.assertTrue(work.exists())
+        got = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"], cwd=work, text=True
+        ).strip()
+        self.assertEqual(got, str(remote))
+
 
 if __name__ == "__main__":
     unittest.main()
