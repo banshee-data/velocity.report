@@ -13,8 +13,9 @@
       <div class="home-survey__stage-footer">
         <a class="home-survey__explore" href="{{ homepageSurvey.surveyPage | url }}?track={{ homepageSurvey.featuredTrack.id }}">Full survey <span aria-hidden="true">→</span></a>
         {% if googleSceneryEnabled and mapsBrowserKey %}
-        <div class="home-survey__imagery" data-home-google-card>
+        <div class="home-survey__imagery" id="home-google-consent" data-home-google-card data-scenery-disclosure role="group" aria-label="Google 3D imagery consent" hidden>
           <button type="button" class="home-survey__google" data-home-google-accept aria-describedby="home-google-disclosure" disabled>Add Google 3D imagery</button>
+          <button type="button" class="home-survey__dismiss" data-scenery-dismiss aria-label="Dismiss Google imagery consent">×</button>
           <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser remembers your choice. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
         </div>
         <div class="home-survey__credits" data-home-credits hidden>
@@ -63,7 +64,7 @@
             <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
           </div>
           {% if googleSceneryEnabled and mapsBrowserKey %}
-          <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" disabled>3D tiles</button>
+          <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" aria-controls="home-google-consent" aria-expanded="false" disabled>3D tiles</button>
           {% endif %}
           <div class="home-track__subjects">
             {% if homepageSurvey.openingTracks.length %}

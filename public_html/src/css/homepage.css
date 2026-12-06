@@ -1624,12 +1624,11 @@ section {
 .home-survey [hidden] {
   display: none;
 }
-[data-home-google]:has([data-home-google-toggle][aria-pressed="true"])
-  .home-survey__imagery,
-[data-home-google]:not([data-acknowledged]) [data-home-google-toggle] {
-  display: none;
-}
 .home-survey__imagery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.35rem;
   width: min(14rem, calc(100% - 9rem));
   margin: 0 0 0.5rem clamp(0.65rem, 2vw, 1.5rem);
   padding: 0.45rem 0.55rem;
@@ -1658,8 +1657,25 @@ section {
   cursor: default;
   opacity: 0.65;
 }
+.home-survey__dismiss {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #536e72;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: #fff;
+  font: 1.25rem/1 var(--sans);
+  cursor: pointer;
+}
+.home-survey__dismiss:hover {
+  border-color: var(--scene-primary);
+}
 .home-survey__privacy {
-  margin: 0.35rem 0 0;
+  grid-column: 1 / -1;
+  margin: 0;
   color: var(--text-soft);
   font-size: 0.72rem;
   line-height: 1.35;
@@ -1731,7 +1747,7 @@ section {
 .home-survey__tracks {
   border-top: 1px solid var(--line-2);
   background: var(--panel);
-  padding: 0.2rem var(--site-edge) 0.25rem;
+  padding: 0.5rem var(--site-edge) 0.25rem;
 }
 .home-track {
   display: grid;
@@ -1847,6 +1863,35 @@ section {
   }
   .home-survey:not(.home-survey--debug) .home-survey__stage {
     height: auto;
+  }
+}
+@media (min-width: 768px) {
+  .home-survey__stage {
+    height: clamp(15rem, calc(100svh - 11.25rem), 61.5rem);
+  }
+  .home-survey__tracks {
+    padding-top: 0.2rem;
+  }
+  .home-track {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    column-gap: 1.5rem;
+  }
+  .home-track__controls {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 0.55rem;
+  }
+  .home-track__chart {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: min(100%, 48rem);
+    height: 96px;
+  }
+  .home-track > p {
+    grid-column: 1 / -1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

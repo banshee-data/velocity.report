@@ -45,6 +45,9 @@ export function mountGoogleConsent({
   signal,
 }) {
   const dialog = clickThrough ? null : panel.querySelector("dialog");
+  const disclosure = clickThrough
+    ? panel.querySelector("[data-scenery-disclosure]")
+    : null;
   let acknowledged = storedAcknowledgment();
   let activeView = autoStart;
   toggle.disabled = !available;
@@ -53,10 +56,17 @@ export function mountGoogleConsent({
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
     target?.addEventListener(event, handler, { signal });
-  const syncDisclosure = () => {
-    if (clickThrough) panel.toggleAttribute("data-acknowledged", acknowledged);
-  };
-  syncDisclosure();
+  function setDisclosureOpen(open) {
+    if (!disclosure) return;
+    disclosure.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  setDisclosureOpen(available && !acknowledged);
+
+  function dismissDisclosure() {
+    setDisclosureOpen(false);
+    toggle.focus({ preventScroll: true });
+  }
 
   function onImagery() {
     setImageryToggle(toggle, true);
@@ -65,7 +75,7 @@ export function mountGoogleConsent({
 
   function accept() {
     acknowledged = true;
-    syncDisclosure();
+    setDisclosureOpen(false);
     writeAcknowledgment(true);
     if (revoke) revoke.disabled = false;
     onImagery();
@@ -75,7 +85,7 @@ export function mountGoogleConsent({
     activeView = true;
     if (!storedAcknowledgment()) return;
     acknowledged = true;
-    syncDisclosure();
+    setDisclosureOpen(false);
     if (revoke) revoke.disabled = false;
     const enabled =
       toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
@@ -89,7 +99,7 @@ export function mountGoogleConsent({
 
   function forget(message) {
     acknowledged = false;
-    syncDisclosure();
+    setDisclosureOpen(false);
     if (revoke) revoke.disabled = true;
     off(message);
   }
@@ -105,11 +115,22 @@ export function mountGoogleConsent({
       else accept();
       toggle.focus({ preventScroll: true });
     });
+    on(
+      disclosure?.querySelector("[data-scenery-dismiss]"),
+      "click",
+      dismissDisclosure,
+    );
+    on(disclosure, "keydown", (event) => {
+      if (event.key === "Escape") dismissDisclosure();
+    });
     on(toggle, "click", () => {
       if (toggle.disabled) return;
       if (toggle.getAttribute("aria-pressed") === "true") off();
       else if (acknowledged) onImagery();
-      else if (!acceptButton) accept();
+      else if (disclosure) {
+        setDisclosureOpen(true);
+        acceptButton?.focus({ preventScroll: true });
+      } else if (!acceptButton) accept();
     });
   } else {
     const allow = dialog.querySelector("[data-scenery-allow]");
@@ -152,6 +173,7 @@ export function mountGoogleConsent({
     enableRemembered,
     inheritAcknowledgment() {
       acknowledged = true;
+      setDisclosureOpen(false);
       if (revoke) revoke.disabled = false;
     },
   };

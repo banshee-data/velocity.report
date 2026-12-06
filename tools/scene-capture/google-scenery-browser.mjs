@@ -213,7 +213,8 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   const consent = scene.locator("[data-home-google-card]");
   const disclosure = consent.locator("#home-google-disclosure");
   await consent.waitFor();
-  assert.equal(await toggle.isVisible(), false);
+  assert.equal(await toggle.isVisible(), true);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert.equal(
     await disclosure.getByRole("link", { name: "Terms" }).isVisible(),
     true,
@@ -231,6 +232,28 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   assert.ok(offer.x + offer.width <= surveyLink.x);
   assert.equal(trace.requests.length, 0);
+  const dismiss = consent.getByRole("button", {
+    name: "Dismiss Google imagery consent",
+  });
+  const close = await dismiss.boundingBox();
+  assert.ok(offer.x + offer.width - (close.x + close.width) < 16);
+  assert.ok(close.y - offer.y < 16);
+  await dismiss.click();
+  await consent.waitFor({ state: "hidden" });
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(
+    await toggle.evaluate((node) => node === document.activeElement),
+    true,
+  );
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
+    null,
+  );
+  await toggle.click();
+  await consent.waitFor();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(trace.requests.length, 0);
+  assert.equal(trace.modules.length, 0);
   await consent.getByRole("button", { name: "Add Google 3D imagery" }).click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
   assert.equal(await toggle.isVisible(), true);
@@ -288,7 +311,8 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await toggle.press("Space");
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await page.locator("[data-home-credits]").isVisible(), false);
-  assert.equal(await disclosure.isVisible(), true);
+  assert.equal(await disclosure.isVisible(), false);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
     GOOGLE_ACK_VERSION,
@@ -2699,7 +2723,7 @@ test("listed surveys share track review and link to their speed histogram", asyn
   }
 });
 
-test("system themes and the full-width replay controls work at phone and desktop widths", async (t) => {
+test("system themes and the responsive replay controls work at phone and desktop widths", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     colorScheme: "dark",
@@ -2736,7 +2760,7 @@ test("system themes and the full-width replay controls work at phone and desktop
       };
     });
     const gap = layout.controlsTop - layout.stageBottom;
-    assert.ok(gap >= 0 && gap <= 8, `gap above replay controls: ${gap}px`);
+    assert.ok(gap >= 8 && gap <= 12, `gap above replay controls: ${gap}px`);
     assert.ok(
       layout.chartBottom <= layout.viewportBottom - 8,
       "the whole chart fits above the browser controls",
@@ -2765,14 +2789,13 @@ test("system themes and the full-width replay controls work at phone and desktop
   assert.equal(dark.toolbar, "rgb(16, 61, 50)");
   assert.equal(dark.fill, 0.78);
 
-  // Keep Google traffic mocked and reveal the centre control using the same
-  // user action required by the viewer.
+  // Keep Google traffic mocked and confirm consent using the visible offer.
   await page.locator("[data-home-google-accept]").click();
   const tiles = row.getByRole("button", { name: "Google 3D tiles" });
   await tiles.waitFor();
   await page.locator("[data-home-credits]").waitFor();
   await assertPhoneFit();
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 820 });
     const play = await row.locator("[data-home-play]").boundingBox();
     const loop = await row
@@ -2786,7 +2809,6 @@ test("system themes and the full-width replay controls work at phone and desktop
       .getByRole("button", { name: "Grandma", exact: true })
       .boundingBox();
     const plot = await timeline.boundingBox();
-    assert.ok(Math.abs(imagery.x + imagery.width / 2 - width / 2) < 1);
     assert.ok(play.x + play.width < loop.x && loop.x + loop.width < imagery.x);
     assert.ok(
       imagery.x + imagery.width < car.x && car.x + car.width < grandma.x,
@@ -2794,10 +2816,36 @@ test("system themes and the full-width replay controls work at phone and desktop
     assert.equal(play.y, grandma.y);
     assert.equal(play.height, 36);
     assert.equal(grandma.height, 36);
-    assert.equal(play.x, plot.x);
-    assert.ok(Math.abs(plot.x + plot.width - grandma.x - grandma.width) < 1);
-    assert.ok(plot.y > play.y + play.height);
-    assert.ok(plot.width >= width - 48);
+    if (width < 768) {
+      assert.ok(Math.abs(imagery.x + imagery.width / 2 - width / 2) < 1);
+      assert.equal(play.x, plot.x);
+      assert.ok(Math.abs(plot.x + plot.width - grandma.x - grandma.width) < 1);
+      assert.ok(plot.y > play.y + play.height);
+      assert.ok(plot.width >= width - 48);
+    } else {
+      assert.ok(grandma.x + grandma.width < plot.x);
+      assert.ok(plot.y < play.y && plot.y + plot.height > play.y + play.height);
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-home-track-chart] svg")?.viewBox.baseVal
+            .height === 96,
+      );
+      const layout = await timeline.evaluate((node) => {
+        const bar = node.closest(".home-survey__tracks");
+        const { right, height } = bar.getBoundingClientRect();
+        return {
+          height,
+          innerRight: right - parseFloat(getComputedStyle(bar).paddingRight),
+          chartHeight: node.firstElementChild.viewBox.baseVal.height,
+          stageHeight: document.querySelector(".home-survey__stage")
+            .offsetHeight,
+        };
+      });
+      assert.ok(Math.abs(plot.x + plot.width - layout.innerRight) < 1);
+      assert.ok(layout.height >= 100 && layout.height <= 108);
+      assert.equal(layout.chartHeight, 96);
+      assert.ok(layout.stageHeight >= 630);
+    }
   }
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 390, height: 844 });
