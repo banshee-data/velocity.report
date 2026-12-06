@@ -90,6 +90,9 @@ class GitInfo:
     # Worktrees registered to this repository outside the folder: they depend on its .git.
     linked: List[str] = field(default_factory=list)
     lfs_objects: bool = False  # a standalone clone holding Git LFS content in .git/lfs
+    # Initialised submodules. Their object databases live in this checkout's git directory
+    # (.git/modules), which can hold submodule commits no remote has.
+    submodules: int = 0
 
 
 @dataclass
@@ -179,6 +182,12 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path
     )
     g.repo = str(Path(common.strip()).parent) if common.strip() else path
+    rc, sm = run(["git", "submodule", "status", "--recursive"], cwd=path)
+    if rc:
+        g.error = g.error or "git submodule status failed"
+    g.submodules = sum(
+        1 for line in sm.splitlines() if line and not line.startswith("-")
+    )
     if not g.worktree:
         g.linked = external_worktrees(path)
         _, lfs = run(
@@ -360,6 +369,11 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
         return False, f"git state unknown ({g.error})"
     if g.linked:
         return False, f"other worktrees depend on its .git, e.g. {g.linked[0]}"
+    if g.submodules:
+        return (
+            False,
+            f"{g.submodules} submodule(s) may hold commits no remote has - use l",
+        )
     if g.lfs_objects and g.unpushed:
         return False, "unpushed commits may hold Git LFS files the remote lacks - use l"
     if g.dirty:
@@ -944,6 +958,11 @@ def apply_step(
         # Moving or deleting the repository strands those worktrees and any commit only
         # they reference; remove or relocate them first.
         return False, f"other worktrees depend on its .git, e.g. {git.linked[0]}"
+    if step.dest == "save" and git and git.submodules:
+        return False, (
+            f"{git.submodules} submodule(s): their commits live in this checkout's git "
+            "directory, which save does not keep - use l to copy the whole checkout"
+        )
     if step.dest == "save" and git and git.lfs_objects and git.unpushed:
         return False, (
             "unpushed commits may hold Git LFS files the remote lacks; a bundle keeps only "

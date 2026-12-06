@@ -948,6 +948,54 @@ class FifthReviewRegressionTests(Base):
         self.assertFalse((self.tmp / "l").exists())
 
 
+class SixthReviewRegressionTests(Base):
+    def test_local_only_submodule_commit_blocks_delete_and_save(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        (sub_src / "s.txt").write_text("s")
+        git(sub_src, "add", "s.txt")
+        git(sub_src, "commit", "-q", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        git(
+            work / "module",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "only in .git/modules",
+        )
+        git(work, "add", "module")
+        git(work, "commit", "-q", "-m", "record the local-only submodule commit")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed, g.submodules), (0, 0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            for dest in ("delete", "save"):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), dest, dl.asdict(g)),
+                    str(self.tmp / "l"),
+                    "",
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok)
+                self.assertIn("submodule", why)
+        self.assertTrue(work.exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
