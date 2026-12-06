@@ -1,0 +1,472 @@
+"""Tests for data_logistics.py: scanning, git judgement, the picker and verified moves.
+
+Each test builds folders and git repositories in a temporary directory; lsof and gh are
+replaced, so nothing outside the temporary directory is read or changed.
+"""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+spec = importlib.util.spec_from_file_location(
+    "data_logistics", Path(__file__).with_name("data_logistics.py")
+)
+dl = importlib.util.module_from_spec(spec)
+sys.modules["data_logistics"] = dl  # dataclasses look the module up
+spec.loader.exec_module(dl)
+
+NO_PRS = lambda repo: {}  # noqa: E731
+NOBODY = lambda: []  # noqa: E731
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+    )
+
+
+def make_tree(root: Path, files: dict, old: bool = True) -> None:
+    for rel, data in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    if old:
+        t = time.time() - 3 * 86400
+        for d, dirs, fs in os.walk(root):
+            for n in dirs + fs:
+                os.utime(os.path.join(d, n), (t, t), follow_symlinks=False)
+        os.utime(root, (t, t))
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name).resolve()
+        self.state = mock.patch.object(dl, "STATE_DIR", self.tmp / "state")
+        self.state.start()
+
+    def tearDown(self):
+        self.state.stop()
+        self._tmp.cleanup()
+
+    def repo_with_remote(self, name="wt"):
+        """A clone whose only commit is on its remote: clean and fully pushed."""
+        bare = self.tmp / "remote.git"
+        git(self.tmp, "init", "-q", "--bare", str(bare))
+        work = self.tmp / "roots" / name
+        work.parent.mkdir(exist_ok=True)
+        git(self.tmp, "clone", "-q", str(bare), str(work))
+        (work / "a.txt").write_text("a")
+        git(work, "add", "a.txt")
+        git(work, "commit", "-q", "-m", "a")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        return work
+
+
+class ScanTests(Base):
+    def test_sizes_newest_and_threshold(self):
+        make_tree(
+            self.tmp / "roots/big", {"x/a.bin": b"1" * 300_000, "b.bin": b"2" * 10}
+        )
+        make_tree(self.tmp / "roots/small", {"a": b"1"})
+        os.symlink("/", self.tmp / "roots/big/link-to-root")  # never followed
+        old = time.time() - 3 * 86400
+        os.utime(self.tmp / "roots/big/link-to-root", (old, old), follow_symlinks=False)
+        found = dl.scan([str(self.tmp / "roots")], min_bytes=200_000, with_lsof=False)
+        self.assertEqual([c.name for c in found], ["big"])
+        self.assertEqual(found[0].files, 3)
+        self.assertLess(found[0].newest, time.time() - 86400)
+        self.assertIsNone(found[0].git)
+
+    def test_users_of_matches_folder_not_prefix(self):
+        snap = [("vim", "/a/wt/file"), ("zsh", "/a/wt2/x"), ("go", "/a/wt")]
+        self.assertEqual(dl.users_of("/a/wt", snap), ["go", "vim"])
+
+
+class GitJudgementTests(Base):
+    def test_clean_pushed_old_checkout_is_idle_and_deletable(self):
+        work = self.repo_with_remote()
+        make_tree(work, {}, old=True)
+        c = dl.Candidate(str(work), 1, 1, time.time() - 3 * 86400)
+        c.git = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((c.git.dirty, c.git.unpushed), (0, 0))
+        self.assertEqual(dl.blockers(c, 24), [])
+        self.assertEqual(dl.can_delete(c), (True, ""))
+
+    def test_uncommitted_unpushed_and_open_pr_block(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        (work / "c.txt").write_text("c")
+        # an agent's cache links inside a tracked folder are not work
+        (work / "web").mkdir()
+        (work / "web/package.json").write_text("{}")
+        git(work, "add", "web/package.json")
+        git(work, "commit", "-q", "-m", "web")
+        os.symlink("/tmp", work / "web/node_modules")
+        os.symlink("/tmp", work / "node_modules")
+        g = dl.git_info(str(work), lambda repo: {g_branch(work): "OPEN"})
+        c = dl.Candidate(str(work), 1, 1, time.time() - 3 * 86400, g)
+        self.assertEqual((g.dirty, g.unpushed, g.pr), (1, 2, "OPEN"))
+        self.assertEqual(dl.blockers(c, 24), ["open PR", "1 uncommitted", "2 unpushed"])
+        self.assertFalse(dl.can_delete(c)[0])
+
+    def test_recent_and_in_use_block(self):
+        c = dl.Candidate("/x", 1, 1, time.time() - 60, in_use=["node"])
+        b = dl.blockers(c, 24)
+        self.assertTrue(b[0].startswith("open by node"))
+        self.assertTrue(b[1].startswith("changed"))
+
+    def test_subfolder_of_repo_is_not_a_checkout(self):
+        work = self.repo_with_remote()
+        (work / "sub").mkdir()
+        self.assertIsNone(dl.git_info(str(work / "sub"), NO_PRS))
+
+
+def g_branch(work):
+    return subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+class PickerTests(Base):
+    def cands(self):
+        old = time.time() - 3 * 86400
+        clean = dl.Candidate(
+            "/r/clean", 5 << 30, 1, old, dl.GitInfo(branch="b", pr="MERGED")
+        )
+        busy = dl.Candidate("/r/busy", 2 << 30, 1, time.time(), None)
+        plain = dl.Candidate("/r/plain", 1 << 30, 1, old, None)
+        return [clean, busy, plain]
+
+    def test_choices_toggle_and_delete_needs_git(self):
+        p = dl.Picker(self.cands())
+        p.set("delete")
+        self.assertEqual(p.choice, {"/r/clean": "delete"})
+        p.set("delete")
+        self.assertEqual(p.choice, {})
+        p.pos = 2
+        p.set("delete")
+        self.assertEqual(p.choice, {})
+        self.assertIn("not a git checkout", p.message)
+        p.set("nas")
+        self.assertIn("archive only", p.message)
+        p.pos = 1
+        p.set("both")
+        self.assertIn("warning: changed", p.message)
+        self.assertEqual(p.total(), 3 << 30)
+
+    def test_select_idle_and_hide_active(self):
+        p = dl.Picker(self.cands())
+        p.select_idle("lidar")
+        self.assertEqual(sorted(p.choice), ["/r/clean", "/r/plain"])
+        p.hide_active = True
+        self.assertEqual([c.name for c in p.rows()], ["clean", "plain"])
+
+    def test_plan_round_trip(self):
+        cands = self.cands()
+        steps = dl.plan_from(cands, {"/r/clean": "both"})
+        data = json.loads(json.dumps({"steps": [dl.asdict(s) for s in steps]}))
+        back = [dl.Step(**s) for s in data["steps"]]
+        self.assertEqual(back[0].dest, "both")
+        self.assertEqual(back[0].git["pr"], "MERGED")
+
+
+class MoveTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.src = self.tmp / "roots/scratch"
+        make_tree(self.src, {"a/b.bin": os.urandom(5000), "c.txt": b"hello"})
+        os.symlink("c.txt", self.src / "link")
+        old = time.time() - 3 * 86400
+        os.utime(self.src / "link", (old, old), follow_symlinks=False)
+        self.lidar, self.nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+
+    def step(self, dest="both"):
+        return dl.Step(str(self.src), dest, None, 1)
+
+    def test_both_copies_verify_then_remove(self):
+        man = dl.manifest(str(self.src))
+        ok, why = dl.apply_step(
+            self.step(), self.lidar, self.nas, log=lambda s: None, snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertFalse(self.src.exists())
+        for d in (self.lidar, self.nas):
+            self.assertEqual(dl.manifest(os.path.join(d, "scratch")), man)
+            receipt = json.loads(
+                Path(d, "scratch.data-logistics-receipt.json").read_text()
+            )
+            self.assertEqual(receipt["manifest"], man)
+        self.assertEqual(man["link"], "link:c.txt")
+        self.assertTrue((self.tmp / "state/receipts.jsonl").exists())
+
+    def test_dry_run_changes_nothing(self):
+        ok, why = dl.apply_step(
+            self.step(), self.lidar, self.nas, dry_run=True, snapshot=NOBODY
+        )
+        self.assertFalse(ok)
+        self.assertIn("would copy", why)
+        self.assertTrue(self.src.exists())
+        self.assertFalse(os.path.exists(self.lidar))
+
+    def test_bad_copy_keeps_source(self):
+        def corrupt(src, dst):
+            rc = real(src, dst)
+            Path(dst, "c.txt").write_bytes(b"HELLO")
+            return rc
+
+        real = dl.rsync
+        with mock.patch.object(dl, "rsync", corrupt):
+            ok, why = dl.apply_step(
+                self.step("lidar"),
+                self.lidar,
+                self.nas,
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("differs c.txt", why)
+        self.assertTrue(self.src.exists())
+
+    def test_change_during_copy_keeps_source(self):
+        def touch_then_copy(src, dst):
+            Path(src, "new.txt").write_text("late")
+            return real(src, dst)
+
+        real = dl.rsync
+        with mock.patch.object(dl, "rsync", touch_then_copy):
+            ok, why = dl.apply_step(
+                self.step("lidar"),
+                self.lidar,
+                self.nas,
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("changed during the copy", why)
+        self.assertTrue(self.src.exists())
+
+    def test_open_file_keeps_source(self):
+        snap = lambda: [("python", str(self.src / "c.txt"))]  # noqa: E731
+        ok, why = dl.apply_step(self.step(), self.lidar, self.nas, snapshot=snap)
+        self.assertEqual((ok, why), (False, "open by python"))
+
+    def test_unmounted_volume_is_refused(self):
+        ok, why = dl.apply_step(
+            self.step("nas"), self.lidar, "/Volumes/no-such-share/x", snapshot=NOBODY
+        )
+        self.assertEqual((ok, why), (False, "/Volumes/no-such-share is not mounted"))
+
+    def test_delete_removes_linked_worktree_through_git(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        g = dl.git_info(str(wt), NO_PRS)
+        self.assertTrue(g.worktree)
+        ok, why = dl.apply_step(
+            dl.Step(str(wt), "delete", dl.asdict(g)), "", "", snapshot=NOBODY
+        )
+        self.assertTrue(ok, why)
+        self.assertFalse(wt.exists())
+        out = subprocess.run(
+            ["git", "worktree", "list"], cwd=work, capture_output=True, text=True
+        )
+        self.assertNotIn("linked", out.stdout)
+
+    def test_delete_refuses_unpushed_work(self):
+        g = dl.asdict(dl.GitInfo(branch="b", unpushed=2))
+        ok, why = dl.apply_step(
+            dl.Step(str(self.src), "delete", g), "", "", snapshot=NOBODY
+        )
+        self.assertEqual((ok, why), (False, "2 commits on no remote"))
+        self.assertTrue(self.src.exists())
+
+
+class PackTests(Base):
+    def test_many_files_go_to_the_nas_as_one_verified_tar(self):
+        src = self.tmp / "roots/many"
+        make_tree(src, {f"d{i % 7}/f{i}.txt": str(i).encode() for i in range(30)})
+        os.symlink("d0/f0.txt", src / "link")
+        os.link(
+            src / "d1/f1.txt", src / "hard"
+        )  # stored in full, not as a tar hard link
+        old = time.time() - 3 * 86400
+        os.utime(src / "link", (old, old), follow_symlinks=False)
+        man = dl.manifest(str(src))
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "PACK_MIN_FILES", 10):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "both"),
+                lidar,
+                nas,
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertEqual(
+            dl.manifest(os.path.join(lidar, "many")), man
+        )  # lidar: plain copy
+        self.assertFalse(os.path.exists(os.path.join(nas, "many")))
+        self.assertEqual(dl.tar_manifest(os.path.join(nas, "many.tar"), "many"), man)
+        self.assertTrue(
+            os.path.exists(os.path.join(nas, "many.data-logistics-receipt.json"))
+        )
+
+    def test_few_files_or_no_pack_copy_file_by_file(self):
+        src = self.tmp / "roots/few"
+        make_tree(src, {"a.txt": b"a", "b/c.txt": b"c"})
+        nas = str(self.tmp / "nas")
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "nas"), "", nas, dry_run=True, snapshot=NOBODY
+        )
+        self.assertIn(os.path.join(nas, "few"), why)
+        self.assertNotIn(".tar", why)
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            _, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, True, snapshot=NOBODY
+            )
+            self.assertIn("few.tar", why)
+            _, why = dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, True, snapshot=NOBODY, pack_nas=False
+            )
+            self.assertNotIn(".tar", why)
+
+    def test_unreadable_tar_keeps_source(self):
+        src = self.tmp / "roots/many"
+        make_tree(src, {f"f{i}": b"x" * 100 for i in range(5)})
+
+        def bad_pack(s, tar_path, arc):
+            Path(tar_path).write_bytes(b"\x01" * 2048)
+
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1), mock.patch.object(
+            dl, "pack", bad_pack
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"),
+                "",
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("unreadable", why)
+        self.assertTrue(src.exists())
+
+    def test_corrupt_tar_keeps_source(self):
+        src = self.tmp / "roots/many"
+        make_tree(src, {f"f{i}": b"x" * 100 for i in range(5)})
+        real = dl.pack
+
+        def bad_pack(s, tar_path, arc):
+            real(s, tar_path, arc)
+            data = bytearray(Path(tar_path).read_bytes())
+            i = data.index(b"x" * 100)  # a file's content, past the headers
+            data[i] ^= 0xFF
+            Path(tar_path).write_bytes(bytes(data))
+
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1), mock.patch.object(
+            dl, "pack", bad_pack
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(src), "nas"),
+                "",
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("differs", why)
+        self.assertTrue(src.exists())
+
+
+class SaveWorkTests(Base):
+    def test_saves_changed_files_and_unpushed_commits_then_removes(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("committed, not pushed")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        (work / "a.txt").write_text("edited")
+        (work / "notes").mkdir()
+        (work / "notes/new.md").write_text("untracked")
+        os.symlink("/tmp", work / "node_modules")  # cache link: not saved
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True
+        ).stdout.strip()
+        g = dl.git_info(str(work), NO_PRS)
+        make_tree(work, {}, old=True)  # nothing changes during the save
+        lidar = str(self.tmp / "lidar")
+        ok, why = dl.apply_step(
+            dl.Step(str(work), "save", dl.asdict(g)),
+            lidar,
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+        )
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        out = Path(lidar, "wt.work")
+        files = dl.tar_manifest(str(out / "files.tar"))
+        self.assertEqual(sorted(files), ["a.txt", "notes/new.md"])
+        self.assertIn(b"edited", (out / "changes.patch").read_bytes())
+        info = json.loads((out / "info.json").read_text())
+        self.assertEqual((info["head"], info["unpushed_commits"]), (head, 1))
+        # the bundle holds only what the remote lacks: fetch it into a fresh clone
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        git(restored, "fetch", "-q", str(out / "unpushed.bundle"), "HEAD:saved")
+        git(restored, "checkout", "-q", "saved")
+        self.assertEqual((restored / "b.txt").read_text(), "committed, not pushed")
+
+    def test_save_refuses_a_plain_folder(self):
+        src = self.tmp / "roots/plain"
+        make_tree(src, {"a": b"a"})
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "save"), str(self.tmp / "l"), "", snapshot=NOBODY
+        )
+        self.assertEqual((ok, why), (False, "not a git checkout - move it instead"))
+        p = dl.Picker([dl.Candidate(str(src), 1, 1, 0)])
+        p.set("save")
+        self.assertEqual(p.choice, {})
+
+    def test_standalone_clone_counts_other_branches_as_unpushed(self):
+        work = self.repo_with_remote()
+        git(work, "checkout", "-q", "-b", "side")
+        (work / "s.txt").write_text("s")
+        git(work, "add", "s.txt")
+        git(work, "commit", "-q", "-m", "s")
+        git(work, "checkout", "-q", "-")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed, 1)
+
+
+class FormatTests(unittest.TestCase):
+    def test_ignored_status(self):
+        self.assertTrue(dl.ignored_status("?? web/node_modules"))
+        self.assertTrue(dl.ignored_status("?? .claude/launch.json"))
+        self.assertFalse(dl.ignored_status("?? node_modules_notes.md"))
+        self.assertFalse(dl.ignored_status(" M web/package.json"))
+
+    def test_human_and_age(self):
+        self.assertEqual(dl.human(512), "512B")
+        self.assertEqual(dl.human(3 << 30), "3.0G")
+        self.assertEqual(dl.age(90061), "1d")
+        self.assertEqual(dl.age(7200), "2h")
+
+
+if __name__ == "__main__":
+    unittest.main()

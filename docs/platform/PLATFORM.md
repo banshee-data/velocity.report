@@ -15,6 +15,8 @@ run-note publication.
 
 The [local evidence storage policy](operations/local-evidence-storage.md) keeps required
 evidence and large working files on the attached lidar volume, independently of NAS archives.
+[Data logistics](operations/data-logistics.md) (`make data-logistics`) picks internal-disk folders
+and moves them to lidar or the NAS with verified copies.
 
 ## Scope
 

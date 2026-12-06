@@ -1,0 +1,180 @@
+# Data logistics: moving folders off the internal disk
+
+`make data-logistics` frees internal-disk space when agent worktrees, `/private/tmp` and
+scratch folders fill it. It lists the candidates, you pick which ones go where, and it copies
+each one to the lidar volume, the NAS or both. A folder is removed from the internal disk only
+after every copy has been verified.
+
+It follows the [local evidence storage policy](local-evidence-storage.md): required evidence
+belongs on lidar, and the NAS is an archive. Send a folder to the NAS alone only when no local
+work needs it.
+
+## Quick start
+
+```bash
+make data-logistics-scan                   # read-only table: size, idle time, git and PR state
+make data-logistics                        # curses picker
+make data-logistics ARGS='--min-mb 1000'   # only folders of 1 GB or more
+```
+
+Candidates are the top-level folders, 100 MB or larger, under each root:
+
+- `/private/tmp`, where Codex and agent scratch checkouts land
+- `~/.codex/worktrees`
+- `~/code/velocity.report/.claude/worktrees`
+- `~/vr-scratch`
+
+To change the roots, add `--root DIR` once per root, or set `DATA_LOGISTICS_ROOTS` to a
+colon-separated list.
+
+## What the table shows
+
+Each row shows the folder's size, how long since anything inside it changed, and, for git
+checkouts, the branch, uncommitted changes, commits that are on no remote, and the branch's
+pull request (looked up with `gh`, one call per repository).
+
+| Colour | Meaning                                                                         |
+| ------ | ------------------------------------------------------------------------------- |
+| green  | idle: nothing changed recently, no open PR, nothing uncommitted or unpushed     |
+| yellow | possibly active: changed within `--recent-hours` (24 by default), open PR, work |
+| red    | a process has a file open inside it                                             |
+
+You can still select a yellow row. The picker shows why it looks active, and the copy
+re-checks at the last moment.
+
+## Picker keys
+
+| Key   | Action                                                                      |
+| ----- | --------------------------------------------------------------------------- |
+| `l`   | copy to lidar, verify, remove the original                                  |
+| `n`   | copy to the NAS, verify, remove the original                                |
+| `b`   | copy to both, verify both, remove the original                              |
+| `w`   | git checkouts: save only the uncommitted work to lidar, remove the checkout |
+| `x`   | remove without copying: only for git checkouts whose work is on a remote    |
+| space | clear the row's choice (pressing the same key again also clears it)         |
+| `I`   | mark every idle row for lidar                                               |
+| `h`   | hide rows that look active                                                  |
+| Enter | review the selection; then `y` runs it, `s` saves the plan and quits        |
+| `q`   | quit without changing anything                                              |
+
+`x` is refused for folders that are not git checkouts, and for any checkout with
+uncommitted changes, commits on no remote, or an open pull request. Branches and commits
+stay in the main repository. A linked worktree is removed with `git worktree remove`, so its
+entry in `git worktree list` goes as well.
+
+## Choosing an action for a git checkout
+
+A checkout is mostly files that are already on GitHub. Copying it whole is slow: a worktree
+holds 50,000 or more small files, and over SMB each one costs several network round trips,
+so one checkout can take hours to reach the NAS. Pick by what the checkout holds:
+
+| Checkout state                                | Key | Time                       |
+| --------------------------------------------- | --- | -------------------------- |
+| clean, every commit on a remote, no open PR   | `x` | seconds                    |
+| some uncommitted files or unpushed commits    | `w` | seconds to a minute        |
+| ignored build output or data you need to keep | `l` | minutes; the NAS is slower |
+
+`w` writes `<lidar dest>/<folder name>.work/` and verifies it before removing the checkout:
+
+| File              | Contents                                                               |
+| ----------------- | ---------------------------------------------------------------------- |
+| `files.tar`       | every modified, added and untracked file as it was on disk             |
+| `changes.patch`   | `git diff HEAD --binary`, for applying to a fresh checkout             |
+| `unpushed.bundle` | commits on no remote (for a standalone clone, from every local branch) |
+| `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256  |
+
+`files.tar` is read back and every file's hash is checked; the bundle passes
+`git bundle verify`. Ignored files (build output, caches) are not saved. Use `l` for a
+checkout whose ignored files matter. Stashes in a standalone clone are not saved either.
+
+To restore, fetch the bundle into a fresh clone, then unpack the files over it:
+
+```bash
+git clone <repository> restored && cd restored
+git fetch /Volumes/lidar/offload/internal-<date>/<name>.work/unpushed.bundle HEAD:saved
+git checkout saved
+tar -xf /Volumes/lidar/offload/internal-<date>/<name>.work/files.tar
+```
+
+## What a move does
+
+For each selected folder, in order:
+
+1. Refuse if a process has a file open inside it, or if a destination volume is not mounted.
+2. Hash every file in the source (SHA-256). Symlinks are recorded by target, not followed.
+3. `rsync -a` to each destination: `<dest>/<folder name>`. On the NAS, a folder with 2,000
+   files or more is written instead as one uncompressed `<dest>/<folder name>.tar`, which
+   turns hours of per-file round trips into one sequential write. `--no-pack` turns this
+   off. Copies to lidar are always plain folders.
+4. Re-read and hash every destination file (or every file inside the tar), and compare it
+   with the source manifest. Any missing or different file keeps the source.
+5. Write `<folder name>.data-logistics-receipt.json` next to each copy. It holds the
+   manifest, the source path and the times.
+6. Keep the source if anything inside it changed after the copy started, or if a process
+   now has a file open in it.
+7. Remove the source, and append the receipt to
+   `~/.local/state/data-logistics/receipts.jsonl`.
+
+Each folder is reported as `REMOVED` or `KEPT` with the reason. Internal free space is shown
+before and after.
+
+The default destinations are `/Volumes/lidar/offload/internal-<date>` and
+`/Volumes/banshee-results/internal-offload-<date>`. Override them per run with
+`--lidar-dest` and `--nas-dest`, or set them per machine in `local.mk`:
+
+```make
+DATA_LOGISTICS_LIDAR = /Volumes/lidar/offload/internal
+DATA_LOGISTICS_NAS = /Volumes/banshee-results/internal-offload
+```
+
+## Saved plans
+
+Pressing `s` in the review screen writes the plan to
+`~/.local/state/data-logistics/plan-<time>.json`. The plan lists each folder, its destination
+and its git state at scan time, plus the destination roots. Run it later, or check it first:
+
+```bash
+/usr/bin/python3 tools/data-logistics/data_logistics.py apply PLAN.json --dry-run
+/usr/bin/python3 tools/data-logistics/data_logistics.py apply PLAN.json
+```
+
+Every check runs again when a plan is applied, so a folder that became active since the
+scan is kept.
+
+## Which folders are growing
+
+`make data-logistics-growth` shows which folders are growing, and how fast. It records folder
+sizes in `~/.local/state/data-logistics/sizes.sqlite3` (`DATA_LOGISTICS_DB` overrides it),
+rescans every 15 minutes (`--every` changes this), and shows the change over the last hour, day
+and week. Press `s` to change the sort, `r` to rescan now and `q` to quit.
+
+```bash
+/usr/bin/python3 tools/data-logistics/growth.py record          # one scan, for launchd or cron
+/usr/bin/python3 tools/data-logistics/growth.py report --json   # growth from recorded samples
+/usr/bin/python3 tools/data-logistics/growth.py watch --depth 2 # also each folder's children
+```
+
+Old samples are thinned so the file stays small:
+
+| Sample age       | Samples kept |
+| ---------------- | ------------ |
+| up to 2 days     | hourly       |
+| up to 14 days    | daily        |
+| up to 13 weeks   | weekly       |
+| up to 8 quarters | quarterly    |
+
+Anything older than 8 quarters (about two years) is dropped.
+
+## Limits
+
+- Hashing reads every byte twice per destination. A NAS copy over SMB runs at network speed,
+  and lidar is a USB disk that other jobs share. Unpack a NAS `.tar` with `tar -xf` before
+  using its files.
+- The tool moves whole top-level folders. It does not trace references into a folder from
+  databases, symlinks or configuration elsewhere. If other work refers to a folder by path,
+  move it to lidar and update those references, as the
+  [storage policy](local-evidence-storage.md#cleanup-and-moves) describes.
+- `gh` must be signed in for the PR column. Without it the column is blank, and `x` treats
+  the branch as having no open PR, so its other checks (uncommitted, unpushed) still apply.
+
+Code and tests: [tools/data-logistics](../../../tools/data-logistics/).

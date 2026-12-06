@@ -77,3 +77,4 @@ scan after the user deletes.
 - [Local evidence storage](../../../docs/platform/operations/local-evidence-storage.md)
 - [Read-only scan](../../../scripts/free-space-scan.sh)
 - [Idle worktree survey](../../../scripts/worktree-sweep.sh)
+- [Data logistics picker](../../../docs/platform/operations/data-logistics.md): `make data-logistics` for the user to move whole folders with verified copies

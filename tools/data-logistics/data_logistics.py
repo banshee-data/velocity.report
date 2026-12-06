@@ -1,0 +1,959 @@
+#!/usr/bin/env python3
+"""data-logistics: free internal-disk space by moving folders to lidar and/or the NAS.
+
+Scans the folders that fill the internal disk (agent worktrees, scratch areas, /private/tmp),
+shows each one's size, how recently it changed and its git state (branch, uncommitted work,
+unpushed commits, pull request), and lets you pick folders in a curses list and choose where
+each goes:
+
+    lidar   copy to the directly attached lidar volume, verify, remove the original
+    nas     copy to the NAS archive share, verify, remove the original
+    both    copy to both, verify both, remove the original
+    save    git checkouts: save only the uncommitted files and unpushed commits to lidar,
+            verify, remove the checkout (seconds, where a full copy takes hours)
+    delete  remove without copying - only for git worktrees whose work is safe on a remote
+
+A folder with many files is written to the NAS as one .tar rather than file by file: over
+SMB each small file costs several network round trips, so a 50,000-file checkout copies at
+a few files a second but packs in minutes.
+
+A folder is removed only after every copy verified by SHA-256 (the source is hashed, each
+destination is re-read and hashed independently), nothing in it changed after the copy
+started, and no process has a file open inside it. Anything else is kept, with the reason.
+
+    data_logistics.py                  curses picker (default)
+    data_logistics.py scan [--json]    print the candidate table
+    data_logistics.py apply PLAN.json  run a saved plan (--dry-run checks only)
+
+Policy: required evidence belongs on lidar (docs/platform/operations/local-evidence-storage.md).
+The NAS is an archive, so a NAS-only move is for material no local work needs.
+Standard library only; runs with the system python3.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+
+HOME = Path.home()
+DEFAULT_ROOTS = [
+    "/private/tmp",
+    str(HOME / ".codex/worktrees"),
+    str(HOME / "code/velocity.report/.claude/worktrees"),
+    str(HOME / "vr-scratch"),
+]
+TODAY = dt.date.today().strftime("%Y%m%d")
+DEFAULT_LIDAR = f"/Volumes/lidar/offload/internal-{TODAY}"
+DEFAULT_NAS = f"/Volumes/banshee-results/internal-offload-{TODAY}"
+STATE_DIR = HOME / ".local/state/data-logistics"
+DESTS = ("lidar", "nas", "both", "save", "delete")
+PACK_MIN_FILES = 2000  # NAS copies of folders with at least this many files are packed
+# Untracked entries that do not count as uncommitted work: links agents make to shared caches,
+# matched by final path component (web/node_modules) or by whole relative path.
+IGNORED_UNTRACKED = ("node_modules", "_site", ".claude/launch.json")
+
+
+def ignored_status(line: str) -> bool:
+    """True for a `git status --porcelain` line that is only an agent's cache link."""
+    path = line[3:].strip().strip('"').rstrip("/")
+    return path in IGNORED_UNTRACKED or os.path.basename(path) in IGNORED_UNTRACKED
+
+
+# --------------------------------------------------------------------------- scanning
+
+
+@dataclass
+class GitInfo:
+    branch: str = ""
+    dirty: int = 0  # uncommitted changes, ignoring IGNORED_UNTRACKED
+    unpushed: int = 0  # commits reachable from HEAD that are on no remote
+    last_commit: float = 0.0
+    pr: str = ""  # OPEN / MERGED / CLOSED / "" (none or unknown)
+    worktree: bool = False  # a linked worktree (.git is a file)
+    repo: str = ""  # main repository's top level, for linked worktrees
+
+
+@dataclass
+class Candidate:
+    path: str
+    size: int = 0
+    files: int = 0
+    newest: float = 0.0  # newest mtime of anything inside
+    git: Optional[GitInfo] = None
+    in_use: List[str] = field(default_factory=list)  # processes with files open inside
+
+    @property
+    def name(self) -> str:
+        return Path(self.path).name
+
+
+def walk_stats(root: str) -> Tuple[int, int, float]:
+    """Allocated bytes, file count and newest mtime under root, without following links."""
+    size = files = 0
+    newest = 0.0
+    stack = [root]
+    while stack:
+        d = stack.pop()
+        try:
+            it = os.scandir(d)
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                newest = max(newest, st.st_mtime)
+                size += getattr(st, "st_blocks", 0) * 512 or st.st_size
+                if e.is_dir(follow_symlinks=False):
+                    stack.append(e.path)
+                else:
+                    files += 1
+    return size, files, newest
+
+
+def run(
+    cmd: List[str], cwd: Optional[str] = None, timeout: int = 60
+) -> Tuple[int, str]:
+    try:
+        p = subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+        )
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInfo]:
+    """Git state of a checkout at path, or None if path is not the top of one."""
+    dotgit = Path(path, ".git")
+    if not dotgit.exists():
+        return None
+    rc, top = run(["git", "rev-parse", "--show-toplevel"], cwd=path)
+    if rc or os.path.realpath(top.strip()) != os.path.realpath(path):
+        return None
+    g = GitInfo(worktree=dotgit.is_file())
+    g.branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)[1].strip()
+    _, st = run(["git", "status", "--porcelain", "--ignore-submodules"], cwd=path)
+    g.dirty = sum(1 for line in st.splitlines() if line and not ignored_status(line))
+    _, n = run(["git", "rev-list", "--count", *unpushed_refs(g.worktree)], cwd=path)
+    g.unpushed = int(n.strip() or 0)
+    _, ct = run(["git", "log", "-1", "--format=%ct"], cwd=path)
+    g.last_commit = float(ct.strip() or 0)
+    _, common = run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path
+    )
+    g.repo = str(Path(common.strip()).parent) if common.strip() else path
+    if g.branch and g.branch != "HEAD":
+        g.pr = prs(g.repo).get(g.branch, "")
+    return g
+
+
+def unpushed_refs(worktree: bool) -> List[str]:
+    """Revisions whose commits are lost with the folder: HEAD, plus every local branch of a
+    standalone clone (a linked worktree's branches live on in its main repository)."""
+    return ["HEAD"] + ([] if worktree else ["--branches"]) + ["--not", "--remotes"]
+
+
+def pr_states(repo: str, _cache: Dict[str, Dict[str, str]] = {}) -> Dict[str, str]:
+    """Branch -> PR state for a repo, one gh call per repo; OPEN beats MERGED beats CLOSED."""
+    if repo not in _cache:
+        rank = {"OPEN": 3, "MERGED": 2, "CLOSED": 1}
+        out: Dict[str, str] = {}
+        rc, js = run(
+            [
+                "gh",
+                "pr",
+                "list",
+                "--state",
+                "all",
+                "--limit",
+                "2000",
+                "--json",
+                "headRefName,state",
+            ],
+            cwd=repo,
+            timeout=120,
+        )
+        if rc == 0:
+            for pr in json.loads(js or "[]"):
+                b, s = pr["headRefName"], pr["state"]
+                if rank.get(s, 0) > rank.get(out.get(b, ""), 0):
+                    out[b] = s
+        _cache[repo] = out
+    return _cache[repo]
+
+
+def open_files() -> List[Tuple[str, str]]:
+    """(process, path) for every open file, from one lsof snapshot."""
+    _, out = run(["lsof", "-n", "-Fcn"], timeout=300)
+    res, proc = [], ""
+    for line in out.splitlines():
+        if line.startswith("c"):
+            proc = line[1:]
+        elif line.startswith("n/"):
+            res.append((proc, line[1:]))
+    return res
+
+
+def users_of(path: str, snapshot: Iterable[Tuple[str, str]]) -> List[str]:
+    p = path.rstrip("/")
+    return sorted({c for c, f in snapshot if f == p or f.startswith(p + "/")})
+
+
+def scan(
+    roots: Iterable[str],
+    min_bytes: int = 100 << 20,
+    with_git: bool = True,
+    with_lsof: bool = True,
+    progress: Callable[[str], None] = lambda s: None,
+) -> List[Candidate]:
+    """Every top-level folder under each root that is at least min_bytes, largest first."""
+    snap = open_files() if with_lsof else []
+    out: List[Candidate] = []
+    for root in roots:
+        try:
+            entries = sorted(os.scandir(root), key=lambda e: e.name)
+        except OSError:
+            continue
+        for e in entries:
+            if not e.is_dir(follow_symlinks=False):
+                continue
+            progress(e.path)
+            size, files, newest = walk_stats(e.path)
+            if size < min_bytes:
+                continue
+            c = Candidate(e.path, size, files, newest)
+            if with_git:
+                c.git = git_info(e.path, pr_states)
+            c.in_use = users_of(e.path, snap)
+            out.append(c)
+    out.sort(key=lambda c: -c.size)
+    return out
+
+
+# --------------------------------------------------------------------------- judgement
+
+
+def blockers(
+    c: Candidate, recent_hours: float, now: Optional[float] = None
+) -> List[str]:
+    """Reasons this folder looks active. Empty means idle and safe to move."""
+    now = now or time.time()
+    why = []
+    if c.in_use:
+        why.append("open by " + ",".join(c.in_use[:3]))
+    if now - c.newest < recent_hours * 3600:
+        why.append(f"changed {age(now - c.newest)} ago")
+    g = c.git
+    if g:
+        if g.pr == "OPEN":
+            why.append("open PR")
+        if g.dirty:
+            why.append(f"{g.dirty} uncommitted")
+        if g.unpushed:
+            why.append(f"{g.unpushed} unpushed")
+    return why
+
+
+def can_delete(c: Candidate) -> Tuple[bool, str]:
+    """Delete without copying only a git checkout whose work is all on a remote."""
+    g = c.git
+    if not g:
+        return False, "not a git checkout - move it instead"
+    if g.dirty:
+        return False, f"{g.dirty} uncommitted changes"
+    if g.unpushed:
+        return False, f"{g.unpushed} commits on no remote"
+    if g.pr == "OPEN":
+        return False, "branch has an open PR"
+    return True, ""
+
+
+def age(seconds: float) -> str:
+    s = max(0, seconds)
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if s >= n:
+            return f"{int(s // n)}{unit}"
+    return f"{int(s)}s"
+
+
+def human(n: float) -> str:
+    for unit in ("B", "K", "M", "G", "T"):
+        if abs(n) < 1024 or unit == "T":
+            return f"{n:.0f}{unit}" if unit in "BK" else f"{n:.1f}{unit}"
+        n /= 1024
+    return f"{n:.1f}T"
+
+
+def describe(c: Candidate, now: Optional[float] = None) -> str:
+    now = now or time.time()
+    parts = [f"idle {age(now - c.newest)}"]
+    g = c.git
+    if g:
+        parts.append(g.branch or "?")
+        parts.append("clean" if not g.dirty else f"{g.dirty} dirty")
+        if g.unpushed:
+            parts.append(f"{g.unpushed} unpushed")
+        parts.append(f"PR {g.pr.lower()}" if g.pr else "no PR")
+    else:
+        parts.append("not git")
+    if c.in_use:
+        parts.append("IN USE")
+    return " · ".join(parts)
+
+
+# --------------------------------------------------------------------------- copy + verify
+
+
+def manifest(root: str) -> Dict[str, str]:
+    """Relative path -> sha256 for files, 'link:<target>' for symlinks, under root."""
+    out: Dict[str, str] = {}
+    for d, dirs, files in os.walk(root):
+        for name in dirs + files:
+            p = os.path.join(d, name)
+            rel = os.path.relpath(p, root)
+            if os.path.islink(p):
+                out[rel] = "link:" + os.readlink(p)
+            elif name in files:
+                h = hashlib.sha256()
+                with open(p, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+                out[rel] = h.hexdigest()
+    return out
+
+
+def compare(src: Dict[str, str], dst: Dict[str, str]) -> List[str]:
+    """Differences that make a copy unverified (destination extras are allowed)."""
+    probs = [f"missing {p}" for p in src if p not in dst]
+    probs += [f"differs {p}" for p in src if p in dst and dst[p] != src[p]]
+    return probs
+
+
+def rsync(src: str, dst: str) -> Tuple[int, str]:
+    os.makedirs(dst, exist_ok=True)
+    p = subprocess.run(
+        ["rsync", "-a", "--partial", src.rstrip("/") + "/", dst.rstrip("/") + "/"],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    return p.returncode, p.stderr.strip()
+
+
+# Written by this tool's own `git status` (index refresh), so not a sign of other activity.
+# Anything else under .git - a new commit, ref or object - still counts.
+GIT_SELF_WRITES = (".git", os.path.join(".git", "index"))
+
+
+def changed_since(root: str, start: float) -> List[str]:
+    out = []
+    for d, dirs, files in os.walk(root):
+        for name in dirs + files:
+            p = os.path.join(d, name)
+            rel = os.path.relpath(p, root)
+            try:
+                if os.lstat(p).st_mtime > start and rel not in GIT_SELF_WRITES:
+                    out.append(rel)
+            except OSError:
+                pass
+    return out
+
+
+def remove(c_path: str, git: Optional[dict]) -> None:
+    """Remove a folder; a linked worktree goes through git so its admin entry goes too."""
+    if git and git.get("worktree") and git.get("repo"):
+        rc, _ = run(
+            ["git", "-C", git["repo"], "worktree", "remove", "--force", c_path],
+            timeout=600,
+        )
+        run(["git", "-C", git["repo"], "worktree", "prune"])
+        if rc == 0 and not os.path.exists(c_path):
+            return
+    for d, dirs, _ in os.walk(
+        c_path
+    ):  # read-only trees (Go module cache) need write bits
+        for name in dirs:
+            try:
+                os.chmod(os.path.join(d, name), 0o755)
+            except OSError:
+                pass
+    shutil.rmtree(c_path)
+
+
+class _NoHardLinks(dict):
+    """tarfile's inode table that never matches, so every file is stored in full."""
+
+    def __contains__(self, key) -> bool:
+        return False
+
+
+def pack(src: str, tar_path: str, arcroot: str) -> None:
+    """Write src into one uncompressed tar at tar_path (via .part, then rename)."""
+    import tarfile
+
+    part = tar_path + ".part"
+    with tarfile.open(part, "w", format=tarfile.PAX_FORMAT) as tf:
+        tf.inodes = _NoHardLinks()
+        tf.add(src, arcname=arcroot)
+    os.replace(part, tar_path)
+
+
+def tar_manifest(tar_path: str, arcroot: str = "") -> Dict[str, str]:
+    """The manifest() of a tar's contents, read back sequentially from tar_path."""
+    import tarfile
+
+    out: Dict[str, str] = {}
+    with tarfile.open(tar_path, "r|") as tf:
+        for m in tf:
+            rel = m.name
+            if arcroot:
+                if rel == arcroot:
+                    continue
+                rel = rel[len(arcroot) + 1 :] if rel.startswith(arcroot + "/") else rel
+            if m.issym():
+                out[rel] = "link:" + m.linkname
+            elif m.isfile():
+                h = hashlib.sha256()
+                f = tf.extractfile(m)
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+                out[rel] = h.hexdigest()
+    return out
+
+
+def hash_paths(root: str, rels: Iterable[str]) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    for rel in rels:
+        p = os.path.join(root, rel)
+        if os.path.islink(p):
+            out[rel] = "link:" + os.readlink(p)
+        elif os.path.isfile(p):
+            h = hashlib.sha256()
+            with open(p, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            out[rel] = h.hexdigest()
+    return out
+
+
+def work_paths(src: str) -> List[str]:
+    """Files a checkout would lose: modified, added and untracked (not ignored) paths."""
+    _, z = run(
+        [
+            "git",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules",
+        ],
+        cwd=src,
+    )
+    parts = z.split("\0")
+    paths, i = [], 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        xy, path = entry[:2], entry[3:]
+        if "R" in xy or "C" in xy:
+            i += 1  # the rename's original path follows
+        if ignored_status(entry) or any(
+            seg in IGNORED_UNTRACKED for seg in Path(path).parts
+        ):
+            continue
+        p = os.path.join(src, path)
+        if os.path.islink(p) or os.path.isfile(p):
+            paths.append(path)
+    return sorted(set(paths))
+
+
+def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict]:
+    """Save a checkout's uncommitted files and unpushed commits to out, verified.
+
+    out/files.tar holds every modified, added and untracked file as it is on disk;
+    out/changes.patch is `git diff HEAD --binary`; out/unpushed.bundle holds commits that are
+    on no remote (git clone or git fetch from it); out/info.json records branch and HEAD.
+    """
+    os.makedirs(out, exist_ok=True)
+    paths = work_paths(src)
+    expected = hash_paths(src, paths)
+    log(f"  saving {len(paths)} changed files to {out}")
+    tar_path = os.path.join(out, "files.tar")
+    part = tar_path + ".part"
+    import tarfile
+
+    with tarfile.open(part, "w", format=tarfile.PAX_FORMAT) as tf:
+        tf.inodes = _NoHardLinks()
+        for rel in paths:
+            tf.add(os.path.join(src, rel), arcname=rel, recursive=False)
+    os.replace(part, tar_path)
+    probs = compare(expected, tar_manifest(tar_path))
+    if probs:
+        return False, f"files.tar: {len(probs)} problems, e.g. {probs[0]}", {}
+    p = subprocess.run(
+        ["git", "diff", "HEAD", "--binary"],
+        cwd=src,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+    )
+    with open(os.path.join(out, "changes.patch"), "wb") as f:
+        f.write(p.stdout)
+    with open(os.path.join(out, "changes.patch"), "rb") as f:
+        if f.read() != p.stdout:
+            return False, "changes.patch did not read back identically", {}
+    refs = unpushed_refs(bool(git.get("worktree")))
+    _, n = run(["git", "rev-list", "--count", *refs], cwd=src)
+    unpushed = int(n.strip() or 0)
+    if unpushed:
+        bundle = os.path.join(out, "unpushed.bundle")
+        rc, _ = run(["git", "bundle", "create", bundle, *refs], cwd=src, timeout=600)
+        if rc or run(["git", "bundle", "verify", bundle], cwd=src, timeout=600)[0]:
+            return (
+                False,
+                "git bundle of unpushed commits failed to create or verify",
+                {},
+            )
+    head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
+    info = {
+        "source": src,
+        "repo": git.get("repo", ""),
+        "branch": git.get("branch", ""),
+        "head": head,
+        "files": expected,
+        "unpushed_commits": unpushed,
+    }
+    with open(os.path.join(out, "info.json"), "w") as f:
+        json.dump(info, f, indent=1)
+    return True, "", info
+
+
+@dataclass
+class Step:
+    path: str
+    dest: str  # one of DESTS
+    git: Optional[dict] = None
+    size: int = 0
+
+
+def dest_dirs(dest: str, lidar: str, nas: str) -> List[str]:
+    return {
+        "lidar": [lidar],
+        "nas": [nas],
+        "both": [lidar, nas],
+        "save": [lidar],
+        "delete": [],
+    }[dest]
+
+
+def apply_step(
+    step: Step,
+    lidar: str,
+    nas: str,
+    dry_run: bool = False,
+    log: Callable[[str], None] = print,
+    snapshot: Optional[Callable[[], List[Tuple[str, str]]]] = None,
+    pack_nas: bool = True,
+) -> Tuple[bool, str]:
+    """Copy, verify, re-check and remove one folder. Returns (removed, reason)."""
+    src, name = step.path, Path(step.path).name
+    if not os.path.isdir(src):
+        return False, "already gone"
+    snap = (snapshot or open_files)()
+    users = users_of(src, snap)
+    if users:
+        return False, "open by " + ",".join(users[:3])
+    targets = [os.path.join(d, name) for d in dest_dirs(step.dest, lidar, nas)]
+    for t in targets:
+        base = os.path.dirname(t)
+        mount = "/".join(base.split("/")[:3])
+        if base.startswith("/Volumes/") and not os.path.ismount(mount):
+            return False, f"{mount} is not mounted"
+    if step.dest == "save" and not step.git:
+        return False, "not a git checkout - move it instead"
+    if step.dest == "delete":
+        ok, why = can_delete(
+            Candidate(src, git=GitInfo(**step.git) if step.git else None)
+        )
+        if not ok:
+            return False, why
+    packed = (
+        pack_nas
+        and step.dest in ("nas", "both")
+        and walk_stats(src)[1] >= PACK_MIN_FILES
+    )
+    if dry_run:
+        verb = {"delete": "delete", "save": "save changed files to"}.get(
+            step.dest, "copy to"
+        )
+        where = ", ".join(
+            t + (".tar" if packed and t.startswith(nas) else "") for t in targets
+        )
+        return False, f"dry run - would {verb} {where}".rstrip()
+    start = time.time() - 1
+    receipt = {
+        "source": src,
+        "dest": step.dest,
+        "targets": targets,
+        "started": dt.datetime.now().isoformat(timespec="seconds"),
+    }
+    if step.dest == "save":
+        ok, why, info = save_work(src, step.git or {}, targets[0] + ".work", log)
+        if not ok:
+            return False, why
+        receipt.update(saved=targets[0] + ".work", files=len(info["files"]))
+        receipt["unpushed_commits"] = info["unpushed_commits"]
+        targets = []
+    if targets:
+        log(f"  hashing {src}")
+        src_man = manifest(src)
+        receipt["files"] = len(src_man)
+        for t in targets:
+            if packed and t.startswith(nas):
+                log(f"  packing to {t}.tar")
+                os.makedirs(os.path.dirname(t), exist_ok=True)
+                pack(src, t + ".tar", name)
+                log(f"  verifying {t}.tar")
+                try:
+                    probs = compare(src_man, tar_manifest(t + ".tar", name))
+                except Exception as e:  # tarfile.TarError or a read error on the share
+                    probs = [f"unreadable: {e}"]
+                if probs:
+                    return False, f"{t}.tar: {len(probs)} problems, e.g. {probs[0]}"
+                continue
+            log(f"  copying to {t}")
+            rc, err = rsync(src, t)
+            if rc not in (0, 24):  # 24: some source files vanished during the copy
+                return False, f"rsync to {t} failed ({rc}): {err[:200]}"
+            log(f"  verifying {t}")
+            probs = compare(src_man, manifest(t))
+            if probs:
+                return False, f"{t}: {len(probs)} problems, e.g. {probs[0]}"
+        for t in targets:
+            with open(t + ".data-logistics-receipt.json", "w") as f:
+                json.dump(dict(receipt, manifest=src_man), f, indent=1)
+    moved = changed_since(src, start) if step.dest != "delete" else []
+    if moved:
+        return False, f"{len(moved)} entries changed during the copy, e.g. {moved[0]}"
+    users = users_of(src, (snapshot or open_files)())
+    if users:
+        return False, "open by " + ",".join(users[:3])
+    remove(src, step.git)
+    receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(STATE_DIR / "receipts.jsonl", "a") as f:
+        f.write(json.dumps(receipt) + "\n")
+    return True, "removed"
+
+
+def apply_plan(
+    steps: List[Step],
+    lidar: str,
+    nas: str,
+    dry_run: bool = False,
+    log=print,
+    snapshot=None,
+    pack_nas: bool = True,
+) -> List[Tuple[Step, bool, str]]:
+    def free() -> str:
+        return human(shutil.disk_usage("/").free)
+
+    log(f"internal free before: {free()}" + ("   (dry run)" if dry_run else ""))
+    results = []
+    for s in steps:
+        log(f"{s.dest:6} {human(s.size):>7}  {s.path}")
+        try:
+            ok, why = apply_step(s, lidar, nas, dry_run, log, snapshot, pack_nas)
+        except Exception as e:  # keep going; the folder stays where it was
+            ok, why = False, f"error: {e}"
+        log(f"  -> {'REMOVED' if ok else 'KEPT'}: {why}")
+        results.append((s, ok, why))
+    log(f"internal free after:  {free()}")
+    return results
+
+
+def plan_from(cands: List[Candidate], choice: Dict[str, str]) -> List[Step]:
+    by = {c.path: c for c in cands}
+    return [
+        Step(p, d, asdict(by[p].git) if by[p].git else None, by[p].size)
+        for p, d in choice.items()
+        if d in DESTS
+    ]
+
+
+# --------------------------------------------------------------------------- picker
+
+
+class Picker:
+    """Selection state for the curses list, kept apart from curses so it can be tested."""
+
+    def __init__(self, cands: List[Candidate], recent_hours: float = 24):
+        self.cands = cands
+        self.recent_hours = recent_hours
+        self.choice: Dict[str, str] = {}
+        self.pos = 0
+        self.hide_active = False
+        self.message = ""
+
+    def rows(self) -> List[Candidate]:
+        if not self.hide_active:
+            return self.cands
+        return [c for c in self.cands if not blockers(c, self.recent_hours)]
+
+    def current(self) -> Optional[Candidate]:
+        r = self.rows()
+        return r[min(self.pos, len(r) - 1)] if r else None
+
+    def move(self, delta: int) -> None:
+        self.pos = max(0, min(len(self.rows()) - 1, self.pos + delta))
+
+    def set(self, dest: str) -> None:
+        c = self.current()
+        if not c:
+            return
+        if self.choice.get(c.path) == dest:
+            del self.choice[c.path]
+            return
+        if dest == "delete":
+            ok, why = can_delete(c)
+            if not ok:
+                self.message = f"cannot delete without a copy: {why}"
+                return
+        if dest == "save" and not c.git:
+            self.message = "save needs a git checkout - use l, n or b to move it"
+            return
+        self.choice[c.path] = dest
+        b = blockers(c, self.recent_hours)
+        self.message = ("warning: " + "; ".join(b)) if b else ""
+        if dest == "nas":
+            self.message = (self.message + "  " if self.message else "") + (
+                "NAS is archive only - required evidence belongs on lidar"
+            )
+
+    def select_idle(self, dest: str) -> None:
+        for c in self.cands:
+            if not blockers(c, self.recent_hours) and (
+                dest != "delete" or can_delete(c)[0]
+            ):
+                self.choice[c.path] = dest
+
+    def total(self) -> int:
+        by = {c.path: c.size for c in self.cands}
+        return sum(by[p] for p in self.choice)
+
+
+HELP = (
+    "↑↓ move  l lidar  n nas  b both  w save work  x delete  space clear  "
+    "I idle→lidar  h hide active  Enter review  q quit"
+)
+KEYS = {
+    ord("l"): "lidar",
+    ord("n"): "nas",
+    ord("b"): "both",
+    ord("w"): "save",
+    ord("x"): "delete",
+}
+
+
+def tui(stdscr, picker: Picker) -> Optional[str]:
+    """Returns 'apply', 'save' or None."""
+    import curses
+
+    curses.curs_set(0)
+    curses.use_default_colors()
+    for i, col in enumerate(
+        (curses.COLOR_GREEN, curses.COLOR_YELLOW, curses.COLOR_RED), 1
+    ):
+        curses.init_pair(i, col, -1)
+    reviewing = False
+    while True:
+        stdscr.erase()
+        h, w = stdscr.getmaxyx()
+        rows = picker.rows()
+        if reviewing:
+            stdscr.addnstr(
+                0, 0, "Review - these will be copied, verified and removed:", w - 1
+            )
+            y = 2
+            for c in picker.cands:
+                if c.path in picker.choice and y < h - 4:
+                    line = f"{picker.choice[c.path]:6} {human(c.size):>7}  {c.path}"
+                    stdscr.addnstr(y, 0, line, w - 1)
+                    y += 1
+            total = human(picker.total())
+            stdscr.addnstr(
+                h - 3,
+                0,
+                f"Total {total}.  Every copy is SHA-256 verified first.",
+                w - 1,
+            )
+            stdscr.addnstr(
+                h - 2,
+                0,
+                "y run now   s save plan and quit   any other key: back",
+                w - 1,
+            )
+            k = stdscr.getch()
+            if k == ord("y"):
+                return "apply"
+            if k == ord("s"):
+                return "save"
+            reviewing = False
+            continue
+        free = human(shutil.disk_usage("/").free)
+        head = (
+            f"data-logistics  internal free {free}   selected {human(picker.total())}"
+        )
+        stdscr.addnstr(0, 0, head, w - 1, curses.A_BOLD)
+        top = max(0, picker.pos - (h - 5))
+        for i, c in enumerate(rows[top : top + h - 4]):
+            idx = top + i
+            dest = picker.choice.get(c.path, "")
+            b = blockers(c, picker.recent_hours)
+            color = curses.color_pair(3 if c.in_use else 2 if b else 1)
+            line = (
+                f"{dest or '·':6} {human(c.size):>7}  {c.name[:40]:40}  {describe(c)}"
+            )
+            attr = color | (curses.A_REVERSE if idx == picker.pos else 0)
+            stdscr.addnstr(1 + i, 0, line, w - 1, attr)
+        cur = picker.current()
+        if cur:
+            stdscr.addnstr(h - 3, 0, cur.path, w - 1, curses.A_DIM)
+        stdscr.addnstr(h - 2, 0, picker.message, w - 1, curses.color_pair(2))
+        stdscr.addnstr(h - 1, 0, HELP, w - 1, curses.A_DIM)
+        k = stdscr.getch()
+        picker.message = ""
+        if k in (curses.KEY_UP, ord("k")):
+            picker.move(-1)
+        elif k in (curses.KEY_DOWN, ord("j")):
+            picker.move(1)
+        elif k == curses.KEY_NPAGE:
+            picker.move(h - 5)
+        elif k == curses.KEY_PPAGE:
+            picker.move(-(h - 5))
+        elif k in KEYS:
+            picker.set(KEYS[k])
+            picker.move(1)
+        elif k == ord(" ") and cur:
+            picker.choice.pop(cur.path, None)
+        elif k == ord("I"):
+            picker.select_idle("lidar")
+        elif k == ord("h"):
+            picker.hide_active = not picker.hide_active
+            picker.pos = 0
+        elif k in (10, 13, curses.KEY_ENTER) and picker.choice:
+            reviewing = True
+        elif k in (ord("q"), 27):
+            return None
+
+
+# --------------------------------------------------------------------------- CLI
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
+    ap.add_argument(
+        "command", nargs="?", default="pick", choices=["pick", "scan", "apply"]
+    )
+    ap.add_argument("plan", nargs="?", help="plan file for apply")
+    ap.add_argument(
+        "--root", action="append", help="folder whose children are candidates"
+    )
+    ap.add_argument("--min-mb", type=int, default=100)
+    ap.add_argument("--recent-hours", type=float, default=24)
+    ap.add_argument(
+        "--lidar-dest", default=os.environ.get("DATA_LOGISTICS_LIDAR") or DEFAULT_LIDAR
+    )
+    ap.add_argument(
+        "--nas-dest", default=os.environ.get("DATA_LOGISTICS_NAS") or DEFAULT_NAS
+    )
+    ap.add_argument(
+        "--no-git", action="store_true", help="skip git and gh checks (faster)"
+    )
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument(
+        "--no-pack",
+        action="store_true",
+        help=f"copy file by file to the NAS even with {PACK_MIN_FILES}+ files",
+    )
+    a = ap.parse_args(argv)
+    env_roots = os.environ.get("DATA_LOGISTICS_ROOTS", "")
+    roots = a.root or [r for r in env_roots.split(":") if r] or DEFAULT_ROOTS
+
+    if a.command == "apply":
+        if not a.plan:
+            ap.error("apply needs a plan file")
+        with open(a.plan) as f:
+            plan = json.load(f)
+        steps = [Step(**s) for s in plan["steps"]]
+        lidar, nas = plan.get("lidar", a.lidar_dest), plan.get("nas", a.nas_dest)
+        res = apply_plan(steps, lidar, nas, a.dry_run, pack_nas=not a.no_pack)
+        return 0 if all(ok or a.dry_run for _, ok, _ in res) else 1
+
+    def progress(p: str) -> None:
+        sys.stderr.write(f"\r\033[Kscanning {p[-80:]}")
+        sys.stderr.flush()
+
+    cands = scan(roots, a.min_mb << 20, not a.no_git, True, progress)
+    sys.stderr.write("\r\033[K")
+    if a.command == "scan":
+        if a.json:
+            print(json.dumps([asdict(c) for c in cands], indent=1))
+        else:
+            for c in cands:
+                b = blockers(c, a.recent_hours)
+                flag = "ACTIVE" if b else "idle"
+                print(f"{human(c.size):>7}  {flag:6}  {c.path}  ({describe(c)})")
+        return 0
+
+    import curses
+
+    picker = Picker(cands, a.recent_hours)
+    action = curses.wrapper(tui, picker)
+    if not action:
+        return 0
+    steps = plan_from(cands, picker.choice)
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    plan_path = STATE_DIR / f"plan-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+    with open(plan_path, "w") as f:
+        json.dump(
+            {
+                "lidar": a.lidar_dest,
+                "nas": a.nas_dest,
+                "steps": [asdict(s) for s in steps],
+            },
+            f,
+            indent=1,
+        )
+    print(f"plan saved: {plan_path}")
+    if action == "save":
+        print(f"run it with: {sys.argv[0]} apply {plan_path}")
+        return 0
+    res = apply_plan(steps, a.lidar_dest, a.nas_dest, pack_nas=not a.no_pack)
+    return 0 if all(ok for _, ok, _ in res) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
