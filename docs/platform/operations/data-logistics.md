@@ -98,8 +98,11 @@ commit made while `w` runs keeps the checkout.
 checkout's own git directory, which may hold submodule commits no remote has. Use `l`.
 `w` refuses a checkout whose submodule or nested repository has changes, because those are
 whole directories the patch and file list do not capture; use `l` for those.
-`w` also refuses a checkout where a changed file carries extended attributes (other than
-`com.apple.*`): `files.tar` would not keep them. Use `l`.
+`w` also refuses a checkout where a changed file carries extended attributes (other than the
+few macOS adds itself, such as `com.apple.provenance` and `com.apple.quarantine`):
+`files.tar` would not keep them. Use `l`. `w` refuses when the unpushed commits cannot be
+listed, and before removal it compares `HEAD`, those commits, and the staged and unstaged
+diffs with what it saved, so a deletion made after the save keeps the checkout.
 
 To restore, fetch the bundle into a fresh clone, then unpack the files over it:
 
@@ -128,7 +131,7 @@ For each selected folder, in order:
 5. Re-read and hash every destination file (or every file inside the tar), and compare it
    with the source manifest. Any missing or different file keeps the source.
    Extended attributes, the folder's own included, are part of the manifest (except the
-   `com.apple.*` ones macOS manages), so one that did not survive the copy keeps the source. A tar cannot hold
+   few macOS adds itself, such as `com.apple.provenance`; a resource fork counts), so one that did not survive the copy keeps the source. A tar cannot hold
    them: a folder with such attributes is kept rather than packed; use `l` or `--no-pack`.
    A named pipe, socket or device keeps the folder: reading one can block, and no copy holds
    it.

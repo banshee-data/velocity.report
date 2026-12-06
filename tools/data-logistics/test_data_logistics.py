@@ -1295,6 +1295,71 @@ class TwelfthReviewRegressionTests(Base):
             self.assertEqual(tf.getnames(), [name])
 
 
+class ThirteenthReviewRegressionTests(Base):
+    def apply(self, work, dest, g):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(work), dest, g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+
+    def test_save_refuses_when_unpushed_history_cannot_be_read(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "local only")
+        # A branch ref naming a missing object makes rev-list --all fail.
+        (work / ".git/refs/heads/broken").write_text("1" * 40 + "\n")
+        make_tree(work, {}, old=True)
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.error, "git rev-list failed")
+        ok, why = self.apply(work, "save", dl.asdict(g))
+        self.assertFalse(ok)
+        self.assertIn("git state unknown", why)
+        self.assertTrue(work.exists())
+        self.assertIn(dl.UNKNOWN, dl.history_state(str(work), False))
+
+    def test_deletion_after_the_save_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("untracked")
+        make_tree(work, {}, old=True)
+        real = dl.save_work
+
+        def delete_after_save(src, *a, **k):
+            res = real(src, *a, **k)
+            os.remove(os.path.join(src, "a.txt"))
+            return res
+
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "save_work", delete_after_save):
+            ok, why = self.apply(work, "save", g)
+        self.assertFalse(ok)
+        self.assertIn("unstaged changes changed", why)
+        self.assertTrue(work.exists())
+
+    def test_resource_fork_is_content_not_system_metadata(self):
+        self.assertNotIn("com.apple.ResourceFork", dl.DISPOSABLE_XATTRS)
+        self.assertNotIn("com.apple.FinderInfo", dl.DISPOSABLE_XATTRS)
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        fake = {"com.apple.ResourceFork": b"fork", "com.apple.provenance": b"p"}
+        with mock.patch.object(
+            dl.os, "listxattr", lambda p, **k: list(fake), create=True
+        ), mock.patch.object(dl.os, "getxattr", lambda p, n, **k: fake[n], create=True):
+            man = dl.manifest(str(src))
+        self.assertIn("a.txt" + dl.XATTR_KEY + "com.apple.ResourceFork", man)
+        self.assertNotIn("a.txt" + dl.XATTR_KEY + "com.apple.provenance", man)
+
+    def test_outside_worktree_with_a_newline_in_its_path_is_found(self):
+        work = self.repo_with_remote("main-clone")
+        outside = self.tmp / "elsewhere/linked\nworktree"
+        git(work, "worktree", "add", "-q", "--detach", str(outside), "HEAD")
+        self.assertEqual(dl.external_worktrees(str(work)), [os.path.realpath(outside)])
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

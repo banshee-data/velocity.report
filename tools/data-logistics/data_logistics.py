@@ -237,12 +237,13 @@ def external_worktrees(path: str) -> List[str]:
     """Worktrees registered to the repository at path that lie outside it and still exist.
     They keep their commits and index in this repository's .git, so it must not go first.
     """
-    rc, out = run(["git", "worktree", "list", "--porcelain"], cwd=path)
+    # -z: a path may itself contain a newline, which would split a line-based record.
+    rc, out = run(["git", "worktree", "list", "--porcelain", "-z"], cwd=path)
     if rc:
         return ["(git worktree list failed)"]
     real = os.path.realpath(path)
     found = []
-    for line in out.splitlines():
+    for line in out.split("\0"):
         if line.startswith("worktree "):
             wt = os.path.realpath(line[len("worktree ") :])
             inside = wt == real or wt.startswith(real + os.sep)
@@ -514,7 +515,15 @@ def describe(c: Candidate, now: Optional[float] = None) -> str:
 
 # Extended attributes macOS manages itself (provenance, quarantine, Finder and Spotlight
 # metadata). They are not compared; every other attribute is part of the manifest.
-SYSTEM_XATTR_PREFIX = "com.apple."
+# Attributes macOS adds and manages itself, which a copy may drop or rewrite without loss.
+# Every other attribute, com.apple.ResourceFork and com.apple.FinderInfo included, is
+# content: it is verified, and a tar that cannot hold it is refused.
+DISPOSABLE_XATTRS = {
+    "com.apple.provenance",
+    "com.apple.quarantine",
+    "com.apple.macl",
+    "com.apple.lastuseddate#PS",
+}
 XATTR_KEY = "\0xattr:"  # manifest key for an attribute: <relative path>\0xattr:<name>
 
 
@@ -552,7 +561,7 @@ def xattrs(path: str) -> Dict[str, bytes]:
             vbuf = ctypes.create_string_buffer(max(vsize, 1))
             got = libc.getxattr(bpath, bn, vbuf, vsize, 0, 1)
             vals[n] = vbuf.raw[: max(got, 0)]
-    return {n: v for n, v in vals.items() if not n.startswith(SYSTEM_XATTR_PREFIX)}
+    return {n: v for n, v in vals.items() if n not in DISPOSABLE_XATTRS}
 
 
 class UnsupportedFile(RuntimeError):
@@ -799,33 +808,47 @@ def patch_applies_to_head(src: str, patch: str) -> bool:
     return True
 
 
-def history_state(src: str, worktree: bool) -> Tuple[str, Tuple[str, ...], str]:
-    """HEAD, every commit on no remote, and a hash of the staged changes: what a save or a
-    worktree's bundle captured. The index is read as a diff, which writes nothing into
-    .git, so staging a different version after staged.patch was written shows here."""
-    head = run(["git", "rev-parse", "HEAD"], cwd=src)[1].strip()
+# Plain patches whatever the checkout's configuration: no external diff helper or textconv
+# filter (their output is for reading, not applying), no colour, a/ b/ prefixes.
+PLAIN_DIFF = [
+    "git",
+    "-c",
+    "diff.noprefix=false",
+    "-c",
+    "diff.mnemonicPrefix=false",
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--binary",
+]
+
+UNKNOWN = "unknown"
+
+
+def plain_diff(src: str, which: str) -> Optional[bytes]:
+    """`git diff HEAD` (which="HEAD") or `git diff --cached`, as bytes; None on failure."""
+    p = subprocess.run(
+        PLAIN_DIFF + [which], cwd=src, capture_output=True, stdin=subprocess.DEVNULL
+    )
+    return None if p.returncode else p.stdout
+
+
+def history_state(src: str, worktree: bool) -> Tuple[str, ...]:
+    """HEAD, every commit on no remote, and hashes of the unstaged and staged changes: what
+    a save or a worktree's bundle captured. Diffs write nothing a check would miss, so a
+    file staged, deleted or edited after the patches were written shows here, including a
+    deletion, which no surviving file reveals. Any part that cannot be read is UNKNOWN,
+    and an UNKNOWN keeps the checkout."""
+    rc, head = run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=src)
     refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
-    _, out = run(["git", "rev-list", *refs], cwd=src)
-    staged = subprocess.run(
-        [
-            "git",
-            "diff",
-            "--cached",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-color",
-            "--binary",
-        ],
-        cwd=src,
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-    )
-    index = (
-        hashlib.sha256(staged.stdout).hexdigest()
-        if staged.returncode == 0
-        else "unknown"
-    )
-    return head, tuple(sorted(out.split())), index
+    rc2, out = run(["git", "rev-list", *refs], cwd=src)
+    commits = UNKNOWN if rc2 else ",".join(sorted(out.split()))
+    parts = [head.strip() if rc == 0 else "unborn", commits]
+    for which in ("HEAD", "--cached"):
+        d = plain_diff(src, which) if rc == 0 else b""
+        parts.append(UNKNOWN if d is None else hashlib.sha256(d).hexdigest())
+    return tuple(parts)
 
 
 def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict]:
@@ -858,28 +881,15 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
         return False, f"files.tar: {len(probs)} problems, e.g. {probs[0]}", {}
     # changes.patch: working tree against HEAD. staged.patch: the index against HEAD,
     # which differs when a file was staged and then edited or reverted on disk.
-    # Plain patches whatever the checkout's configuration: no external diff helper or
-    # textconv filter (their output is for reading, not applying), no colour, a/ b/ prefixes.
-    plain = [
-        "git",
-        "-c",
-        "diff.noprefix=false",
-        "-c",
-        "diff.mnemonicPrefix=false",
-        "diff",
-    ]
-    plain += ["--no-ext-diff", "--no-textconv", "--no-color", "--binary"]
-    for fname, extra in (("changes.patch", ["HEAD"]), ("staged.patch", ["--cached"])):
-        p = subprocess.run(
-            plain + extra, cwd=src, capture_output=True, stdin=subprocess.DEVNULL
-        )
-        if p.returncode:
-            return False, f"git diff {extra[0]} failed", {}
+    for fname, which in (("changes.patch", "HEAD"), ("staged.patch", "--cached")):
+        diff = plain_diff(src, which)
+        if diff is None:
+            return False, f"git diff {which} failed", {}
         patch_path = os.path.join(out, fname)
         with open(patch_path, "wb") as f:
-            f.write(p.stdout)
+            f.write(diff)
         with open(patch_path, "rb") as f:
-            if f.read() != p.stdout:
+            if f.read() != diff:
                 return False, f"{fname} did not read back identically", {}
         if not patch_applies_to_head(src, patch_path):
             return (
@@ -1127,6 +1137,9 @@ def apply_step(
     git, why = fresh_git()
     if why:
         return False, why
+    if git and git.error and (step.dest == "save" or git.worktree):
+        # save and a worktree's bundle depend on knowing which commits are unpushed.
+        return False, f"git state unknown ({git.error}), so its history cannot be saved"
     if git and git.linked:
         # Moving or deleting the repository strands those worktrees and any commit only
         # they reference; remove or relocate them first.
@@ -1261,12 +1274,12 @@ def apply_step(
     # the folder entirely), which the file checks below cannot see.
     if history is not None:
         now_history = history_state(src, git.worktree)
-        if "unknown" in (history[2], now_history[2]):
-            return False, "could not read the staged changes (git diff --cached failed)"
+        if UNKNOWN in history + now_history:
+            return False, "could not read the git history or changes to compare"
         if now_history != history:
             return (
                 False,
-                "HEAD, unpushed commits or staged changes changed during the copy",
+                "HEAD, unpushed commits, staged or unstaged changes changed during the copy",
             )
     if step.dest == "save":
         try:
