@@ -203,17 +203,34 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     )
     if not g.worktree:
         g.linked = external_worktrees(path)
-        _, lfs = run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-path", "lfs/objects"],
-            cwd=path,
-        )
-        lfs_dir = lfs.strip()
-        g.lfs_objects = (
-            bool(lfs_dir) and os.path.isdir(lfs_dir) and any(os.scandir(lfs_dir))
-        )
+        g.lfs_objects = has_lfs_objects(path, common.strip())
     if g.branch and g.branch != "HEAD":
         g.pr = prs(g.repo).get(g.branch, "")
     return g
+
+
+def has_lfs_objects(path: str, git_dir: str) -> bool:
+    """True if the clone's Git LFS store holds any object, or its location cannot be told.
+
+    The store is <git dir>/lfs unless lfs.storage moves it; a relative lfs.storage is
+    relative to the git directory (git lfs help config)."""
+    rc, storage = run(["git", "config", "--get", "lfs.storage"], cwd=path)
+    if rc not in (0, 1):  # 1 means unset; anything else is a config that cannot be read
+        return True
+    stores = [os.path.join(git_dir or os.path.join(path, ".git"), "lfs")]
+    if rc == 0 and storage.strip():
+        custom = os.path.expanduser(storage.strip())
+        stores.append(os.path.join(git_dir, custom) if git_dir else custom)
+    for store in stores:
+        objects = os.path.join(store, "objects")
+        try:
+            if any(os.scandir(objects)):
+                return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True  # present but unreadable: assume it holds content
+    return False
 
 
 def hidden_tracked(path: str) -> List[str]:

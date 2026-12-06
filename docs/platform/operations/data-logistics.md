@@ -91,6 +91,8 @@ checkout whose ignored files matter. Standalone clone stash commits are saved in
 linked worktree stashes stay in the main repository.
 `w` refuses a standalone clone whose unpushed commits may hold Git LFS files: a bundle
 keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
+The store checked is `.git/lfs` and, if set, the one `lfs.storage` names; a store that
+cannot be read counts as holding content.
 `x` and `w` refuse a checkout with tracked files marked assume-unchanged or skip-worktree
 (and present on disk): `git status` cannot show edits to them. Both patches are written as
 plain diffs (no external diff helper or textconv) and checked to apply to `HEAD`, and a

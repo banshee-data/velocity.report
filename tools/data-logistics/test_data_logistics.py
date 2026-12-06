@@ -1453,6 +1453,40 @@ class ThirteenthReviewRegressionTests(Base):
         self.assertEqual(dl.external_worktrees(str(work)), [os.path.realpath(outside)])
 
 
+class FourteenthReviewRegressionTests(Base):
+    def test_custom_lfs_storage_is_checked(self):
+        work = self.repo_with_remote()
+        git(work, "config", "lfs.storage", "custom-lfs")
+        (work / "b.txt").write_text("b")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "unpushed")
+        obj = work / ".git/custom-lfs/objects/ab/cd"
+        obj.mkdir(parents=True)
+        (obj / ("abcd" + "0" * 60)).write_bytes(b"recording")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.lfs_objects)
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("Git LFS", why)
+        self.assertTrue(obj.exists())
+
+    def test_absolute_lfs_storage_is_checked(self):
+        work = self.repo_with_remote()
+        store = self.tmp / "shared-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"recording")
+        git(work, "config", "lfs.storage", str(store))
+        self.assertTrue(dl.git_info(str(work), NO_PRS).lfs_objects)
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
