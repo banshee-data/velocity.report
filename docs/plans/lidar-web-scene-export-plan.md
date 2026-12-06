@@ -10,6 +10,8 @@ An export is measured spatial data about a street at one time, not a survey, pla
 see [Geometry priors: data purpose](../geometry-priors-data-purpose.md) and
 [§12](#12-context-travels-with-the-export) for what its files must carry.
 
+See the [higher-rate trails plan](lidar-higher-rate-trails-plan.md) for the playback spike, fixed-grid export and native acquisition options.
+
 ## Motivation
 
 The [published-scene yaw investigation](../lidar/operations/published-scene-yaw-investigation.md)
