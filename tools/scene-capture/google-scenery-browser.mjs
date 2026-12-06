@@ -2765,7 +2765,11 @@ test("system themes and the responsive replay controls work at phone and desktop
       layout.chartBottom <= layout.viewportBottom - 8,
       "the whole chart fits above the browser controls",
     );
-    assert.equal(layout.scrollY, 0, "the chart fits on first load");
+    assert.equal(
+      layout.scrollY,
+      0,
+      "the replay stays at the top of the viewport",
+    );
   };
   await assertPhoneFit();
   const canvasPalette = () =>

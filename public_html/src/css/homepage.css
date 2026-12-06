@@ -1587,6 +1587,7 @@ section {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  overflow-anchor: none;
   pointer-events: none;
 }
 .home-survey__explore {
@@ -1601,6 +1602,16 @@ section {
 }
 .home-survey__explore:hover {
   border-color: var(--scene-primary);
+}
+.home-survey__imagery-status {
+  max-width: min(20rem, calc(100% - 9rem));
+  margin: 0 0 0.5rem clamp(0.65rem, 2vw, 1.5rem);
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  color: #fff;
+  background: #151c22;
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
 .home-survey__credits {
   max-width: min(64%, calc(100% - 8rem));
@@ -1745,8 +1756,6 @@ section {
   margin-top: 0.6rem;
 }
 .home-survey__tracks {
-  /* Imagery status can add or remove a row while the toggle keeps focus. */
-  overflow-anchor: none;
   border-top: 1px solid var(--line-2);
   background: var(--panel);
   padding: 0.5rem var(--site-edge) 0.25rem;

@@ -18,6 +18,7 @@
           <button type="button" class="home-survey__dismiss" data-scenery-dismiss aria-label="Dismiss Google imagery consent">×</button>
           <p id="home-google-disclosure" class="home-survey__privacy">Shares your IP and viewed area with Google. This browser remembers your choice. <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
         </div>
+        <p class="home-survey__imagery-status" data-home-google-status role="status" hidden></p>
         <div class="home-survey__credits" data-home-credits hidden>
           <img src="{{ (modulesBase + '/scenery/google-maps-attribution.png') | url }}" alt="Google Maps" width="72" height="18">
           <small data-scenery-credits></small>
@@ -73,9 +74,6 @@
             <button type="button" class="scene-chip" data-home-granny aria-pressed="{% if homepageSurvey.openingTracks.length %}false{% else %}true{% endif %}" disabled>Grandma</button>
           </div>
         </div>
-        {% if googleSceneryEnabled and mapsBrowserKey %}
-        <p data-home-google-status role="status" hidden></p>
-        {% endif %}
         <p data-home-track-status role="status" hidden></p>
         <div class="home-track__chart" data-home-track-chart role="group" aria-label="Track timeline" tabindex="0"></div>
       </section>
