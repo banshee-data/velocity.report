@@ -336,8 +336,12 @@ final class LabelSetStore {
     /// Reads and verifies a label set. A save interrupted after its journal
     /// line but before its head was replaced is rolled forward from the
     /// journal.
-    static func open(_ directory: URL) throws -> LabelSetStore {
+    static func open(_ directory: URL, allowRecovery: Bool = true) throws -> LabelSetStore {
         do { return try load(directory) } catch LabelSetLoadOutcome.needsRecovery {
+            guard allowRecovery else {
+                throw LabelSetError.invalid(
+                    "Open this pack in Annotation to finish its interrupted save.")
+            }
             let lock = try LabelSetLock(directory: directory)
             defer { lock.release() }
             do { try recoverHead(directory) } catch {

@@ -1,9 +1,41 @@
 # Split/Merge repair workbench
 
-- **Status:** Design, not built. Marking a track as a split or merge candidate exists; the repair workbench this page describes does not, and the source plan owns the intent (D-33)
+- **Status:** The native Identity Review draft implements the local playback and decision workflow. The server workbench design and its review queue remain parked.
 - **Source plan:** [docs/plans/lidar-visualiser-split-merge-repair-workbench-plan.md](../../plans/lidar-visualiser-split-merge-repair-workbench-plan.md)
 
 Non-destructive repair layer for correcting track identity errors (splits and merges) without altering underlying observations.
+
+## Identity Review in Tracked Objects
+
+Open a recorded run in VelocityVisualiser and expand **Identity Review** in the tracked-object
+inspector. A box or trail pick selects the same source ID as its list row. Pin one track and select a
+second to compare them on the same rotation. The top view draws the recorded returns and both
+source boxes. The sidebar shows full source IDs, source frame and capture time, and distinguishes
+an observed row, a coasted row and an absent source. A dashed box has recorded misses.
+
+- Use comma and full stop to step the normal native replay one frame at a time. Use
+  Option–Shift–Left/Right to find events in rotations already visited. A skipped part of the
+  recording leaves a break in the inspected timeline.
+- **Open masks** reads an annotation pack and its saved revision. A mask appears when source frame
+  ID and timestamp agree and the replay contains every packet from that sample. One extra
+  replay packet is allowed at the rotation edge. Purple indicates reviewed membership and
+  yellow indicates draft membership. The raw replay points stay visible behind the mask.
+- **Bind recording** verifies the active run against the selected VRLOG and opens its decision
+  journal. Mark the first and last rotation for each source span. Choose **Link spans**, **Split
+  here** or **Flag false** to preview a decision. For a split, scrub back to the first rotation
+  of the second identity after marking the span. Use **Raw / Reviewed** to compare and
+  **Save decision** to commit the preview. **Undo last decision** adds a reversal with a reason.
+
+The local journal lives under `VelocityVisualiser/IdentityReview` in the app's Application Support
+directory. It records the run, capture, VRLOG header/index digest, reviewer, timestamp, reason,
+source frame anchors and half-open `TrackCorrespondence` intervals. The decision journal and the
+annotation mask journal can be reviewed independently. The Reviewed top view keeps overlapping
+source boxes visible and flags competing claims. Its observed peak uses unambiguous observed
+rows from visited rotations. A gap has no row or speed. The main viewport keeps the raw replay
+available beside the comparison.
+
+[Marina–Broderick validation cases](../../lidar/operations/marina-broderick-track-continuity-audit.md#native-identity-review-validation)
+give the source frame ranges and the recording fingerprint.
 
 ## Design principle
 

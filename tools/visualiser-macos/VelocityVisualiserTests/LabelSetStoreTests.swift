@@ -128,6 +128,12 @@ struct LabelSetStoreTests {
         try LabelSetJSON.object(["parent_state": .string(parent), "revision": .int(2)])
             .canonicalLine.write(to: dir.appendingPathComponent(LabelSetFiles.pending))
 
+        #expect(throws: LabelSetError.self) { try LabelSetStore.open(dir, allowRecovery: false) }
+        #expect(try headFiles(dir) == saved)
+        #expect(
+            FileManager.default.fileExists(
+                atPath: dir.appendingPathComponent(LabelSetFiles.pending).path))
+
         let back = try LabelSetStore.open(dir)
         #expect(back.revision == 2)
         #expect(back.stateDigest == want)
@@ -228,7 +234,9 @@ struct LabelSetStoreTests {
         let url = dir.appendingPathComponent(LabelSetFiles.manifest)
         var text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
         text = text.replacingOccurrences(
-            of: "{\n", with: "{\n  \"merge\": {\"base\": {\"revision\": 1, \"state\": \"s\", \"updated_utc\": \"\"}},\n",
+            of: "{\n",
+            with:
+                "{\n  \"merge\": {\"base\": {\"revision\": 1, \"state\": \"s\", \"updated_utc\": \"\"}},\n",
             options: [], range: text.range(of: "{\n"))
         try Data(text.utf8).write(to: url)
         do {
@@ -248,7 +256,9 @@ struct LabelSetStoreTests {
         var manifest = try LabelSetManifest.read(written)
 
         manifest.minReader = ReaderLevel.current + 1
-        #expect(throws: LabelSetError.self) { try LabelSetManifest.read(manifest.json.indentedData) }
+        #expect(throws: LabelSetError.self) {
+            try LabelSetManifest.read(manifest.json.indentedData)
+        }
 
         manifest.minReader = ReaderLevel.current
         try manifest.json.indentedData.write(to: url)

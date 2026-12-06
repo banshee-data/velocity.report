@@ -510,7 +510,22 @@ class MetalRenderer: NSObject, MTKViewDelegate {
     var gridVertexCount: Int = 0
 
     // M7: Track selection
-    var selectedTrackID: String?
+    var selectedTrackID: String? {
+        didSet { if selectedTrackID != oldValue { refreshTrackSelection() } }
+    }
+    private var identityPin: String?
+    private var selectableTrails: TrackSet?
+
+    func setIdentityPin(_ id: String?) {
+        guard identityPin != id else { return }
+        identityPin = id
+        refreshTrackSelection()
+    }
+
+    private func refreshTrackSelection() {
+        if let tracks = _lastTracks { updateBoxInstances(TrackSet(tracks: tracks)) }
+        view?.needsDisplay = true
+    }
 
     // Track filtering: tracks in this set are hidden from rendering
     var hiddenTrackIDs: Set<String> = []
@@ -1344,7 +1359,9 @@ class MetalRenderer: NSObject, MTKViewDelegate {
             // Add colour based on state (4 floats)
             // M6: Highlight selected track
             let isSelected = selectedTrackID == track.trackID
-            if let colour = followingColour(track.trackID, alpha: track.alpha) {
+            if identityPin == track.trackID {
+                instances.append(contentsOf: [1, 0.63, 0.15, track.alpha])
+            } else if let colour = followingColour(track.trackID, alpha: track.alpha) {
                 instances.append(contentsOf: [colour.x, colour.y, colour.z, colour.w])
             } else if isSelected {
                 instances.append(1.0)  // r (white highlight)
@@ -1440,6 +1457,7 @@ class MetalRenderer: NSObject, MTKViewDelegate {
     }
 
     private func updateTrailBuffer(_ trackSet: TrackSet) {
+        selectableTrails = trackSet
         // One pair per edge; neither absent samples nor support styles can
         // create a connecting strip. The helper also bounds imported history.
         let visibleIDs = Set(
@@ -2049,8 +2067,10 @@ class MetalRenderer: NSObject, MTKViewDelegate {
         ellipseSegments = []
 
         // Track selection
-        selectedTrackID = nil
         _lastTracks = nil
+        selectableTrails = nil
+        identityPin = nil
+        selectedTrackID = nil
         setFollowingReviewOverlay(FollowingReviewOverlay())
     }
 
@@ -2351,6 +2371,32 @@ class MetalRenderer: NSObject, MTKViewDelegate {
             }
         }
 
+        if let bestTrackID { return bestTrackID }
+        // Only lines actually drawn by the trail builder can be picked.
+        guard showTrails, let trailSet = selectableTrails else { return nil }
+        let visible = Set(tracks.filter { $0.state != .deleted }.map(\.trackID))
+        let byID = Dictionary(grouping: trailSet.trails, by: \.trackID)
+        let click = SIMD2(clickX, clickY)
+        bestDistance = 8
+        for (id, trails) in byID where visible.contains(id) {
+            for edge in TrailGeometry.edges(
+                trails: trails, visibleIDs: [id], timestampNanos: trailSet.timestampNanos)
+            {
+                let start = projectToScreen(edge.start)
+                let end = projectToScreen(edge.end)
+                guard start.visible && end.visible else { continue }
+                let a = SIMD2(start.x, start.y)
+                let delta = SIMD2(end.x, end.y) - a
+                let length = simd_length_squared(delta)
+                guard length > 0 else { continue }
+                let fraction = min(1, max(0, simd_dot(click - a, delta) / length))
+                let distance = simd_distance(a + delta * fraction, click)
+                if distance < bestDistance {
+                    bestDistance = distance
+                    bestTrackID = id
+                }
+            }
+        }
         return bestTrackID
     }
 

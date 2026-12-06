@@ -176,16 +176,16 @@ final class LabelSetMembership {
     // MARK: Load
 
     /// Reads the current revision from disk.
-    func load() throws -> MembershipDocument {
+    func load(allowRecovery: Bool = true) throws -> MembershipDocument {
         cachedRevisions = nil
         let link = try LabelSetLink.read(packDirectory: pack.directory)
         var state: LabelSetState
         if let link {
             let dir = link.directory(packDirectory: pack.directory)
             let opened: LabelSetStore
-            do { opened = try LabelSetStore.open(dir) } catch let error as LabelSetError {
-                throw MembershipStoreError.malformed("label set \(link.path): \(error)")
-            }
+            do { opened = try LabelSetStore.open(dir, allowRecovery: allowRecovery) } catch let
+                error as LabelSetError
+            { throw MembershipStoreError.malformed("label set \(link.path): \(error)") }
             guard opened.labelSetID == link.labelSetID else {
                 throw MembershipStoreError.malformed(
                     "\(LabelSetLink.filename) names label set \(link.labelSetID), but \(link.path) holds \(opened.labelSetID)"
