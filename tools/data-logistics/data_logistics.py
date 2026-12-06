@@ -626,6 +626,34 @@ def _module_configs(git_dir: str) -> List[str]:
     return found
 
 
+def _include_scope_configs(root: str) -> List[str]:
+    """Local and enabled worktree config roots that are actually copied."""
+    configs = _git_configs(root)
+    scoped = [wt for cfg in configs if (wt := _worktree_config(cfg))]
+    for _, admin_rel in inner_worktrees(root):
+        if os.path.basename(os.path.dirname(admin_rel)) != "worktrees":
+            continue
+        admin = os.path.join(root, admin_rel)
+        wt = os.path.join(admin, "config.worktree")
+        if not os.path.isfile(wt):
+            continue
+        rc, enabled = run(
+            [
+                "git",
+                "--git-dir",
+                admin,
+                "config",
+                "--local",
+                "--bool",
+                "--get",
+                "extensions.worktreeConfig",
+            ]
+        )
+        if not rc and enabled.strip() == "true":
+            scoped.append(wt)
+    return list(dict.fromkeys(configs + scoped))
+
+
 INCLUDE_KEYS = r"^include(if\..*)?\.path$"
 
 
@@ -635,7 +663,7 @@ def inner_includes(src: str) -> List[Tuple[str, str, str]]:
     source's file) or a relative one leading out of it. Git reads a relative include
     against the file holding it. Included files inside src are checked too."""
     root = os.path.realpath(src)
-    queue, seen, found = list(_git_configs(root)), set(), []
+    queue, seen, found = _include_scope_configs(root), set(), []
     while queue:
         cfg = queue.pop()
         if cfg in seen:
@@ -701,13 +729,14 @@ def repair_includes(src: str, dest: str, items: List[Tuple[str, str, str]]) -> s
 
 
 def _local_config_records(cfg: str) -> Optional[List[str]]:
+    scope = "--worktree" if os.path.basename(cfg) == "config.worktree" else "--local"
     rc, out = run(
         [
             "git",
             "--git-dir",
             os.path.dirname(cfg),
             "config",
-            "--local",
+            scope,
             "--includes",
             "--null",
             "--list",
@@ -733,11 +762,11 @@ def _ordinary_config(records: List[str]) -> List[str]:
 
 
 def config_include_snapshot(src: str) -> Tuple[Dict[str, List[str]], str, str]:
-    """Effective local config of include-bearing repos, plus first conditional and error."""
+    """Effective local and worktree config of include-bearing repos, plus first conditional and error."""
     root = os.path.realpath(src)
     snapshot = {}
     conditional = ""
-    for cfg in _git_configs(root):
+    for cfg in _include_scope_configs(root):
         rel = os.path.relpath(cfg, root)
         entries = _local_config_records(cfg)
         if entries is None:

@@ -3090,5 +3090,61 @@ class WorktreeConfigRegressionTests(Base):
             self.assertIn(f"LocalMediaDir={value}/objects\n", env)
 
 
+class WorktreeConfigIncludeRegressionTests(Base):
+    def relocate_worktree_include(self, linked: bool, conditional: bool):
+        main = self.repo_with_remote()
+        git(main, "config", "extensions.worktreeConfig", "true")
+        if linked:
+            session, work = main.parent, main.parent / "side"
+            git(main, "worktree", "add", "--detach", str(work), "HEAD")
+        else:
+            session = work = main
+        admin = Path(
+            subprocess.check_output(
+                ["git", "rev-parse", "--path-format=absolute", "--git-dir"],
+                cwd=work,
+                text=True,
+            ).strip()
+        )
+        git(main, "config", "--remove-section", "remote.origin")
+        include = admin / "remote.inc"
+        remote = self.tmp / "remote.git"
+        include.write_text(f'[remote "origin"]\n url = {remote}\n')
+        key = f"includeIf.gitdir:{admin}.path" if conditional else "include.path"
+        git(work, "config", "--worktree", key, str(include))
+        make_tree(session, {}, old=True)
+        g = None if linked else dl.asdict(dl.git_info(str(session), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        if conditional:
+            self.assertFalse(ok)
+            self.assertIn("effective Git config changes", why)
+            self.assertTrue(session.exists())
+            dest = work
+        else:
+            self.assertTrue(ok, why)
+            self.assertFalse(session.exists())
+            dest = self.tmp / "lidar" / session.name / work.relative_to(session)
+        url = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"], cwd=dest, text=True
+        )
+        self.assertEqual(url.strip(), str(remote))
+
+    def test_ordinary_worktree_relative_to_moved_absolute_include(self):
+        self.relocate_worktree_include(linked=False, conditional=False)
+
+    def test_embedded_linked_worktree_absolute_include(self):
+        self.relocate_worktree_include(linked=True, conditional=False)
+
+    def test_embedded_linked_worktree_source_only_conditional_include(self):
+        self.relocate_worktree_include(linked=True, conditional=True)
+
+
 if __name__ == "__main__":
     unittest.main()
