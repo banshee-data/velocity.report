@@ -429,32 +429,51 @@ def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
     return ""
 
 
+def _link_repair(link: str, root: str) -> str:
+    """Where a copy of link (inside root) must point instead, or "" if its text stays valid
+    at the destination. An absolute target inside root must follow the copy; a relative one
+    that leaves root (../evidence) must become absolute, as its target stays put."""
+    text = os.readlink(link)
+    if os.path.isabs(text):
+        t = os.path.normpath(text)
+        return t if _inside(t, root) else ""
+    t = os.path.normpath(os.path.join(os.path.realpath(os.path.dirname(link)), text))
+    return "" if _inside(t, root) else t
+
+
 def inner_absolute_links(src: str) -> List[str]:
-    """Symlinks inside src with an absolute target inside src: a copy would point back at
-    the source and dangle once it is removed."""
+    """Symlinks inside src whose copy would point somewhere else: an absolute target inside
+    src (it would point back at the source) or a relative target outside src (it would
+    resolve relative to the destination)."""
     root = os.path.realpath(src)
     found = []
     for d, dirs, files in os.walk(root):
         for name in dirs + files:
             p = os.path.join(d, name)
-            if os.path.islink(p):
-                t = os.readlink(p)
-                if os.path.isabs(t) and _inside(os.path.normpath(t), root):
-                    found.append(os.path.relpath(p, root))
+            if os.path.islink(p) and _link_repair(p, root):
+                found.append(os.path.relpath(p, root))
     return found
 
 
 def repair_links(src: str, dest: str, links: List[str]) -> str:
-    """Re-point each such link in the copy at the same place under dest, and check every
-    one whose source target exists resolves there. Returns a problem, or ""."""
+    """Re-point each such link in the copy (inside targets to the same place under dest,
+    outside ones to their absolute path), and check every one whose source target exists
+    resolves there. Returns a problem, or ""."""
     root, real = os.path.realpath(src), os.path.realpath(dest)
     for rel in links:
+        source_link = os.path.join(root, rel)
+        target = _link_repair(source_link, root)
+        if not target:
+            continue
+        new = (
+            os.path.join(real, os.path.relpath(target, root))
+            if _inside(target, root)
+            else target
+        )
         p = os.path.join(real, rel)
-        target = os.readlink(os.path.join(root, rel))
-        new = os.path.join(real, os.path.relpath(os.path.normpath(target), root))
         os.unlink(p)
         os.symlink(new, p)
-        if os.path.lexists(target) and not os.path.lexists(new):
+        if os.path.exists(source_link) and not os.path.exists(p):
             return f"could not repair the copied symlink {rel}"
     return ""
 

@@ -1912,6 +1912,30 @@ class TwentyFirstReviewRegressionTests(Base):
         git(borrower, "status")
 
 
+class TwentyThirdReviewRegressionTests(Base):
+    def test_relative_link_out_of_the_folder_still_resolves_in_the_copy(self):
+        evidence = self.tmp / "roots/evidence/data"
+        make_tree(evidence, {"rec.bin": b"x"})
+        session = self.tmp / "roots/session"
+        session.mkdir()
+        os.symlink("../evidence/data", session / "data")
+        make_tree(session, {}, old=True)
+        self.assertEqual(dl.inner_absolute_links(str(session)), ["data"])
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "offload"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = self.tmp / "offload/session/data"
+        self.assertEqual((copy / "rec.bin").read_bytes(), b"x")
+        self.assertEqual(os.readlink(copy), str(evidence.resolve()))
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

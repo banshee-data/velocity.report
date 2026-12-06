@@ -271,7 +271,8 @@ Anything older than 8 quarters (about two years) is dropped.
   they would not keep its commits. A linked worktree moved
   together with its repository, and a clone borrowing objects from one beside it
   (`git clone --shared`, `objects/info/alternates`), record absolute paths, as does a
-  symlink with an absolute target inside the folder. In each copy
+  symlink with an absolute target inside the folder; a relative symlink leading outside it
+  (`../evidence`) is made absolute in the copy. In each copy
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,
   which cannot be repaired.
