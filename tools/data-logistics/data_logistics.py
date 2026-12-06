@@ -894,6 +894,59 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
     return ""
 
 
+def _checkout_lfs_store(work: str) -> Optional[str]:
+    """Git LFS interprets relative storage paths against the common Git directory."""
+    rc, common = run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=work
+    )
+    rc2, value = run(["git", "config", "--null", "--get", "lfs.storage"], cwd=work)
+    if rc or rc2 not in (0, 1):
+        return None
+    name = os.path.expanduser(value.split("\0")[0]) or "lfs"
+    return os.path.realpath(os.path.join(common.removesuffix("\n"), name))
+
+
+def repair_linked_lfs_storage(src: str, dest: str, pairs: List[Tuple[str, str]]) -> str:
+    """Verify each copied linked worktree, whose config.worktree is not in the common dir."""
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for work_rel, admin_rel in pairs:
+        if os.path.basename(os.path.dirname(admin_rel)) != "worktrees":
+            continue
+        original, copied = os.path.join(root, work_rel), os.path.join(real, work_rel)
+        old, current = _checkout_lfs_store(original), _checkout_lfs_store(copied)
+        problem = f"could not preserve linked worktree lfs.storage in {work_rel}"
+        if old is None or current is None:
+            return problem
+        expected = (
+            os.path.join(real, os.path.relpath(old, root))
+            if _inside(old, root)
+            else old
+        )
+        if current != expected:
+            rc, enabled = run(
+                [
+                    "git",
+                    "config",
+                    "--local",
+                    "--bool",
+                    "--get",
+                    "extensions.worktreeConfig",
+                ],
+                cwd=copied,
+            )
+            cfg = os.path.join(real, admin_rel, "config.worktree")
+            if rc or enabled.strip() != "true" or os.path.islink(cfg):
+                return problem
+            rc, _ = run(
+                ["git", "config", "--worktree", "lfs.storage", expected], cwd=copied
+            )
+            if rc or _checkout_lfs_store(copied) != expected:
+                return problem
+        if os.path.isdir(old) and not os.path.isdir(expected):
+            return problem
+    return ""
+
+
 def _config_dir(cfg: str, key: str) -> str:
     """The resolved directory cfg's key names (relative to the git directory holding cfg,
     as git reads core.worktree), or "" if unset."""
@@ -2524,6 +2577,10 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_lfs_storage"] = lfs_stores
+            if inner:
+                problem = repair_linked_lfs_storage(src, t, inner)
+                if problem:
+                    return False, problem
             problem = check_included_config(t, include_snapshot)
             if problem:
                 return False, problem

@@ -3054,6 +3054,41 @@ class WorktreeConfigRegressionTests(Base):
         ).stdout.strip()
         self.assertEqual(got, str(copy / ".git/custom-lfs"))
 
+    def test_embedded_linked_worktree_lfs_uses_its_own_config(self):
+        work = self.repo_with_remote()
+        session = work.parent
+        linked = session / "side"
+        git(work, "worktree", "add", "--detach", str(linked), "HEAD")
+        git(work, "config", "extensions.worktreeConfig", "true")
+        store = session / "linked-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"linked worktree payload")
+        git(linked, "config", "--worktree", "lfs.storage", str(store))
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        copy = self.tmp / "lidar/roots"
+        value = subprocess.check_output(
+            ["git", "config", "--get", "lfs.storage"], cwd=copy / "side", text=True
+        ).strip()
+        self.assertEqual(Path(value), copy / "linked-lfs")
+        self.assertEqual(
+            (Path(value) / "objects/ab/x").read_bytes(), b"linked worktree payload"
+        )
+        if shutil.which("git-lfs"):
+            env = subprocess.check_output(
+                ["git", "lfs", "env"], cwd=copy / "side", text=True
+            )
+            self.assertIn(f"LocalMediaDir={value}/objects\n", env)
+
 
 if __name__ == "__main__":
     unittest.main()
