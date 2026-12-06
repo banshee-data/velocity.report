@@ -2054,6 +2054,39 @@ class TwentySixthReviewRegressionTests(Base):
         os.symlink("a.txt", work / "rel-link")  # relative inside: fine
         self.assertEqual(dl.work_paths(str(work)), ["rel-link"])
 
+    def test_save_keeps_source_when_only_the_index_has_a_source_dependent_link(self):
+        work = self.repo_with_remote()
+        link = work / "staged-link"
+        link.symlink_to(work / "a.txt")
+        git(work, "add", "staged-link")
+        link.unlink()
+        link.write_text("the working version is not a symlink")
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("staged symlink", why)
+        self.assertEqual(link.read_text(), "the working version is not a symlink")
+        self.assertEqual(
+            subprocess.check_output(["git", "show", ":staged-link"], cwd=work),
+            os.fsencode(work / "a.txt"),
+        )
+
+    def test_save_accepts_an_internal_relative_link_in_the_index(self):
+        work = self.repo_with_remote()
+        link = work / "staged-link"
+        link.symlink_to("a.txt")
+        git(work, "add", "staged-link")
+        link.unlink()
+        link.write_text("regular working version")
+        self.assertEqual(dl.work_paths(str(work)), ["staged-link"])
+
     def test_internal_lfs_storage_follows_the_copy(self):
         work = self.repo_with_remote()
         store = work / ".git/custom-lfs"

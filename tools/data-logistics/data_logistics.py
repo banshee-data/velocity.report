@@ -440,15 +440,25 @@ def _link_repair(link: str, root: str) -> str:
     """Where a copy of link (inside root) must point instead, or "" if its text stays valid
     at the destination. An absolute target inside root must follow the copy; a relative one
     that leaves root (../evidence) must become absolute, as its target stays put."""
-    text = os.readlink(link)
+    return _link_target_repair(os.path.dirname(link), os.readlink(link), root)
+
+
+def _link_target_repair(parent: str, text: str, root: str) -> str:
     # Follow each symlink before processing a following "..", as the filesystem does.
     # normpath alone can select an existing but different sibling.
-    resolved = os.path.realpath(link)
-    lexical = os.path.normpath(os.path.join(os.path.dirname(link), text))
+    target = os.path.join(parent, text)
+    resolved = os.path.realpath(target)
+    lexical = os.path.normpath(target)
     if resolved != lexical:
         return resolved
     if os.path.isabs(text):
         return resolved if _inside(resolved, root) else ""
+    # A relative path can leave the checkout and return via its current name;
+    # even an internal final target then stops working after renaming the folder.
+    for part in Path(text).parts:
+        parent = os.path.normpath(os.path.join(parent, part))
+        if not _inside(parent, root):
+            return resolved
     return "" if _inside(resolved, root) else resolved
 
 
@@ -1105,6 +1115,45 @@ class WorkNotSaveable(RuntimeError):
     """The checkout holds work that save cannot capture; copy the whole folder instead."""
 
 
+def check_staged_links(src: str) -> None:
+    """Reject changed symlink blobs whose staged targets need relocation."""
+    rc, diff = run(
+        [
+            "git",
+            "diff",
+            "--cached",
+            "--raw",
+            "--no-abbrev",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "-z",
+            "--",
+        ],
+        cwd=src,
+    )
+    if rc:
+        raise WorkNotSaveable("git diff of staged links failed")
+    records = diff.split("\0")[:-1]
+    if len(records) % 2 or (diff and not diff.endswith("\0")):
+        raise WorkNotSaveable("could not parse staged file modes")
+    root = os.path.realpath(src)
+    for header, path in zip(records[::2], records[1::2]):
+        fields = header.split()
+        if len(fields) != 5 or not header.startswith(":"):
+            raise WorkNotSaveable("could not parse staged file modes")
+        if fields[1] != "120000":
+            continue
+        rc, target = run(["git", "cat-file", "blob", fields[3]], cwd=src)
+        if rc or not target or "\0" in target:
+            raise WorkNotSaveable(f"could not read staged symlink {path!r}")
+        if _link_target_repair(os.path.dirname(os.path.join(root, path)), target, root):
+            raise WorkNotSaveable(
+                f"{path} is a staged symlink whose target depends on where this checkout is"
+            )
+
+
 def work_paths(src: str) -> List[str]:
     """Files a checkout would lose: modified, added and untracked (not ignored) paths.
 
@@ -1113,6 +1162,7 @@ def work_paths(src: str) -> List[str]:
     untracked path git reports cannot be found, or if a changed file carries extended
     attributes, which files.tar does not keep.
     """
+    check_staged_links(src)
     rc, z = run(
         ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=src
     )
