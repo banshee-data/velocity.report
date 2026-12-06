@@ -257,7 +257,8 @@ Anything older than 8 quarters (about two years) is dropped.
   `~/.local/state` (`DATA_LOGISTICS_REF_ROOTS` replaces that list) and keeps any folder that a
   link from outside it points into: moving it would leave the link dangling. A repository
   elsewhere that borrows objects from one inside the folder (`objects/info/alternates`)
-  counts as such a link. The index is
+  counts as such a link, as does a checkout elsewhere whose `.git` file points into it.
+  The index is
   taken again just before each folder is removed, so a link made during a long copy also
   keeps it. It does not
   search databases, indexes or configuration for paths. If other work refers to a folder that
@@ -288,6 +289,9 @@ Anything older than 8 quarters (about two years) is dropped.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and
   `x` and `w` are refused. Edits inside a submodule count as uncommitted work, and untracked files count even where
   `status.showUntrackedFiles=no` hides them from `git status`.
+- `x`, `w` and moves of a linked worktree first check each remote-tracking branch against
+  its server (`git ls-remote --heads`): a branch deleted or force-pushed since the last fetch
+  could hide commits the remote no longer has. Run `git fetch --prune` and scan again.
 - `gh` must be signed in for the PR column. Without it the column is blank, and `x` treats
   the branch as having no open PR, so its other checks (uncommitted, unpushed) still apply.
 
