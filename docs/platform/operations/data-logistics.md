@@ -176,7 +176,9 @@ For each selected folder, in order:
    instead as one uncompressed `<name>.tar`, which turns hours of per-file round trips into
    one sequential write. `--no-pack` turns this off. Copies to lidar are always plain folders.
 5. Re-read and hash every destination file (or every file inside the tar), and compare it
-   with the source manifest. Any missing or different file keeps the source.
+   with the source manifest. Any missing or different file keeps the source. Permission
+   bits of every file and directory are part of the manifest too: `chmod` does not change
+   modification times, so only this comparison catches a mode changed during the copy.
    Extended attributes, the folder's own included, are part of the manifest (except the
    few macOS adds itself, such as `com.apple.provenance`; a resource fork counts), so one that did not survive the copy keeps the source. A tar cannot hold
    them: a folder with such attributes is kept rather than packed; use `l` or `--no-pack`.
@@ -262,8 +264,10 @@ Anything older than 8 quarters (about two years) is dropped.
   git directory lies outside it (a linked worktree or submodule of another repository), or a
   nested repository with worktrees outside it, keeps the whole folder. A self-contained
   nested repository is copied with the rest; `x` and `w` refuse any nested checkout, since
-  they would not keep its commits. A copied linked worktree records its old absolute path;
-  run `git worktree repair` in the copy if you use it there.
+  they would not keep its commits. A linked worktree moved
+  together with its repository records absolute paths, so each copy is repaired with
+  `git worktree repair` and checked to resolve inside the destination before the source
+  goes; such a folder is not packed into a tar, which cannot be repaired.
 - `--dry-run` works in the picker as well as with `apply`: the plan is saved and every check
   runs, but nothing is copied or removed.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and

@@ -338,6 +338,50 @@ def nested_checkouts(src: str) -> List[Tuple[str, str]]:
     return found
 
 
+def inner_worktrees(src: str) -> List[Tuple[str, str]]:
+    """(worktree, main) relative paths of linked worktrees inside src whose repository is
+    inside src too. Git records both links as absolute paths, so a copy needs repairing.
+    """
+    root = os.path.realpath(src)
+    pairs = []
+    for d, why in nested_checkouts(root):
+        dotgit = os.path.join(d, ".git")
+        if why or not os.path.isfile(dotgit):
+            continue
+        with open(dotgit, encoding="utf-8", errors="surrogateescape") as f:
+            line = f.readline().strip()
+        gd = os.path.realpath(os.path.join(d, line[len("gitdir:") :].strip()))
+        if os.path.basename(os.path.dirname(gd)) != "worktrees":
+            continue  # a submodule: its links are relative
+        main_git = os.path.dirname(os.path.dirname(gd))
+        main = (
+            os.path.dirname(main_git)
+            if os.path.basename(main_git) == ".git"
+            else main_git
+        )
+        pairs.append((os.path.relpath(d, root), os.path.relpath(main, root)))
+    return pairs
+
+
+def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
+    """Point copied worktrees and their repositories at each other under dest, then check
+    each resolves there. Returns a problem, or ""."""
+    real = os.path.realpath(dest)
+    for wt_rel, main_rel in pairs:
+        wt, main = os.path.join(real, wt_rel), os.path.join(real, main_rel)
+        rc, _ = run(["git", "worktree", "repair", wt], cwd=main)
+        _, gd = run(["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=wt)
+        _, listed = run(["git", "worktree", "list", "--porcelain", "-z"], cwd=main)
+        paths = {
+            os.path.realpath(x[len("worktree ") :])
+            for x in listed.split("\0")
+            if x.startswith("worktree ")
+        }
+        if rc or not _inside(os.path.realpath(gd.strip()), real) or wt not in paths:
+            return f"could not repair the copied worktree {wt_rel} to its repository"
+    return ""
+
+
 def _outside_gitdir(checkout: str, root: str) -> str:
     """For a checkout whose .git is a file: its git directory if that lies outside root."""
     try:
@@ -592,6 +636,7 @@ DISPOSABLE_XATTRS = {
     "com.apple.macl",
     "com.apple.lastuseddate#PS",
 }
+MODE_KEY = "\0mode"  # manifest key for permission bits: <relative path>\0mode
 XATTR_KEY = "\0xattr:"  # manifest key for an attribute: <relative path>\0xattr:<name>
 
 
@@ -638,9 +683,11 @@ class UnsupportedFile(RuntimeError):
 
 def manifest(root: str) -> Dict[str, str]:
     """Relative path -> sha256 for files, 'link:<target>' for symlinks, under root; plus
-    <path>\0xattr:<name> -> sha256 of the value for each non-system extended attribute.
+    <path>\0xattr:<name> -> sha256 of the value for each non-system extended attribute, and
+    <path>\0mode -> permission bits of each file and directory (the folder's own as ".").
+    chmod does not move mtime, so a permission change is caught only by comparing these.
     """
-    out: Dict[str, str] = {}
+    out: Dict[str, str] = {"." + MODE_KEY: mode_of(os.lstat(root).st_mode)}
     # The folder's own attributes too: walking visits only its descendants.
     for an, av in xattrs(root).items():
         out["." + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
@@ -662,16 +709,24 @@ def manifest(root: str) -> Dict[str, str]:
                     for chunk in iter(lambda: f.read(1 << 20), b""):
                         h.update(chunk)
                 out[rel] = h.hexdigest()
+            out[rel + MODE_KEY] = mode_of(mode)
             for an, av in xattrs(p).items():
                 out[rel + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
     return out
+
+
+def mode_of(st_mode: int) -> str:
+    return format(stat.S_IMODE(st_mode), "04o")
 
 
 def compare(src: Dict[str, str], dst: Dict[str, str]) -> List[str]:
     """Differences that make a copy unverified (destination extras are allowed)."""
     probs = [f"missing {p}" for p in src if p not in dst]
     probs += [f"differs {p}" for p in src if p in dst and dst[p] != src[p]]
-    return [p.replace(XATTR_KEY, " extended attribute ") for p in probs]
+    return [
+        p.replace(XATTR_KEY, " extended attribute ").replace(MODE_KEY, " permissions")
+        for p in probs
+    ]
 
 
 def copy_tree(src: str, dst: str) -> Tuple[int, str]:
@@ -778,8 +833,15 @@ def tar_manifest(tar_path: str, arcroot: str = "") -> Dict[str, str]:
             rel = m.name
             if arcroot:
                 if rel == arcroot:
-                    continue
-                rel = rel[len(arcroot) + 1 :] if rel.startswith(arcroot + "/") else rel
+                    rel = "."
+                else:
+                    rel = (
+                        rel[len(arcroot) + 1 :]
+                        if rel.startswith(arcroot + "/")
+                        else rel
+                    )
+            if not m.issym():
+                out[rel + MODE_KEY] = mode_of(m.mode)
             if m.issym():
                 out[rel] = "link:" + m.linkname
             elif m.isfile():
@@ -803,6 +865,7 @@ def hash_paths(root: str, rels: Iterable[str]) -> Dict[str, str]:
                 for chunk in iter(lambda: f.read(1 << 20), b""):
                     h.update(chunk)
             out[rel] = h.hexdigest()
+            out[rel + MODE_KEY] = mode_of(os.lstat(p).st_mode)
     return out
 
 
@@ -1368,8 +1431,14 @@ def _apply_step(
         except UnsupportedFile as e:
             return False, str(e)
         receipt["files"] = len(src_man)
+        inner = inner_worktrees(src)
         for t in targets:
             if packed and t.startswith(nas):
+                if inner:
+                    return False, (
+                        f"worktree {inner[0][0]} records absolute paths a tar cannot "
+                        "repair - use l, or --no-pack"
+                    )
                 if any(XATTR_KEY in k for k in src_man):
                     attr = next(k for k in src_man if XATTR_KEY in k)
                     attr = attr.replace(XATTR_KEY, " extended attribute ")
@@ -1395,6 +1464,11 @@ def _apply_step(
             probs = compare(src_man, manifest(t))
             if probs:
                 return False, f"{t}: {len(probs)} problems, e.g. {probs[0]}"
+            if inner:
+                problem = repair_worktrees(t, inner)
+                if problem:
+                    return False, problem
+                receipt["repaired_worktrees"] = [w for w, _ in inner]
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's

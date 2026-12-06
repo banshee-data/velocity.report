@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tarfile
@@ -580,7 +581,9 @@ class SaveWorkTests(Base):
         self.assertFalse(work.exists())
         out = Path(lidar, "wt.work")
         files = dl.tar_manifest(str(out / "files.tar"))
-        self.assertEqual(sorted(files), ["a.txt", "notes/new.md"])
+        self.assertEqual(
+            sorted(k for k in files if dl.MODE_KEY not in k), ["a.txt", "notes/new.md"]
+        )
         self.assertIn(b"edited", (out / "changes.patch").read_bytes())
         info = json.loads((out / "info.json").read_text())
         self.assertEqual((info["head"], info["unpushed_commits"]), (head, 1))
@@ -1654,6 +1657,89 @@ class EighteenthReviewRegressionTests(Base):
         with mock.patch.object(dl, "apply_plan", fake_apply):
             dl.main(["apply", str(plan)])
         self.assertIn(str(custom), seen["refs"])
+
+
+class NineteenthReviewRegressionTests(Base):
+    def move(self, src, dest="lidar", **kw):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), dest),
+                str(self.tmp / "lidar"),
+                str(self.tmp / "nas"),
+                log=lambda s: None,
+                snapshot=NOBODY,
+                **kw,
+            )
+
+    def session_with_worktree(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        git(repo, "worktree", "add", "-q", "--detach", str(session / "linked"), "HEAD")
+        make_tree(session, {}, old=True)
+        return session
+
+    def test_inner_worktree_is_repaired_in_the_copy(self):
+        session = self.session_with_worktree()
+        self.assertEqual(dl.inner_worktrees(str(session)), [("linked", "repo")])
+        ok, why = self.move(session)
+        self.assertTrue(ok, why)
+        copy = os.path.realpath(self.tmp / "lidar/session")
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=os.path.join(copy, "linked"),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(top), os.path.join(copy, "linked"))
+        listed = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"],
+            cwd=os.path.join(copy, "repo"),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.assertIn(os.path.join(copy, "linked"), listed)
+        self.assertNotIn(str(session), listed)
+
+    def test_inner_worktree_is_not_packed(self):
+        session = self.session_with_worktree()
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            ok, why = self.move(session, "nas")
+        self.assertFalse(ok)
+        self.assertIn("absolute paths", why)
+        self.assertTrue(session.exists())
+
+    def test_permission_change_after_the_copy_keeps_the_source(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"run.sh": b"echo"})
+        os.chmod(src / "run.sh", 0o644)
+        real = dl.copy_tree
+
+        def chmod_after_copy(s, d):
+            res = real(s, d)
+            os.chmod(os.path.join(s, "run.sh"), 0o755)
+            return res
+
+        with mock.patch.object(dl, "copy_tree", chmod_after_copy):
+            ok, why = self.move(src)
+        self.assertFalse(ok)
+        self.assertIn("run.sh permissions", why)
+        self.assertTrue(src.exists())
+
+    def test_copy_keeps_permissions(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"run.sh": b"echo"})
+        os.chmod(src / "run.sh", 0o750)
+        ok, why = self.move(src)
+        self.assertTrue(ok, why)
+        mode = os.stat(self.tmp / "lidar/scratch/run.sh").st_mode
+        self.assertEqual(stat.S_IMODE(mode), 0o750)
 
 
 class FormatTests(unittest.TestCase):
