@@ -15,14 +15,14 @@ requires:
   disk_gb: 20
 arms:
   - name: a0
-    tuning: config/tuning.defaults.json
+    tuning: config/experiments/weekend-following-baseline.json
     fingerprint: ab0c4035780d
   - name: surface
-    tuning: config/tuning.defaults.json
+    tuning: config/experiments/weekend-following-baseline.json
     fingerprint: ab0c4035780d
     replay: [surface_ground]
   - name: box-ground
-    tuning: config/tuning.defaults.json
+    tuning: config/experiments/weekend-following-baseline.json
     fingerprint: ab0c4035780d
     replay: [surface_ground, box_ground]
 cases:

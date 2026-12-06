@@ -335,11 +335,17 @@ type L5CardinalityGuard struct {
 	Enabled bool `json:"enabled"`
 }
 
+// L5StudentT selects the existing four-degree-of-freedom association score.
+type L5StudentT struct {
+	Enabled bool `json:"enabled"`
+}
+
 // L5Association makes the S3 comparison reproducible from a tuning file.
 // ContainmentClaim also requires the contained solid body's full membership.
 type L5Association struct {
 	CardinalityGuard *L5CardinalityGuard `json:"cardinality_guard,omitempty"`
 	LikelihoodCost   bool                `json:"likelihood_cost"`
+	StudentT         *L5StudentT         `json:"student_t,omitempty"`
 	ContainmentClaim bool                `json:"containment_claim"`
 }
 

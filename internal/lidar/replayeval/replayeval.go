@@ -1480,7 +1480,7 @@ func trackerConfigFor(l5 *config.L5CvKfV1, mode l5tracks.MeasurementSource, expe
 	trackerConfig.MeasurementSourceMode = mode
 	trackerConfig.AdaptiveMeasurementNoise = hasExperiment(experiments, ExperimentAdaptiveUncertainty)
 	trackerConfig.LikelihoodAssociationCost = trackerConfig.LikelihoodAssociationCost || hasExperiment(experiments, ExperimentLikelihoodCost)
-	trackerConfig.RobustLikelihoodAssociationCost = hasExperiment(experiments, ExperimentRobustLikelihoodCost)
+	trackerConfig.RobustLikelihoodAssociationCost = trackerConfig.RobustLikelihoodAssociationCost || hasExperiment(experiments, ExperimentRobustLikelihoodCost)
 	if trackerConfig.RobustLikelihoodAssociationCost && trackerConfig.LikelihoodAssociationCost {
 		// Both are the assignment cost. The tracker would run the robust one
 		// alone, so the arm would be reported under a name it did not run.

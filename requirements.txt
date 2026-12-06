@@ -20,7 +20,7 @@ cycler==0.12.1
     # via matplotlib
 drawsvg==2.5.1
     # via -r requirements.in
-fonttools==4.68.0
+fonttools==4.69.1
     # via
     #   -r requirements.in
     #   matplotlib

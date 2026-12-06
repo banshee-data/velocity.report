@@ -433,7 +433,10 @@ func (p *Pandar40PParser) parseTail(data []byte, udpSequence uint32) (*PacketTai
 	if len(data) != TAIL_SIZE {
 		return nil, fmt.Errorf("invalid tail size: expected %d, got %d", TAIL_SIZE, len(data))
 	}
+	return decodePacketTail(data, udpSequence), nil
+}
 
+func decodePacketTail(data []byte, udpSequence uint32) *PacketTail {
 	// Parse tail fields based on verified packet analysis with tail starting at offset 1240:
 	// - HighTempFlag (0x00/0x01) at byte 5 from tail start
 	// - MotorSpeed (RPM) at bytes 8-9 - CRITICAL for frame timing
@@ -468,7 +471,7 @@ func (p *Pandar40PParser) parseTail(data []byte, udpSequence uint32) (*PacketTai
 	tail.CombinedTimestamp = time.Date(year, time.Month(month), day, hour, minute, second,
 		int(tail.Timestamp)*1000, time.UTC) // Convert microseconds to nanoseconds for Go time.Time
 
-	return tail, nil
+	return tail
 }
 
 // resolvePacketTime determines the effective packet timestamp based on configured mode

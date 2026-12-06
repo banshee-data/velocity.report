@@ -4,6 +4,11 @@ import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 export const TRACK_OUTLINE_OPACITY = 0.95;
 export const TRACK_FILL_OPACITY = 0.22;
 
+const viewForward = new THREE.Vector3();
+const viewUp = new THREE.Vector3();
+const viewSide = new THREE.Vector3();
+const viewBasis = new THREE.Matrix4();
+
 // Use a complete published box centre, or fall back to the track position.
 export function trackBoxAnchor(track) {
   return Number.isFinite(track.bx) && Number.isFinite(track.by)
@@ -16,6 +21,33 @@ export function trackBoxSize(track) {
   return [track.l, track.h, track.w].map((extent) =>
     Math.max(extent || 0, 0.9),
   );
+}
+
+/** Project only the survey view onto the independent terrain, in true vertical. */
+export function createTrackGrounding(basis, groundHeightAt, trackBoxYaw) {
+  function onGround(point) {
+    const level = basis.toLevel(point);
+    const height = groundHeightAt(level[0], level[2]);
+    if (!Number.isFinite(height)) return point;
+    level[1] = height;
+    return basis.fromLevel(level);
+  }
+  return {
+    onGround,
+    pose(track) {
+      const [x, y] = trackBoxAnchor(track);
+      const base = onGround([toSceneX(x), toSceneY(track.z), toSceneZ(y)]);
+      const override = trackBoxYaw?.(track.id);
+      const yaw = override ?? track.bh ?? track.hdg ?? 0;
+      const [east, , south] = basis.toLevel([Math.cos(yaw), 0, -Math.sin(yaw)]);
+      const length = Math.hypot(east, south);
+      const forward =
+        length > 1e-6
+          ? basis.fromLevel([east / length, 0, south / length])
+          : basis.east;
+      return { base, forward, up: basis.up, travelAligned: override != null };
+    },
+  };
 }
 
 export function createTrackBoxGeometry() {
@@ -40,7 +72,18 @@ export function createTrackBoxMaterials(colour) {
   };
 }
 
-export function placeTrackBox(box, anchor, size, yaw) {
+export function placeTrackBox(box, anchor, size, yaw, pose = null) {
+  box.scale.set(...size);
+  if (pose) {
+    viewUp.fromArray(pose.up);
+    viewForward.fromArray(pose.forward);
+    viewSide.crossVectors(viewForward, viewUp);
+    box.position.fromArray(pose.base).addScaledVector(viewUp, size[1] / 2);
+    box.quaternion.setFromRotationMatrix(
+      viewBasis.makeBasis(viewForward, viewUp, viewSide),
+    );
+    return;
+  }
   // The recording's z is the box base. Positive ENU yaw takes +X
   // north, which is -Z after the conversion to Three.js.
   box.position.set(
@@ -48,6 +91,5 @@ export function placeTrackBox(box, anchor, size, yaw) {
     toSceneY(anchor[2]) + size[1] / 2,
     toSceneZ(anchor[1]),
   );
-  box.scale.set(...size);
   box.rotation.set(0, yaw, 0);
 }

@@ -1,0 +1,2 @@
+- Preserved raised floors and ramps in the aerial cutaway while clearing foreground walls and ceiling undersides.
+- Added five-mph ticks to the percentile scale and made the 20 mph label prominent independently of the posted limit.

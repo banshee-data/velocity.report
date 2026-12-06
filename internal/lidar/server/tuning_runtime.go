@@ -401,6 +401,8 @@ func validateRuntimeTuningPath(path string) error {
 		default:
 			return fmt.Errorf("%s is not runtime-updatable on this branch", path)
 		}
+	case path == "l5.cv_kf_v1.association", strings.HasPrefix(path, "l5.cv_kf_v1.association."):
+		return fmt.Errorf("%s is not runtime-updatable on this branch", path)
 	case strings.HasPrefix(path, "l5.cv_kf_v1."):
 		return nil
 	case path == "l1.sensor", path == "l1.data_source",

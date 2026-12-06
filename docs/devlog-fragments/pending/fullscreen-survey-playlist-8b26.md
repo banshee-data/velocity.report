@@ -1,0 +1,1 @@
+- Added a survey playlist ordered by S2 cell and site name. Viewers can repeat the current recording or advance through the playlist in full screen, with a camera zoom between sites once the next recording has drawn its first frame.

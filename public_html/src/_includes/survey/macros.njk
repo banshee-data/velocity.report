@@ -3,10 +3,9 @@
 {# A finding is a list of { text, tone } segments built by survey-model.js. #}
 {% macro finding(segments) -%}
 {%- for s in segments -%}
-{%- if s.tone == "strong" %}<b>{{ s.text }}</b>
-{%- elif s.tone == "over" %}<span class="sv-over">{{ s.text }}</span>
-{%- elif s.tone == "max" %}<span class="sv-finding__max">{{ s.text }}</span>
-{%- else %}{{ s.text }}{% endif -%}
+{%- if s.tone == "strong" %}<b>{% elif s.tone == "over" %}<span class="sv-over">{% endif -%}
+{%- if s.speedTone %}<span class="sv-speed-ink" data-speed-tone="{{ s.speedTone }}">{{ s.text }}</span>{% else %}{{ s.text }}{% endif -%}
+{%- if s.tone == "strong" %}</b>{% elif s.tone == "over" %}</span>{% endif -%}
 {%- endfor -%}
 {%- endmacro %}
 
@@ -23,4 +22,11 @@
 {# The same chart at two sizes; CSS shows one, so SVG text stays legible. #}
 {% macro chart(wide, narrow, cls = "") -%}
 <div class="sv-chart {{ cls }}"><div class="sv-chart__wide">{{ wide | safe }}</div><div class="sv-chart__narrow">{{ narrow | safe }}</div></div>
+{%- endmacro %}
+
+{% macro approachLegend() -%}
+<div class="sv-approach__legend sv-mono" data-approach-legend hidden>
+  <span data-approach-overall></span>
+  <span data-approach-selected></span>
+</div>
 {%- endmacro %}

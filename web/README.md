@@ -67,6 +67,12 @@ The API uses `/api/lidar/clips` and `clip_id`; ordered capture rows supply each 
 
 ## LiDAR reference geometry and browser maps
 
+The **Lane approvals** view at `/app/lidar/lane-approvals` reads saved lanes and proposal status
+from the Gerardus address in Settings. Filter by site or by Done, Needs human review and Rejected. A
+failed site request stays visible so missing data is distinguishable from an empty review queue.
+Record approvals in VelocityVisualiser. See the
+[survey lane approval review](../docs/lidar/operations/survey-lane-approval-review.md).
+
 Gerardus-backed site views use city, aerial and measured scan geometry. They refuse OSM vector layer
 requests and ignore retired geometry sent by older services. The capture locator keeps manual
 position/heading placement, map tiles and address search; its OSM-outline Snap and Check fit actions

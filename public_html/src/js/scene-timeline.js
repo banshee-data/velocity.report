@@ -13,12 +13,14 @@
 // to compare.
 
 import { gapBand } from "./scene-following.js";
-import {
-  SCENE_COLOURS,
-  SCENE_CSS_COLOURS,
-  SURVEY_CAR_COLOURS,
-} from "./scene-colours.js";
-import { surveySpeedTier } from "./survey-model.js";
+import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
+import { SURVEY_SPEED_BANDS } from "./survey-model.js";
+import { TRACK_SPEED_BANDS } from "./survey-track-speed.js";
+
+const VEHICLE_BANDS = SURVEY_SPEED_BANDS.toReversed().map(({ key }) => [
+  key,
+  SURVEY_CAR_CSS_COLOURS[key],
+]);
 
 /** Matches the class colours used for the boxes, so the strip reads as the same scene. */
 export const MODE_COLOURS = {
@@ -46,8 +48,8 @@ export function createTimelineStrip({
   mode = "traffic",
   darkTheme,
   cycleColour = MODE_COLOURS.cycle,
-  carTimelinePeaks,
-  p98,
+  vehicleTimelineBands,
+  trackTimelineBands,
   reviewPeriods,
 }) {
   const lifecycle = new AbortController();
@@ -59,11 +61,6 @@ export function createTimelineStrip({
     );
   const buckets = summary?.buckets ?? [];
   const bucketSeconds = summary?.bucket_seconds ?? 5;
-  const carBarColours = carTimelinePeaks?.map((mph) => {
-    const colour =
-      SURVEY_CAR_COLOURS[surveySpeedTier(mph, p98)] ?? SCENE_COLOURS.dynamic;
-    return `#${colour.toString(16).padStart(6, "0")}`;
-  });
   // A near-empty scene would otherwise scale its noise to full height.
   // The taller of the two directions sets the scale, so neither half clips and
   // a bar means the same count whichever way it points.
@@ -91,6 +88,8 @@ export function createTimelineStrip({
       0,
       Math.max(1, Math.ceil(span / bucketSeconds)),
     );
+    const mid = Math.round(h / 2);
+    const halfH = mid - 4;
     if (mode === "following") {
       const values = visibleBuckets
         .map((b) => b.maximum_experimental_drac_mps2)
@@ -122,19 +121,57 @@ export function createTimelineStrip({
         5,
         12,
       );
+    } else if (trackTimelineBands) {
+      const counts = trackTimelineBands.slice(0, visibleBuckets.length);
+      const sum = (bands) =>
+        TRACK_SPEED_BANDS.reduce(
+          (count, { key }) => count + (bands?.[key] ?? 0),
+          0,
+        );
+      const scale =
+        halfH /
+        Math.max(
+          1,
+          ...counts.map((bands) =>
+            Math.max(sum(bands?.vehicles), sum(bands?.walkingCycling)),
+          ),
+        );
+      const width = (bucketSeconds / span) * w;
+      counts.forEach((bands, i) => {
+        if (!bands) return;
+        const x = i * width;
+        const barWidth = Math.min(width - Math.min(0.5, width * 0.12), w - x);
+        let up = mid;
+        let down = mid;
+        for (const { key, css } of TRACK_SPEED_BANDS) {
+          ctx.fillStyle = css;
+          const vehicleHeight = bands.vehicles[key] * scale;
+          if (vehicleHeight > 0) {
+            up -= vehicleHeight;
+            ctx.fillRect(x, up, barWidth, vehicleHeight);
+          }
+          const walkingCyclingHeight = bands.walkingCycling[key] * scale;
+          if (walkingCyclingHeight > 0) {
+            ctx.fillRect(x, down, barWidth, walkingCyclingHeight);
+            down += walkingCyclingHeight;
+          }
+        }
+      });
     } else {
       const peakSide = Math.max(
         1,
-        ...visibleBuckets.map((b) =>
-          Math.max((b.ped ?? 0) + (b.cyc ?? 0), b.veh ?? 0),
-        ),
+        ...visibleBuckets.map((b, i) => {
+          const bands = vehicleTimelineBands?.[i];
+          const total = bands
+            ? VEHICLE_BANDS.reduce((sum, [tier]) => sum + (bands[tier] ?? 0), 0)
+            : (b.veh ?? 0);
+          return Math.max((b.ped ?? 0) + (b.cyc ?? 0), total);
+        }),
       );
       const barW = w / Math.max(visibleBuckets.length, 1);
       // Zero sits in the middle. Vehicles grow upwards; people and bikes grow
       // downwards, so the two halves of a street's traffic can be compared
       // against each other rather than stacked into one indistinct total.
-      const mid = Math.round(h / 2);
-      const halfH = mid - 4;
       // One shared scale for both directions, so a bar's length means the same
       // number of objects whichever way it points.
       const scale = halfH / peakSide;
@@ -143,17 +180,22 @@ export function createTimelineStrip({
         const x = i * barW;
         const barWidth = barW - Math.min(0.5, barW * 0.12);
 
-        // Upward: vehicles.
-        const veh = b.veh ?? 0;
-        if (veh > 0) {
-          const colour = carBarColours
-            ? (carBarColours[i] ?? SCENE_CSS_COLOURS.dynamic)
+        // Upward: stack the mean vehicle counts in descending speed order.
+        const bands = vehicleTimelineBands?.[i];
+        if (bands) {
+          let up = mid;
+          for (const [tier, colour] of VEHICLE_BANDS) {
+            const height = (bands[tier] ?? 0) * scale;
+            if (height <= 0) continue;
+            up -= height;
+            ctx.fillStyle = colour;
+            ctx.fillRect(x, up, barWidth, height);
+          }
+        } else if (b.veh > 0) {
+          ctx.fillStyle = vehicleTimelineBands
+            ? SCENE_CSS_COLOURS.dynamic
             : MODE_COLOURS.vehicle;
-          ctx.fillStyle = colour;
-          const height =
-            colour === SCENE_CSS_COLOURS.speedP98
-              ? Math.max(veh * scale, 1)
-              : veh * scale;
+          const height = b.veh * scale;
           ctx.fillRect(x, mid - height, barWidth, height);
         }
 
@@ -171,8 +213,10 @@ export function createTimelineStrip({
           down += barH;
         }
       });
+    }
 
-      // The zero line last, so it reads on top of everything.
+    if (mode !== "following") {
+      // The zero line reads on top of the traffic bars.
       ctx.strokeStyle = "rgba(207, 227, 232, 0.45)";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -307,7 +351,28 @@ export function createTimelineStrip({
     "pointermove",
     (e) => {
       hover = e.clientX - canvas.getBoundingClientRect().left;
-      if (e.buttons > 0) onSeek?.(secondsAt(e.clientX));
+      const seconds = secondsAt(e.clientX);
+      if (trackTimelineBands) {
+        const index = Math.min(
+          Math.floor(seconds / bucketSeconds),
+          buckets.length - 1,
+        );
+        const bands = trackTimelineBands[index];
+        if (bands) {
+          canvas.title =
+            [
+              ["Motor vehicles", bands.vehicles],
+              ["People and bikes", bands.walkingCycling],
+            ]
+              .flatMap(([name, side]) =>
+                TRACK_SPEED_BANDS.filter(({ key }) => side[key] > 0).map(
+                  ({ key, label }) => `${name} · ${label} mph · ${side[key]}`,
+                ),
+              )
+              .join("\n") || "No classified tracks";
+        } else canvas.title = "Track counts unavailable";
+      }
+      if (e.buttons > 0) onSeek?.(seconds);
       draw();
     },
     options,
@@ -316,6 +381,7 @@ export function createTimelineStrip({
     "pointerleave",
     () => {
       hover = null;
+      if (trackTimelineBands) canvas.title = "";
       draw();
     },
     options,

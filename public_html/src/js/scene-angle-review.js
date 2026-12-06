@@ -10,10 +10,13 @@ export function reviewedOrbitElevations(rows) {
   if (
     !rows.length ||
     rows.some(
-      ({ verified, elevation }) =>
+      ({ verified, elevation, configuredElevation }) =>
         !verified ||
         !Number.isFinite(elevation) ||
-        snapOrbitElevation(elevation) !== elevation,
+        elevation < 0 ||
+        elevation > 90 ||
+        (snapOrbitElevation(elevation) !== elevation &&
+          elevation !== configuredElevation),
     )
   )
     return null;
@@ -34,6 +37,9 @@ function mountAngleReview(root) {
   let scenerySession = null;
   const rows = [...root.querySelectorAll("[data-angle-site]")].map((card) => {
     const input = card.querySelector("[data-angle-input]");
+    const configuredElevation = input.hasAttribute("data-configured")
+      ? Number(input.dataset.configured)
+      : null;
     const row = {
       id: card.dataset.angleSite,
       card,
@@ -42,9 +48,8 @@ function mountAngleReview(root) {
       preview: card.querySelector("[data-angle-preview]"),
       checked: card.querySelector("[data-angle-checked]"),
       review: card.querySelector("[data-angle-verified]"),
-      elevation: input.hasAttribute("data-configured")
-        ? input.valueAsNumber
-        : null,
+      configuredElevation,
+      elevation: configuredElevation,
       verified: false,
       frame: null,
       player: null,
@@ -67,6 +72,8 @@ function mountAngleReview(root) {
     if (row.elevation !== null) row.input.value = row.elevation;
     row.input.disabled = row.elevation === null;
     row.output.textContent = row.elevation === null ? "—" : `${row.elevation}°`;
+    if (row.elevation !== null)
+      row.input.setAttribute("aria-valuetext", `${row.elevation}°`);
     row.review.checked = row.verified;
     row.review.disabled = !row.player;
     if (row.player && row.elevation !== null)

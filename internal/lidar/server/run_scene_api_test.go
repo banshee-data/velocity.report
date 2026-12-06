@@ -144,7 +144,18 @@ func TestRunSceneIsNotFoundWithoutARecording(t *testing.T) {
 func TestRunSceneServesOnlyTheExportsFiles(t *testing.T) {
 	vrlogDir := t.TempDir()
 	ws := runSceneServer(t, "run-1", writeSceneTestVRLOG(t, vrlogDir, 10), vrlogDir)
-	for _, rel := range []string{"part-000", "part-000/", "stamp.json", "../../run.vrlog/header.json", "nope.json"} {
+	if rec := getRunScene(ws, "run-1", "manifest.json"); rec.Code != http.StatusOK {
+		t.Fatalf("manifest = %d, want 200", rec.Code)
+	}
+	externalFile := filepath.Join(t.TempDir(), "sample.json")
+	if err := os.WriteFile(externalFile, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(vrlogDir, runSceneCacheDir, "run-1", "external.json")
+	if err := os.Symlink(externalFile, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"part-000", "part-000/", "stamp.json", "../../run.vrlog/header.json", "nope.json", "external.json"} {
 		if rec := getRunScene(ws, "run-1", rel); rec.Code != http.StatusNotFound {
 			t.Errorf("%q = %d, want 404", rel, rec.Code)
 		}

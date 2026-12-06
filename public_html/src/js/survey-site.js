@@ -5,12 +5,23 @@
  * reload, and disposes of it on the way back out.
  */
 import { mountScenePlayer } from "./scene-player.js";
+import { marinaTrackReview } from "./marina-track-review.js";
+import {
+  marinaCrosswalkPaint,
+  marinaReviewRegions,
+  mountMarinaReviewEditor,
+} from "./marina-review-editor.js";
+import { mountStopReview } from "./survey-stop-review.js";
 import { parseCaptureParams } from "./scene-capture.js";
 import { lensWheelHint, readSurveyState } from "./survey-page.js";
 
+function surveyElement(root, id) {
+  return root.querySelector(`#${id}, [data-survey-staged-id="${id}"]`);
+}
+
 /** The player config embedded by scene.njk, or null. */
 export function readPlayerConfig(doc = document) {
-  const el = doc.getElementById("survey-player-config");
+  const el = surveyElement(doc, "survey-player-config");
   if (!el) return null;
   try {
     return JSON.parse(el.textContent || "null");
@@ -27,6 +38,10 @@ export function assetsBase(prefix, assetsUrl) {
   return `${prefix ?? "/"}${String(assetsUrl ?? "").replace(/^\//, "")}`;
 }
 
+export function cameraDebugRequested(params) {
+  return params.get("debug") === "true" || params.has("debug-true");
+}
+
 /**
  * Mounts the player for the recording the address names. Resolves to a
  * handle whose dispose() stops playback and releases the renderer, or to
@@ -36,9 +51,10 @@ export async function mountSurveySite(
   doc = document,
   config = readPlayerConfig(doc),
   search = location.search,
+  { staged = false, onEnd } = {},
 ) {
   if (!config) return null;
-  const byId = (id) => doc.getElementById(id);
+  const byId = (id) => surveyElement(doc, id);
   // The player shows the selected recording, and stays unloaded while
   // recordings are being compared (the evidence section is hidden then).
   const survey = readSurveyState(byId("survey-data"), search);
@@ -49,6 +65,20 @@ export async function mountSurveySite(
   const captureView = parseCaptureParams(params);
   const anglePreview =
     params.get("angle-preview") === "1" && window.parent !== window;
+  const featured = config.featuredTrack;
+  const granny =
+    !captureView &&
+    !anglePreview &&
+    featured?.id === params.get("track") &&
+    featured.assets === survey.recording.assetsUrl
+      ? featured
+      : null;
+  const cameraDebug = !anglePreview && cameraDebugRequested(params);
+  const isMarina = config.siteId === "marina-broderick";
+  const reviewedRecording = featured?.assets === survey.recording.assetsUrl;
+  const reviewedCards = reviewedRecording
+    ? new Map(config.marinaTrackCards)
+    : null;
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
 
@@ -67,18 +97,22 @@ export async function mountSurveySite(
       pointCloudManifestURL: hasClip ? `${base}/clip/manifest.json` : null,
       ui: {
         siteId: config.siteId,
+        reviewFrameFor: marinaTrackReview,
+        trackBoxYaw: reviewedCards
+          ? (id) => reviewedCards.get(String(id))?.[6]
+          : undefined,
         orbitPreview: anglePreview,
-        aerialDistanceScale:
-          !captureView &&
-          !anglePreview &&
-          matchMedia("(max-width: 767px)").matches
-            ? 1.5
-            : 1,
+        startSeconds: granny?.start,
+        featuredTrackId: granny?.id,
+        orbitDistanceM: captureView ? null : config.orbitDistanceM,
         compass: byId("scene-compass"),
+        cameraDebug: cameraDebug ? byId("scene-camera-debug") : null,
         devPanel: byId("scene-dev"),
         backgroundURL: `${base}/background/background.json.gz`,
         // The scene's named viewpoints and its reviewed flight elevation.
-        vantagesURL: `${base}/vantages.json`,
+        vantagesURL: survey.recording.hasVantages
+          ? `${base}/vantages.json`
+          : null,
         orbitElevationDeg: config.orbitElevationDeg ?? null,
         // Two angles the operator measured, either of which may be absent.
         // gridAzimuthDeg turns the ground grid onto this junction's street
@@ -96,8 +130,9 @@ export async function mountSurveySite(
         timelineCanvas: byId("scene-timeline"),
         timelineDarkTheme: true,
         surveyTraffic: true,
-        surveyP98: survey.recording.speed?.recordedP98,
-        carTimelinePeaks: survey.recording.carTimelinePeaks,
+        vehicleTimelineBands: survey.recording.vehicleTimelineBands,
+        reviewOutline: !anglePreview,
+        trackTimelineBands: survey.recording.trackTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
         lidarToggle: hasClip ? byId("scene-lidar") : null,
@@ -111,6 +146,12 @@ export async function mountSurveySite(
           ? `${base}/vectors/vectors.geojson.gz`
           : null,
         vectorsToggle: byId("scene-vectors"),
+        lanesToggle: byId("scene-lanes"),
+        crosswalkPaint: isMarina ? marinaCrosswalkPaint() : undefined,
+        crosswalkToggle: byId("scene-crosswalks"),
+        approachKeys: survey.recording.approachProfile?.groups.map(
+          ({ key }) => key,
+        ),
         scenery:
           config.googleScenery && !captureView
             ? {
@@ -118,9 +159,11 @@ export async function mountSurveySite(
                 panel: byId("scene-scenery"),
                 cameraSelect: byId("scene-scenery-camera"),
                 toggle: byId("scene-google-imagery"),
+                cutawayToggle: byId("scene-google-cutaway"),
+                cutawayDefaultOn: config.cutawayDefaultOn === true,
                 revoke: byId("scene-scenery-revoke"),
                 creditBar: byId("scene-scenery-credits"),
-                lanesToggle: byId("scene-lanes"),
+                status: byId("scene-scenery-status"),
                 controlPointsToggle: byId("scene-control-points"),
               }
             : undefined,
@@ -144,6 +187,8 @@ export async function mountSurveySite(
         loading: byId("scene-loading"),
       },
       capture: captureView != null || anglePreview,
+      staged,
+      onEnd,
     });
     if (anglePreview) {
       window.sceneAnglePreview = {
@@ -162,7 +207,38 @@ export async function mountSurveySite(
     // Speed-band highlighting (connectSpeedBands in survey-page.js) stays off
     // until the tracker splits fewer tracks: a highlight would single out
     // fragments as if they were whole vehicles.
-    return { session, dispose: () => session.dispose?.() };
+    const marinaReview = isMarina && !captureView && !anglePreview;
+    if (marinaReview)
+      session.interaction.setRegions(
+        marinaReviewRegions(undefined, { showCrosswalks: false }),
+      );
+    const disposeMarinaEditor = marinaReview
+      ? mountMarinaReviewEditor(
+          byId("scene-marina-review"),
+          `${base}/review-intensity.png`,
+          session.interaction,
+        )
+      : null;
+    const disposeStopReview =
+      !captureView && !anglePreview
+        ? mountStopReview(doc, session, {
+            initialTrackId: granny?.id,
+            featuredTrackId: reviewedRecording ? featured.id : undefined,
+            scoredSite: isMarina && reviewedRecording,
+            reviewedEncounter: reviewedRecording
+              ? config.reviewedEncounter
+              : null,
+          })
+        : null;
+    if (granny && !staged) session.playback.setPlaying(true);
+    return {
+      session,
+      dispose() {
+        disposeMarinaEditor?.();
+        disposeStopReview?.();
+        session.dispose?.({ releaseContext: true });
+      },
+    };
   } catch (err) {
     const loading = byId("scene-loading");
     if (loading) loading.hidden = true;

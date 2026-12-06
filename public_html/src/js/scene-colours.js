@@ -1,4 +1,8 @@
-import { surveySpeedTier } from "./survey-model.js";
+import {
+  getSpeedHarmBand,
+  SPEED_HARM_BANDS,
+  SPEED_HARM_BY_KEY,
+} from "./speed-harm.js";
 
 // Shared colour roles for the game, the homepage illustration and the surveys.
 // The site stylesheet exposes these same values to the DOM.
@@ -11,11 +15,10 @@ export const SCENE_COLOURS = Object.freeze({
   vehicle: 0xf2504b,
   vehicleShade: 0x7f2a33,
   cycle: 0x6aa9ff,
-  surveyCarSlow: 0x38bdf8,
-  surveyCarFast: 0xdc7840,
+  surveyCarSlow: SPEED_HARM_BY_KEY.human.colour,
+  surveyCarFast: SPEED_HARM_BY_KEY.over.colour,
   surveyCycle: 0xbc98f2,
   surveyBird: 0x9d9ba3,
-  speedP98: 0xf25f5c,
   walking: 0x10b981,
   primary: 0x10b981,
   primaryInk: 0x07090c,
@@ -67,19 +70,19 @@ export function sceneTrackColour(className) {
   return SCENE_COLOURS.dynamic;
 }
 
-export const SURVEY_CAR_COLOURS = Object.freeze({
-  under: SCENE_COLOURS.surveyCarSlow,
-  over: SCENE_COLOURS.surveyCarFast,
-  p98: SCENE_COLOURS.speedP98,
-});
+export function surveyPinColour(tone) {
+  return SURVEY_CAR_COLOURS[tone] ?? 0x7c8898;
+}
 
-export function surveyTrackColour(className, mph, p98) {
-  if (className === "car")
-    return (
-      SURVEY_CAR_COLOURS[surveySpeedTier(mph, p98)] ?? SCENE_COLOURS.dynamic
-    );
-  if (roadUserKind(className) === "cycle") return SCENE_COLOURS.surveyCycle;
-  if (className === "bird") return SCENE_COLOURS.surveyBird;
-  if (roadUserKind(className) === "vehicle") return SCENE_COLOURS.dynamic;
-  return sceneTrackColour(className);
+export const SURVEY_CAR_COLOURS = Object.freeze(
+  Object.fromEntries(SPEED_HARM_BANDS.map(({ key, colour }) => [key, colour])),
+);
+export const SURVEY_CAR_CSS_COLOURS = Object.freeze(
+  Object.fromEntries(SPEED_HARM_BANDS.map(({ key, css }) => [key, css])),
+);
+
+export function surveyTrackColour(className, speed, mphPerUnit = 1) {
+  return (
+    getSpeedHarmBand(speed, mphPerUnit)?.colour ?? sceneTrackColour(className)
+  );
 }

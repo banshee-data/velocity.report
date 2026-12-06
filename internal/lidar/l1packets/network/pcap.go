@@ -21,6 +21,16 @@ import (
 // packetOffset allows seeking to a specific 0-based packet index before processing.
 // onProgress is called periodically with (currentPacket, totalPackets) for progress reporting.
 func ReadPCAPFile(ctx context.Context, pcapFile string, udpPort int, parser Parser, frameBuilder FrameBuilder, stats PacketStatsInterface, forwarder *PacketForwarder, startSeconds float64, durationSeconds float64, packetOffset uint64, totalPackets uint64, onProgress func(current, total uint64)) error {
+	return readPCAPFile(ctx, pcapFile, fmt.Sprintf("udp port %d", udpPort), parser, frameBuilder, stats, forwarder, startSeconds, durationSeconds, packetOffset, totalPackets, onProgress)
+}
+
+// ReadPCAPFileToPort replays datagrams whose destination matches udpPort.
+// This function requires the 'pcap' build tag.
+func ReadPCAPFileToPort(ctx context.Context, pcapFile string, udpPort int, parser Parser, frameBuilder FrameBuilder, stats PacketStatsInterface, startSeconds, durationSeconds float64) error {
+	return readPCAPFile(ctx, pcapFile, fmt.Sprintf("udp dst port %d", udpPort), parser, frameBuilder, stats, nil, startSeconds, durationSeconds, 0, 0, nil)
+}
+
+func readPCAPFile(ctx context.Context, pcapFile, filterStr string, parser Parser, frameBuilder FrameBuilder, stats PacketStatsInterface, forwarder *PacketForwarder, startSeconds float64, durationSeconds float64, packetOffset uint64, totalPackets uint64, onProgress func(current, total uint64)) error {
 	// Open PCAP file
 	handle, err := pcap.OpenOffline(pcapFile)
 	if err != nil {
@@ -28,8 +38,6 @@ func ReadPCAPFile(ctx context.Context, pcapFile string, udpPort int, parser Pars
 	}
 	defer handle.Close()
 
-	// Set BPF filter to only capture UDP packets on the specified port
-	filterStr := fmt.Sprintf("udp port %d", udpPort)
 	if err := handle.SetBPFFilter(filterStr); err != nil {
 		return fmt.Errorf("failed to set BPF filter '%s': %w", filterStr, err)
 	}

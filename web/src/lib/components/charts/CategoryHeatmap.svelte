@@ -53,12 +53,13 @@
 							width={context.xScale.bandwidth?.() ?? 0}
 							height={context.yScale.bandwidth?.() ?? 0}
 							fill={cell.colour}
-							><title
-								>{xLabel}: {cell.x}, {yLabel}: {cell.y} — {valueLabel}: {formatValue(
-									cell.value
-								)}{cell.count > 1 ? ` (mean of ${cell.count})` : ''}</title
-							></rect
 						>
+							<title>
+								{xLabel}: {cell.x}, {yLabel}: {cell.y} — {valueLabel}: {formatValue(
+									cell.value
+								)}{cell.count > 1 ? ` (mean of ${cell.count})` : ''}
+							</title>
+						</rect>
 					{/each}
 				</Layer>
 			{/snippet}

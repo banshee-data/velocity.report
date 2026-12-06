@@ -15,7 +15,7 @@ requires:
   disk_gb: 40
 arms:
   - name: a0
-    tuning: config/tuning.defaults.json
+    tuning: config/experiments/weekend-following-baseline.json
     fingerprint: ab0c4035780d
   - name: floor-road
     tuning: config/experiments/height-floor-road.json

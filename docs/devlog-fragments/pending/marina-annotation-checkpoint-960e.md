@@ -1,0 +1,1 @@
+- Recorded [Marina’s revision 96 annotation checkpoint](../../lidar/operations/marina-broderick-annotation-checkpoint.md), including verified replay alignment, recovered car roof returns and the remaining review cases.

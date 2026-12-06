@@ -232,11 +232,14 @@ type TrackJSON struct {
 	// object has done up to the moment on screen rather than an instant that
 	// may already have passed.
 	MaxSpeed float64 `json:"mspd,omitempty"`
-	Heading  float64 `json:"hdg"`
-	Length   float64 `json:"l"`
-	Width    float64 `json:"w"`
-	Height   float64 `json:"h"`
-	BoxYaw   float64 `json:"bh"`
+	// Coasted marks a prediction after a missed observation. The box and
+	// trail still render, and speed charts can end before the predicted tail.
+	Coasted bool    `json:"coasted,omitempty"`
+	Heading float64 `json:"hdg"`
+	Length  float64 `json:"l"`
+	Width   float64 `json:"w"`
+	Height  float64 `json:"h"`
+	BoxYaw  float64 `json:"bh"`
 	// BoxX and BoxY are the drawn box's centre when the tracker's box model
 	// published one, which is not the tracked position; absent, the box is
 	// drawn at (X, Y).
@@ -349,6 +352,10 @@ type TimelineSummary struct {
 	// second pass.
 	MaxTotal float64 `json:"max_total"`
 	MaxSpeed float64 `json:"max_speed"`
+
+	// ReplayVehiclePeaksMPS contains one peak per part-local track recorded
+	// as a motor vehicle. It uses only speeds in the retained frames.
+	ReplayVehiclePeaksMPS map[string]float64 `json:"replay_vehicle_peaks_mps,omitempty"`
 }
 
 // VehicleSpeedSummary applies the radar report's aggregate speed semantics to

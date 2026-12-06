@@ -197,6 +197,13 @@ parity between them.
         "tall_height_metres": 0,
         "tall_length_floor_metres": 0,
         "exclusive_margin_metres": 0
+      },
+      "association": {
+        "likelihood_cost": false,
+        "student_t": {
+          "enabled": true
+        },
+        "containment_claim": false
       }
     }
   },
@@ -376,9 +383,7 @@ named scale replaces the block's.
 
 The other replay experiments have no config key yet, so a set cannot carry
 them, and the server cannot run them: `adaptive_uncertainty`,
-`likelihood_cost`, `robust_likelihood_cost` (the Student-t likelihood the multiple-model filter
-uses, at ν = 4; refused with `likelihood_cost`, named or from the tuning file, and allowed with
-`near_edge_track` because it reads the gate's own S), `cascade`, `density_cap`, `border_classes`, `held_to_l4`,
+`cascade`, `density_cap`, `border_classes`, `held_to_l4`,
 `fragment_join_track_membership` (which needs a set that enables `fragment_join`), `radius_graph_xy`, `radius_graph_xy_overlap`, `range_adaptive_eps`,
 `flip_rule`, `no_region_overrides`, `region_overrides_volatile_only`,
 `region_overrides_quiet_only`, `region_overrides_cell_tercile`,
@@ -770,7 +775,7 @@ frame count refuses. These are experimental settings, not a promoted default
 or new runtime-parameter API. Use the registered `identity-body-older.json`
 and `identity-body-older-tentative.json` sets for [l5id0013](../data/experiments/l5id/l5id0013.md).
 
-## Default-off association cost and containment claim
+## Student-t association and containment claim
 
 The optional nested `cardinality_guard` block requires its `enabled` key. When enabled with
 `containment_claim`, proposed refusals are applied only if maximum assignment cardinality is
@@ -781,8 +786,12 @@ and [l5id0018](../data/experiments/l5id/l5id0018.md) isolate this safeguard from
 
 `l5.cv_kf_v1.association` optionally holds `likelihood_cost` and
 `containment_claim`; both keys are required when the block is present. Omitted,
-the default assignment and tuning fingerprint are unchanged. The likelihood
-cost adds `ln|S|` to the squared Mahalanobis cost. The containment claim refuses
+the tracker ranks candidate assignments by squared Mahalanobis distance. The Gaussian likelihood
+cost adds `ln|S|` to the squared Mahalanobis cost. The optional
+`student_t.enabled` selector uses the existing Student-t cost (four degrees of freedom).
+The shipped `cv_kf_v1` profile enables Student-t on the existing box geometry as of
+0.5.1-pre53. Older explicit tuning files with no association block retain their original
+Mahalanobis cost. Choose at most one likelihood selector per configuration. The containment claim refuses
 a confirmed body's pairing only when its predicted box cannot hold 98 % of the
 cluster returns and another eligible bidder can claim the cluster. If all
 bidders fail, it refuses none. This local guard does not preserve the global
@@ -792,10 +801,12 @@ A claim requires `solid_body.enabled`, `full_members` and `containment`.
 Likelihood cost is refused with `near_edge_tracking`, whose A2 gate does not carry
 the likelihood noise model; mixing a tuning file and replay aliases cannot bypass
 that refusal.
-Startup and offline replay share the mapping. Existing `likelihood_cost` and
+Startup and offline replay share the mapping. The running server can replay
+with a named file whose association block matches startup. To change that
+block, start the server with the selected tuning file. Existing `likelihood_cost` and
 `containment_claim` replay aliases add the same options; full-membership input
-can come from the tuning block. These settings are experimental, with no new
-runtime-parameter API. The four `association-*.json` parameter sets reproduce
+can come from the tuning block. The fixed tuning files record the earlier comparisons.
+The containment and Gaussian arms reproduce
 [l5id0011](../data/experiments/l5id/l5id0011.md); the
 [comparison report](../docs/lidar/operations/l5-likelihood-containment-2026-10.md)
 records the evidence and remaining qualification gates.

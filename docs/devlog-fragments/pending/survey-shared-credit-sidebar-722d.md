@@ -1,0 +1,1 @@
+- Shared the survey credits and research labels across desktop and mobile, surfaced Google imagery failures in the viewport, and requested custom viewpoints only for recordings that publish them.

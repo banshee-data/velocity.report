@@ -7,15 +7,17 @@
 import {
   excessBands,
   pct,
+  PERCENTILES,
   mph,
   shareAbove,
+  SURVEY_HIGH_SPEED_MPH,
   SURVEY_SPEED_THRESHOLD_MPH,
   surveySpeedTier,
   speedFinding,
   validLimit,
 } from "./survey-model.js";
 import {
-  histogramSvg,
+  surveyHistogramSvg,
   percentileStripSvg,
   recordingColour,
   shareCeiling,
@@ -36,6 +38,7 @@ export function surveyView(site, rawLimit) {
     const speed = r.speed;
     const over = shareAbove(speed, limit);
     const aboveThreshold = shareAbove(speed, SURVEY_SPEED_THRESHOLD_MPH);
+    const above30 = shareAbove(speed, SURVEY_HIGH_SPEED_MPH);
     return {
       ...r,
       colour: recordingColour(i, recs.length),
@@ -44,43 +47,21 @@ export function surveyView(site, rawLimit) {
       overText: pct(over),
       aboveThreshold,
       aboveThresholdText: pct(aboveThreshold),
+      above30,
+      above30Text: pct(above30),
       medianParts: mph(speed?.p50).split("."),
       medianTone: surveySpeedTier(speed?.p50),
+      speedTones: Object.fromEntries(
+        PERCENTILES.map(({ key }) => [key, surveySpeedTier(speed?.[key])]),
+      ),
       bands: excessBands(speed, limit),
       finding: speedFinding(speed, limit),
       charts: speed
         ? {
-            wide: histogramSvg(speed, {
-              width: 720,
-              height: 220,
-              limit,
-              scale,
-            }),
-            narrow: histogramSvg(speed, {
-              width: 343,
-              height: 200,
-              limit,
-              scale,
-            }),
-            // The Lens card over the 3D scene: one fixed size, since the card
-            // is a fixed width on desktop and full width in the mobile sheet.
-            lens: histogramSvg(speed, {
-              width: 308,
-              height: 176,
-              showTrackCount: false,
-              limit,
-              scale,
-            }),
-            // A small chart beside the headline figure in the phone sheet.
-            lensMini: histogramSvg(speed, {
-              width: 168,
-              height: 86,
-              compact: true,
-              showPercentileLabels: true,
-              showTrackCount: false,
-              limit,
-              scale,
-            }),
+            wide: surveyHistogramSvg(speed, "wide", { limit, scale }),
+            narrow: surveyHistogramSvg(speed, "narrow", { limit, scale }),
+            lens: surveyHistogramSvg(speed, "lens", { limit, scale }),
+            lensMini: surveyHistogramSvg(speed, "lensMini", { limit, scale }),
             strip: percentileStripSvg(speed, { width: 360, limit }),
             stripNarrow: percentileStripSvg(speed, { width: 311, limit }),
             spark: sparklineSvg(speed, { width: 90, height: 22, limit }),
@@ -97,6 +78,7 @@ export function surveyView(site, rawLimit) {
     // The 3D player and its point-cloud toggles are rendered when any
     // recording can use them; the page shows them per selected recording.
     hasPlayback: recordings.some((r) => r.hasPlayback),
+    showResearchWithoutScene: recs.length > 1,
     hasPointCloud: recordings.some((r) => r.hasPointCloud),
     hasVectors: recordings.some((r) => r.hasVectors),
     // What the browser needs for the recording switcher and compare view.
@@ -114,6 +96,7 @@ export function surveyView(site, rawLimit) {
           files: _l,
           medianParts: _m,
           medianTone: _t,
+          speedTones: _speedTones,
           ...r
         }) => r,
       ),

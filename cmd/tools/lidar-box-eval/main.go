@@ -368,6 +368,7 @@ type scorer struct {
 	class     map[string]string
 	state     map[string]map[string]*trackState // variant → track → state
 	rows      *csv.Writer
+	rowFrames []rowFrame
 	// agg holds per variant, per track, the per-row results; groups are
 	// assembled at the end from each track's final class.
 	agg map[string]map[string]*rowAgg
@@ -524,6 +525,9 @@ func (s *scorer) frame(f replayeval.TrackerTapFrame) {
 		cross = append(cross, crossRow{id: t.TrackID, cluster: ci, boxes: boxes})
 	}
 	s.crossScore(f, cross)
+	if f.Scored && s.rows != nil {
+		s.rowFrames = append(s.rowFrames, rowFrame{TimeNanos: now, PublishedRows: len(cross)})
+	}
 	if f.Scored {
 		confirmed := map[string]bool{}
 		for _, t := range f.Tracks {
@@ -871,8 +875,16 @@ func f3(v float64) string {
 
 func foldHalf(a float64) float64 { return 0.5 * math.Atan2(math.Sin(2*a), math.Cos(2*a)) }
 
+// rowFrame records every scored rotation when a rows CSV is requested, including
+// rotations without confirmed tracks. Counts bind the clock to the published rows.
+type rowFrame struct {
+	TimeNanos     int64 `json:"t_ns"`
+	PublishedRows int   `json:"published_rows"`
+}
+
 // Summary is the tool's output.
 type Summary struct {
+	RowFrames       []rowFrame                     `json:"row_frames,omitempty"`
 	Case            string                         `json:"case"`
 	Captures        []string                       `json:"captures"`
 	Tuning          string                         `json:"tuning"`
@@ -1052,7 +1064,7 @@ func group(class string) string {
 }
 
 func (s *scorer) summary() Summary {
-	out := Summary{Frames: s.frames, Tracks: len(s.tracks), Variants: map[string]map[string]*Measure{},
+	out := Summary{Frames: s.frames, RowFrames: s.rowFrames, Tracks: len(s.tracks), Variants: map[string]map[string]*Measure{},
 		Definitions: map[string]string{
 			"outside_any_share":         "share of scored rows (a confirmed track's associated frame) with any cluster member further than the tolerance outside the drawn box",
 			"outside_2pct_share":        "share of scored rows with more than 2 % of members outside by the tolerance",

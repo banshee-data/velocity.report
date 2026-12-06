@@ -1,0 +1,61 @@
+name: iOS capture CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "tools/ipad-capture/**"
+      - "tools/ios-perception/**"
+      - "Makefile"
+      - ".github/workflows/ipad-capture-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-capture-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unsigned-smoke:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)"
+          if [[ -z "$xcode" ]]; then
+            echo "::error::Xcode 26 is required for iOS capture CI but was not found in /Applications."
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Test capture and file inspection, then build both unsigned iOS apps
+        run: |
+          xcodebuild -version
+          make test-ios test-ios-perception build-ios build-ios-perception
+      - name: Reject the Perception bundle ID in p-Capture signing
+        shell: bash
+        run: |
+          if output=$(IOS_BUNDLE_ID=report.velocity make archive-ios 2>&1); then
+            echo "::error::p-Capture accepted the Perception bundle ID."
+            exit 1
+          fi
+          [[ "$output" == *"report.velocity is reserved for Perception."* ]]
+      - name: Check supported devices and embedded provenance
+        shell: bash
+        run: |
+          app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/VelocityReport.app
+          perception=tools/ios-perception/.build/Build/Products/Release-iphoneos/VelocityPerception.app/Info.plist
+          [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$perception")" == '[1,2]' ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$perception")" == "report.velocity" ]]
+          info="$app/Info.plist"
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" == "report.velocity.pcapture" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$info")" == "16.0" ]]
+          [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityGitSHA' "$info")" == "$(git rev-parse HEAD | cut -c1-7)" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :VelocityRepoVersion' "$info")" == "$(sed -n 's/^VERSION := //p' Makefile)" ]]
+          utc="$(/usr/libexec/PlistBuddy -c 'Print :VelocityBuildUTC' "$info")"
+          [[ "$utc" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]

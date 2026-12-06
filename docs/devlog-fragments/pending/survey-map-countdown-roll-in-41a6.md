@@ -1,0 +1,1 @@
+- Moved the map beneath the survey metadata on wide desktop and in fullscreen, showed the countdown as soon as Next site is selected, and eased the flight into the incoming orbit before landing.

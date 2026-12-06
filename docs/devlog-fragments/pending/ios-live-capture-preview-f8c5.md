@@ -1,0 +1,1 @@
+- Added a read-only UDP preview to the [iPhone and iPad field recorder](../../../tools/ipad-capture/README.md). The live chart distinguishes preview and recording in five- or ten-second wall-clock bins, with a payload-size filter for the selected port. The app requests that the display stay awake throughout foreground use on battery or external power.

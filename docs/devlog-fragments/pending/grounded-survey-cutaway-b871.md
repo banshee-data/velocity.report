@@ -1,0 +1,1 @@
+- Preserved surveyed ground beneath the aerial cutaway, opened intervening building faces up to the survey focus, and matched the rounded edge to the playback card on phones with wider margins on desktop.

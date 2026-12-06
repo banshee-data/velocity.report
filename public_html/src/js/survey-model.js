@@ -10,6 +10,17 @@
  * adding a card include for it. Nothing here assumes speed is the only one.
  */
 
+import {
+  getSpeedHarmBand,
+  SPEED_HARM_THRESHOLD_MPH as SURVEY_SPEED_THRESHOLD_MPH,
+  SPEED_HARM_HIGH_MPH as SURVEY_HIGH_SPEED_MPH,
+} from "./speed-harm.js";
+
+/** Four-character display IDs for the compact IDs in published surveys. */
+export function formatSurveyTrackId(id) {
+  return String(id).padStart(4, "0");
+}
+
 /** Metric families, in page order. `sensors` lists the sensor kinds that can measure it. */
 export const FAMILIES = [
   {
@@ -92,18 +103,16 @@ export function recordingWhen(startMs, durationSec) {
   };
 }
 
-export const SURVEY_SPEED_THRESHOLD_MPH = 20;
-export const MPS_TO_MPH = 2.2369362920544;
+export {
+  MPS_TO_MPH,
+  SPEED_HARM_BANDS as SURVEY_SPEED_BANDS,
+} from "./speed-harm.js";
+export { SURVEY_SPEED_THRESHOLD_MPH, SURVEY_HIGH_SPEED_MPH };
 
-export function surveySpeedTier(mph, p98) {
-  if (!Number.isFinite(mph)) return null;
-  if (mph < SURVEY_SPEED_THRESHOLD_MPH) return "under";
-  return Number.isFinite(p98) && p98 > SURVEY_SPEED_THRESHOLD_MPH && mph >= p98
-    ? "p98"
-    : "over";
+/** Compare with the fixed mph thresholds in the speed's native units. */
+export function surveySpeedTier(speed, mphPerUnit = 1) {
+  return getSpeedHarmBand(speed, mphPerUnit)?.key ?? null;
 }
-
-const round1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 
 export function truncateMph(value, digits = 1) {
   if (!Number.isFinite(value)) return null;
@@ -111,12 +120,19 @@ export function truncateMph(value, digits = 1) {
   return Math.trunc(value * scale) / scale;
 }
 
-export function surveySpeedText(mph, p98) {
+// Preserve one-decimal report rounding unless it would display the number
+// in a different speed band. In that case, show it on the measured side.
+function reportMph(value) {
+  if (!Number.isFinite(value)) return null;
+  const rounded = Math.round(value * 10) / 10;
+  return surveySpeedTier(value) === surveySpeedTier(rounded)
+    ? rounded
+    : truncateMph(value);
+}
+
+export function surveySpeedText(mph) {
   const display = truncateMph(mph);
-  if (display === null) return "";
-  if (surveySpeedTier(display, p98) === surveySpeedTier(mph, p98))
-    return `${display.toFixed(1)} mph`;
-  return `${truncateMph(mph, 2).toFixed(2)} mph`;
+  return display === null ? "" : `${display.toFixed(1)} mph`;
 }
 
 /**
@@ -139,6 +155,7 @@ export function summariseSpeed(raw, limit = null) {
   ) {
     for (const threshold of new Set([
       SURVEY_SPEED_THRESHOLD_MPH,
+      SURVEY_HIGH_SPEED_MPH,
       validLimit(limit),
     ])) {
       if (threshold !== null)
@@ -152,10 +169,12 @@ export function summariseSpeed(raw, limit = null) {
     count,
     bucketSize: size,
     p50: truncateMph(raw.p50),
-    p85: round1(raw.p85),
-    p98: round1(raw.p98),
-    recordedP98: Number.isFinite(raw.p98) ? raw.p98 : null,
-    max: round1(raw.max),
+    p85: reportMph(raw.p85),
+    p98: reportMph(raw.p98),
+    p98Above30: Number.isFinite(raw.p98)
+      ? raw.p98 > SURVEY_HIGH_SPEED_MPH
+      : null,
+    max: reportMph(raw.max),
     above,
     bins: raw.histogram.map((b) => ({
       from: b.start_mph,
@@ -225,7 +244,7 @@ export const mph = (v) => (Number.isFinite(v) ? v.toFixed(1) : "—");
 
 /**
  * The key observation, as segments so both Nunjucks and the
- * browser render it identically. tone: "plain" | "strong" | "over" | "max".
+ * browser render it identically. tone styles the prose, and speedTone colours a measured speed.
  */
 export function speedFinding(speed, limit) {
   if (!speed) return [];
@@ -265,20 +284,28 @@ export function speedFinding(speed, limit) {
       { text: "The fastest reached " },
       {
         text: `${mph(speed.max)} mph`,
-        tone: Number.isFinite(speed.max) ? "max" : "plain",
+        speedTone: surveySpeedTier(speed.max),
       },
       { text: "." },
     ];
   }
   return [
     { text: "Half of vehicles were at or below " },
-    { text: `${mph(speed.p50)} mph`, tone: "strong" },
+    {
+      text: `${mph(speed.p50)} mph`,
+      tone: "strong",
+      speedTone: surveySpeedTier(speed.p50),
+    },
     { text: " and 85 in 100 at or below " },
-    { text: `${mph(speed.p85)} mph`, tone: "strong" },
+    {
+      text: `${mph(speed.p85)} mph`,
+      tone: "strong",
+      speedTone: surveySpeedTier(speed.p85),
+    },
     { text: ". The fastest reached " },
     {
       text: `${mph(speed.max)} mph`,
-      tone: Number.isFinite(speed.max) ? "max" : "plain",
+      speedTone: surveySpeedTier(speed.max),
     },
     { text: "." },
   ];
@@ -367,7 +394,10 @@ export function compareFinding(selection, limit) {
           { text: `${Math.abs(d).toFixed(1)} mph`, tone: "strong" },
           { text: " to " },
         ]),
-    { text: `${mph(latest.speed.p85)} mph` },
+    {
+      text: `${mph(latest.speed.p85)} mph`,
+      speedTone: surveySpeedTier(latest.speed.p85),
+    },
     { text: ` (${base.label} → ${latest.label}).` },
   ];
   const lim = validLimit(limit);

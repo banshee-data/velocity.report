@@ -50,7 +50,7 @@ func robustBirthGateDigestScenarios() []associationDigestScenario {
 	}
 	robust := func(set func(*TrackerConfig)) func() TrackerConfig {
 		return func() TrackerConfig {
-			cfg := DefaultTrackerConfig()
+			cfg := mahalanobisTrackerConfig()
 			cfg.RobustLikelihoodAssociationCost = true
 			if set != nil {
 				set(&cfg)
@@ -59,7 +59,7 @@ func robustBirthGateDigestScenarios() []associationDigestScenario {
 		}
 	}
 	return []associationDigestScenario{
-		{"scene_default", scene, DefaultTrackerConfig, "b305f4eafd3428db"},
+		{"scene_default", scene, mahalanobisTrackerConfig, "b305f4eafd3428db"},
 		{"scene_robust", scene, robust(nil), "6aa274350ae625d2"},
 		{"scene_robust_birth_gate_body", scene, robust(func(cfg *TrackerConfig) {
 			cfg.OverlapEndFrames = 3
@@ -73,7 +73,7 @@ func robustBirthGateDigestScenarios() []associationDigestScenario {
 			cfg.CascadedAssociation = true
 			cfg.AssociationExtentCostWeight = 1
 		}), "2ebfc275aa779ffd"},
-		{"pieces_default", pieceScene, DefaultTrackerConfig, "7e0240b2f0ea184c"},
+		{"pieces_default", pieceScene, mahalanobisTrackerConfig, "7e0240b2f0ea184c"},
 		{"pieces_robust", pieceScene, robust(nil), "c852d27be5fcd1bc"},
 		{"pieces_robust_birth_gate_body", pieceScene, robust(func(cfg *TrackerConfig) {
 			cfg.OverlapEndFrames = 1

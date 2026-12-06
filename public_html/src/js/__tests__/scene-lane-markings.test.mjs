@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ashburyLaneStrokes } from "../scene-lane-markings.js";
+import { savedLaneStrokes, laneAxisColour } from "../scene-lane-markings.js";
 import { createVectorGroup } from "../scene-vectors.js";
 
 const lane = (overrides = {}) => ({
@@ -30,9 +30,12 @@ const collection = (features, overrides = {}) => ({
 });
 
 test("saved lane chevrons use travel bearing, not the order of the coordinates", () => {
-  const [line, arrows] = ashburyLaneStrokes(collection([lane(), lane()]));
-  assert.equal(line.colour, 0x5ee2cf);
+  const [line, arrows] = savedLaneStrokes(collection([lane(), lane()]));
+  assert.equal(line.colour, 0xa06f56);
   assert.equal(line.positions.length, 18, "coincident duplicates draw once");
+  assert.ok(
+    Math.abs(Math.abs(line.positions[0] - line.positions[3]) - 0.092) < 1e-6,
+  );
   assert.equal(arrows.colour, 0xaeb7c2);
   assert.equal(arrows.positions.length, 3 * 2 * 6 * 3);
   // The first stroke's third vertex is its tip end. Travel is towards scene -Z.
@@ -41,9 +44,35 @@ test("saved lane chevrons use travel bearing, not the order of the coordinates",
   assert.ok(p[7] > p[1], "chevron rises with its lane segment");
 });
 
+test("chevron tips stay on the lane centreline through a sloped corner", () => {
+  const feature = lane({ bearing_deg: 35 });
+  feature.geometry.coordinates = [
+    [0, 0, 0],
+    [4.2, 0, 0],
+    [4.2, 6, 2],
+  ];
+  const [, arrows] = savedLaneStrokes(
+    collection([feature], { placement: { heading_deg: 0 } }),
+  );
+  const tip = [0, 1, 2].map(
+    (axis) => (arrows.positions[6 + axis] + arrows.positions[15 + axis]) / 2,
+  );
+  for (const [axis, expected] of [4.2, 0.195, -0.18].entries())
+    assert.ok(Math.abs(tip[axis] - expected) < 1e-6);
+});
+
+test("the nearest compass axes use four colours and share them across opposite bearings", () => {
+  assert.equal(laneAxisColour(5), laneAxisColour(185));
+  assert.equal(laneAxisColour(35), laneAxisColour(215));
+  assert.equal(laneAxisColour(93), laneAxisColour(273));
+  assert.equal(laneAxisColour(132), laneAxisColour(312));
+  assert.equal(laneAxisColour(-1), laneAxisColour(359));
+  assert.equal(new Set([0, 45, 90, 135].map(laneAxisColour)).size, 4);
+});
+
 test("neutral fallback omits arrows when bearing metadata is absent or sideways", () => {
   for (const bearing_deg of [null, "", false, 541, "north", 180]) {
-    const marks = ashburyLaneStrokes(collection([lane({ bearing_deg })]));
+    const marks = savedLaneStrokes(collection([lane({ bearing_deg })]));
     assert.deepEqual(
       marks.map((mark) => mark.kind),
       ["lines"],
@@ -63,22 +92,22 @@ test("short seams between facing ends of the same lane draw a continuous stroke"
   const first = segment(-10, 0);
   const next = segment(0.55, 10);
   const beyond = segment(11, 20);
-  const [stitched] = ashburyLaneStrokes(collection([first, next, beyond]));
+  const [stitched] = savedLaneStrokes(collection([first, next, beyond]));
   const bridge = stitched.positions.slice(-18);
   assert.equal(stitched.positions.length, 4 * 18);
   assert.equal(bridge[0], 0);
   assert.equal(bridge[6], Math.fround(0.55));
 
   const separate = segment(0.55, 10, { street: "DOWNEY ST" });
-  const [unstitched] = ashburyLaneStrokes(collection([first, separate]));
+  const [unstitched] = savedLaneStrokes(collection([first, separate]));
   assert.equal(unstitched.positions.length, 2 * 18);
 });
 
-test("the rotating vector group uses only the enhanced saved lane marks at Ashbury", () => {
+test("placed surveys use the same saved lane strokes as Ashbury", () => {
   const features = [
     lane(),
     lane({ bound: "SW", bearing_deg: 270 }),
-    lane({ bound: "S", bearing_deg: 90, street: "DOWNEY ST" }),
+    lane({ bound: "S", bearing_deg: 180, street: "DOWNEY ST" }),
     lane({ layer: "lane_proposals" }),
   ];
   const group = createVectorGroup(collection(features));
@@ -88,19 +117,28 @@ test("the rotating vector group uses only the enhanced saved lane marks at Ashbu
       "lane_proposals:lines",
       "street_use:lines",
       "street_use:lines",
-      "street_use:lines",
       "street_use:chevrons",
     ],
   );
   assert.deepEqual(
     group.children.slice(1).map((mesh) => mesh.material.color.getHex()),
-    [0x5ee2cf, 0xffb879, 0xb8a8ff, 0xaeb7c2],
+    [0xa06f56, 0xf6db55, 0xaeb7c2],
   );
   assert.ok(group.children.slice(1).every((mesh) => !mesh.material.map));
-  for (const overrides of [{ site: "another-site" }, { placement: {} }]) {
-    const names = createVectorGroup(
-      collection(features, overrides),
-    ).children.map((child) => child.name);
-    assert.deepEqual(names, ["street_use:lines", "lane_proposals:lines"]);
-  }
+  const otherSite = createVectorGroup(
+    collection(features, { site: "lombard-broderick" }),
+  );
+  assert.deepEqual(
+    otherSite.children.map((child) => child.name),
+    group.children.map((child) => child.name),
+  );
+  assert.deepEqual(
+    otherSite.children.slice(1).map((mesh) => mesh.material.color.getHex()),
+    group.children.slice(1).map((mesh) => mesh.material.color.getHex()),
+  );
+  const unplaced = createVectorGroup(collection(features, { placement: {} }));
+  assert.deepEqual(
+    unplaced.children.map((child) => child.name),
+    ["street_use:lines", "lane_proposals:lines"],
+  );
 });

@@ -351,14 +351,17 @@
 				{#if comparison.kind === 'recommended'}
 					<span
 						class="ml-1 rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-700"
-						title="The clip's recommended parameters">= recommended</span
+						title="The clip's recommended parameters"
 					>
+						= recommended
+					</span>
 				{:else if comparison.kind === 'differs'}
 					<span
 						class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800"
 						title={differenceDetail(comparison.differences)}
-						>≠ {differenceSummary(comparison.differences)}</span
 					>
+						≠ {differenceSummary(comparison.differences)}
+					</span>
 				{/if}
 			{:else}
 				-
@@ -472,61 +475,66 @@
 									<span class="text-surface-content/60 text-sm">
 										{#if group.clip.recommended_params_hash}
 											recommended
-											<code class="text-xs" title={group.clip.recommended_params_hash}
-												>{shortDigest(group.clip.recommended_params_hash)}</code
-											>
+											<code class="text-xs" title={group.clip.recommended_params_hash}>
+												{shortDigest(group.clip.recommended_params_hash)}
+											</code>
 										{:else}
 											no recommended parameters
 										{/if}
 									</span>
-									<span class="text-surface-content/60 text-sm"
-										>{group.runCount} {group.runCount === 1 ? 'run' : 'runs'}</span
-									>
+									<span class="text-surface-content/60 text-sm">
+										{group.runCount}
+										{group.runCount === 1 ? 'run' : 'runs'}
+									</span>
 									<!-- eslint-disable svelte/no-navigation-without-resolve -->
 									<a
 										href={clipHref(group.clip)}
-										class="text-primary ml-auto text-sm hover:underline">Open clip →</a
+										class="text-primary ml-auto text-sm hover:underline"
 									>
+										Open clip →
+									</a>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								{:else}
 									<h2 class="text-surface-content text-base font-semibold">No clip</h2>
-									<span class="text-surface-content/60 text-sm"
-										>{group.runCount}
-										{group.runCount === 1 ? 'run' : 'runs'} from a capture or live data no clip covers</span
-									>
+									<span class="text-surface-content/60 text-sm">
+										{group.runCount}
+										{group.runCount === 1 ? 'run' : 'runs'} from a capture or live data no clip covers
+									</span>
 								{/if}
 							</header>
 							<table class="w-full">
 								<thead>
 									<tr class="border-surface-content/10 border-b">
-										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
-											>Status</th
-										>
-										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
-											>Source</th
-										>
+										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium">
+											Status
+										</th>
+										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium">
+											Source
+										</th>
 										<th
 											class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
 											title="What the run's VRLOG frames hold: foreground points only (FG), or background and foreground (Full)"
-											>Frames</th
 										>
+											Frames
+										</th>
 										<th
 											class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
 											title="The parameter set's digest, and how it differs from the clip's recommended set"
-											>Parameters</th
 										>
-										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
-											>Tracks</th
-										>
-										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
-											>Labels</th
-										>
-										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium"
-											>Created</th
-										>
-										<th class="text-surface-content/70 px-4 py-2 text-center text-sm font-medium"
-											>Actions</th
-										>
+											Parameters
+										</th>
+										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium">
+											Tracks
+										</th>
+										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium">
+											Labels
+										</th>
+										<th class="text-surface-content/70 px-4 py-2 text-left text-sm font-medium">
+											Created
+										</th>
+										<th class="text-surface-content/70 px-4 py-2 text-center text-sm font-medium">
+											Actions
+										</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -545,14 +553,17 @@
 														{sweepModeName(row.mode)}
 														<code class="text-xs">{row.sweepId.substring(0, 8)}</code>
 													</button>
-													<span class="text-surface-content/60"
-														>{row.runs.length} {row.runs.length === 1 ? 'run' : 'runs'}</span
-													>
+													<span class="text-surface-content/60">
+														{row.runs.length}
+														{row.runs.length === 1 ? 'run' : 'runs'}
+													</span>
 													<!-- eslint-disable svelte/no-navigation-without-resolve -->
 													<a
 														href={sweepHref(row.sweepId)}
-														class="text-primary ml-3 text-xs hover:underline">Open sweep →</a
+														class="text-primary ml-3 text-xs hover:underline"
 													>
+														Open sweep →
+													</a>
 													<!-- eslint-enable svelte/no-navigation-without-resolve -->
 												</td>
 											</tr>
@@ -686,9 +697,9 @@
 							<span>Clip</span>
 							{#if scene}
 								<!-- eslint-disable svelte/no-navigation-without-resolve -->
-								<a href={clipHref(scene)} class="text-primary text-xs font-normal hover:underline"
-									>Open clip →</a
-								>
+								<a href={clipHref(scene)} class="text-primary text-xs font-normal hover:underline">
+									Open clip →
+								</a>
 								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							{/if}
 						</div>
@@ -736,8 +747,8 @@
 											<code class="text-surface-content">{difference.key}</code>
 											<span class="text-surface-content/70">
 												{difference.run ?? '(unset)'}, recommended {difference.recommended ??
-													'(unset)'}</span
-											>
+													'(unset)'}
+											</span>
 										</li>
 									{/each}
 								</ul>
@@ -874,9 +885,9 @@
 												class="bg-surface-100 flex items-center justify-between rounded px-2 py-1.5 text-xs"
 											>
 												<div class="flex-1">
-													<span class="text-surface-content/70 font-mono"
-														>{track.track_id.substring(0, 12)}</span
-													>
+													<span class="text-surface-content/70 font-mono">
+														{track.track_id.substring(0, 12)}
+													</span>
 													<span
 														class="text-surface-content/50 ml-2 rounded px-1.5 py-0.5 text-[10px] {track.track_state ===
 														'confirmed'

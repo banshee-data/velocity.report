@@ -56,7 +56,7 @@ func boxFingerprintScenarios() []solidBodyFingerprintScenario {
 		{
 			name:   "box_default_pass",
 			pass:   l4perception.DefaultSyntheticPass,
-			config: DefaultTrackerConfig,
+			config: mahalanobisTrackerConfig,
 			golden: "91eab0d1e27e3483",
 		},
 		{

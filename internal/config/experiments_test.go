@@ -103,7 +103,11 @@ func TestExperimentBaselineDeclarations(t *testing.T) {
 // whose reports compare them against the defaults on the block alone.
 func TestSolidBodyExperimentConfigsChangeOnlyTheBlock(t *testing.T) {
 	dir := repoFile(t, "config/experiments")
-	base := flatConfig(t, MustLoadDefaultConfig())
+	control, err := LoadTuningConfig(filepath.Join(dir, "weekend-following-baseline.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := flatConfig(t, control)
 	for _, name := range []string{
 		"solid-body-shadow.json", "solid-body-a2.json",
 		"alignment-candidate.json", "geometry-convergence-candidate.json",

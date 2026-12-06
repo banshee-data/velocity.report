@@ -1,0 +1,1 @@
+- Made the Google 3D aerial cutaway opt-in for each survey and tapered the opening to the survey origin to preserve nearby and far-side façades outside it.

@@ -18,6 +18,8 @@ The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-va
 
 ## Quick links
 
+The [full-rate trail playback report](operations/higher-rate-trails-spike.md) compares export stride and interpolation on Columbus–Broadway.
+
 The [survey trail inventory](operations/survey-trail-inventory-2026-11.md) counts every indexed trail sample in the available scenes without a radius cutoff; the original full-resolution survey evidence remains to be read.
 
 The [motion-capture operations runbook](operations/motion-capture-following-operations.md)
@@ -114,6 +116,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Site location correction  | [Broadway at Franklin](operations/broadway-franklin-location-correction.md)                        |
 | Label set migration       | [operations/annotation-label-set-migration.md](operations/annotation-label-set-migration.md)       |
 | Per-frame evaluation      | [operations/per-frame-evaluation.md](operations/per-frame-evaluation.md)                           |
+| Survey lane approvals     | [Survey lane approval review](operations/survey-lane-approval-review.md)                           |
 | Recording-use guard plan  | [../plans/lidar-recording-use-guard-plan.md](../plans/lidar-recording-use-guard-plan.md)           |
 | Headway report oracle     | [operations/headway-report-oracle.md](operations/headway-report-oracle.md)                         |
 | Following evidence export | [Offline following and experimental DRAC evidence](operations/following-evidence-export.md)        |
@@ -122,6 +125,9 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | macOS visualiser          | [../ui/visualiser/architecture.md](../ui/visualiser/architecture.md)                               |
 | Geometry data purpose     | [../geometry-priors-data-purpose.md](../geometry-priors-data-purpose.md)                           |
 | Backlog                   | [../BACKLOG.md](../BACKLOG.md)                                                                     |
+
+The [Marina identity spike](../plans/lidar-marina-identity-spike-plan.md) tracks the
+[passage-error measurements](operations/marina-identity-spike.md).
 
 The [October near-edge campaign report](operations/near-edge-campaign-2026-10.md) preserves the
 completed experiment's per-case findings, methods, uncertainty limits, and follow-up decisions.
@@ -211,6 +217,8 @@ while preserving the path. It records two exact turn windows, the viewer correct
 physical-pose checks still needed when the capture volume returns.
 The [scene refresh](operations/scene-export-refresh-2026-11.md) records the subsequent exports,
 their source and registration choices, and the separate playback acceptance checks.
+The [Student-t refresh](operations/student-t-survey-refresh.md) records the pre53 tracker
+rerun, the updated speed statistics and reviewed lane windows across the public surveys.
 
 ## Terminology
 

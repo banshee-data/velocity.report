@@ -150,6 +150,30 @@ func TestListTuningConfigsNeedsADirectory(t *testing.T) {
 	}
 }
 
+func TestResolveTuningConfigPathRejectsExternalSymlink(t *testing.T) {
+	dir := t.TempDir()
+	ws := &Server{tuningConfigDir: dir}
+	inside := filepath.Join(dir, "config.json")
+	outside := filepath.Join(t.TempDir(), "config.json")
+	for _, name := range []string{inside, outside} {
+		if err := os.WriteFile(name, []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(inside, filepath.Join(dir, "local.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "external.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, clean, err := ws.resolveTuningConfigPath("local.json"); err != nil || clean != "local.json" {
+		t.Fatalf("local config alias resolved to %q with error %v", clean, err)
+	}
+	if _, _, err := ws.resolveTuningConfigPath("external.json"); err == nil {
+		t.Fatal("accepted a config alias targeting a different directory")
+	}
+}
+
 // Applying the candidate puts its block on the tracker and the members
 // switch, records it as active, and reads back through the runtime config;
 // a path that leaves the directory, a non-JSON file, a missing file and a
@@ -159,6 +183,22 @@ func TestApplyTuningConfigFile(t *testing.T) {
 	dir := writeConfigTree(t)
 	ws := newConfigTestServer(t, "sensor-apply", dir)
 	bm := l3grid.GetBackgroundManager("sensor-apply")
+
+	legacy := cfgpkg.MustLoadDefaultConfig()
+	legacy.L5.CvKfV1.Association = nil
+	data, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "earlier-association.json"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ws.applyTuningConfigFile("earlier-association.json"); err == nil || !strings.Contains(err.Error(), "startup-only settings") {
+		t.Fatalf("changing the tracker score in a running server: %v", err)
+	}
+	if !ws.tracker.GetConfig().RobustLikelihoodAssociationCost {
+		t.Fatal("refused file changed the running association score")
+	}
 
 	// The defaults' box model keeps the members on from the start.
 	membersBefore := ws.clusterMembers.Load()

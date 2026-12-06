@@ -438,6 +438,9 @@ func (c *L5Common) Validate() error {
 	if c.Association != nil && c.Association.CardinalityGuard != nil && c.Association.CardinalityGuard.Enabled && !c.Association.ContainmentClaim {
 		return fmt.Errorf("association.cardinality_guard requires containment_claim")
 	}
+	if c.Association != nil && c.Association.LikelihoodCost && c.Association.StudentT != nil && c.Association.StudentT.Enabled {
+		return fmt.Errorf("association.likelihood_cost and student_t.enabled are mutually exclusive")
+	}
 	if c.Association != nil && c.Association.LikelihoodCost && c.SolidBody != nil && c.SolidBody.Enabled && c.SolidBody.NearEdgeTracking {
 		return fmt.Errorf("association.likelihood_cost does not combine with solid_body.near_edge_tracking: the A2 gate does not carry its noise model")
 	}

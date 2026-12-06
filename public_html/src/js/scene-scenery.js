@@ -5,7 +5,8 @@
 const SCENERY_BUNDLE = "../scenery/google-tiles.js";
 
 export const GOOGLE_ACK_KEY = "velocity.scene.google-3d-tiles.acknowledgment";
-export const GOOGLE_ACK_VERSION = "1";
+export const GOOGLE_ACK_VERSION = "2";
+const GOOGLE_ACK_REVOKED = "velocity:google-3d-acknowledgment-revoked";
 
 function storedAcknowledgment() {
   try {
@@ -25,66 +26,135 @@ function writeAcknowledgment(remember) {
   }
 }
 
+function setImageryToggle(toggle, enabled) {
+  if (toggle.type === "button")
+    toggle.setAttribute("aria-pressed", String(enabled));
+  else toggle.checked = enabled;
+}
+
 /** Shared opt-in for the survey player and the review page. */
 export function mountGoogleConsent({
   panel,
   toggle,
+  acceptButton,
   revoke = panel.querySelector("[data-scenery-revoke]"),
+  clickThrough = false,
+  autoStart = true,
   available,
   setEnabled,
   signal,
 }) {
-  const dialog = panel.querySelector("dialog");
-  const remember = dialog.querySelector("input");
-  const allow = dialog.querySelector("[data-scenery-allow]");
+  const dialog = clickThrough ? null : panel.querySelector("dialog");
   let acknowledged = storedAcknowledgment();
+  let activeView = autoStart;
   toggle.disabled = !available;
-  toggle.checked = false;
-  revoke.disabled = !acknowledged;
+  if (acceptButton) acceptButton.disabled = !available;
+  setImageryToggle(toggle, false);
+  if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
-    target.addEventListener(event, handler, { signal });
+    target?.addEventListener(event, handler, { signal });
+  const syncDisclosure = () => {
+    if (clickThrough) panel.toggleAttribute("data-acknowledged", acknowledged);
+  };
+  syncDisclosure();
+
+  function onImagery() {
+    setImageryToggle(toggle, true);
+    setEnabled(true);
+  }
+
+  function accept() {
+    acknowledged = true;
+    syncDisclosure();
+    writeAcknowledgment(true);
+    if (revoke) revoke.disabled = false;
+    onImagery();
+  }
+
+  function enableRemembered() {
+    activeView = true;
+    if (!storedAcknowledgment()) return;
+    acknowledged = true;
+    syncDisclosure();
+    if (revoke) revoke.disabled = false;
+    const enabled =
+      toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
+    if (available && !enabled) onImagery();
+  }
 
   function off(message) {
-    toggle.checked = false;
+    setImageryToggle(toggle, false);
     setEnabled(false, message);
   }
 
-  on(toggle, "change", () => {
-    if (!toggle.checked) off();
-    else if (acknowledged) setEnabled(true);
-    else {
-      toggle.checked = false;
-      remember.checked = false;
-      dialog.showModal();
-    }
-  });
-  on(allow, "click", () => {
-    acknowledged = true;
-    if (remember.checked) writeAcknowledgment(true);
-    revoke.disabled = false;
-    dialog.close();
-    toggle.checked = true;
-    setEnabled(true);
-  });
-  on(dialog, "close", () => toggle.focus());
-  on(revoke, "click", () => {
+  function forget(message) {
     acknowledged = false;
+    syncDisclosure();
+    if (revoke) revoke.disabled = true;
+    off(message);
+  }
+
+  if (clickThrough) {
+    on(acceptButton, "click", () => {
+      if (
+        acceptButton.disabled ||
+        toggle.getAttribute("aria-pressed") === "true"
+      )
+        return;
+      if (acknowledged) onImagery();
+      else accept();
+      toggle.focus({ preventScroll: true });
+    });
+    on(toggle, "click", () => {
+      if (toggle.disabled) return;
+      if (toggle.getAttribute("aria-pressed") === "true") off();
+      else if (acknowledged) onImagery();
+      else if (!acceptButton) accept();
+    });
+  } else {
+    const allow = dialog.querySelector("[data-scenery-allow]");
+    on(toggle, "change", () => {
+      if (!toggle.checked) off();
+      else if (acknowledged) onImagery();
+      else {
+        toggle.checked = false;
+        dialog.showModal();
+      }
+    });
+    on(allow, "click", () => {
+      dialog.close();
+      accept();
+    });
+    on(dialog, "close", () => toggle.focus());
+  }
+  on(revoke, "click", () => {
     writeAcknowledgment(false);
-    revoke.disabled = true;
-    off("Google 3D imagery acknowledgment removed.");
+    // The storage event reaches other tabs. Staged viewers share this window.
+    window.dispatchEvent(new Event(GOOGLE_ACK_REVOKED));
     if (available) toggle.focus();
   });
+  on(window, GOOGLE_ACK_REVOKED, () => {
+    forget("Google 3D imagery acknowledgment removed.");
+  });
   on(window, "storage", (event) => {
-    if (
-      (event.key === null || event.key === GOOGLE_ACK_KEY) &&
-      !storedAcknowledgment()
-    ) {
-      acknowledged = false;
-      revoke.disabled = true;
-      off();
-    }
+    if (event.key !== null && event.key !== GOOGLE_ACK_KEY) return;
+    if (!storedAcknowledgment()) forget();
+    else if (activeView) enableRemembered();
   });
   on(window, "pagehide", () => off());
+  on(window, "pageshow", (event) => {
+    if (!event.persisted || !activeView) return;
+    if (storedAcknowledgment()) enableRemembered();
+    else forget();
+  });
+  if (autoStart) enableRemembered();
+  return {
+    enableRemembered,
+    inheritAcknowledgment() {
+      acknowledged = true;
+      if (revoke) revoke.disabled = false;
+    },
+  };
 }
 
 /** One in-memory root response for the review page's approved visible frames. */
@@ -117,18 +187,25 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
+  acceptButton,
+  clickThrough = false,
+  autoStart = true,
+  cutawayToggle,
+  cutawayDefaultOn = false,
   revoke,
   creditBar,
+  status,
   diagnosticsPanel,
   scene,
   renderer,
   geography,
+  roadAlignment,
+  roadMarks = [],
   cutaway,
   onChange,
   signal,
   embedded = false,
 }) {
-  const status = panel.querySelector("[data-scenery-status]");
   const registration = diagnosticsPanel?.querySelector(
     "[data-scenery-registration]",
   );
@@ -137,18 +214,26 @@ export function mountSceneScenery({
   const { key } = panel.dataset;
   let request = 0;
   let layer = null;
-  let createOutline = null;
+  const roadCasings = [];
   let firstTileMs;
   let enabledAt;
   let lastStatsAt = -Infinity;
 
+  function showStatus(message, visible = false) {
+    if (status.textContent !== message) status.textContent = message;
+    if (status.hidden === visible) status.hidden = !visible;
+  }
+
   toggle.disabled = !key || !geography;
-  toggle.checked = false;
-  status.textContent = !key
-    ? "Google 3D imagery has no browser key configured."
-    : !geography
-      ? "This recording has no checked geographic placement."
-      : "Google 3D imagery is off.";
+  setImageryToggle(toggle, false);
+  showStatus(
+    !key
+      ? "Google 3D imagery has no browser key configured."
+      : !geography
+        ? "This recording has no checked geographic placement."
+        : "Google 3D imagery is off.",
+    clickThrough && toggle.disabled,
+  );
   if (geography && registration) {
     const { sensor, cityOrigin, epoch, record, sceneToCity } = geography;
     const matrix = Array.from({ length: 4 }, (_, row) =>
@@ -174,56 +259,79 @@ export function mountSceneScenery({
 
   const on = (target, event, handler) =>
     target.addEventListener(event, handler, { signal });
-  function stop(message = "Google 3D imagery is off.") {
+  function resetCutaway() {
+    if (!cutawayToggle) return;
+    cutawayToggle.disabled = !layer || !cutaway?.footprints?.length;
+    cutawayToggle.checked = !cutawayToggle.disabled && cutawayDefaultOn;
+  }
+  resetCutaway();
+  if (cutawayToggle) on(cutawayToggle, "change", onChange);
+
+  function stop(message = "Google 3D imagery is off.", showError = false) {
     request++;
     layer?.dispose();
     layer = null;
-    createOutline = null;
-    toggle.checked = false;
+    for (const casing of roadCasings.splice(0)) casing.dispose();
+    resetCutaway();
+    setImageryToggle(toggle, false);
     creditBar.hidden = true;
     credits.textContent = "";
+    delete panel.dataset.roadAlignment;
+    delete panel.dataset.roadControls;
     if (stats) stats.textContent = "";
-    if (!toggle.disabled) status.textContent = message;
+    if (toggle.disabled) status.hidden = true;
+    else showStatus(message, showError);
     onChange();
   }
+
+  const layerTarget = (current) => ({
+    scene,
+    renderer,
+    ecefToScene: geography.ecefToScene,
+    roadAlignment,
+    cutaway,
+    onFatal(message) {
+      if (current === request) stop(message, true);
+    },
+  });
 
   async function start(session) {
     if (toggle.disabled || signal.aborted) return;
     const current = ++request;
-    toggle.checked = true;
-    status.textContent = "Starting Google 3D imagery…";
+    setImageryToggle(toggle, true);
+    showStatus("Starting Google 3D imagery…", true);
     enabledAt = performance.now();
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
     try {
-      const { createSceneryLayer, createTrackOutline } = await import(
+      const { createSceneryLayer, createRoadMarkingCasing } = await import(
         /* @vite-ignore */ SCENERY_BUNDLE
       );
       if (current !== request || signal.aborted) return;
       layer = createSceneryLayer({
         key,
         session,
-        scene,
-        renderer,
-        ecefToScene: geography.ecefToScene,
-        cutaway,
-        onFatal: (message) => {
-          if (current === request) stop(message);
-        },
+        ...layerTarget(current),
       });
-      createOutline = createTrackOutline;
+      for (const mark of roadMarks)
+        roadCasings.push(createRoadMarkingCasing(mark));
+      resetCutaway();
       onChange();
     } catch {
       if (current === request)
-        stop("The Google 3D renderer could not start on this browser.");
+        stop("The Google 3D renderer could not start on this browser.", true);
     }
   }
 
+  let consent;
   if (embedded) on(window, "pagehide", () => stop());
   else {
-    mountGoogleConsent({
+    consent = mountGoogleConsent({
       panel,
       toggle,
+      acceptButton,
+      clickThrough,
+      autoStart,
       revoke,
       signal,
       available: Boolean(key && geography),
@@ -234,18 +342,51 @@ export function mountSceneScenery({
   signal.addEventListener("abort", () => stop(), { once: true });
 
   return {
+    enableRemembered() {
+      consent?.enableRemembered();
+    },
+    transferTo(target) {
+      if (!layer || !target?.adopt({ key, layer, enabledAt })) return false;
+      layer = null;
+      stop();
+      return true;
+    },
+    adopt(active) {
+      if (embedded || toggle.disabled || signal.aborted || active.key !== key)
+        return false;
+      active.layer.moveTo(layerTarget(++request));
+      layer?.dispose();
+      ({ layer, enabledAt } = active);
+      resetCutaway();
+      consent.inheritAcknowledgment();
+      setImageryToggle(toggle, true);
+      onChange();
+      return true;
+    },
     setSession(session) {
       if (!embedded) return;
-      if (session) void start(session);
+      if (session && toggle.disabled) status.hidden = false;
+      else if (session) void start(session);
       else stop();
     },
     get active() {
       return layer !== null;
     },
-    update(camera, foregroundFocusDepth = 0, foregroundInset = 0) {
+    update(camera, foregroundOrigin, foregroundFrame, renderTarget) {
       if (!layer) return null;
-      layer.update(camera, foregroundFocusDepth, foregroundInset);
+      layer.update(
+        camera,
+        cutawayToggle?.checked ? foregroundOrigin : null,
+        foregroundFrame,
+        renderTarget,
+      );
       const d = layer.diagnostics;
+      for (const { line } of roadCasings) line.visible = d.visible > 0;
+      if (panel.dataset.roadAlignment !== d.road.state)
+        panel.dataset.roadAlignment = d.road.state;
+      const roadControls = `${d.road.matches}/${d.road.controls}`;
+      if (panel.dataset.roadControls !== roadControls)
+        panel.dataset.roadControls = roadControls;
       creditBar.hidden = d.visible === 0;
       if (credits.textContent !== d.credits) credits.textContent = d.credits;
       const message = d.tileFailure
@@ -253,25 +394,26 @@ export function mountSceneScenery({
         : d.visible
           ? "Google 3D imagery is visible."
           : "Loading Google 3D imagery…";
-      if (status.textContent !== message) status.textContent = message;
-      const outline = d.visible ? createOutline : null;
-      if (!stats || diagnosticsPanel.hidden) return outline;
+      showStatus(message, d.tileFailure || !d.visible);
+      const visible = d.visible > 0;
+      if (!stats || diagnosticsPanel.hidden) return visible;
       const now = performance.now();
       if (d.visible && firstTileMs === undefined) firstTileMs = now - enabledAt;
-      if (now - lastStatsAt < 250) return outline;
+      if (now - lastStatsAt < 250) return visible;
       lastStatsAt = now;
       const { render, memory } = renderer.info;
       stats.textContent = [
         `Session ${d.sessionActive ? "active" : "starting"} · ${d.requests} requests`,
         `Tiles ${d.visible} visible · ${d.queued} loading · ${d.failed} failed`,
         `Tile cache estimate ${(d.cacheBytes / 1024 ** 2).toFixed(1)} MiB`,
+        `Road alignment ${d.road.state} · ${roadControls} controls matched${d.road.masked ? ` · ${d.road.masked} above lane marks` : ""}`,
         firstTileMs === undefined
           ? "Waiting for first scenery tile"
           : `First scenery tile ${Math.round(firstTileMs)} ms`,
         `Last draw ${render.calls} calls · ${render.triangles} triangles`,
         `Renderer resources ${memory.geometries} geometries · ${memory.textures} textures`,
       ].join("\n");
-      return outline;
+      return visible;
     },
   };
 }

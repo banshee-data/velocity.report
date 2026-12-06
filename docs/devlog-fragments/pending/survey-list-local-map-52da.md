@@ -1,0 +1,2 @@
+- Consolidated the survey listing into one table and one map using local public-domain San Francisco arterial centrelines. Added the three speed percentiles, the posted limit, strict shares above 20 and 30 mph, and site colours that give priority to P98 above 30 mph.
+- Rendered the survey controls, research badge and pipeline version in their final HTML positions, and moved FAQ before Surveys in the navigation.

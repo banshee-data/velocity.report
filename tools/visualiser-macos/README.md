@@ -102,8 +102,8 @@ Detailed setup and CI secret names are in the
 
 ### Annotating points
 
-1. Annotation → Open Annotation Window (⇧⌘A)
-2. Generate a pack from a run, or open one already on disk
+1. **Annotation → New Annotation Window** (⇧⌘A)
+2. Generate a pack from a run, browse to a pack folder, or paste its path with **Open by Path…**
 3. Propose objects, grade them, fix by hand, and review
 
 The editing-mode menu separates **Object Points**, **Facets**, **Physical** and
@@ -128,6 +128,7 @@ probabilities; the operation saves no reference and does not update the online t
 
 The full workflow is in
 [point-annotation-tool.md](../../docs/lidar/operations/point-annotation-tool.md).
+The [Marina–Broderick annotation checkpoint](../../docs/lidar/operations/marina-broderick-annotation-checkpoint.md) records a paired pack and replay for review.
 
 ### Aligning a capture with Gerardus
 

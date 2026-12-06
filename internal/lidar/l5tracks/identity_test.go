@@ -165,7 +165,7 @@ func TestClassIdentityCountsOnlyPairingsTheGateAdmitted(t *testing.T) {
 
 // contestedConfig is the reacquisition guard, with or without ContestedRejoin.
 func contestedConfig(contested bool) TrackerConfig {
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.OcclusionContinuity.ReacquisitionGuard = true
 	cfg.OcclusionContinuity.ContestedRejoin = contested
 	return cfg
@@ -244,7 +244,7 @@ func TestContestedRejoinStillReturnsACoastingTracksOwnObject(t *testing.T) {
 // ContestedRejoin extends the guard and does nothing without it.
 func TestContestedRejoinNeedsTheReacquisitionGuard(t *testing.T) {
 	const separation = 1.2
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.OcclusionContinuity.ContestedRejoin = true
 	tk, _, coastingID := s3Scene(t, cfg, separation, 1)
 	if got := tk.associate([]WorldCluster{s3Cluster(10, separation/2)}, float32(s3FramePeriod.Seconds())); got[0] != coastingID {

@@ -5,43 +5,39 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { Group, Vector2 } from "three";
+import { EdgesGeometry, Matrix3, Raycaster, Vector2, Vector3 } from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { createForegroundWindow } from "./foreground-window.js";
+import {
+  fitImageryHeight,
+  IMAGERY_HEIGHT_LIMIT_M,
+  LANE_CLEARANCE_M,
+} from "../src/js/scene-road-alignment.js";
 
-export function createTrackOutline(edges, colour) {
-  const geometry = new LineSegmentsGeometry().fromEdgesGeometry(edges);
-  const group = new Group();
-  const stroke = (color, linewidth, order) => {
-    const material = new LineMaterial({
-      color,
-      linewidth,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    const line = new LineSegments2(geometry, material);
-    line.renderOrder = order;
-    group.add(line);
-    return material;
-  };
-  // Width is in screen pixels, so a distant box keeps its contrast.
-  const casing = stroke(0x11181f, 5, 8);
-  const front = stroke(colour, 2.5, 9);
+export function createRoadMarkingCasing(mark) {
+  const perimeter = new EdgesGeometry(mark.geometry);
+  const geometry = new LineSegmentsGeometry().fromEdgesGeometry(perimeter);
+  perimeter.dispose();
+  const material = new LineMaterial({
+    color: 0x000000,
+    // The colour pass covers the inner half of this two-pixel stroke.
+    linewidth: 2,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const line = new LineSegments2(geometry, material);
+  line.renderOrder = mark.renderOrder - 0.0625;
+  line.visible = false;
+  mark.add(line);
   return {
-    group,
-    setColour: (color) => front.color.setHex(color),
-    setOpacity(opacity) {
-      casing.opacity = opacity;
-      front.opacity = opacity;
-    },
+    line,
     dispose() {
-      group.removeFromParent();
-      casing.dispose();
-      front.dispose();
+      line.removeFromParent();
+      material.dispose();
       geometry.dispose();
     },
   };
@@ -50,6 +46,99 @@ export function createTrackOutline(edges, colour) {
 const googleOrigin = "https://tile.googleapis.com";
 const rootPath = "/v1/3dtiles/root.json";
 const rootURL = googleOrigin + rootPath;
+
+// Use the visible meshes for display registration. The controls come from the
+// independent survey, and the correction lives only in this renderer.
+export function createRoadPlacement(tiles, ecefToScene, roadAlignment) {
+  const group = tiles.group;
+  group.matrix.copy(ecefToScene);
+  group.matrixWorldNeedsUpdate = true;
+  const controls = roadAlignment?.controls ?? [];
+  let diagnostics = {
+    state: controls.length ? "waiting" : "no-controls",
+    controls: controls.length,
+    matches: 0,
+    masked: null,
+  };
+  const up = new Vector3().fromArray(roadAlignment?.up ?? [0, 1, 0]);
+  const ray = new Raycaster(
+    undefined,
+    up.clone().negate(),
+    0,
+    2 * IMAGERY_HEIGHT_LIMIT_M,
+  );
+  ray.firstHitOnly = true;
+  const hits = [];
+  const normal = new Vector3();
+  const normalMatrix = new Matrix3();
+  let offset = 0;
+  let bestMatches = 0;
+  let lastFitAt = -Infinity;
+
+  return {
+    get diagnostics() {
+      return diagnostics;
+    },
+    update(now) {
+      if (
+        !controls.length ||
+        !tiles.visibleTiles.size ||
+        now - lastFitAt < 1500
+      )
+        return;
+      lastFitAt = now;
+      const residuals = [];
+      for (const point of controls) {
+        // Follow the already-applied translation so each fit measures against
+        // the original placement, with no accumulation on repeated updates.
+        ray.ray.origin
+          .fromArray(point)
+          .addScaledVector(up, IMAGERY_HEIGHT_LIMIT_M + offset);
+        hits.length = 0;
+        tiles.raycast(ray, hits);
+        const hit = hits[0];
+        if (
+          hit?.face &&
+          normal
+            .copy(hit.face.normal)
+            .applyNormalMatrix(
+              normalMatrix.getNormalMatrix(hit.object.matrixWorld),
+            )
+            .dot(up) >= 0.8
+        ) {
+          residuals.push(IMAGERY_HEIGHT_LIMIT_M - hit.distance);
+        }
+      }
+      const fit = fitImageryHeight(residuals, controls.length);
+      if (fit && fit.matches >= bestMatches) {
+        bestMatches = fit.matches;
+        if (Math.abs(fit.offset - offset) >= 0.02) {
+          offset = fit.offset;
+          group.matrix.copy(ecefToScene);
+          for (let i = 0; i < 3; i++)
+            group.matrix.elements[12 + i] += offset * roadAlignment.up[i];
+          group.matrixWorldNeedsUpdate = true;
+          group.updateMatrixWorld(true);
+        }
+      }
+      const masked = residuals.filter(
+        (value) => value + offset > LANE_CLEARANCE_M,
+      ).length;
+      diagnostics = {
+        state: !fit
+          ? "insufficient"
+          : masked
+            ? "occluded"
+            : fit.matches < controls.length
+              ? "partial"
+              : "clear",
+        controls: controls.length,
+        matches: residuals.length,
+        masked,
+      };
+    },
+  };
+}
 
 function sessionFrom(tile) {
   const uri = tile?.content?.uri;
@@ -130,16 +219,39 @@ export function createSceneryLayer({
   scene,
   renderer,
   ecefToScene,
+  roadAlignment,
   cutaway,
   onFatal,
 }) {
   const lifetime = new AbortController();
   const tiles = new TilesRenderer(rootURL);
-  const foreground = createForegroundWindow(cutaway);
+  let foreground;
   const viewport = new Vector2();
-  tiles.addEventListener("load-model", ({ scene: model }) =>
-    foreground?.apply(model),
-  );
+  const shaded = new WeakSet();
+  tiles.addEventListener("load-model", ({ scene: model }) => {
+    model.traverse((node) => {
+      for (const material of [node.material].flat()) {
+        if (!material || shaded.has(material)) continue;
+        shaded.add(material);
+        const compile = material.onBeforeCompile;
+        const cacheKey = material.customProgramCacheKey();
+        material.customProgramCacheKey = () => `${cacheKey}:scenery-contrast`;
+        material.onBeforeCompile = (shader, renderer) => {
+          compile.call(material, shader, renderer);
+          // Match CSS brightness(.65) saturate(.4) in display colour space.
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <colorspace_fragment>",
+            `#include <colorspace_fragment>
+              vec3 imagery = gl_FragColor.rgb;
+              float grey = dot(imagery, vec3(0.213, 0.715, 0.072));
+              gl_FragColor.rgb = 0.65 * mix(vec3(grey), imagery, 0.4);`,
+          );
+        };
+        material.needsUpdate = true;
+      }
+    });
+    foreground?.apply(model);
+  });
   const decoderBase = new URL("./decoders/", import.meta.url);
   const draco = new DRACOLoader().setDecoderPath(
     new URL("draco/", decoderBase).href,
@@ -178,7 +290,7 @@ export function createSceneryLayer({
         fatal("Google Maps quota or rate limit reached. Try again later.");
       else if (status === 401 || status === 403) {
         fatal(
-          "Google Maps denied this request. Check the key and website restrictions.",
+          `Google Maps denied this request (HTTP ${status}). Check Map Tiles API access and the website restriction for ${location.origin}.`,
         );
       } else if (root) fatal("Google Maps could not start an imagery session.");
     },
@@ -203,28 +315,59 @@ export function createSceneryLayer({
     maxBytesSize: 96 * 1024 ** 2,
   });
   tiles.group.matrixAutoUpdate = false;
-  tiles.group.matrix.copy(ecefToScene);
+  let roadPlacement = createRoadPlacement(tiles, ecefToScene, roadAlignment);
   scene.add(tiles.group);
   let previousCamera;
 
   return {
-    update(camera, foregroundFocusDepth, foregroundInset) {
+    moveTo(target) {
+      if (foreground)
+        tiles.forEachLoadedModel((model) => foreground.restore(model));
+      foreground?.dispose();
+      foreground = undefined;
+      cutaway = target.cutaway;
+      scene = target.scene;
+      renderer = target.renderer;
+      onFatal = target.onFatal;
+      roadPlacement = createRoadPlacement(
+        tiles,
+        target.ecefToScene,
+        target.roadAlignment,
+      );
+      scene.add(tiles.group);
+    },
+    update(camera, foregroundOrigin, frame, renderTarget = renderer) {
       if (lifetime.signal.aborted) return;
-      foreground?.update(
-        renderer.getDrawingBufferSize(viewport),
-        foregroundFocusDepth,
-        foregroundInset * renderer.getPixelRatio(),
+      if (foregroundOrigin && foreground === undefined) {
+        foreground = createForegroundWindow(cutaway);
+        if (foreground) {
+          tiles.forEachLoadedModel((model) => foreground.apply(model));
+          if (foreground.floor) scene.add(foreground.floor);
+        }
+      }
+      camera.updateMatrixWorld();
+      const pixelRatio = renderTarget.getPixelRatio();
+      const windowVisible = foreground?.update(
+        renderTarget.getDrawingBufferSize(viewport),
+        camera,
+        foregroundOrigin,
+        frame.inset * pixelRatio,
+        frame.radius * pixelRatio,
+        pixelRatio,
       );
       if (previousCamera !== camera) {
         if (previousCamera) tiles.deleteCamera(previousCamera);
         tiles.setCamera(camera);
         previousCamera = camera;
       }
-      camera.updateMatrixWorld();
       tiles.group.updateMatrixWorld(true);
-      tiles.setResolutionFromRenderer(camera, renderer);
+      tiles.setResolutionFromRenderer(camera, renderTarget);
       try {
         tiles.update();
+        roadPlacement.update(performance.now());
+        if (foreground?.floor)
+          foreground.floor.visible =
+            windowVisible && tiles.visibleTiles.size > 0;
       } catch {
         fatal(
           "The Google 3D renderer stopped. Survey playback is still available.",
@@ -241,6 +384,7 @@ export function createSceneryLayer({
         failed: tiles.stats.failed,
         cacheBytes: tiles.lruCache.cachedBytes,
         tileFailure,
+        road: roadPlacement.diagnostics,
         credits:
           tiles.getAttributions().find((entry) => entry.type === "string")
             ?.value ?? "",

@@ -114,13 +114,13 @@ func twoPointDigestScenarios() []twoPointDigestScenario {
 		return func(t *testing.T) []syntheticPassFrame { return syntheticPassFrames(t, p()) }
 	}
 	coupled := func() TrackerConfig {
-		cfg := DefaultTrackerConfig()
+		cfg := mahalanobisTrackerConfig()
 		cfg.CoupledProcessNoise = true
 		cfg.JosephCovarianceUpdate = true
 		return cfg
 	}
 	adaptive := func() TrackerConfig {
-		cfg := DefaultTrackerConfig()
+		cfg := mahalanobisTrackerConfig()
 		cfg.AdaptiveMeasurementNoise = true
 		return cfg
 	}
@@ -128,19 +128,19 @@ func twoPointDigestScenarios() []twoPointDigestScenario {
 		// Unguarded on: dd2cd9d40d0cd9da, 31ffaa36219da742, 6f37c542db616e21.
 		// The guards decline the reflection (shadow) and the fragment-born
 		// pair (slack above the cap).
-		{"ghost_default", scene(ghostScene), DefaultTrackerConfig, "d09fb7f2b4f767fe", "f8ca06c4ee93852e"},
+		{"ghost_default", scene(ghostScene), mahalanobisTrackerConfig, "d09fb7f2b4f767fe", "f8ca06c4ee93852e"},
 		{"ghost_coupled_joseph", scene(ghostScene), coupled, "cc2d76248066403a", "0c97c050d608f982"},
 		{"ghost_adaptive", scene(ghostScene), adaptive, "25fcb03bcd2e746b", "fe255392a0e28399"},
 		// Not reached by the guards: the on digests did not move.
-		{"association_default", scene(associationScene), DefaultTrackerConfig, "b305f4eafd3428db", "3e279dd9cf2ea3bc"},
-		{"hygiene_default", scene(hygieneFrames), DefaultTrackerConfig, "e859d2002eb60fdf", "6c7276fe42ebe1a2"},
+		{"association_default", scene(associationScene), mahalanobisTrackerConfig, "b305f4eafd3428db", "3e279dd9cf2ea3bc"},
+		{"hygiene_default", scene(hygieneFrames), mahalanobisTrackerConfig, "e859d2002eb60fdf", "6c7276fe42ebe1a2"},
 		// Unguarded on: fd8171208eb422e5 and 8c651045b8cb9596. The DBSCAN
 		// clusters of a passing body change extent from frame to frame, so
 		// the slack widens the velocity block: that alone moves the truck's
 		// digest. The default pass also moves with the shadow guard alone
 		// disabled, so both guards reach it.
-		{"default_pass", pass(l4perception.DefaultSyntheticPass), DefaultTrackerConfig, "3d00f68b3514a436", "f522a097b8a39ff3"},
-		{"end_on_truck", pass(endOnTruckPass), DefaultTrackerConfig, "8962df4f854023c0", "99250cffc4accb64"},
+		{"default_pass", pass(l4perception.DefaultSyntheticPass), mahalanobisTrackerConfig, "3d00f68b3514a436", "f522a097b8a39ff3"},
+		{"end_on_truck", pass(endOnTruckPass), mahalanobisTrackerConfig, "8962df4f854023c0", "99250cffc4accb64"},
 	}
 }
 

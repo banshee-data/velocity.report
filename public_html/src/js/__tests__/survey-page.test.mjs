@@ -5,7 +5,6 @@ import { recordingWhen, summariseSpeed } from "../survey-model.js";
 import {
   bandLabel,
   bandNote,
-  binsCSV,
   compareCSV,
   connectSpeedBands,
   compareSearch,
@@ -129,7 +128,10 @@ test("the compare view names the baseline, the change and the sensor mix", () =>
   const html = renderCompare(data, compare);
   assert.match(html, /COMPARING 2/);
   assert.match(html, /BASELINE/);
-  assert.match(html, /P85 fell <b>1\.2 mph<\/b> to 22\.6 mph/);
+  assert.match(
+    html,
+    /P85 fell <b>1\.2 mph<\/b> to <span[^>]+data-speed-tone="over">22\.6 mph<\/span>/,
+  );
   assert.match(html, /Radar \+ LiDAR/);
   assert.match(html, /was a radar survey/);
   assert.doesNotMatch(
@@ -219,25 +221,6 @@ test("speed bands stay off when the player cannot name the tracks", () => {
   assert.equal(connectSpeedBands(null, null, recording), null);
   const unavailable = { highlight: { available: () => false } };
   assert.equal(connectSpeedBands(null, unavailable, recording), null);
-});
-
-test("the Lens card's CSV lists one row per speed bin", () => {
-  const recording = {
-    id: "2026-09",
-    speed: {
-      bins: [
-        { from: 5, to: 10, count: 3, share: 0.3 },
-        { from: 10, to: 15, count: 7, share: 0.7 },
-      ],
-    },
-  };
-  assert.equal(
-    binsCSV({ id: "1st-mission" }, recording),
-    "site,recording,from_mph,to_mph,tracks,share_pct\n" +
-      "1st-mission,2026-09,5,10,3,30.00\n" +
-      "1st-mission,2026-09,10,15,7,70.00\n",
-  );
-  assert.equal(binsCSV({ id: "x" }, { id: "r" }), "");
 });
 
 test("the Lens sheet collapses to the timeline and says so", () => {

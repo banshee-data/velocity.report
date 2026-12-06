@@ -17,9 +17,9 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 import * as THREE from "../vendor/three/three.module.js";
 import { horizonBasis } from "./scene-horizon.js";
 import {
-  ashburyLaneStrokes,
-  ashburyLaneStyleEnabled,
-  isAshburyLane,
+  savedLaneStrokes,
+  savedLaneStyleEnabled,
+  isSavedTravelLane,
 } from "./scene-lane-markings.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 
@@ -144,10 +144,11 @@ function treeGeometry(destination, points, props, basis) {
   if (!points.length) return;
   // Construct in the level frame; convert every generated vertex back to the
   // sensor frame before the shared renderer maps it to three.js axes.
-  points = points.map((p) => {
+  const level = (p) => {
     const q = basis.toLevel(toScene(p));
     return [q[0], q[2], q[1]];
-  });
+  };
+  points = points.map(level);
   const layer = { segments: [], positions: [], indices: [] };
   const a = points[0],
     b = points[points.length - 1];
@@ -160,9 +161,31 @@ function treeGeometry(destination, points, props, basis) {
   const crownTop = Number.isFinite(props.height_m)
     ? z0 + props.height_m
     : bottom + 2 * r;
-  const half = Math.max(0.5, (crownTop - bottom) / 2);
+  const half = Math.max(0, (crownTop - bottom) / 2);
   const mid = bottom + half;
-  const trunk = [base, [base[0], base[1], bottom]];
+  const centre = props.crown_centre_sensor_m;
+  const [cx, cy] =
+    Array.isArray(centre) &&
+    centre.length === 3 &&
+    centre.every(Number.isFinite)
+      ? level(centre)
+      : base;
+  const trunk = [base, top];
+  const trunkRadius = props.dbh_m / 2;
+  if (Number.isFinite(trunkRadius) && trunkRadius > 0) {
+    const rings = trunk.map((p) =>
+      Array.from({ length: 8 }, (_, i) => {
+        const angle = (i * Math.PI) / 4;
+        return [
+          p[0] + trunkRadius * Math.cos(angle),
+          p[1] + trunkRadius * Math.sin(angle),
+          p[2],
+        ];
+      }),
+    );
+    for (const ring of rings) pushSegments(trunk, ring, true);
+    for (let i = 0; i < 8; i += 2) trunk.push(rings[0][i], rings[1][i]);
+  }
   const start = layer.positions.length;
   const rows = 10,
     columns = 20;
@@ -171,8 +194,8 @@ function treeGeometry(destination, points, props, basis) {
     for (let i = 0; i < columns; i++) {
       const longitude = (i / columns) * 2 * Math.PI;
       layer.positions.push([
-        base[0] + r * Math.sin(latitude) * Math.cos(longitude),
-        base[1] + r * Math.sin(latitude) * Math.sin(longitude),
+        cx + r * Math.sin(latitude) * Math.cos(longitude),
+        cy + r * Math.sin(latitude) * Math.sin(longitude),
         mid + half * Math.cos(latitude),
       ]);
     }
@@ -191,10 +214,10 @@ function treeGeometry(destination, points, props, basis) {
       const t = (i / columns) * 2 * Math.PI;
       ring.push(
         plane === 0
-          ? [base[0] + r * Math.cos(t), base[1] + r * Math.sin(t), mid]
+          ? [cx + r * Math.cos(t), cy + r * Math.sin(t), mid]
           : plane === 1
-            ? [base[0] + r * Math.cos(t), base[1], mid + half * Math.sin(t)]
-            : [base[0], base[1] + r * Math.cos(t), mid + half * Math.sin(t)],
+            ? [cx + r * Math.cos(t), cy, mid + half * Math.sin(t)]
+            : [cx, cy + r * Math.cos(t), mid + half * Math.sin(t)],
       );
     }
     pushSegments(layer.segments, ring, true);
@@ -229,13 +252,13 @@ function linesOf(geometry) {
  */
 export function vectorLayers(collection) {
   const layers = new Map();
-  const ashburyLanes = ashburyLaneStyleEnabled(collection);
+  const styledLanes = savedLaneStyleEnabled(collection);
   const basis = horizonBasis(collection?.placement?.up_sensor);
   for (const f of collection?.features ?? []) {
     const props = f.properties ?? {};
     const style = VECTOR_STYLE[props.layer];
     if (!style || !f.geometry) continue;
-    if (ashburyLanes && isAshburyLane(f)) continue;
+    if (styledLanes && isSavedTravelLane(f)) continue;
     if (props.layer === "observed" && props.kind === "facade") continue;
     if (
       props.layer === "footprints" &&
@@ -300,16 +323,80 @@ export function vectorLayers(collection) {
   }));
 }
 
+/** White paint strokes in sensor metres, sampled along the survey surface. */
+export function createCrosswalkPaint(strokes, heightAt) {
+  const positions = [];
+  const indices = [];
+  for (const [x0, y0, x1, y1, width] of strokes) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const length = Math.hypot(dx, dy);
+    if (!length || width <= 0) continue;
+    const acrossX = (-dy / length) * width * 0.5;
+    const acrossY = (dx / length) * width * 0.5;
+    const steps = Math.ceil(length);
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + (dx * i) / steps;
+      const y = y0 + (dy * i) / steps;
+      const start = positions.length / 3;
+      for (const side of [-1, 1]) {
+        const sx = x + side * acrossX;
+        const sy = y + side * acrossY;
+        positions.push(toSceneX(sx), heightAt(sx, sy) + 0.06, toSceneZ(sy));
+      }
+      if (i > 0) {
+        indices.push(start - 2, start - 1, start, start - 1, start + 1, start);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  mesh.name = "crosswalk-paint";
+  mesh.renderOrder = -0.75;
+  return mesh;
+}
+
 /**
  * A group holding every layer's lines and fills. Fills are drawn before the
  * boxes and write no depth, so a wall never hides a car behind it; lines
  * test depth against nothing but each other for the same reason.
  */
-export function createVectorGroup(collection) {
+export function createVectorGroup(
+  collection,
+  { publicSurvey = false, wireframe = false } = {},
+) {
+  if (publicSurvey) {
+    // Basemap centrelines connect street-network nodes. Keep them out of the
+    // public replay, where their junction arms can be mistaken for lanes.
+    collection = {
+      ...collection,
+      features: collection.features.filter(
+        ({ properties }) =>
+          properties?.layer !== "city_streets" &&
+          properties?.layer !== "lane_proposals",
+      ),
+    };
+  }
   const group = new THREE.Group();
   group.name = "vectors";
   for (const l of vectorLayers(collection)) {
-    if (l.fill) {
+    if (l.fill && !wireframe) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute(
         "position",
@@ -355,7 +442,7 @@ export function createVectorGroup(collection) {
       group.add(lines);
     }
   }
-  for (const { kind, colour, positions } of ashburyLaneStrokes(collection)) {
+  for (const { kind, colour, positions } of savedLaneStrokes(collection)) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const marks = new THREE.Mesh(
@@ -375,6 +462,13 @@ export function createVectorGroup(collection) {
     group.add(marks);
   }
   return group;
+}
+
+/** Draw the independent road markings over scenery without moving them. */
+export function setRoadMarkingsOverImagery(markings, overImagery) {
+  for (const mark of markings) {
+    if (mark) mark.material.depthTest = !overImagery;
+  }
 }
 
 /** Ground at its registered heights, independent of the street-geometry switch. */

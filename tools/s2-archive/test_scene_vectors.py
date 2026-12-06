@@ -6,6 +6,7 @@ published feature may carry, and the check that refuses a pose that does not
 fit the scene.
 """
 
+from copy import deepcopy
 import gzip
 import importlib.util
 import json
@@ -15,6 +16,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +27,87 @@ spec = importlib.util.spec_from_file_location(
 scene_vectors = importlib.util.module_from_spec(spec)
 sys.modules["scene_vectors"] = scene_vectors
 spec.loader.exec_module(scene_vectors)
+
+
+class ReviewedLaneWindowsTest(unittest.TestCase):
+    def test_windows_follow_recorded_capture_and_exact_lane_geometry(self):
+        site = "lombard-laguna"
+        sha = "ab" * 32
+        start = "1788371910258816330"
+        feature = {
+            "id": "lane-x",
+            "geometry": {"type": "LineString", "coordinates": [[2, 4, 0], [5, 4, 0]]},
+            "properties": {"layer": "street_use", "kind": "travel_lane", "bound": "E"},
+        }
+        window = {
+            "source_vrlog_sha256": sha,
+            "part_start_ns": start,
+            "start_ns": "1788371910258816000",
+            "end_ns": "1788372210424438000",
+        }
+        receipt = {
+            "site": site,
+            "placement": {"record_id": "registered-pose"},
+            "reviewed_travel_lanes": {
+                "schema": "reviewed_lane_scope_v1",
+                "features": [feature],
+                "scopes": [
+                    {**window, "feature_ids": ["lane-x"]},
+                    {
+                        **window,
+                        "part_start_ns": "1788371910258816331",
+                        "feature_ids": ["lane-x"],
+                    },
+                ],
+            },
+        }
+        proof = scene_vectors.lane_review_features(receipt)
+        original = {
+            "site": site,
+            "placement": receipt["placement"],
+            "features": [feature],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            part = Path(root) / "part-000"
+            part.mkdir()
+            (part / "header.json").write_text(
+                json.dumps(
+                    {"site": site, "source_vrlog_sha256": sha, "start_ns": start}
+                )
+            )
+            fresh = deepcopy(original)
+            self.assertEqual(
+                scene_vectors.retain_reviewed_lane_windows(fresh, proof, root), 1
+            )
+            self.assertEqual(
+                fresh["features"][0]["properties"]["reviewed_lane_windows"], [window]
+            )
+            self.assertEqual(
+                scene_vectors.retain_reviewed_lane_windows(
+                    deepcopy(original), fresh, root
+                ),
+                1,
+            )
+
+            changed = deepcopy(original)
+            changed["features"][0]["geometry"]["coordinates"][0][0] = 2.01
+            self.assertEqual(
+                scene_vectors.retain_reviewed_lane_windows(changed, proof, root), 0
+            )
+            changed = deepcopy(original)
+            changed["placement"]["record_id"] = "another-pose"
+            self.assertEqual(
+                scene_vectors.retain_reviewed_lane_windows(changed, proof, root), 0
+            )
+
+            invalid = deepcopy(proof)
+            invalid["features"][0]["properties"]["reviewed_lane_windows"][0][
+                "end_ns"
+            ] = window["start_ns"]
+            with self.assertRaisesRegex(ValueError, "invalid reviewed lane window"):
+                scene_vectors.retain_reviewed_lane_windows(
+                    deepcopy(original), invalid, root
+                )
 
 
 def yaw_pose(deg, t=(10.0, -20.0, 23.0)):
@@ -99,8 +182,35 @@ class LayersTest(unittest.TestCase):
             ["footprints", "observed"],
         )
 
+    def test_public_export_requests_saved_lanes_only(self):
+        self.assertEqual(
+            scene_vectors.wanted_layers(["lane_proposals", "street_use"]),
+            ["street_use"],
+        )
+
 
 class FeaturesTest(unittest.TestCase):
+    def test_saved_lane_keeps_all_its_directed_vertices_outside_the_context_radius(
+        self,
+    ):
+        points = [[128.0, 7.0, 0.0], [100.0, 6.0, 0.0], [94.0, 3.0, 0.0]]
+        line = {
+            "type": "Feature",
+            "id": "lane-1",
+            "geometry": {"type": "LineString", "coordinates": points},
+            "properties": {
+                "layer": "street_use",
+                "kind": "travel_lane",
+                "width_m": "2.75",
+            },
+        }
+        [exported] = scene_vectors.scene_features(
+            {"features": [line]}, lambda xy: xy, radius_m=90
+        )
+        self.assertEqual(exported["id"], "lane-1")
+        self.assertEqual(exported["geometry"]["coordinates"], points)
+        self.assertEqual(exported["properties"]["width_m"], "2.75")
+
     pose = yaw_pose(30)
 
     def site(self, *p):
@@ -110,6 +220,48 @@ class FeaturesTest(unittest.TestCase):
         return scene_vectors.scene_features(
             collection, scene_vectors.into_sensor(self.pose), radius
         )
+
+    def test_roadside_tree_keeps_trunk_and_transformed_canopy(self):
+        tree = feature(
+            "trees",
+            {
+                "type": "LineString",
+                "coordinates": [[12, -19, 20], [12.3, -19, 23]],
+            },
+            kind="tree",
+            source="registered-scans",
+            state="proposed",
+            row_id="gms:revision",
+            tree_method="roadside-background-v1",
+            dbh_m=0.38,
+            height_m=7,
+            crown_base_m=3,
+            crown_radius_m=1.5,
+            crown_x_m=13,
+            crown_y_m=-18,
+            crown_base_source="background-grid",
+        )
+        (exported,) = self.features({"features": [tree]})
+        props = exported["properties"]
+        expected = self.features(
+            {
+                "features": [
+                    feature(
+                        "trees",
+                        {
+                            "type": "LineString",
+                            "coordinates": [[13, -18, 25], [13, -18, 26]],
+                        },
+                    )
+                ]
+            }
+        )[0]["geometry"]["coordinates"][0]
+        self.assertEqual(props["crown_centre_sensor_m"], expected)
+        self.assertEqual(props["source_ids"], ["scans"])
+        self.assertEqual(props["dbh_m"], 0.38)
+        self.assertEqual(props["tree_method"], "roadside-background-v1")
+        self.assertNotIn("row_id", props)
+        self.assertNotIn("crown_x_m", props)
 
     def test_coordinates_come_back_in_the_sensor_frame_rounded(self):
         line = {

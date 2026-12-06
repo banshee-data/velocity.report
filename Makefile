@@ -2,7 +2,7 @@
 # | |\/|  / /\  | |_/ | |_  | |_  | | | |   | |_
 # |_|  | /_/--\ |_| \ |_|__ |_|   |_| |_|__ |_|__
 
-VERSION := 0.5.1-pre52
+VERSION := 0.5.1-pre53
 
 # =============================================================================
 # LIDAR DATA DIRECTORIES
@@ -114,6 +114,11 @@ help:
 	@echo ""
 	@echo "MACOS VISUALISER:"
 	@echo "  build-mac            Build macOS LiDAR visualiser (Xcode)"
+	@echo "  build-ios            Build the unsigned iPhone and iPad simulator app"
+	@echo "  test-ios             Test the iOS recorder on macOS loopback"
+	@echo "  test-ios-ui          Test capture and Files export on an iPad simulator"
+	@echo "  archive-ios          Archive a signed iPhone and iPad build"
+	@echo "  testflight-ios       Archive and upload an internal-only iOS build"
 	@echo "  dmg-mac              Create versioned DMG (includes git SHA)"
 	@echo "  dmg-mac-release      Create release DMG (version only, no SHA)"
 	@echo "  sign-mac             Codesign .app with Developer ID (Hardened Runtime)"
@@ -834,6 +839,55 @@ wiring:
 	wireviz -f sp $(WIRING_SRC)
 	@echo "✓ Wiring diagram: $(dir $(WIRING_SRC))radar-wiring.{svg,png}"
 
+# iPhone and iPad field recorder (requires macOS and Xcode).
+IOS_DIR := tools/ipad-capture
+IOS_PERCEPTION_DIR ?= tools/ios-perception
+IOS_PERCEPTION_BUILD_DIR ?= $(IOS_PERCEPTION_DIR)/.build
+IOS_BUILD_DIR ?= $(IOS_DIR)/.build
+IOS_TEST_DESTINATION ?= platform=iOS Simulator,name=iPad (A16)
+
+.PHONY: build-ios test-ios test-ios-ui archive-ios testflight-ios
+build-ios:
+	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+		-configuration Release -destination 'generic/platform=iOS Simulator' \
+		-derivedDataPath "$(IOS_BUILD_DIR)" CODE_SIGNING_ALLOWED=NO \
+		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" \
+		VELOCITY_REPO_VERSION="$(VERSION)" VELOCITY_GIT_SHA="$(GIT_SHA_SHORT)" \
+		VELOCITY_BUILD_UTC="$(BUILD_TIME)" build
+
+# Foreground file-inspection shell for the separate perception app.
+.PHONY: build-ios-perception test-ios-perception
+build-ios-perception:
+	xcodebuild -project "$(IOS_PERCEPTION_DIR)/VelocityPerception.xcodeproj" -scheme VelocityPerception \
+		-configuration Release -destination 'generic/platform=iOS' \
+		-derivedDataPath "$(IOS_PERCEPTION_BUILD_DIR)" CODE_SIGNING_ALLOWED=NO \
+		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" build
+
+test-ios-perception:
+	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
+		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
+			"$(IOS_PERCEPTION_DIR)/App/ReplayCaptureReader.swift" "$(IOS_PERCEPTION_DIR)/Tests/InspectionSmoke.swift" \
+			-o "$$scratch/inspection-smoke"; "$$scratch/inspection-smoke"
+
+test-ios:
+	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
+		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
+			$(IOS_DIR)/App/CaptureStorage.swift $(IOS_DIR)/App/CaptureNetwork.swift $(IOS_DIR)/App/UDPRecorder.swift \
+			$(IOS_DIR)/App/PacketMonitor.swift \
+			$(IOS_DIR)/Tests/RecorderSmoke.swift $(IOS_DIR)/Tests/PCAPNGSmoke.swift \
+			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
+
+test-ios-ui:
+	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+		-destination "$(IOS_TEST_DESTINATION)" -derivedDataPath "$(IOS_BUILD_DIR)" \
+		-parallel-testing-enabled NO ONLY_ACTIVE_ARCH=YES test
+
+archive-ios:
+	bash $(IOS_DIR)/scripts/testflight.sh "$(VERSION)" archive
+
+testflight-ios:
+	bash $(IOS_DIR)/scripts/testflight.sh "$(VERSION)" upload
+
 # Build macOS LiDAR visualiser (requires macOS and Xcode)
 VISUALISER_DIR = tools/visualiser-macos
 MAC_CONFIG ?= Release
@@ -1189,6 +1243,7 @@ PYTHON_TEST_PATHS = \
 	scripts/test_static_build_dockerfile.py \
 	scripts/test_verify_embedded_docs_server.py \
 	scripts/test_update_packaging.py \
+	tools/s2-archive/test_audit_survey_boxes.py \
 	tools/s2-archive/test_backfill_track_peaks.py \
 	tools/s2-archive/test_export_static_pcaps.py \
 	tools/s2-archive/test_publish_scenes.py \
@@ -2931,7 +2986,7 @@ profile-macos-lidar:
 		--sensor $${SENSOR:-hesai-pandar40p} \
 		--base-url $${BASE_URL:-http://127.0.0.1:8080}
 
-# PCAP capture statistics — frame rate, RPM, duration, track counts
+# PCAP capture statistics — packet continuity, rotation timing and receipt jitter
 # Accepts a single file or a directory (recursively finds .pcap/.pcapng)
 # Usage:
 #   make run-pcap-stats PCAP=capture.pcap
@@ -2945,7 +3000,7 @@ run-pcap-stats:
 		exit 1; \
 	fi
 	@if [ -d "$(PCAP)" ]; then \
-		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) | sort); \
+		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) ! -name '._*' | sort); \
 		if [ -z "$$files" ]; then \
 			echo "No .pcap/.pcapng files found in $(PCAP)"; \
 			exit 1; \
@@ -2975,7 +3030,7 @@ run-pcap-stats-10s:
 		exit 1; \
 	fi
 	@if [ -d "$(PCAP)" ]; then \
-		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) | sort); \
+		files=$$(find "$(PCAP)" -type f \( -name '*.pcap' -o -name '*.pcapng' \) ! -name '._*' | sort); \
 		if [ -z "$$files" ]; then \
 			echo "No .pcap/.pcapng files found in $(PCAP)"; \
 			exit 1; \

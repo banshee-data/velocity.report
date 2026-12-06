@@ -310,8 +310,10 @@
 			<button
 				type="button"
 				class="rounded border border-neutral-600 bg-neutral-900/80 px-2 py-1 text-xs text-neutral-100 hover:bg-neutral-800"
-				on:click={resetView}>Reset view</button
+				on:click={resetView}
 			>
+				Reset view
+			</button>
 		</div>
 		<div
 			class="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-7rem)] rounded bg-neutral-900/70 px-2 py-1 text-[11px] text-neutral-300"

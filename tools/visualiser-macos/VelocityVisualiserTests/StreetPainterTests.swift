@@ -625,6 +625,31 @@ struct StreetDiffTests {
         #expect(state.canUndo == depth)
     }
 
+    @Test func savedCrosswalkPaintRendersWithBothWidthAndHeight() {
+        let crossing = mark(
+            "crossing", id: "gms:crossing", kind: .surface,
+            [plan(0, 0), plan(5, 0), plan(5, 3), plan(0, 3)],
+            tags: [
+                StreetUseTags.surface: "crossing",
+                StreetUseTags.crosswalkPaint: "[[1,0.5,21,4,0.5,21.5,0.65],[1,2,21,4,2,21.5,0.65]]",
+            ])
+        let saved = StreetUseEditing.feature(of: crossing)
+        let restored = StreetUseEditing.marks(from: [saved]).marks
+        let geometry = StreetPaintStyle.vertices(StreetPaintScene(marks: restored))
+        #expect(
+            restored.first?.tags[StreetUseTags.crosswalkPaint]
+                == saved.tags[StreetUseTags.crosswalkPaint])
+        let stride = 7
+        let white = Swift.stride(from: 0, to: geometry.fills.count, by: stride).filter { i in
+            geometry.fills[i + 3..<i + stride].allSatisfy { $0 == 1 }
+        }
+        #expect(white.count == 12)
+        let firstStripe = white.prefix(6)
+        #expect(firstStripe.contains { abs(geometry.fills[$0 + 1] - 0.175) < 0.0001 })
+        #expect(firstStripe.contains { abs(geometry.fills[$0 + 1] - 0.825) < 0.0001 })
+        #expect(firstStripe.contains { abs(geometry.fills[$0 + 2] - 21.65) < 0.0001 })
+    }
+
     @Test func featuresReadBackAsMarks() {
         var ring = Gerardus_Align_V1alpha1_StreetUseFeature()
         ring.featureID = "gms:a"
@@ -923,6 +948,44 @@ struct StreetStyleTests {
         // Dragged 40 points east and 10 down at 0.1 m a point.
         #expect(close(painter.plan!.centre, before + plan(-4, 1), 1e-9))
         #expect(sink.cameras.count >= 2)
+    }
+
+    @Test func streetPainterPlacesAndClearsACrossingSurface() async throws {
+        let (painter, _, service, _) = await placedPainter()
+        #expect(StreetUseTags.surfaces.contains("crossing"))
+        painter.setPainting(true)
+        painter.tool = .surface
+        painter.fields.surface = "crossing"
+        click(painter, plan(-2, -4))
+        click(painter, plan(2, -4))
+        click(painter, plan(2, 4))
+        click(painter, plan(-2, 4))
+        painter.finishDrawing()
+
+        await painter.save(author: "Reviewer")
+        let saved = try #require(painter.edit.marks.first)
+        #expect(saved.tags["surface"] == "crossing")
+        #expect(saved.kind.closed)
+        #expect(saved.plan.count == 4)
+
+        painter.tool = .select
+        click(painter, plan(0, 0))
+        drag(painter, from: saved.plan[0], to: plan(-3, -3))
+        await painter.save(author: "Reviewer")
+        #expect(service.streetUseEdits.count == 2)
+        let update = try #require(service.streetUseEdits.last?.edits.first)
+        #expect(update.upsert.featureID == saved.featureID)
+        #expect(update.expectedRowID == saved.rowID)
+
+        let edited = try #require(painter.edit.marks.first)
+        click(painter, plan(0, 0))
+        #expect(painter.key(.delete))
+        await painter.save(author: "Reviewer")
+        #expect(service.streetUseEdits.count == 3)
+        let removal = try #require(service.streetUseEdits.last?.edits.first)
+        #expect(removal.removeFeatureID == saved.featureID)
+        #expect(removal.expectedRowID == edited.rowID)
+        #expect(painter.edit.marks.isEmpty)
     }
 
     @Test func saveNeedsAnAuthorAndSendsTheDiffAsOneEdit() async throws {

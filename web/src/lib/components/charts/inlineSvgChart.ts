@@ -1,3 +1,5 @@
+import { speedHarmSegments } from '$scene/speed-harm.js';
+
 export type InlineSvgChartTheme = 'light' | 'dark';
 export type InlineSvgChartThemeMode = 'source' | 'dashboard';
 
@@ -95,7 +97,7 @@ export function transformInlineSvgChartSvg(
 	theme: InlineSvgChartTheme,
 	colours: InlineSvgChartDarkColours = defaultDarkColours
 ): string {
-	if (theme === 'light') {
+	if (theme === 'light' && !sourceSvg.includes('data-speed-from-mph=')) {
 		return sourceSvg;
 	}
 
@@ -112,6 +114,10 @@ export function transformInlineSvgChartSvg(
 	}
 
 	const namespace = root.namespaceURI ?? 'http://www.w3.org/2000/svg';
+	if (theme === 'light') {
+		paintSpeedBins(root, namespace);
+		return new XMLSerializer().serializeToString(root);
+	}
 	const background = documentSvg.createElementNS(namespace, 'rect');
 	background.setAttribute('x', '0');
 	background.setAttribute('y', '0');
@@ -165,7 +171,41 @@ export function transformInlineSvgChartSvg(
 		}
 	}
 
+	paintSpeedBins(root, namespace);
 	return new XMLSerializer().serializeToString(root);
+}
+
+function paintSpeedBins(root: Element, namespace: string) {
+	const bins = root.querySelectorAll('rect[data-speed-from-mph][data-speed-to-mph]');
+	if (!bins.length) return;
+	const doc = root.ownerDocument;
+	const defs = doc.createElementNS(namespace, 'defs');
+	bins.forEach((rect, index) => {
+		const from = Number(rect.getAttribute('data-speed-from-mph'));
+		const to = Number(rect.getAttribute('data-speed-to-mph'));
+		if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to <= from) return;
+		const segments = speedHarmSegments(from, to);
+		if (segments.length === 1) {
+			const [{ band }] = segments;
+			rect.setAttribute('fill', band.fillCss);
+			if (band.key === 'extreme') rect.setAttribute('stroke', band.css);
+			return;
+		}
+		const gradient = doc.createElementNS(namespace, 'linearGradient');
+		const id = `inline-speed-bin-${index}`;
+		gradient.setAttribute('id', id);
+		for (const { start, end, band } of segments) {
+			for (const mph of [start, end]) {
+				const stop = doc.createElementNS(namespace, 'stop');
+				stop.setAttribute('offset', String((mph - from) / (to - from)));
+				stop.setAttribute('stop-color', band.fillCss);
+				gradient.append(stop);
+			}
+		}
+		defs.append(gradient);
+		rect.setAttribute('fill', `url(#${id})`);
+	});
+	if (defs.childElementCount) root.prepend(defs);
 }
 
 function resolveInlineSvgChartDarkColour(

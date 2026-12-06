@@ -180,6 +180,8 @@ export function normaliseVantages(list) {
  *   as opposed to the drone flight doing it. Something has to give way, and it
  *   is not going to be the person: a drag overwritten 16 ms later reads as a
  *   broken control.
+ * @param {(event: KeyboardEvent) => boolean} [opts.onPlaybackKey] handles keys
+ *   reserved for playback by the host.
  */
 export function createSceneCamera({
   camera,
@@ -187,8 +189,10 @@ export function createSceneCamera({
   THREE,
   onChange,
   onUserInput,
+  onPlaybackKey,
   wheelZoomNeedsModifier,
   onWheelPassed,
+  inputEnabled = true,
 }) {
   const target = new THREE.Vector3(0, 0, 0);
 
@@ -269,7 +273,7 @@ export function createSceneCamera({
    * Frames a bounding box, and makes that framing the reference the zoom
    * presets and limits are relative to.
    */
-  function frame({ centerX, centerZ, groundY, span }) {
+  function frame({ centerX, centerZ, groundY, span, orbitDistanceM }) {
     // Look at the sensor, not at the middle of what it happened to see.
     //
     // The observed area is whatever the street gave back — long down one
@@ -297,6 +301,13 @@ export function createSceneCamera({
     state.distance = state.baseDistance;
     minDistance = Math.max(MIN_DISTANCE, span * 0.05);
     maxDistance = state.baseDistance * 4;
+    if (Number.isFinite(orbitDistanceM) && orbitDistanceM > 0) {
+      minDistance = Math.max(
+        MIN_DISTANCE,
+        Math.min(minDistance, orbitDistanceM),
+      );
+      maxDistance = Math.max(maxDistance, orbitDistanceM);
+    }
     apply();
   }
 
@@ -305,12 +316,15 @@ export function createSceneCamera({
    * because the drone flies through positions that lie between two named
    * vantages and so have no id of their own.
    */
-  function applyVantage(v) {
+  function applyVantage(v, { distanceM } = {}) {
     if (!v) return null;
     state.azimuth = deg(v.azimuth_deg ?? 0);
     state.polar = deg(v.polar_deg ?? 55);
     state.levelOrbit = v.level_orbit === true;
-    state.distance = state.baseDistance * (v.zoom || 1);
+    state.distance =
+      Number.isFinite(distanceM) && distanceM > 0
+        ? distanceM
+        : state.baseDistance * (v.zoom || 1);
     // Offsets shift the look-at point across the ground, so a vantage can
     // centre on one approach rather than the middle of the junction.
     const dx = v.offset_x ?? 0,
@@ -405,6 +419,7 @@ export function createSceneCamera({
 
   function onPointerDown(e) {
     onUserInput?.();
+    if (onPlaybackKey) element.focus({ preventScroll: true });
     // Same reasoning as the timeline strip: capture helps a drag continue
     // outside the canvas, but must not be able to abort the gesture.
     try {
@@ -462,17 +477,12 @@ export function createSceneCamera({
     e.preventDefault();
   }
 
-  // touch-action:none is what stops the browser scrolling the page instead
-  // of handing us the gesture.
-  element.style.touchAction = "none";
-  element.addEventListener("pointerdown", onPointerDown);
-  element.addEventListener("pointermove", onPointerMove, { passive: false });
-  element.addEventListener("pointerup", onPointerUp);
-  element.addEventListener("pointercancel", onPointerUp);
-  element.addEventListener("wheel", onWheel, { passive: false });
-
   /** Keyboard access, so the viewport is not mouse-and-touch only. */
   function onKeyDown(e) {
+    if (onPlaybackKey?.(e)) {
+      e.preventDefault();
+      return;
+    }
     const step = 24;
     switch (e.key) {
       case "ArrowLeft":
@@ -501,7 +511,15 @@ export function createSceneCamera({
     onUserInput?.();
     e.preventDefault();
   }
-  element.addEventListener("keydown", onKeyDown);
+  if (inputEnabled) {
+    element.style.touchAction = "none";
+    element.addEventListener("pointerdown", onPointerDown);
+    element.addEventListener("pointermove", onPointerMove, { passive: false });
+    element.addEventListener("pointerup", onPointerUp);
+    element.addEventListener("pointercancel", onPointerUp);
+    element.addEventListener("wheel", onWheel, { passive: false });
+    element.addEventListener("keydown", onKeyDown);
+  }
 
   apply();
 
@@ -514,16 +532,45 @@ export function createSceneCamera({
     get groundPoint() {
       return [home.x, home.y, home.z];
     },
+    groundHeightAt(x, z) {
+      return surface?.heightAt(x, z) ?? null;
+    },
     get target() {
       return target.clone();
+    },
+    get orbitDistanceM() {
+      return state.distance;
     },
     get upSensor() {
       return [basis.up[0], -basis.up[2], basis.up[1]];
     },
     frame,
     applyPreset,
+    orbitRadius(view) {
+      const polar = Math.min(
+        view.level_orbit ? Math.PI / 2 : MAX_POLAR,
+        Math.max(MIN_POLAR, deg(view.polar_deg)),
+      );
+      const distance = Math.min(
+        maxDistance,
+        Math.max(minDistance, state.baseDistance * (view.zoom || 1)),
+      );
+      return distance * Math.sin(polar);
+    },
     applyVantage,
     currentVantage,
+    lockOrbitToView() {
+      if (state.levelOrbit) return;
+      const [x, y, z] = basis.toLevel([
+        camera.position.x - target.x,
+        camera.position.y - target.y,
+        camera.position.z - target.z,
+      ]);
+      // Absorb the terrain's current height into the orbit before turning.
+      state.distance = Math.hypot(x, y, z);
+      state.polar = Math.atan2(Math.hypot(x, z), y);
+      state.levelOrbit = true;
+    },
     turnAzimuth(radians) {
       state.azimuth += radians;
       apply();

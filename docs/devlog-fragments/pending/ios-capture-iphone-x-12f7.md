@@ -1,0 +1,1 @@
+- Lowered the p-Capture minimum to iOS and iPadOS 16 for the iPhone X field trial. Kept the live chart, gauge and tap-to-inspect behaviour, and added a CI check for the built app's minimum OS.

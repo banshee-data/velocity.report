@@ -41,8 +41,10 @@
 							<button
 								type="button"
 								class="shrink-0 text-xs text-sky-800 underline"
-								on:click={() => copy(pack.path)}>{copied === pack.path ? 'Copied' : 'Copy'}</button
+								on:click={() => copy(pack.path)}
 							>
+								{copied === pack.path ? 'Copied' : 'Copy'}
+							</button>
 						</div>
 					{/if}
 				{/each}
@@ -56,8 +58,9 @@
 							type="button"
 							class="shrink-0 text-xs text-sky-800 underline"
 							on:click={() => copy(h.packs[0].vrlog ?? '')}
-							>{copied === h.packs[0].vrlog ? 'Copied' : 'Copy'}</button
 						>
+							{copied === h.packs[0].vrlog ? 'Copied' : 'Copy'}
+						</button>
 					</div>
 				</li>
 			{/if}

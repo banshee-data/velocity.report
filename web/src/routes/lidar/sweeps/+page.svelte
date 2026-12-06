@@ -384,9 +384,9 @@
 								</span>
 							</div>
 							<div class="mt-1 flex items-center justify-between">
-								<code class="text-surface-content/70 text-xs"
-									>{sweep.sweep_id.substring(0, 12)}</code
-								>
+								<code class="text-surface-content/70 text-xs">
+									{sweep.sweep_id.substring(0, 12)}
+								</code>
 								<span class="text-surface-content/50 text-xs">
 									{formatDuration(sweep.started_at, sweep.completed_at)}
 								</span>
@@ -394,29 +394,31 @@
 							{#if sweep.clip_id || sweep.pcap_file || sweep.objective_name}
 								<div class="text-surface-content/60 mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
 									{#if sweep.clip_id}
-										<span class="whitespace-nowrap"
-											>clip
+										<span class="whitespace-nowrap">
+											clip
 											<!-- eslint-disable svelte/no-navigation-without-resolve -->
 											<a
 												href={clipHref(sweep.clip_id)}
 												class="text-primary hover:underline"
-												on:click|stopPropagation>{clipName(sweep.clip_id)}</a
+												on:click|stopPropagation
 											>
+												{clipName(sweep.clip_id)}
+											</a>
 											<!-- eslint-enable svelte/no-navigation-without-resolve -->
 										</span>
 									{:else if sweep.pcap_file}
-										<span class="whitespace-nowrap" title={sweep.pcap_file}
-											>capture <span class="text-surface-content/80"
-												>{basename(sweep.pcap_file)}</span
-											></span
-										>
+										<span class="whitespace-nowrap" title={sweep.pcap_file}>
+											capture <span class="text-surface-content/80">
+												{basename(sweep.pcap_file)}
+											</span>
+										</span>
 									{/if}
 									{#if sweep.objective_name}
-										<span class="whitespace-nowrap"
-											>objective <span class="text-surface-content/80"
-												>{objectiveText(sweep.objective_name)}</span
-											></span
-										>
+										<span class="whitespace-nowrap">
+											objective <span class="text-surface-content/80">
+												{objectiveText(sweep.objective_name)}
+											</span>
+										</span>
 									{/if}
 								</div>
 							{/if}
@@ -492,9 +494,9 @@
 							<div class="flex justify-between">
 								<span class="text-surface-content/60">Clip</span>
 								<!-- eslint-disable svelte/no-navigation-without-resolve -->
-								<a href={clipHref(selectedSummary.clip_id)} class="text-primary hover:underline"
-									>{clipName(selectedSummary.clip_id)}</a
-								>
+								<a href={clipHref(selectedSummary.clip_id)} class="text-primary hover:underline">
+									{clipName(selectedSummary.clip_id)}
+								</a>
 								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							</div>
 						{:else if selectedSummary?.pcap_file}
@@ -534,8 +536,10 @@
 									<!-- eslint-disable svelte/no-navigation-without-resolve -->
 									<a
 										href={`${resolve('/lidar/runs')}?${runQuery(labelRunId)}`}
-										class="text-primary ml-1 font-normal underline">Open run →</a
+										class="text-primary ml-1 font-normal underline"
 									>
+										Open run →
+									</a>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								{/if}
 							</p>
@@ -582,9 +586,9 @@
 										{#each params as [key, val] (key)}
 											<tr>
 												<td class="text-surface-content/70 py-0.5 pr-3 font-mono">{key}</td>
-												<td class="text-surface-content py-0.5 text-right font-mono font-medium"
-													>{val}</td
-												>
+												<td class="text-surface-content py-0.5 text-right font-mono font-medium">
+													{val}
+												</td>
 											</tr>
 										{/each}
 									</tbody>
@@ -601,9 +605,9 @@
 												{#each metrics as [key, val] (key)}
 													<tr>
 														<td class="text-surface-content/70 py-0.5 pr-3 font-mono">{key}</td>
-														<td class="text-surface-content/50 py-0.5 text-right font-mono"
-															>{val}</td
-														>
+														<td class="text-surface-content/50 py-0.5 text-right font-mono">
+															{val}
+														</td>
 													</tr>
 												{/each}
 											</tbody>
@@ -677,9 +681,9 @@
 									{#if components.label_coverage_confidence != null}
 										<div class="mb-3 text-xs">
 											<span class="text-surface-content/60">Label Coverage:</span>
-											<span class="ml-2"
-												>{(components.label_coverage_confidence * 100).toFixed(1)}%</span
-											>
+											<span class="ml-2">
+												{(components.label_coverage_confidence * 100).toFixed(1)}%
+											</span>
 										</div>
 									{/if}
 									<table class="w-full text-xs">
@@ -694,12 +698,12 @@
 											{#each SCORE_METRICS as [label, key] (key)}
 												<tr class="border-surface-content/5 border-b">
 													<td class="px-2 py-1">{label}</td>
-													<td class="px-2 py-1 text-right font-mono"
-														>{components[key]?.toFixed(4) ?? '—'}</td
-													>
-													<td class="text-surface-content/60 px-2 py-1 text-right font-mono"
-														>{components.weights_used?.[key]?.toFixed(2) ?? '—'}</td
-													>
+													<td class="px-2 py-1 text-right font-mono">
+														{components[key]?.toFixed(4) ?? '—'}
+													</td>
+													<td class="text-surface-content/60 px-2 py-1 text-right font-mono">
+														{components.weights_used?.[key]?.toFixed(2) ?? '—'}
+													</td>
 												</tr>
 											{/each}
 										</tbody>

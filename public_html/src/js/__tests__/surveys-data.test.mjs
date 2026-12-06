@@ -4,6 +4,10 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync, gunzipSync } from "node:zlib";
+
+import { MPS_TO_MPH } from "../survey-model.js";
+import { isSavedTravelLane, savedLaneStrokes } from "../scene-lane-markings.js";
 
 const require = createRequire(import.meta.url);
 const { loadSurveys, readSurveyDRAC } = require("../../_data/surveys.js");
@@ -11,16 +15,140 @@ const { marks } = require("../../../../tools/s2-archive/map-marks.json");
 const markLimit = new Map(marks.map((m) => [m.id, m.speed_limit_mph]));
 const markById = new Map(marks.map((m) => [m.id, m]));
 
+test("all 24 street surveys ship placed, drawable travel lanes", async () => {
+  const surveys = await loadSurveys();
+  const streets = surveys.sceneSites.filter(({ listed }) => listed);
+  assert.ok(streets.length >= 24);
+  assert.equal(surveys.featuredSite.id, "marina-broderick");
+  assert.equal(surveys.featuredSite.page, "/surveys/marina-broderick/");
+
+  for (const { id } of streets) {
+    const assets = new URL(`../../scenes/${id}/assets/`, import.meta.url);
+    const collection = JSON.parse(
+      gunzipSync(
+        fs.readFileSync(new URL("vectors/vectors.geojson.gz", assets)),
+      ),
+    );
+    const placement = JSON.parse(
+      fs.readFileSync(new URL("placement.json", assets), "utf8"),
+    );
+    assert.equal(
+      collection.placement.record_id,
+      placement.record.record_id,
+      id,
+    );
+    assert.equal(collection.units.length, "m", id);
+    const laneSource =
+      id === "lombard-laguna" ? "survey-repeat-passes" : "operator";
+    const source = collection.sources.find((s) => s.id === laneSource);
+    assert.ok(source, id);
+    if (laneSource === "operator") assert.equal(source.kind, "operator", id);
+
+    const lanes = collection.features.filter(isSavedTravelLane);
+    assert.ok(lanes.length > 0, id);
+    assert.equal(lanes.length, collection.layers.street_use, id);
+    assert.equal(new Set(lanes.map((f) => f.id)).size, lanes.length, id);
+    for (const { geometry, properties: p } of lanes) {
+      assert.equal(p.evidence_status, "inferred", id);
+      assert.deepEqual(p.source_ids, [laneSource], id);
+      assert.ok(
+        Number.isFinite(Number(p.width_m)) && Number(p.width_m) > 0,
+        id,
+      );
+      assert.ok(
+        Number.isFinite(Number(p.bearing_deg)) && p.bearing_deg !== "",
+        id,
+      );
+      assert.match(p.bound, /^(N|NE|E|SE|S|SW|W|NW)$/);
+      assert.ok(
+        geometry.coordinates.every(
+          (xyz) => xyz.length === 3 && xyz.every(Number.isFinite),
+        ),
+        id,
+      );
+    }
+    assert.ok(
+      savedLaneStrokes(collection).some(
+        ({ kind, positions }) => kind === "chevrons" && positions.length > 0,
+      ),
+      id,
+    );
+
+    const directed = (street, bound) =>
+      lanes.filter(
+        ({ properties: p }) => p.street === street && p.bound === bound,
+      );
+    const joins = (outgoing, incoming) =>
+      outgoing !== incoming &&
+      Math.hypot(...incoming[0].map((v, i) => v - outgoing.at(-1)[i])) <= 0.75;
+
+    if (id === "embarcadero-broadway") {
+      const northwest = directed("THE EMBARCADERO", "NW").map(
+        ({ geometry }) => geometry.coordinates,
+      );
+      assert.ok(northwest.length >= 6);
+      const crossing = northwest.filter(
+        (line) =>
+          northwest.some((a) => joins(a, line)) &&
+          northwest.some((b) => joins(line, b)),
+      );
+      assert.ok(
+        crossing.length >= 2,
+        "both northwest paths cross the junction",
+      );
+      assert.ok(directed("THE EMBARCADERO", "SE").length >= 2);
+      assert.ok(directed("BROADWAY", "NE").length >= 1);
+      assert.ok(directed("BROADWAY", "SW").length >= 1);
+    }
+
+    if (id === "columbus-north-point") {
+      assert.ok(directed("NORTH POINT ST", "E").length >= 2);
+      assert.ok(directed("NORTH POINT ST", "W").length >= 2);
+      assert.ok(directed("COLUMBUS AVE", "SE").length >= 1);
+      const northbound = directed("COLUMBUS AVE", "NW").map(
+        ({ geometry }) => geometry.coordinates,
+      );
+      assert.ok(
+        northbound.some((a) => northbound.some((b) => joins(a, b))),
+        "the northbound Columbus lane continues across the junction",
+      );
+    }
+
+    if (id === surveys.featuredSite.id) {
+      const directions = lanes.map(({ properties: p }) =>
+        p.lane_type === "turn" ? "turn" : `${p.street} ${p.bound}`,
+      );
+      assert.deepEqual(directions.sort(), [
+        "BRODERICK ST N",
+        "BRODERICK ST S",
+        "MARINA BLVD E",
+        "MARINA BLVD E",
+        "MARINA BLVD W",
+        "MARINA BLVD W",
+        "turn",
+      ]);
+    }
+  }
+});
+
 // The build-time data file reads the published scene assets, so this test
 // holds the conventions it relies on against the real tree.
 test("every published survey site resolves to a recording with a speed summary", async () => {
   const surveys = await loadSurveys();
-  assert.ok(surveys.sites.length >= 25);
+  assert.ok(surveys.sites.length >= 24);
+  assert.ok(!surveys.sites.some(({ id }) => id === "soma1"));
+  assert.ok(!surveys.playbackSites.some(({ id }) => id === "soma1"));
+  assert.equal(surveys.pickerById.soma1, undefined);
+  assert.ok(surveys.sceneSites.some(({ id }) => id === "soma1"));
   assert.equal(surveys.totals.sites, surveys.sites.length);
   for (const site of surveys.sites.filter((s) => s.published)) {
     assert.ok(site.recordings.length >= 1, `${site.id} has no recording`);
     assert.ok(site.latest.speed, `${site.id} has no speed summary`);
     assert.ok(site.latest.hasPlayback, `${site.id} has no 3D playback`);
+    assert.ok(
+      site.latest.trackTimelineBands.some((bucket) => bucket?.vehicles),
+      `${site.id} has no speed-banded replay timeline`,
+    );
     assert.equal(site.latest.sensor, "lidar");
     assert.match(site.latest.id, /^\d{4}-\d{2}-\d{2}T\d{4}Z$/);
     assert.ok(site.latest.when.minutes > 0);
@@ -65,9 +193,9 @@ test("every published survey site resolves to a recording with a speed summary",
     columbus.latest.raw.download,
     "https://huggingface.co/datasets/banshee-data/sf-street-speeds/resolve/main/raw/lidar/20260902T1320_80858-0f4_columbus-broadway.pcapng?download=true",
   );
-  assert.equal(columbus.latest.speed.count, 1173);
-  assert.equal(columbus.latest.speed.p85, 24.2);
-  assert.equal(columbus.latest.build, "0.5.1-pre52");
+  assert.equal(columbus.latest.speed.count, 1296);
+  assert.equal(columbus.latest.speed.p85, 23.8);
+  assert.equal(columbus.latest.build, "0.5.1-pre53");
   assert.equal(columbus.latest.assetsUrl, "/surveys/columbus-broadway/assets");
   assert.equal(columbus.latest.hasPointCloud, true);
   assert.ok(surveys.pipeline.build);
@@ -116,7 +244,9 @@ function scratch(files) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
-      typeof body === "string" ? body : JSON.stringify(body),
+      typeof body === "string" || Buffer.isBuffer(body)
+        ? body
+        : JSON.stringify(body),
     );
   }
   return root;
@@ -224,6 +354,57 @@ test("a recording links every frames file, outside the page's script data", asyn
     assert.ok(rec.files.every((f) => !f.split("/").at(-1).startsWith(".")));
     const client = surveyView(site, 25).client.recordings.at(-1);
     assert.equal(client.files, undefined);
+  }
+});
+
+test("survey timeline bands average the per-frame counts using current vehicle speeds", async () => {
+  const vehicle = (c, mph) => ({ c, spd: mph / MPS_TO_MPH, mspd: 40 });
+  const frames = [
+    {
+      t: 0,
+      tr: [
+        vehicle("car", 19.99),
+        vehicle("truck", 20),
+        vehicle("bus", 30),
+        vehicle("truck", 40),
+        vehicle("pedestrian", 99),
+      ],
+    },
+    { t: 200000, tr: [vehicle("car", 25.99), vehicle("car", 27)] },
+    { t: 5000000, tr: [vehicle("car", 30)] },
+    { t: 10000000, tr: [] },
+    { t: 15000000, tr: [{ c: "car", spd: null }] },
+  ];
+  const root = scratch({
+    "x/assets/manifest.json": { version: 1 },
+    "x/assets/part-000/header.json": header(NS),
+    "x/assets/part-000/index.json": { chunks: [{ c: 0 }, { c: 1 }] },
+    "x/assets/part-000/timeline.json": {
+      bucket_seconds: 5,
+      buckets: [{ n: 2 }, { n: 2 }, { n: 1 }, { n: 1 }],
+      vehicle_speed: SPEED,
+    },
+    "x/assets/part-000/frames/chunk_0000.ndjson.gz": gzipSync(
+      frames.map((frame) => JSON.stringify(frame)).join("\n"),
+    ),
+  });
+  try {
+    const { byId } = await loadSurveys({ scenesDir: root, index: INDEX });
+    assert.deepEqual(byId.x.latest.vehicleTimelineBands, [
+      {
+        yield: 0,
+        human: 0,
+        neighbourhood: 0.5,
+        over: 1.5,
+        high: 0.5,
+        extreme: 0.5,
+      },
+      null,
+      { yield: 0, human: 0, neighbourhood: 0, over: 0, high: 0, extreme: 0 },
+      null,
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true });
   }
 });
 

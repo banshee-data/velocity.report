@@ -100,214 +100,233 @@ func annotationFramingHalfHeight(
     @Published private(set) var session: AnnotationSession?
     @Published var lastError: String?
 
+    @Published private(set) var isOpening = false
+    let windowID = UUID()
+    weak var window: NSWindow?
+
     private let folderAccess: PackFolderAccess
-    /// Asks the operator for the folder to grant, given where the pack is.
-    /// Injected so the grant flow can be tested without an open panel.
-    private let askForFolder: (URL) -> URL?
-    /// Asks for the folder a pack's label sets live in, the pack's
-    /// parent, when nothing granted so far reaches it.
-    private let askForLabelFolder: (URL) -> URL?
-    /// Held for as long as the session it serves: a save writes the label set
-    /// and the pack's link, so access has to outlive the act of opening.
+    private let askForFolder: ((URL) async -> URL?)?
+    private let askForLabelFolder: ((URL) async -> URL?)?
+    private var openingID: UUID?
+    /// These grants belong to this window's current session, including its next save.
     private var grant: PackFolderGrant?
-    /// The grant on the label sets' folder, when the pack's own does not
-    /// reach it.
     private var labelGrant: PackFolderGrant?
 
     init(
-        folderAccess: PackFolderAccess = PackFolderAccess(), askForFolder: ((URL) -> URL?)? = nil,
-        askForLabelFolder: ((URL) -> URL?)? = nil
+        folderAccess: PackFolderAccess = PackFolderAccess(),
+        askForFolder: ((URL) async -> URL?)? = nil, askForLabelFolder: ((URL) async -> URL?)? = nil
     ) {
         self.folderAccess = folderAccess
-        self.askForFolder = askForFolder ?? AnnotationController.runFolderPanel
-        self.askForLabelFolder = askForLabelFolder ?? AnnotationController.runLabelFolderPanel
+        self.askForFolder = askForFolder
+        self.askForLabelFolder = askForLabelFolder
     }
 
     /// Name of the open pack's directory, for the window's title bar.
     var packName: String? { session?.pack.directory.lastPathComponent }
 
-    /// Opens a pack directory the operator chose, replacing any open session.
-    ///
-    /// No folder grant is involved: choosing the directory in an open panel is
-    /// itself the grant, for as long as the app runs.
-    ///
-    /// Errors are surfaced rather than logged and swallowed: a digest
-    /// mismatch means the indices an operator is about to record would be
-    /// recorded against different bytes, and that has to be visible.
-    func openPack(at directory: URL) { open(directory, holding: nil) }
-
-    /// Opens a pack the server has just written.
-    ///
-    /// The operator never chose this path — it arrived in an HTTP response —
-    /// so the sandbox refuses it until a folder containing it has been
-    /// granted. A remembered folder is used silently; otherwise the operator
-    /// is asked once, and the answer is kept for later launches.
-    func openGeneratedPack(at directory: URL) {
-        openGranting(
-            directory,
-            declined: "The pack was written to \(directory.path), but the app has not been given "
-                + "access to that folder. Generate again to grant it, or open the pack with "
-                + "Open Annotation Pack.")
+    /// Opens a folder already granted by a user selection.
+    func openPack(at directory: URL) async {
+        await opening { id in await open(directory, holding: nil, id: id) }
     }
 
-    /// Opens a pack the operator did not choose in a panel: with a remembered
-    /// folder if one holds it, and otherwise after asking for the folder
-    /// holding it, once, and remembering the answer.
-    private func openGranting(_ directory: URL, declined: String) {
-        if let remembered = folderAccess.beginAccess(for: directory) {
-            open(directory, holding: remembered)
-            return
+    /// A generated or typed path needs a remembered or explicit folder grant.
+    func openGeneratedPack(at directory: URL) async {
+        await opening { id in
+            if let remembered = folderAccess.beginAccess(for: directory) {
+                await open(directory, holding: remembered, id: id)
+                return
+            }
+            let parent = directory.deletingLastPathComponent()
+            let selected: URL?
+            if let askForFolder {
+                selected = await askForFolder(parent)
+            } else {
+                selected = await chooseFolder(
+                    startingAt: parent, prompt: "Grant Access",
+                    message: "Grant access to the folder containing this annotation pack.")
+            }
+            guard openingID == id else { return }
+            guard let selected else {
+                report("Grant access to the folder containing \(directory.path) to open the pack.")
+                return
+            }
+            guard PackFolderAccess.folder(selected, contains: directory) else {
+                report(
+                    "\(selected.lastPathComponent) does not contain the pack at \(directory.path).")
+                return
+            }
+            remember(selected)
+            await open(directory, holding: folderAccess.beginAccess(for: directory), id: id)
         }
-
-        guard let folder = askForFolder(directory.deletingLastPathComponent()) else {
-            report(declined)
-            return
-        }
-        guard PackFolderAccess.folder(folder, contains: directory) else {
-            report(
-                "\(folder.lastPathComponent) does not contain the pack. It is in "
-                    + "\(directory.deletingLastPathComponent().path); grant that folder or one "
-                    + "above it.")
-            return
-        }
-
-        // Failing to remember is not failing to open: the panel has already
-        // granted the folder for this launch. The operator is simply asked
-        // again next time.
-        do { try folderAccess.remember(folder) } catch {
-            annotationLogger.error("Could not remember pack folder \(folder.path): \(error)")
-        }
-        open(directory, holding: folderAccess.beginAccess(for: directory))
     }
 
-    private func open(_ directory: URL, holding newGrant: PackFolderGrant?) {
-        grant?.end()
-        labelGrant?.end()
-        grant = newGrant
-        labelGrant = nil
+    func choosePack() async {
+        await opening { id in
+            guard
+                let chosen = await chooseFolder(
+                    startingAt: session?.pack.directory.deletingLastPathComponent(),
+                    prompt: "Open Pack",
+                    message: "Choose an annotation pack folder containing manifest.json."),
+                openingID == id
+            else { return }
+            await open(chosen, holding: nil, id: id)
+        }
+    }
+
+    private func opening(_ action: (UUID) async -> Void) async {
+        guard openingID == nil else { return }
+        let id = UUID()
+        openingID = id
+        isOpening = true
+        await action(id)
+        if openingID == id {
+            openingID = nil
+            isOpening = false
+        }
+    }
+
+    // These reads can verify and decode an entire capture or label journal. Run
+    // them on the concurrent executor even when called from the main actor.
+    #if compiler(>=6.2)
+        @concurrent
+    #endif
+
+    private nonisolated static func readPack(
+        _ directory: URL
+    ) async throws -> sending AnnotationPack { try AnnotationPack.open(directory: directory) }
+
+    #if compiler(>=6.2)
+        @concurrent
+    #endif
+
+    private nonisolated static func prepareMembership(
+        _ pack: sending AnnotationPack, readOnlyReason: String?
+    ) async throws -> sending AnnotationSession.PreparedMembership {
+        try AnnotationSession.PreparedMembership(pack: pack, readOnlyReason: readOnlyReason)
+    }
+
+    private func open(_ directory: URL, holding newGrant: PackFolderGrant?, id: UUID) async {
+        var committed = false
+        var newLabelGrant: PackFolderGrant?
+        defer {
+            if !committed {
+                newGrant?.end()
+                newLabelGrant?.end()
+            }
+        }
         do {
-            let pack = try AnnotationPack.open(directory: directory)
-            let store = LabelSetMembership(pack: pack)
-            store.accessRefusal = labelFolderAccess(for: pack, labelSet: store.labelSetLocation)
-            let opened = try AnnotationSession(pack: pack, store: store)
+            let pack = try await Self.readPack(directory)
+            guard openingID == id else { return }
+            let access = await labelFolderAccess(for: pack, packGrant: newGrant, id: id)
+            newLabelGrant = access.grant
+            guard openingID == id else { return }
+            let prepared = try await Self.prepareMembership(pack, readOnlyReason: access.reason)
+            guard openingID == id else { return }
+            // Menu commands can still edit the previous session while the
+            // replacement is loading. Proposal generation can stop when the
+            // session closes, so it need not hold up an otherwise clean switch.
+            guard session?.navigationGuard(includingProposalGeneration: false) == nil else {
+                report(
+                    "Save your edits or finish the current operation before opening \(directory.lastPathComponent)."
+                )
+                return
+            }
+            let opened = try AnnotationSession(pack: prepared.store.pack, prepared: prepared)
+            releaseSession()
+            grant = newGrant
+            labelGrant = newLabelGrant
             session = opened
+            committed = true
             opened.refreshLabelChecks()
-            if !ProposalLayerStore(pack: pack).hasLayers { Task { await opened.proposeObjects() } }
+            if !ProposalLayerStore(pack: opened.pack).hasLayers {
+                Task { await opened.proposeObjects() }
+            }
             lastError = nil
             annotationLogger.info("Opened annotation pack \(directory.lastPathComponent)")
         } catch {
-            session = nil
-            grant?.end()
-            grant = nil
-            labelGrant?.end()
-            labelGrant = nil
-            lastError = "Could not open \(directory.lastPathComponent): \(error)"
+            guard openingID == id else { return }
+            report("Could not open \(directory.lastPathComponent): \(error)")
             annotationLogger.error("Failed to open annotation pack: \(error)")
         }
     }
 
-    /// Makes sure a pack's label set can be written: it lives in the pack's
-    /// capture folder, beside packs/ or around a view's views/ folder, which
-    /// a grant on the pack alone does not reach. Returns why saving
-    /// is impossible, or nil.
-    ///
-    /// Asked at opening rather than at the first save, because a save that
-    /// fails for want of a folder grant fails after the operator has done
-    /// the work.
-    private func labelFolderAccess(for pack: AnnotationPack, labelSet: URL) -> String? {
-        // The first save may make the capture folder itself, for a pack
-        // outside the layout: then the folder that will hold it is the one
-        // to be granted.
+    /// Ask about a linked journal before editing so a first save can use it.
+    private func labelFolderAccess(
+        for pack: AnnotationPack, packGrant: PackFolderGrant?, id: UUID
+    ) async -> (reason: String?, grant: PackFolderGrant?) {
+        let labelSet = LabelSetMembership(pack: pack).labelSetLocation
         var folder = LabelSetMembership.writeFolder(
             captureDirectory: pack.captureDirectory, labelSet: labelSet)
         while !FileManager.default.fileExists(atPath: folder.path), folder.pathComponents.count > 1
         { folder = folder.deletingLastPathComponent() }
-        if let grant, PackFolderAccess.folder(grant.folder, contains: folder) { return nil }
-        if let remembered = folderAccess.beginAccess(for: folder) {
-            labelGrant = remembered
-            return nil
+        if let packGrant, PackFolderAccess.folder(packGrant.folder, contains: folder) {
+            return (nil, nil)
         }
-        if FileManager.default.isWritableFile(atPath: folder.path) { return nil }
-        if let chosen = askForLabelFolder(folder), PackFolderAccess.folder(chosen, contains: folder)
-        {
-            do { try folderAccess.remember(chosen) } catch {
-                annotationLogger.error("Could not remember label folder \(chosen.path): \(error)")
-            }
-            labelGrant = folderAccess.beginAccess(for: folder)
-            if labelGrant != nil || FileManager.default.isWritableFile(atPath: folder.path) {
-                return nil
-            }
+        if let remembered = folderAccess.beginAccess(for: folder) { return (nil, remembered) }
+        if FileManager.default.isWritableFile(atPath: folder.path) { return (nil, nil) }
+
+        let chosen: URL?
+        if let askForLabelFolder {
+            chosen = await askForLabelFolder(folder)
+        } else {
+            chosen = await chooseFolder(
+                startingAt: folder, prompt: "Grant Access",
+                message: "Grant access to the folder holding this pack’s saved labels.")
         }
-        return "Read only: this pack's labels are kept in \(labelSet.path), and the app has not "
-            + "been given \(folder.path). Open the pack again and grant that folder to save."
+        guard openingID == id else { return (nil, nil) }
+        if let chosen, PackFolderAccess.folder(chosen, contains: folder) {
+            remember(chosen)
+            if let remembered = folderAccess.beginAccess(for: folder) { return (nil, remembered) }
+            if FileManager.default.isWritableFile(atPath: folder.path) { return (nil, nil) }
+        }
+        return (
+            "Read only: this pack’s labels are kept in \(labelSet.path). Reopen the pack and grant access to \(folder.path) to save.",
+            nil
+        )
     }
 
-    /// Shows a failure in the open window, where the operator is looking, or
-    /// in the empty one when no pack is open.
+    private func remember(_ folder: URL) {
+        do { try folderAccess.remember(folder) } catch {
+            annotationLogger.error("Could not remember annotation folder \(folder.path): \(error)")
+        }
+    }
+
     private func report(_ message: String) {
         if let session { session.report(message) } else { lastError = message }
     }
 
-    /// The production `askForFolder`: a directory panel opened on the folder
-    /// the pack was written to, so granting it is a single click.
-    private static func runFolderPanel(suggested: URL) -> URL? {
+    private func chooseFolder(
+        startingAt directory: URL?, prompt: String, message: String
+    ) async -> URL? {
+        guard let window, window.isVisible else { return nil }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.directoryURL = suggested
-        panel.prompt = "Grant Access"
-        panel.message =
-            "The pack is in this folder. Grant access so it can be opened and its "
-            + "annotations saved. You will not be asked again for packs here."
-        guard panel.runModal() == .OK else { return nil }
-        return panel.url
+        panel.directoryURL = directory
+        panel.prompt = prompt
+        panel.message = message
+        let result = await panel.beginSheetModal(for: window)
+        return result == .OK ? panel.url : nil
     }
 
-    /// The production `askForLabelFolder`. Never shown under test, where no
-    /// one is there to answer it.
-    private static func runLabelFolderPanel(suggested: URL) -> URL? {
-        guard !AppState.isRunningUnderXCTest else { return nil }
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        panel.directoryURL = suggested
-        panel.prompt = "Grant Access"
-        panel.message =
-            "Labels for this pack are kept beside it, in this folder, so every run of the "
-            + "capture can share them. Grant access to this folder to save."
-        guard panel.runModal() == .OK else { return nil }
-        return panel.url
-    }
-
-    /// Prompts for a pack directory.
-    ///
-    /// A directory rather than a file: a pack is manifest.json, samples.json
-    /// and points.bin together, and the digests bind them, so letting an
-    /// operator pick one file of the three could only ever be the start of an
-    /// error message.
-    func choosePack() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Open Pack"
-        panel.message = "Choose an annotation pack directory (containing manifest.json)."
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        openPack(at: url)
-    }
-
-    func close() {
+    private func releaseSession() {
+        session?.endProposalGeneration()
         session = nil
-        lastError = nil
         grant?.end()
         grant = nil
         labelGrant?.end()
         labelGrant = nil
     }
+
+    func close() {
+        openingID = nil
+        isOpening = false
+        releaseSession()
+        lastError = nil
+    }
+
 }
 
 // MARK: - Window
@@ -316,6 +335,8 @@ func annotationFramingHalfHeight(
 struct AnnotationWindow: View {
     @StateObject private var controller = AnnotationController()
     @State private var showGenerateSheet = false
+    @State private var showPathSheet = false
+    @State private var pendingPack: URL?
     @EnvironmentObject private var appState: AppState
     /// The clip the open pack's run was made from, read when a pack opens,
     /// with the session it was read for: a slow lookup for one pack is never
@@ -341,26 +362,41 @@ struct AnnotationWindow: View {
         Group {
             if let session = controller.session {
                 AnnotationWorkspace(
-                    session: session, controller: controller, showGenerateSheet: $showGenerateSheet)
+                    session: session, controller: controller, showGenerateSheet: $showGenerateSheet,
+                    showPathSheet: $showPathSheet)
             } else {
                 emptyState
             }
-        }.frame(minWidth: 1180, minHeight: 700).navigationTitle(
-            // The pack's window position is not shown: the app does not read
-            // the clip job's windows, so it does not know it.
-            AnnotationWindowTitle.format(
-                clip: openPackClip, pack: controller.packName, runID: packRunID)
-        ).task(id: sessionID) {
-            packClip = nil
-            guard let session = sessionID, let runID = packRunID else { return }
-            let name = await appState.runBrowserState.clipName(forRun: runID)
-            // Another pack opened meanwhile: this task was cancelled, and its
-            // answer is not that pack's.
-            guard !Task.isCancelled, session == sessionID, let name else { return }
-            packClip = (session, name)
-        }.sheet(isPresented: $showGenerateSheet) {
-            GenerateAnnotationPackSheet { packDir in controller.openGeneratedPack(at: packDir) }
-        }
+        }.disabled(controller.isOpening).overlay(alignment: .bottom) {
+            if controller.isOpening { ProgressView("Opening annotation pack…").padding(12) }
+        }.background { AnnotationWindowAttachment(controller: controller, appState: appState) }
+            .frame(minWidth: 1180, minHeight: 700).navigationTitle(
+                // The pack's window position is not shown: the app does not read
+                // the clip job's windows, so it does not know it.
+                AnnotationWindowTitle.format(
+                    clip: openPackClip, pack: controller.packName, runID: packRunID)
+            ).task(id: sessionID) {
+                packClip = nil
+                guard let session = sessionID, let runID = packRunID else { return }
+                let name = await appState.runBrowserState.clipName(forRun: runID)
+                // Another pack opened meanwhile: this task was cancelled, and its
+                // answer is not that pack's.
+                guard !Task.isCancelled, session == sessionID, let name else { return }
+                packClip = (session, name)
+            }.sheet(isPresented: $showGenerateSheet, onDismiss: openPendingPack) {
+                GenerateAnnotationPackSheet { pendingPack = $0 }
+            }.sheet(isPresented: $showPathSheet, onDismiss: openPendingPack) {
+                AnnotationPackPathSheet { pendingPack = $0 }
+            }.onDisappear {
+                appState.annotationReplayFocus.remove(controller.windowID)
+                controller.close()
+            }
+    }
+
+    private func openPendingPack() {
+        guard let pendingPack else { return }
+        self.pendingPack = nil
+        Task { await controller.openGeneratedPack(at: pendingPack) }
     }
 
     private var emptyState: some View {
@@ -377,14 +413,80 @@ struct AnnotationWindow: View {
                 // by the CLI export this wraps.
                 Button("Generate from Run…") { showGenerateSheet = true }.keyboardShortcut(
                     "g", modifiers: [.command, .shift])
-                Button("Open Annotation Pack…") { controller.choosePack() }.keyboardShortcut(
-                    "o", modifiers: .command)
+                Button("Open Annotation Pack…") { Task { await controller.choosePack() } }
+                    .keyboardShortcut("o", modifiers: .command)
+                Button("Open by Path…") { showPathSheet = true }
             }
             if let error = controller.lastError {
                 Text(error).font(.caption).foregroundStyle(.red).multilineTextAlignment(.center)
                     .frame(maxWidth: 520).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(40).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Gets the window of this particular annotation scene rather than the current key window.
+private struct AnnotationWindowAttachment: NSViewRepresentable {
+    var controller: AnnotationController
+    var appState: AppState
+
+    func makeNSView(context: Context) -> Anchor {
+        let view = Anchor()
+        view.controller = controller
+        view.appState = appState
+        return view
+    }
+
+    func updateNSView(_ view: Anchor, context: Context) {}
+
+    final class Anchor: NSView {
+        weak var controller: AnnotationController?
+        weak var appState: AppState?
+        private var keyWindowObserver: AnyCancellable?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            keyWindowObserver = nil
+            guard let controller, let appState else { return }
+            controller.window = window
+            let id = controller.windowID
+            appState.annotationReplayFocus.remove(id)
+            guard let window else { return }
+            if window.isKeyWindow { appState.annotationReplayFocus.activate(id) }
+            keyWindowObserver = NotificationCenter.default.publisher(
+                for: NSWindow.didBecomeKeyNotification, object: window
+            ).sink { [weak appState] _ in appState?.annotationReplayFocus.activate(id) }
+        }
+    }
+}
+
+private struct AnnotationPackPathSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var path = ""
+    var onChoose: (URL) -> Void
+
+    private var folder: URL? {
+        let expanded = (path.trimmingCharacters(in: .whitespacesAndNewlines) as NSString)
+            .expandingTildeInPath
+        guard expanded.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: expanded, isDirectory: true)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Open Annotation Pack by Path").font(.headline)
+            TextField("Absolute path to the annotation pack folder", text: $path).textFieldStyle(
+                .roundedBorder)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Open Pack") {
+                    guard let folder else { return }
+                    onChoose(folder)
+                    dismiss()
+                }.keyboardShortcut(.defaultAction).disabled(folder == nil)
+            }
+        }.padding(20).frame(width: 540)
     }
 }
 
@@ -405,6 +507,7 @@ struct AnnotationWorkspace: View {
     @ObservedObject var session: AnnotationSession
     @ObservedObject var controller: AnnotationController
     @Binding var showGenerateSheet: Bool
+    @Binding var showPathSheet: Bool
 
     /// Set when a guarded action is deferred behind the discard-confirmation
     /// alert, so "Discard and Continue" knows what to do once the operator
@@ -472,7 +575,9 @@ struct AnnotationWorkspace: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                MainViewLink(session: session, appState: appState, scene: scene)
+                MainViewLink(
+                    session: session, appState: appState, scene: scene,
+                    windowID: controller.windowID)
                 Divider()
                 AnnotationPane(session: session, column: .objects)
             }.frame(width: AnnotationPane.columnWidth)
@@ -537,22 +642,24 @@ struct AnnotationWorkspace: View {
             editingColumn
         }.background { brushSizeKeys }.background { saveKeys }.background {
             AnnotationArrowKeys(session: session)
-        }.background { WindowCloseGuard(blocked: session.navigationGuard() != nil) }
-            .focusedSceneValue(\.annotationSession, session).alert(
-                "Unsaved changes", isPresented: showDiscardPrompt
-            ) {
-                Button("Keep Editing", role: .cancel) { pendingAction = nil }
-                Button("Discard and Continue", role: .destructive) {
-                    let action = pendingAction
-                    pendingAction = nil
-                    session.discardAllUnsaved()
-                    action?()
-                }
-            } message: {
-                Text(
-                    "There are unsaved changes: this sample's membership or the physical-reference "
-                        + "draft. Save them, or discard them, before continuing.")
+        }.background {
+            WindowCloseGuard(
+                blocked: session.navigationGuard(includingProposalGeneration: false) != nil)
+        }.focusedSceneValue(\.annotationSession, session).alert(
+            "Unsaved changes", isPresented: showDiscardPrompt
+        ) {
+            Button("Keep Editing", role: .cancel) { pendingAction = nil }
+            Button("Discard and Continue", role: .destructive) {
+                let action = pendingAction
+                pendingAction = nil
+                session.discardAllUnsaved()
+                action?()
             }
+        } message: {
+            Text(
+                "There are unsaved changes: this sample's membership or the physical-reference "
+                    + "draft. Save them, or discard them, before continuing.")
+        }
     }
 
     @State private var showFreezeSheet = false
@@ -581,7 +688,10 @@ struct AnnotationWorkspace: View {
                     // Bypassing it here would lose a lasso selection
                     // silently the moment either is clicked.
                     Button("Generate from Run…") { guardedNavigate { showGenerateSheet = true } }
-                    Button("Open Pack…") { guardedNavigate { controller.choosePack() } }
+                    Button("Open Pack…") {
+                        guardedNavigate { Task { await controller.choosePack() } }
+                    }
+                    Button("Open by Path…") { guardedNavigate { showPathSheet = true } }
                 }.menuStyle(.borderlessButton).fixedSize()
                 Spacer()
                 Button("Close") { guardedNavigate { controller.close() } }
@@ -598,7 +708,7 @@ struct AnnotationWorkspace: View {
     /// the same check applied to the window's other three ways to leave the
     /// current pack.
     private func guardedNavigate(_ action: @escaping () -> Void) {
-        guard session.navigationGuard() != nil else {
+        guard session.navigationGuard(includingProposalGeneration: false) != nil else {
             action()
             return
         }

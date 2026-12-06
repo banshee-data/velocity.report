@@ -1048,20 +1048,40 @@ struct AnnotationPane: View {
             if session.readOnlyReason == nil, session.savedRevision > 1 {
                 Button("Undo last save") { session.undoLastSave() }.controlSize(.mini).help(
                     "Restores revision \(session.savedRevision - 1) as a new revision.")
-                Menu("Restore") {
-                    ForEach(session.revisionHistory().reversed().prefix(20)) { revision in
-                        Button(
-                            "\(revision.revision): \(revision.operation) by \(revision.author)"
-                                + (revision.restoredFrom.map { " (from \($0))" } ?? "")
-                        ) { session.restoreRevision(revision.revision) }.disabled(
-                            revision.revision == session.savedRevision)
-                    }
-                }.controlSize(.mini).fixedSize()
+                AnnotationRestoreMenu(session: session, revision: session.savedRevision).id(
+                    ObjectIdentifier(session))
             }
         }
     }
 
     private func handleStep(_ step: () -> AnnotationGuard?) {
         if step() != nil { showDiscardPrompt = true }
+    }
+}
+
+private struct AnnotationRestoreMenu: View {
+    let session: AnnotationSession
+    let revision: Int
+    @State private var history: [MembershipRevision]?
+
+    var body: some View {
+        Menu("Restore") {
+            if let history {
+                if history.isEmpty { Text("No retained revisions") }
+                ForEach(history.reversed().prefix(20)) { entry in
+                    Button(
+                        "\(entry.revision): \(entry.operation) by \(entry.author)"
+                            + (entry.restoredFrom.map { " (from \($0))" } ?? "")
+                    ) { session.restoreRevision(entry.revision) }.disabled(
+                        entry.revision == revision)
+                }
+            } else {
+                Text("Loading revision history…")
+            }
+        }.controlSize(.mini).fixedSize().task(id: revision) {
+            let entries = await session.revisionHistory()
+            guard !Task.isCancelled else { return }
+            history = entries
+        }
     }
 }

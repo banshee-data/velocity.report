@@ -210,8 +210,10 @@
 			variant="fill"
 			color="primary"
 			disabled={busy || stageBlocker !== null}
-			on:click={stage}>Stage into dataset</Button
+			on:click={stage}
 		>
+			Stage into dataset
+		</Button>
 	</div>
 	{#if stageBlocker}
 		<p class="text-surface-content/40 text-xs">To stage: {stageBlocker}.</p>

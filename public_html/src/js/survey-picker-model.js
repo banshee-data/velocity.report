@@ -4,7 +4,7 @@
  * the Eleventy build and the tests use it as the browser does.
  */
 
-import { surveySpeedTier } from "./survey-model.js";
+import { SURVEY_HIGH_SPEED_MPH, surveySpeedTier } from "./survey-model.js";
 
 /**
  * The overview's origin, the city frame of the Google 3D scenery work: 37.76° N,
@@ -24,15 +24,70 @@ export function cityXY(lat, lon, origin = CITY_ORIGIN) {
   };
 }
 
+/** Flatten the locally published coast and road geometry into polylines. */
+export function cityLines(geo) {
+  return (geo.features ?? []).flatMap(({ geometry }) => {
+    const coordinates = geometry?.coordinates ?? [];
+    switch (geometry?.type) {
+      case "LineString":
+        return [coordinates];
+      case "MultiLineString":
+      case "Polygon":
+        return coordinates;
+      case "MultiPolygon":
+        return coordinates.flat();
+      default:
+        return [];
+    }
+  });
+}
+
+/** A north-up SVG in the same local coordinates as the interactive city. */
+export function surveyMapOverview(sites, coastline, arterials) {
+  const xs = sites.map(({ x }) => x);
+  const ys = sites.map(({ y }) => -y);
+  const left = Math.min(0, ...xs) - 650;
+  const top = Math.min(0, ...ys) - 650;
+  const width = Math.max(0, ...xs) - left + 650;
+  const height = Math.max(0, ...ys) - top + 650;
+  const paths = (geo) =>
+    cityLines(geo)
+      .map((line) =>
+        line
+          .map(([lon, lat], i) => {
+            const { x, y } = cityXY(lat, lon);
+            return `${i ? "L" : "M"}${Math.round(x)} ${Math.round(-y)}`;
+          })
+          .join(""),
+      )
+      .join("");
+  return {
+    viewBox: `${left} ${top} ${width} ${height}`,
+    coastline: paths(coastline),
+    arterials: paths(arterials),
+  };
+}
+
 /** Pin stem height in metres: P50 above 15 mph, so differences read. */
 export function pinHeight(p50) {
   if (!Number.isFinite(p50)) return 0;
   return 120 + Math.max(0, p50 - 15) * 60;
 }
 
-/** Pin tone uses the common 20 mph cutoff for the latest median. */
-export function pinTone(p50) {
+/** A site's upper tail takes precedence over its median. */
+export function pinTone(p50, p98Exceeds30 = false) {
+  if (p98Exceeds30) return "high";
   return surveySpeedTier(p50) ?? "none";
+}
+
+export function pickerSiteLabel(site) {
+  const measures = [
+    site.p50 == null ? null : `P50 ${site.p50.toFixed(1)} mph`,
+    site.p98 == null ? null : `P98 ${site.p98.toFixed(1)} mph`,
+  ].filter(Boolean);
+  return [...(measures.length ? measures : ["Speed unavailable"]), site.date]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
@@ -48,7 +103,9 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
     )
     .map((s) => {
       const latest = s.latest ?? s.recordings?.at(-1) ?? null;
-      const p50 = latest?.speed?.p50 ?? null;
+      const speed = latest?.speed;
+      const p50 = speed?.p50 ?? null;
+      const p98 = speed?.p98 ?? null;
       const { x, y } = cityXY(s.position.lat, s.position.lon, origin);
       const opens = Boolean(
         s.published && s.page && latest?.hasPlayback === true,
@@ -61,9 +118,10 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
         x: Math.round(x),
         y: Math.round(y),
         p50,
+        p98,
         date: latest?.label ?? null,
         opens,
-        tone: pinTone(p50),
+        tone: pinTone(p50, speed?.p98Above30 ?? p98 > SURVEY_HIGH_SPEED_MPH),
         height: Math.round(pinHeight(p50)),
       };
     });
@@ -147,4 +205,31 @@ export function sitePose(site) {
 /** A site page's address under the site prefix (`/public_html/` in images). */
 export function pageURL(prefix, page) {
   return `${(prefix ?? "/").replace(/\/$/, "")}/${String(page ?? "").replace(/^\//, "")}`;
+}
+
+function cellOrder(token) {
+  // S2 tokens omit trailing zeroes. Compare the full unsigned cell IDs as hex
+  // strings so no bits are lost to JavaScript's 53-bit integer precision.
+  return /^[0-9a-f]{1,16}$/i.test(token ?? "")
+    ? token.toLowerCase().padEnd(16, "0")
+    : "~";
+}
+
+export function orderedSurveyPlaylist(sites) {
+  return [...sites].sort((a, b) => {
+    const aCell = cellOrder(a.cell);
+    const bCell = cellOrder(b.cell);
+    if (aCell !== bCell) return aCell < bCell ? -1 : 1;
+    return (
+      a.title.localeCompare(b.title, "en", { sensitivity: "base" }) ||
+      a.id.localeCompare(b.id, "en")
+    );
+  });
+}
+
+export function nextSurvey(playlist, id) {
+  const index = playlist.findIndex((site) => site.id === id);
+  return index >= 0 && playlist.length > 1
+    ? playlist[(index + 1) % playlist.length]
+    : null;
 }

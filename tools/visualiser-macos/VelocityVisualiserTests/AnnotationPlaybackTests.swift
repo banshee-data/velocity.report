@@ -13,27 +13,27 @@ import simd
 
 @testable import VelocityVisualiser
 
-@MainActor
-private func openSession(
-    _ samples: [[SyntheticPack.Point]], backdrops: [SyntheticPack.Backdrop] = []
+@MainActor private func openSession(
+    _ samples: [[SyntheticPack.Point]], backdrops: [SyntheticPack.Backdrop] = [],
+    firstTimestampNs: Int64 = 1_000_000_000
 ) throws -> (AnnotationSession, URL) {
-    let dir = try SyntheticPack.write(samples, backdrops: backdrops)
+    let dir = try SyntheticPack.write(
+        samples, backdrops: backdrops, firstTimestampNs: firstTimestampNs)
     let session = try AnnotationSession(pack: try AnnotationPack.open(directory: dir))
     session.operatorName = "dd"
     return (session, dir)
 }
 
 /// Synthetic samples are at 1.0 s, 1.1 s, 1.2 s ...
-private func main(at timestampNs: Int64, playing: Bool = true, finished: Bool = false, seekable: Bool = true)
-    -> MainViewPlayback
-{
+private func main(
+    at timestampNs: Int64, playing: Bool = true, finished: Bool = false, seekable: Bool = true
+) -> MainViewPlayback {
     MainViewPlayback(
         timestampNs: timestampNs, logStartNs: 0, logEndNs: 60_000_000_000, seekable: seekable,
         playing: playing, finished: finished)
 }
 
-@MainActor
-struct PackLoopTests {
+@MainActor struct PackLoopTests {
     private let frame: [SyntheticPack.Point] = [(0, 0, 0, 1)]
 
     @Test func aPlayingMainViewIsSentBackToTheFirstFrameOnceItPassesTheLast() throws {
@@ -49,7 +49,41 @@ struct PackLoopTests {
         // Still short of the first, as when the replay has just begun.
         #expect(session.loopTarget(for: main(at: 500_000_000)) == first)
         // Run off the end of the recording.
-        #expect(session.loopTarget(for: main(at: 1_200_000_000, playing: false, finished: true)) == first)
+        #expect(
+            session.loopTarget(for: main(at: 1_200_000_000, playing: false, finished: true))
+                == first)
+    }
+
+    @Test func disjointPacksTakeTurnsControllingTheSameReplay() throws {
+        let (early, earlyDir) = try openSession([frame, frame])
+        defer { removePack(earlyDir) }
+        let (late, lateDir) = try openSession([frame, frame], firstTimestampNs: 5_000_000_000)
+        defer { removePack(lateDir) }
+
+        let earlyWindow = UUID()
+        let lateWindow = UUID()
+        var focus = AnnotationReplayFocus()
+        focus.activate(earlyWindow)
+        focus.activate(lateWindow)
+
+        let pastBoth = main(at: 9_000_000_000)
+        #expect(focus.loopTarget(for: earlyWindow, session: early, playback: pastBoth) == nil)
+        #expect(
+            focus.loopTarget(for: lateWindow, session: late, playback: pastBoth) == 5_000_000_000)
+
+        focus.activate(earlyWindow)
+        let stillInLate = main(at: 5_100_000_000)
+        #expect(
+            focus.loopTarget(for: earlyWindow, session: early, playback: stillInLate)
+                == 1_000_000_000)
+        let nowInEarly = main(at: 1_000_000_000)
+        #expect(focus.loopTarget(for: lateWindow, session: late, playback: nowInEarly) == nil)
+
+        focus.remove(earlyWindow)
+        #expect(
+            focus.loopTarget(for: lateWindow, session: late, playback: nowInEarly) == 5_000_000_000)
+        focus.remove(lateWindow)
+        #expect(focus.activeWindow == nil)
     }
 
     @Test func aPausedMainViewIsLeftWhereTheOperatorPutIt() throws {
@@ -112,8 +146,7 @@ struct FollowThrottleTests {
     }
 }
 
-@MainActor
-struct OncePerChangeTests {
+@MainActor struct OncePerChangeTests {
     private let wall = (0..<4).map { simd_float3(10, Float($0), 0) }
 
     @Test func aSnapshotIsToldApartOnceHoweverOftenTheLoopComesRound() throws {
@@ -165,7 +198,8 @@ struct OncePerChangeTests {
         #expect(session.markFrameReviewed(secondViewConfirmed: true))
         #expect(
             session.summary(objectID: car.objectID)
-                == AnnotationSession.ObjectSummary(name: "car 1", savedFrames: 1, reviewedFrames: 1))
+                == AnnotationSession.ObjectSummary(name: "car 1", savedFrames: 1, reviewedFrames: 1)
+        )
         let second = session.createObject(objectClass: "car")
         #expect(session.displayName(objectID: second.objectID) == "car 2")
     }

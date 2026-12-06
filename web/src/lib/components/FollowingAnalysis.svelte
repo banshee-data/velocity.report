@@ -54,28 +54,28 @@
 			{analysis.without_time_gap} without one.
 		</p>
 		<table class="mt-2 w-full text-sm">
-			<thead
-				><tr
-					><th class="text-left">Seconds</th><th class="text-right">Follower tracks</th><th
-						>Distribution</th
-					></tr
-				></thead
-			>
-			<tbody
-				>{#each analysis.histogram as bin (bin.label)}
-					<tr
-						><th class="text-left">{bin.label}</th><td class="text-right">{bin.count}</td>
-						<td class="pl-3"
-							><meter
+			<thead>
+				<tr>
+					<th class="text-left">Seconds</th><th class="text-right">Follower tracks</th><th>
+						Distribution
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each analysis.histogram as bin (bin.label)}
+					<tr>
+						<th class="text-left">{bin.label}</th><td class="text-right">{bin.count}</td>
+						<td class="pl-3">
+							<meter
 								min="0"
 								max={Math.max(1, analysis.tracks - analysis.without_time_gap)}
 								value={bin.count}
 								aria-label={`${bin.label} seconds: ${bin.count} tracks`}
-							></meter></td
-						></tr
-					>
-				{/each}</tbody
-			>
+							></meter>
+						</td>
+					</tr>
+				{/each}
+			</tbody>
 		</table>
 		<p class="mt-2 text-xs">
 			One minimum per software track in this recording. Estimated gaps are provisional; fragmented

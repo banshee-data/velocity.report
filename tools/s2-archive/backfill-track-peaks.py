@@ -68,6 +68,51 @@ def car_track_max(frame_iter):
     return peaks
 
 
+def replay_vehicle_peaks(frame_iter):
+    """Peak of the retained frame speeds for each motor vehicle in one part."""
+    peaks = {}
+    vehicles = set()
+    for frame in frame_iter:
+        for track in frame.get("tr") or []:
+            track_id = track.get("id")
+            speed = track.get("spd")
+            if not isinstance(track_id, str) or not track_id:
+                continue
+            if (
+                not isinstance(speed, (float, int))
+                or not math.isfinite(speed)
+                or speed < 0
+            ):
+                continue
+            peaks[track_id] = max(peaks.get(track_id, 0), speed)
+            if track.get("c") in {"car", "bus", "truck"}:
+                vehicles.add(track_id)
+    return {track_id: peaks[track_id] for track_id in sorted(vehicles)}
+
+
+def backfill_replay_part(part, check=False):
+    path = os.path.join(part, "timeline.json")
+    if not os.path.isfile(path):
+        return "skipped", "no timeline.json"
+    with open(path, encoding="utf-8") as source:
+        raw = source.read()
+    doc = json.loads(raw)
+    if dump(doc) != raw:
+        return "refused", "file is not in the exporter's JSON layout"
+    peaks = replay_vehicle_peaks(frames(part))
+    if "replay_vehicle_peaks_mps" in doc:
+        if doc["replay_vehicle_peaks_mps"] == peaks:
+            return "present", f"{len(peaks)} replay vehicle peaks"
+        return "refused", "existing replay vehicle peaks disagree with the frames"
+    if not peaks:
+        return "skipped", "no motor vehicle tracks"
+    if not check:
+        doc["replay_vehicle_peaks_mps"] = peaks
+        with open(path, "w", encoding="utf-8") as out:
+            out.write(dump(doc))
+    return "added", f"{len(peaks)} replay vehicle peaks"
+
+
 def track_peaks(peaks_mps):
     out = []
     for track_id, mps in peaks_mps.items():
@@ -141,12 +186,24 @@ def main(argv=None):
         "assets", nargs="+", help="scene assets directories (holding part-000/)"
     )
     parser.add_argument("--check", action="store_true", help="report without writing")
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="backfill display peaks from retained frames in every part",
+    )
     args = parser.parse_args(argv)
     refused = 0
     for assets_dir in args.assets:
-        status, detail = backfill(assets_dir, check=args.check)
-        refused += status == "refused"
-        print(f"{status:8} {assets_dir}: {detail}")
+        if args.replay:
+            parts = sorted(glob.glob(os.path.join(assets_dir, "part-[0-9][0-9][0-9]")))
+            for part in parts:
+                status, detail = backfill_replay_part(part, check=args.check)
+                refused += status == "refused"
+                print(f"{status:8} {part}: {detail}")
+        else:
+            status, detail = backfill(assets_dir, check=args.check)
+            refused += status == "refused"
+            print(f"{status:8} {assets_dir}: {detail}")
     return 1 if refused else 0
 
 
