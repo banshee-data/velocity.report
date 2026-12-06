@@ -428,6 +428,36 @@ def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
     return ""
 
 
+def inner_absolute_links(src: str) -> List[str]:
+    """Symlinks inside src with an absolute target inside src: a copy would point back at
+    the source and dangle once it is removed."""
+    root = os.path.realpath(src)
+    found = []
+    for d, dirs, files in os.walk(root):
+        for name in dirs + files:
+            p = os.path.join(d, name)
+            if os.path.islink(p):
+                t = os.readlink(p)
+                if os.path.isabs(t) and _inside(os.path.normpath(t), root):
+                    found.append(os.path.relpath(p, root))
+    return found
+
+
+def repair_links(src: str, dest: str, links: List[str]) -> str:
+    """Re-point each such link in the copy at the same place under dest, and check every
+    one whose source target exists resolves there. Returns a problem, or ""."""
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel in links:
+        p = os.path.join(real, rel)
+        target = os.readlink(os.path.join(root, rel))
+        new = os.path.join(real, os.path.relpath(os.path.normpath(target), root))
+        os.unlink(p)
+        os.symlink(new, p)
+        if os.path.lexists(target) and not os.path.lexists(new):
+            return f"could not repair the copied symlink {rel}"
+    return ""
+
+
 def inner_alternates(src: str) -> List[str]:
     """objects/info/alternates files inside src naming an absolute object directory inside
     src: a clone borrowing objects from a repository moved with it. Relative entries stay
@@ -1176,11 +1206,17 @@ def default_ref_roots(scan_roots: Iterable[str]) -> List[str]:
 
 
 def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]]:
-    """(link, resolved target) for every symlink under roots, without following links."""
+    """(link, resolved target) for every symlink under roots, without following links, and
+    (alternates file, object directory) for every repository there that borrows objects
+    (git clone --shared): removing the lender would break the borrower just the same."""
     out: List[Tuple[str, str]] = []
     for root in roots:
         log(f"  indexing symlinks under {root}")
         for d, dirs, files in os.walk(root):
+            if ".git" in dirs:  # before .git is pruned from the walk below
+                out += borrowed_objects(os.path.join(d, ".git"))
+            elif "HEAD" in files and "objects" in dirs:  # a bare repository
+                out += borrowed_objects(d)
             dirs[:] = [
                 x
                 for x in dirs
@@ -1191,6 +1227,22 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 if os.path.islink(p):
                     out.append((p, os.path.realpath(p)))
     return out
+
+
+def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:
+    """(alternates file, resolved object directory) for each entry of git_dir's alternates."""
+    alt = os.path.join(git_dir, "objects", "info", "alternates")
+    try:
+        with open(alt, encoding="utf-8", errors="surrogateescape") as f:
+            lines = [x.strip() for x in f.read().splitlines()]
+    except OSError:
+        return []
+    base = os.path.join(git_dir, "objects")
+    return [
+        (alt, os.path.realpath(os.path.join(base, x)))
+        for x in lines
+        if x and not x.startswith("#")
+    ]
 
 
 def references_into(src: str, links: Iterable[Tuple[str, str]]) -> List[str]:
@@ -1434,7 +1486,8 @@ def _apply_step(
         more = f" and {len(refs) - 1} more" if len(refs) > 1 else ""
         return (
             False,
-            f"referenced by symlink {refs[0]}{more} - update the reference first",
+            f"referenced by {refs[0]}{more} (a symlink or a borrowing repository's "
+            "alternates) - update the reference first",
         )
     git, why = fresh_git()
     if why:
@@ -1561,10 +1614,11 @@ def _apply_step(
         receipt["files"] = len(src_man)
         inner = inner_worktrees(src)
         alternates = inner_alternates(src)
+        abs_links = inner_absolute_links(src)
         for t in targets:
             if packed and t.startswith(nas):
-                if inner or alternates:
-                    what = inner[0][0] if inner else alternates[0]
+                if inner or alternates or abs_links:
+                    what = (inner and inner[0][0]) or (alternates or abs_links)[0]
                     return False, (
                         f"{what} records absolute paths a tar cannot repair - use l, or "
                         "--no-pack"
@@ -1604,6 +1658,11 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_alternates"] = alternates
+            if abs_links:
+                problem = repair_links(src, t, abs_links)
+                if problem:
+                    return False, problem
+                receipt["repaired_links"] = abs_links
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's
@@ -1667,7 +1726,7 @@ def _apply_step(
         # A link made into the folder while it was copying (copies can take hours).
         refs = references_into(src, relink())
         if refs:
-            return False, f"referenced by symlink {refs[0]}, made during the copy"
+            return False, f"referenced by {refs[0]}, made during the copy"
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)

@@ -789,7 +789,7 @@ class SecondReviewRegressionTests(Base):
             links=links,
         )
         self.assertFalse(ok)
-        self.assertIn("referenced by symlink", why)
+        self.assertIn("referenced by", why)
         self.assertTrue(src.exists())
         res = dl.apply_plan(
             [dl.Step(str(src), "lidar")],
@@ -1834,6 +1834,48 @@ class TwentiethReviewRegressionTests(Base):
         self.assertFalse(ok)
         self.assertIn("made during the copy", why)
         self.assertTrue(src.exists())
+
+
+class TwentyFirstReviewRegressionTests(Base):
+    def move(self, src, **kw):
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            return dl.apply_step(
+                dl.Step(str(src), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                **kw,
+            )
+
+    def test_internal_absolute_symlink_is_repointed_in_the_copy(self):
+        session = self.tmp / "roots/session"
+        make_tree(session, {"data/rec.bin": b"evidence"})
+        os.symlink(session / "data", session / "link")
+        make_tree(session, {}, old=True)
+        self.assertEqual(dl.inner_absolute_links(str(session)), ["link"])
+        ok, why = self.move(session, links=[])
+        self.assertTrue(ok, why)
+        copy = self.tmp / "lidar/session"
+        self.assertEqual(os.readlink(copy / "link"), str(copy.resolve() / "data"))
+        self.assertEqual((copy / "link/rec.bin").read_bytes(), b"evidence")
+
+    def test_outside_borrower_keeps_the_lending_repository(self):
+        lender = self.tmp / "roots/lender"
+        lender.mkdir(parents=True)
+        git(lender, "init", "-q")
+        (lender / "f.txt").write_text("f")
+        git(lender, "add", "f.txt")
+        git(lender, "commit", "-q", "-m", "f")
+        borrower = self.tmp / "elsewhere/borrower"
+        git(self.tmp, "clone", "-q", "--shared", str(lender), str(borrower))
+        make_tree(lender, {}, old=True)
+        links = dl.link_index([str(self.tmp / "elsewhere")])
+        self.assertTrue(any(a.endswith("alternates") for a, _ in links))
+        ok, why = self.move(lender, links=links)
+        self.assertFalse(ok)
+        self.assertIn("alternates", why)
+        self.assertTrue(lender.exists())
 
 
 class FormatTests(unittest.TestCase):

@@ -253,7 +253,9 @@ Anything older than 8 quarters (about two years) is dropped.
   using its files.
 - Before running a plan, the tool indexes the symlinks under the scan roots, `~/code` and
   `~/.local/state` (`DATA_LOGISTICS_REF_ROOTS` replaces that list) and keeps any folder that a
-  link from outside it points into: moving it would leave the link dangling. The index is
+  link from outside it points into: moving it would leave the link dangling. A repository
+  elsewhere that borrows objects from one inside the folder (`objects/info/alternates`)
+  counts as such a link. The index is
   taken again just before each folder is removed, so a link made during a long copy also
   keeps it. It does not
   search databases, indexes or configuration for paths. If other work refers to a folder that
@@ -268,7 +270,8 @@ Anything older than 8 quarters (about two years) is dropped.
   nested repository is copied with the rest; `x` and `w` refuse any nested checkout, since
   they would not keep its commits. A linked worktree moved
   together with its repository, and a clone borrowing objects from one beside it
-  (`git clone --shared`, `objects/info/alternates`), record absolute paths. In each copy
+  (`git clone --shared`, `objects/info/alternates`), record absolute paths, as does a
+  symlink with an absolute target inside the folder. In each copy
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,
   which cannot be repaired.
