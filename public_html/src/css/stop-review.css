@@ -89,6 +89,9 @@
   color: #fff;
   font-family: var(--mono);
 }
+.scene-page--stop-review .scene-label[data-speed-badge][title=""] {
+  pointer-events: none;
+}
 .stop-harm-threshold {
   stroke: currentColor;
   opacity: 0.48;

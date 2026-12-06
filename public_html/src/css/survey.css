@@ -2616,9 +2616,10 @@ body:has(.sv-shell) {
   font-size: 0.65rem;
   white-space: nowrap;
 }
-.stop-review__legend .scene-timeline__axis {
-  opacity: 1;
-  color: var(--mute);
+.stop-review__legend .speed-harm-legend {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 .stop-review__legend i {
   flex: none;

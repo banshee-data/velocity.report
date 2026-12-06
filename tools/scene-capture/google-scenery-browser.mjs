@@ -2045,6 +2045,10 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     hasText: /^12\.0 mph$/,
   });
   await carSpeed.waitFor({ state: "visible" });
+  assert.equal(
+    await carSpeed.evaluate((label) => getComputedStyle(label).pointerEvents),
+    "none",
+  );
   assert.ok(
     await carSpeed.evaluate((label) => {
       const opacity = Number(label.style.opacity);
@@ -2166,11 +2170,11 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     assert.ok(plot.x + plot.width <= list.x && list.x + list.width <= key.x);
     assert.ok(Math.abs(plot.y - key.y) < 2 && Math.abs(list.y - key.y) < 2);
     const bands = await legend
-      .locator("span")
+      .locator("[data-speed-tone]")
       .evaluateAll((spans) =>
-        spans.slice(1).map((span) => span.getBoundingClientRect().toJSON()),
+        spans.map((span) => span.getBoundingClientRect().toJSON()),
       );
-    assert.equal(bands.length, 7);
+    assert.equal(bands.length, 6);
     assert.ok(
       bands
         .slice(1)
