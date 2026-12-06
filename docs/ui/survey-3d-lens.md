@@ -111,11 +111,11 @@ series colours so the two datasets stay distinguishable.
 | 30 to below 40 mph | Lethal danger                  | Neon crimson (`#EF4444`)                 |
 | 40 mph and above   | Extreme danger                 | White edge (`#FFFFFF`) over crimson fill |
 
-The public-site build derives the mean concurrent vehicle counts from retained frames in each
-published timeline bucket and stacks them from the highest speed at the zero line.
-Pedestrian and cycle counts use the lower half of the strip. A partial bucket or one missing
-vehicle speeds shows the exported total in grey. Marina’s timeline instead counts each track
-once per bucket using its peak speed in that bucket.
+The public-site build counts each classified track once per published timeline bucket, using
+its peak speed in that bucket. Vehicles are above the line and people on foot and on cycles
+are below it. Incomplete buckets use the available aggregate counts in grey. The vehicle
+histogram is available from the track review controls on every published speed survey. Each
+vehicle eligible for the histogram contributes once, at its whole-track peak.
 
 Trajectories are translucent, speed-coloured strips projected onto the independent road
 surface. Box outlines gain weight at 15 and 30 mph, the fill steps through 15%, 25%, 35%
@@ -132,6 +132,12 @@ corresponding speed colour and the extreme curve remains crimson.
 The homepage plot starts 1.5 seconds into each track to omit the initial speed ramp.
 Tick labels stay relative to the recorded start. Chart clicks and the playhead use
 the same time scale, and extrema outside the chart’s visible interval stay off the plot.
+All public 3D playback views use the same renderer and speed annotations. Live speed labels
+appear for selected or hovered subjects. Minimum and maximum callouts follow their boxes
+for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderick the
+minimum uses the reviewed scoring area. Surveys without a scoring area use the full track
+for the minimum.
+
 The full survey starts its track chart at zero so the initial ramp is available for
 inspection. When the export records coasting, both charts end before the final
 predicted tail. Both views replay the complete track positions and trails.

@@ -118,6 +118,7 @@
 		disposePlayer();
 		const ui = {
 			labelLayer,
+			speedHarm: true,
 			presets,
 			clock,
 			duration,

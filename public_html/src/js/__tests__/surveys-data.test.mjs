@@ -17,7 +17,7 @@ const markById = new Map(marks.map((m) => [m.id, m]));
 
 test("all 24 street surveys ship placed, drawable travel lanes", async () => {
   const surveys = await loadSurveys();
-  const streets = surveys.sceneSites.filter(({ id }) => id !== "soma1");
+  const streets = surveys.sceneSites.filter(({ listed }) => listed);
   assert.ok(streets.length >= 24);
   assert.equal(surveys.featuredSite.id, "marina-broderick");
   assert.equal(surveys.featuredSite.page, "/surveys/marina-broderick/");
@@ -135,12 +135,20 @@ test("all 24 street surveys ship placed, drawable travel lanes", async () => {
 // holds the conventions it relies on against the real tree.
 test("every published survey site resolves to a recording with a speed summary", async () => {
   const surveys = await loadSurveys();
-  assert.ok(surveys.sites.length >= 25);
+  assert.ok(surveys.sites.length >= 24);
+  assert.ok(!surveys.sites.some(({ id }) => id === "soma1"));
+  assert.ok(!surveys.playbackSites.some(({ id }) => id === "soma1"));
+  assert.equal(surveys.pickerById.soma1, undefined);
+  assert.ok(surveys.sceneSites.some(({ id }) => id === "soma1"));
   assert.equal(surveys.totals.sites, surveys.sites.length);
   for (const site of surveys.sites.filter((s) => s.published)) {
     assert.ok(site.recordings.length >= 1, `${site.id} has no recording`);
     assert.ok(site.latest.speed, `${site.id} has no speed summary`);
     assert.ok(site.latest.hasPlayback, `${site.id} has no 3D playback`);
+    assert.ok(
+      site.latest.trackTimelineBands.some((bucket) => bucket?.vehicles),
+      `${site.id} has no speed-banded replay timeline`,
+    );
     assert.equal(site.latest.sensor, "lidar");
     assert.match(site.latest.id, /^\d{4}-\d{2}-\d{2}T\d{4}Z$/);
     assert.ok(site.latest.when.minutes > 0);

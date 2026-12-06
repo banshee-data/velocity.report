@@ -75,6 +75,10 @@ export async function mountSurveySite(
       : null;
   const cameraDebug = !anglePreview && cameraDebugRequested(params);
   const isMarina = config.siteId === "marina-broderick";
+  const reviewedRecording = featured?.assets === survey.recording.assetsUrl;
+  const reviewedCards = reviewedRecording
+    ? new Map(config.marinaTrackCards)
+    : null;
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
 
@@ -94,6 +98,9 @@ export async function mountSurveySite(
       ui: {
         siteId: config.siteId,
         reviewFrameFor: marinaTrackReview,
+        trackBoxYaw: reviewedCards
+          ? (id) => reviewedCards.get(String(id))?.[6]
+          : undefined,
         orbitPreview: anglePreview,
         startSeconds: granny?.start,
         featuredTrackId: granny?.id,
@@ -124,8 +131,7 @@ export async function mountSurveySite(
         timelineDarkTheme: true,
         surveyTraffic: true,
         vehicleTimelineBands: survey.recording.vehicleTimelineBands,
-        trackSpeedReview: Boolean(doc.querySelector("[data-stop-review]")),
-        reviewOutline: config.siteId === "marina-broderick" && !anglePreview,
+        reviewOutline: !anglePreview,
         trackTimelineBands: survey.recording.trackTimelineBands,
         timelineKey: byId("scene-timeline-key"),
         followingStats: byId("scene-following-metrics"),
@@ -215,7 +221,11 @@ export async function mountSurveySite(
       : null;
     const disposeStopReview =
       !captureView && !anglePreview
-        ? mountStopReview(doc, session, { initialTrackId: granny?.id })
+        ? mountStopReview(doc, session, {
+            initialTrackId: granny?.id,
+            featuredTrackId: reviewedRecording ? featured.id : undefined,
+            scoredSite: isMarina && reviewedRecording,
+          })
         : null;
     if (granny && !staged) session.playback.setPlaying(true);
     return {

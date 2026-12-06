@@ -70,7 +70,6 @@ async function mountHomeSurvey(root) {
         wireframe: true,
         surveyTraffic: true,
         crosswalkPaint: marinaCrosswalkPaint(),
-        trackSpeedReview: true,
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
         trackCards,

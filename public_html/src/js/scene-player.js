@@ -45,15 +45,10 @@ import {
 import {
   SCENE_COLOURS,
   SCENE_CSS_COLOURS,
-  roadUserKind,
   sceneTrackColour,
   surveyTrackColour,
 } from "./scene-colours.js";
-import {
-  MPS_TO_MPH,
-  surveySpeedText,
-  formatSurveyTrackId,
-} from "./survey-model.js";
+import { MPS_TO_MPH, formatSurveyTrackId } from "./survey-model.js";
 import {
   formatTrackSpeed,
   hasSampledTrackSpeed,
@@ -136,24 +131,6 @@ export function speedBandTracks(summary) {
     bands.get(p.start_mph).add(p.id);
   }
   return bands.size ? bands : null;
-}
-
-/** Part-local speed for the replay, independent of its histogram. */
-export function surveyReplaySpeed(track, peaks) {
-  const recordedVehicle = roadUserKind(track.c) === "vehicle";
-  if (!peaks)
-    return { vehicle: recordedVehicle, speed: track.spd, label: null };
-  const peak = Object.hasOwn(peaks, track.id) ? peaks[track.id] : null;
-  const unresolved = !track.c || track.c === "dynamic";
-  const speed =
-    (recordedVehicle || unresolved) && Number.isFinite(peak) && peak >= 0
-      ? peak
-      : null;
-  // The part indexes only tracks with a recorded motor-vehicle class.
-  const vehicle = recordedVehicle || (unresolved && speed !== null);
-  const label =
-    speed >= MIN_TRAIL_SPEED_MPS ? surveySpeedText(speed * MPS_TO_MPH) : "";
-  return { vehicle, speed, label };
 }
 
 async function fetchOptionalJSON(url) {
@@ -1315,23 +1292,19 @@ export async function mountScenePlayer({
   }
 
   const generatorVersions = sceneGeneratorVersions(session.parts);
-  const followingReview = Boolean(session.parts[0]?.header?.following?.summary);
-  const surveyTraffic = ui.surveyTraffic && !followingReview;
-  const trackSpeedReview = surveyTraffic && ui.trackSpeedReview;
+  const surveyTraffic = ui.surveyTraffic === true;
+  const followingReview =
+    !surveyTraffic && Boolean(session.parts[0]?.header?.following?.summary);
+  const speedHarm = !followingReview && (surveyTraffic || ui.speedHarm);
   const outlineURL = "../scenery/track-outline.js";
   const createOutline = surveyTraffic
     ? (await import(/* @vite-ignore */ outlineURL).catch(() => null))
         ?.createTrackOutline
     : null;
-  const partSummaryRequests = surveyTraffic
-    ? session.parts.map((part, i) =>
-        fetchOptionalJSON(
-          (i === 0 && ui.timelineURL) ||
-            (part.baseURL && `${part.baseURL}timeline.json`),
-        ),
-      )
-    : [];
-  let partReplayPeaks = [];
+  const timelineRequest =
+    ui.timelineCanvas && ui.timelineURL
+      ? fetchOptionalJSON(ui.timelineURL)
+      : null;
   renderFollowingStats(ui.followingStats, session.parts[0]?.header?.following);
   if (ui.timelineKey) ui.timelineKey.hidden = followingReview;
   if (ui.generatorVersions && generatorVersions.length) {
@@ -1731,21 +1704,32 @@ export async function mountScenePlayer({
   let labelAnchors = new WeakMap();
   let labelWidth;
   let labelHeight;
-  const speedEvents = ui.trackCards
-    ? [...ui.trackCards].flatMap(
+  const speedEvents = new Map();
+  function setSpeedEvents(events) {
+    speedEvents.clear();
+    for (const event of events) {
+      if (!speedEvents.has(event.id)) speedEvents.set(event.id, []);
+      speedEvents.get(event.id).push(event);
+    }
+    markDirty();
+  }
+  if (ui.trackCards)
+    setSpeedEvents(
+      [...ui.trackCards].flatMap(
         ([id, [, , minSpeed, minTime, maxSpeed, maxTime]]) =>
           [
             { id, kind: "Min", speed: minSpeed, time: minTime },
             { id, kind: "Max", speed: maxSpeed, time: maxTime },
           ].filter(({ time }) => time != null),
-      )
-    : [];
+      ),
+    );
+  let onTrackSelection = ui.onTrackCard;
   const speedEventLabels = new Map();
   let featuredName;
   let featuredVisual;
-  let homeHoverId = null;
+  let hoveredTrackId = null;
 
-  function homeTrackButton(id) {
+  function trackLabelButton(id) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.trackId = id;
@@ -1754,7 +1738,7 @@ export async function mountScenePlayer({
         event.detail && featuredVisual?.edges.visible
           ? trackAt(event.clientX, event.clientY, { includeOutlineBoxes: true })
           : null;
-      ui.onTrackCard(String(visuals.get(hit)?.foreground ? hit : id));
+      onTrackSelection?.(String(visuals.get(hit)?.foreground ? hit : id));
     });
     return button;
   }
@@ -1762,12 +1746,11 @@ export async function mountScenePlayer({
   function labelFor(id) {
     let el = labels.get(id);
     if (!el) {
-      el = ui.onTrackCard
-        ? homeTrackButton(id)
+      el = surveyTraffic
+        ? trackLabelButton(id)
         : document.createElement("span");
       if (ui.onTrackCard) el.dataset.trackCard = id;
-      if (ui.trackCards && String(id) === ui.featuredTrackId)
-        el.dataset.trackFeatured = "";
+      if (String(id) === ui.featuredTrackId) el.dataset.trackFeatured = "";
       el.className = "scene-label";
       el.dataset.trackId = id;
       el.style.visibility = "hidden";
@@ -1801,7 +1784,7 @@ export async function mountScenePlayer({
   const outlinePaths =
     ui.reviewOutline && ui.labelLayer ? makeBoxOutline([5, 1, 3]) : null;
   const featuredOutlinePaths =
-    ui.trackCards && outlinePaths
+    ui.featuredTrackId && outlinePaths
       ? makeBoxOutline([5, 3], "data-featured-track-box")
       : null;
   const selectedOutlinePaths = featuredOutlinePaths
@@ -1812,11 +1795,9 @@ export async function mountScenePlayer({
     outlinePaths[2].setAttribute("data-zero-minimum-outline", "");
   }
 
-  function positionHomeAnnotations(camera, width, height) {
-    if (!ui.trackCards) return;
-
+  function positionTrackAnnotations(camera, width, height) {
     if (featuredVisual && !featuredName) {
-      featuredName = homeTrackButton(ui.featuredTrackId);
+      featuredName = trackLabelButton(ui.featuredTrackId);
       featuredName.className = "scene-label scene-label--name";
       featuredName.dataset.trackLabelBelow = "";
       featuredName.textContent = "Grandma";
@@ -1825,6 +1806,10 @@ export async function mountScenePlayer({
     }
     if (featuredName) {
       const box = featuredVisual?.edges;
+      featuredName.toggleAttribute(
+        "data-track-focused",
+        focusedReviewTracks?.has(ui.featuredTrackId) ?? false,
+      );
       featuredName.hidden =
         !box?.visible || !projectTrackLabel(projected, box, camera, "bottom");
       if (!featuredName.hidden) {
@@ -1838,54 +1823,54 @@ export async function mountScenePlayer({
     const active = new Set();
     const activeMinima = new Set();
     if (state.boxesVisible) {
-      for (const event of speedEvents) {
-        const opacity = speedEventPopupOpacity(
-          state.seconds,
-          event.time,
-          event.kind,
-          reducedMotion.matches,
-        );
-        if (!opacity) continue;
-        const box = visuals.get(event.id)?.edges;
-        if (
-          !box?.visible ||
-          !projectTrackLabel(projected, box, camera, "bottom")
-        )
-          continue;
-
-        const isMinimum = event.kind === "Min";
-        active.add(event);
-        if (isMinimum) activeMinima.add(event.id);
-        let badge = speedEventLabels.get(event);
-        if (!badge) {
-          const el = homeTrackButton(event.id);
-          el.className = "scene-label scene-label--speed-event";
-          el.title = `View the speed graph for track ${formatSurveyTrackId(event.id)}`;
-          if (isMinimum) el.dataset.trackMinimumPopup = event.id;
-          else el.dataset.trackMaximumPopup = event.id;
-          el.append(
-            `${event.kind} `,
-            document.createElement("br"),
-            formatTrackSpeed(event.speed * MPS_TO_MPH),
+      for (const [id, visual] of visuals) {
+        const events = speedEvents.get(id);
+        if (!events?.length || !visual.edges.visible) continue;
+        for (const event of events) {
+          const opacity = speedEventPopupOpacity(
+            state.seconds,
+            event.time,
+            event.kind,
+            reducedMotion.matches,
           );
-          const colour = trackSpeedBand(event.speed, MPS_TO_MPH).css;
-          el.setAttribute("data-speed-badge", "");
-          el.style.borderColor = colour;
-          if (event.id === ui.featuredTrackId) el.dataset.trackFeatured = "";
-          ui.labelLayer.appendChild(el);
-          badge = el;
-          speedEventLabels.set(event, badge);
+          if (!opacity) continue;
+          if (!projectTrackLabel(projected, visual.edges, camera, "bottom"))
+            continue;
+
+          const isMinimum = event.kind === "Min";
+          active.add(event);
+          if (isMinimum) activeMinima.add(event.id);
+          let badge = speedEventLabels.get(event);
+          if (!badge) {
+            const el = trackLabelButton(event.id);
+            el.className = "scene-label scene-label--speed-event";
+            el.title = `View the speed graph for track ${formatSurveyTrackId(event.id)}`;
+            if (isMinimum) el.dataset.trackMinimumPopup = event.id;
+            else el.dataset.trackMaximumPopup = event.id;
+            el.append(
+              `${event.kind} `,
+              document.createElement("br"),
+              formatTrackSpeed(event.speed * MPS_TO_MPH),
+            );
+            const colour = trackSpeedBand(event.speed, MPS_TO_MPH).css;
+            el.setAttribute("data-speed-badge", "");
+            el.style.borderColor = colour;
+            if (event.id === ui.featuredTrackId) el.dataset.trackFeatured = "";
+            ui.labelLayer.appendChild(el);
+            badge = el;
+            speedEventLabels.set(event, badge);
+          }
+          const x = ((projected.x + 1) / 2) * width;
+          const y = ((1 - projected.y) / 2) * height + 4;
+          badge.style.left = `${x}px`;
+          badge.style.top = `${y}px`;
+          badge.style.opacity = String(opacity);
+          badge.toggleAttribute(
+            "data-adjacent-speed-event",
+            !isMinimum &&
+              (event.id === ui.featuredTrackId || activeMinima.has(event.id)),
+          );
         }
-        const x = ((projected.x + 1) / 2) * width;
-        const y = ((1 - projected.y) / 2) * height + 4;
-        badge.style.left = `${x}px`;
-        badge.style.top = `${y}px`;
-        badge.style.opacity = String(opacity);
-        badge.toggleAttribute(
-          "data-adjacent-speed-event",
-          !isMinimum &&
-            (event.id === ui.featuredTrackId || activeMinima.has(event.id)),
-        );
       }
     }
     for (const [event, el] of speedEventLabels) {
@@ -1929,19 +1914,21 @@ export async function mountScenePlayer({
     let focusedLines = "";
     let zeroLines = "";
     let colour = "#fff";
-    const ids = ui.trackCards ? visuals.keys() : (focusedReviewTracks ?? []);
-    for (const id of ids) {
+    for (const id of visuals.keys()) {
       const visual = visuals.get(id);
       if (visual?.foreground) continue;
-      const card = ui.trackCards?.get(String(id));
-      const zeroMinimum =
-        card?.[2] === 0 &&
-        card[3] != null &&
-        speedEventPopupOpacity(
-          state.seconds,
-          card[3],
-          "Min",
-          reducedMotion.matches,
+      const zeroMinimum = speedEvents
+        .get(id)
+        ?.some(
+          ({ kind, speed, time }) =>
+            kind === "Min" &&
+            speed === 0 &&
+            speedEventPopupOpacity(
+              state.seconds,
+              time,
+              kind,
+              reducedMotion.matches,
+            ),
         );
       const focused = focusedReviewTracks?.has(id);
       if (!zeroMinimum && !focused) continue;
@@ -1988,7 +1975,7 @@ export async function mountScenePlayer({
           projected,
           box,
           camera,
-          ui.trackCards ? "top" : "roof",
+          surveyTraffic ? "top" : "roof",
         )
       ) {
         el.style.visibility = "hidden";
@@ -2007,15 +1994,16 @@ export async function mountScenePlayer({
         }
       }
       const showSpeed =
-        !ui.trackCards ||
+        !surveyTraffic ||
         focusedReviewTracks?.has(id) ||
-        homeHoverId === String(id);
+        hoveredReviewIds?.includes(id) ||
+        hoveredTrackId === String(id);
       el.style.visibility = showSpeed ? "visible" : "hidden";
       el.style.opacity = String(opacity);
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
     }
-    positionHomeAnnotations(camera, w, h);
+    positionTrackAnnotations(camera, w, h);
   }
 
   /** Drops every box, trail and label. Used at a part change and at a wrap. */
@@ -2104,7 +2092,7 @@ export async function mountScenePlayer({
     const isHighlighted = (id) =>
       hoveredReviewIds?.includes(id) || focusedReviewTracks?.has(id);
     const dimmedBySelection =
-      trackSpeedReview &&
+      surveyTraffic &&
       sceneryCamera?.mode !== "chase" &&
       reviewFrame.tr?.some(({ id }) => isHighlighted(id));
     hasExtremeBox = false;
@@ -2114,30 +2102,22 @@ export async function mountScenePlayer({
       if (trackDisplay === "hide") continue;
       const reviewing = reviewTracks.has(t.id);
       const featured = Boolean(
-        ui.trackCards && String(t.id) === ui.featuredTrackId,
+        surveyTraffic && String(t.id) === ui.featuredTrackId,
       );
       if (!featured && !reviewing && contextAvailable && buildingMask.hides(t))
         continue;
       seen.add(t.id);
-      const replaySpeed =
-        surveyTraffic && !trackSpeedReview && !reviewing
-          ? surveyReplaySpeed(
-              t,
-              contextAvailable ? partReplayPeaks[partIndex] : null,
-            )
-          : null;
-      const speed = replaySpeed?.speed ?? t.spd;
-      const speedBand = surveyTraffic
-        ? trackSpeedBand(speed, MPS_TO_MPH)
-        : null;
+      const speed = t.spd;
       const band =
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      const colour = surveyTraffic
-        ? surveyTrackColour(t.c, speed, MPS_TO_MPH)
-        : band
-          ? Number.parseInt(band.colour.slice(1), 16)
+      const speedBand =
+        speedHarm && !band ? trackSpeedBand(speed, MPS_TO_MPH) : null;
+      const colour = band
+        ? Number.parseInt(band.colour.slice(1), 16)
+        : speedHarm
+          ? surveyTrackColour(t.c, speed, MPS_TO_MPH)
           : followingReview
             ? 0x6b7c88
             : sceneTrackColour(t.c);
@@ -2165,7 +2145,7 @@ export async function mountScenePlayer({
         ? isHighlighted(t.id)
           ? 1
           : TRACK_REVIEW_CONTEXT_OPACITY
-        : !trackSpeedReview && reviewTracks.size && !reviewing
+        : !surveyTraffic && reviewTracks.size && !reviewing
           ? 0.35
           : speedBandOpacity(t.id, bandMembers);
       const highlightTrail = trackDisplay === "highlight";
@@ -2179,48 +2159,16 @@ export async function mountScenePlayer({
         v.setVehicleRibbon(trail, frame.t, highlightColour);
       else v.setTrailSegments(trail, highlightColour);
 
-      // Unresolved samples can display the track's recorded motor-vehicle peak.
       if (ui.labelLayer) {
-        const mph = surveyTraffic
-          ? (replaySpeed ? (replaySpeed.speed ?? NaN) : t.spd) * MPS_TO_MPH
-          : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
-        const speedText = surveyTraffic ? surveySpeedText(mph) : undefined;
-        const reviewedSpeed =
-          Number.isFinite(t.spd) &&
-          (t.support == null || t.support === "observed")
-            ? trackSpeedReview
-              ? speedText
-              : `${t.spd.toFixed(2)} m/s`
-            : "speed unavailable";
-        const sampledCurrentMph = hasSampledTrackSpeed(t)
-          ? t.spd * MPS_TO_MPH
-          : NaN;
-        let text;
-        if (ui.trackCards) {
-          text = formatTrackSpeed(sampledCurrentMph);
-        } else if (String(t.id) === ui.featuredTrackId) {
-          text = "Grandma";
-          if (hasSampledTrackSpeed(t))
-            text += ` · ${formatTrackSpeed(t.spd * MPS_TO_MPH)}`;
-        } else if (reviewing) {
-          text = `Track ${formatSurveyTrackId(t.id)} · ${reviewedSpeed}`;
-        } else if (!contextAvailable) {
-          text = `${t.id} · excluded review period`;
-        } else if (replaySpeed?.label && !roadUserKind(t.c)) {
-          text = [
-            replaySpeed.label,
-            sceneTrackLabel(t, mph, followingReview, speedText),
-          ]
-            .filter(Boolean)
-            .join(" · ");
-        } else {
-          text = sceneTrackLabel(
-            t,
-            mph,
-            followingReview,
-            replaySpeed?.label ?? speedText,
-          );
-        }
+        const mph =
+          speedHarm && !band
+            ? hasSampledTrackSpeed(t)
+              ? t.spd * MPS_TO_MPH
+              : NaN
+            : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
+        const text = surveyTraffic
+          ? formatTrackSpeed(mph)
+          : sceneTrackLabel(t, mph, followingReview);
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
@@ -2231,33 +2179,28 @@ export async function mountScenePlayer({
             );
           // These labels share a stacking context. Keep their true anchors and
           // paint the highest speed above any slower label it overlaps.
-          const stackingMph = ui.trackCards ? sampledCurrentMph : mph;
           if (!featured)
-            label.style.zIndex =
-              reviewing && !ui.trackCards
-                ? "999999"
-                : String(
-                    Math.round(
-                      (Number.isFinite(stackingMph) ? stackingMph : 0) * 1000,
-                    ),
-                  );
-          const labelBand = ui.trackCards
-            ? trackSpeedBand(sampledCurrentMph)
-            : speedBand;
-          label.toggleAttribute("data-speed-badge", Boolean(surveyTraffic));
+            label.style.zIndex = String(
+              Math.round((Number.isFinite(mph) ? mph : 0) * 1000),
+            );
+          const labelBand = surveyTraffic ? trackSpeedBand(mph) : speedBand;
+          label.toggleAttribute(
+            "data-speed-badge",
+            Boolean(speedHarm && !band),
+          );
           label.style.color = band?.colour ?? "";
           if (labelBand) label.dataset.speedTone = labelBand.key;
           else delete label.dataset.speedTone;
           label.style.borderColor = labelBand?.css ?? "";
-          label.title = ui.trackCards
-            ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Grandma" : `track ${formatSurveyTrackId(t.id)}`}`
+          label.title = surveyTraffic
+            ? onTrackSelection
+              ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Grandma" : `track ${formatSurveyTrackId(t.id)}`}`
+              : ""
             : !contextAvailable
               ? "Outside catalogued stationary review coverage"
               : t.following
                 ? `Follower ${t.id} → leader ${t.following.leader_id || "unavailable"}; DRAC: ${t.following.drac_status ?? "unavailable"}; follower ${t.following.follower_speed_mps ?? "?"} m/s, leader ${t.following.leader_speed_mps ?? "?"} m/s; ${coverage.scoped ? "minimum within review coverage" : "whole-track minimum"} net time gap ${t.following.track_minimum_time_gap_s ?? "unavailable"} s (includes later evidence)`
-                : replaySpeed?.label
-                  ? "Peak speed within this replay"
-                  : "";
+                : "";
         }
       }
     }
@@ -2426,7 +2369,7 @@ export async function mountScenePlayer({
             surveyTraffic,
             surveyGrounding,
             reviewTracks,
-            trackSpeedReview,
+            speedHarm,
           );
           state.effectiveTrailHistorySec = (history.toUs - fromUs) / 1e6;
         }
@@ -2812,11 +2755,9 @@ export async function mountScenePlayer({
     });
   }
   if (ui.trailsToggle) {
-    ui.trailsToggle.title = trackSpeedReview
-      ? "Trail colours show speed in mph."
-      : surveyTraffic
-        ? "Vehicle ribbons fade over the last two seconds of recorded motion."
-        : "Trails: solid = observed; amber dashes = predicted; grey dashes = unrecorded support; cyan = provisional; purple = final";
+    ui.trailsToggle.title = speedHarm
+      ? "Trail colours show sampled speed."
+      : "Trails: solid = observed; amber dashes = predicted; grey dashes = unrecorded support; cyan = provisional; purple = final";
     on(ui.trailsToggle, "change", () => {
       state.trailsVisible = ui.trailsToggle.checked;
       for (const visual of visuals.values()) {
@@ -3030,15 +2971,9 @@ export async function mountScenePlayer({
 
   // --- timeline annotation -------------------------------------------------
 
-  const partSummaries = await Promise.all(partSummaryRequests);
-  partReplayPeaks = partSummaries.map(
-    (summary) => summary?.replay_vehicle_peaks_mps,
-  );
   if (ui.timelineCanvas && ui.timelineURL) {
     try {
-      const summary = surveyTraffic
-        ? partSummaries[0]
-        : await fetchOptionalJSON(ui.timelineURL);
+      const summary = await timelineRequest;
       if (summary) {
         bandTracks = speedBandTracks(summary);
         renderSceneSpeedStats(ui.speedStats, summary);
@@ -3054,9 +2989,7 @@ export async function mountScenePlayer({
           vehicleTimelineBands: surveyTraffic
             ? (ui.vehicleTimelineBands ?? [])
             : undefined,
-          trackTimelineBands: trackSpeedReview
-            ? (ui.trackTimelineBands ?? [])
-            : undefined,
+          trackTimelineBands: surveyTraffic ? ui.trackTimelineBands : undefined,
           reviewPeriods: followingScopePeriods(session.parts[0]?.header)?.map(
             (p) => ({
               start:
@@ -3123,7 +3056,7 @@ export async function mountScenePlayer({
         surveyTraffic,
         surveyGrounding,
         null,
-        trackSpeedReview,
+        speedHarm,
       );
       effectiveTrailHistorySec = (history.toUs - history.fromUs) / 1e6;
     }
@@ -3287,10 +3220,15 @@ export async function mountScenePlayer({
 
   session.interaction = {
     trackAt,
+    setSpeedEvents,
+    setTrackSelection(callback) {
+      onTrackSelection = callback;
+      markDirty();
+    },
     setHoverTrack(id) {
       const next = id == null ? null : String(id);
-      if (homeHoverId === next) return;
-      homeHoverId = next;
+      if (hoveredTrackId === next) return;
+      hoveredTrackId = next;
       markDirty();
     },
     groundAt,

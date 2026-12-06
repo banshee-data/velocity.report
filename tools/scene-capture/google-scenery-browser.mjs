@@ -2041,34 +2041,32 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   await walker.press("Enter");
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
   await checkSpeedGrid(20);
-  const carSpeed = page.locator(".scene-label").filter({
-    hasText: /^12\.0 mph$/,
-  });
-  await carSpeed.waitFor({ state: "visible" });
-  assert.equal(
-    await carSpeed.evaluate((label) => getComputedStyle(label).pointerEvents),
-    "none",
+  const carSpeed = page.locator(
+    ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
   );
+  await carSpeed.waitFor({ state: "attached" });
+  assert.equal(await carSpeed.isVisible(), false);
   assert.ok(
-    await carSpeed.evaluate((label) => {
-      const opacity = Number(label.style.opacity);
-      return opacity >= 0.6 && opacity < 0.8;
-    }),
+    Math.abs(Number.parseFloat(await carSpeed.textContent()) - 12) < 0.011,
   );
-  const roof = await carSpeed.boundingBox();
+  const roof = await carSpeed.evaluate((label) =>
+    label.getBoundingClientRect().toJSON(),
+  );
   const boxX = roof.x + roof.width / 2;
   const boxY = roof.y + roof.height + 3;
   await page.mouse.move(boxX, boxY);
   await page.getByRole("heading", { name: "Car speed", exact: true }).waitFor();
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
   await page.waitForFunction(() => {
-    const labels = [...document.querySelectorAll(".scene-label")];
-    const hovered = labels.find((label) => label.textContent === "12.0 mph");
-    const pinned = labels.find((label) =>
-      label.textContent.startsWith("Track walker-a ·"),
+    const hovered = document.querySelector(
+      ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
+    );
+    const pinned = document.querySelector(
+      ".scene-label[data-track-id='walker-a']:not(.scene-label--speed-event)",
     );
     return (
-      Number(hovered?.style.opacity) >= 0.95 &&
+      hovered?.style.visibility === "visible" &&
+      Number(hovered.style.opacity) >= 0.95 &&
       Number(pinned?.style.opacity) >= 0.95
     );
   });
@@ -2117,8 +2115,8 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   const camera = page.getByRole("combobox", { name: "Camera", exact: true });
   await camera.selectOption("chase");
   const selectedCarInCentre = () => {
-    const label = [...document.querySelectorAll(".scene-label")].find((node) =>
-      node.textContent.startsWith("Track car-a ·"),
+    const label = document.querySelector(
+      ".scene-label[data-track-id='car-a']:not(.scene-label--speed-event)",
     );
     if (!label || label.style.visibility === "hidden") return false;
     const canvas = document.querySelector("#scene-canvas");
@@ -2596,3 +2594,30 @@ test(
     }
   },
 );
+
+test("listed surveys share track review and link to their speed histogram", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+  });
+  await intercept(context, server);
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url + "/surveys/", { waitUntil: "domcontentloaded" });
+  assert.equal(await page.locator('a[href*="/soma1/"]').count(), 0);
+  for (const site of ["ashbury-downey", "marina-broderick"]) {
+    await page.goto(server.url + `/surveys/${site}/`, {
+      waitUntil: "domcontentloaded",
+    });
+    const panel = page.getByRole("region", { name: "Tracks", exact: true });
+    const link = panel.getByRole("link", { name: /Speed histogram/ });
+    await link.waitFor({ state: "visible" });
+    await link.click();
+    const target = await link.getAttribute("href");
+    assert.equal(new URL(page.url()).hash, target);
+    assert.ok(
+      await page.locator(target).locator(".sv-chart--histogram").isVisible(),
+    );
+  }
+});

@@ -11,7 +11,8 @@ class SurveyArchivePages {
       layout: "survey-archive.njk",
       noindex: true,
       pagination: {
-        data: "surveys.sites",
+        data: "surveys.byId",
+        resolve: "values",
         size: 1,
         alias: "survey",
         before: (sites) =>

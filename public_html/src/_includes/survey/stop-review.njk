@@ -1,4 +1,4 @@
-  <section class="stop-review__tracks" id="lens-summary" aria-labelledby="stop-tracks-title" data-stop-review>
+  <section class="stop-review__tracks" id="survey-track-review" aria-labelledby="stop-tracks-title" data-stop-review>
     <h2 class="sr-only" id="stop-tracks-title">Tracks</h2>
     <div class="stop-review__toolbar">
       <details class="stop-review__filter" data-stop-filter>
@@ -23,6 +23,9 @@
         <button type="button" class="scene-chip" data-stop-loop aria-pressed="false" disabled>Loop</button>
         <button type="button" class="scene-chip" data-stop-play aria-pressed="false" disabled>Playlist</button>
       </div>
+      {% for rec in view.recordings %}{% if rec.speed %}
+        <a class="scene-chip" href="#family-speed-{{ rec.id }}" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>Speed histogram ↓</a>
+      {% endif %}{% endfor %}
     </div>
     <p class="stop-review__note" data-stop-status role="status">Loading tracks…</p>
     <div class="stop-review__columns">
