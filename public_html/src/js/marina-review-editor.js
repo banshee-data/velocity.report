@@ -328,7 +328,7 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
       }
       downloadMarinaGeometry(draft);
       status.textContent =
-        "Downloaded the reviewed geometry. Commit it and rebuild to publish the new outline and scores.";
+        "Downloaded the draft. Save the reviewed revision in Gerardus before publishing.";
     },
     { signal },
   );

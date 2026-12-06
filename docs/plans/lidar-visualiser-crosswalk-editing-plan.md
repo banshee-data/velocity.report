@@ -34,6 +34,27 @@ Gerardus's isolated Marina copy supplied the create, exact retry, reload, edit, 
 
 The comparison against main at `357b98ed5` used the extended 17-vertex scoring outline and all 64,527 finite track positions in 6,011 frames. It found 15,266 positions inside the ring in both versions and identical scores across 1,939 tracks with or without fragment joining. Each run found 493 minima in the scoring region and 462 minima in a counted lane within the region. The earlier baseline below predates that outline extension.
 
+### Refined scoring curves
+
+The cyan scoring outline uses 15 segments on the high-station Broderick curve and 12 on the
+low-station curve, up from five and four. The update uses kerb records `4789` and `2072`
+projected through Marina’s accepted placement and the independent survey ground. The first
+curve joins the previously fitted LiDAR straight edge. The existing approach caps bound
+both ends of the scoring area. [DataSF Curbs and Islands](https://data.sf.gov/City-Infrastructure/Curbs-and-Islands/emxt-b6yg)
+
+Gerardus revision `gms:01M94T1PWYX68EJG24G821G16T` on the Broderick approach crossing
+holds the outline in `velocity_report_scoring_outline_v1`. The tag carries the scoring
+polygon in sensor XY metres, the accepted placement ID and the two source kerb IDs.
+When only the scoring ring changes, pass `--scoring-only` with `--apply` to update this
+tag. Capturing the crossing restores the scoring polygon and records the current
+revision in the web geometry.
+
+The round trip recovered all 35 scoring vertices exactly and verified the existing physical
+crossings and stripe records against Gerardus. The replay comparison covered 6,011 frames
+and 64,350 track positions after identity review. Three positions moved outside the scoring
+area. The sampled minima for all 1,931 tracks stayed the same, both for the scoring area and
+for counted lanes.
+
 ## What already works
 
 | Flow                          | Finding                                                                                                                                                                                                                                                                                                  | Extension                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

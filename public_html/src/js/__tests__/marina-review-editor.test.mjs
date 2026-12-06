@@ -21,6 +21,32 @@ test("published overlays share the validated Marina placement and scoring ring",
   assert.ok(scoring.corners.every(([x, y]) => inMarinaMinimumArea({ x, y })));
 });
 
+test("both sourced scoring curves retain their finer geometry", () => {
+  const { curves, feature_id } = published.scoring_source;
+  assert.equal(feature_id, published.crosswalks[0].id);
+  assert.equal(published.scoring.length, 35);
+  for (const [i, start, segments, source] of [
+    [0, 3, 15, "datasf:emxt-b6yg/4789"],
+    [1, 21, 12, "datasf:emxt-b6yg/2072"],
+  ]) {
+    assert.deepEqual(curves[i], { source, edges: segments });
+    const curve = published.scoring.slice(start, start + segments + 1);
+    const [[x, y], [endX, endY]] = [curve[0], curve.at(-1)];
+    const chord = Math.hypot(endX - x, endY - y);
+    assert.ok(
+      curve.some(
+        ([px, py]) =>
+          Math.abs((endX - x) * (py - y) - (endY - y) * (px - x)) / chord > 0.5,
+      ),
+    );
+    assert.ok(
+      curve
+        .slice(1)
+        .every(([x, y], i) => Math.hypot(x - curve[i][0], y - curve[i][1]) < 1),
+    );
+  }
+});
+
 test("each public crossing has uniformly spaced, parallel stripes of one width", () => {
   const byLabel = new Map(
     published.crosswalks.map(({ label, paint }) => [label, paint]),

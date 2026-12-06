@@ -1,0 +1,1 @@
+- Aligned the Marina–Broderick scoring corners to the original DataSF kerbs, tripled both curves’ segment counts and recorded the scoring outline in Gerardus.
