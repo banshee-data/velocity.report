@@ -3378,5 +3378,50 @@ class FortyThirdReviewRegressionTests(Base):
         self.assertEqual(fetch.returncode, 0, fetch.stderr)
 
 
+class IncludedRemoteUrlRegressionTests(Base):
+    def test_included_internal_remote_url_follows_the_copy(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        bare = session / "remote.git"
+        git(session, "init", "-q", "--bare", str(bare))
+        consumer = session / "consumer"
+        git(session, "clone", "-q", str(bare.resolve()), str(consumer))
+        git(consumer, "config", "--unset", "remote.origin.url")
+        (consumer / ".git/remote.inc").write_text(
+            f'[remote "origin"]\n\turl = {bare.resolve()}\n'
+        )
+        git(consumer, "config", "include.path", "remote.inc")
+        self.assertEqual(
+            dl.inner_remote_urls(str(session)),
+            [("consumer/.git/remote.inc", "remote.origin.url", str(bare.resolve()))],
+        )
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/session").resolve()
+        fetch = subprocess.run(
+            ["git", "fetch", "-q"],
+            cwd=copy / "consumer",
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(fetch.returncode, 0, fetch.stderr)
+        got = subprocess.run(
+            ["git", "config", "--get", "remote.origin.url"],
+            cwd=copy / "consumer",
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy / "remote.git"))
+
+
 if __name__ == "__main__":
     unittest.main()

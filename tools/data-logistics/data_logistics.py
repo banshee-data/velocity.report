@@ -696,23 +696,46 @@ def _local_remote_path(value: str) -> str:
 
 
 def inner_remote_urls(src: str) -> List[Tuple[str, str, str]]:
-    """(config relative to src, key, value) for each remote URL naming a repository inside
-    src by absolute path: the copy would keep fetching from (and pushing to) the source.
-    Relative paths resolve against the working directory and are left as they are."""
+    """(file relative to src, key, value) for each effective remote URL naming a
+    repository inside src by absolute path or file://: the copy would keep fetching from
+    (and pushing to) the source. The file is the one setting it, the repository config
+    or a file it includes; one outside src cannot be repaired in the copy, and is
+    reported with its absolute path so the move refuses. Relative paths are left."""
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
+        git_dir = os.path.dirname(cfg)
         rc, out = run(
-            ["git", "config", "--file", cfg, "--null", "--get-regexp", REMOTE_URL_KEYS]
+            [
+                "git",
+                "--git-dir",
+                git_dir,
+                "config",
+                "--includes",
+                "--show-origin",
+                "--null",
+                "--get-regexp",
+                REMOTE_URL_KEYS,
+            ]
         )
         if rc:
             continue
-        for record in out.split("\0"):
+        fields = out.split("\0")
+        for origin, record in zip(fields[::2], fields[1::2]):
             key, _, value = record.partition("\n")
             path = _local_remote_path(value)
-            if path and os.path.isabs(path) and _inside(os.path.realpath(path), root):
-                found.append((os.path.relpath(cfg, root), key, value))
-    return found
+            if not (
+                path and os.path.isabs(path) and _inside(os.path.realpath(path), root)
+            ):
+                continue
+            holder = (
+                os.path.realpath(os.path.join(git_dir, origin[len("file:") :]))
+                if origin.startswith("file:")
+                else origin
+            )
+            rel = os.path.relpath(holder, root) if _inside(holder, root) else holder
+            found.append((rel, key, value))
+    return list(dict.fromkeys(found))
 
 
 def repair_remote_urls(src: str, dest: str, items: List[Tuple[str, str, str]]) -> str:
@@ -723,6 +746,11 @@ def repair_remote_urls(src: str, dest: str, items: List[Tuple[str, str, str]]) -
         new = os.path.join(real, os.path.relpath(old, root))
         if value.startswith("file://"):
             new = "file://" + new
+        if os.path.isabs(rel):
+            return (
+                f"{key} = {value} is set in {rel}, outside the folder, so the copy "
+                "cannot be repaired - keep the source"
+            )
         cfg = os.path.join(real, rel)
         problem = _shared(cfg, real)
         if problem:
