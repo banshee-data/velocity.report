@@ -1758,9 +1758,6 @@ section {
   align-items: center;
   gap: 0.4rem;
 }
-.home-track__timeline .speed-harm-legend {
-  grid-column: 2;
-}
 .home-track .home-track__play {
   display: grid;
   place-items: center;
