@@ -40,7 +40,7 @@ enum MembershipStoreError: Error, Equatable {
 }
 
 /// One revision in the label set's journal, for a history list.
-struct MembershipRevision: Equatable, Identifiable {
+struct MembershipRevision: Equatable, Identifiable, Sendable {
     var revision: Int
     var author: String
     var operation: String
@@ -546,20 +546,34 @@ final class LabelSetMembership {
         return document(projecting: state)
     }
 
-    /// Read from the journal once, then kept: the window lists them on every
-    /// redraw. A save in this window appends to the list; a load, which may
-    /// follow another window's saves, reads it again.
-    func revisions() -> [MembershipRevision] {
+    /// Read the journal off the UI thread. A save extends the list and a
+    /// reload invalidates it, so ordinary redraws never read from disk.
+    @MainActor func revisions() async -> [MembershipRevision] {
         if let cachedRevisions { return cachedRevisions }
-        guard let store, let lines = try? LabelSetStore.history(store.directory) else { return [] }
-        let read = lines.filter { !$0.base }.map {
+        guard let store else { return [] }
+        let revision = store.revision
+        let digest = store.stateDigest
+        guard let read = try? await Self.readRevisions(store.directory, through: revision),
+            !Task.isCancelled, self.store?.directory == store.directory,
+            self.store?.revision == revision, self.store?.stateDigest == digest
+        else { return [] }
+        cachedRevisions = read
+        return read
+    }
+
+    #if compiler(>=6.2)
+        @concurrent
+    #endif
+
+    private nonisolated static func readRevisions(
+        _ directory: URL, through revision: Int
+    ) async throws -> [MembershipRevision] {
+        try LabelSetStore.history(directory).filter { !$0.base && $0.revision <= revision }.map {
             MembershipRevision(
                 revision: $0.revision, author: $0.change.author, operation: $0.change.operation,
                 createdUTC: $0.change.createdUTC,
                 restoredFrom: $0.restoredFrom > 0 ? $0.restoredFrom : nil)
         }
-        cachedRevisions = read
-        return read
     }
 
     private var cachedRevisions: [MembershipRevision]?
