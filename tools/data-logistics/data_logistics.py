@@ -566,13 +566,20 @@ def repair_links(src: str, dest: str, links: List[str]) -> str:
 
 
 def _git_configs(root: str) -> List[str]:
-    """config files of the repositories in root: its own .git and each nested checkout's."""
-    dirs = [root] + [d for d, _ in nested_checkouts(root)]
-    return [
-        os.path.join(d, ".git", "config")
-        for d in dirs
-        if os.path.isfile(os.path.join(d, ".git", "config"))
-    ]
+    """config files of the repositories in root: its own and each nested checkout's
+    .git/config, and each bare store's config (kept at the store's top level)."""
+    found = []
+    for d in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
+        cfg = os.path.join(d, ".git", "config")
+        if os.path.isfile(cfg):
+            found.append(cfg)
+        elif (
+            os.path.isfile(os.path.join(d, "HEAD"))
+            and os.path.isdir(os.path.join(d, "objects"))
+            and os.path.isfile(os.path.join(d, "config"))
+        ):
+            found.append(os.path.join(d, "config"))
+    return found
 
 
 def inner_lfs_storage(src: str) -> List[str]:
@@ -1266,6 +1273,7 @@ def work_paths(src: str) -> List[str]:
         raise WorkNotSaveable("git status failed")
     parts = z.split("\0")
     paths, i = [], 0
+    dirs_seen: set = set()
     while i < len(parts):
         entry = parts[i]
         i += 1
@@ -1298,6 +1306,20 @@ def work_paths(src: str) -> List[str]:
                     f"{path} has extended attribute {sorted(attrs)[0]}, which files.tar "
                     "would drop"
                 )
+            # files.tar records files only, so a folder's attributes (an untracked
+            # folder's above all, which tracked_attrs() never sees) would be dropped.
+            folders = Path(path).parts[:-1]
+            for n in range(1, len(folders) + 1):
+                rel = os.path.join(*folders[:n])
+                if rel in dirs_seen:
+                    continue
+                dirs_seen.add(rel)
+                attrs = xattrs(os.path.join(src, rel))
+                if attrs:
+                    raise WorkNotSaveable(
+                        f"{rel} has extended attribute {sorted(attrs)[0]}, which "
+                        "files.tar would drop"
+                    )
             paths.append(path)
     return sorted(set(paths))
 

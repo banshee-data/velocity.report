@@ -2367,6 +2367,48 @@ class ThirtyFirstReviewRegressionTests(Base):
             self.assertIn("user.evidence", why)
         self.assertTrue((work / tracked).exists())
 
+    def test_attribute_on_untracked_folder_refuses_save(self):
+        work = self.repo_with_remote()
+        folder = work / "new-evidence"
+        folder.mkdir()
+        (folder / "measurement").write_text("m")
+        set_xattr(str(folder), "user.evidence", b"only copy")
+        with self.assertRaises(dl.WorkNotSaveable) as e:
+            dl.work_paths(str(work))
+        self.assertIn(
+            "new-evidence has extended attribute user.evidence", str(e.exception)
+        )
+
+    def test_bare_store_lfs_storage_follows_the_copy(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        bare = session / "recordings.git"
+        git(session, "init", "-q", "--bare", str(bare))
+        store = bare / "lfs-store"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        git(bare, "config", "lfs.storage", str(store))
+        self.assertEqual(dl.inner_lfs_storage(str(session)), ["recordings.git/config"])
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/session/recordings.git").resolve()
+        got = subprocess.run(
+            ["git", "config", "--file", str(copy / "config"), "--get", "lfs.storage"],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy / "lfs-store"))
+        self.assertTrue((copy / "lfs-store/objects/ab/x").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
