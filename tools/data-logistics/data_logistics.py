@@ -434,17 +434,21 @@ def _link_repair(link: str, root: str) -> str:
     at the destination. An absolute target inside root must follow the copy; a relative one
     that leaves root (../evidence) must become absolute, as its target stays put."""
     text = os.readlink(link)
+    # Follow each symlink before processing a following "..", as the filesystem does.
+    # normpath alone can select an existing but different sibling.
+    resolved = os.path.realpath(link)
+    lexical = os.path.normpath(os.path.join(os.path.dirname(link), text))
+    if resolved != lexical:
+        return resolved
     if os.path.isabs(text):
-        t = os.path.normpath(text)
-        return t if _inside(t, root) else ""
-    t = os.path.normpath(os.path.join(os.path.realpath(os.path.dirname(link)), text))
-    return "" if _inside(t, root) else t
+        return resolved if _inside(resolved, root) else ""
+    return "" if _inside(resolved, root) else resolved
 
 
 def inner_absolute_links(src: str) -> List[str]:
     """Symlinks inside src whose copy would point somewhere else: an absolute target inside
-    src (it would point back at the source) or a relative target outside src (it would
-    resolve relative to the destination)."""
+    src (it would point back at the source), a relative target outside src, or a
+    chained target whose resolved path differs from its lexical path."""
     root = os.path.realpath(src)
     found = []
     for d, dirs, files in os.walk(root):
@@ -473,7 +477,9 @@ def repair_links(src: str, dest: str, links: List[str]) -> str:
         p = os.path.join(real, rel)
         os.unlink(p)
         os.symlink(new, p)
-        if os.path.exists(source_link) and not os.path.exists(p):
+        if os.path.exists(source_link) and (
+            not os.path.exists(p) or os.path.realpath(p) != new
+        ):
             return f"could not repair the copied symlink {rel}"
     return ""
 

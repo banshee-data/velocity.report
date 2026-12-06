@@ -1935,6 +1935,59 @@ class TwentyThirdReviewRegressionTests(Base):
         self.assertEqual((copy / "rec.bin").read_bytes(), b"x")
         self.assertEqual(os.readlink(copy), str(evidence.resolve()))
 
+    def test_relative_symlink_follows_alias_before_parent_during_move(self):
+        for destination in ("lidar", "nas"):
+            with self.subTest(destination=destination):
+                base = self.tmp / destination
+                session = base / "roots/session"
+                outer = base / "outer"
+                make_tree(session, {"sub/local.bin": b"internal"})
+                make_tree(outer, {"target/rec.bin": b"the actual evidence"})
+                (outer / "deep").mkdir()
+                make_tree(base / "roots/target", {"rec.bin": b"a different file"})
+                offload = base / "offload"
+                make_tree(offload / "target", {"rec.bin": b"also a different file"})
+                (base / "roots/alias").symlink_to(outer / "deep")
+                (session / "data").symlink_to("../alias/../target")
+                (session / "normal").symlink_to("sub/local.bin")
+                make_tree(session, {}, old=True)
+                self.assertEqual(
+                    (session / "data/rec.bin").read_bytes(), b"the actual evidence"
+                )
+                self.assertEqual(dl.inner_absolute_links(str(session)), ["data"])
+                with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+                    dl, "PACK_MIN_FILES", 1
+                ):
+                    ok, why = dl.apply_step(
+                        dl.Step(str(session), destination),
+                        str(offload) if destination == "lidar" else "",
+                        str(offload) if destination == "nas" else "",
+                        log=lambda s: None,
+                        snapshot=NOBODY,
+                        links=[],
+                    )
+                if destination == "nas":
+                    self.assertFalse(ok)
+                    self.assertIn("a tar cannot repair", why)
+                    self.assertEqual(
+                        (session / "data/rec.bin").read_bytes(), b"the actual evidence"
+                    )
+                    self.assertFalse((offload / "session.tar").exists())
+                else:
+                    self.assertTrue(ok, why)
+                    self.assertFalse(session.exists())
+                    self.assertEqual(
+                        (offload / "session/data/rec.bin").read_bytes(),
+                        b"the actual evidence",
+                    )
+                    self.assertEqual(
+                        (offload / "session/data").resolve(),
+                        (outer / "target").resolve(),
+                    )
+                    self.assertEqual(
+                        os.readlink(offload / "session/normal"), "sub/local.bin"
+                    )
+
 
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
