@@ -132,6 +132,56 @@ afterEach(() => {
   delete globalThis.window;
 });
 
+test("look-ahead uses only ready frames and stays within its recording part", async () => {
+  const manifest = { parts: [{ url: "/p0/" }, { url: "/p1/" }] };
+  const part = makePart({ perChunk: 2 });
+  part.header.frame_stride = 1;
+  installFetch({ "/p0/": part, "/p1/": part }, { manifest });
+  const serve = globalThis.fetch;
+  let releaseNext;
+  const nextReady = new Promise((resolve) => {
+    releaseNext = resolve;
+  });
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/p0/frames/chunk_0001")) await nextReady;
+    return serve(url);
+  };
+
+  const session = await new SceneSession(
+    "https://example.test/manifest.json",
+  ).open();
+  const withinChunk = await session.frameAt(0.05, { peekNext: true });
+  assert.equal(withinChunk.nextFrame.f, 1);
+
+  const held = await session.frameAt(0.25, { peekNext: true });
+  assert.equal(held.frame.f, 1);
+  assert.equal(held.nextFrame, null);
+  releaseNext();
+  await session.parts[0].loadChunk(1);
+  assert.equal(
+    (await session.frameAt(0.25, { peekNext: true })).nextFrame.f,
+    2,
+  );
+
+  const last = await session.parts[0].frameAtOffsetWithIndex(
+    session.parts[0].endUs,
+    { peekNext: true },
+  );
+  assert.equal(last.nextFrame, null);
+
+  const fail = new Set(["https://example.test/p0/frames/chunk_0001.ndjson.gz"]);
+  installFetch({ "/p0/": part, "/p1/": part }, { manifest, fail });
+  const broken = await new SceneSession(
+    "https://example.test/manifest.json",
+  ).open();
+  await assert.rejects(broken.parts[0].loadChunk(1), ChunkUnavailableError);
+  assert.equal((await broken.frameAt(0.25, { peekNext: true })).frame.f, 1);
+  assert.equal(
+    (await broken.frameAt(0.25, { peekNext: true })).nextFrame,
+    null,
+  );
+});
+
 describe("PartReader", () => {
   test("reads header and index, and derives its span from the index", async () => {
     installFetch({ "/p0/": makePart({ chunks: 3, perChunk: 5 }) });

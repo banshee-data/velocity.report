@@ -332,7 +332,7 @@ export class PartReader {
   }
 
   /** The frame and export-local index at or immediately before `us`. */
-  async frameAtOffsetWithIndex(us) {
+  async frameAtOffsetWithIndex(us, { peekNext = false } = {}) {
     const chunkIdx = this.chunkIndexForOffset(us);
     const frames = await this.loadChunk(this.chunks[chunkIdx].c);
 
@@ -354,7 +354,13 @@ export class PartReader {
       this.chunks
         .slice(0, chunkIdx)
         .reduce((total, chunk) => total + chunk.n, 0) + best;
-    return { frame, frameIndex };
+    if (!peekNext) return { frame, frameIndex };
+    const nextChunk = this.chunks[chunkIdx + 1];
+    // The usual prefetch will make a future chunk available. The current
+    // rotation can be shown even if that fetch is still pending or failed.
+    const nextFrame =
+      frames[best + 1] ?? this._cache.get(nextChunk?.c)?.[0] ?? null;
+    return { frame, frameIndex, nextFrame };
   }
 
   /** The frame at or immediately before offset `us`. */
@@ -468,8 +474,14 @@ export class SceneSession {
   }
 
   /** The frame to display at `seconds` of scene time. */
-  async frameAt(seconds) {
+  async frameAt(seconds, { peekNext = false } = {}) {
     const { partIndex, part, us } = this.locate(seconds);
+    if (peekNext && part.header?.frame_stride === 1) {
+      const offset = Math.round(us);
+      const pair = await part.frameAtOffsetWithIndex(offset, { peekNext });
+      part.prefetchAfter(offset);
+      return { ...pair, partIndex, sceneSeconds: seconds, us: offset };
+    }
     const frame = await part.frameAtOffset(us);
     part.prefetchAfter(us);
     return { partIndex, frame, sceneSeconds: seconds };

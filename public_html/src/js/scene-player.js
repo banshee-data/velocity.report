@@ -74,6 +74,13 @@ import {
   TRACK_FILL_OPACITY,
   TRACK_OUTLINE_OPACITY,
 } from "./scene-track-box.js";
+import {
+  canJoinNativeTracks,
+  consecutiveRotations,
+  interpolateTrackPositions,
+  isPredictedSupport,
+  trailContinuityKey,
+} from "./scene-trail-motion.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 import {
   createCrosswalkPaint,
@@ -252,15 +259,8 @@ export function buildTrailHistories(frames, trackIds, buildingMask = null) {
   return byTrack;
 }
 
-const PREDICTED_SUPPORT = new Set([
-  "coasted",
-  "occluded_inferred",
-  "missed_unknown",
-  "out_of_fov",
-]);
-
 export function trailStyle(a, b) {
-  if (PREDICTED_SUPPORT.has(a.support) || PREDICTED_SUPPORT.has(b.support))
+  if (isPredictedSupport(a.support) || isPredictedSupport(b.support))
     return "predicted";
   if (a.support !== "observed" || b.support !== "observed") return "unknown";
   if (b.estimate_stage === "final") return "final";
@@ -282,6 +282,7 @@ export function buildTrailSegments(
   grounding = null,
   reviewTracks = null,
   trackSpeedReview = false,
+  { fullRate = false } = {},
 ) {
   const histories = new Map(trackIds.map((id) => [id, []]));
   const previous = new Map();
@@ -318,18 +319,7 @@ export function buildTrailSegments(
         previous.delete(t.id);
         continue;
       }
-      const anchor =
-        t.anchor ??
-        (Number.isFinite(t.bx) && Number.isFinite(t.by)
-          ? "published_box_center"
-          : "position");
-      const key = JSON.stringify([
-        t.source_id ?? "",
-        t.replayFragmentId ?? "",
-        t.estimate_stage ?? "",
-        t.estimate_revision ?? "",
-        anchor,
-      ]);
+      const key = trailContinuityKey(t);
       if (prior && (prior.key !== key || frame.t <= prior.time))
         segments.length = 0;
       const joined =
@@ -337,8 +327,14 @@ export function buildTrailSegments(
         prior.key === key &&
         prior.index === index - 1 &&
         frame.t > prior.time &&
-        frame.t - prior.time <= maxGapUs &&
-        !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t));
+        (fullRate
+          ? consecutiveRotations(frames[index - 1], frame) &&
+            canJoinNativeTracks(prior.track, t, buildingMask)
+          : frame.t - prior.time <= maxGapUs &&
+            !buildingMask?.crosses(
+              trackBoxAnchor(prior.track),
+              trackBoxAnchor(t),
+            ));
       const slow = belowTrailSpeed(t);
       const retainLowSpeed = trackSpeedReview || underReview;
       if (slow && !groundRibbons && !retainLowSpeed) {
@@ -357,6 +353,7 @@ export function buildTrailSegments(
         segments.push({
           style,
           points: [prior.point, point],
+          ...(fullRate && { toUs: frame.t }),
           ...(speedBand && { colour: speedBand.colour }),
           section:
             section && prior.section && style !== "predicted"
@@ -458,6 +455,7 @@ const TRAIL_STYLES = {
   final: 0xc084fc,
   predicted: 0xf59e0b,
   unknown: 0x94a3b8,
+  interpolated: null,
 };
 
 const SHORT_TRAIL_COLOUR = 0xff425a;
@@ -667,7 +665,7 @@ export class TrackVisual {
       const points = edges.flatMap((s) => s.points);
       let line = this.segmentLines.get(style);
       if (!line && points.length) {
-        const dashed = style === "predicted" || style === "unknown";
+        const dashed = ["predicted", "unknown", "interpolated"].includes(style);
         const material = dashed
           ? new THREE.LineDashedMaterial({ dashSize: 0.35, gapSize: 0.2 })
           : new THREE.LineBasicMaterial();
@@ -727,8 +725,8 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
-  setVehicleRibbon(segments, now, highlightColour) {
-    this.setTrailSegments([]);
+  setVehicleRibbon(segments, now, highlightColour, tip) {
+    this.setTrailSegments(tip ? [tip] : [], highlightColour);
     if (!segments.at(-1)?.section) return;
     if (!this.ribbon) {
       this.ribbonFadeExponent = { value: 1 };
@@ -2096,6 +2094,7 @@ export async function mountScenePlayer({
     pointOpacity = 0,
     trailsByTrack = null,
     chaseHistory = [],
+    displayPositions = null,
   ) {
     // Track identifiers are export-local, so they carry no meaning across a
     // part boundary. Drop all visuals rather than let a trail jump sites.
@@ -2202,8 +2201,10 @@ export async function mountScenePlayer({
       v.setSpeedHarmBand(speedBand);
       hasExtremeBox ||= speedBand?.key === "extreme";
       if (featured) featuredVisual = v;
-      const pose = surveyGrounding?.pose(t);
-      v.update(t, pose);
+      const position = displayPositions?.get(t.id);
+      const displayTrack = position ? { ...t, ...position } : t;
+      const pose = surveyGrounding?.pose(displayTrack);
+      v.update(displayTrack, pose);
       const bandMembers =
         selectedBand === null || partIndex !== 0
           ? null
@@ -2223,9 +2224,19 @@ export async function mountScenePlayer({
       hasRedBeam ||= speedBand?.key === "high" && !highlightTrail;
       const trail = trailsByTrack?.get(t.id) ?? [];
       const highlightColour = highlightTrail ? SHORT_TRAIL_COLOUR : undefined;
-      if (trail.at(-1)?.section)
-        v.setVehicleRibbon(trail, frame.t, highlightColour);
-      else v.setTrailSegments(trail, highlightColour);
+      const last = trail.at(-1);
+      // Only extend a trail that already reaches the recorded anchor.
+      const tip =
+        position && last?.toUs === frame.t
+          ? {
+              style: "interpolated",
+              points: [last.points[1], sceneTrailPoint(displayTrack, pose)],
+              colour: last.colour,
+            }
+          : null;
+      if (last?.section)
+        v.setVehicleRibbon(trail, frame.t, highlightColour, tip);
+      else v.setTrailSegments(tip ? [...trail, tip] : trail, highlightColour);
 
       if (ui.labelLayer) {
         const mph =
@@ -2355,8 +2366,18 @@ export async function mountScenePlayer({
     state.pending = true;
     const revision = viewRevision;
     try {
-      const { frame, partIndex } = await session.frameAt(seconds);
+      const interpolate = ui.fullRateTrailMode === "linear";
+      const { frame, partIndex, nextFrame, us } = await session.frameAt(
+        seconds,
+        {
+          peekNext: interpolate,
+        },
+      );
       if (!frame) return false;
+      const header = session.parts[partIndex]?.header;
+      const fullRate =
+        header?.frame_stride === 1 &&
+        (interpolate || ui.fullRateTrailMode === "hold");
       let pointFrame = null;
       let pointOpacity = 0;
       if (
@@ -2376,13 +2397,13 @@ export async function mountScenePlayer({
         );
         // Use the tracked frame's timestamp, not the animation clock. Both
         // exports contain this frame, so the boxes and returns cannot drift.
-        const pointSeconds = frame.t / 1e6;
         if (pointOpacity > 0) {
+          const pointPart = pointCloudSession.parts[0];
           try {
-            // Known to be missing, it is not worth failing on every frame.
-            if (!pointCloudSession.isUnavailable(pointSeconds)) {
-              pointFrame = (await pointCloudSession.frameAt(pointSeconds))
-                .frame;
+            if (!pointPart.isUnavailable(frame.t)) {
+              const sample = await pointPart.frameAtOffset(frame.t);
+              pointPart.prefetchAfter(frame.t);
+              if (sample?.t === frame.t) pointFrame = sample;
             }
           } catch (err) {
             if (!(err instanceof ChunkUnavailableError)) throw err;
@@ -2438,11 +2459,19 @@ export async function mountScenePlayer({
             surveyGrounding,
             reviewTracks,
             speedHarm,
+            { fullRate },
           );
           state.effectiveTrailHistorySec = (history.toUs - fromUs) / 1e6;
         }
       }
       if (revision !== viewRevision) return;
+      const displayPositions =
+        nextFrame &&
+        !(pointFrame?.p?.length && pointOpacity > 0) &&
+        followingScopeAt(header, frame.t).available &&
+        followingScopeAt(header, nextFrame.t).available
+          ? interpolateTrackPositions(frame, nextFrame, us, buildingMask)
+          : null;
       const n = renderFrame(
         frame,
         partIndex,
@@ -2450,6 +2479,7 @@ export async function mountScenePlayer({
         pointOpacity,
         trailsByTrack,
         chaseHistory,
+        displayPositions,
       );
       if (ui.stats) {
         const tracks = frame.tr ?? [];
