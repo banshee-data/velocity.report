@@ -402,9 +402,13 @@ def inner_worktrees(src: str) -> List[Tuple[str, str]]:
             continue
         with open(dotgit, encoding="utf-8", errors="surrogateescape") as f:
             line = f.readline().strip()
-        gd = os.path.realpath(os.path.join(d, line[len("gitdir:") :].strip()))
-        if os.path.basename(os.path.dirname(gd)) != "worktrees":
-            continue  # a submodule: its links are relative
+        text = line[len("gitdir:") :].strip()
+        gd = os.path.realpath(os.path.join(d, text))
+        linked = os.path.basename(os.path.dirname(gd)) == "worktrees"
+        if not linked and not os.path.isabs(text):
+            continue  # a submodule's pointer is relative and follows the copy
+        # A linked worktree, or a checkout made with --separate-git-dir whose git
+        # directory is elsewhere inside src: either way the pointer is absolute.
         pairs.append((os.path.relpath(d, root), os.path.relpath(gd, root)))
     return pairs
 
@@ -419,8 +423,14 @@ def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
         wt, admin = os.path.join(real, wt_rel), os.path.join(real, admin_rel)
         with open(os.path.join(wt, ".git"), "w") as f:
             f.write(f"gitdir: {admin}\n")
-        with open(os.path.join(admin, "gitdir"), "w") as f:
-            f.write(os.path.join(wt, ".git") + "\n")
+        if os.path.basename(os.path.dirname(admin)) == "worktrees":
+            with open(os.path.join(admin, "gitdir"), "w") as f:
+                f.write(os.path.join(wt, ".git") + "\n")
+        else:  # a separate git directory: its core.worktree, if set, names the checkout
+            cfg = os.path.join(admin, "config")
+            rc0, cw = run(["git", "config", "--file", cfg, "--get", "core.worktree"])
+            if rc0 == 0 and os.path.isabs(cw.strip()):
+                run(["git", "config", "--file", cfg, "core.worktree", wt])
         rc, gd = run(
             ["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=wt
         )
@@ -433,7 +443,7 @@ def repair_worktrees(dest: str, pairs: List[Tuple[str, str]]) -> str:
             or os.path.realpath(gd.strip()) != os.path.realpath(admin)
             or not _inside(os.path.realpath(common.strip()), real)
         ):
-            return f"could not repair the copied worktree {wt_rel} to its repository"
+            return f"could not repair the copied checkout {wt_rel} to its git directory"
     return ""
 
 

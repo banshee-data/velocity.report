@@ -2175,6 +2175,38 @@ class TwentySixthReviewRegressionTests(Base):
         self.check_ignored_bare_repository_refuses_removal("save", late=True)
 
 
+class TwentyNinthReviewRegressionTests(Base):
+    def test_separate_git_dir_pointer_follows_the_copy(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q", "--separate-git-dir", str(session / "store"))
+        (repo / "f.txt").write_text("f")
+        git(repo, "add", "f.txt")
+        git(repo, "commit", "-q", "-m", "f")
+        make_tree(session, {}, old=True)
+        self.assertEqual(dl.inner_worktrees(str(session)), [("repo", "store")])
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/session").resolve()
+        top = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-dir"],
+            cwd=copy / "repo",
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(top), str(copy / "store"))
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
