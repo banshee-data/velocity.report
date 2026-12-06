@@ -1272,7 +1272,8 @@ class EighthReviewRegressionTests(Base):
                 snapshot=NOBODY,
             )
         self.assertFalse(ok)
-        self.assertIn("staged changes changed", why)
+        # Either guard may fire first: the save can touch .git/objects in the same second.
+        self.assertRegex(why, r"staged changes changed|changed during the copy")
         self.assertTrue(work.exists())
 
     def test_sparse_file_counts_allocated_bytes_only(self):
