@@ -532,6 +532,99 @@ class SaveWorkTests(Base):
         git(restored, "checkout", "-q", "saved")
         self.assertEqual((restored / "b.txt").read_text(), "committed, not pushed")
 
+    def test_documented_restore_recovers_worktree_and_index(self):
+        docs = (
+            Path(__file__).resolve().parents[2]
+            / "docs/platform/operations/data-logistics.md"
+        ).read_text()
+        recipe = (
+            docs.split("### Restore a saved checkout", 1)[1]
+            .split("```bash\n", 1)[1]
+            .split("```", 1)[0]
+        )
+
+        for unpushed, stashes in ((False, False), (False, True), (True, True)):
+            with self.subTest(
+                unpushed=unpushed, stashes=stashes
+            ), tempfile.TemporaryDirectory(dir=self.tmp) as fixture:
+                sandbox = Path(fixture)
+                remote = sandbox / "remote.git"
+                source = sandbox / "source"
+                git(sandbox, "init", "-q", "--bare", str(remote))
+                git(sandbox, "clone", "-q", str(remote), str(source))
+                paths = ("both", "staged-only", "delete-staged", "delete-at-worktree")
+                for path in paths:
+                    (source / path).write_text("base\n")
+                git(source, "add", ".")
+                git(source, "commit", "-qm", "original base")
+                git(source, "push", "-qu", "origin", "HEAD:refs/heads/main")
+                git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
+                if unpushed:
+                    git(source, "commit", "-qm", "local only", "--allow-empty")
+                if stashes:
+                    for data in ("old stash", "new stash"):
+                        (source / "both").write_text(data)
+                        git(source, "stash", "push", "-qm", data)
+                (source / "both").write_bytes(b"staged\x00binary\n")
+                (source / "staged-only").write_text("staged, not on disk\n")
+                git(source, "add", "both", "staged-only")
+                (source / "both").write_bytes(b"unstaged\x00binary\n")
+                (source / "staged-only").write_text("base\n")
+                git(source, "rm", "-q", "delete-staged")
+                (source / "delete-at-worktree").unlink()
+                (source / "new file").write_bytes(b"untracked\x00binary")
+                archive = sandbox / "archive"
+                ok, problem, info = dl.save_work(
+                    str(source),
+                    dl.asdict(dl.git_info(str(source), NO_PRS)),
+                    str(archive),
+                    log=lambda _: None,
+                )
+                self.assertTrue(ok, problem)
+                self.assertEqual(
+                    (archive / "unpushed.bundle").exists(), unpushed or stashes
+                )
+                # Advance the remote after saving, without touching the original fixture.
+                later = sandbox / "later"
+                git(sandbox, "clone", "-q", str(remote), str(later))
+                git(later, "commit", "-qm", "advanced remote", "--allow-empty")
+                git(later, "push", "-q")
+                subprocess.run(
+                    ["bash", "-c", recipe],
+                    cwd=sandbox,
+                    check=True,
+                    capture_output=True,
+                    env=dict(os.environ, repository=str(remote), archive=str(archive)),
+                )
+                restored = sandbox / "restored"
+                self.assertEqual(
+                    dl.run(["git", "rev-parse", "HEAD"], cwd=restored)[1].strip(),
+                    info["head"],
+                )
+                for mode in ("--cached", "HEAD"):
+                    self.assertEqual(
+                        dl.plain_diff(str(source), mode),
+                        dl.plain_diff(str(restored), mode),
+                    )
+                for path in (*paths, "new file"):
+                    expected = source / path
+                    recovered = restored / path
+                    self.assertEqual(recovered.exists(), expected.exists(), path)
+                    if expected.exists():
+                        self.assertEqual(
+                            recovered.read_bytes(), expected.read_bytes(), path
+                        )
+                if stashes:
+                    for number in range(2):
+                        ref = f"refs/data-logistics-recovered/data-logistics-stash/{number}"
+                        _, expected = dl.run(
+                            ["git", "rev-parse", f"stash@{{{number}}}"], cwd=source
+                        )
+                        self.assertEqual(
+                            dl.run(["git", "rev-parse", ref], cwd=restored),
+                            (0, expected),
+                        )
+
     def test_save_refuses_a_plain_folder(self):
         src = self.tmp / "roots/plain"
         make_tree(src, {"a": b"a"})

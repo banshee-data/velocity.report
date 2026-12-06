@@ -87,7 +87,8 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 `files.tar` is read back and every file's hash is checked; the bundle passes
 `git bundle verify`, and its pack is read in full with `git index-pack`, since `verify` alone
 checks only that the bundle's prerequisite commits exist. Ignored files (build output, caches) are not saved. Use `l` for a
-checkout whose ignored files matter. Stashes in a standalone clone are not saved either.
+checkout whose ignored files matter. Standalone clone stash commits are saved in the bundle;
+linked worktree stashes stay in the main repository.
 `w` refuses a standalone clone whose unpushed commits may hold Git LFS files: a bundle
 keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
 `x` and `w` refuse a checkout with tracked files marked assume-unchanged or skip-worktree
@@ -104,14 +105,48 @@ few macOS adds itself, such as `com.apple.provenance` and `com.apple.quarantine`
 listed, and before removal it compares `HEAD`, those commits, and the staged and unstaged
 diffs with what it saved, so a deletion made after the save keeps the checkout.
 
-To restore, fetch the bundle into a fresh clone, then unpack the files over it:
+### Restore a saved checkout
+
+Restore into a fresh directory, never over existing work. Set `archive` to the absolute
+path of the trusted `.work` folder and `repository` to the original remote. The bundle can
+be absent when all commits are on the remote. Use the recorded HEAD, not the current remote
+branch tip. Stop if any command fails.
 
 ```bash
-git clone <repository> restored && cd restored
-git fetch /Volumes/lidar/offload/internal-<date>/<name>.work/unpushed.bundle HEAD:saved
-git checkout saved
-tar -xf /Volumes/lidar/offload/internal-<date>/<name>.work/files.tar
+(
+  set -eu
+  head=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["head"])' "$archive/info.json")
+  git clone --no-checkout -- "$repository" restored
+  cd restored
+  bundle="$archive/unpushed.bundle"
+  if [ -f "$bundle" ]; then
+    heads=$(git bundle list-heads "$bundle")
+    while read -r _ ref; do
+      case "$ref" in
+        HEAD) git fetch "$bundle" HEAD:refs/data-logistics-recovered/HEAD ;;
+        refs/*) git fetch "$bundle" "$ref:refs/data-logistics-recovered/${ref#refs/}" ;;
+      esac
+    done <<< "$heads"
+  fi
+  git switch --detach "$head"
+  if [ -s "$archive/changes.patch" ]; then
+    git apply --whitespace=nowarn "$archive/changes.patch"
+  fi
+  if [ -s "$archive/staged.patch" ]; then
+    git apply --cached --whitespace=nowarn "$archive/staged.patch"
+  fi
+  tar -xf "$archive/files.tar"
+  git status --short --untracked-files=all
+)
 ```
+
+The working-tree patch restores tracked deletions; the staged patch restores the index
+without overwriting working files. Extracting the tar last restores exact saved bytes and
+untracked files. To resume on a branch, run `git switch -c <new-branch>` from `restored`.
+Use `git for-each-ref refs/data-logistics-recovered/` to find other saved tips. For example,
+`git stash store refs/data-logistics-recovered/data-logistics-stash/0` restores the newest
+bundled stash to the stash list; store older entries first if you want the original order.
+
 
 ## What a move does
 
