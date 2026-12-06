@@ -63,7 +63,7 @@ async function mountHomeSurvey(root) {
       ui: {
         siteId,
         reviewFrameFor: marinaHomepageTrackReview,
-        fullRateTrailMode: "linear",
+        fullRateTrailMode: "hold",
         northAzimuthDeg,
         fixedCamera: start,
         startPaused: true,

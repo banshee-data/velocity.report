@@ -165,9 +165,8 @@ The counters describe the current page session.
 
 ## Interpolated ground ribbon and playback timing
 
-The Marina–Broderick Debug view opens at 1× with **Stride 1 interpolated** selected.
-The Source card can still switch to the published replay or either hold arm. The standard
-survey opens with its published replay.
+This follow-up originally defaulted the Marina–Broderick Debug view to stride-1
+interpolation at 1×. The standard survey opens with its published replay.
 
 While the Debug replay is playing in a visible tab, 1× advances one second of capture time
 per second on the browser's monotonic clock. Playback speed scales that interval. Time spent
@@ -204,3 +203,10 @@ after checking the corresponding boxes in the new export. The fragment paired wi
 track `3h` changed from `3f` to `3g`, and excluded detection `s` became `t`.
 Both reviews are tied to the digests of their respective VRLOGs. Chart values are
 calculated from the samples in the export the homepage plays.
+
+## Recorded frames by default
+
+The homepage and Marina–Broderick Debug now open at 1× on recorded stride-1 frames.
+Boxes and trails update at the recorded rotation times. The playhead advances by elapsed
+visible time, including time spent waiting for a slow redraw. Debug can switch to
+**Stride 1 · interpolated frames** in the Source card beside Layers.

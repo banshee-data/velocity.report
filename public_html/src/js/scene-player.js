@@ -2403,7 +2403,11 @@ export async function mountScenePlayer({
     loopOpening: ui.openingLoopToggle?.checked ?? false,
   };
   const interpolate = ui.fullRateTrailMode === "linear";
-  const playbackWallClock = interpolate
+  const usePlaybackWallClock =
+    interpolate ||
+    (ui.fullRateTrailMode === "hold" &&
+      session.parts[0]?.header?.frame_stride === 1);
+  const playbackWallClock = usePlaybackWallClock
     ? createPlaybackWallClock(() => performance.now(), !document.hidden)
     : null;
   if (backgroundCloud) backgroundCloud.visible = state.backgroundVisible;
@@ -2776,7 +2780,7 @@ export async function mountScenePlayer({
     syncUI();
   }
 
-  // Ease camera and visual effects across slow redraws. Interpolated playback
+  // Ease camera and visual effects across slow redraws. Full-rate playback
   // uses its own monotonic clock to keep capture time aligned during a stall.
   const MAX_WALL_STEP_SEC = 0.25;
 

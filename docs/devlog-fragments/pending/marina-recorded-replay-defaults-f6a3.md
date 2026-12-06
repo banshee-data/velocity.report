@@ -1,0 +1,1 @@
+- Set the homepage and Marina–Broderick Debug to recorded stride-1 playback at 1×, with elapsed visible time driving the playhead and interpolation available in the Debug Source card.

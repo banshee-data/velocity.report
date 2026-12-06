@@ -79,7 +79,7 @@ export async function mountSurveySite(
   const source = surveyReplaySource(
     params,
     replayDebug && hasPair,
-    cameraDebug ? "interpolated" : "published",
+    cameraDebug ? "stride-1" : "published",
   );
   const sourcePanel = replayDebug ? byId("scene-replay-source") : null;
   const debugBase = source.path
@@ -112,7 +112,9 @@ export async function mountSurveySite(
   const startPaused = replayDebug && params.get("replay-paused") === "1";
   const rate = byId("scene-rate");
   const savedRate = replayDebug ? params.get("replay-rate") : null;
-  const replayRate = savedRate ?? (source.mode === "interpolated" ? "1" : null);
+  const fullRateSource =
+    source.mode === "stride-1" || source.mode === "interpolated";
+  const replayRate = savedRate ?? (fullRateSource ? "1" : null);
   if (
     rate &&
     Array.from(rate.options).some((option) => option.value === replayRate)
