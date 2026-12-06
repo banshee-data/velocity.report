@@ -365,8 +365,8 @@ def _inside(path: str, root: str) -> bool:
 
 
 def nested_checkouts(src: str) -> List[Tuple[str, str]]:
-    """Git checkouts below the top of src, each with the first git dependency it has outside
-    src ("" when it has none). A nested linked worktree or submodule whose git directory is
+    """Nested Git checkouts and bare stores, with their first dependency outside src
+    ("" when they have none). A nested linked worktree or submodule whose git directory is
     elsewhere would be stranded by the move, as would an outside worktree of a nested
     repository. Read from the .git files themselves: a folder can hold many checkouts, and
     git_info() inspects only the top one."""
@@ -379,9 +379,10 @@ def nested_checkouts(src: str) -> List[Tuple[str, str]]:
                 found.append((d, _outside_worktree(os.path.join(d, ".git"), root)))
         elif ".git" in files and d != root:
             found.append((d, _outside_gitdir(d, root)))
-        elif "HEAD" in files and "objects" in dirs and "worktrees" in dirs:
+        elif "HEAD" in files and "objects" in dirs:
             # A bare Git store has its admin directories at the root, not under .git.
-            outside = external_worktrees(d, root)
+            # Even without worktrees it can hold history not captured by Save Work.
+            outside = external_worktrees(d, root) if "worktrees" in dirs else []
             found.append(
                 (d, f"{d} has outside worktree {outside[0]}" if outside else "")
             )
@@ -1925,6 +1926,15 @@ def _apply_step(
         refs = references_into(src, relink())
         if refs:
             return False, f"referenced by {refs[0]}, made during the copy"
+    if step.dest in ("save", "delete"):
+        # Git status intentionally ignores scratch directories. Recheck them after the
+        # copy and activity snapshots rather than dropping new, unsaved Git objects.
+        late_nested = nested_checkouts(src)
+        if late_nested:
+            return False, (
+                f"contains another git checkout, {late_nested[0][0]} "
+                "- use l to copy everything"
+            )
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)

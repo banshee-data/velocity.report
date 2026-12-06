@@ -7,6 +7,7 @@ replaced, so nothing outside the temporary directory is read or changed.
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 import stat
 import subprocess
@@ -2114,6 +2115,64 @@ class TwentySixthReviewRegressionTests(Base):
             text=True,
         ).stdout.strip()
         self.assertEqual(got, str(copy / ".git/custom-lfs"))
+
+    def check_ignored_bare_repository_refuses_removal(self, action, *, late=False):
+        work = self.repo_with_remote()
+        (work / ".git/info/exclude").write_text("scratch/\n")
+        bare = work / "scratch/local.git"
+        bare.parent.mkdir()
+        initial = self.tmp / "temporary.git" if late else bare
+        git(work, "clone", "-q", "--bare", str(work), str(initial))
+        seed = self.tmp / "bare-seed"
+        git(work, "clone", "-q", str(initial), str(seed))
+        (seed / "unique.txt").write_text("only this bare store holds the commit")
+        git(seed, "add", "unique.txt")
+        git(seed, "commit", "-q", "-m", "unpublished history")
+        git(seed, "push", "-q", "origin", "HEAD:refs/heads/private-history")
+        # Remove the disposable publisher so the bare store is the only copy.
+        shutil.rmtree(seed)
+        make_tree(work, {}, old=True)
+        self.assertFalse((initial / "worktrees").exists())
+        checks = 0
+
+        def snapshot():
+            nonlocal checks
+            checks += 1
+            if late and checks == 2:
+                initial.rename(bare)
+            return NOBODY()
+
+        self.assertFalse(
+            subprocess.check_output(["git", "status", "--porcelain"], cwd=work)
+        )
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), action),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=snapshot,
+            )
+        self.assertFalse(ok)
+        self.assertIn("contains another git checkout", why)
+        self.assertEqual(
+            subprocess.check_output(
+                ["git", "show", "private-history:unique.txt"], cwd=bare
+            ),
+            b"only this bare store holds the commit",
+        )
+
+    def test_delete_keeps_ignored_bare_repository_without_worktrees(self):
+        self.check_ignored_bare_repository_refuses_removal("delete")
+
+    def test_save_keeps_ignored_bare_repository_without_worktrees(self):
+        self.check_ignored_bare_repository_refuses_removal("save")
+
+    def test_delete_rechecks_late_ignored_bare_repository(self):
+        self.check_ignored_bare_repository_refuses_removal("delete", late=True)
+
+    def test_save_rechecks_late_ignored_bare_repository(self):
+        self.check_ignored_bare_repository_refuses_removal("save", late=True)
 
 
 class FormatTests(unittest.TestCase):
