@@ -212,13 +212,21 @@ export async function mountSurveySite(
       session.interaction.setRegions(
         marinaReviewRegions(undefined, { showCrosswalks: false }),
       );
-    const disposeMarinaEditor = marinaReview
-      ? mountMarinaReviewEditor(
-          byId("scene-marina-review"),
-          `${base}/review-intensity.png`,
-          session.interaction,
-        )
-      : null;
+    const marinaEditor = byId("scene-marina-review");
+    let disposeMarinaEditor;
+    if (
+      marinaEditor &&
+      marinaReview &&
+      reviewedRecording &&
+      (cameraDebug || !byId("scene-dev").hidden)
+    ) {
+      marinaEditor.hidden = false;
+      disposeMarinaEditor = mountMarinaReviewEditor(
+        marinaEditor,
+        `${base}/review-intensity.png`,
+        session.interaction,
+      );
+    }
     const disposeStopReview =
       !captureView && !anglePreview
         ? mountStopReview(doc, session, {
@@ -235,6 +243,7 @@ export async function mountSurveySite(
       session,
       dispose() {
         disposeMarinaEditor?.();
+        if (marinaEditor) marinaEditor.hidden = true;
         disposeStopReview?.();
         session.dispose?.({ releaseContext: true });
       },

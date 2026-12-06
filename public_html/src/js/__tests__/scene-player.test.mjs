@@ -1149,6 +1149,67 @@ test("box fill, edge weight and halo follow the shared speed tier", () => {
   assert.equal(scene.children.length, 0);
 });
 
+test("skyward track beams follow the roof and switch stripe styles at 30 and 40 mph", () => {
+  const scene = new THREE.Scene();
+  const phase = { value: 0 };
+  const visual = new TrackVisual(scene, 0x10b981, {
+    speedBeamHeight: 4000,
+    speedBeamPhase: phase,
+  });
+  const track = { x: 2, y: 6, z: 1, l: 4, w: 2, h: 2, bh: 0.7 };
+  const basis = horizonBasis([0.1, 0.2, 1]);
+  const pose = createTrackGrounding(basis, () => null).pose(track);
+  visual.update(track, pose);
+
+  visual.setSpeedHarmBand(getSpeedHarmBand(29.99));
+  assert.equal(visual.speedBeam, null);
+  visual.setSpeedHarmBand(getSpeedHarmBand(30));
+  const beam = visual.speedBeam;
+  const { baseColour, colour, drift, opacity } = beam.material.uniforms;
+  assert.equal(beam.visible, true);
+  assert.equal(colour.value.getHex(), 0xef4444);
+  assert.ok(baseColour.value.r < colour.value.r);
+  assert.equal(drift.value, 1);
+  assert.equal(beam.material.uniforms.phase, phase);
+
+  for (const height of [2, 3]) {
+    visual.update({ ...track, h: height }, pose);
+    scene.updateMatrixWorld(true);
+    const origin = new THREE.Vector3(0, -0.5, 0).applyMatrix4(beam.matrixWorld);
+    const end = new THREE.Vector3(0, 0.5, 0).applyMatrix4(beam.matrixWorld);
+    const up = new THREE.Vector3(...pose.up);
+    const roof = new THREE.Vector3(...pose.base).addScaledVector(up, height);
+    assert.ok(origin.distanceTo(roof) < 1e-9);
+    assert.ok(end.distanceTo(roof.addScaledVector(up, 4000)) < 1e-9);
+  }
+
+  visual.setSpeedHarmBand(getSpeedHarmBand(40));
+  assert.equal(visual.speedBeam, beam);
+  assert.equal(colour.value.getHex(), 0xffffff);
+  assert.equal(baseColour.value.getHex(), 0x8a8a8a);
+  assert.equal(drift.value, 0);
+  visual.setOpacity(0.7);
+  visual.setSpeedPulse(0.92);
+  assert.equal(opacity.value, 0.7);
+  assert.equal(beam.visible, true);
+
+  visual.setVisible(false);
+  assert.equal(beam.visible, false);
+  visual.setVisible(true);
+  assert.equal(beam.visible, true);
+  visual.setSpeedHarmBand(getSpeedHarmBand(29));
+  assert.equal(beam.visible, false);
+
+  let disposed = false;
+  beam.material.addEventListener("dispose", () => {
+    disposed = true;
+  });
+  visual.dispose(scene);
+  assert.equal(disposed, true);
+  assert.equal(beam.parent, null);
+  assert.equal(scene.children.length, 0);
+});
+
 test("the 40 mph accent stays visible through a smooth, sub-1 Hz brightness pulse", () => {
   assert.ok(EXTREME_SPEED_PULSE_SECONDS > 1);
   assert.equal(extremeSpeedPulse(0), 1);

@@ -118,21 +118,37 @@ vehicle eligible for the histogram contributes once, at its whole-track peak.
 
 Trajectories are translucent, speed-coloured strips projected onto the independent road
 surface. Box outlines gain weight at 15 and 30 mph, the fill steps through 15%, 25%, 35%
-and 45% opacity, and the crimson tier adds a ground halo. The extreme box fill breathes
-once every 3.6 seconds during playback and stays steady when paused or with reduced motion.
+and 45% opacity, and the crimson tier adds a ground halo. From 30 mph the box also carries a
+striped beam that extends into the sky. Crimson stripes descend while playback runs and stay
+still with reduced motion. At 40 mph and above, the stripes are steady grey and white. The
+extreme box fill breathes once every 3.6 seconds during playback and stays steady when paused
+or with reduced motion.
 Google tile materials dim to 65% brightness and 40% saturation in the display pass.
 
 ### Track telemetry
 
 The curve and the fill below it use the same speed colour at each point in time. The
 bands run vertically from the curve to the baseline. They change where a chart segment
-crosses a speed threshold, and gaps in the trace stay empty.
+crosses a speed threshold, and gaps in the trace stay empty. The fill uses 78% opacity
+on dark surfaces and 50% on light surfaces, with the axes and playhead drawn above it.
 The dashed 20 mph guide remains unlabelled. Extrema use the corresponding speed colour, and the
 extreme curve remains crimson. The homepage shows the speed trace without the encounter overlays.
 
 The homepage plot starts 1.5 seconds into each track to omit the initial speed ramp.
 Tick labels stay relative to the recorded start. Chart clicks and the playhead use
 the same time scale, and extrema outside the chart’s visible interval stay off the plot.
+The plot spans the page with the same side padding as the top toolbar. Play and loop
+sit on the left, the imagery switch in the centre when available, and Car and Grandma
+on the right. The site follows the browser’s system colour preference and defaults to
+dark. The toolbar uses deep green in both themes. Controls over the scene keep their
+dark panels.
+
+The homepage opens on one continuous passage containing four Marina cars in recording
+order, `000v`, `001b`, `002r` and `003a`. The chart stays on the current car through
+any gap. When tracks overlap, it changes after the current car's last detected frame.
+The scene keeps playing while the selection changes. Loop returns to the beginning
+after the last car. With Loop off, the recording continues beyond the passage. Car
+restarts the sequence and Grandma selects her own track.
 All public 3D playback views use the same renderer and speed annotations. Live speed labels
 appear for selected or hovered subjects. Minimum and maximum callouts follow their boxes
 for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderick the
@@ -146,6 +162,7 @@ predicted tail. Both views replay the complete track positions and trails.
 ## Track metric distributions
 
 The viewer histogram counts one value per track matching the Types filters and uses 5 mph bins.
+Both distributions require at least one usable speed sample at or above 5 mph.
 Its caption names the measurement scope and gives the number of tracks with a usable value out
 of the number included by the filters. The height is the share of tracks with a usable value.
 Both metric choices share axes for the same population. The bins count retained observed
@@ -153,8 +170,9 @@ measurements. A partial recording is labelled.
 
 Minimum speed at the reviewed Marina–Broderick recording uses retained speed estimates inside
 its counted junction lanes. At other surveys it uses the lowest usable speed on the full
-track. Maximum speed uses the highest usable speed on the full track at every survey. The
-track list, timeline marker and histogram use the same selected measurement definition.
+track. A qualifying track can contribute a zero minimum. Maximum speed uses the highest usable
+speed on the full track at every survey and is unavailable below 5 mph. Slower tracks remain
+selectable in the scene and retain their positions, trails and observed speed trace.
 
 The recording overview and the histogram below the viewer describe exported vehicle peak
 speeds. The lower histogram compares the selected approach with the overall recording

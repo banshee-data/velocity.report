@@ -36,11 +36,17 @@ test("histograms keep the posted limit separate from the fixed band colours", ()
     for (const bin of [20, 25])
       assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#F97316"`));
     assert.doesNotMatch(svg, /data-band="25"[^>]*fill="#EF4444"/);
-    assert.match(svg, /font-weight="700" fill="#fff"[^>]*>20<\/text>/);
+    assert.match(
+      svg,
+      /font-weight="700" fill="var\(--site-text,[^"]+\)"[^>]*>20<\/text>/,
+    );
     if (limit === null) {
       assert.doesNotMatch(svg, /LIMIT/);
     } else {
-      assert.match(svg, /<line[^>]*stroke="#fff" stroke-width="1.5"/);
+      assert.match(
+        svg,
+        /<line[^>]*stroke="var\(--site-text,[^"]+\)" stroke-width="1.5"/,
+      );
       assert.match(svg, new RegExp(`>LIMIT: ${limit}<`));
       assert.match(
         svg,
@@ -139,7 +145,9 @@ test("the percentile strip labels every 5 mph and distinguishes 20 from the post
     );
     for (const [, style, mph] of ticks) {
       if (mph === "20")
-        assert.match(style, /font-size="14" font-weight="700" fill="#fff"/);
+        assert.ok(
+          style.includes(`font-size="14" font-weight="700" fill="${C.text}"`),
+        );
       else assert.ok(style.includes(`font-size="9" fill="${C.soft}"`));
     }
     assert.match(svg, />LIMIT: 25</);

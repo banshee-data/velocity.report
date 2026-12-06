@@ -1,9 +1,14 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/* Dark mode support */
+@custom-variant dark {
+  @media not all and (prefers-color-scheme: light) {
+    @slot;
+  }
+}
+
+/* Gradient borders */
 :root {
-  color-scheme: light dark;
   /* Gradient border stops — light mode: emerald-400 → emerald-600 (visible on white) */
   --gb-from: #34d399;
   --gb-to: #059669;
@@ -11,7 +16,7 @@
   --gb-hr: linear-gradient(to right, var(--gb-from), var(--gb-to));
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   :root {
     /* Dark mode: emerald-700 → emerald-950 (visible on dark fills) */
     --gb-from: #047857;
@@ -44,7 +49,7 @@ html {
   }
 
   /* Dark mode base styles */
-  @media (prefers-color-scheme: dark) {
+  @media not all and (prefers-color-scheme: light) {
     body {
       @apply bg-gray-900 text-gray-100;
     }
@@ -103,13 +108,8 @@ html {
 
   /* Page background - matches Svelte app */
   .page-bg {
-    @apply bg-white;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .page-bg {
-      background-color: rgb(18, 18, 18);
-    }
+    background-color: var(--site-bg);
+    color: var(--site-text);
   }
 
   /* Card styles - matches Svelte app */
@@ -122,7 +122,7 @@ html {
       var(--gb-border) border-box;
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media not all and (prefers-color-scheme: light) {
     .card {
       --gb-fill: rgb(38, 38, 42);
     }
@@ -150,7 +150,7 @@ html {
     @apply text-2xl font-bold text-gray-900;
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media not all and (prefers-color-scheme: light) {
     .card-title {
       @apply text-gray-100;
     }
@@ -161,7 +161,7 @@ html {
     @apply text-gray-600;
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media not all and (prefers-color-scheme: light) {
     .card-description {
       @apply text-gray-400;
     }
@@ -236,7 +236,7 @@ html {
     }
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media not all and (prefers-color-scheme: light) {
     .dl-section {
       --gb-fill: rgb(15 23 42); /* slate-900 */
     }
@@ -288,7 +288,7 @@ html {
     var(--gb-border) border-box;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .prose code {
     @apply bg-gray-800 text-gray-200;
     background:
@@ -366,7 +366,7 @@ html {
   color: white;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .prose {
     --tw-prose-links: #34d399; /* emerald-400 */
   }
@@ -419,7 +419,7 @@ html {
   color: white;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .link {
     color: #34d399;
   }
@@ -444,7 +444,7 @@ html {
     var(--gb-border) border-box;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .prose {
     --tw-prose-pre-bg: var(--color-gray-800);
     --tw-prose-pre-code: var(--color-gray-200);
@@ -470,7 +470,7 @@ html {
     var(--gb-border) border-box;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .gradient-border {
     --gb-fill: #1f2937; /* gray-800 */
   }
@@ -527,7 +527,7 @@ details.toc[open] > summary::after {
   transform: rotate(90deg);
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   details.toc > summary {
     @apply text-gray-400;
   }
@@ -537,7 +537,7 @@ details.toc[open] > summary::after {
   @apply font-semibold text-xs tracking-wide uppercase text-gray-500 mb-3;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .toc-heading {
     @apply text-gray-400;
   }
@@ -559,7 +559,7 @@ details.toc[open] > summary::after {
   @apply text-emerald-700 font-medium;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .toc-item a {
     @apply text-gray-400 hover:text-emerald-400;
   }
@@ -612,7 +612,7 @@ details.toc[open] > summary::after {
   overflow: hidden;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .angle-tool {
     --angle-tool-surface: rgba(17, 24, 39, 0.94);
     --angle-tool-border: rgba(75, 85, 99, 0.9);
@@ -641,7 +641,7 @@ details.toc[open] > summary::after {
   line-height: 1.05;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .angle-tool__title {
     color: #f9fafb;
   }
@@ -677,7 +677,7 @@ details.toc[open] > summary::after {
   font-weight: 700;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .angle-tool__sidecar-title {
     color: #f9fafb;
   }
@@ -732,7 +732,7 @@ details.toc[open] > summary::after {
   transform: translateY(1px);
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .angle-tool__file-button,
   .angle-tool__button {
     background: rgba(31, 41, 55, 0.94);
@@ -766,7 +766,7 @@ details.toc[open] > summary::after {
   background: #d1fae5;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all and (prefers-color-scheme: light) {
   .angle-tool__button--accent {
     background: rgba(6, 95, 70, 0.45);
     border-color: rgba(52, 211, 153, 0.24);

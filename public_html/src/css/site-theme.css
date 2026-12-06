@@ -1,0 +1,60 @@
+/* Site surfaces follow the browser's system preference. Camera overlays use
+ * the dark palette so their text stays legible over the scene in either mode. */
+:root,
+.home-survey__stage,
+.sv-lens--scene:has(> #evidence:not([hidden])) {
+  color-scheme: dark;
+  --site-bg: var(--scene-canvas);
+  --site-bg-soft: #0b0f14;
+  --site-panel: var(--scene-panel);
+  --site-panel-raised: #111820;
+  --site-panel-hover: #161e28;
+  --site-inset: #080c11;
+  --site-line: #1b2632;
+  --site-line-strong: #243140;
+  --site-line-soft: #131c26;
+  --site-text: var(--scene-text);
+  --site-text-soft: var(--scene-text-soft);
+  --site-muted: #8a97a7;
+  --site-dim: #7c8898;
+  --site-link: #34d399;
+  --site-link-hover: var(--scene-primary-text);
+  --site-amber-ink: #fbbf24;
+  --site-signal: #7dd3fc;
+  --site-chart-fill: 0.78;
+  --site-chart-counted: #66d9d0;
+}
+
+:root {
+  --toolbar: #103d32;
+  --toolbar-ink: #f0fbf6;
+  --toolbar-soft: #c4ded3;
+  --toolbar-hover: #205649;
+  --toolbar-line: #387061;
+  --site-edge: clamp(0.75rem, 4vw, 1.5rem);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --site-bg: #f5f8f6;
+    --site-bg-soft: #eaf1ed;
+    --site-panel: #ffffff;
+    --site-panel-raised: #f0f5f2;
+    --site-panel-hover: #e2eee7;
+    --site-inset: #edf3ef;
+    --site-line: #d4e0da;
+    --site-line-strong: #b9cec3;
+    --site-line-soft: #e1eae5;
+    --site-text: #182a23;
+    --site-text-soft: #3c554a;
+    --site-muted: #4e685b;
+    --site-dim: #5a7368;
+    --site-link: #07654c;
+    --site-link-hover: #084c3b;
+    --site-amber-ink: #885113;
+    --site-signal: #13637d;
+    --site-chart-fill: 0.5;
+    --site-chart-counted: #16796e;
+  }
+}

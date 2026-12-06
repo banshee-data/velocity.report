@@ -17,6 +17,8 @@ GEOMETRY = ROOT / "js" / "marina-review-geometry.js"
 MODULE_START = "export default JSON.parse(String.raw`"
 MODULE_END = "`);"
 PAINT_TAG = "crosswalk_paint_enu_v1"
+SCORING_TAG = "velocity_report_scoring_outline_v1"
+SCORING_FRAME = "sensor_xy_m"
 SURFACE = "FEATURE_KIND_SURFACE"
 
 
@@ -107,6 +109,69 @@ def save_paint(matrix, crossing, feature):
     }
 
 
+def scoring_payload(geometry):
+    """The score is bound to sensor XY and the accepted recording placement."""
+    points = geometry["scoring"]
+    if (
+        not isinstance(points, list)
+        or len(points) < 3
+        or any(
+            not isinstance(point, list)
+            or len(point) != 2
+            or not all(type(n) in (int, float) and isfinite(n) for n in point)
+            for point in points
+        )
+        or len({tuple(point) for point in points}) != len(points)
+    ):
+        raise ValueError("Invalid scoring outline")
+    edges = list(zip(points, points[1:] + points[:1]))
+    area = sum(a[0] * b[1] - a[1] * b[0] for a, b in edges)
+
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    def intersects(a, b, c, d):
+        boxes_overlap = all(
+            max(min(a[i], b[i]), min(c[i], d[i]))
+            <= min(max(a[i], b[i]), max(c[i], d[i]))
+            for i in (0, 1)
+        )
+        return (
+            boxes_overlap
+            and cross(a, b, c) * cross(a, b, d) <= 0
+            and cross(c, d, a) * cross(c, d, b) <= 0
+        )
+
+    if abs(area) < 1e-6 or any(
+        intersects(a, b, c, d)
+        for i, (a, b) in enumerate(edges)
+        for j, (c, d) in enumerate(edges[i + 2 :], start=i + 2)
+        if i != 0 or j != len(edges) - 1
+    ):
+        raise ValueError("Scoring outline must be a simple polygon")
+    return {
+        "frame": SCORING_FRAME,
+        "placement": geometry["placement"],
+        "points": points,
+        "curves": geometry["scoring_source"]["curves"],
+    }
+
+
+def capture_scoring(geometry, tags, feature_id):
+    if SCORING_TAG not in tags:
+        return geometry
+    saved = json.loads(tags[SCORING_TAG])
+    if saved["frame"] != SCORING_FRAME or saved["placement"] != geometry["placement"]:
+        raise ValueError("Gerardus scoring outline has a different frame or placement")
+    geometry = {
+        **geometry,
+        "scoring": saved["points"],
+        "scoring_source": {"feature_id": feature_id, "curves": saved["curves"]},
+    }
+    scoring_payload(geometry)
+    return geometry
+
+
 def capture_crosswalk(geometry, placement, collection, feature_id, label):
     """Keep scoring and other crossings. Apply the recording's inverse pose."""
     if (
@@ -145,6 +210,7 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     paint = export_paint(matrix, feature["properties"])
     if paint is not None:
         crossing["paint"] = paint
+    geometry = capture_scoring(geometry, feature["properties"], feature_id)
     return {
         **geometry,
         "crosswalks": [
@@ -154,7 +220,7 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     }
 
 
-def apply_review(geometry, placement, server, author):
+def apply_review(geometry, placement, server, author, *, scoring_only=False):
     """Update the downloaded draft's checked revisions through Gerardus."""
     target = urlsplit(server)
     if target.scheme != "http" or target.hostname not in (
@@ -190,6 +256,13 @@ def apply_review(geometry, placement, server, author):
         )
 
     features = {f["featureId"]: f for f in rpc("ListStreetUse", {}).get("features", [])}
+    scoring_source = geometry.get("scoring_source")
+    anchor = scoring_source["feature_id"] if scoring_source else None
+    if (scoring_only or anchor) and not any(
+        crossing["id"] == anchor for crossing in geometry["crosswalks"]
+    ):
+        raise ValueError("The scoring outline must identify its Gerardus crossing")
+    scoring = scoring_payload(geometry) if anchor else None
     edits = []
     seen = set()
     for crossing in geometry["crosswalks"]:
@@ -203,7 +276,13 @@ def apply_review(geometry, placement, server, author):
             raise ValueError(
                 f"{key} changed in Gerardus. Capture the current revision before editing."
             )
-        updated = save_paint(matrix, crossing, feature)
+        if scoring_only:
+            updated = {k: feature[k] for k in ("featureId", "kind", "closed", "xyz")}
+            updated["tags"] = feature["tags"].copy()
+        else:
+            updated = save_paint(matrix, crossing, feature)
+        if key == anchor:
+            updated["tags"][SCORING_TAG] = json.dumps(scoring, separators=(",", ":"))
         if updated["xyz"] != feature["xyz"] or updated["tags"] != feature["tags"]:
             edits.append({"expectedRowId": revision, "upsert": updated})
     if edits:
@@ -211,7 +290,11 @@ def apply_review(geometry, placement, server, author):
             "EditStreetUse",
             {
                 "author": author,
-                "note": "Reviewed Marina crossing outlines and paint",
+                "note": (
+                    "Reviewed Marina scoring outline"
+                    if scoring_only
+                    else "Reviewed Marina crossing outlines and paint"
+                ),
                 "requestId": str(uuid4()),
                 "edits": edits,
             },
@@ -223,12 +306,19 @@ def apply_review(geometry, placement, server, author):
         feature = features[crossing["id"]]
         xyz = feature["xyz"]
         crossing["source_row"] = feature["rowId"]
+        if scoring_only:
+            continue
         crossing["points"] = [
             to_sensor(matrix, xyz[i : i + 3])[:2] for i in range(0, len(xyz), 3)
         ]
         paint = export_paint(matrix, feature["tags"])
         if paint is not None:
             crossing["paint"] = paint
+    if anchor:
+        tags = features[anchor]["tags"]
+        if SCORING_TAG not in tags:
+            raise ValueError("Gerardus did not return the saved scoring outline")
+        geometry = capture_scoring(geometry, tags, anchor)
     return geometry
 
 
@@ -239,6 +329,9 @@ def main():
     cli.add_argument("--gerardus", default="http://127.0.0.1:50061")
     cli.add_argument(
         "--apply", type=Path, help="save a downloaded draft to local Gerardus"
+    )
+    cli.add_argument(
+        "--scoring-only", action="store_true", help="write the scoring metadata only"
     )
     cli.add_argument("--author", help="Gerardus author for --apply")
     cli.add_argument(
@@ -258,8 +351,18 @@ def main():
         if not args.author or args.feature_id or args.label:
             cli.error("use --apply DRAFT --author NAME without positional arguments")
         draft = json.loads(args.apply.read_text())
-        output(apply_review(draft, placement, args.gerardus, args.author))
+        output(
+            apply_review(
+                draft,
+                placement,
+                args.gerardus,
+                args.author,
+                scoring_only=args.scoring_only,
+            )
+        )
         return
+    if args.scoring_only:
+        cli.error("--scoring-only requires --apply")
     if not args.feature_id or not args.label:
         cli.error("supply feature_id and label to capture a crossing")
     module = GEOMETRY.read_text().strip()

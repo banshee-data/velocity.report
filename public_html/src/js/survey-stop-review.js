@@ -4,7 +4,11 @@ import {
   MPS_TO_MPH,
   truncateMph,
 } from "./survey-model.js";
-import { formatTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
+import {
+  formatTrackSpeed,
+  lastNonCoastedTime,
+  trackSpeedBand,
+} from "./survey-track-speed.js";
 import { SPEED_HARM_BANDS, SPEED_HARM_THRESHOLD_MPH } from "./speed-harm.js";
 import { histogramSvg, shareCeiling, speedScale } from "./survey-charts.js";
 import {
@@ -16,6 +20,7 @@ import {
   sortStopCandidates,
   SPEED_ROUNDING,
   TRACK_METRIC_BIN_MPH,
+  TRACK_METRIC_MIN_PEAK_MPH,
   TRACK_REVIEW_METRICS,
   trackMetricDistribution,
 } from "./survey-stop-metrics.js";
@@ -129,11 +134,12 @@ export function timeChart(
     metric = null,
     encounter = null,
     startTrimSeconds = 0,
+    fullWidth = false,
   } = {},
 ) {
   const { start, minimum, samplingAllowance } = track;
   const chartStart = start + startTrimSeconds;
-  const end = track.samples.findLast((row) => !row.coasted)?.time;
+  const end = lastNonCoastedTime(track.samples);
   const inChart = (time) => time >= chartStart && time <= end;
   const samples = track.samples.filter(
     (row) => row.usable && inChart(row.time),
@@ -148,8 +154,8 @@ export function timeChart(
     Math.max(SPEED_HARM_THRESHOLD_MPH, peak) / SPEED_STEP_MPH,
   );
   const upper = steps * SPEED_STEP_MPH;
-  const left = 34;
-  const right = width - 16;
+  const left = fullWidth ? 25 : 34;
+  const right = width - (fullWidth ? 2 : 16);
   const x = (time) => left + ((time - chartStart) * (right - left)) / duration;
   const y = (mph) => 95 - (mph * 74) / upper;
   const point = (row) =>
@@ -166,6 +172,11 @@ export function timeChart(
     const endTime = Math.min(end, encounter.approach.end.time);
     if (endTime > startTime)
       marks += `<rect data-stop-crossing-approach x="${n(x(startTime), 1)}" y="20" width="${n(x(endTime) - x(startTime), 1)}" height="75" fill="#ffc45c" fill-opacity="0.17"><title>Crossing approach</title></rect>`;
+  }
+  for (const run of runs) {
+    if (run.length < 2) continue;
+    const path = `M${run.map(point).join("L")}`;
+    marks += `<path data-stop-speed-area fill="url(#${gradient})" fill-opacity="var(--site-chart-fill, 0.78)" d="${path}L${n(x(run.at(-1).time), 1)},95L${n(x(run[0].time), 1)},95Z"/>`;
   }
   const labelEvery = Math.ceil(steps / 10);
   for (let step = 0; step <= steps; step++) {
@@ -209,9 +220,7 @@ export function timeChart(
       marks += `<circle cx="${n(x(row.time), 1)}" cy="${n(y(row.speed * MPS_TO_MPH), 1)}" r="2" fill="${band.fillCss}"/>`;
       continue;
     }
-    const path = `M${run.map(point).join("L")}`;
-    marks += `<path data-stop-speed-area fill="url(#${gradient})" fill-opacity=".18" d="${path}L${n(x(run.at(-1).time), 1)},95L${n(x(run[0].time), 1)},95Z"/>`;
-    marks += `<path class="stop-series" stroke="url(#${gradient})" d="${path}"/>`;
+    marks += `<path class="stop-series" stroke="url(#${gradient})" d="M${run.map(point).join("L")}"/>`;
   }
   const counted = samples.filter((row) =>
     markBox ? row.inMinimumBox : row.lane,
@@ -398,7 +407,7 @@ export function mountStopReview(
     const allMetrics = [...distributions.values()];
     const scope = metric.scope(scoredSite);
     distributionContext.textContent =
-      `${scope} · ${series.count} of ${filtered.length} tracks · share by ${TRACK_METRIC_BIN_MPH} mph bin` +
+      `${scope} · ${series.count} of ${filtered.length} tracks · peak ≥${TRACK_METRIC_MIN_PEAK_MPH} mph · share by ${TRACK_METRIC_BIN_MPH} mph bin` +
       (unavailable ? " · partial recording" : "");
     distributionChart.innerHTML = series.count
       ? histogramSvg(series, {

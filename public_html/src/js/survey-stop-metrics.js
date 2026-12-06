@@ -1,6 +1,7 @@
 import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
 import { hasSampledTrackSpeed } from "./survey-track-speed.js";
+import { SPEED_HARM_BY_KEY } from "./speed-harm.js";
 
 export const MARINA_SCORING_AREA = {
   contains: inMarinaMinimumArea,
@@ -12,6 +13,9 @@ const MAX_JOIN_SECONDS = 0.55;
 const US = 1e6;
 const MIN_CLEAN_SECONDS = 4;
 const MIN_CLEAN_TRAVEL = 12;
+export const TRACK_METRIC_MIN_PEAK_MPH = SPEED_HARM_BY_KEY.human.from;
+const meetsPeakThreshold = (speed) =>
+  Number.isFinite(speed) && speed >= TRACK_METRIC_MIN_PEAK_MPH / MPS_TO_MPH;
 
 export function captureCadence(header) {
   const stride = header.frame_stride ?? 1;
@@ -201,7 +205,11 @@ export function analyseStopFrames(
           row.classification,
           (counts.get(row.classification) ?? 0) + 1,
         );
-      if (row.usable && (!trackMaximum || row.speed > trackMaximum.speed))
+      if (
+        row.usable &&
+        meetsPeakThreshold(row.speed) &&
+        (!trackMaximum || row.speed > trackMaximum.speed)
+      )
         trackMaximum = row;
       if (row.usable && (!scoringArea || row.inMinimumBox)) {
         if (!trackMinimum || row.speed < trackMinimum.speed) trackMinimum = row;
@@ -270,6 +278,7 @@ export function trackMetricDistribution(tracks, metric) {
   const buckets = new Map();
   let count = 0;
   for (const track of tracks) {
+    if (!meetsPeakThreshold(track.trackMaximum?.speed)) continue;
     const speed = metric.sample(track)?.speed;
     if (!Number.isFinite(speed) || speed < 0) continue;
     // Compare in the native unit so an exact mph boundary enters its upper bin.

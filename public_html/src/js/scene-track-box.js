@@ -3,6 +3,7 @@ import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 
 export const TRACK_OUTLINE_OPACITY = 0.95;
 export const TRACK_FILL_OPACITY = 0.22;
+export const SPEED_BEAM_STRIPE_SPACING_M = 8;
 
 const viewForward = new THREE.Vector3();
 const viewUp = new THREE.Vector3();
@@ -70,6 +71,52 @@ export function createTrackBoxMaterials(colour) {
       depthWrite: false,
     }),
   };
+}
+
+/** A striped extension of the box, in the box's local coordinate frame. */
+export function createTrackSpeedBeam(geometry, height, phase = { value: 0 }) {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      colour: { value: new THREE.Color() },
+      baseColour: { value: new THREE.Color() },
+      height: { value: height },
+      opacity: { value: 1 },
+      drift: { value: 0 },
+      phase,
+    },
+    toneMapped: false,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float height;
+      varying float heightMetres;
+
+      void main() {
+        heightMetres = (position.y + 0.5) * height;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 colour;
+      uniform vec3 baseColour;
+      uniform float opacity;
+      uniform float drift;
+      uniform float phase;
+      varying float heightMetres;
+
+      void main() {
+        float cycle = (heightMetres + phase * drift) / ${SPEED_BEAM_STRIPE_SPACING_M.toFixed(1)};
+        float distanceFromStripe = abs(fract(cycle) - 0.5);
+        float edge = clamp(fwidth(cycle), 0.01, 0.25);
+        float stripe = 1.0 - smoothstep(0.18 - edge, 0.18 + edge, distanceFromStripe);
+        gl_FragColor = vec4(mix(baseColour, colour, stripe), opacity);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const beam = new THREE.Mesh(geometry, material);
+  beam.name = "Track speed beam";
+  return beam;
 }
 
 export function placeTrackBox(box, anchor, size, yaw, pose = null) {

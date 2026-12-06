@@ -1,0 +1,1 @@
+- Restored tall striped replay markers from 30 mph, with steady grey and white stripes at 40 mph and above.

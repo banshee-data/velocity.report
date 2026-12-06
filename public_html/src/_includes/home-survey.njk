@@ -51,32 +51,32 @@
     </details>
     <div class="home-survey__tracks">
       <section class="home-track" aria-labelledby="home-track-title" data-home-track>
-        <div class="home-track__details">
-          <h2 id="home-track-title" data-home-track-title>{% if homepageSurvey.openingTrack %}Track {{ homepageSurvey.openingTrack.displayId }}{% else %}Grandma{% endif %}</h2>
-          <div class="home-track__controls" role="group" aria-label="Replay controls">
-            {% if homepageSurvey.openingTrack %}
-            <button type="button" class="scene-chip" data-home-opening aria-pressed="true" disabled>Car</button>
-            {% endif %}
-            <button type="button" class="scene-chip" data-home-granny aria-pressed="{% if homepageSurvey.openingTrack %}false{% else %}true{% endif %}" disabled>Grandma</button>
+        <h2 id="home-track-title" data-home-track-title>{% if homepageSurvey.openingTracks.length %}Track {{ homepageSurvey.openingTracks[0].displayId }}{% else %}Grandma{% endif %}</h2>
+        <div class="home-track__controls" role="group" aria-label="Replay controls">
+          <div class="home-track__playback">
+            <button type="button" class="scene-chip home-track__play" data-home-play aria-label="Play" disabled>
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path data-play-icon d="M5 2.5v11L13 8Z"/>
+                <path data-pause-icon d="M4 3h3v10H4zM9 3h3v10H9z" hidden/>
+              </svg>
+            </button>
             <button type="button" class="scene-chip" data-home-loop aria-pressed="true" disabled>Loop</button>
-            {% if googleSceneryEnabled and mapsBrowserKey %}
-            <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" disabled>3D tiles</button>
-            {% endif %}
           </div>
           {% if googleSceneryEnabled and mapsBrowserKey %}
-          <p data-home-google-status role="status" hidden></p>
+          <button type="button" class="scene-chip" data-home-google-toggle aria-label="Google 3D tiles" aria-pressed="false" disabled>3D tiles</button>
           {% endif %}
-          <p data-home-track-status role="status" hidden></p>
+          <div class="home-track__subjects">
+            {% if homepageSurvey.openingTracks.length %}
+            <button type="button" class="scene-chip" data-home-opening aria-pressed="true" title="Play the four-car sequence" disabled>Car</button>
+            {% endif %}
+            <button type="button" class="scene-chip" data-home-granny aria-pressed="{% if homepageSurvey.openingTracks.length %}false{% else %}true{% endif %}" disabled>Grandma</button>
+          </div>
         </div>
-        <div class="home-track__timeline">
-          <button type="button" class="scene-chip home-track__play" data-home-play aria-label="Play" disabled>
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
-              <path data-play-icon d="M5 2.5v11L13 8Z"/>
-              <path data-pause-icon d="M4 3h3v10H4zM9 3h3v10H9z" hidden/>
-            </svg>
-          </button>
-          <div class="home-track__chart" data-home-track-chart role="group" aria-label="Track timeline" tabindex="0"></div>
-        </div>
+        {% if googleSceneryEnabled and mapsBrowserKey %}
+        <p data-home-google-status role="status" hidden></p>
+        {% endif %}
+        <p data-home-track-status role="status" hidden></p>
+        <div class="home-track__chart" data-home-track-chart role="group" aria-label="Track timeline" tabindex="0"></div>
       </section>
     </div>
   </div>

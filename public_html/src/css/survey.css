@@ -1,33 +1,32 @@
 /* ==========================================================================
  * velocity.report — street survey pages (listing and location)
- * Dark instrument styling shared with the homepage: mono labels, thin
- * emerald accent borders, readouts. Plain CSS, passed through unprocessed.
- * Chart colours are set in js/survey-charts.js so exported PNGs keep them;
- * the tokens below match them.
+ * Site-themed survey surfaces with dark overlays on the 3D replay.
  * ========================================================================== */
 
-.sv-shell {
-  /* Always dark, so native controls (search, radios, dialog) follow. */
-  color-scheme: dark;
-  --bg: var(--scene-canvas);
-  --bg-2: #0b0f14;
-  --panel: var(--scene-panel);
-  --panel-2: #111820;
-  --panel-3: #161e28;
-  --line: #1b2632;
-  --line-2: #243140;
-  --text: var(--scene-text);
-  --soft: var(--scene-text-soft);
-  --mute: #7c8898;
-  --dim: #4a5563;
+.sv-shell,
+.sv-lens--scene:has(> #evidence:not([hidden])) {
+  --bg: var(--site-bg);
+  --bg-2: var(--site-bg-soft);
+  --panel: var(--site-panel);
+  --panel-2: var(--site-panel-raised);
+  --panel-3: var(--site-panel-hover);
+  --line: var(--site-line);
+  --line-2: var(--site-line-strong);
+  --text: var(--site-text);
+  --soft: var(--site-text-soft);
+  --mute: var(--site-muted);
+  --dim: var(--site-dim);
   --em: var(--scene-primary);
-  --em-2: #34d399;
-  --em-fg: var(--scene-primary-text);
+  --em-2: var(--site-link);
+  --em-fg: var(--site-link-hover);
   --em-3: #047857;
   --amber: #f59e0b;
-  --amber-fg: #fbbf24;
-  --sky: #38bdf8;
+  --amber-fg: var(--site-amber-ink);
+  --sky: var(--site-signal);
   --red: #f87171;
+}
+
+.sv-shell {
   --sans:
     "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -43,7 +42,10 @@
   -webkit-font-smoothing: antialiased;
 }
 body:has(.sv-shell) {
-  background: var(--scene-canvas);
+  background: var(--site-bg);
+}
+.sv-lens--scene:has(> #evidence:not([hidden])) {
+  color: var(--text);
 }
 /* Several blocks set display: grid, which would beat the UA's [hidden] rule. */
 .sv-shell [hidden] {
@@ -2612,10 +2614,9 @@ body:has(.sv-shell) {
 :is([data-survey-review-view="desktop"], [data-survey-review-view="fullscreen"])
   .stop-review__columns {
   grid-template-areas: "plot tracks distribution legend";
-  grid-template-columns: minmax(0, 1fr) minmax(116px, 19%) minmax(
-      148px,
-      24%
-    ) max-content;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(116px, 19%) minmax(148px, 24%)
+    max-content;
 }
 .stop-review__plot {
   grid-area: plot;

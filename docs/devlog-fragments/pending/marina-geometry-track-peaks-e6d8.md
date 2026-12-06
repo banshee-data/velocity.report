@@ -1,0 +1,2 @@
+- Added draggable lines, curves and stripe endpoints to Marina’s web geometry editor with a revision-aware Gerardus JSON handoff.
+- Required an observed peak of at least 5 mph for the survey track distributions and maximum callouts while preserving replay positions and measured minima.

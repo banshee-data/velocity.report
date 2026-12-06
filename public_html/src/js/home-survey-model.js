@@ -1,5 +1,20 @@
+import { lastNonCoastedTime } from "./survey-track-speed.js";
+
 export const HOME_MINIMUM_TRACK_SECONDS = 3;
 export const HOME_CHART_START_TRIM_SECONDS = 1.5;
+
+export function openingCarTiming(tracks, retainedHz) {
+  let end = -Infinity;
+  const handoffs = tracks.map((track) => {
+    const handoff = Math.max(track.start, end);
+    const last = lastNonCoastedTime(track.samples) ?? track.end;
+    const next = track.samples.find(({ time }) => time > last)?.time;
+    // Hold the final real detection through its frame interval.
+    end = Math.max(handoff, Math.min(next ?? Infinity, last + 1 / retainedHz));
+    return handoff;
+  });
+  return { handoffs, end };
+}
 
 // Compare the recorded track lifetime, in microseconds, with the cutoff.
 export function isShortHomeTrack(track, minimumSeconds) {

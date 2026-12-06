@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import homepageSurvey from "../../_data/homepageSurvey.js";
 import surveyData from "../../_data/surveys.js";
 import { marinaCrossingEncounter } from "../marina-crossing-encounter.js";
 import {
@@ -10,9 +11,11 @@ import {
   HOME_MINIMUM_TRACK_SECONDS,
   homeCameraVantage,
   isShortHomeTrack,
+  openingCarTiming,
   speedEventPopupOpacity,
 } from "../home-survey-model.js";
 import { marinaTrackReview } from "../marina-track-review.js";
+import { mountFeaturedTrack } from "../home-survey-track.js";
 import {
   marinaDisplayLanes,
   marinaStraightBoxYaw,
@@ -27,12 +30,155 @@ import {
   analyseStopFrames,
   sortStopCandidates,
 } from "../survey-stop-metrics.js";
+import { formatTrackSpeed, lastNonCoastedTime } from "../survey-track-speed.js";
 
 const inside = { x: 13.22, y: 7.34 };
 const farAlongLane = { x: 13.69, y: -3.58 };
 const betweenLanes = { x: -1, y: 30 };
 
 import { timeChart } from "../survey-stop-review.js";
+
+test("the homepage opens with all four reviewed Marina cars in recording order", async () => {
+  const { openingTracks, reviewedEncounter } = await homepageSurvey();
+  assert.deepEqual(
+    openingTracks.map(
+      ({ displayId, start, end, samples, trackMinimum, trackMaximum }) => {
+        const cut = lastNonCoastedTime(samples);
+        assert.equal(samples[0].time, start);
+        assert.ok(cut < end);
+        return [
+          displayId,
+          (cut - start).toFixed(1),
+          formatTrackSpeed(trackMinimum.speed * MPS_TO_MPH),
+          formatTrackSpeed(trackMaximum.speed * MPS_TO_MPH),
+        ];
+      },
+    ),
+    [
+      ["000v", "10.2", "8.36 mph", "30.46 mph"],
+      ["001b", "22.0", "1.67 mph", "29.16 mph"],
+      ["002r", "23.6", "1.27 mph", "20.98 mph"],
+      ["003a", "15.4", "5.95 mph", "30.78 mph"],
+    ],
+  );
+  assert.equal(reviewedEncounter.id, "2r");
+});
+
+test("the continuous opening holds the outgoing chart through overlaps and gaps", () => {
+  const timing = openingCarTiming(
+    [
+      {
+        start: 1,
+        end: 4,
+        samples: [{ time: 3 }, { time: 3.2, coasted: true }],
+      },
+      {
+        start: 2,
+        end: 5,
+        samples: [{ time: 4.8 }, { time: 5, coasted: true }],
+      },
+      {
+        start: 6,
+        end: 9,
+        samples: [{ time: 8 }, { time: 8.2, coasted: true }],
+      },
+    ],
+    5,
+  );
+  assert.deepEqual(timing, { handoffs: [1, 3.2, 6], end: 8.2 });
+});
+
+test("the opening switches focused cars without seeking until the whole range wraps", (t) => {
+  const previousObserver = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  t.after(() => {
+    if (previousObserver) globalThis.ResizeObserver = previousObserver;
+    else delete globalThis.ResizeObserver;
+  });
+  const controls = new Map();
+  const find = (name) => {
+    if (!controls.has(name)) {
+      controls.set(
+        name,
+        Object.assign(new EventTarget(), {
+          clientWidth: 320,
+          querySelector: () => null,
+          setAttribute() {},
+        }),
+      );
+    }
+    return controls.get(name);
+  };
+  find("play").querySelector = () => ({ toggleAttribute() {} });
+  const cars = [1, 4, 7, 10].map((start, index) => ({
+    id: `${index + 1}`,
+    start,
+    end: start + 2,
+    samples: [start, start + 1.8].map((time) => ({
+      time,
+      speed: 6,
+      usable: true,
+    })),
+  }));
+  const seeks = [];
+  const focused = [];
+  let seconds = cars[0].start;
+  let onClock;
+  let range;
+  const tick = (time) => {
+    seconds = time;
+    onClock({ seconds });
+  };
+  const controller = new AbortController();
+  const viewer = mountFeaturedTrack(
+    find,
+    {
+      parts: [{ header: { frame_count: 21, duration_sec: 4 } }],
+      playback: {
+        setPlaying() {},
+        snapshot: () => ({ seconds }),
+        onChange(listener) {
+          onClock = listener;
+          return () => {};
+        },
+        setReviewRange(value) {
+          range = value;
+        },
+        seek(time) {
+          seeks.push(time);
+          tick(time);
+        },
+      },
+      interaction: {
+        setReviewTracks(ids) {
+          focused.push(...ids);
+        },
+      },
+    },
+    { id: "13" },
+    cars,
+    new Map(),
+    controller.signal,
+  );
+  t.after(() => {
+    viewer.dispose();
+    controller.abort();
+  });
+  viewer.setVisible(true);
+  const openingRange = range;
+  tick(3.8);
+  assert.deepEqual(focused, ["1"]);
+  for (const time of [4, 7, 10]) tick(time);
+  assert.deepEqual(focused, ["1", "2", "3", "4"]);
+  assert.equal(range, openingRange);
+  assert.deepEqual(seeks, []);
+  range.onEnd();
+  assert.deepEqual(seeks, [1]);
+  assert.deepEqual(focused, ["1", "2", "3", "4", "1"]);
+});
 
 test("Marina through lanes share one axis, preserve approaches and yield to revised rows", () => {
   const asset = new URL(
@@ -171,7 +317,7 @@ test("the maximum spans all usable samples while minima use the scoring box and 
   );
   assert.deepEqual(
     tracks.map(({ trackMaximum }) => trackMaximum?.speed),
-    [1.44, 8, 0.1, 0],
+    [undefined, 8, undefined, undefined],
   );
   assert.equal(tracks[1].trackMaximum.time, 3);
   const { html } = timeChart(tracks[1], 460, { markBox: true });

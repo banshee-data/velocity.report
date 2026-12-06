@@ -1,4 +1,7 @@
-import { HOME_CHART_START_TRIM_SECONDS } from "./home-survey-model.js";
+import {
+  HOME_CHART_START_TRIM_SECONDS,
+  openingCarTiming,
+} from "./home-survey-model.js";
 import { formatSurveyTrackId } from "./survey-model.js";
 import { timeAtChartPointer, timeChart } from "./survey-stop-review.js";
 import { analyseStopFrames, captureCadence } from "./survey-stop-metrics.js";
@@ -7,7 +10,7 @@ export function mountFeaturedTrack(
   find,
   session,
   granny,
-  openingTrack,
+  openingTracks,
   trackCards,
   signal,
 ) {
@@ -16,13 +19,14 @@ export function mountFeaturedTrack(
   const playIcon = playButton.querySelector("[data-play-icon]");
   const pauseIcon = playButton.querySelector("[data-pause-icon]");
   const grannyButton = find("granny");
-  const openingButton = find("opening");
+  const openingButton = openingTracks.length ? find("opening") : null;
   const title = find("track-title");
   const status = find("track-status");
   const plot = find("track-chart");
   const { playback, interaction } = session;
   const part = session.parts[0];
   const cadence = captureCadence(part.header);
+  const opening = openingCarTiming(openingTracks, cadence.retainedHz);
   let selected;
   let chart;
   let playhead;
@@ -30,6 +34,7 @@ export function mountFeaturedTrack(
   let visible = false;
   let loop = true;
   let playing = true;
+  let openingIndex = openingTracks.length ? 0 : -1;
 
   function syncPlayback() {
     playback.setPlaying(visible && playing);
@@ -38,9 +43,13 @@ export function mountFeaturedTrack(
     pauseIcon.toggleAttribute("hidden", !playing);
   }
 
-  function update({ seconds }) {
+  function updatePlayhead({ seconds }) {
     if (!selected) return;
-    const x = chart?.x?.(seconds);
+    const displayedTime =
+      openingIndex >= 0 && chart?.end != null
+        ? Math.min(seconds, chart.end)
+        : seconds;
+    const x = chart?.x?.(displayedTime);
     if (playhead) {
       playhead.setAttribute("visibility", x == null ? "hidden" : "visible");
       if (x != null) {
@@ -50,15 +59,29 @@ export function mountFeaturedTrack(
     }
   }
 
+  function update(snapshot) {
+    if (openingIndex >= 0 && playing && visible) {
+      const index = opening.handoffs.findLastIndex(
+        (handoff) => snapshot.seconds >= handoff,
+      );
+      if (index > openingIndex) {
+        openingIndex = index;
+        showTrack(openingTracks[index]);
+      }
+    }
+    updatePlayhead(snapshot);
+  }
+
   function drawChart() {
     if (!selected) return;
     chart = timeChart(selected, Math.max(112, plot.clientWidth), {
       markBox: true,
+      fullWidth: true,
       startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
     });
     plot.innerHTML = chart.html;
     playhead = plot.querySelector("[data-stop-playhead]");
-    update(playback.snapshot());
+    updatePlayhead(playback.snapshot());
   }
 
   function showTrack(track) {
@@ -69,10 +92,6 @@ export function mountFeaturedTrack(
       : `Track ${formatSurveyTrackId(track.id)}`;
     title.textContent = name;
     grannyButton.setAttribute("aria-pressed", String(isGranny));
-    openingButton?.setAttribute(
-      "aria-pressed",
-      String(track.id === openingTrack?.id),
-    );
     loopButton.disabled = track.end <= track.start;
     interaction.setReviewTracks([track.id], { focused: true });
     drawChart();
@@ -83,10 +102,41 @@ export function mountFeaturedTrack(
     syncPlayback();
   }
 
+  function reviewBounds() {
+    return openingIndex >= 0
+      ? { start: opening.handoffs[0], end: opening.end }
+      : { start: selected.start, end: selected.end };
+  }
+
+  function restartOpening() {
+    openingIndex = 0;
+    showTrack(openingTracks[0]);
+    setLoopRange();
+    rewind();
+  }
+
+  function finishClip() {
+    if (openingIndex < 0) {
+      rewind();
+      return;
+    }
+    if (loop) {
+      restartOpening();
+      return;
+    }
+    // With Loop off, the scene clock continues past the group.
+    openingIndex = -1;
+    setLoopRange();
+    syncPlayback();
+  }
+
   function setLoopRange() {
     loopButton.setAttribute("aria-pressed", String(loop));
+    openingButton?.setAttribute("aria-pressed", String(openingIndex >= 0));
     playback.setReviewRange(
-      loop ? { start: selected.start, end: selected.end, onEnd: rewind } : null,
+      openingIndex >= 0 || loop
+        ? { ...reviewBounds(), onEnd: finishClip }
+        : null,
     );
   }
 
@@ -96,20 +146,19 @@ export function mountFeaturedTrack(
   }
 
   async function select(id) {
+    const entry = trackCards.get(id);
+    if (!entry && id !== granny.id) return;
     const revision = ++request;
-    const featured =
-      id === granny.id ? granny : openingTrack?.id === id ? openingTrack : null;
-    if (featured) {
+    openingIndex = -1;
+    if (id === granny.id) {
       showStatus("");
       playing = true;
       loop = true;
-      showTrack(featured);
+      showTrack(granny);
       setLoopRange();
       rewind();
       return;
     }
-    const entry = trackCards.get(id);
-    if (!entry) return;
     playing = false;
     syncPlayback();
     loop = false;
@@ -194,17 +243,28 @@ export function mountFeaturedTrack(
       loop = !loop;
       setLoopRange();
       const { seconds } = playback.snapshot();
-      if (loop && (seconds < selected.start || seconds >= selected.end))
-        rewind();
+      const { start, end } = reviewBounds();
+      if (loop && (seconds < start || seconds >= end)) {
+        if (openingIndex >= 0) restartOpening();
+        else rewind();
+      }
     },
     { signal },
   );
   grannyButton.addEventListener("click", () => void select(granny.id), {
     signal,
   });
-  openingButton?.addEventListener("click", () => void select(openingTrack.id), {
-    signal,
-  });
+  openingButton?.addEventListener(
+    "click",
+    () => {
+      request++;
+      showStatus("");
+      playing = true;
+      loop = true;
+      restartOpening();
+    },
+    { signal },
+  );
   playButton.addEventListener(
     "click",
     () => {
@@ -215,7 +275,7 @@ export function mountFeaturedTrack(
   );
   playButton.disabled = grannyButton.disabled = false;
   if (openingButton) openingButton.disabled = false;
-  showTrack(openingTrack ?? granny);
+  showTrack(openingTracks[0] ?? granny);
   setLoopRange();
   const observer = new ResizeObserver(drawChart);
   observer.observe(plot);
