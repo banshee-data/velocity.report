@@ -88,7 +88,9 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 `git bundle verify`, and its pack is read in full with `git index-pack`, since `verify` alone
 checks only that the bundle's prerequisite commits exist. Ignored files (build output, caches) are not saved. Use `l` for a
 checkout whose ignored files matter. Standalone clone stash commits are saved in the bundle;
-linked worktree stashes stay in the main repository.
+linked worktree stashes stay in the main repository. A full move of a linked worktree
+refuses staged changes because its copied `.git` file does not contain the index. Use `w`
+to preserve the staged patch, or commit the changes before doing a full move.
 `w` refuses a standalone clone whose unpushed commits or uncommitted changes may hold
 Git LFS files: a bundle
 keeps only LFS pointers, so use `l` to copy the whole checkout, `.git/lfs` included.
@@ -159,7 +161,10 @@ For each selected folder, in order:
    than trusting the scan or a saved plan: a checkout that has gained uncommitted files or
    commits since then is judged on what it holds now.
 2. Pick a destination name nothing has used: `<folder name>`, or `<folder name>-2` and so on
-   if an earlier offload of a same-named folder is already there. Nothing is overwritten.
+   if an earlier offload of a same-named folder is already there. An atomic lock directory
+   in each destination prevents concurrent offloads from choosing the same name. If a crash
+   leaves `.data-logistics-offload.lock` behind, remove the empty directory only after checking
+   that no offload is still running. Nothing is overwritten.
 3. Hash every file in the source (SHA-256). Symlinks are recorded by target, not followed.
 4. Copy to each destination with `ditto` on macOS (`rsync -aX` elsewhere), which keeps symlinks,
    modes, times and extended attributes. On the NAS, a folder with 2,000 files or more is written

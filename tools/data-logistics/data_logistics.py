@@ -42,6 +42,7 @@ import stat
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
@@ -1103,6 +1104,36 @@ def dest_dirs(dest: str, lidar: str, nas: str) -> List[str]:
     }[dest]
 
 
+def release_destination(lock: str, log: Callable[[str], None]) -> None:
+    try:
+        os.rmdir(lock)
+    except OSError as e:
+        log(f"  could not release destination lock {lock}: {e}")
+
+
+def linked_index_blocker(src: str) -> str:
+    rc, _ = run(
+        [
+            "git",
+            "diff-index",
+            "--cached",
+            "--quiet",
+            "--ignore-submodules=none",
+            "HEAD",
+            "--",
+        ],
+        cwd=src,
+    )
+    if rc not in (0, 1):
+        return "cannot read the linked worktree index"
+    if rc == 1:
+        return (
+            "linked worktree has staged changes that a full copy cannot preserve; "
+            "use w to save the index or commit them first"
+        )
+    return ""
+
+
 def apply_step(
     step: Step,
     lidar: str,
@@ -1113,7 +1144,25 @@ def apply_step(
     pack_nas: bool = True,
     links: Optional[List[Tuple[str, str]]] = None,
 ) -> Tuple[bool, str]:
-    """Copy, verify, re-check and remove one folder. Returns (removed, reason).
+    """Copy, verify, re-check and remove one folder. Returns (removed, reason)."""
+    with ExitStack() as reservations:
+        return _apply_step(
+            step, lidar, nas, dry_run, log, snapshot, pack_nas, links, reservations
+        )
+
+
+def _apply_step(
+    step: Step,
+    lidar: str,
+    nas: str,
+    dry_run: bool,
+    log: Callable[[str], None],
+    snapshot: Optional[Callable[[], List[Tuple[str, str]]]],
+    pack_nas: bool,
+    links: Optional[List[Tuple[str, str]]],
+    reservations: ExitStack,
+) -> Tuple[bool, str]:
+    """Apply a step with destination locks held through removal.
 
     links is a link_index() of the reference roots; a symlink there into the folder keeps it.
 
@@ -1202,6 +1251,25 @@ def apply_step(
         return False, (
             f"contains another git checkout, {nested[0][0]} - use l to copy everything"
         )
+    if git and git.worktree and step.dest in ("lidar", "nas", "both"):
+        reason = linked_index_blocker(src)
+        if reason:
+            return False, reason
+    if not dry_run:
+        # mkdir is atomic across cooperating processes and hosts sharing the same
+        # destination. Hold every destination's lock through verification and removal.
+        # Sort canonical roots so overlapping multi-volume moves acquire in the same order.
+        for base in sorted({os.path.realpath(d) for d in dirs}):
+            os.makedirs(base, exist_ok=True)
+            lock = os.path.join(base, ".data-logistics-offload.lock")
+            try:
+                os.mkdir(lock)
+            except FileExistsError:
+                return (
+                    False,
+                    f"destination is locked: {lock} - retry after the other move",
+                )
+            reservations.callback(release_destination, lock, log)
     name = unique_name(dirs, Path(src).name)
     targets = [os.path.join(d, name) for d in dirs]
     packed = (
@@ -1325,6 +1393,10 @@ def apply_step(
         ok, why = can_delete(Candidate(src, git=git)) if not why else (False, why)
         if not ok:
             return False, why
+    if git and git.worktree and step.dest in ("lidar", "nas", "both"):
+        reason = linked_index_blocker(src)
+        if reason:
+            return False, reason
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)

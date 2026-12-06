@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
@@ -335,6 +336,64 @@ class ReviewRegressionTests(Base):
         second = dl.tar_manifest(os.path.join(nas, "scratch-2.tar"), "scratch-2")
         self.assertNotEqual(first, second)
         self.assertEqual(dl.unique_name([nas], "scratch"), "scratch-3")
+
+    def test_concurrent_move_cannot_overwrite_same_named_archive(self):
+        nas = str(self.tmp / "nas")
+        first = self.tmp / "a" / "scratch"
+        second = self.tmp / "b" / "scratch"
+        make_tree(first, {"f.txt": b"first"})
+        make_tree(second, {"f.txt": b"second"})
+        real_pack = dl.pack
+        blocked = []
+
+        def pack_with_other_move(src, path, name):
+            if src == str(first):
+                blocked.append(move(second))
+            return real_pack(src, path, name)
+
+        def move(src):
+            return dl.apply_step(
+                dl.Step(str(src), "nas"), "", nas, log=lambda _: None, snapshot=NOBODY
+            )
+
+        with mock.patch.object(dl, "PACK_MIN_FILES", 1):
+            with mock.patch.object(dl, "pack", pack_with_other_move):
+                self.assertEqual(move(first), (True, "removed"))
+            self.assertEqual(len(blocked), 1)
+            self.assertFalse(blocked[0][0])
+            self.assertIn("destination is locked", blocked[0][1])
+            self.assertTrue(second.exists())
+            self.assertEqual(move(second), (True, "removed"))
+        with tarfile.open(Path(nas) / "scratch.tar") as archive:
+            self.assertEqual(archive.extractfile("scratch/f.txt").read(), b"first")
+        with tarfile.open(Path(nas) / "scratch-2.tar") as archive:
+            self.assertEqual(archive.extractfile("scratch-2/f.txt").read(), b"second")
+
+    def test_full_move_refuses_staged_only_linked_worktree_contents(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        (wt / "a.txt").write_text("first; only in the index")
+        git(wt, "add", "a.txt")
+        (wt / "a.txt").write_text("second; committed baseline differs too")
+        make_tree(wt, {}, old=True)
+        lidar, nas = str(self.tmp / "lidar"), str(self.tmp / "nas")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            for dest in ("lidar", "nas", "both"):
+                with self.subTest(dest=dest):
+                    ok, why = dl.apply_step(
+                        dl.Step(str(wt), dest), lidar, nas, snapshot=NOBODY
+                    )
+                    self.assertFalse(ok)
+                    self.assertIn("linked worktree has staged changes", why)
+                    self.assertEqual(
+                        subprocess.check_output(
+                            ["git", "show", ":a.txt"], cwd=wt, text=True
+                        ).strip(),
+                        "first; only in the index",
+                    )
+        self.assertFalse(Path(lidar).exists())
+        self.assertFalse(Path(nas).exists())
 
     def test_moving_a_detached_linked_worktree_keeps_its_commits(self):
         work = self.repo_with_remote("main-repo")
