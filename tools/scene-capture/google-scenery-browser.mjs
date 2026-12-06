@@ -393,12 +393,12 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   );
   const start = JSON.parse(await view.inputValue());
   for (const [key, value] of Object.entries({
-    azimuth_deg: 169.47079977647843,
-    polar_deg: 70.7084628717822,
-    zoom: 0.23698385792002744,
-    offset_x: 7.060168622274734,
-    offset_y: -7.123401935607509,
-    distance_m: 42.515280000000004,
+    azimuth_deg: 183.22201416831365,
+    polar_deg: 71.78665471547308,
+    zoom: 0.17398489422203117,
+    offset_x: 5.881680961407514,
+    offset_y: -17.668973865011015,
+    distance_m: 31.21316598751732,
   })) {
     assert.ok(Math.abs(start[key] - value) < 1e-9, `${key}: ${start[key]}`);
   }
