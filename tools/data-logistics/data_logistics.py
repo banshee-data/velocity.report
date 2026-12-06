@@ -1769,6 +1769,14 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
             p = os.path.join(base, name)
             if os.path.islink(p):
                 out.extend((p, target) for target in link_targets(p))
+    # Submodule repositories kept in modules/ (initialised or not; names may contain
+    # slashes) have their own alternates, LFS store and nested modules.
+    modules = os.path.join(git_dir, "modules")
+    if os.path.isdir(modules) and not os.path.islink(modules):
+        for d, dirs, files in os.walk(modules):
+            if "HEAD" in files and "objects" in dirs:
+                out += git_dir_references(d)
+                dirs[:] = []
     return out
 
 

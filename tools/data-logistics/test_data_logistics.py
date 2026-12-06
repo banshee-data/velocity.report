@@ -2834,5 +2834,49 @@ class TwentySecondReviewRegressionTests(Base):
         )
 
 
+class RetainedModuleReferenceRegressionTests(Base):
+    def test_deinitialised_submodule_borrowing_keeps_the_lender(self):
+        lender = self.tmp / "roots/session/lender"
+        lender.mkdir(parents=True)
+        git(lender, "init", "-q")
+        (lender / "s.txt").write_text("s")
+        git(lender, "add", "s.txt")
+        git(lender, "commit", "-q", "-m", "s")
+        consumer = self.tmp / "roots/consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        git(
+            consumer,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            "--reference",
+            str(lender),
+            str(lender),
+            "module",
+        )
+        git(consumer, "submodule", "deinit", "-q", "-f", "module")
+        alt = consumer / ".git/modules/module/objects/info/alternates"
+        self.assertTrue(alt.exists())
+        links = dl.link_index([str(self.tmp / "roots")])
+        self.assertIn(str(alt), [p for p, _ in links])
+        session = self.tmp / "roots/session"
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok)
+        self.assertIn("modules/module", why)
+        self.assertTrue(lender.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
