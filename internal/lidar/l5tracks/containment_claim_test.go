@@ -17,7 +17,7 @@ import (
 // track's does not.
 
 func claimConfig() TrackerConfig {
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.SolidBody = SolidBodyOptions{Enabled: true, OriginSource: syntheticOrigin, Containment: true}
 	cfg.ContainmentClaim = true
 	return cfg

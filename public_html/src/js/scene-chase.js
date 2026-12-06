@@ -1,19 +1,23 @@
 import * as THREE from "../vendor/three/three.module.js";
 import { horizonBasis } from "./scene-horizon.js";
 import { trackBoxAnchor } from "./scene-track-box.js";
+import {
+  CHASE_IDLE_SECONDS,
+  MAX_CHASE_STOP_US,
+  createChaseLookahead,
+  hasChasePosition,
+  isChaseVehicle,
+  selectChaseRun,
+} from "./scene-chase-selection.js";
 
 export const CHASE_HISTORY_SECONDS = 6;
 
 const STANDOFF_M = 14;
 const EYE_HEIGHT_M = 5;
 const FOLLOW_SLACK_M = 2.5;
-const TRACK_HOLD_US = 800000;
 const MAX_PATH_GAP_US = 500000;
 const MAX_PATH_SPEED_MPS = 40;
 const HANDOFF_SECONDS = 0.85;
-const VEHICLES = new Set(["car", "bus", "truck", "motorcyclist"]);
-
-const hasPosition = ({ x, y, z }) => [x, y, z].every(Number.isFinite);
 
 // Exact critically damped step for a goal held over this animation interval.
 function damp(channel, goal, response, dt) {
@@ -30,6 +34,7 @@ function difference(a, b) {
 
 export function createChaseRig(upSensor, grounding) {
   const basis = horizonBasis(upSensor);
+  const lookahead = createChaseLookahead();
   const east = new THREE.Vector3(...basis.east);
   const up = new THREE.Vector3(...basis.up);
   const south = new THREE.Vector3(...basis.south);
@@ -52,9 +57,13 @@ export function createChaseRig(upSensor, grounding) {
   let tracking = false;
   let visible = false;
   let id = null;
+  let focusedIds = null;
   let part = null;
   let frameTime = -Infinity;
   let trackTime = -Infinity;
+  let lastMoving = -Infinity;
+  let stagedStart = null;
+  let acquisitionStart = null;
   let handoff = null;
 
   function baseOf(track) {
@@ -75,7 +84,8 @@ export function createChaseRig(upSensor, grounding) {
       const sample = frame.tr?.find((t) => t.id === track.id);
       if (
         !sample ||
-        !hasPosition(sample) ||
+        sample.replayFragmentId !== previousTrack.replayFragmentId ||
+        !hasChasePosition(sample) ||
         mask?.hides(sample) ||
         mask?.crosses(trackBoxAnchor(sample), trackBoxAnchor(previousTrack))
       )
@@ -159,8 +169,65 @@ export function createChaseRig(upSensor, grounding) {
     part = null;
     frameTime = -Infinity;
     trackTime = -Infinity;
+    lastMoving = -Infinity;
+    stagedStart = null;
+    acquisitionStart = null;
+    lookahead.reset();
     handoff = null;
     if (forgetView) visible = false;
+  }
+
+  function automaticSubject(frame, mask, { rate, playing, readAhead }) {
+    const runs = lookahead.runs(frame.t, rate, readAhead, mask);
+    if (frame.t === frameTime && (tracking || !runs)) return;
+    const available = new Map(
+      (frame.tr ?? [])
+        .filter((track) => isChaseVehicle(track, mask))
+        .map((track) => [track.id, track]),
+    );
+    const previous = available.get(id);
+    if (playing && stagedStart !== null && frame.t < stagedStart) return;
+    stagedStart = null;
+    if (previous?.spd > 1) lastMoving = frame.t;
+    const continuing = runs?.some(
+      (run) => run.track.id === id && run.start <= frame.t && run.end > frame.t,
+    );
+    let next = previous;
+    if (runs && !continuing && frame.t - lastMoving > MAX_CHASE_STOP_US)
+      next = null;
+    const idleUs = CHASE_IDLE_SECONDS * rate * 1e6;
+    acquisitionStart ??= frame.t;
+    if (
+      !tracking &&
+      readAhead &&
+      playing &&
+      !runs &&
+      frame.t - acquisitionStart < idleUs
+    )
+      return;
+    if (!next && tracking && frame.t - trackTime < idleUs) return;
+    if (!next && runs) {
+      const planned = selectChaseRun(runs, available, frame.t, rate, playing);
+      if (planned) {
+        next = planned.track;
+        if (planned.start > frame.t) stagedStart = planned.start;
+      }
+    }
+    // An unavailable lookahead must not leave Chase stranded. Use the
+    // closest moving subject until the recorded run lengths are known.
+    if (!next) {
+      let closest = Infinity;
+      for (const candidate of available.values()) {
+        if (!(candidate.spd > 1)) continue;
+        const distance = tracking
+          ? baseOf(candidate).distanceToSquared(goal)
+          : 0;
+        if (distance >= closest) continue;
+        closest = distance;
+        next = candidate;
+      }
+    }
+    return next;
   }
 
   return {
@@ -168,34 +235,32 @@ export function createChaseRig(upSensor, grounding) {
       return visible ? view : null;
     },
     reset,
-    observe(frame, partIndex, history = [], mask) {
+    observe(
+      frame,
+      partIndex,
+      history = [],
+      mask,
+      { rate = 1, playing = true, readAhead, subjectIds = null } = {},
+    ) {
       if (!Number.isFinite(frame.t)) return;
-      if (part !== partIndex || frame.t < frameTime) reset();
+      if (
+        part !== partIndex ||
+        frame.t < frameTime ||
+        focusedIds !== subjectIds
+      )
+        reset();
+      focusedIds = subjectIds;
       part = partIndex;
-      if (frame.t === frameTime) return;
+      const next = subjectIds
+        ? frame.t !== frameTime &&
+          frame.tr?.find(
+            (track) => subjectIds.has(track.id) && hasChasePosition(track),
+          )
+        : automaticSubject(frame, mask, { rate, playing, readAhead });
       frameTime = frame.t;
-      const available = (frame.tr ?? []).filter(
-        (t) => VEHICLES.has(t.c) && hasPosition(t) && !mask?.hides(t),
-      );
-      const previous = available.find((t) => t.id === id);
-      if (!previous && tracking && frame.t - trackTime <= TRACK_HOLD_US) return;
-      // Keep following a stopped vehicle. On loss, favour a nearby moving
-      // target so the next shot does not need to cross the whole junction.
-      let next = previous;
-      let closest = Infinity;
-      if (!next) {
-        for (const candidate of available) {
-          if (!(candidate.spd > 1)) continue;
-          const distance = tracking
-            ? baseOf(candidate).distanceToSquared(goal)
-            : 0;
-          if (distance >= closest) continue;
-          closest = distance;
-          next = candidate;
-        }
-      }
       if (!next) return;
-      const changed = next.id !== id;
+      const changed = next.id !== id || stagedStart !== null;
+      if (next.spd > 1) lastMoving = frame.t;
       const base = baseOf(next);
       const gap = frame.t - trackTime;
       const displacement = tracking ? goal.distanceTo(base) : 0;
@@ -205,7 +270,8 @@ export function createChaseRig(upSensor, grounding) {
           (gap > MAX_PATH_GAP_US && displacement > FOLLOW_SLACK_M));
       trackTime = frame.t;
       goal.copy(base);
-      const behind = pathBehind(next, history, frame.t, mask);
+      const behind =
+        stagedStart === null ? pathBehind(next, history, frame.t, mask) : null;
       if (behind) {
         rear.copy(behind).sub(goal).projectOnPlane(up).normalize();
         goalYaw = Math.atan2(rear.dot(south), rear.dot(east));

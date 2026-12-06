@@ -99,10 +99,10 @@ func s3Costs(tk *Tracker, id string, c WorldCluster) (d2, lnDetS float64) {
 	return d2, math.Log(s00*s11 - s01*s01)
 }
 
-func TestShippedCostGivesAnEquidistantClusterToTheCoastingTrack(t *testing.T) {
+func TestMahalanobisCostGivesAnEquidistantClusterToTheCoastingTrack(t *testing.T) {
 	const separation = 1.2
 	for _, misses := range []int{1, 3, 5} {
-		tk, freshID, coastingID := s3Scene(t, DefaultTrackerConfig(), separation, misses)
+		tk, freshID, coastingID := s3Scene(t, mahalanobisTrackerConfig(), separation, misses)
 		contested := s3Cluster(10, separation/2) // 0.6 m from each prediction
 
 		freshD2, _ := s3Costs(tk, freshID, contested)
@@ -125,9 +125,9 @@ func TestShippedCostGivesAnEquidistantClusterToTheCoastingTrack(t *testing.T) {
 // The sharper form: the cluster is twice as far from the coasting track as
 // from the fresh one, and after a single missed frame the coasting track
 // still takes it.
-func TestShippedCostLetsACoastingTrackWinFromTwiceAsFarAway(t *testing.T) {
+func TestMahalanobisCostLetsACoastingTrackWinFromTwiceAsFarAway(t *testing.T) {
 	const separation = 1.2
-	tk, freshID, coastingID := s3Scene(t, DefaultTrackerConfig(), separation, 1)
+	tk, freshID, coastingID := s3Scene(t, mahalanobisTrackerConfig(), separation, 1)
 	contested := s3Cluster(10, 0.4) // 0.4 m from fresh, 0.8 m from coasting
 
 	got := tk.associate([]WorldCluster{contested}, float32(s3FramePeriod.Seconds()))
@@ -144,7 +144,7 @@ func TestShippedCostLetsACoastingTrackWinFromTwiceAsFarAway(t *testing.T) {
 // confirmed, so it must not change the outcome, and an evaluation of the
 // cascade must not be read as an evaluation of S3.
 func TestConfirmedFirstCascadeDoesNotAddressTheCovarianceBias(t *testing.T) {
-	cfg := DefaultTrackerConfig()
+	cfg := mahalanobisTrackerConfig()
 	cfg.CascadedAssociation = true
 	const separation = 1.2
 	for _, misses := range []int{1, 3, 5} {
@@ -175,7 +175,7 @@ func TestLikelihoodCostWouldReverseTheCovarianceBias(t *testing.T) {
 		{"twice as far from the coasting track, 1 miss", 0.4, 1},
 	}
 	for _, tc := range cases {
-		tk, freshID, coastingID := s3Scene(t, DefaultTrackerConfig(), separation, tc.misses)
+		tk, freshID, coastingID := s3Scene(t, mahalanobisTrackerConfig(), separation, tc.misses)
 		contested := s3Cluster(10, tc.y)
 		freshD2, freshLn := s3Costs(tk, freshID, contested)
 		coastD2, coastLn := s3Costs(tk, coastingID, contested)
@@ -196,7 +196,7 @@ func TestLikelihoodCostWouldReverseTheCovarianceBias(t *testing.T) {
 func TestLikelihoodCostStillLetsACoastingTrackReacquireItsOwnObject(t *testing.T) {
 	const separation = 1.2
 	for _, misses := range []int{1, 3, 5} {
-		tk, freshID, coastingID := s3Scene(t, DefaultTrackerConfig(), separation, misses)
+		tk, freshID, coastingID := s3Scene(t, mahalanobisTrackerConfig(), separation, misses)
 		reappeared := s3Cluster(10, separation)
 		freshD2, freshLn := s3Costs(tk, freshID, reappeared)
 		coastD2, coastLn := s3Costs(tk, coastingID, reappeared)
@@ -233,7 +233,7 @@ func TestLikelihoodAssociationCostGivesContestedClustersToTheFreshTrack(t *testi
 		{"twice as far from the coasting track, 1 miss", 0.4, 1},
 	}
 	for _, arm := range s3LikelihoodArms {
-		cfg := DefaultTrackerConfig()
+		cfg := mahalanobisTrackerConfig()
 		arm.set(&cfg)
 		for _, tc := range cases {
 			tk, freshID, _ := s3Scene(t, cfg, separation, tc.misses)
@@ -253,7 +253,7 @@ func TestLikelihoodAssociationCostStillReacquires(t *testing.T) {
 	const separation = 1.2
 	dt := float32(s3FramePeriod.Seconds())
 	for _, arm := range s3LikelihoodArms {
-		cfg := DefaultTrackerConfig()
+		cfg := mahalanobisTrackerConfig()
 		arm.set(&cfg)
 		for _, misses := range []int{1, 3, 5} {
 			tk, freshID, coastingID := s3Scene(t, cfg, separation, misses)
@@ -279,7 +279,7 @@ func TestLikelihoodAssociationCostLeavesTheGateAlone(t *testing.T) {
 		"robust_likelihood_cost": s3LikelihoodArms[1].set,
 	}
 	for on, set := range arms {
-		cfg := DefaultTrackerConfig()
+		cfg := mahalanobisTrackerConfig()
 		set(&cfg)
 		tk, freshID, coastingID := s3Scene(t, cfg, separation, 1)
 		// 3.2 m from the fresh track is outside its gate (about 1.7 m); 2 m
@@ -298,12 +298,17 @@ func TestLikelihoodAssociationCostLeavesTheGateAlone(t *testing.T) {
 	}
 }
 
-func TestLikelihoodAssociationCostOffByDefault(t *testing.T) {
+func mahalanobisTrackerConfig() TrackerConfig {
 	cfg := DefaultTrackerConfig()
-	if cfg.LikelihoodAssociationCost {
-		t.Fatal("LikelihoodAssociationCost defaults on; it must be measured against the shipped cost first")
-	}
-	if cfg.RobustLikelihoodAssociationCost {
-		t.Fatal("RobustLikelihoodAssociationCost defaults on; it must be measured against the shipped cost first")
+	cfg.LikelihoodAssociationCost = false
+	cfg.RobustLikelihoodAssociationCost = false
+	return cfg
+}
+
+func TestStudentTAssociationIsTheDefault(t *testing.T) {
+	cfg := DefaultTrackerConfig()
+	if cfg.LikelihoodAssociationCost || !cfg.RobustLikelihoodAssociationCost || cfg.SolidBody.Enabled {
+		t.Fatalf("want Student-t on shipped geometry, got Gaussian=%t Student-t=%t solid body=%t",
+			cfg.LikelihoodAssociationCost, cfg.RobustLikelihoodAssociationCost, cfg.SolidBody.Enabled)
 	}
 }

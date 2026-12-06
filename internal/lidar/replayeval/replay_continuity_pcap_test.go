@@ -39,9 +39,8 @@ var kirk0Coverage = ContinuityCoverage{
 //     guard, which need no coverage, must reach the tracker, be named in the
 //     manifest and move the parameter hash;
 //   - coast_support, under kirk0's declared coverage: absence explanation
-//     alone is diagnostic, so the tracks and the schema-2 baseline are
-//     byte-identical to the default's and the same unobserved instants are
-//     merely split by explanation;
+//     alone is diagnostic, so only the reason on a predicted trail point
+//     may change. The schema-2 baseline stays byte-identical;
 //   - occlusion_continuity, under the same coverage: every option, which must
 //     reach the tracker, move the parameter hash, and replace the
 //     frame-count expiry with capture-time bounds;
@@ -90,7 +89,28 @@ func TestOcclusionContinuityExperimentsOnKirk0(t *testing.T) {
 			t.Fatalf("%s: %v", a.name, err)
 		}
 		baselines[a.name] = readBaseline(t, cfg.OutDir)
-		frames, _ := trackFingerprint(t, cfg.OutDir)
+		var projectSupport func(string) string
+		explainedPoints := 0
+		if a.name == "coast_support" {
+			// Compare the recorded decision at each point. This arm must explain
+			// every prediction and must preserve every observed point.
+			projectSupport = func(s string) string {
+				switch s {
+				case "observed":
+					return s
+				case "occluded_inferred", "missed_unknown", "out_of_fov":
+					explainedPoints++
+					return "coasted"
+				default:
+					t.Fatalf("%s: unexpected trail support %q", a.name, s)
+					return s
+				}
+			}
+		}
+		frames, _ := trackFingerprintWithSupport(t, cfg.OutDir, projectSupport)
+		if projectSupport != nil && explainedPoints == 0 {
+			t.Fatal("coast_support: no recorded trail point explained a prediction")
+		}
 		fingerprints[a.name] = strings.Join(frames, "\n")
 
 		var manifest struct {

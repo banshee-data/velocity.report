@@ -12,6 +12,7 @@ import {
   shareCeiling,
   sparklineSvg,
   speedScale,
+  surveyHistogramSvg,
 } from "../survey-charts.js";
 
 const speed = summariseSpeed({
@@ -30,11 +31,11 @@ const speed = summariseSpeed({
 test("histograms keep the posted limit separate from the fixed band colours", () => {
   for (const limit of [null, 20, 25]) {
     const svg = histogramSvg(speed, { width: 400, height: 200, limit });
-    assert.match(svg, /data-band="15"[^>]*fill="#38bdf8"/);
+    assert.match(svg, /data-band="15"[^>]*fill="#F59E0B"/);
     assert.doesNotMatch(svg, /<text[^>]*>[0-9]+%<\/text>/);
     for (const bin of [20, 25])
-      assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#dc7840"`));
-    assert.doesNotMatch(svg, /data-band="25"[^>]*fill="#f25f5c"/);
+      assert.match(svg, new RegExp(`data-band="${bin}"[^>]*fill="#F97316"`));
+    assert.doesNotMatch(svg, /data-band="25"[^>]*fill="#EF4444"/);
     assert.match(svg, /font-weight="700" fill="#fff"[^>]*>20<\/text>/);
     if (limit === null) {
       assert.doesNotMatch(svg, /LIMIT/);
@@ -64,6 +65,61 @@ test("mobile hero labels mark the limit and three percentiles without showing a 
   const labelX = (label) =>
     Number(svg.match(new RegExp(`<text x="([0-9.]+)"[^>]*>${label}<`))?.[1]);
   assert.ok(labelX("P98") - labelX("P85") >= 25);
+});
+
+test("a single-series histogram accepts an omitted or null overall", () => {
+  const svg = histogramSvg(speed);
+  assert.equal(histogramSvg(speed, { overall: null }), svg);
+  assert.match(
+    svg,
+    /data-band="20"[^>]*><title>20–25 mph: 6 tracks \(60\.0%\)/,
+  );
+  assert.doesNotMatch(svg, /data-speed-series/);
+});
+
+test("approach histograms pair a darker overall bar with the selected share inside each speed bin", () => {
+  const selection = summariseSpeed({
+    track_count: 4,
+    histogram: [{ start_mph: 20, count: 4 }],
+  });
+  const svg = surveyHistogramSvg(selection, "lensMini", {
+    overall: speed,
+    approachLabel: "Southbound Van Ness Ave",
+  });
+  const bar = (role) => {
+    const [, x, width, height, opacity] = svg.match(
+      new RegExp(
+        `<rect data-band="20"[^>]*data-speed-series="${role}" x="([\\d.]+)"[^>]*width="([\\d.]+)" height="([\\d.]+)"[^>]*opacity="([\\d.]+)"`,
+      ),
+    );
+    return { x: +x, width: +width, height: +height, opacity: +opacity };
+  };
+  const overall = bar("overall");
+  const approach = bar("approach");
+  assert.ok(overall.x + overall.width < approach.x);
+  assert.ok(Math.abs(overall.width - approach.width) <= 0.1);
+  assert.ok(Math.abs(overall.height / approach.height - 0.6) < 0.01);
+  assert.ok(overall.opacity < approach.opacity);
+  assert.match(
+    svg,
+    /Southbound Van Ness Ave 100\.0% \(4 tracks\), overall 60\.0% \(6 tracks\)/,
+  );
+  assert.match(
+    svg,
+    /Southbound Van Ness Ave 0\.0% \(0 tracks\), overall 30\.0% \(3 tracks\)/,
+  );
+  assert.doesNotMatch(svg, /data-band="15"[^>]*data-speed-series="approach"/);
+
+  const bin = speed.bins.find((entry) => entry.from === 20);
+  const style = (selected, role) => bandBarStyle(bin, selected, "over", role);
+  assert.equal(style(null, "overall").opacity, overall.opacity);
+  assert.equal(style(null, "approach").opacity, approach.opacity);
+  for (const selected of [20, 25]) {
+    const baseline = style(selected, "overall");
+    const selectedApproach = style(selected, "approach");
+    assert.equal(baseline.opacity / selectedApproach.opacity, 0.48);
+    assert.equal(baseline.stroke, selectedApproach.stroke);
+  }
 });
 
 test("the shared scale and ceiling cover every recording", () => {
@@ -160,20 +216,23 @@ test("all chart markers follow their own speed and white labels have black ink",
   const histogram = histogramSvg(sample);
   assert.match(
     histogram,
-    /data-band="30" data-speed-tier="high"[^>]*fill="#f25f5c"/,
+    /data-band="30" data-speed-tier="high"[^>]*fill="#EF4444"/,
   );
   assert.match(
     histogram,
-    /data-band="40" data-speed-tier="extreme"[^>]*fill="#ffffff"/,
+    /data-band="40" data-speed-tier="extreme"[^>]*fill="#EF4444" stroke="#FFFFFF"/,
   );
   for (const svg of [
     histogram,
     percentileStripSvg(sample),
     percentileRowsSvg([{ label: "First", colour: "#fff", speed: sample }]),
   ]) {
-    assert.match(svg, /data-speed-tier="under"[^>]*fill="#38bdf8"[^>]*>P50</);
-    assert.match(svg, /data-speed-tier="over"[^>]*fill="#dc7840"[^>]*>P85</);
-    assert.match(svg, /data-speed-tier="high"[^>]*fill="#f25f5c"[^>]*>P98</);
+    assert.match(
+      svg,
+      /data-speed-tier="neighbourhood"[^>]*fill="#F59E0B"[^>]*>P50</,
+    );
+    assert.match(svg, /data-speed-tier="over"[^>]*fill="#F97316"[^>]*>P85</);
+    assert.match(svg, /data-speed-tier="high"[^>]*fill="#EF4444"[^>]*>P98</);
   }
   assert.match(
     percentileStripSvg(sample),

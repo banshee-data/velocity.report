@@ -122,13 +122,13 @@ func (ws *Server) handleRunScene(w http.ResponseWriter, r *http.Request, runID, 
 		ws.writeJSONError(w, http.StatusNotFound, "not found")
 		return
 	}
-	full := filepath.Join(dir, filepath.FromSlash(clean))
-	if !strings.HasPrefix(full, dir+string(filepath.Separator)) {
+	full, err := security.ResolvePathWithinDirectory(filepath.Join(dir, filepath.FromSlash(clean)), dir)
+	if err != nil {
 		ws.writeJSONError(w, http.StatusNotFound, "not found")
 		return
 	}
 	info, err := os.Stat(full)
-	if err != nil || info.IsDir() {
+	if err != nil || !info.Mode().IsRegular() {
 		ws.writeJSONError(w, http.StatusNotFound, "not found")
 		return
 	}

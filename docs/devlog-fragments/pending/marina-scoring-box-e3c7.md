@@ -1,0 +1,1 @@
+- Extended the Marina minimum-speed area to a street-aligned box with one car length before both approaches. Limited homepage track minima to samples inside the box and showed the exact outline in camera debug.

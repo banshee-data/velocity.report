@@ -9,6 +9,8 @@ does not split the reference vehicle as well.
 - **Layers:** L4 Perception, L5 Tracks, L6 Objects, L9 Endpoints, L10 Clients, offline analysis
 - **Related:** [Shape descriptors](lidar-shape-descriptors-plan.md), [Test corpus](lidar-test-corpus-plan.md), [Labelling and QC](lidar-visualiser-labelling-qc-enhancements-overview-plan.md)
 
+The [Marina–Broderick annotation checkpoint](../lidar/operations/marina-broderick-annotation-checkpoint.md) records the measured results and remaining review for a 90-second clip.
+
 ## 1. Outcome and boundaries
 
 **Current delivery:** The Annotation window supplies membership, class, and physical-object

@@ -67,6 +67,12 @@ The API uses `/api/lidar/clips` and `clip_id`; ordered capture rows supply each 
 
 ## LiDAR reference geometry and browser maps
 
+The **Lane approvals** view at `/app/lidar/lane-approvals` reads saved lanes and proposal status
+from the Gerardus address in Settings. Filter by site or by Done, Needs human review and Rejected. A
+failed site request stays visible so missing data is distinguishable from an empty review queue.
+Record approvals in VelocityVisualiser. See the
+[survey lane approval review](../docs/lidar/operations/survey-lane-approval-review.md).
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

@@ -177,6 +177,12 @@
 					currentUrl={navUrl}
 				/>
 				<NavItem
+					text="Lane approvals"
+					icon={mdiTagMultipleOutline}
+					path="/app/lidar/lane-approvals"
+					currentUrl={navUrl}
+				/>
+				<NavItem
 					text="Regions"
 					icon={mdiVectorSquare}
 					path="/app/lidar/regions"

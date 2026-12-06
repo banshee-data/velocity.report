@@ -1,24 +1,22 @@
 ---
 layout: homepage.njk
-title: "velocity.report: Measure Traffic Speeds, Demand Safer Streets"
-description: "Open-source software that turns a Raspberry Pi and a radar sensor into a local speed monitor. Aim it at your street, then take a PDF to City Hall instead of a hunch. Radar today. LiDAR research preview."
+title: "velocity.report — Is it safe for Grandma to cross here?"
+description: "Open-source radar speed monitoring and an experimental LiDAR pipeline. Measure traffic on your street and take evidence to City Hall."
 og_image: /img/stack.png
 ---
 
+    {% include "home-survey.njk" %}
+
     <section class="hero hero-cloud">
-      <div class="hero-bg">
-        <canvas id="hero-scene" aria-hidden="true"></canvas>
-        <div class="hero-veil"></div>
-      </div>
-      <p class="hero-scene-note">Illustration: a generated street, not a recording of a real place.</p>
       <div class="wrap hero-content">
         <div class="hero-grid">
-          <div class="copy">
-            <h1>
-              <span class="row">Measure traffic speeds.</span>
-              <span class="row second">Demand safer streets.</span>
-            </h1>
-            <p class="lede">Open-source speed monitoring for neighbourhood streets.</p>
+          <div class="copy home-evidence">
+            <p class="body">
+              <b>Collect the evidence yourself.</b> velocity.report turns a Raspberry Pi and a
+              radar sensor into a local speed monitor. Download the Pi image, aim it at your
+              street, and generate a PDF you can take to City Hall: no cameras, no licence plates,
+              no cloud accounts.
+            </p>
             <div class="ctas">
               <a class="hc-btn primary" href="{{ release.rpi_image.url }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 11l6 6 6-6M5 21h14"/></svg>
@@ -26,12 +24,6 @@ og_image: /img/stack.png
               </a>
               <a class="hc-btn ghost" href="/guides/setup/">Setup guide →</a>
             </div>
-            <p class="body">
-              <b>Collect the evidence yourself.</b> velocity.report turns a Raspberry Pi and a
-              radar sensor into a local speed monitor. Download the Pi image, aim it at your
-              street, and generate a PDF you can take to City Hall: no cameras, no licence plates,
-              no cloud accounts.
-            </p>
             <div class="bullets">
               <div class="item">
                 <span class="marker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg></span>
@@ -60,16 +52,7 @@ og_image: /img/stack.png
       </div>
     </section>
 
-    <section class="hero-tagline-bar">
-      <div class="wrap tagline">
-        <span>Raspberry Pi + radar sensor</span><span class="dot"></span>
-        <span>Local-only data</span><span class="dot"></span>
-        <span>Open source</span><span class="dot"></span>
-        <span>Audit-friendly PDFs</span>
-      </div>
-    </section>
-
-    <script type="module" src="{{ modulesBase }}/js/hero-scene.js"></script>
+    <script type="module" src="{{ (modulesBase + '/js/home-survey.js') | url }}"></script>
 
     <section class="status-section">
       <div class="wrap">
@@ -94,11 +77,11 @@ og_image: /img/stack.png
               <span class="pill amber"><span class="dot"></span>RESEARCH PREVIEW</span>
             </div>
             <div class="gen-title">Real streets, open questions.</div>
-            <div class="desc">LiDAR records where road users move without taking their picture. The pipeline, maths, and {{ scenes.sites | length }} published street surveys are open for inspection. It is research equipment, not an appliance, yet.</div>
-            <div class="meter"><div class="fill amber" style="width:45%;"></div></div>
+            <div class="desc">LiDAR records where road users move and estimates their speed and motion state. The pipeline, maths, and {{ scenes.sites | length }} street survey sites are open for inspection. The LiDAR system is still in development.</div>
+            <div class="meter" role="progressbar" aria-label="Estimated LiDAR development progress" aria-valuenow="70" aria-valuemin="0" aria-valuemax="100"><div class="fill amber" style="width:70%;"></div></div>
             <div class="meta-row">
               <span>STATUS <span class="v">EXPERIMENTAL</span></span>
-              <span>PIPELINE <span class="v">CALIBRATING</span></span>
+              <span>PIPELINE <span class="v">IN DEVELOPMENT</span></span>
               <span>HARDWARE <span class="v">Hesai LiDAR</span></span>
             </div>
           </div>
@@ -295,14 +278,10 @@ og_image: /img/stack.png
                 <span class="pill amber"><span class="dot"></span>RESEARCH PREVIEW</span>
                 <span class="pill signal"><span class="dot"></span>OPEN PIPELINE</span>
               </div>
-              <p>LiDAR measures where road users move through a street without taking camera images. The code is real, the maths are published, and the results are still being calibrated. The 3D views show a street's static surroundings as the sensor measured them at the recording time: measured spatial data, not a survey, plan or specification.</p>
-              <p>The radar setup gives you speed data and a PDF. LiDAR adds position, direction, and the space between road users. It does not yet give you a finished set of street-safety metrics to accept on sight. That is why the recordings and the unanswered questions are public.</p>
-              <p>One part of that future is the Traffic Description Language: a way to ask plain-English questions of the fused transit data. Questions like how closely drivers pass work crews, how much space cars leave cyclists in a bike lane, or how many cars come to a complete stop at an intersection when school gets out. In other words, the questions people actually ask once the speed chart has done its job.</p>
+              <p>LiDAR measures how road users move through a street without taking camera images. The pipeline separates moving returns from the background, tracks road users across frames, and estimates their position, speed, direction and motion state. The macOS visualiser lets you inspect the tracking against the recorded points.</p>
+              <p>The radar setup gives you speed data and a PDF. LiDAR adds trajectories and the space between road users. We’re still testing how often tracks split or disappear behind other objects, how reliably a crawl can be distinguished from a stop, and when the data is good enough to estimate following distances.</p>
+              <p>The Marina–Broderick replay shows the lowest usable speed estimate for each recorded track. It skips the tracker’s initial zero-speed estimates. A track can cover only part of a journey, and its sampled minimum alone cannot establish whether a driver stopped. The published recordings and pipeline maths make those questions inspectable.</p>
               <div class="links">
-                <a href="https://github.com/banshee-data/velocity.report/blob/main/docs/platform/architecture/traffic-description-language.md">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                  TDL design
-                </a>
                 <a href="https://github.com/banshee-data/velocity.report/blob/main/data/maths/MATHS.md">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                   Pipeline maths
@@ -317,7 +296,10 @@ og_image: /img/stack.png
             <div class="research-actions">
               <h3>{{ scenes.sites | length }} recordings. No camera images hiding in the small print.</h3>
               <div class="visualiser-panel">
-                <img src="/img/visualiser-demo.gif" alt="LiDAR visualiser preview" />
+                <video controls playsinline preload="none" poster="/img/visualiser-demo-placeholder.svg" aria-label="LiDAR visualiser demo">
+                  <source src="/video/visualiser-demo.mp4" type="video/mp4">
+                  <a href="/video/visualiser-demo.mp4">Open the LiDAR visualiser demo</a>
+                </video>
               </div>
 
               <div class="cta-row">
@@ -325,6 +307,9 @@ og_image: /img/stack.png
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
                   VelocityVisualiser.app · macOS
                 </a>
+                {% if surveys.featuredSite %}
+                  <a href="{{ surveys.featuredSite.page | url }}" class="btn btn-ghost">Replay {{ surveys.featuredSite.title }} →</a>
+                {% endif %}
                 <a href="/surveys/" class="btn btn-ghost">Explore street surveys →</a>
                 <a href="https://github.com/banshee-data/velocity.report/blob/main/docs/lidar/LIDAR.md" class="btn btn-ghost">LiDAR architecture ↗</a>
               </div>
@@ -363,7 +348,7 @@ og_image: /img/stack.png
           <div class="aud-card contributor">
             <div class="role">For engineers &amp; researchers</div>
             <h3>Help us see the street.</h3>
-            <p>The radar pipeline is the most mature part of the project. The LiDAR pipeline is open and still calibrating. Geometry, tracking, and classification still have real unanswered questions, which is another way of saying there is useful work to do.</p>
+            <p>The radar pipeline powers the released reports. The LiDAR pipeline is open and in development. There’s useful work to do on track continuity, motion-state estimates, and validating them across different streets.</p>
             <ul>
               <li>Open-source pipeline, published maths, and a public list of open questions</li>
               <li>LiDAR research preview: point clouds, tracking, classification</li>
@@ -411,7 +396,7 @@ og_image: /img/stack.png
               </div>
               <div class="faq-item">
                 <h4>What about LiDAR?</h4>
-                <p>LiDAR is still research-stage. The pipeline, maths, and public street surveys are open, and the current release includes a macOS visualiser for engineers and curious users. Today, the dependable PDF path is radar. LiDAR still expects an engineer in the room.</p>
+                <p>LiDAR is still in development. The pipeline, maths, and public street surveys are open, and the current release includes a macOS visualiser for inspecting tracks and speed estimates. Radar is the released path for PDF reports.</p>
               </div>
               <div class="faq-item">
                 <h4>How do I get started?</h4>
@@ -428,8 +413,12 @@ og_image: /img/stack.png
         <div class="cityhall">
           <div class="eyebrow center"><span class="ticks"><i></i><i></i><i></i><i></i><i></i></span><span>Advocacy</span></div>
           <h2 class="cityhall-h2">Making the case at City Hall.</h2>
-          <div class="video">
-            <iframe src="https://www.youtube.com/embed/ZTJOI5gYZM4?rel=0&amp;modestbranding=1" title="SFMTA Board Meeting Address" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          <div class="video" data-home-video>
+            <button type="button" class="btn btn-primary">Play City Hall address on YouTube</button>
+            <template>
+              <iframe src="https://www.youtube-nocookie.com/embed/ZTJOI5gYZM4?autoplay=1&amp;rel=0" title="SFMTA Board Meeting Address" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            </template>
+            <noscript><a href="https://www.youtube.com/watch?v=ZTJOI5gYZM4">Watch the City Hall address on YouTube</a></noscript>
           </div>
           <figure>
             <blockquote>

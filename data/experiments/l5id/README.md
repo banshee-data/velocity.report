@@ -35,6 +35,10 @@ duplicates removed, so no arm is named and label0003's spans are not read
 joins are credited (L3), so the arm is not named for label0003's spans
 ([report](../../../docs/lidar/operations/likelihood-birth-gate-lot-2026-11.md)).
 
+[The Marina follow-up](../../../docs/lidar/operations/student-t-development-sites-2026-12.md) found the
+same passage scores and development-site screening results for Student-t with and without
+containment.
+
 ## The kirk0 anchor
 
 l5id0015 (2026-11-05) bootstrapped the defaults on kirk0's tuning split (19 scored objects, the

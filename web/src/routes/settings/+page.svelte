@@ -771,16 +771,17 @@
 									<table class="w-full">
 										<thead>
 											<tr class="border-surface-content/10 border-b">
-												<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-													>Port Path</th
-												>
-												<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-													>Status</th
-												>
+												<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">
+													Port Path
+												</th>
+												<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">
+													Status
+												</th>
 												<th
 													class="text-surface-content/70 px-4 py-3 text-center text-sm font-medium"
-													>Actions</th
 												>
+													Actions
+												</th>
 											</tr>
 										</thead>
 										<tbody>
@@ -880,9 +881,9 @@
 							Gerardus
 						</h2>
 						<div class="space-y-2">
-							<label class="text-surface-content/70 block text-sm" for="gerardus-address"
-								>Gerardus address</label
-							>
+							<label class="text-surface-content/70 block text-sm" for="gerardus-address">
+								Gerardus address
+							</label>
 							<input
 								id="gerardus-address"
 								class="border-surface-content/20 bg-surface-50 w-full rounded border px-3 py-2 font-mono text-sm"
@@ -1146,9 +1147,9 @@
 							<div class="text-surface-content/80 space-y-3 text-sm">
 								<p>
 									For full third-party notices, see
-									<a href="/docs/THIRD_PARTY_NOTICES/" class="text-primary-600 underline"
-										>Third-party notices</a
-									>.
+									<a href="/docs/THIRD_PARTY_NOTICES/" class="text-primary-600 underline">
+										Third-party notices
+									</a>.
 								</p>
 								<ul class="space-y-2">
 									<li>
@@ -1158,8 +1159,10 @@
 											href="https://github.com/typst/typst"
 											target="_blank"
 											rel="noopener noreferrer"
-											class="text-primary-600 underline">typst/typst</a
+											class="text-primary-600 underline"
 										>
+											typst/typst
+										</a>
 									</li>
 									<li>
 										<span class="font-semibold">go-typst</span>: Go wrapper for Typst. MIT.
@@ -1167,8 +1170,10 @@
 											href="https://github.com/Dadido3/go-typst"
 											target="_blank"
 											rel="noopener noreferrer"
-											class="text-primary-600 underline">Dadido3/go-typst</a
+											class="text-primary-600 underline"
 										>
+											Dadido3/go-typst
+										</a>
 									</li>
 									<li>
 										<span class="font-semibold">Atkinson Hyperlegible</span>: Fonts used in reports.
@@ -1177,8 +1182,10 @@
 											href="https://brailleinstitute.org/freefont"
 											target="_blank"
 											rel="noopener noreferrer"
-											class="text-primary-600 underline">Braille Institute</a
+											class="text-primary-600 underline"
 										>
+											Braille Institute
+										</a>
 									</li>
 								</ul>
 							</div>

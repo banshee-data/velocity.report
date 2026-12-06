@@ -17,6 +17,7 @@ func TestAssociationFilesMatchReplayAliasesAndLiveMapping(t *testing.T) {
 	}{{"control", "association-containment-control.json", false, false}, {"likelihood", "association-likelihood.json", true, false}, {"claim", "association-containment-claim.json", false, true}, {"both", "association-likelihood-claim.json", true, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			l5 := config.MustLoadDefaultConfig().L5.CvKfV1
+			l5.Association = nil
 			aliases := []string{ExperimentSolidBody, ExperimentSolidBodyContainment, ExperimentSolidBodyFullMembers}
 			if tc.likelihood {
 				aliases = append(aliases, ExperimentLikelihoodCost)
@@ -91,5 +92,34 @@ func TestAssociationGuardFilesMatchStartupAndReplay(t *testing.T) {
 		if !live.ContainmentClaimCardinalityGuard || !replay.ContainmentClaimCardinalityGuard || !live.ContainmentClaim || !replay.ContainmentClaim || live.LikelihoodAssociationCost != replay.LikelihoodAssociationCost {
 			t.Fatalf("startup/replay guard mismatch: %+v %+v", live, replay)
 		}
+	}
+}
+
+func TestStudentTAssociationParameterSet(t *testing.T) {
+	dir := filepath.Join("..", "..", "..", "config", "experiments")
+	robust, err := config.LoadTuningConfig(filepath.Join(dir, "association-student-t.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	control, err := config.LoadTuningConfig(filepath.Join(dir, "association-containment-control.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l5 := robust.L5.CvKfV1
+	live := l5tracks.TrackerConfigFromTuning(l5)
+	got, err := trackerConfigFor(l5, "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := trackerConfigFor(control.L5.CvKfV1, "", []string{ExperimentRobustLikelihoodCost}, nil)
+	if err != nil || !live.RobustLikelihoodAssociationCost || live.LikelihoodAssociationCost || !reflect.DeepEqual(got, want) {
+		t.Fatal("Student-t file must match the replay alias and enable the startup mapping", err)
+	}
+	if _, err := trackerConfigFor(l5, "", []string{ExperimentLikelihoodCost}, nil); err == nil {
+		t.Fatal("accepted a conflicting Gaussian replay alias")
+	}
+	l5.Association.LikelihoodCost = true
+	if err := l5.Validate(); err == nil {
+		t.Fatal("accepted both likelihood selectors in a file")
 	}
 }

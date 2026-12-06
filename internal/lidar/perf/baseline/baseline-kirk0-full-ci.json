@@ -1,65 +1,65 @@
 {
   "version": "2.0",
-  "timestamp": "2026-11-01T21:20:31Z",
+  "timestamp": "2026-12-04T06:04:16Z",
   "pcap_file": "kirk0.pcapng",
   "profile": "full",
-  "tuning_fingerprint": "ab0c4035780d",
+  "tuning_fingerprint": "0cf5a46d7b9f",
   "system_info": {
     "goos": "linux",
     "goarch": "amd64",
     "host_class": "ci",
     "num_cpu": 4,
     "cpu_model": "AMD EPYC 7763 64-Core Processor",
-    "go_version": "go1.27.1",
-    "commit_hash": "5a8f16a72935"
+    "go_version": "go1.27.4",
+    "commit_hash": "52cca2c9ee80"
   },
   "metrics": {
-    "wall_clock_ms": 23107,
+    "wall_clock_ms": 22660,
     "frame_time_stats": {
-      "min_ms": 8.50761,
-      "max_ms": 82.067083,
-      "avg_ms": 22.004220985576925,
-      "p50_ms": 17.299148,
-      "p95_ms": 63.250637,
-      "p99_ms": 74.294235,
+      "min_ms": 8.279551,
+      "max_ms": 79.302774,
+      "avg_ms": 21.62535138701922,
+      "p50_ms": 16.803158,
+      "p95_ms": 62.697517,
+      "p99_ms": 72.666273,
       "samples": 832
     },
-    "frames_per_second": 36.00640498550223,
-    "packets_per_second": 6480.330635738088,
-    "points_per_second": 2483076.8165490977,
-    "heap_alloc_bytes": 21092072,
-    "total_alloc_bytes": 20890421160,
-    "num_gc": 837,
-    "gc_pause_ns": 51074108,
-    "pipeline_time_ms": 23107,
-    "cluster_time_ms": 8269,
-    "tracking_time_ms": 318,
-    "classify_time_ms": 26,
+    "frames_per_second": 36.71668137687555,
+    "packets_per_second": 6608.164165931156,
+    "points_per_second": 2532058.958517211,
+    "heap_alloc_bytes": 21324416,
+    "total_alloc_bytes": 20916312448,
+    "num_gc": 835,
+    "gc_pause_ns": 40570621,
+    "pipeline_time_ms": 22660,
+    "cluster_time_ms": 8129,
+    "tracking_time_ms": 305,
+    "classify_time_ms": 24,
     "work": {
       "frames": 832,
       "foreground_points": 2729946,
       "background_points": 54646510,
       "clusters": 6142,
-      "confirmed_tracks": 17,
-      "distinct_confirmed_tracks": 79
+      "confirmed_tracks": 16,
+      "distinct_confirmed_tracks": 78
     },
     "frame_budget": {
       "budget_ms": 98,
       "frames_over": 0,
       "frames_over_pct": 0,
-      "worst_ms": 82.067083
+      "worst_ms": 79.302774
     }
   },
   "repeat_spread": {
     "runs": 5,
     "wall_clock_ms": [
-      22916,
-      23102,
-      23107,
-      23115,
-      23257
+      22477,
+      22584,
+      22660,
+      22732,
+      22739
     ],
-    "median_ms": 23107,
-    "spread_pct": 1.48804328853203
+    "median_ms": 22660,
+    "spread_pct": 1.1656359834497487
   }
 }

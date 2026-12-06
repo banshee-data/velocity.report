@@ -1,3 +1,4 @@
+import { getSpeedHarmBand } from "../speed-harm.js";
 // Tests for the trail-reconstruction pieces of the scene player. TrackVisual
 // builds real three.js scene-graph objects (BufferGeometry, materials) but
 // none of it needs a WebGLRenderer or a DOM, so it runs fine under plain Node.
@@ -9,8 +10,10 @@ import * as THREE from "three";
 import {
   TrackVisual,
   buildTrailSegments,
+  pickTrackAt,
   buildRegionRing,
   createTeardown,
+  dampTrackLabel,
   buildTrailHistories,
   pointerToNDC,
   projectTrackLabel,
@@ -27,7 +30,7 @@ import { createTrackGrounding } from "../scene-track-box.js";
 import {
   EXTREME_SPEED_PULSE_SECONDS,
   extremeSpeedPulse,
-  vehicleRearSection,
+  groundRibbonSection,
 } from "../scene-vehicle-ribbon.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 
@@ -84,6 +87,24 @@ test("zooming out keeps crowded labels at their boxes' roof anchors", () => {
   assert.equal(projectTrackLabel(b, right.edges, camera), false);
   left.dispose(scene);
   right.dispose(scene);
+});
+
+test("Chase labels soften roof jitter by elapsed time and cap their lag", () => {
+  const anchor = { x: 100, y: 100, time: 0 };
+  assert.equal(dampTrackLabel(anchor, 106, 100, 16), true);
+  assert.ok(anchor.x > 100 && anchor.x < 102);
+
+  const singleDraw = { x: 100, y: 100, time: 0 };
+  dampTrackLabel(anchor, 106, 100, 32);
+  dampTrackLabel(singleDraw, 106, 100, 32);
+  assert.deepEqual(anchor, singleDraw);
+
+  const roof = { x: 250, y: 240 };
+  assert.equal(dampTrackLabel(anchor, roof.x, roof.y, 48), true);
+  assert.ok(Math.hypot(anchor.x - roof.x, anchor.y - roof.y) <= 8);
+  assert.ok(roof.y - anchor.y <= 3);
+  assert.equal(dampTrackLabel(anchor, roof.x, roof.y, 600), false);
+  assert.deepEqual(anchor, { ...roof, time: 600 });
 });
 
 describe("buildTrailHistories", () => {
@@ -512,7 +533,7 @@ describe("capture-time trail segments", () => {
       assert.equal(buildTrailSegments(frames, ["a"]).get("a").length, 0);
     }
   });
-  test("hides paths below 1 mph and starts a fresh trail when a track moves", () => {
+  test("keeps the movement threshold for non-survey trails", () => {
     const oneMph = 1 / MPS_TO_MPH;
     const samples = [
       frame(0, [track(0, { c: "car", spd: oneMph })]),
@@ -521,29 +542,97 @@ describe("capture-time trail segments", () => {
       frame(300000, [track(3, { c: "car", spd: oneMph })]),
       frame(400000, [track(4, { c: "car", spd: oneMph })]),
     ];
-    for (const carRibbons of [false, true]) {
-      const build = (length) =>
-        buildTrailSegments(
-          samples.slice(0, length),
-          ["a"],
-          null,
-          undefined,
-          carRibbons,
-        ).get("a");
-      assert.equal(build(2).length, 1);
-      assert.deepEqual(build(3), []);
-      assert.deepEqual(build(4), []);
-      const [edge] = build(5);
-      assert.deepEqual(
-        edge.points.map((point) => point[0]),
-        [3, 4],
-      );
-      if (carRibbons)
-        assert.deepEqual(
-          edge.rear.map((part) => part.time),
-          [300000, 400000],
-        );
-    }
+    const build = (length) =>
+      buildTrailSegments(samples.slice(0, length), ["a"]).get("a");
+    assert.equal(build(2).length, 1);
+    assert.deepEqual(build(3), []);
+    assert.deepEqual(build(4), []);
+    const [edge] = build(5);
+    assert.deepEqual(
+      edge.points.map((point) => point[0]),
+      [3, 4],
+    );
+  });
+  test("keeps a survey car's observed trail through a stop and restart", () => {
+    const car = (x, extra = {}) =>
+      track(x, { c: "car", bh: 0, hdg: Math.PI, spd: 4, ...extra });
+    const samples = [
+      frame(0, [car(7)]),
+      frame(100000, [car(6)]),
+      frame(200000, [car(5, { spd: 0.15, hdg: 0 })]),
+      frame(300000, [car(5, { c: "dynamic", spd: 0, hdg: 0 })]),
+      frame(400000, [car(5, { c: "pedestrian", spd: 0, hdg: 0 })]),
+      frame(500000, [car(4)]),
+    ];
+    const build = (frames) =>
+      buildTrailSegments(frames, ["a"], null, undefined, true).get("a");
+    const stopped = build(samples.slice(0, 5));
+    assert.equal(stopped.length, 4);
+    assert.equal(stopped.at(-1).section[1].mph, 0);
+    // The stationary estimate can drop the heading to the box axis.
+    assert.deepEqual(
+      stopped.at(-1).section[1].ends,
+      stopped[1].section[1].ends,
+    );
+    const resumed = build(samples);
+    assert.deepEqual(
+      resumed.map(({ section }) => section.map((sample) => sample.time)),
+      [
+        [0, 100000],
+        [100000, 200000],
+        [200000, 300000],
+        [300000, 400000],
+        [400000, 500000],
+      ],
+    );
+    assert.equal(resumed[3].section[1], resumed[4].section[0]);
+    assert.deepEqual(build(samples.slice(2, 5)), []);
+  });
+  test("keeps observed zero-speed samples in stop review without joining predictions", () => {
+    const review = (frames) =>
+      buildTrailSegments(
+        frames,
+        ["a"],
+        null,
+        undefined,
+        true,
+        null,
+        new Set(["a"]),
+        true,
+      ).get("a");
+    const stopped = [
+      frame(0, [track(0, { c: "dynamic", spd: 0 })]),
+      frame(100000, [track(0, { c: "dynamic", spd: 0 })]),
+    ];
+    assert.equal(review(stopped).length, 1);
+    assert.ok(Number.isFinite(review(stopped)[0].colour));
+    assert.deepEqual(
+      review([
+        ...stopped,
+        frame(200000, [track(0, { spd: 0, support: "coasted" })]),
+        frame(300000, [track(0, { spd: 0 })]),
+      ]),
+      [],
+    );
+  });
+  test("keeps the gap when the survey track is missing during a stop", () => {
+    const samples = [
+      frame(0, [track(0, { c: "car", spd: 4 })]),
+      frame(100000, [track(1, { c: "car", spd: 0 })]),
+      frame(200000, []),
+      frame(300000, [track(2, { c: "car", spd: 0 })]),
+      frame(400000, [track(3, { c: "car", spd: 4 })]),
+    ];
+    const edges = buildTrailSegments(samples, ["a"], null, undefined, true).get(
+      "a",
+    );
+    assert.deepEqual(
+      edges.map(({ section }) => section.map((sample) => sample.time)),
+      [
+        [0, 100000],
+        [300000, 400000],
+      ],
+    );
   });
   test("replaces older geometry on revision, stage, source and anchor changes", () => {
     for (const change of [
@@ -626,6 +715,45 @@ describe("capture-time trail segments", () => {
     ]);
     assert.equal(edges.length, 0);
   });
+  test("debug highlighting fills even outline-only vehicles and restores their normal fill", () => {
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x123456);
+    visual.setVisible(true, true);
+    assert.equal(visual.fill.visible, false);
+    visual.setTrailHighlight(true);
+    visual.setOpacity(0.7);
+    visual.setVisible(true, true);
+    assert.equal(visual.fill.visible, true);
+    assert.equal(visual.fill.material.color.getHex(), 0xff425a);
+    assert.equal(visual.fill.material.opacity, 0.78);
+    visual.setColour(0xabcdef);
+    assert.equal(visual.fill.material.color.getHex(), 0xff425a);
+    visual.setTrailHighlight(false);
+    visual.setOpacity(0.7);
+    visual.setVisible(true, true);
+    assert.equal(visual.fill.material.color.getHex(), 0xabcdef);
+    assert.equal(visual.fill.material.depthTest, true);
+    assert.equal(visual.fill.visible, false);
+    visual.dispose(scene);
+  });
+
+  test("homepage trails stay opaque above scenery and restore vector styling", () => {
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x123456, {
+      foreground: true,
+      emphasiseTrails: true,
+    });
+    visual.setOpacity(0.7);
+    assert.ok(Math.abs(visual.trail.material.opacity - 0.49) < 1e-9);
+    visual.setSceneryVisible(true);
+    assert.equal(visual.trail.material.opacity, 1);
+    assert.equal(visual.trail.material.depthTest, false);
+    visual.setSceneryVisible(false);
+    assert.ok(Math.abs(visual.trail.material.opacity - 0.49) < 1e-9);
+    assert.equal(visual.trail.material.depthTest, true);
+    visual.dispose(scene);
+  });
+
   test("renders disconnected styled edges, respects toggles and disposes objects", () => {
     const scene = new THREE.Scene();
     const visual = new TrackVisual(scene, 0x123456);
@@ -664,10 +792,109 @@ describe("capture-time trail segments", () => {
       visual.segmentLines.get("observed").material.color.getHex(),
       0xabcdef,
     );
+    visual.setTrailSegments(segments, 0xff425a);
+    assert.equal(predicted.material.color.getHex(), 0xff425a);
+    assert.equal(visual.edges.material.color.getHex(), 0xabcdef);
+    visual.setTrailSegments(segments);
+    assert.equal(predicted.material.color.getHex(), 0xf59e0b);
     visual.setTrailSegments([]);
     assert.equal(predicted.visible, false);
     visual.dispose(scene);
     assert.equal(scene.children.length, 0);
+  });
+  test("a foreground box draws and picks ahead of a closer box", () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 50);
+    camera.position.z = 10;
+    camera.updateMatrixWorld();
+    const scene = new THREE.Scene();
+    const nearer = new TrackVisual(scene, 0x38bdf8);
+    nearer.fill.position.z = 2;
+    const featured = new TrackVisual(scene, 0x10b981, { foreground: true });
+    scene.updateMatrixWorld(true);
+    const tracks = new Map([
+      ["nearer", nearer],
+      ["featured", featured],
+    ]);
+    const rect = { left: 0, top: 0, width: 200, height: 200 };
+    assert.equal(pickTrackAt(tracks, camera, rect, 100, 100), "featured");
+    assert.ok(featured.fill.renderOrder > nearer.fill.renderOrder);
+    assert.ok(featured.edges.renderOrder > featured.fill.renderOrder);
+    assert.equal(featured.fill.material.depthTest, false);
+    assert.equal(featured.edges.material.depthTest, false);
+    featured.setVisible(false);
+    assert.equal(pickTrackAt(tracks, camera, rect, 100, 100), "nearer");
+    featured.dispose(scene);
+    nearer.dispose(scene);
+  });
+
+  test("selects an outlined box and nearby visible trail in screen pixels", () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 50);
+    camera.position.z = 10;
+    camera.updateMatrixWorld();
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x86efac);
+    visual.fill.position.x = 2;
+    visual.setVisible(true, true);
+    visual.setTrailSegments([
+      {
+        style: "observed",
+        points: [
+          [-4, 1, 0],
+          [-2, 1, 0],
+        ],
+      },
+    ]);
+    scene.updateMatrixWorld(true);
+    const tracks = new Map([["track", visual]]);
+    const rect = { left: 10, top: 20, width: 200, height: 200 };
+    assert.equal(pickTrackAt(tracks, camera, rect, 130, 120, true), "track");
+    assert.equal(pickTrackAt(tracks, camera, rect, 130, 120), null);
+    assert.equal(
+      pickTrackAt(tracks, camera, rect, 130, 120, false, true),
+      "track",
+    );
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, false, true), null);
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, true), "track");
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 118, true), null);
+    visual.setTrailVisible(false);
+    assert.equal(pickTrackAt(tracks, camera, rect, 80, 114, true), null);
+    visual.dispose(scene);
+  });
+  test("colours unclassified trails from the recorded speed of each edge", () => {
+    const scene = new THREE.Scene();
+    const visual = new TrackVisual(scene, 0x8899a6);
+    const frames = [1, 4.9, 5, 15, 24].map((mph, i) =>
+      frame(i * 100_000, [
+        track(i, { c: "dynamic", spd: mph / MPS_TO_MPH, support: undefined }),
+      ]),
+    );
+    const segments = buildTrailSegments(
+      frames,
+      ["a"],
+      null,
+      undefined,
+      true,
+      null,
+      null,
+      true,
+    ).get("a");
+    visual.setTrailSegments(segments);
+    const line = visual.segmentLines.get("unknown");
+    assert.ok(line.material.isLineDashedMaterial);
+    assert.ok(line.material.vertexColors);
+    assert.equal(line.geometry.drawRange.count, 8);
+    const attr = line.geometry.getAttribute("color");
+    const colours = Array.from({ length: attr.count }, (_, i) =>
+      new THREE.Color().fromBufferAttribute(attr, i).getHex(),
+    );
+    assert.deepEqual(
+      colours,
+      [
+        0x10b981, 0x10b981, 0x06b6d4, 0x06b6d4, 0xf59e0b, 0xf59e0b, 0xf97316,
+        0xf97316,
+      ],
+    );
+    visual.dispose(scene);
   });
 });
 
@@ -714,20 +941,17 @@ describe("speed-band highlight", () => {
   });
 });
 
-test("survey vehicle colours use the four fixed bands and preserve other road-user colours", () => {
-  assert.equal(surveyTrackColour("car", 19.99), SCENE_COLOURS.surveyCarSlow);
-  assert.equal(surveyTrackColour("car", 20), SCENE_COLOURS.surveyCarFast);
-  assert.equal(surveyTrackColour("car", 29.99), SCENE_COLOURS.surveyCarFast);
-  assert.equal(surveyTrackColour("truck", 30), SCENE_COLOURS.surveyCarHigh);
-  assert.equal(surveyTrackColour("car", 39.99), SCENE_COLOURS.surveyCarHigh);
-  assert.equal(surveyTrackColour("bus", 40), SCENE_COLOURS.surveyCarExtreme);
-  assert.equal(surveyTrackColour("car", undefined), SCENE_COLOURS.dynamic);
-  assert.equal(surveyTrackColour("cyclist", 15), SCENE_COLOURS.surveyCycle);
-  assert.equal(surveyTrackColour("bird", 20), SCENE_COLOURS.surveyBird);
-  assert.equal(surveyTrackColour("pedestrian", 20), SCENE_COLOURS.walking);
+test("survey boxes use the shared mph tiers across road-user classes", () => {
+  assert.equal(surveyTrackColour("pedestrian", 4.99), 0x10b981);
+  assert.equal(surveyTrackColour("cyclist", 5), 0x06b6d4);
+  assert.equal(surveyTrackColour("car", 15), 0xf59e0b);
+  assert.equal(surveyTrackColour("car", 20), 0xf97316);
+  assert.equal(surveyTrackColour("truck", 30), 0xef4444);
+  assert.equal(surveyTrackColour("bus", 40), 0xffffff);
+  assert.equal(surveyTrackColour("car", undefined), SCENE_COLOURS.vehicle);
 });
 
-test("a car ribbon starts at the physical rear, expires after two seconds, and breaks across gaps", () => {
+test("a speed ribbon spans the grounded track centre, expires after two seconds, and breaks across gaps", () => {
   const frame = (t, extras = {}) => ({
     t,
     tr: [
@@ -746,20 +970,18 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
       },
     ],
   });
-  const yaw = vehicleRearSection(frame(0, { bh: Math.PI }).tr[0], 0);
-  assert.ok(yaw.ends.every(([x]) => Math.abs(x + 2) < 1e-9));
+  const section = groundRibbonSection(frame(0).tr[0], 0);
+  assert.deepEqual(section.ends, [
+    [0, 0.045, -0.6],
+    [0, 0.045, 0.6],
+  ]);
 
   const frames = Array.from({ length: 11 }, (_, i) => frame(i * 250000));
   const scene = new THREE.Scene();
   const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarSlow);
   const build = (samples) =>
     buildTrailSegments(samples, ["test"], null, 500000, true).get("test");
-  const colourForSpeed = (mph) => surveyTrackColour("car", mph);
-  const pulse = { value: 1 };
-  assert.equal(
-    visual.setVehicleRibbon(build(frames), 2500000, colourForSpeed, pulse),
-    true,
-  );
+  visual.setVehicleRibbon(build(frames), 2500000);
   const { geometry, material } = visual.ribbon;
   assert.ok(visual.ribbon.visible);
   assert.equal(geometry.drawRange.count, 8 * 6);
@@ -767,13 +989,13 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   assert.equal(geometry.attributes.color.getW(geometry.drawRange.count - 1), 1);
   assert.equal(
     geometry.attributes.position.getX(0),
-    3,
-    "oldest rear point at 0.5 seconds",
+    5,
+    "oldest ground point at 0.5 seconds",
   );
   assert.equal(
     geometry.attributes.position.getX(geometry.drawRange.count - 1),
-    23,
-    "latest rear point attaches at the box",
+    25,
+    "latest ground point attaches at the box centre",
   );
   assert.equal(material.opacity, 0.9);
   assert.ok(material.opacity > visual.fill.material.opacity);
@@ -787,31 +1009,25 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
     assert.ok(Math.abs(rgb.getY(index) - colour.g) < 1e-6);
     assert.ok(Math.abs(rgb.getZ(index) - colour.b) < 1e-6);
   };
-  verifyColour(0, SCENE_COLOURS.surveyCarSlow);
+  verifyColour(0, 0xf59e0b);
   verifyColour(4 * 6, SCENE_COLOURS.surveyCarFast);
-  verifyColour(6 * 6, SCENE_COLOURS.surveyCarHigh);
-  verifyColour(geometry.drawRange.count - 1, SCENE_COLOURS.surveyCarExtreme);
+  verifyColour(6 * 6, 0xef4444);
+  verifyColour(geometry.drawRange.count - 1, 0xffffff);
   const shader = {
     uniforms: {},
     vertexShader: "#include <common>",
     fragmentShader: "#include <common>\n#include <color_fragment>",
   };
   material.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.speedPulse, pulse);
-  assert.match(shader.fragmentShader, /mix\(1.0, speedPulse, whiteSegment\)/);
-  assert.equal(shader.uniforms.sceneryTrailContrast.value, 0);
-  visual.setSceneryOutline(() => ({
-    group: new THREE.Group(),
-    dispose() {},
-    setOpacity() {},
-  }));
-  assert.equal(shader.uniforms.sceneryTrailContrast.value, 1);
+  assert.equal(shader.uniforms.trailFadeExponent.value, 1);
+  visual.setSceneryVisible(true);
+  assert.equal(shader.uniforms.trailFadeExponent.value, 0.5);
   assert.equal(material.opacity, 1);
   visual.setOpacity(SPEED_BAND_DIM_OPACITY);
   assert.equal(material.opacity, SPEED_BAND_DIM_OPACITY);
   visual.setOpacity(1);
-  visual.setSceneryOutline(null);
-  assert.equal(shader.uniforms.sceneryTrailContrast.value, 0);
+  visual.setSceneryVisible(false);
+  assert.equal(shader.uniforms.trailFadeExponent.value, 1);
   assert.equal(material.opacity, 0.9);
   visual.setTrailVisible(false);
   assert.equal(visual.ribbon.visible, false);
@@ -821,19 +1037,18 @@ test("a car ribbon starts at the physical rear, expires after two seconds, and b
   const interrupted = frames
     .slice(0, -1)
     .concat({ t: 2500000, tr: [] }, frame(2750000));
-  visual.setVehicleRibbon(build(interrupted), 2750000, colourForSpeed);
+  visual.setVehicleRibbon(build(interrupted), 2750000);
   assert.equal(visual.ribbon.visible, false);
   visual.setVehicleRibbon(
     build([...frames, frame(2750000, { support: "coasted" })]),
     2750000,
-    colourForSpeed,
   );
   assert.equal(visual.ribbon.visible, false);
   visual.dispose(scene);
   assert.equal(scene.children.length, 0);
 });
 
-test("the upright ribbon joins the rear roof edge over sloping terrain", () => {
+test("both ribbon edges follow the independent sloping terrain", () => {
   const basis = horizonBasis([0.13, 0.2, Math.sqrt(1 - 0.13 ** 2 - 0.2 ** 2)]);
   const heightAt = (x, z) => 1 + x * 0.14 + z * 0.06;
   const grounding = createTrackGrounding(basis, heightAt);
@@ -869,19 +1084,16 @@ test("the upright ribbon joins the rear roof edge over sloping terrain", () => {
     true,
     grounding,
   ).get(track.id);
-  const [bottom, top] = segments[0].rear[1].ends;
-  const [rearX, rearY, rearZ] = basis.toLevel(bottom);
-  near(rearY, heightAt(rearX, rearZ) + 0.025);
-  const levelTop = basis.toLevel(top);
-  near(levelTop[0], rearX);
-  near(levelTop[2], rearZ);
-  assert.ok(levelTop[1] > rearY);
-
+  const edges = segments[0].section[1].ends.map((edge) => basis.toLevel(edge));
+  for (const [edgeX, edgeY, edgeZ] of edges) {
+    near(edgeY, heightAt(edgeX, edgeZ) + 0.045);
+  }
+  near((edges[0][0] + edges[1][0]) / 2, x);
+  near((edges[0][2] + edges[1][2]) / 2, z);
+  near(Math.hypot(edges[0][0] - edges[1][0], edges[0][2] - edges[1][2]), 1.2);
   const scene = new THREE.Scene();
   const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarSlow);
   visual.update(track, pose);
-  const rearRoof = visual.fill.localToWorld(new THREE.Vector3(-0.5, 0.5, 0));
-  near(rearRoof.distanceTo(new THREE.Vector3(...top)), 0);
   const boxBase = visual.fill.localToWorld(new THREE.Vector3(0, -0.5, 0));
   near(boxBase.distanceTo(new THREE.Vector3(...pose.base)), 0);
   visual.dispose(scene);
@@ -890,64 +1102,49 @@ test("the upright ribbon joins the rear roof edge over sloping terrain", () => {
   assert.deepEqual(noCoverage.pose(track).base, [track.x, track.z, -track.y]);
 });
 
-test("the opaque 30 mph beacon rises vertically from the visible car's whole roof", () => {
+test("box fill, edge weight and halo follow the shared speed tier", () => {
   const scene = new THREE.Scene();
-  const visual = new TrackVisual(scene, SCENE_COLOURS.surveyCarHigh);
-  const up = new THREE.Vector3(0, 4, 3).normalize();
-  const phase = { value: 0 };
-  visual.update({ x: 2, y: 6, z: 1, l: 4, w: 2, h: 2, bh: 0.7 });
-  visual.setSpeedBeam(true, up, 4000, phase);
-  const beam = visual.speedBeam;
-  const roof = visual.fill.position.clone().addScaledVector(up, 1);
-  const beamBase = beam.localToWorld(new THREE.Vector3(0, -0.5, 0));
-  const beamTip = beam.localToWorld(new THREE.Vector3(0, 0.5, 0));
-  assert.ok(beamBase.distanceTo(roof) < 1e-9);
-  assert.ok(beamTip.distanceTo(roof.addScaledVector(up, 4000)) < 1e-9);
-  assert.deepEqual(beam.scale.toArray(), [4, 4000, 2]);
-  const alignment = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    up,
-  );
-  const forward = new THREE.Vector3(1, 0, 0);
-  assert.ok(
-    forward
-      .clone()
-      .applyQuaternion(beam.quaternion)
-      .distanceTo(
-        forward
-          .applyQuaternion(visual.fill.quaternion)
-          .applyQuaternion(alignment),
-      ) < 1e-9,
-  );
-  assert.equal(
-    beam.material.uniforms.colour.value.getHex(),
-    SCENE_COLOURS.surveyCarHigh,
-  );
-  assert.equal(beam.material.transparent, false);
-  assert.equal(beam.material.depthTest, true);
-  phase.value = 1.5;
-  assert.equal(beam.material.uniforms.phase.value, 1.5);
-  visual.setOpacity(SPEED_BAND_DIM_OPACITY);
-  assert.equal(beam.visible, false);
-  visual.setOpacity(1);
-  assert.equal(beam.visible, true);
-  visual.setVisible(false, true);
-  assert.equal(beam.visible, false);
-  visual.setVisible(true);
-  assert.equal(beam.visible, true);
-  assert.equal(visual.edges.visible, true);
+  const outline = {
+    group: new THREE.Group(),
+    setColour() {},
+    setOverImagery() {},
+    setOpacity() {},
+    setWidth(width) {
+      this.width = width;
+    },
+    dispose() {
+      this.group.removeFromParent();
+    },
+  };
+  const visual = new TrackVisual(scene, 0x10b981, {
+    createOutline: () => outline,
+  });
+  const track = { x: 2, y: 6, z: 1, l: 4, w: 2, h: 2, bh: 0.7 };
+  for (const [mph, width, opacity, colour] of [
+    [0, 1.25, 0.15, 0x10b981],
+    [15, 1.8, 0.25, 0xf59e0b],
+    [30, 2.6, 0.35, 0xef4444],
+    [40, 2.8, 0.45, 0xffffff],
+  ]) {
+    visual.setColour(colour);
+    visual.setSpeedHarmBand(getSpeedHarmBand(mph));
+    visual.update(track);
+    visual.setVisible(true);
+    visual.setOpacity(1);
+    assert.equal(outline.width, width);
+    assert.equal(visual.fill.material.opacity, opacity);
+    assert.equal(
+      visual.fill.material.color.getHex(),
+      mph >= 40 ? 0xef4444 : colour,
+    );
+    assert.equal(Boolean(visual.halo?.visible), mph === 30);
+    if (mph === 30)
+      assert.deepEqual(visual.halo.position.toArray(), [2, 1.06, -6]);
+  }
+  visual.setSpeedPulse(0.92);
+  assert.equal(visual.fill.material.opacity, 0.45 * 0.92);
+  visual.setVisible(false);
   assert.equal(visual.fill.visible, false);
-  visual.setVisible(true, false);
-  assert.equal(visual.fill.visible, true);
-  visual.setSpeedBeam(true, up, 4000, phase, null, "extreme");
-  assert.equal(beam.material.uniforms.extreme.value, 1);
-  assert.equal(
-    beam.material.uniforms.colour.value.getHex(),
-    SCENE_COLOURS.surveyCarExtreme,
-  );
-  assert.match(beam.material.fragmentShader, /phase \* \(1.0 - extreme\)/);
-  visual.setSpeedBeam(false, up, 4000, phase);
-  assert.equal(beam.visible, false);
   visual.dispose(scene);
   assert.equal(scene.children.length, 0);
 });
@@ -956,7 +1153,7 @@ test("the 40 mph accent stays visible through a smooth, sub-1 Hz brightness puls
   assert.ok(EXTREME_SPEED_PULSE_SECONDS > 1);
   assert.equal(extremeSpeedPulse(0), 1);
   assert.ok(
-    Math.abs(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS / 2) - 0.88) < 1e-12,
+    Math.abs(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS / 2) - 0.92) < 1e-12,
   );
   assert.equal(extremeSpeedPulse(EXTREME_SPEED_PULSE_SECONDS), 1);
 });

@@ -1,4 +1,6 @@
 /** Every recorded site, with a private local fallback and an opt-in cycle map. */
+import { readGeoJSONResponse } from "./scene-geojson.js";
+export { readGeoJSONResponse } from "./scene-geojson.js";
 import { mountCycleMapConsent } from "./scene-map-mode.js";
 import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
 import { pinTone } from "./survey-picker-model.js";
@@ -49,27 +51,19 @@ export function clipVoronoiCell(point, others, bounds) {
 function wrapPathInLink(layer, href, label) {
   const path = layer.getElement?.();
   if (!path || !href || path.parentElement?.localName === "a") return;
+  let url;
+  try {
+    url = new URL(href, document.baseURI);
+  } catch {
+    return;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return;
+  if (url.origin !== window.location.origin) return;
   const link = document.createElementNS(SVG_NS, "a");
-  link.setAttribute("href", href);
+  link.setAttribute("href", url.href);
   link.setAttribute("aria-label", label);
   path.parentNode.insertBefore(link, path);
   link.appendChild(path);
-}
-
-export async function readGeoJSONResponse(response) {
-  if (!response.ok) throw new Error(`coastline: ${response.status}`);
-  const raw = await response.arrayBuffer();
-  const bytes = new Uint8Array(raw);
-  let decoded = raw;
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    if (typeof DecompressionStream === "undefined") {
-      throw new Error("This browser cannot decompress the coastline.");
-    }
-    decoded = await new Response(
-      new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip")),
-    ).arrayBuffer();
-  }
-  return JSON.parse(new TextDecoder().decode(decoded));
 }
 
 function addCoastline(L, map, url) {

@@ -342,8 +342,8 @@
 				</p>
 			</div>
 			<div class="flex items-end gap-2">
-				<label class="text-surface-content/70 flex flex-col gap-1 text-xs font-medium"
-					>Your name
+				<label class="text-surface-content/70 flex flex-col gap-1 text-xs font-medium">
+					Your name
 					<input
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1 text-sm"
 						bind:value={actor}
@@ -351,9 +351,9 @@
 						placeholder="recorded with every write"
 					/>
 				</label>
-				<Button variant="outline" on:click={load} disabled={busy}
-					>{busy ? 'Loading...' : 'Refresh'}</Button
-				>
+				<Button variant="outline" on:click={load} disabled={busy}>
+					{busy ? 'Loading...' : 'Refresh'}
+				</Button>
 			</div>
 		</div>
 	</div>
@@ -425,27 +425,28 @@
 					<ol class="mt-1 space-y-1">
 						<li>
 							<span class="text-surface-content/60">Capture:</span>
-							{#each row.captures as c (c.basename + (c.sha256 ?? ''))}<span class="mr-3"
-									>{c.basename}
-									{c.sha256 ? shortDigest(c.sha256) : '(hash unverified)'}</span
-								>{:else}none known{/each}
+							{#each row.captures as c (c.basename + (c.sha256 ?? ''))}<span class="mr-3">
+									{c.basename}
+									{c.sha256 ? shortDigest(c.sha256) : '(hash unverified)'}
+								</span>{:else}none known{/each}
 							· {cohortText(row.cohort)}{#if row.site_id}, site {row.site_id}{/if}
 						</li>
 						<li>
 							<span class="text-surface-content/60">Selected segments:</span>
 							{#each row.segments as s (s.segment_id)}
-								<span class="mr-3"
-									>{s.segment_id} ({s.role}, {s.finder}{#if s.selector}/{s.selector}{/if}{#if s.window_start_ns},
+								<span class="mr-3">
+									{s.segment_id} ({s.role}, {s.finder}{#if s.selector}/{s.selector}{/if}{#if s.window_start_ns},
 										{nsToISO(s.window_start_ns)}{/if}) → clip {s.clip_id || '—'}{#if s.pack_missing}
-										<span class="text-red-700">pack missing on disk</span>{/if}</span
-								>
+										<span class="text-red-700">pack missing on disk</span>{/if}
+								</span>
 							{:else}none recorded{/each}
 						</li>
 						<li>
 							<span class="text-surface-content/60">Runs and packs:</span>
 							{#each row.packs as p (p.handle + p.pack_digest)}
-								<span class="mr-3 font-mono text-xs">{p.handle} ({shortDigest(p.pack_digest)})</span
-								>
+								<span class="mr-3 font-mono text-xs">
+									{p.handle} ({shortDigest(p.pack_digest)})
+								</span>
 							{/each}
 						</li>
 						<li>
@@ -456,11 +457,12 @@
 						<li>
 							<span class="text-surface-content/60">Frozen splits:</span>
 							{#each row.splits as s (s.name)}
-								<span class="mr-3"
-									>{s.name} ({shortDigest(s.split_digest)}, {s.roles.join('/')}) pins revision {s.pinned_revision}{#if s.head_moved}
-										— <span class="text-amber-800">historical: the head is {s.head_revision}</span
-										>{/if}</span
-								>
+								<span class="mr-3">
+									{s.name} ({shortDigest(s.split_digest)}, {s.roles.join('/')}) pins revision {s.pinned_revision}{#if s.head_moved}
+										— <span class="text-amber-800">
+											historical: the head is {s.head_revision}
+										</span>{/if}
+								</span>
 							{:else}none{/each}
 						</li>
 						<li>
@@ -498,9 +500,9 @@
 								{task.action} — {task.reason}{task.depends_on
 									? ` (${task.blocked ? 'blocked by' : 'after'} ${task.depends_on})`
 									: ''} · {whereText(task.where)}{task.tbd ? ` · TBD: ${tbdText(task.tbd)}` : ''}
-								{#if task.handoff}<span class="text-surface-content/70 block font-mono text-xs"
-										>{task.handoff}</span
-									>{/if}
+								{#if task.handoff}<span class="text-surface-content/70 block font-mono text-xs">
+										{task.handoff}
+									</span>{/if}
 							</li>
 						{:else}<li>Nothing outstanding.</li>{/each}
 					</ul>
@@ -516,14 +518,17 @@
 							annotation window, nor any physical reference.
 						</p>
 						<table class="mt-1 w-full text-left text-xs">
-							<thead
-								><tr class="text-surface-content/70"
-									><th class="p-1">Object</th><th class="p-1">Class</th><th class="p-1">Status</th
-									><th class="p-1">Span</th><th class="p-1">Masks (reviewed / proposed)</th><th
-										class="p-1">Review</th
-									></tr
-								></thead
-							>
+							<thead>
+								<tr class="text-surface-content/70">
+									<th class="p-1">Object</th><th class="p-1">Class</th><th class="p-1">
+										Status
+									</th><th class="p-1">Span</th><th class="p-1">Masks (reviewed / proposed)</th><th
+										class="p-1"
+									>
+										Review
+									</th>
+								</tr>
+							</thead>
 							<tbody>
 								{#each detail.objects as o (o.object_id)}
 									{@const link = previewLink(row, o.first_ns)}
@@ -531,28 +536,34 @@
 										<td class="p-1 font-mono">{o.object_id}</td>
 										<td class="p-1">{o.class || 'unstated'}</td>
 										<td class="p-1">{o.status}</td>
-										<td class="p-1"
-											>{o.has_span
+										<td class="p-1">
+											{o.has_span
 												? `windows ${o.first_window}–${o.last_window}` +
 													(o.first_ns !== '0' ? ` (${nsToISO(o.first_ns)})` : '')
-												: 'no mask yet'}</td
-										>
-										<td class="p-1"
-											>{o.masks} ({o.reviewed_masks} / {o.proposed_masks}) of {o.span_windows} frames</td
-										>
+												: 'no mask yet'}
+										</td>
+										<td class="p-1">
+											{o.masks} ({o.reviewed_masks} / {o.proposed_masks}) of {o.span_windows} frames
+										</td>
 										<td class="space-x-2 p-1 whitespace-nowrap">
 											{#if o.status !== 'reviewed'}<button
 													class="text-primary hover:underline"
-													on:click={() => review(o.object_id, 'reviewed')}>Review</button
-												>{/if}
+													on:click={() => review(o.object_id, 'reviewed')}
+												>
+													Review
+												</button>{/if}
 											{#if o.status !== 'rejected'}<button
 													class="text-primary hover:underline"
-													on:click={() => review(o.object_id, 'rejected')}>Reject</button
-												>{/if}
+													on:click={() => review(o.object_id, 'rejected')}
+												>
+													Reject
+												</button>{/if}
 											{#if o.status !== 'proposed'}<button
 													class="text-primary hover:underline"
-													on:click={() => review(o.object_id, 'proposed')}>Reopen</button
-												>{/if}
+													on:click={() => review(o.object_id, 'proposed')}
+												>
+													Reopen
+												</button>{/if}
 											<!-- eslint-disable svelte/no-navigation-without-resolve -->
 											{#if link}<a class="text-primary hover:underline" href={link}>Scene</a>{/if}
 											<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -576,50 +587,52 @@
 						statement, not a review: it changes no annotation status.
 					</p>
 					<div class="mt-2 flex flex-wrap items-end gap-2">
-						<label class="flex flex-col gap-1 text-xs"
-							>Layer
+						<label class="flex flex-col gap-1 text-xs">
+							Layer
 							<select
 								class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 								value={editLayer}
 								on:change={(e) => pickLayer(e.currentTarget.value)}
 							>
-								{#each detail.layers as l (l)}<option value={l}>{l.replace('_', ' ')}</option
-									>{/each}
+								{#each detail.layers as l (l)}<option value={l}>
+										{l.replace('_', ' ')}
+									</option>{/each}
 							</select>
 						</label>
-						<label class="flex flex-col gap-1 text-xs"
-							>State
+						<label class="flex flex-col gap-1 text-xs">
+							State
 							<select
 								class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 								bind:value={editState}
 							>
-								{#each detail.states as s (s)}<option value={s}>{s.replace('_', ' ')}</option
-									>{/each}
+								{#each detail.states as s (s)}<option value={s}>
+										{s.replace('_', ' ')}
+									</option>{/each}
 							</select>
 						</label>
-						<label class="flex flex-col gap-1 text-xs"
-							>Assignee<input
+						<label class="flex flex-col gap-1 text-xs">
+							Assignee<input
 								class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 								bind:value={editAssignee}
-							/></label
-						>
-						<label class="flex flex-col gap-1 text-xs"
-							>Reviewer<input
+							/>
+						</label>
+						<label class="flex flex-col gap-1 text-xs">
+							Reviewer<input
 								class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 								bind:value={editReviewer}
-							/></label
-						>
+							/>
+						</label>
 						{#if editState === 'blocked'}
-							<label class="flex flex-col gap-1 text-xs"
-								>Blocked by<input
+							<label class="flex flex-col gap-1 text-xs">
+								Blocked by<input
 									class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 									bind:value={editBlocker}
-								/></label
-							>
+								/>
+							</label>
 						{/if}
 						{#if editState === 'tbd'}
-							<label class="flex flex-col gap-1 text-xs"
-								>TBD because
+							<label class="flex flex-col gap-1 text-xs">
+								TBD because
 								<select
 									class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 									bind:value={editTBD}
@@ -629,12 +642,12 @@
 								</select>
 							</label>
 						{/if}
-						<label class="flex min-w-64 flex-1 flex-col gap-1 text-xs"
-							>Note<input
+						<label class="flex min-w-64 flex-1 flex-col gap-1 text-xs">
+							Note<input
 								class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 								bind:value={editNote}
-							/></label
-						>
+							/>
+						</label>
 						<Button size="sm" variant="fill" color="primary" on:click={saveLayer}>Save</Button>
 					</div>
 					{#if row.workflow.length}
@@ -655,8 +668,8 @@
 									{#if item.source_revision && item.source_revision !== revisionOf(row)}<span
 											class="text-amber-800"
 										>
-											(written against an older revision)</span
-										>{/if}
+											(written against an older revision)
+										</span>{/if}
 								</li>
 							{/each}
 						</ul>
@@ -673,8 +686,8 @@
 							later edit makes that revision historical without changing the split.
 						</p>
 						<div class="mt-2 flex flex-wrap items-end gap-2">
-							<label class="flex flex-col gap-1 text-xs"
-								>Role
+							<label class="flex flex-col gap-1 text-xs">
+								Role
 								<select
 									class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 									bind:value={freezeRole}
@@ -683,20 +696,22 @@
 									<option value="tuning">Tuning</option><option value="held_out">Held out</option>
 								</select>
 							</label>
-							<label class="flex flex-col gap-1 text-xs"
-								>Split file<input
+							<label class="flex flex-col gap-1 text-xs">
+								Split file<input
 									class="border-surface-300 bg-surface-100 rounded border px-2 py-1 font-mono"
 									bind:value={freezeName}
-								/></label
-							>
+								/>
+							</label>
 							<Button size="sm" on:click={runPreview}>Preview</Button>
 							<Button
 								size="sm"
 								variant="fill"
 								color="primary"
 								disabled={!preview?.would_freeze}
-								on:click={runFreeze}>Freeze</Button
+								on:click={runFreeze}
 							>
+								Freeze
+							</Button>
 						</div>
 						{#if preview}
 							{#if preview.would_freeze}
@@ -800,13 +815,16 @@
 									<button
 										class="text-primary hover:underline"
 										on:click={() => openItem(plan.binding?.item_key ?? '')}
-										>{plan.bound_title || plan.binding.item_key}</button
-									>{plan.bound_stage ? ` (${stageText(plan.bound_stage)})` : ''}, bound by {plan
+									>
+										{plan.bound_title || plan.binding.item_key}
+									</button>{plan.bound_stage ? ` (${stageText(plan.bound_stage)})` : ''}, bound by {plan
 										.binding.bound_by}.
 									<button
 										class="text-surface-content/60 ml-2 text-xs underline"
-										on:click={() => bind(plan, '')}>Unbind</button
+										on:click={() => bind(plan, '')}
 									>
+										Unbind
+									</button>
 								</p>
 								{#if plan.bound_error}<p class="text-red-700">{plan.bound_error}</p>{/if}
 							{:else}
@@ -817,15 +835,17 @@
 										bind:value={bindChoice[plan.id]}
 									>
 										<option value="">Choose the window it runs on…</option>
-										{#each data.candidates as c (c.key)}<option value={c.key}
-												>{c.title} — {c.why} ({stageText(c.stage)})</option
-											>{/each}
+										{#each data.candidates as c (c.key)}<option value={c.key}>
+												{c.title} — {c.why} ({stageText(c.stage)})
+											</option>{/each}
 									</select>
 									<Button
 										size="sm"
 										disabled={!bindChoice[plan.id]}
-										on:click={() => bind(plan, bindChoice[plan.id])}>Bind</Button
+										on:click={() => bind(plan, bindChoice[plan.id])}
 									>
+										Bind
+									</Button>
 								</div>
 							{/if}
 							{#if plan.waiting_on.length}
@@ -847,16 +867,18 @@
 										class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs text-white {stepClass(
 											step.status
 										)}"
-										title={stepStatus(step.status).text}>{stepStatus(step.status).mark}</span
+										title={stepStatus(step.status).text}
 									>
+										{stepStatus(step.status).mark}
+									</span>
 									<div>
 										<p>
 											<span class="font-medium">{step.id}</span>
-											<span class="text-surface-content/60 text-xs"
-												>{stepStatus(step.status).text}{#if spec?.human_estimate}
+											<span class="text-surface-content/60 text-xs">
+												{stepStatus(step.status).text}{#if spec?.human_estimate}
 													· about {spec.human_estimate}
-													of a person's time{/if}</span
-											>
+													of a person's time{/if}
+											</span>
 										</p>
 										{#if step.detail}<p class="text-surface-content/80">{step.detail}</p>{/if}
 										{#each step.counts as count (count.name)}
@@ -894,10 +916,10 @@
 					{data.eligibility.protection_complete
 						? 'Held-out protection is complete'
 						: `Held-out protection is incomplete: ${data.eligibility.gaps.length} gaps`}
-					<span class="text-xs font-normal opacity-80"
-						>· {data.eligibility.purposes.filter((p) => !p.available).length} of {data.eligibility
-							.purposes.length} purposes unavailable</span
-					>
+					<span class="text-xs font-normal opacity-80">
+						· {data.eligibility.purposes.filter((p) => !p.available).length} of {data.eligibility
+							.purposes.length} purposes unavailable
+					</span>
 				</summary>
 				<p class="mt-1">
 					Cohort manifest: {data.eligibility.manifest.state}{#if data.eligibility.manifest.digest}
@@ -910,9 +932,9 @@
 				{#if Object.keys(data.eligibility.manifest.cohorts).length}
 					<p class="mt-1">
 						{#each Object.entries(data.eligibility.manifest.cohorts) as [cohort, count] (cohort)}
-							<span class="mr-3"
-								>{cohortText(cohort)}: {count.sites} sites, {count.captures} captures</span
-							>
+							<span class="mr-3">
+								{cohortText(cohort)}: {count.sites} sites, {count.captures} captures
+							</span>
 						{/each}
 					</p>
 				{/if}
@@ -921,11 +943,11 @@
 				</ul>
 				<p class="mt-2">
 					{#each data.eligibility.purposes as purpose (purpose.purpose)}
-						<span class="mr-3 inline-block"
-							>{purpose.purpose.replace(/_/g, ' ')}: {purpose.available
+						<span class="mr-3 inline-block">
+							{purpose.purpose.replace(/_/g, ' ')}: {purpose.available
 								? 'available'
-								: `unavailable (${purpose.reason})`}</span
-						>
+								: `unavailable (${purpose.reason})`}
+						</span>
 					{/each}
 				</p>
 				<p class="mt-2 text-xs opacity-80">
@@ -987,9 +1009,9 @@
 				</p>
 				{#if stages.length}
 					<p class="text-sm">
-						{#each stages as [stage, n] (stage)}<span class="mr-3"
-								>{stageText(String(stage))}: {n}</span
-							>{/each}
+						{#each stages as [stage, n] (stage)}<span class="mr-3">
+								{stageText(String(stage))}: {n}
+							</span>{/each}
 					</p>
 				{/if}
 			</section>
@@ -1000,24 +1022,24 @@
 				on:submit|preventDefault={applyFilter}
 				aria-label="Filters"
 			>
-				<label class="flex flex-col gap-1"
-					>Search
+				<label class="flex flex-col gap-1">
+					Search
 					<input
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.q}
 						placeholder="capture, pack, label set"
 					/>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Capture
+				<label class="flex flex-col gap-1">
+					Capture
 					<input
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.capture}
 						placeholder="name or sha256"
 					/>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Run
+				<label class="flex flex-col gap-1">
+					Run
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.run}
@@ -1026,76 +1048,85 @@
 						{#each data.facets.runs ?? [] as run (run)}<option value={run}>{run}</option>{/each}
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Kind
+				<label class="flex flex-col gap-1">
+					Kind
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.kind}
 					>
 						<option value="">Any</option><option value="label_set">Label set</option><option
-							value="pack">Pack without labels</option
-						><option value="segment">Segment without a pack</option>
+							value="pack"
+						>
+							Pack without labels
+						</option><option value="segment">Segment without a pack</option>
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Stage
+				<label class="flex flex-col gap-1">
+					Stage
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.stage}
 					>
 						<option value="">Any</option>
-						{#each STAGE_ORDER as stage (stage)}<option value={stage}>{stageText(stage)}</option
-							>{/each}
+						{#each STAGE_ORDER as stage (stage)}<option value={stage}>
+								{stageText(stage)}
+							</option>{/each}
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Cohort
+				<label class="flex flex-col gap-1">
+					Cohort
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.cohort}
 					>
 						<option value="">Any</option>
 						{#each ['development', 'validation', 'qualification', 'unassigned', 'conflicting'] as c (c)}<option
-								value={c}>{cohortText(c)}</option
-							>{/each}
+								value={c}
+							>
+								{cohortText(c)}
+							</option>{/each}
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Split or selection role
+				<label class="flex flex-col gap-1">
+					Split or selection role
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.role}
 					>
 						<option value="">Any</option><option value="tuning">Tuning</option><option
-							value="held_out">Held out</option
-						><option value="none">None</option>
+							value="held_out"
+						>
+							Held out
+						</option><option value="none">None</option>
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Evaluation
+				<label class="flex flex-col gap-1">
+					Evaluation
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.eligible}
 					>
-						<option value="">Any</option><option value="yes">Allowed</option><option value="no"
-							>Refused or TBD</option
-						>
+						<option value="">Any</option><option value="yes">Allowed</option><option value="no">
+							Refused or TBD
+						</option>
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Flag
+				<label class="flex flex-col gap-1">
+					Flag
 					<select
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.flag}
 					>
 						<option value="">Any</option>
 						{#each ['blocked', 'tbd', 'ready_for_review', 'ready_for_freeze', 'missing_files', 'unavailable', 'stale_revision'] as f (f)}<option
-								value={f}>{flagText(f)}</option
-							>{/each}
+								value={f}
+							>
+								{flagText(f)}
+							</option>{/each}
 					</select>
 				</label>
-				<label class="flex flex-col gap-1"
-					>Assigned to
+				<label class="flex flex-col gap-1">
+					Assigned to
 					<input
 						class="border-surface-300 bg-surface-100 rounded border px-2 py-1"
 						bind:value={filter.assignee}
@@ -1111,17 +1142,19 @@
 				class="border-surface-content/10 bg-surface-100 overflow-x-auto rounded-lg border"
 			>
 				<table class="w-full text-left text-sm">
-					<thead
-						><tr class="text-surface-content/70"
-							><th class="p-3 font-medium">Item</th><th class="p-3 font-medium">Stage</th><th
-								class="p-3 font-medium">Cohort / roles</th
-							><th class="p-3 font-medium">Objects reviewed</th><th class="p-3 font-medium"
-								>Masks reviewed</th
-							><th class="p-3 font-medium">Evaluation</th><th class="p-3 font-medium">Next</th><th
-								class="p-3 font-medium">Flags</th
-							></tr
-						></thead
-					>
+					<thead>
+						<tr class="text-surface-content/70">
+							<th class="p-3 font-medium">Item</th><th class="p-3 font-medium">Stage</th><th
+								class="p-3 font-medium"
+							>
+								Cohort / roles
+							</th><th class="p-3 font-medium">Objects reviewed</th><th class="p-3 font-medium">
+								Masks reviewed
+							</th><th class="p-3 font-medium">Evaluation</th><th class="p-3 font-medium">
+								Next
+							</th><th class="p-3 font-medium">Flags</th>
+						</tr>
+					</thead>
 					<tbody>
 						{#each data.items as row (row.key)}
 							{@const review = row.progress?.layers.find((l) => l.layer === 'object_review')}
@@ -1130,8 +1163,10 @@
 								<td class="p-3">
 									<button
 										class="text-primary text-left hover:underline"
-										on:click={() => openItem(row.key)}>{row.title}</button
+										on:click={() => openItem(row.key)}
 									>
+										{row.title}
+									</button>
 									<p class="text-surface-content/60 text-xs">
 										{row.kind.replace('_', ' ')} · {row.packs.length} packs · {row.captures
 											.map((c) => c.basename + (c.verified ? '' : ' (name only)'))
@@ -1139,30 +1174,34 @@
 									</p>
 								</td>
 								<td class="p-3">{stageText(row.stage)}</td>
-								<td class="p-3"
-									>{cohortText(row.cohort)}{#each row.roles as role (role)}<span
-											class="text-surface-content/60 block text-xs">{roleText(role)}</span
-										>{/each}</td
-								>
-								<td class="p-3"
-									>{review ? countText(review.counts[0]) : row.error ? 'Unknown' : '—'}</td
-								>
-								<td class="p-3"
-									>{masks ? countText(masks.counts[0]) : row.error ? 'Unknown' : '—'}</td
-								>
+								<td class="p-3">
+									{cohortText(row.cohort)}{#each row.roles as role (role)}<span
+											class="text-surface-content/60 block text-xs"
+										>
+											{roleText(role)}
+										</span>{/each}
+								</td>
+								<td class="p-3">
+									{review ? countText(review.counts[0]) : row.error ? 'Unknown' : '—'}
+								</td>
+								<td class="p-3">
+									{masks ? countText(masks.counts[0]) : row.error ? 'Unknown' : '—'}
+								</td>
 								<td class="p-3">{evaluationText(row)}</td>
-								<td class="p-3 text-xs"
-									>{#if nextTask(row)}{nextTask(row)?.action}<span
+								<td class="p-3 text-xs">
+									{#if nextTask(row)}{nextTask(row)?.action}<span
 											class="text-surface-content/60 block"
-											>{whereText(nextTask(row)?.where ?? '')}</span
-										>{:else}Nothing outstanding{/if}</td
-								>
-								<td class="p-3"
-									>{#each row.flags as f (f)}<span
+										>
+											{whereText(nextTask(row)?.where ?? '')}
+										</span>{:else}Nothing outstanding{/if}
+								</td>
+								<td class="p-3">
+									{#each row.flags as f (f)}<span
 											class="bg-surface-200 mr-1 mb-1 inline-block rounded px-1.5 py-0.5 text-xs"
-											>{flagText(f)}</span
-										>{/each}</td
-								>
+										>
+											{flagText(f)}
+										</span>{/each}
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -1175,22 +1214,24 @@
 					</p>
 				{/if}
 				<div class="flex items-center justify-between p-3 text-xs">
-					<span
-						>{data.total === 0 ? 0 : data.offset + 1}–{Math.min(
+					<span>
+						{data.total === 0 ? 0 : data.offset + 1}–{Math.min(
 							data.offset + data.limit,
 							data.total
 						)}
-						of {data.total}</span
-					>
+						of {data.total}
+					</span>
 					<span class="space-x-2">
-						<Button size="sm" disabled={data.offset === 0} on:click={() => pageBy(-1)}
-							>Previous</Button
-						>
+						<Button size="sm" disabled={data.offset === 0} on:click={() => pageBy(-1)}>
+							Previous
+						</Button>
 						<Button
 							size="sm"
 							disabled={data.offset + data.limit >= data.total}
-							on:click={() => pageBy(1)}>Next</Button
+							on:click={() => pageBy(1)}
 						>
+							Next
+						</Button>
 					</span>
 				</div>
 			</section>
@@ -1205,8 +1246,10 @@
 								<span class="font-medium">{task.action}</span>
 								<button
 									class="text-primary ml-2 text-xs hover:underline"
-									on:click={() => openItem(task.key)}>{task.title}</button
+									on:click={() => openItem(task.key)}
 								>
+									{task.title}
+								</button>
 							</p>
 							<p class="text-surface-content/70">Why: {task.reason}</p>
 							{#if task.depends_on}<p class="text-surface-content/70">

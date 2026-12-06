@@ -1,6 +1,8 @@
 import * as THREE from "../vendor/three/three.module.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 import { CHASE_HISTORY_SECONDS, createChaseRig } from "./scene-chase.js";
+import { horizonBasis } from "./scene-horizon.js";
+import { imageryEye } from "./scene-road-alignment.js";
 
 export function createSceneryCamera(orbit, controls, grounding) {
   const orthographic = new THREE.OrthographicCamera();
@@ -10,6 +12,7 @@ export function createSceneryCamera(orbit, controls, grounding) {
   const target = new THREE.Vector3();
   const forward = new THREE.Vector3();
   const chase = createChaseRig(controls.upSensor, grounding);
+  const basis = horizonBasis(controls.upSensor);
   let mode = "aerial";
 
   return {
@@ -20,11 +23,17 @@ export function createSceneryCamera(orbit, controls, grounding) {
     get mode() {
       return mode;
     },
+    get target() {
+      if (mode === "aerial") return controls.target;
+      if (mode === "chase") return chase.view?.target ?? controls.target;
+      return target;
+    },
     get historySeconds() {
       return mode === "chase" ? CHASE_HISTORY_SECONDS : 0;
     },
-    observe(frame, partIndex, history, mask) {
-      if (mode === "chase") chase.observe(frame, partIndex, history, mask);
+    observe(frame, partIndex, history, mask, playback) {
+      if (mode === "chase")
+        chase.observe(frame, partIndex, history, mask, playback);
     },
     advance(seconds) {
       return mode === "chase" && chase.advance(seconds);
@@ -32,8 +41,22 @@ export function createSceneryCamera(orbit, controls, grounding) {
     reset() {
       chase.reset();
     },
-    current() {
-      if (mode === "aerial") return orbit;
+    current(imagery = false) {
+      if (mode === "aerial") {
+        const pos =
+          imagery && controls.groundHeightAt
+            ? imageryEye(
+                orbit.position.toArray(),
+                basis,
+                controls.groundHeightAt,
+              )
+            : null;
+        if (!pos) return orbit;
+        perspective.copy(orbit);
+        perspective.position.set(...pos);
+        perspective.lookAt(controls.target);
+        return perspective;
+      }
       const [x, y, z] = controls.upSensor;
       up.set(toSceneX(x), toSceneY(z), toSceneZ(y));
       if (mode === "chase") {

@@ -1,0 +1,1 @@
+- Kept the survey lane layer on the saved VelocityVisualiser marks and fixed peak-speed labels from the first displayed box. [Audit and release checks](../../lidar/operations/survey-box-lifecycle-audit.md#public-overlay-and-replay-peak-release)

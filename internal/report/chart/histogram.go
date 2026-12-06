@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+
+	"github.com/banshee-data/velocity.report/internal/units"
 )
 
 // HistogramData holds the data for a single histogram chart.
@@ -98,12 +100,14 @@ func RenderHistogram(data HistogramData, style ChartStyle) ([]byte, error) {
 	yScale := plotH / pctNiceMax
 
 	// Draw bars.
+	mphPerUnit := units.ConvertSpeed(units.ConvertToMPS(1, data.Units), units.MPH)
 	for i, pct := range pcts {
 		barH := pct * yScale
 		x := leftM + float64(i)*barSlot + (barSlot-barW)/2
 		y := bottomM - barH
 		c.Rect(x, y, barW, barH,
-			fmt.Sprintf(`fill="%s" fill-opacity="0.7" stroke="black" stroke-width="0.5"`, ColourSteelBlue))
+			fmt.Sprintf(`fill="%s" fill-opacity="0.7" stroke="black" stroke-width="0.5" data-speed-from-mph="%.12g" data-speed-to-mph="%.12g"`,
+				ColourSteelBlue, keys[i]*mphPerUnit, (keys[i]+data.BucketSz)*mphPerUnit))
 	}
 
 	// X-axis labels: rotate bucket labels for readability at report column width.

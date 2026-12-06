@@ -14,8 +14,8 @@
 	<span class="flex items-center gap-1.5">
 		<span class="inline-block h-2 w-3 rounded-sm bg-amber-500"></span>
 		motion{#if !compact}<span class="text-surface-content/40">
-				— sensor moving, parked for SLAM</span
-			>{/if}
+				— sensor moving, parked for SLAM
+			</span>{/if}
 	</span>
 	{#if !compact}
 		<span class="flex items-center gap-1.5">

@@ -132,7 +132,7 @@ EXCLUDED_SUFFIXES = (
 # Comment and string-literal spans in a code line. A comment runs to the end of
 # the line; a string is a quoted run with escapes allowed.
 CODE_SPANS = re.compile(
-    r"//.*$|#.*$|/\*.*?(?:\*/|$)|^\s*\*.*$|<!--.*?(?:-->|$)"
+    r"//.*$|#.*$|/\*.*?(?:\*/|$)|^\s*\*.*$|<!--(?s:.*?)(?:-->|$)"
     r'|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`(?:[^`\\]|\\.)*`'
 )
 

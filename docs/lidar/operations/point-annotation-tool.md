@@ -55,7 +55,7 @@ The window uses the main view's words where it means the same thing.
 ## Getting a pack
 
 1. Start the server with `make dev-go-lidar` and replay or record the run you want.
-2. In the visualiser, **Annotation → Open Annotation Window** (⇧⌘A), then **Generate from Run…**
+2. In the visualiser, **Annotation → New Annotation Window** (⇧⌘A), then **Generate from Run…**
 3. Choose the run and state its coverage. Recordings keep foreground returns and periodic
    settled-background snapshots, so choose **foreground only**. The exporter refuses **full**
    when every point is classed foreground, because a full scene always has background in it.
@@ -63,6 +63,16 @@ The window uses the main view's words where it means the same thing.
 
 A pack carries the run's L4 height band and the settled background in force over the excerpt.
 Packs cut before those were added have neither: generate them again.
+
+### Opening packs in separate windows
+
+Use **Annotation → New Annotation Window** again to keep multiple packs open. In each window,
+choose **Open Annotation Pack…** to browse or **Open by Path…** to paste the absolute path to the
+pack folder. The same choices are under **Open Another…** once a pack is open. A folder picker or
+access prompt belongs to its annotation window. Use the **Window** menu to switch to another
+annotation window or the main replay while a picker is open or a pack is being checked. If a
+replacement fails to open, the previous pack stays open in that window. Each annotation window
+follows the shared replay when **Follow the main view** is enabled for that window.
 
 ### Where labels are saved
 
@@ -259,7 +269,9 @@ its first save. It is information only, and blocks nothing.
 
 **Loop this pack's frames**, on by default, keeps a playing main view inside the pack: when it
 runs past the pack's last frame, or off the end of the recording, it is sent back to the first.
-Space plays and pauses the main view. A paused main view is left wherever you put it. While the
+When several annotation windows are open, the last one you focused controls this loop, even after
+you return to the main view. Other windows can still follow the replay where it overlaps their
+packs. Space plays and pauses the main view. A paused main view is left wherever you put it. While the
 main view plays, this window follows as many frames as leave the 3D view responsive, and skips
 the rest; paused, it follows every frame.
 

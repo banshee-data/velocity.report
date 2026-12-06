@@ -6,34 +6,21 @@
 // Run after `make build-public-html`:
 //   node --test --test-timeout=120000 tools/scene-capture/survey-picker-browser.mjs
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
-import { startServer } from "./server.mjs";
+import {
+  cutaway,
+  imagery,
+  intercept,
+  mockTiles,
+  openScene,
+  pauseViewer,
+  root,
+  testBrowser,
+} from "./survey-browser-fixtures.mjs";
 
-const root = path.resolve(process.env.SCENERY_TEST_SITE || "public_html/_site");
 const site = "columbus-broadway";
-
-async function testBrowser(t) {
-  const server = await startServer([{ prefix: "/", root }]);
-  let browser;
-  t.after(async () => {
-    try {
-      await browser?.close();
-    } finally {
-      await server.close();
-    }
-  });
-  browser = await chromium.launch({
-    channel: "chromium",
-    executablePath: process.env.SCENERY_TEST_CHROMIUM || undefined,
-    args: [
-      "--enable-unsafe-swiftshader",
-      ...(process.platform === "linux" ? ["--use-angle=swiftshader"] : []),
-    ],
-  });
-  return { server, browser };
-}
 
 /** Third-party map tiles and libraries are not needed for the picker. */
 async function offline(context, server) {
@@ -62,7 +49,7 @@ const loaded = "[data-picker-site-view] #scene-loading[hidden]";
 
 test("the root address serves the product homepage", async (t) => {
   const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext();
+  const context = await browser.newContext({ javaScriptEnabled: false });
   await offline(context, server);
   const page = await context.newPage();
   const response = await page.goto(`${server.url}/`, {
@@ -73,10 +60,69 @@ test("the root address serves the product homepage", async (t) => {
   assert.ok(
     await page
       .getByRole("heading", {
-        name: "Measure traffic speeds. Demand safer streets.",
+        name: "Is it safe for Grandma to cross here?",
+        level: 1,
       })
       .isVisible(),
   );
+});
+
+test("the Lens keeps an active speed band when switching approach charts", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  await offline(context, server);
+  const page = await context.newPage();
+  await page.goto(`${server.url}/surveys/${site}/`);
+  const panel = page.locator("[data-approach-panel]:visible");
+  const figure = page.locator("[data-speed-bands-for]").first();
+  // Mount the band controls with a test player while survey playback keeps
+  // them disabled pending reliable track continuity.
+  const band = await figure.evaluate(async (lens) => {
+    const module = performance
+      .getEntriesByType("resource")
+      .find(({ name }) => name.endsWith("/js/survey-page.js"));
+    const { connectSpeedBands } = await import(module.name);
+    const recording = JSON.parse(
+      document.querySelector("#survey-data").textContent,
+    ).recordings.find(({ id }) => id === lens.dataset.speedBandsFor);
+    const start = recording.speed.bins.find(({ count }) => count > 0).from;
+    let selected = null;
+    connectSpeedBands(
+      lens.closest("[data-survey-page]"),
+      {
+        highlight: {
+          available: () => true,
+          count: (from) => Number(from === start),
+          selected: () => selected,
+          setSpeedBand(from) {
+            selected = from;
+            return true;
+          },
+        },
+      },
+      recording,
+    );
+    return start;
+  });
+  const button = figure.locator(`button[data-band="${band}"]`);
+  const bar = figure.locator(`rect[data-band="${band}"]`).first();
+  const initialOpacity = await bar.getAttribute("opacity");
+  await button.evaluate((el) => el.click());
+  assert.equal(await bar.getAttribute("opacity"), "0.95");
+  await panel
+    .locator('button[data-approach]:not([data-approach=""])')
+    .first()
+    .click();
+  const overall = figure
+    .locator(`rect[data-band="${band}"][data-speed-series="overall"]`)
+    .first();
+  assert.equal(Number(await overall.getAttribute("opacity")), 0.95 * 0.48);
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  await panel.getByRole("button", { name: "All approaches" }).click();
+  assert.equal(await bar.getAttribute("opacity"), "0.95");
+  await button.evaluate((el) => el.click());
+  assert.equal(await bar.getAttribute("opacity"), initialOpacity);
+  assert.equal(await button.getAttribute("aria-pressed"), "false");
 });
 
 test("a site opens in place and Back and Forward follow it", async (t) => {
@@ -102,21 +148,28 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   page.on("load", () => loads++);
 
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
-  await page.waitForSelector("[data-survey-picker]:not([hidden])");
+  await page.waitForSelector("[data-survey-picker][data-picker-ready] canvas");
+  assert.equal(await page.locator("[data-picker-fallback]").count(), 0);
+  assert.equal(await page.getByRole("table").count(), 1);
   const before = await page.evaluate(() => window.__docListeners.length);
-  const row = page.locator(`[data-picker-site="${site}"] a`);
+  const row = page.locator(`[data-site-row][data-site="${site}"] a`);
   assert.equal(await row.getAttribute("href"), `/surveys/${site}/`);
-  assert.ok(await row.locator('[data-median-tone="under"]').isVisible());
+  assert.equal(
+    await page
+      .locator(`[data-site-row][data-site="${site}"] .sv-picker3d__dot`)
+      .getAttribute("data-speed-tone"),
+    "neighbourhood",
+  );
   const orange = page.locator(
-    '[data-picker-site="ashbury-downey"] [data-median-tone="over"]',
+    '[data-site-row][data-site="ashbury-downey"] td:nth-child(3) [data-speed-tone="over"]',
   );
   assert.equal(
     await orange.evaluate((node) => getComputedStyle(node).color),
-    "rgb(220, 120, 64)",
+    "rgb(249, 115, 22)",
   );
   assert.match(
-    await page.locator(".sv-picker3d__legend").textContent(),
-    /P50 below 20 mph/,
+    await page.locator(".sv-list__legend").textContent(),
+    /Pins show P50 bands/,
   );
 
   await row.click();
@@ -158,38 +211,61 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   assert.deepEqual(errors, []);
 });
 
-test("reduced motion keeps the 2D listing", async (t) => {
+test("reduced motion keeps a single local map and the same speed table", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({ reducedMotion: "reduce" });
   await offline(context, server);
   const page = await context.newPage();
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
-  await page.waitForTimeout(500);
-  assert.equal(await page.locator("[data-survey-picker]").isHidden(), true);
+  assert.ok(await page.locator("[data-picker-fallback]").isVisible());
+  assert.equal(await page.locator("[data-survey-picker] canvas").count(), 0);
+  assert.equal(await page.getByRole("table").count(), 1);
+  assert.deepEqual(await page.getByRole("columnheader").allTextContents(), [
+    "Site",
+    "Speed distribution",
+    "P50",
+    "P85",
+    "P98",
+    "Limit",
+    "% >20",
+    "% >30",
+    "Tracks",
+  ]);
   assert.ok(
-    await page.getByRole("button", { name: "P50 / limit" }).isVisible(),
+    (await page.locator(".sv-picker3d__roads").getAttribute("d")).length > 100,
   );
+  assert.equal(await page.getByText("Download Cycle map").count(), 0);
+  const table = page.getByRole("table");
+  await table.getByRole("button", { name: "% >30" }).click();
   assert.equal(
-    await page
-      .locator(
-        '[data-site-row][data-site="columbus-broadway"] [data-median-tone="under"]',
-      )
-      .evaluate((node) => getComputedStyle(node).color),
-    "rgb(56, 189, 248)",
+    await table
+      .getByRole("columnheader", { name: "% >30" })
+      .getAttribute("aria-sort"),
+    "ascending",
   );
-  assert.equal(
+});
+
+test("survey controls and badges are in their final groups before JavaScript", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
+  await offline(context, server);
+  const page = await context.newPage();
+  await page.goto(`${server.url}/surveys/${site}/`);
+  const tools = await page.locator("[data-scene-tools]").boundingBox();
+  const recording = await page.locator(".sv-loc-controls").boundingBox();
+  assert.ok(tools && recording && tools.y >= recording.y + recording.height);
+  assert.ok(tools.y - recording.y - recording.height < 16);
+  assert.ok(await page.locator(".scene-stage__notes .sv-preview").isVisible());
+  assert.ok(
     await page
-      .locator(
-        '[data-site-row][data-site="ashbury-downey"] [data-median-tone="over"]',
-      )
-      .evaluate((node) => getComputedStyle(node).color),
-    "rgb(220, 120, 64)",
+      .locator(".scene-stage__notes [data-scene-generator]")
+      .isVisible(),
   );
-  assert.equal(
-    await page
-      .locator(".sv-list__map")
-      .evaluate((el) => getComputedStyle(el).display),
-    "block",
+  assert.ok(
+    await page.getByRole("link", { name: "Next site" }).getAttribute("href"),
   );
 });
 
@@ -251,7 +327,9 @@ test("the playlist warms the incoming recording before routing inside full scree
   const rate = active.getByRole("combobox", { name: "Playback speed" });
   // This orbit reaches its next site's tangent early in a fresh lap.
   await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
-  await next.waitFor({ timeout: 45000 });
+  await active
+    .locator("[data-survey-repeat]:enabled")
+    .waitFor({ timeout: 45000 });
   const originalTitle = await active
     .getByRole("heading", { level: 1 })
     .textContent();
@@ -294,12 +372,28 @@ test("the playlist warms the incoming recording before routing inside full scree
   );
   const mapPose = await currentPin.getAttribute("transform");
   const targetPin = map.locator(`[data-flight-site="${nextId}"]`);
+  const mapTooltip = map.locator(".sv-flight-map__label");
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".sv-flight-map__arterials")
+      ?.getAttribute("d")
+      ?.startsWith("M"),
+  );
+  for (const [name, lines] of [
+    ["Marina at Broderick", "Marina\nat Broderick"],
+    ["Marina between Webster and Beach", "Marina\nbetween Webster\nand Beach"],
+    ["van Ness at Sacramento", "van Ness\nat Sacramento"],
+  ]) {
+    await map.getByRole("link", { name, exact: true }).focus();
+    assert.equal(await mapTooltip.innerText(), lines);
+  }
   await targetPin.focus();
-  assert.match(await map.locator(".sv-flight-map__label").textContent(), /P50/);
+  assert.equal(
+    (await mapTooltip.innerText()).replace(/\n/g, " "),
+    await targetPin.getAttribute("aria-label"),
+  );
   assert.equal(await currentPin.getAttribute("transform"), mapPose);
-  // Next site must still depart after a reader has stopped Fly to inspect a frame.
-  assert.equal(await fly.getAttribute("aria-checked"), "true");
-  await fly.click();
+  // Next site must still depart when starting from a still view.
   assert.equal(await fly.getAttribute("aria-checked"), "false");
 
   await active.locator("[data-survey-playlist-status]").evaluate((status) => {
@@ -358,6 +452,8 @@ test("the playlist warms the incoming recording before routing inside full scree
     );
     assert.equal(await page.locator("[data-staged]").isHidden(), true);
     assert.equal(await page.locator("#scene-canvas").count(), 1);
+    await next.hover();
+    await next.locator("[data-survey-go]").waitFor({ state: "visible" });
   } finally {
     unblock();
   }
@@ -445,10 +541,12 @@ test("the playlist warms the incoming recording before routing inside full scree
   );
 });
 
-test("Repeat all flies to the next survey and resumes an active orbit", async (t) => {
+test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mobile Go tap", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 540, height: 650 },
+    isMobile: true,
+    hasTouch: true,
     reducedMotion: "reduce",
   });
   await lightweightTransitAssets(context, server);
@@ -459,7 +557,7 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     const requestFrame = window.requestAnimationFrame.bind(window);
     const start = performance.now();
     window.requestAnimationFrame = (callback) =>
-      requestFrame((now) => callback(start + (now - start) * 3));
+      requestFrame((now) => callback(start + (now - start) * 8));
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -469,12 +567,15 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
   await page.goto(`${server.url}/surveys/hyde-ofarrell/`);
   const active = page.locator("[data-survey-route]:not([data-staged])");
   const next = active.getByRole("link", { name: "Next site" });
-  await next.waitFor({ timeout: 45000 });
+  await active
+    .locator("[data-survey-repeat]:enabled")
+    .waitFor({ timeout: 45000 });
   const original = page.url();
   const destination = await next.getAttribute("href");
-  await active.getByRole("button", { name: "Full screen" }).press("Enter");
-  await page.waitForFunction(() =>
-    document.fullscreenElement?.hasAttribute("data-survey-host"),
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null);
+  assert.equal(
+    await page.evaluate(() => matchMedia("(hover: none)").matches),
+    true,
   );
   const repeat = active.getByRole("button", { name: "Repeat all surveys" });
   const timeline = active.locator("#scene-timeline");
@@ -488,46 +589,70 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
   const destinationRequested = new Promise((resolve) => {
     requestedDestination = resolve;
   });
+  let destinationRequests = 0;
   await page.route(destination, async (route) => {
+    destinationRequests++;
     requestedDestination();
     await destinationReady;
     await route.fallback();
   });
-  assert.equal(await fly.getAttribute("aria-checked"), "true");
-  await repeat.click();
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
+  await fly.tap();
+  await repeat.tap();
   if ((await play.getAttribute("aria-label")) === "Pause")
     await play.press("Enter");
-  await timeline.press("End");
-  await timeline.press("PageUp");
-  try {
-    await play.press("Enter");
-    const countdown = active.locator("[data-survey-countdown]");
-    await countdown.waitFor();
-    assert.ok(
-      Number(await countdown.locator(":scope > :first-child").textContent()) <=
-        20,
-    );
-    await destinationRequested;
-    const duration = Number(await timeline.getAttribute("aria-valuemax"));
-    assert.ok(Number(await timeline.getAttribute("aria-valuenow")) < duration);
-    assert.ok(
-      Number(await timeline.getAttribute("aria-valuenow")) > duration / 2,
-    );
-    // Move to the last second after checking early preparation. This keeps
-    // the wrap assertion independent of the software renderer's frame rate.
-    await timeline.evaluate((canvas) => {
-      for (const key of ["End", "ArrowLeft"])
-        canvas.dispatchEvent(new KeyboardEvent("keydown", { key }));
-    });
-    await page.waitForFunction((half) => {
+  const countdown = active.locator("[data-survey-countdown]");
+  const duration = Number(await timeline.getAttribute("aria-valuemax"));
+  const awaitWrap = () =>
+    page.waitForFunction((half) => {
       const timeline = document.querySelector("#scene-timeline");
       return Number(timeline.getAttribute("aria-valuenow")) < half;
     }, duration / 2);
+  const startOutsideWindow = async () => {
+    if ((await play.getAttribute("aria-label")) === "Pause")
+      await play.press("Enter");
+    await timeline.press("End");
+    await timeline.press("PageUp");
+    await timeline.press("PageUp");
+    await play.press("Enter");
+  };
+  try {
+    await timeline.press("End");
+    await play.press("Enter");
+    await awaitWrap();
+    assert.equal(await countdown.isVisible(), false);
+    assert.equal(destinationRequests, 0);
+    assert.equal(page.url(), original);
+
+    await startOutsideWindow();
+    await countdown.waitFor();
+    await destinationRequested;
+    await fly.tap();
+    await countdown.waitFor({ state: "hidden" });
+    assert.equal(await fly.getAttribute("aria-checked"), "false");
+    assert.equal(page.url(), original);
+
+    if ((await play.getAttribute("aria-label")) === "Pause")
+      await play.press("Enter");
+    await fly.tap();
+    await startOutsideWindow();
+    await countdown.waitFor();
+    assert.ok(
+      Number(await countdown.locator(":scope > :first-child").textContent()) <=
+        41,
+    );
+    assert.ok(
+      Number(await timeline.getAttribute("aria-valuenow")) > duration / 2,
+    );
+    await next.tap();
+    await countdown.waitFor({ state: "hidden" });
+    assert.match(
+      await active.locator("[data-survey-playlist-status]").textContent(),
+      /^Preparing flight to /,
+    );
+    await awaitWrap();
     assert.equal(page.url(), original, "traffic wraps while the site loads");
     assert.equal(await play.getAttribute("aria-label"), "Pause");
-    await next.hover();
-    await next.locator("[data-survey-go]").waitFor({ state: "visible" });
-    await next.click();
   } finally {
     releaseDestination();
   }
@@ -548,4 +673,141 @@ test("Repeat all flies to the next survey and resumes an active orbit", async (t
     return needle && needle.getAttribute("transform") !== landed;
   }, landedBearing);
   assert.deepEqual(errors, []);
+});
+
+test("Fly retains the framed angle and distance and camera debug collapses", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1100, height: 760 },
+  });
+  const trace = await intercept(context, server);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  const page = await context.newPage();
+  await page.goto(`${server.url}/surveys/${site}/?debug-true#evidence`, {
+    waitUntil: "domcontentloaded",
+  });
+  const panel = page.locator("#scene-camera-debug");
+  await panel.waitFor();
+  await page.waitForFunction(
+    () => document.querySelector("[data-camera-distance]")?.textContent,
+  );
+  await pauseViewer(page);
+  const elevation = panel.locator("[data-camera-elevation]");
+  const distance = panel.locator("[data-camera-distance]");
+  const canvas = page.locator("#scene-canvas");
+  const prior = [await elevation.textContent(), await distance.textContent()];
+  await canvas.press("ArrowDown");
+  await canvas.press("Equal");
+  await page.waitForFunction(([angle, range]) => {
+    return (
+      document.querySelector("[data-camera-elevation]").textContent !== angle &&
+      document.querySelector("[data-camera-distance]").textContent !== range
+    );
+  }, prior);
+  const custom = [await elevation.textContent(), await distance.textContent()];
+  const before = await page
+    .locator("[data-compass-bearing]")
+    .getAttribute("transform");
+  await page.getByRole("switch", { name: "Fly", exact: true }).press("Enter");
+  await page.waitForFunction((bearing) => {
+    return (
+      document
+        .querySelector("[data-compass-bearing]")
+        .getAttribute("transform") !== bearing
+    );
+  }, before);
+  await page.waitForTimeout(1400);
+  assert.deepEqual(
+    [await elevation.textContent(), await distance.textContent()],
+    custom,
+  );
+
+  const toggle = panel.locator("summary");
+  await toggle.press("Enter");
+  assert.equal(await elevation.isVisible(), false);
+  assert.equal(await toggle.isVisible(), true);
+  await toggle.press("Enter");
+  assert.ok(await elevation.isVisible());
+  assert.equal(trace.requests.length, 0);
+  assert.ok(
+    new URL(
+      await page.getByRole("link", { name: "Next site" }).getAttribute("href"),
+    ).searchParams.has("debug"),
+  );
+});
+
+test("survey presets use physical metres and opt-in cutaway defaults", async (t) => {
+  const pageSource = await readFile(
+    path.join(root, "surveys", site, "index.html"),
+    "utf8",
+  );
+  if (!pageSource.includes(`id="${imagery.slice(1)}"`)) {
+    t.skip("Build with the experimental scenery flag to test cutaway defaults");
+    return;
+  }
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 400, height: 800 },
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
+  });
+  let tiles;
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  await context.route("**/background/background.json.gz", (route) =>
+    route.abort(),
+  );
+  const presets = [
+    ["columbus-broadway", 25, 50, false],
+    ["1st-mission", 25, 50, true],
+    ["3rd-folsom", 25, 50, true],
+    ["bush-powell", 12, 50, false],
+    ["embarcadero-folsom", 15, 50, true],
+  ];
+  for (const [id, elevation, distance, cutawayOn] of presets) {
+    tiles = await mockTiles(id);
+    const page = await context.newPage();
+    try {
+      const requestsBefore = trace.requests.length;
+      await openScene(page, `${server.url}/surveys/${id}/?debug=true`);
+      assert.equal(
+        await page.locator("[data-camera-elevation]").textContent(),
+        `${elevation.toFixed(1)}°`,
+        id,
+      );
+      assert.equal(
+        await page.locator("[data-camera-distance]").textContent(),
+        `${distance.toFixed(1)} m`,
+        id,
+      );
+      assert.equal(trace.requests.length, requestsBefore, id);
+      await pauseViewer(page);
+      const cutawayControl = page.locator(cutaway);
+      assert.equal(await cutawayControl.isChecked(), false, id);
+      assert.equal(await cutawayControl.isDisabled(), true, id);
+      await page.locator(imagery).press("Space");
+      await page.locator("[data-scenery-allow]").press("Enter");
+      await page.waitForFunction(
+        (selector) => !document.querySelector(selector).disabled,
+        cutaway,
+      );
+      assert.equal(await cutawayControl.isChecked(), cutawayOn, id);
+      await cutawayControl.press("Space");
+      assert.equal(await cutawayControl.isChecked(), !cutawayOn, id);
+      await page.locator("#scene-scenery-revoke").press("Enter");
+    } finally {
+      await page.close();
+    }
+  }
 });

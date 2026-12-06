@@ -229,7 +229,7 @@ export class PartReader {
         }
         if (!Array.isArray(frame.tr)) frame.tr = [];
         if (!Array.isArray(frame.p)) frame.p = [];
-        frames.push(frame);
+        frames.push(this.reviewFrame ? this.reviewFrame(frame) : frame);
       }
       if (frames.length === 0) {
         throw new SceneError(`${name} contains no frames`);
@@ -419,7 +419,7 @@ export class SceneSession {
     return session;
   }
 
-  async open() {
+  async open({ reviewFrameFor } = {}) {
     const manifest = await fetchJSON(this.manifestURL);
     if (!Array.isArray(manifest.parts) || manifest.parts.length === 0) {
       throw new SceneError("Scene manifest lists no parts");
@@ -428,9 +428,11 @@ export class SceneSession {
 
     const base = new URL(this.manifestURL, window.location.href);
     this.parts = await Promise.all(
-      manifest.parts.map((p) =>
-        new PartReader(new URL(p.url, base).href).open(),
-      ),
+      manifest.parts.map(async (p) => {
+        const part = await new PartReader(new URL(p.url, base).href).open();
+        part.reviewFrame = reviewFrameFor?.(part.header);
+        return part;
+      }),
     );
 
     // Durations come from each part's own index, so the manifest cannot drift

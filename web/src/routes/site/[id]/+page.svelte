@@ -448,9 +448,9 @@
 
 							<div class="grid gap-4 md:grid-cols-2">
 								<div>
-									<label class="mb-1 block text-sm font-medium" for="period-start"
-										>Start time *</label
-									>
+									<label class="mb-1 block text-sm font-medium" for="period-start">
+										Start time *
+									</label>
 									<input
 										id="period-start"
 										type="datetime-local"
@@ -469,9 +469,9 @@
 									{/if}
 								</div>
 								<div>
-									<label class="mb-1 block text-sm font-medium" for="period-end"
-										>End time (optional)</label
-									>
+									<label class="mb-1 block text-sm font-medium" for="period-end">
+										End time (optional)
+									</label>
 									<input
 										id="period-end"
 										type="datetime-local"
@@ -524,26 +524,32 @@
 											<tr class="border-surface-content/10 border-b">
 												<th
 													class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium whitespace-nowrap"
-													>Start</th
 												>
+													Start
+												</th>
 												<th
 													class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium whitespace-nowrap"
-													>End</th
 												>
-												<th class="text-surface-content/70 px-4 py-3 text-right text-sm font-medium"
-													>Angle</th
+													End
+												</th>
+												<th
+													class="text-surface-content/70 px-4 py-3 text-right text-sm font-medium"
 												>
+													Angle
+												</th>
 												<th
 													class="text-surface-content/70 w-24 px-4 py-3 text-left text-sm font-medium"
-													>Notes</th
 												>
-												<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium"
-													>Active</th
-												>
+													Notes
+												</th>
+												<th class="text-surface-content/70 px-4 py-3 text-left text-sm font-medium">
+													Active
+												</th>
 												<th
 													class="text-surface-content/70 px-4 py-3 text-center text-sm font-medium"
-													>Actions</th
 												>
+													Actions
+												</th>
 											</tr>
 										</thead>
 										<tbody>
@@ -551,9 +557,9 @@
 												<tr
 													class="border-surface-content/10 hover:bg-surface-200/50 border-b transition-colors last:border-b-0"
 												>
-													<td class="px-4 py-3 whitespace-nowrap"
-														>{formatUnixSeconds(period.effective_start_unix)}</td
-													>
+													<td class="px-4 py-3 whitespace-nowrap">
+														{formatUnixSeconds(period.effective_start_unix)}
+													</td>
 													<td class="px-4 py-3 whitespace-nowrap">
 														{period.effective_end_unix
 															? formatUnixSeconds(period.effective_end_unix)

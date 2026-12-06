@@ -1,0 +1,1 @@
+- Added crossing surfaces to the Velocity Visualiser Street Painter and an independent 3DEP tracing view to Marina's survey debug tools. The reviewed geometry file now drives both the published outline and minimum-speed scoring.

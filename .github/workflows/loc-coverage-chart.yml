@@ -16,6 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read     # required to download artifacts from the nightly run
   contents: write   # required to push to the `stats` branch
 
 jobs:
@@ -23,10 +24,12 @@ jobs:
     name: "📊 Build LOC + coverage chart"
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Only run if dispatched manually or the triggering nightly succeeded.
+    # Accept artifacts only from a successful nightly run on this repository's main branch.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main')
     steps:
       - name: Checkout code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -51,20 +54,21 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
           pattern: coverage-*
-          path: artifacts/
+          path: ${{ runner.temp }}/coverage-artifacts
           merge-multiple: false
 
       - name: Stage coverage files
         if: github.event_name == 'workflow_run'
+        env:
+          COVERAGE_ARTIFACTS: ${{ runner.temp }}/coverage-artifacts
         run: |
           mkdir -p coverage tools/visualiser-macos
           # download-artifact preserves each artifact's original upload path
-          # under artifacts/<artifact-name>/ (e.g. the web LCOV lands at
-          # artifacts/coverage-web/coverage/lcov.info), so locate each file by
-          # name and copy it to the canonical path the Make target expects.
-          go_cov=$(find artifacts -type f -name coverage.out | head -n1 || true)
-          web_cov=$(find artifacts -type f -name lcov.info | head -n1 || true)
-          mac_cov=$(find artifacts -type f -name coverage.info | head -n1 || true)
+          # under its own directory. Copy only the expected coverage files
+          # into the checkout for the Make target. Never follow symlinks.
+          go_cov=$(find -P "$COVERAGE_ARTIFACTS/coverage-go" -type f -name coverage.out -print -quit 2>/dev/null || true)
+          web_cov=$(find -P "$COVERAGE_ARTIFACTS/coverage-web" -type f -name lcov.info -print -quit 2>/dev/null || true)
+          mac_cov=$(find -P "$COVERAGE_ARTIFACTS/coverage-mac" -type f -name coverage.info -print -quit 2>/dev/null || true)
           if [ -n "$go_cov" ]; then cp "$go_cov" coverage.out; \
             else echo "no go coverage artifact found"; fi
           if [ -n "$web_cov" ]; then cp "$web_cov" coverage/lcov.info; \

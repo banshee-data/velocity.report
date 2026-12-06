@@ -478,8 +478,9 @@
 				</div>
 
 				<details class="mt-4">
-					<summary class="text-surface-content/70 cursor-pointer text-sm">Debugging options</summary
-					>
+					<summary class="text-surface-content/70 cursor-pointer text-sm">
+						Debugging options
+					</summary>
 					<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
 						<label class="flex items-center gap-2">
 							<input type="checkbox" bind:checked={form.enable_debug} /> Foreground debug logging
@@ -566,9 +567,9 @@
 						spellcheck="false"
 						bind:value={paramsJSON}></textarea>
 					<div class="mt-2 flex items-center gap-3">
-						<Button variant="fill" color="primary" size="sm" on:click={handleApplyParams}
-							>Apply</Button
-						>
+						<Button variant="fill" color="primary" size="sm" on:click={handleApplyParams}>
+							Apply
+						</Button>
 						<Button variant="outline" size="sm" on:click={loadParams}>Reload</Button>
 						{#if paramsMessage}<span class="text-xs text-green-600">{paramsMessage}</span>{/if}
 						{#if paramsError}<span class="text-xs text-red-500">{paramsError}</span>{/if}
@@ -606,8 +607,10 @@
 									href={`${path}?sensor_id=${encodeURIComponent(sensorId)}`}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="underline">{label}</a
+									class="underline"
 								>
+									{label}
+								</a>
 							</li>
 						{/each}
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -624,8 +627,10 @@
 									href={`${path}?sensor_id=${encodeURIComponent(sensorId)}`}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="underline">{label}</a
+									class="underline"
 								>
+									{label}
+								</a>
 							</li>
 						{/each}
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->

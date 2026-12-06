@@ -8,19 +8,18 @@ checked against it without the design file.
 
 ## Chosen design
 
-- **Site page, desktop (Lens).** The 3D replay fills the viewport below the site header.
-  - The top left holds the site name, the breadcrumb `← Surveys · L13 <cell>` and chips for the
-    recording (with its sensor), the research preview and sharing.
-  - The bottom left shows one large figure, the P98 vehicle speed. Under it are the share at or
-    above the posted limit, P85, the median and the track count.
-  - A card at the top right holds the speed histogram, with links to the full distribution, data
-    and methods, and a CSV of the bins.
-  - Layers, Aerial and Fly controls sit under the card, and the timeline runs along the bottom.
-- **Site page, mobile.** The scene is full-bleed. A top bar has back, name, recording and a menu.
-  A vertical stack of scene tools sits on the right. A translucent bottom sheet holds the
-  headline, the stat row, the histogram and the timeline; it collapses to the timeline alone.
-- **Speed bands.** Selecting a 5 mph band highlights the tracks whose whole-track peak lies in it.
-  The others dim; class colours stay as they are.
+| Survey view                               | Layout                                                                                                                                                                             | Review                                                                                                                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile and tablet, viewport below 1024 px | The replay fills the width. The survey controls and track list share the lower panel. The mobile sheet can collapse to the recording timeline.                                     | **Distribution** switches the chart area between the selected track trace and the metric histogram. The track list and Loop stay available in either view.       |
+| Desktop, viewport at least 1024 px        | The replay fills the viewport below the header. The recording overview and camera tools stay at the side.                                                                          | The track trace, track list, metric histogram and colour key sit together above the recording timeline.                                                          |
+| Fullscreen, any viewport width            | The replay uses the whole screen. The lower panel opens on entry and keeps the same metric, track and loop state. Narrow fullscreen puts the histogram and legend on a second row. | The trace and histogram are visible together. The reviewed Marina–Broderick car shows the crossing approach interval and the closest estimated gap on its trace. |
+
+Choose **Minimum speed** or **Maximum speed** to change the measurement on the selected track,
+in the track list and in the distribution. The Types filters set the population. The order
+control can sort by the chosen measure or put clean tracks near the playhead first. Select a
+track in the list or on the scene, then activate **Loop** to replay its recorded interval.
+Selecting another track while Loop is active moves the loop to that track.
+
 - **Picker.** `/surveys/` becomes one 3D overview of the city with a pin per site and a list
   beside it.
   - Each pin's stem height and speed colour follow the site's median (P50).
@@ -95,40 +94,78 @@ selected band outlines its bar and fades the others. A label dims with its box.
 
 ## Speed colours and traffic timeline
 
-The survey uses the same speed bands for chart bars, percentile markers, metrics and vehicle
-overlays. Each percentile takes the colour of its measured speed. The posted limit remains a
-separate reference.
+The homepage and survey views share one [speed scale](../../public_html/src/js/speed-harm.js) for
+histograms, percentile markers, telemetry plots, speed badges, boxes and trails. Each colour
+takes effect at its lower threshold. The posted speed limit remains an independent reference.
+The operator dashboard reads the same scale for its P98 value. Single-series radar histogram
+previews use the published bounds of each bar, converted to mph. Comparison series retain their
+series colours so the two datasets stay distinguishable.
 
-| Recorded speed         | Colour                |
-| ---------------------- | --------------------- |
-| Below 20 mph           | Blue                  |
-| 20 mph to below 30 mph | Orange                |
-| 30 mph to below 40 mph | Red                   |
-| 40 mph and above       | White with black text |
+| Recorded speed     | Display tier                   | Colour                                   |
+| ------------------ | ------------------------------ | ---------------------------------------- |
+| 0 to below 5 mph   | Yield / stopped                | Emerald green (`#10B981`)                |
+| 5 to below 15 mph  | Human-scale / bike pace        | Electric cyan (`#06B6D4`)                |
+| 15 to below 20 mph | Neighborhood Vision Zero limit | Warm amber (`#F59E0B`)                   |
+| 20 to below 30 mph | High injury risk               | Vibrant orange (`#F97316`)               |
+| 30 to below 40 mph | Lethal danger                  | Neon crimson (`#EF4444`)                 |
+| 40 mph and above   | Extreme danger                 | White edge (`#FFFFFF`) over crimson fill |
 
-Each playback bucket shows the mean number of vehicles present per retained frame. The stack
-starts at the zero line with white, then red, orange and blue. Pedestrian and cycle counts use
-the lower half of the strip. The public-site build derives the counts from current speeds in
-the published replay frames using the existing `timeline.json` bucket width. A partial frame
-bucket or a bucket missing vehicle speeds shows the exported total in grey.
+The public-site build counts each classified track once per published timeline bucket, using
+its peak speed in that bucket. Vehicles are above the line and people on foot and on cycles
+are below it. Incomplete buckets use the available aggregate counts in grey. The vehicle
+histogram is available from the track review controls on every published speed survey. Each
+vehicle eligible for the histogram contributes once, at its whole-track peak.
 
-The red beacon keeps its downward dashes, with two passes per second. The white beacon and
-white sections of the trail use a shallow brightness pulse once every 1.6 seconds. The cues
-stay steady while playback is paused or reduced motion is enabled.
+Trajectories are translucent, speed-coloured strips projected onto the independent road
+surface. Box outlines gain weight at 15 and 30 mph, the fill steps through 15%, 25%, 35%
+and 45% opacity, and the crimson tier adds a ground halo. The extreme box fill breathes
+once every 3.6 seconds during playback and stays steady when paused or with reduced motion.
+Google tile materials dim to 65% brightness and 40% saturation in the display pass.
+
+### Track telemetry
+
+The curve and the fill below it use the same speed colour at each point in time. The
+bands run vertically from the curve to the baseline. They change where a chart segment
+crosses a speed threshold, and gaps in the trace stay empty.
+The dashed 20 mph guide remains unlabelled. Extrema use the corresponding speed colour, and the
+extreme curve remains crimson. The homepage shows the speed trace without the encounter overlays.
+
+The homepage plot starts 1.5 seconds into each track to omit the initial speed ramp.
+Tick labels stay relative to the recorded start. Chart clicks and the playhead use
+the same time scale, and extrema outside the chart’s visible interval stay off the plot.
+All public 3D playback views use the same renderer and speed annotations. Live speed labels
+appear for selected or hovered subjects. Minimum and maximum callouts follow their boxes
+for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderick the
+minimum uses the reviewed scoring area. Surveys without a scoring area use the full track
+for the minimum.
+
+The full survey starts its track chart at zero so the initial ramp is available for
+inspection. When the export records coasting, both charts end before the final
+predicted tail. Both views replay the complete track positions and trails.
+
+## Track metric distributions
+
+The viewer histogram counts one value per track matching the Types filters and uses 5 mph bins.
+Its caption names the measurement scope and gives the number of tracks with a usable value out
+of the number included by the filters. The height is the share of tracks with a usable value.
+Both metric choices share axes for the same population. The bins count retained observed
+measurements. A partial recording is labelled.
+
+Minimum speed at the reviewed Marina–Broderick recording uses retained speed estimates inside
+its counted junction lanes. At other surveys it uses the lowest usable speed on the full
+track. Maximum speed uses the highest usable speed on the full track at every survey. The
+track list, timeline marker and histogram use the same selected measurement definition.
+
+The recording overview and the histogram below the viewer describe exported vehicle peak
+speeds. The lower histogram compares the selected approach with the overall recording
+population. Track measures are defined in
+[`TRACK_REVIEW_METRICS`](../../public_html/src/js/survey-stop-metrics.js).
 
 ## As built
 
-- **Desktop.**
-  - The replay fills the viewport below the site header (`100svh` less the header, between 600
-    and 1100 px).
-  - A plain wheel scrolls the page; Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms. A
-    short hint says so. In full screen the wheel zooms.
-  - The tools are Layers (the former Controls panel), Fly, the camera picker from the Google 3D
-    scenery work and full screen.
-- **Phones.**
-  - The bottom sheet holds the P98 figure with a small histogram beside it, the other figures
-    in one row, and the timeline.
-  - The sheet folds to the timeline. The histogram is not interactive.
+- **Camera controls.** A plain wheel scrolls the page. Ctrl or ⌘ with the wheel, or a trackpad
+  pinch, zooms. The wheel also zooms in fullscreen. The tools are Layers, Fly, the camera
+  picker and fullscreen.
 - **Below the scene.**
   - The cards share a grid that follows the width it is given. The speed card sits beside data
     and methods, with the DRAC card and the 3D view's notes under speed.

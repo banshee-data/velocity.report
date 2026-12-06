@@ -19,6 +19,7 @@ private let logger = DevLogger(category: "AppState")
 @available(macOS 15.0, *) @MainActor class AppState: ObservableObject {
 
     let followingReview = FollowingReviewSession()
+    var annotationReplayFocus = AnnotationReplayFocus()
 
     private static let testEnvironmentKeys = [
         "XCTestConfigurationFilePath", "XCTestBundlePath", "XCInjectBundleInto",

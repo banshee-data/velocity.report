@@ -1,0 +1,1 @@
+- Moved annotation pack and label journal verification off the main actor so other Visualiser windows stay available during a load. Kept the current pack open when a replacement fails.

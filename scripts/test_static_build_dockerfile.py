@@ -26,3 +26,12 @@ def test_go_build_timeout_keeps_its_exit_status():
     text = DOCKERFILE.read_text()
     assert "status=$?;" in text
     assert 'exit "$status"' in text
+
+
+def test_go_compiler_version_is_independent_of_bootstrap_archive():
+    text = DOCKERFILE.read_text()
+    assert re.findall(r"^ARG GO_VERSION.*$", text, re.MULTILINE) == ["ARG GO_VERSION"]
+    assert "go${GO_BOOTSTRAP_VERSION}.linux-${TARGETARCH}.tar.gz" in text
+    assert 'GOTOOLCHAIN="go${GO_VERSION}"' in text
+    assert "GOSUMDB=sum.golang.org" in text
+    assert "COPY --from=go-toolchain /selected-go /usr/local/go" in text

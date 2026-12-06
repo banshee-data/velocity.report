@@ -1,0 +1,1 @@
+- Added a Marina–Broderick track review with colour-coded minimum speeds, a speed chart for the selected track, a mobile histogram, and track replay. The [review guide](../../../public_html/README.md#reviewing-track-low-points-at-marinabroderick) describes the 5 Hz retained cadence and speed whiskers.

@@ -110,8 +110,9 @@
 				>
 					<option value="">Choose one of {headway.sources.length} analyses</option>
 					{#each headway.sources as source (source.source_id)}
-						<option value={source.source_id}>{source.source_id} · {source.events} encounters</option
-						>
+						<option value={source.source_id}>
+							{source.source_id} · {source.events} encounters
+						</option>
 					{/each}
 				</select>
 			</label>

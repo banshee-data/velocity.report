@@ -1,0 +1,1 @@
+- Preserved [reviewed lane playback windows](../../../tools/s2-archive/README.md#street-geometry-from-gerardus) in public scene vectors for 68 lanes whose geometry, placement and recordings matched the frozen Visualiser review. At 03:35 in Lombard–Laguna, four of the eight reviewed lanes fall inside their saved windows.

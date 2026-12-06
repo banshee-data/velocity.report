@@ -7,10 +7,12 @@ import * as THREE from "three";
 import { horizonBasis } from "../scene-horizon.js";
 
 import {
+  createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
   loadVectors,
   ringNormal,
+  setRoadMarkingsOverImagery,
   triangulatePolygon,
   vectorLayers,
 } from "../scene-vectors.js";
@@ -28,6 +30,70 @@ const square = (z = -2.5) => [
   [0, 2, z],
   [0, 0, z],
 ];
+
+test("crosswalk strokes keep their width and follow the ground between endpoints", () => {
+  const mesh = createCrosswalkPaint([[0, 0, 3, 0, 1]], (x, y) => x + y);
+  const points = mesh.geometry.getAttribute("position");
+  assert.equal(mesh.material.color.getHex(), 0xffffff);
+  assert.equal(mesh.material.depthTest, true);
+  assert.equal(mesh.geometry.index.count, 18);
+  assert.equal(points.count, 8);
+  assert.deepEqual(
+    [points.getX(2), points.getZ(2), points.getZ(3)],
+    [1, 0.5, -0.5],
+  );
+  assert.ok(Math.abs(points.getY(2) - 0.56) < 1e-6);
+  assert.ok(Math.abs(points.getY(3) - 1.56) < 1e-6);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
+
+test("lane lines, arrows and crossing paint can draw over imagery at their surveyed positions", () => {
+  const vectors = createVectorGroup({
+    placement: { heading_deg: 0 },
+    features: [
+      feature(
+        "street_use",
+        {
+          type: "LineString",
+          coordinates: [
+            [0, 0, 0],
+            [0, 20, 0],
+          ],
+        },
+        {
+          kind: "travel_lane",
+          evidence_status: "inferred",
+          street: "TEST",
+          bearing_deg: "0",
+        },
+      ),
+    ],
+  });
+  const paint = createCrosswalkPaint([[0, 0, 3, 0, 1]], () => 0);
+  const marks = [...vectors.children, paint];
+  assert.ok(marks.some(({ name }) => name === "street_use:chevrons"));
+  const positions = marks.map((mark) =>
+    Array.from(mark.geometry.attributes.position.array),
+  );
+  setRoadMarkingsOverImagery(marks, true);
+  for (const [i, mark] of marks.entries()) {
+    assert.equal(mark.material.depthTest, false, mark.name);
+    assert.equal(mark.material.depthWrite, false, mark.name);
+    assert.equal(mark.material.transparent, true, mark.name);
+    assert.ok(mark.renderOrder < 0);
+    assert.deepEqual(
+      Array.from(mark.geometry.attributes.position.array),
+      positions[i],
+    );
+  }
+  setRoadMarkingsOverImagery(marks, false);
+  for (const mark of marks) {
+    assert.equal(mark.material.depthTest, true, mark.name);
+    mark.geometry.dispose();
+    mark.material.dispose();
+  }
+});
 
 describe("vectorLayers", () => {
   test("maps the sensor frame to three.js axes: east x, up y, north -z", () => {
@@ -148,6 +214,62 @@ describe("vectorLayers", () => {
 });
 
 describe("createVectorGroup", () => {
+  test("the public replay draws saved lanes and kerbs without mapped junction arms or proposals", () => {
+    const line = (coordinates) => ({ type: "LineString", coordinates });
+    const collection = {
+      features: [
+        feature(
+          "city_streets",
+          line([
+            [-10, -10, 0],
+            [0, 0, 0],
+            [10, 10, 0],
+          ]),
+        ),
+        feature(
+          "city_streets",
+          line([
+            [-10, 10, 0],
+            [0, 0, 0],
+            [10, -10, 0],
+          ]),
+        ),
+        feature(
+          "lane_proposals",
+          line([
+            [-8, 0, 0],
+            [8, 0, 0],
+          ]),
+        ),
+        feature(
+          "street_use",
+          line([
+            [-8, 1, 0],
+            [8, 1, 0],
+          ]),
+          { kind: "travel_lane" },
+        ),
+        feature(
+          "observed",
+          line([
+            [-8, 3, 0],
+            [8, 3, 0],
+          ]),
+          { kind: "kerb" },
+        ),
+      ],
+    };
+    assert.deepEqual(
+      createVectorGroup(collection, { publicSurvey: true }).children.map(
+        (child) => child.name,
+      ),
+      ["street_use:lines", "observed:lines"],
+    );
+    assert.ok(
+      createVectorGroup(collection).getObjectByName("city_streets:lines"),
+    );
+  });
+
   test("draws fills and lines under the boxes, writing no depth", () => {
     const group = createVectorGroup({
       features: [
@@ -323,4 +445,38 @@ test("tree trunk and crown are gravitropic in a tilted sensor frame", () => {
   const baseHeight = basis.toLevel([base[0], base[2], -base[1]])[1];
   assert.ok(Math.abs(Math.min(...heights) - baseHeight - 3) < 1e-6);
   assert.ok(Math.abs(Math.max(...heights) - baseHeight - 11) < 1e-6);
+});
+
+test("draws the fitted trunk diameter and the off-axis canopy centroid", () => {
+  const [tree] = vectorLayers({
+    placement: { up_sensor: [0, 0, 1] },
+    features: [
+      feature(
+        "trees",
+        {
+          type: "LineString",
+          coordinates: [
+            [1, 2, 0],
+            [1.4, 2, 3],
+          ],
+        },
+        {
+          tree_method: "roadside-background-v1",
+          dbh_m: 0.4,
+          crown_radius_m: 2,
+          crown_base_m: 3,
+          height_m: 8,
+          crown_centre_sensor_m: [2, 3, 5.5],
+        },
+      ),
+    ],
+  });
+  const widthAtBase = Array.from(tree.trunks).filter(
+    (_, i) => i % 3 === 0 && tree.trunks[i + 1] === 0,
+  );
+  assert.ok(
+    Math.abs(Math.max(...widthAtBase) - Math.min(...widthAtBase) - 0.4) < 1e-6,
+  );
+  assert.ok(Math.abs(tree.trunks[3] - 1.4) < 1e-6);
+  assert.deepEqual(Array.from(tree.fill.positions.slice(0, 3)), [2, 8, -3]);
 });

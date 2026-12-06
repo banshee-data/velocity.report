@@ -26,6 +26,8 @@ test("exports only a fully reviewed corpus with canonical elevations", () => {
   ]);
   rows[1].elevation = 86;
   assert.equal(reviewedOrbitElevations(rows), null);
+  rows[1] = { ...rows[1], elevation: 12, configuredElevation: 12 };
+  assert.equal(reviewedOrbitElevations(rows)["bush-powell"], 12);
   assert.equal(reviewedOrbitElevations([]), null);
 });
 

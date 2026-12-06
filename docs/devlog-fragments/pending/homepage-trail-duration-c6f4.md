@@ -1,0 +1,7 @@
+- Hid homepage trails for tracks shorter than three seconds and added a debug slider that previews affected trails and fills their boxes in red. The Marina recording contains 1,432 tracks shorter than five seconds, including nine classified cars, and 1,519 shorter than ten seconds, including 24 classified cars. These counts include tracks without visible trail segments.
+- Made the homepage speed timeline seek on clicks and taps, let readers loop a selected track, and padded displayed survey track IDs to four characters.
+- Applied the reviewed `0010` to `001s` identity handoff at 26.224231 s for one Marina export. The replay uses `0010` throughout, holds the original sampled positions and speeds on either side of the handoff, and breaks the trail and speed chart between them. Published recording files retain both original tracks.
+- Moved the homepage speed badges above every tracked road user and put Granny’s name below her box in larger type. Showed each measured track minimum in its own colour beside the object for ten replay seconds before fading it.
+- Centred two-line minimum badges below the objects and added a chart callout for the measured minimum. Granny’s replay shows her speed and omits minimums.
+- Let readers select a track by clicking its box, speed badge or minimum. Current speed appears for the selected or hovered track, and the timed minimum badges stay visible independently.
+- Kept minimum badges attached to their visible boxes and drew Granny’s box and labels above other homepage scene overlays.

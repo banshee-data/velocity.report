@@ -662,8 +662,10 @@
 			</div>
 			<a
 				href={resolve('/lidar/clip-locations')}
-				class="text-primary text-sm whitespace-nowrap hover:underline">Clip locations →</a
+				class="text-primary text-sm whitespace-nowrap hover:underline"
 			>
+				Clip locations →
+			</a>
 		</header>
 		<div class="mt-3 flex gap-2" role="tablist" aria-label="View">
 			{#each [{ id: '2d', label: '2D map' }, { id: '3d', label: '3D view' }] as t (t.id)}
@@ -675,8 +677,10 @@
 					class="rounded px-3 py-1 text-sm {tab === t.id
 						? 'bg-primary text-primary-content'
 						: 'bg-surface-200 text-surface-content/70'}"
-					on:click={() => setTab(t.id as Tab)}>{t.label}</button
+					on:click={() => setTab(t.id as Tab)}
 				>
+					{t.label}
+				</button>
 			{/each}
 		</div>
 	</div>
@@ -692,11 +696,9 @@
 						bind:value={siteChoice}
 						on:change={() => siteChoice && loadSite(siteChoice)}
 					>
-						<option value=""
-							>{sites[0].source === 'gerardus'
-								? '— a prepared site —'
-								: '— a located site —'}</option
-						>
+						<option value="">
+							{sites[0].source === 'gerardus' ? '— a prepared site —' : '— a located site —'}
+						</option>
 						{#each sites as s (s.token)}
 							<option value={s.token}>{siteLabel(s)}</option>
 						{/each}
@@ -712,9 +714,9 @@
 						aria-label="L16 site token"
 						bind:value={tokenInput}
 					/>
-					<Button size="sm" variant="outline" type="submit" disabled={loading}
-						>{loading ? '…' : 'Load'}</Button
-					>
+					<Button size="sm" variant="outline" type="submit" disabled={loading}>
+						{loading ? '…' : 'Load'}
+					</Button>
 				</form>
 				{#if siteToken && !loadError && !loading}
 					<div class="text-surface-content/60 space-y-0.5 text-xs">
@@ -774,9 +776,9 @@
 									/>
 									<span class="inline-block h-2 w-2 rounded-sm" style="background:#3b4656"></span>
 									ground grid
-									<span class="text-surface-content/40 ml-auto"
-										>{ground ? `${ground.nx} × ${ground.ny} at ${ground.cellM} m` : 'none'}</span
-									>
+									<span class="text-surface-content/40 ml-auto">
+										{ground ? `${ground.nx} × ${ground.ny} at ${ground.cellM} m` : 'none'}
+									</span>
 								</label>
 							</li>
 						{/if}
@@ -810,9 +812,9 @@
 										style="background:linear-gradient(90deg,#3b82f6,#f97316)"
 									></span>
 									scan points
-									<span class="text-surface-content/40 ml-auto"
-										>{scansLoading ? '…' : scans ? scans.count.toLocaleString() : '—'}</span
-									>
+									<span class="text-surface-content/40 ml-auto">
+										{scansLoading ? '…' : scans ? scans.count.toLocaleString() : '—'}
+									</span>
 								</label>
 							</li>
 						{/if}
@@ -886,9 +888,9 @@
 					{#if scansNote}
 						<p class="rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">{scansNote}</p>
 					{/if}
-					<Button size="sm" variant="outline" on:click={() => scene3d?.resetView()}
-						>Reset view</Button
-					>
+					<Button size="sm" variant="outline" on:click={() => scene3d?.resetView()}>
+						Reset view
+					</Button>
 				</section>
 			{/if}
 
@@ -901,9 +903,9 @@
 							aria-label="Close the feature's properties"
 							on:click={() => (selected = null)}
 						>
-							<svg class="h-4 w-4" viewBox="0 0 24 24"
-								><path fill="currentColor" d={mdiClose} /></svg
-							>
+							<svg class="h-4 w-4" viewBox="0 0 24 24">
+								<path fill="currentColor" d={mdiClose} />
+							</svg>
 						</button>
 					</div>
 					<table class="w-full text-xs">
@@ -926,39 +928,51 @@
 				<div>
 					surfaces:
 					{#each SURFACE_TYPES as s, i (s)}{i > 0 ? ' · ' : ''}<span
-							style="color:{SURFACE_COLOURS[s]}">{s}</span
-						>{/each}
+							style="color:{SURFACE_COLOURS[s]}"
+						>
+							{s}
+						</span>{/each}
 				</div>
 				<div>
 					<span style="color:{STREET_USE_COLOURS.driveway}">driveway</span> · spaces:
 					{#each Object.keys(SPACE_COLOURS) as s, i (s)}{i > 0 ? ' · ' : ''}<span
-							style="color:{SPACE_COLOURS[s]}">{s}</span
-						>{/each}
+							style="color:{SPACE_COLOURS[s]}"
+						>
+							{s}
+						</span>{/each}
 				</div>
 				<div>
 					lanes:
 					{#each Object.keys(LANE_COLOURS) as s, i (s)}{i > 0 ? ' · ' : ''}<span
-							style="color:{LANE_COLOURS[s]}">{s}</span
-						>{/each}, arrows in the direction of travel
+							style="color:{LANE_COLOURS[s]}"
+						>
+							{s}
+						</span>{/each}, arrows in the direction of travel
 				</div>
 				<div>
 					wall planes:
 					{#each WALL_ROLES as s, i (s)}{i > 0 ? ' · ' : ''}<span
-							style="color:{WALL_ROLE_COLOURS[s]}">{s}</span
-						>{/each}
+							style="color:{WALL_ROLE_COLOURS[s]}"
+						>
+							{s}
+						</span>{/each}
 				</div>
 				<div>
 					observed:
 					{#each OBSERVED_KINDS as s, i (s)}{i > 0 ? ' · ' : ''}<span
-							style="color:{OBSERVED_COLOURS[s]}">{s}</span
-						>{/each}
+							style="color:{OBSERVED_COLOURS[s]}"
+						>
+							{s}
+						</span>{/each}
 				</div>
 				{#if gerardusLayers.some((l) => l === 'building_parts' || l === 'roof_planes')}
 					<div>
 						building parts by roof:shape:
 						{#each Object.keys(ROOF_SHAPE_COLOURS).slice(0, 6) as s, i (s)}{i > 0 ? ' · ' : ''}<span
-								style="color:{ROOF_SHAPE_COLOURS[s]}">{s}</span
-							>{/each} · <span style="color:{ROOF_SHAPE_UNKNOWN}">other or unknown</span>
+								style="color:{ROOF_SHAPE_COLOURS[s]}"
+							>
+								{s}
+							</span>{/each} · <span style="color:{ROOF_SHAPE_UNKNOWN}">other or unknown</span>
 					</div>
 					{#if gerardusLayers.includes('wall_surfaces')}
 						<div>
@@ -968,8 +982,10 @@
 					<div>
 						roof planes by slope:
 						{#each [0, 15, 30, 45] as d, i (d)}{i > 0 ? ' · ' : ''}<span
-								style="color:{roofSlopeColour(d)}">{d}°{d === 45 ? '+' : ''}</span
-							>{/each}
+								style="color:{roofSlopeColour(d)}"
+							>
+								{d}°{d === 45 ? '+' : ''}
+							</span>{/each}
 					</div>
 				{/if}
 				{#if gerardusLayers.some((l) => l === 'lane_markings' || l === 'street_furniture' || l === 'trees')}
@@ -1068,9 +1084,9 @@
 			</div>
 			<div class="mt-6 flex justify-end gap-2">
 				<Button on:click={() => (askingOsm = null)} variant="outline">Cancel</Button>
-				<Button on:click={allowOsm} variant="fill" color="primary"
-					>Allow OpenStreetMap This Visit</Button
-				>
+				<Button on:click={allowOsm} variant="fill" color="primary">
+					Allow OpenStreetMap This Visit
+				</Button>
 			</div>
 		</div>
 	</div>

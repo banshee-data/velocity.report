@@ -54,6 +54,20 @@ The [yaw investigation](../docs/lidar/operations/published-scene-yaw-investigati
 mirrored-heading defect, exact playback times, provenance, and remaining physical-pose checks.
 The [scene refresh report](../docs/lidar/operations/scene-export-refresh-2026-11.md) records the
 subsequent replay/export coverage and rendered acceptance checks.
+The [survey box audit](../docs/lidar/operations/survey-box-lifecycle-audit.md) gives exact
+replay seeks for changing class and speed labels, plus a read-only check of the peak table.
+The replay reads each part's `replay_vehicle_peaks_mps` at load time. It shows that peak from
+first appearance and applies the corresponding speed colour on vehicle boxes. Trails use the
+speed at each displayed sample. The car histogram has its own recorded population and peak table.
+A moving vehicle's trail stays connected through recorded stops and keeps its current
+sample speed for ribbon colouring. Missing frames and changes in track identity still
+leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
+records the checked crossings and exact-zero samples.
+Marina–Broderick is the featured survey. Its overlay includes four Marina Boulevard through
+lanes, the observed turn into Broderick Street and both directions on Broderick. All 24 street
+surveys carry saved lane overlays from the same Visualiser and Gerardus workflow.
+The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
+proposes stable peak cues, density and turns by approach, and stacked speed distributions.
 
 ## Shared public scenes
 
@@ -67,6 +81,9 @@ describes the replay, survey placement and speed-card data.
 
 `/surveys/` (`src/scenes/index.njk`) lists every survey site; each site page uses
 `src/_layouts/scene.njk`. Both use the dark `survey.njk` layout and `src/css/survey.css`.
+
+The [roadside tree audit](../docs/lidar/operations/survey-background-tree-audit.md)
+checks the fitted trunk and canopy measurements carried by the survey exports.
 
 The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
 browser-key configuration, registration provenance and five-site validation procedure.
@@ -154,11 +171,11 @@ The scene badge shows only the recording's pipeline version. Data & methods incl
 both pipeline and Makefile-owned viewer versions, plus complete tuning and source
 hashes on desktop (ellipsis is restricted to mobile). The timeline shows traffic counts by mode.
 The speed histograms, car boxes and ribbons use blue below 20 mph, orange from
-20 mph to below the recording's P98, and red at P98 or above. Each timeline
-bucket uses the fastest recorded car in that interval for colour and retains its
-mean concurrent motor-vehicle count for height. The red vertical marker follows
-a visible car while its recorded speed is at or above P98. Survey car boxes use
-coloured outlines. Median speeds and on-screen speed labels truncate their display
+20 to under 30 mph, red from 30 to under 40 mph, and white from 40 mph.
+Each timeline bucket uses the fastest recorded car in that interval for colour
+and retains its mean concurrent motor-vehicle count for height. The vertical
+speed marker follows a visible car at 30 mph or more and uses the same colour
+as its outline. Median speeds and on-screen speed labels truncate their display
 precision so a sub-threshold value never rounds across the 20 mph boundary.
 Purple marks cyclists and motorcyclists, and birds and unclassified tracks
 use different shades of grey. The Trails switch shows a translucent ribbon
@@ -176,6 +193,34 @@ this presentation filter leaves the survey's aggregate statistics unchanged. Its
 coverage is limited by the available footprints and their accepted registration.
 See the [scene export guide](../tools/s2-archive/README.md#street-geometry-from-gerardus).
 
+### Reviewing track low points at Marina–Broderick
+
+Open `/surveys/marina-broderick/` to see the mph chart and the type and minimum-speed
+list in the timeline card. The chart's horizontal gridlines are 5 mph apart.
+Choose a row to seek to its sampled minimum near the junction. Hover over a trail or box for its speed chart, or click to keep it selected.
+Play advances along the recording. As they pass, it highlights continuous car
+tracks whose lowest sampled speed near the junction was at least 5 mph. Scrub
+the timeline to see clean tracks near the new playhead position.
+With the 3D view focused, Space plays or pauses and Left and Right step two seconds.
+Chase follows the inspected or looping track. Other camera views keep surrounding
+boxes and trails at 70% opacity while a track is highlighted.
+Open **Types** to show or hide cars, bikes, or other tracks and to change their
+order. Sort by minimum speed to include short and discontinuous tracks. Use
+**Loop** for one track or **Playlist** for the filtered list. The [continuity audit](../docs/lidar/operations/marina-broderick-track-continuity-audit.md)
+describes the screen and the tracker changes to evaluate.
+
+The legend applies to every track, including unclassified tracks. The boxes,
+trails, track chart, and timeline use gold below 0.1 mph, green from 0.1
+to under 5 mph, purple from 5 to under 10 mph, blue from 10 to under 20 mph,
+orange from 20 to under 30 mph, red from 30 to under 40 mph, and white from
+40 mph. The timeline counts each track ID with a prevailing mode once per
+interval in the band of its highest retained speed estimate. Motor vehicles
+appear above the line, with people and bikes below it.
+
+The roughly 10 Hz capture was retained at roughly 5 Hz. The minimum-speed whisker
+shows export rounding, with a dotted extension for the illustrative between-sample
+allowance when sample coverage permits.
+
 ### Reviewing steady orbit elevations
 
 Open `/surveys/camera-angles/` in a local public-site build. The page uses the newest
@@ -188,12 +233,95 @@ Inspect the updated scene and tick **Reviewed**. Changing an elevation clears th
 review. After every site has been reviewed, download `sceneOrbitElevations.json` and replace
 `src/_data/sceneOrbitElevations.json` with it. The file sets the elevation for the steady
 Fly orbit relative to the site's true horizontal where registration supplies it. Survey playback
-uses the published vertical axis where that placement is unavailable.
+uses the published vertical axis where that placement is unavailable. Every site starts at a
+50 m camera-to-target distance, and sites without an elevation override start at 25°.
+`src/_data/surveyViewerDefaults.json` also holds the cutaway defaults that take effect when
+Google imagery is enabled. Add `?debug=true`
+(or the shorthand `?debug-true`) to a survey URL to inspect the current elevation and distance.
 
 When the experimental feature and browser key are configured, the page offers one
 Google 3D imagery toggle. Opting in applies the layer to visible previews with accepted
 placement and shares a single root session across those previews. The original Soma
 recording has no accepted placement and uses the independent preview.
+
+### Setting the homepage camera
+
+Open the homepage with `?debug=true`. Drag to orbit, Shift-drag to pan, and scroll to zoom.
+The **Camera debug** panel shows scene-local position and target, azimuth, downward tilt,
+and distance to the scene centre. Copy the camera view JSON into the corresponding entry in
+[`src/_data/homepageSurvey.js`](src/_data/homepageSurvey.js). The viewport stays pinned while
+the first 2,000 pixels of page scroll pass through the three entries, with 1,000 pixels per
+transition. A reduced-motion preference keeps the initial view still.
+
+The homepage starts playing as soon as the scene is ready and loops the 26-second
+car track `002r`. Switch **Loop** off to continue through the recording, or use
+**Play/Pause** to control playback. Click or tap the speed graph to pause and seek to that
+point. Select a speed card to inspect another track, then turn on **Loop** to repeat that
+track during playback. Select **Grandma** to loop the 63-second pedestrian track `13`.
+Select **Car** to return to the opening encounter. The white outline marks the selected
+road user.
+
+The amber timeline band highlights the approach while Grandma's tracked box still
+intersected the independently sourced Marina Boulevard crosswalk. The car's sampled speed
+rose from 1.27 to 10.71 mph in that interval. The dashed marker shows the closest estimated
+gap, about 4.8 m between the two oriented LiDAR boxes in the sensor plane at a shared replay
+sample. The boxes first intersected the crosswalk in sequence, with Grandma's final
+overlap sampled at 56.02 s and the car's first overlap sampled at 56.62 s. The export
+retains frames about 0.2 s apart and supplies tracker estimates. The gap describes the
+recorded boxes and the exhibit does not calculate post-encroachment time.
+
+The homepage hides tracks that last less than three seconds, including their boxes, labels
+and trails. In the debug view, set **Minimum track duration** to a value from zero to 20
+seconds. **Show filtered tracks in red** previews the affected trails and fills their boxes
+red. The cutoff uses the time between a track’s first and last recorded samples.
+**Full survey** is anchored to the lower right of the scene. Imagery credits wrap at the
+lower left. The link opens the Marina survey
+at Grandma’s track, then plays and loops the entire recording. The survey camera starts still
+and can orbit with **Fly**.
+
+Min marks the lowest usable speed inside the scoring box. Max marks the highest usable
+speed across the whole track. Grandma’s track shows her speed and trace without extrema.
+The homepage speed chart starts at 1.5 seconds to omit the initial speed ramp. Its times
+remain relative to the start of the recorded track. The full survey chart starts at
+zero. The map’s box positions and trails use the full replay in both views.
+The scene labels follow their visible track for five seconds after Min and three seconds
+after Max, then fade over 600 ms. Reduced-motion mode clears the labels without a fade.
+The box is aligned with Marina Boulevard and extends 13.5 m before both approaches to the
+estimated junction. The north edge follows the kerb step in the registered 3DEP ground. The
+south edge follows the DataSF kerb returns (features 2072 and 4789), with the straight
+high-station section aligned to the ground step. The box includes the mouth of Broderick
+Street between the kerb returns. The teal outline shows the scoring box in the viewer.
+Camera debug lists the boundary vertices in sensor metres. The separate lane minimum
+used for Marina survey sorting also requires the sample to fall in a reviewed travel lane.
+The footprint uses DataSF street axes and junction mouths. Lane widths and paths come from
+the independent Gerardus lane review in #1396. Uninitialised zero speeds and explicitly
+unsupported estimates do not contribute to either minimum.
+
+The four Marina Boulevard through lanes in the legacy Gerardus export diverge near
+Broderick. The public viewer uses a shared direction between sensor Y stations −4 m
+and 28 m, with offsets from the saved approach centrelines. This is a display correction
+for the original placed rows. An export with the same rows still receives it. The viewer
+uses the updated paths when the stored rows or placement change. The Broderick paths,
+the turn path and the lane data used for scoring and scenery registration retain their
+source geometry.
+
+For a durable lane update, edit the four existing `travel_lane` rows at site
+`8085812b3` in VV’s lane painter and save them together to Gerardus using the current
+row versions. Check the returned geometry after Gerardus snaps and drapes the vertices,
+then re-export with `python3 tools/s2-archive/scene-vectors.py marina-broderick`.
+The export already copies the saved paths into the sensor frame.
+[Lane painter save workflow](../docs/plans/lidar-visualiser-lane-painter-plan.md)
+
+The homepage aligns boxes for sustained straight vehicle passes to the reviewed Marina
+and Broderick directions. The box keeps its recorded position, including lateral movement.
+Turning tracks and tracks without enough straight motion retain the recorded heading.
+
+**Play/Pause** sits to the left of the timeline. **3D tiles** switches between the vector view and
+Google imagery without changing the playback time. The first click acknowledges the
+optional stream. The browser remembers permission across supported viewers. Turning the
+toggle off stops streaming for the current view. In the imagery view, trails are more opaque
+and the lane markings have a thin black outline. Open **Layers** on a survey page and
+select **Reset imagery permission** to clear the remembered choice.
 
 ## San Francisco driving game
 
