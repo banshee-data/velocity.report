@@ -267,22 +267,27 @@ enum StreetUseEditing {
             // Different sampling along the same straight line is unambiguous
             // when both ordered paths advance and their intervals overlap.
             func collinearUnion() -> [SIMD3<Double>]? {
-                guard let origin = a.points.first, let end = a.points.last, origin != end else {
+                guard let origin = a.plan.first, let end = a.plan.last, origin != end else {
                     return nil
                 }
                 let axis = simd_normalize(end - origin)
-                func station(_ p: SIMD3<Double>) -> Double { simd_dot(p - origin, axis) }
-                let points = a.points + b.points
+                func station(_ p: PlanPoint) -> Double { simd_dot(p - origin, axis) }
+                let points = a.plan + b.plan
                 guard points.allSatisfy({ simd_distance($0, origin + station($0) * axis) < 1e-6 })
                 else { return nil }
-                let first = a.points.map(station)
-                let second = b.points.map(station)
+                let first = a.plan.map(station)
+                let second = b.plan.map(station)
                 guard second.count >= 2, zip(first, first.dropFirst()).allSatisfy({ $0 < $1 }),
                     zip(second, second.dropFirst()).allSatisfy({ $0 < $1 }),
                     max(first[0], second[0])
                         <= min(first[first.count - 1], second[second.count - 1])
                 else { return nil }
-                return Set(points).sorted { station($0) < station($1) }
+                // Retain the input heights. Where both paths sampled the same
+                // station, prefer the selected path rather than doubling a vertex.
+                let primary = Set(first)
+                let samples = Array(zip(first, a.points))
+                    + zip(second, b.points).filter { !primary.contains($0.0) }
+                return samples.sorted { $0.0 < $1.0 }.map { $0.1 }
             }
             guard
                 let points = collinearUnion() ?? joined(a.points, b.points)

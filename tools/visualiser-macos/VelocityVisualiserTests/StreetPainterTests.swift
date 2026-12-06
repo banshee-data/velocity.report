@@ -1072,6 +1072,22 @@ struct StreetStyleTests {
         #expect(StreetUseEditing.merged(left, a) == nil)
     }
 
+    @Test func joinsOverlappingLanesDrapedOverChangingSlope() throws {
+        func mark(_ id: String, _ points: [SIMD3<Double>]) -> StreetMark {
+            StreetMark(
+                key: id, featureID: id, kind: .travelLane, points: points, tags: [:],
+                rowID: id + "-1")
+        }
+        let a = mark("a", [SIMD3(0, 0, 0), SIMD3(10, 0, 1), SIMD3(20, 0, 0)])
+        let b = mark("b", [SIMD3(5, 0, 0.5), SIMD3(10, 0, 1.1), SIMD3(15, 0, 0.5)])
+        let merged = try #require(StreetUseEditing.merged(a, b))
+        let expected: [SIMD3<Double>] = [
+            SIMD3(0, 0, 0), SIMD3(5, 0, 0.5), SIMD3(10, 0, 1), SIMD3(15, 0, 0.5),
+            SIMD3(20, 0, 0),
+        ]
+        #expect(merged.points == expected)
+    }
+
     @Test func streetPainterPlacesAndClearsACrossingSurface() async throws {
         let (painter, _, service, _) = await placedPainter()
         #expect(StreetUseTags.surfaces.contains("crossing"))

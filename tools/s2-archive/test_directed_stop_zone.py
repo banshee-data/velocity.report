@@ -156,6 +156,30 @@ class DirectedPass(unittest.TestCase):
         )
         self.assertIsNone(result["first_observed_crosswalk_entry_mph"])
 
+    def test_reentry_after_entirely_hidden_crossing_remains_unknown(self):
+        for rows in [
+            [(0, -2, 3), (0.5, None, 0), (1, 4, 3), (1.5, 2, 4)],
+            [(0, -2, 3), (1, 4, 3), (1.5, 2, 4)],
+        ]:
+            with self.subTest(rows=rows):
+                record = zone()
+                for point in record["crosswalk"]["geometry"]["coordinates"][0]:
+                    point.append(0.25)
+                samples = [
+                    dict(
+                        time_s=t,
+                        observed=x is not None,
+                        same_direction=True,
+                        front_xy=[x, 0],
+                        speed_mph=v,
+                    )
+                    for t, x, v in rows
+                ]
+                result = observed_pass(record, samples, 0.6)
+                self.assertEqual(result["minimum_mph"], 3)
+                self.assertIsNone(result["first_observed_crosswalk_entry_mph"])
+                self.assertIsNone(result["first_observed_crosswalk_entry_time_s"])
+
     def test_isolated_zero_has_no_dwell(self):
         result = run_pass([(0, -2, 3), (0.25, -1, 0), (0.5, 0, 3), (0.75, 2, 4)])
         self.assertEqual(result["minimum_mph"], 0)

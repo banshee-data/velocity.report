@@ -127,6 +127,11 @@ def observed_pass(zone, samples, max_gap_s):
     ux, uy = zone["travel_direction"]
     det = dx * uy - dy * ux
     crossing = zone["crosswalk"]["geometry"]["coordinates"][0]
+
+    def station(x, y):
+        return (dx * (y - a[1]) - dy * (x - a[0])) / det
+
+    far_edge = max(station(p[0], p[1]) for p in crossing)
     minimum = entry = previous_zero = previous_t = None
     minimum_time = entry_time = dwell_interval = zero_start = None
     longest = 0.0
@@ -151,8 +156,7 @@ def observed_pass(zone, samples, max_gap_s):
         speed = sample["speed_mph"]
         if not all(math.isfinite(v) for v in (x, y, speed)) or speed < 0:
             raise ValueError("Invalid bumper observation")
-        px, py = x - a[0], y - a[1]
-        along = (dx * py - dy * px) / det
+        along = station(x, y)
         if (
             not frozen
             and along <= 0
@@ -177,6 +181,10 @@ def observed_pass(zone, samples, max_gap_s):
             reached_crosswalk = True
             if previous_inside is False:
                 entry, entry_time = speed, t
+        elif along >= far_edge and not inside:
+            # A directed pass already beyond the crossing may have crossed it
+            # without any inside observation. Never substitute a later re-entry.
+            reached_crosswalk = True
         previous_inside = inside
     return dict(
         minimum_mph=minimum,
