@@ -85,7 +85,8 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 | `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256                 |
 
 `files.tar` is read back and every file's hash is checked; the bundle passes
-`git bundle verify`. Ignored files (build output, caches) are not saved. Use `l` for a
+`git bundle verify`, and its pack is read in full with `git index-pack`, since `verify` alone
+checks only that the bundle's prerequisite commits exist. Ignored files (build output, caches) are not saved. Use `l` for a
 checkout whose ignored files matter. Stashes in a standalone clone are not saved either.
 `w` refuses a checkout whose submodule or nested repository has changes, because those are
 whole directories the patch and file list do not capture; use `l` for those.
@@ -119,6 +120,8 @@ For each selected folder, in order:
    Extended attributes are part of the manifest (except the `com.apple.*` ones macOS
    manages), so one that did not survive the copy keeps the source. A tar cannot hold
    them: a folder with such attributes is kept rather than packed; use `l` or `--no-pack`.
+   A named pipe, socket or device keeps the folder: reading one can block, and no copy holds
+   it.
 6. For a linked worktree, write `<name>.unpushed.bundle` beside each copy when it has commits
    on no remote. The copy's `.git` is only a pointer into the main repository, and a detached
    `HEAD`'s commits would otherwise become unreachable once the worktree is removed.
@@ -192,7 +195,8 @@ Anything older than 8 quarters (about two years) is dropped.
   way, trace and update those references first, as the
   [storage policy](local-evidence-storage.md#cleanup-and-moves) describes.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and
-  `x` and `w` are refused. Edits inside a submodule count as uncommitted work.
+  `x` and `w` are refused. Edits inside a submodule count as uncommitted work, and untracked files count even where
+  `status.showUntrackedFiles=no` hides them from `git status`.
 - `gh` must be signed in for the PR column. Without it the column is blank, and `x` treats
   the branch as having no open PR, so its other checks (uncommitted, unpushed) still apply.
 

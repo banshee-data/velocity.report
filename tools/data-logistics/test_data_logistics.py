@@ -779,6 +779,99 @@ class ThirdReviewRegressionTests(Base):
         self.assertEqual((ok, why), (False, "open by python"))
 
 
+class FourthReviewRegressionTests(Base):
+    """One test per finding from the fourth review."""
+
+    def test_untracked_files_count_even_when_status_hides_them(self):
+        work = self.repo_with_remote()
+        git(work, "config", "status.showUntrackedFiles", "no")
+        (work / "notes.txt").write_text("untracked work")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.dirty, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+
+    def test_stash_entries_are_unpushed_and_saved(self):
+        work = self.repo_with_remote()
+        for text in ("older stash", "newer stash"):
+            (work / "a.txt").write_text(text)
+            git(work, "stash", "-q")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertGreaterEqual(
+            g.unpushed, 2
+        )  # an entry holds work tree and index commits
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        bundle = os.path.join(lidar, "wt.work/unpushed.bundle")
+        git(restored, "fetch", "-q", bundle, "refs/data-logistics-stash/*:refs/saved/*")
+        texts = sorted(
+            subprocess.run(
+                ["git", "show", f"refs/saved/{i}:a.txt"],
+                cwd=restored,
+                capture_output=True,
+                text=True,
+            ).stdout
+            for i in (0, 1)
+        )
+        self.assertEqual(texts, ["newer stash", "older stash"])
+
+    def test_truncated_bundle_keeps_the_checkout(self):
+        work = self.repo_with_remote()
+        (work / "b.txt").write_text("unpushed")
+        git(work, "add", "b.txt")
+        git(work, "commit", "-q", "-m", "b")
+        make_tree(work, {}, old=True)
+        real_run = dl.run
+
+        def truncate_after_verify(cmd, *a, **k):
+            res = real_run(cmd, *a, **k)
+            if cmd[:3] == ["git", "bundle", "verify"]:
+                data = Path(cmd[3]).read_bytes()
+                Path(cmd[3]).write_bytes(data[: data.index(b"\n\n") + 2 + 12])
+            return res
+
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS), mock.patch.object(
+            dl, "run", truncate_after_verify
+        ):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok)
+        self.assertIn("pack is damaged", why)
+        self.assertTrue(work.exists())
+
+    def test_named_pipe_is_refused_without_blocking(self):
+        src = self.tmp / "roots/scratch"
+        make_tree(src, {"a.txt": b"a"})
+        os.mkfifo(src / "pipe")
+        ok, why = dl.apply_step(
+            dl.Step(str(src), "lidar"),
+            str(self.tmp / "l"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+        )
+        self.assertFalse(ok)
+        self.assertIn("pipe is not a regular file", why)
+        self.assertTrue(src.exists())
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))

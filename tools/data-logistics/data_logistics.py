@@ -38,6 +38,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -156,11 +157,16 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     g = GitInfo(worktree=dotgit.is_file())
     g.branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)[1].strip()
     # Submodules are inspected: an edit inside one shows as " M module" and counts as work.
-    rc, st = run(["git", "status", "--porcelain"], cwd=path)
+    # --untracked-files=all overrides a status.showUntrackedFiles=no setting that would
+    # otherwise hide untracked work from this check.
+    rc, st = run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=path)
     if rc:
         g.error = "git status failed"
     g.dirty = sum(1 for line in st.splitlines() if line and not ignored_status(line))
-    rc, n = run(["git", "rev-list", "--count", *unpushed_refs(g.worktree)], cwd=path)
+    stashes = [] if g.worktree else stash_commits(path)
+    rc, n = run(
+        ["git", "rev-list", "--count", *unpushed_refs(g.worktree, stashes)], cwd=path
+    )
     if rc or not n.strip().isdigit():
         g.error = g.error or "git rev-list failed"
     g.unpushed = int(n.strip()) if n.strip().isdigit() else 0
@@ -175,11 +181,18 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     return g
 
 
-def unpushed_refs(worktree: bool) -> List[str]:
+def stash_commits(path: str) -> List[str]:
+    """Every stash entry's commit (refs/stash and its reflog), newest first."""
+    rc, out = run(["git", "log", "-g", "--format=%H", "refs/stash", "--"], cwd=path)
+    return out.split() if rc == 0 else []
+
+
+def unpushed_refs(worktree: bool, stashes: Iterable[str] = ()) -> List[str]:
     """Revisions whose commits are lost with the folder: HEAD, plus every local branch, tag
-    and stash of a standalone clone (a linked worktree's refs live on in its main
-    repository)."""
-    local = [] if worktree else ["--branches", "--tags", "--glob=refs/stash"]
+    and stash entry of a standalone clone (a linked worktree's refs and stash live on in its
+    main repository). Stash entries are passed as commit ids: --glob=refs/stash would mean
+    refs/stash/*, which selects nothing."""
+    local = [] if worktree else ["--branches", "--tags", *stashes]
     return ["HEAD", *local, "--not", "--remotes"]
 
 
@@ -400,6 +413,10 @@ def xattrs(path: str) -> Dict[str, bytes]:
     return {n: v for n, v in vals.items() if not n.startswith(SYSTEM_XATTR_PREFIX)}
 
 
+class UnsupportedFile(RuntimeError):
+    """A named pipe, socket or device: reading it could block forever, and no copy holds it."""
+
+
 def manifest(root: str) -> Dict[str, str]:
     """Relative path -> sha256 for files, 'link:<target>' for symlinks, under root; plus
     <path>\0xattr:<name> -> sha256 of the value for each non-system extended attribute.
@@ -412,6 +429,11 @@ def manifest(root: str) -> Dict[str, str]:
             if os.path.islink(p):
                 out[rel] = "link:" + os.readlink(p)
                 continue
+            mode = os.lstat(p).st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                raise UnsupportedFile(
+                    f"{rel} is not a regular file (pipe, socket or device)"
+                )
             if name in files:
                 h = hashlib.sha256()
                 with open(p, "rb") as f:
@@ -455,9 +477,16 @@ def copy_tree(src: str, dst: str) -> Tuple[int, str]:
     return p.returncode, p.stderr.strip()
 
 
-# Written by this tool's own `git status` (index refresh), so not a sign of other activity.
+# Written by this tool's own git commands (index refresh, temporary refs), so not a sign of
+# other activity.
 # Anything else under .git - a new commit, ref or object - still counts.
-GIT_SELF_WRITES = (".git", os.path.join(".git", "index"))
+GIT_SELF_WRITES = (
+    ".git",
+    os.path.join(".git", "index"),
+    os.path.join(
+        ".git", "refs"
+    ),  # the temporary stash refs bundle_unpushed adds and removes
+)
 
 
 def changed_since(root: str, start: float) -> List[str]:
@@ -634,7 +663,8 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
         with open(os.path.join(out, fname), "rb") as f:
             if f.read() != p.stdout:
                 return False, f"{fname} did not read back identically", {}
-    refs = unpushed_refs(bool(git.get("worktree")))
+    worktree = bool(git.get("worktree"))
+    refs = unpushed_refs(worktree, [] if worktree else stash_commits(src))
     unpushed, problem = bundle_unpushed(src, refs, os.path.join(out, "unpushed.bundle"))
     if problem:
         return False, problem, {}
@@ -719,16 +749,88 @@ def unique_name(dirs: Iterable[str], name: str) -> str:
     return cand
 
 
+STASH_REF = "refs/data-logistics-stash/"
+
+
+def pack_is_whole(src: str, bundle: str) -> bool:
+    """Read every object in a bundle's pack with git index-pack, which checks each object's
+    hash and the pack's trailing checksum. The pack is thin (deltas against the source's
+    commits), so the scratch repository borrows the source's objects to resolve those
+    bases; index-pack still reads the whole pack, so a truncated or damaged one fails.
+    """
+    import tempfile
+
+    _, objects = run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"], cwd=src
+    )
+    # Unbuffered, so the file position handed to index-pack is exactly the end of the header.
+    with open(bundle, "rb", buffering=0) as f:
+        while True:
+            line = f.readline()
+            if not line:
+                return False
+            if line == b"\n":
+                break
+        with tempfile.TemporaryDirectory(prefix="data-logistics-bundle-") as scratch:
+            run(["git", "init", "-q", "--bare", scratch])
+            with open(os.path.join(scratch, "objects/info/alternates"), "w") as alt:
+                alt.write(objects.strip() + "\n")
+            try:
+                p = subprocess.run(
+                    ["git", "index-pack", "--stdin", "--fix-thin"],
+                    cwd=scratch,
+                    stdin=f,
+                    capture_output=True,
+                    timeout=1800,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return False
+    return p.returncode == 0
+
+
 def bundle_unpushed(src: str, refs: List[str], path: str) -> Tuple[int, str]:
-    """Write commits on no remote to a verified bundle. Returns (commit count, problem)."""
+    """Write commits on no remote to a bundle and prove it restores. Returns (count, problem).
+
+    A bundle's tips must be refs, so stash commits (passed as ids) get temporary refs for
+    the bundle. `git bundle verify` only checks that prerequisites exist, not the packed
+    objects, so the pack itself is then read in full by pack_is_whole().
+    """
     _, n = run(["git", "rev-list", "--count", *refs], cwd=src)
     count = int(n.strip() or 0)
     if not count:
         return 0, ""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    rc, _ = run(["git", "bundle", "create", path, *refs], cwd=src, timeout=600)
+    cut = refs.index("--not")
+    shas = [
+        r
+        for r in refs[:cut]
+        if len(r) == 40 and all(c in "0123456789abcdef" for c in r)
+    ]
+    tips = [r for r in refs[:cut] if r not in shas]
+    for i, sha in enumerate(shas):
+        run(["git", "update-ref", f"{STASH_REF}{i}", sha], cwd=src)
+    if shas:
+        tips.append(f"--glob={STASH_REF}*")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        rc, _ = run(
+            ["git", "bundle", "create", path, *tips, *refs[cut:]], cwd=src, timeout=600
+        )
+    finally:
+        for i in range(len(shas)):
+            run(["git", "update-ref", "-d", f"{STASH_REF}{i}"], cwd=src)
+        if shas:  # git leaves the emptied ref directory behind
+            _, d = run(
+                ["git", "rev-parse", "--path-format=absolute", "--git-path", STASH_REF],
+                cwd=src,
+            )
+            try:
+                os.rmdir(d.strip())
+            except OSError:
+                pass
     if rc or run(["git", "bundle", "verify", path], cwd=src, timeout=600)[0]:
         return count, "git bundle of unpushed commits failed to create or verify"
+    if not pack_is_whole(src, path):
+        return count, "the bundle's pack is damaged (git index-pack could not read it)"
     return count, ""
 
 
@@ -847,7 +949,10 @@ def apply_step(
         targets = []
     if targets:
         log(f"  hashing {src}")
-        src_man = manifest(src)
+        try:
+            src_man = manifest(src)
+        except UnsupportedFile as e:
+            return False, str(e)
         receipt["files"] = len(src_man)
         for t in targets:
             if packed and t.startswith(nas):
@@ -905,7 +1010,10 @@ def apply_step(
             return False, f"changed files differ from what was saved, e.g. {diff[0][0]}"
     elif step.dest != "delete":
         log("  re-reading the source")
-        final = manifest(src)
+        try:
+            final = manifest(src)
+        except UnsupportedFile as e:
+            return False, f"{e} after the copy"
         if final != src_man:
             extra = compare(final, src_man) or compare(src_man, final)
             return False, f"source changed during the copy: {extra[0]}"
