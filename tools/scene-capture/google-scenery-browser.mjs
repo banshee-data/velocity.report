@@ -2698,7 +2698,7 @@ test("system themes and the full-width replay controls work at phone and desktop
   const context = await browser.newContext({
     colorScheme: "dark",
     serviceWorkers: "block",
-    viewport: { width: 320, height: 720 },
+    viewport: { width: 390, height: 640 },
   });
   const fixture = await mockTiles("marina-broderick");
   const trace = await intercept(context, server, (route, url) => {
@@ -2717,6 +2717,27 @@ test("system themes and the full-width replay controls work at phone and desktop
   await page.locator("[data-stop-speed-area]").first().waitFor();
   const row = page.getByRole("group", { name: "Replay controls" });
   const timeline = page.getByRole("group", { name: "Track timeline" });
+  const assertPhoneFit = async () => {
+    const layout = await page.evaluate(() => {
+      const rect = (selector) =>
+        document.querySelector(selector).getBoundingClientRect();
+      return {
+        controlsTop: rect(".home-track__controls").top,
+        stageBottom: rect(".home-survey__stage").bottom,
+        chartBottom: rect("[data-home-track-chart] svg").bottom,
+        viewportBottom: visualViewport.offsetTop + visualViewport.height,
+        scrollY,
+      };
+    });
+    const gap = layout.controlsTop - layout.stageBottom;
+    assert.ok(gap >= 0 && gap <= 8, `gap above replay controls: ${gap}px`);
+    assert.ok(
+      layout.chartBottom <= layout.viewportBottom - 8,
+      "the whole chart fits above the browser controls",
+    );
+    assert.equal(layout.scrollY, 0, "the chart fits on first load");
+  };
+  await assertPhoneFit();
   const canvasPalette = () =>
     page
       .locator(".home-survey__stage")
@@ -2744,6 +2765,7 @@ test("system themes and the full-width replay controls work at phone and desktop
   const tiles = row.getByRole("button", { name: "Google 3D tiles" });
   await tiles.waitFor();
   await page.locator("[data-home-credits]").waitFor();
+  await assertPhoneFit();
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 820 });
     const play = await row.locator("[data-home-play]").boundingBox();
