@@ -294,7 +294,8 @@ struct AnnotationWiringTests {
     @Test func packAndGrantPickersStayAttachedToTheirOwnWindow() throws {
         let window = try source("UI/AnnotationWindow.swift")
         #expect(window.contains("beginSheetModal(for: window)"))
-        #expect(window.contains("controller?.window = window"))
+        #expect(window.contains("override func viewDidMoveToWindow()"))
+        #expect(window.contains("controller.window = window"))
         #expect(!window.contains("panel.runModal()"))
     }
 

@@ -13,6 +13,7 @@
 
 import Foundation
 import Testing
+import simd
 
 @testable import VelocityVisualiser
 
@@ -284,6 +285,56 @@ struct PackFolderAccessTests {
         #expect(first.session == nil)
         #expect(!first.isOpening)
         #expect(second.packName == secondPack.lastPathComponent)
+    }
+
+    @Test func undoDuringReplacementKeepsTheEditedSessionAndItsGrant() async throws {
+        let first = try PackFixture.writeLabellable()
+        let replacement = try PackFixture.write()
+        defer {
+            removePack(first)
+            removePack(replacement)
+        }
+        let proposals = ProposalLayerStore(pack: try AnnotationPack.open(directory: first))
+        try proposals.save([], algorithm: "cluster_chain")
+        try proposals.save([], algorithm: "persistent_voxels")
+
+        let firstFolder = first.deletingLastPathComponent()
+        let replacementFolder = replacement.deletingLastPathComponent()
+        let (access, bookmarking, _) = makeAccess()
+        try access.remember(firstFolder)
+        let (requests, requestAnchor) = AsyncStream<CheckedContinuation<URL?, Never>>.makeStream()
+        let controller = AnnotationController(
+            folderAccess: access,
+            askForFolder: { _ in await withCheckedContinuation { requestAnchor.yield($0) } })
+        defer { controller.close() }
+
+        await controller.openGeneratedPack(at: first)
+        let opened = try #require(controller.session)
+        opened.operatorName = "dd"
+        _ = opened.createObject(objectClass: "car")
+        let lasso = SelectionPolygon(rectFrom: simd_float2(0, 0), to: simd_float2(3, 3))
+        try #require(opened.select(polygon: lasso, mode: .replace))
+        try #require(opened.save())
+        #expect(opened.canonicalSelection == [0, 1, 2])
+        #expect(opened.navigationGuard() == nil)
+
+        let waiting = Task { await controller.openGeneratedPack(at: replacement) }
+        var iterator = requests.makeAsyncIterator()
+        let request = try #require(await iterator.next())
+        #expect(controller.isOpening)
+        opened.undo()
+        #expect(opened.canonicalSelection.isEmpty)
+        #expect(opened.navigationGuard() != nil)
+        request.resume(returning: replacementFolder)
+        await waiting.value
+
+        #expect(controller.session === opened)
+        #expect(!controller.isOpening)
+        #expect(opened.canonicalSelection.isEmpty)
+        #expect(opened.navigationGuard() != nil)
+        #expect(opened.lastError?.contains(replacement.lastPathComponent) == true)
+        #expect(bookmarking.started == [firstFolder.path, replacementFolder.path])
+        #expect(bookmarking.stopped == [replacementFolder.path])
     }
 
     @Test func aLaterPackInARememberedFolderOpensWithoutAsking() async throws {

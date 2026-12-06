@@ -1,1 +1,2 @@
 - Made Visualiser pack and access pickers specific to one annotation window, added opening by folder path, and kept alternate review windows responsive during loading.
+- Gave the last focused annotation window control of the shared replay loop and kept any edits made while a replacement pack was loading.

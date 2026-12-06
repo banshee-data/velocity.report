@@ -269,7 +269,9 @@ its first save. It is information only, and blocks nothing.
 
 **Loop this pack's frames**, on by default, keeps a playing main view inside the pack: when it
 runs past the pack's last frame, or off the end of the recording, it is sent back to the first.
-Space plays and pauses the main view. A paused main view is left wherever you put it. While the
+When several annotation windows are open, the last one you focused controls this loop, even after
+you return to the main view. Other windows can still follow the replay where it overlaps their
+packs. Space plays and pauses the main view. A paused main view is left wherever you put it. While the
 main view plays, this window follows as many frames as leave the 3D view responsive, and skips
 the rest; paused, it follows every frame.
 

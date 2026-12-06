@@ -101,6 +101,7 @@ func annotationFramingHalfHeight(
     @Published var lastError: String?
 
     @Published private(set) var isOpening = false
+    let windowID = UUID()
     weak var window: NSWindow?
 
     private let folderAccess: PackFolderAccess
@@ -221,6 +222,14 @@ func annotationFramingHalfHeight(
             guard openingID == id else { return }
             let prepared = try await Self.prepareMembership(pack, readOnlyReason: access.reason)
             guard openingID == id else { return }
+            // Menu commands can still edit the previous session while the
+            // replacement is loading. Recheck before dropping that session.
+            guard session?.navigationGuard() == nil else {
+                report(
+                    "Save your edits or finish the current operation before opening \(directory.lastPathComponent)."
+                )
+                return
+            }
             let opened = try AnnotationSession(pack: prepared.store.pack, prepared: prepared)
             releaseSession()
             grant = newGrant
@@ -358,26 +367,28 @@ struct AnnotationWindow: View {
             }
         }.disabled(controller.isOpening).overlay(alignment: .bottom) {
             if controller.isOpening { ProgressView("Opening annotation pack…").padding(12) }
-        }.background { AnnotationWindowAttachment(controller: controller) }.frame(
-            minWidth: 1180, minHeight: 700
-        ).navigationTitle(
-            // The pack's window position is not shown: the app does not read
-            // the clip job's windows, so it does not know it.
-            AnnotationWindowTitle.format(
-                clip: openPackClip, pack: controller.packName, runID: packRunID)
-        ).task(id: sessionID) {
-            packClip = nil
-            guard let session = sessionID, let runID = packRunID else { return }
-            let name = await appState.runBrowserState.clipName(forRun: runID)
-            // Another pack opened meanwhile: this task was cancelled, and its
-            // answer is not that pack's.
-            guard !Task.isCancelled, session == sessionID, let name else { return }
-            packClip = (session, name)
-        }.sheet(isPresented: $showGenerateSheet, onDismiss: openPendingPack) {
-            GenerateAnnotationPackSheet { pendingPack = $0 }
-        }.sheet(isPresented: $showPathSheet, onDismiss: openPendingPack) {
-            AnnotationPackPathSheet { pendingPack = $0 }
-        }.onDisappear { controller.close() }
+        }.background { AnnotationWindowAttachment(controller: controller, appState: appState) }
+            .frame(minWidth: 1180, minHeight: 700).navigationTitle(
+                // The pack's window position is not shown: the app does not read
+                // the clip job's windows, so it does not know it.
+                AnnotationWindowTitle.format(
+                    clip: openPackClip, pack: controller.packName, runID: packRunID)
+            ).task(id: sessionID) {
+                packClip = nil
+                guard let session = sessionID, let runID = packRunID else { return }
+                let name = await appState.runBrowserState.clipName(forRun: runID)
+                // Another pack opened meanwhile: this task was cancelled, and its
+                // answer is not that pack's.
+                guard !Task.isCancelled, session == sessionID, let name else { return }
+                packClip = (session, name)
+            }.sheet(isPresented: $showGenerateSheet, onDismiss: openPendingPack) {
+                GenerateAnnotationPackSheet { pendingPack = $0 }
+            }.sheet(isPresented: $showPathSheet, onDismiss: openPendingPack) {
+                AnnotationPackPathSheet { pendingPack = $0 }
+            }.onDisappear {
+                appState.annotationReplayFocus.remove(controller.windowID)
+                controller.close()
+            }
     }
 
     private func openPendingPack() {
@@ -415,10 +426,12 @@ struct AnnotationWindow: View {
 /// Gets the window of this particular annotation scene rather than the current key window.
 private struct AnnotationWindowAttachment: NSViewRepresentable {
     var controller: AnnotationController
+    var appState: AppState
 
     func makeNSView(context: Context) -> Anchor {
         let view = Anchor()
         view.controller = controller
+        view.appState = appState
         return view
     }
 
@@ -426,10 +439,21 @@ private struct AnnotationWindowAttachment: NSViewRepresentable {
 
     final class Anchor: NSView {
         weak var controller: AnnotationController?
+        weak var appState: AppState?
+        private var keyWindowObserver: AnyCancellable?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            controller?.window = window
+            keyWindowObserver = nil
+            guard let controller, let appState else { return }
+            controller.window = window
+            let id = controller.windowID
+            appState.annotationReplayFocus.remove(id)
+            guard let window else { return }
+            if window.isKeyWindow { appState.annotationReplayFocus.activate(id) }
+            keyWindowObserver = NotificationCenter.default.publisher(
+                for: NSWindow.didBecomeKeyNotification, object: window
+            ).sink { [weak appState] _ in appState?.annotationReplayFocus.activate(id) }
         }
     }
 }
@@ -549,7 +573,9 @@ struct AnnotationWorkspace: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                MainViewLink(session: session, appState: appState, scene: scene)
+                MainViewLink(
+                    session: session, appState: appState, scene: scene,
+                    windowID: controller.windowID)
                 Divider()
                 AnnotationPane(session: session, column: .objects)
             }.frame(width: AnnotationPane.columnWidth)
