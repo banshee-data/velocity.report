@@ -1745,6 +1745,8 @@ section {
   margin-top: 0.6rem;
 }
 .home-survey__tracks {
+  /* Imagery status can add or remove a row while the toggle keeps focus. */
+  overflow-anchor: none;
   border-top: 1px solid var(--line-2);
   background: var(--panel);
   padding: 0.5rem var(--site-edge) 0.25rem;
