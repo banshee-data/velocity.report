@@ -274,7 +274,9 @@ Anything older than 8 quarters (about two years) is dropped.
   together with its repository, and a clone borrowing objects from one beside it
   (`git clone --shared`, `objects/info/alternates`), record absolute paths, as does a
   symlink with an absolute target inside the folder; a relative symlink leading outside it
-  (`../evidence`) is made absolute in the copy. In each copy
+  (`../evidence`) is made absolute in the copy, and an absolute `lfs.storage` inside the
+  folder is pointed at the copy. `w` refuses a changed symlink whose target depends on where
+  the checkout is (absolute inside it, or relative out of it); use `l`. In each copy
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,
   which cannot be repaired.

@@ -491,6 +491,45 @@ def repair_links(src: str, dest: str, links: List[str]) -> str:
     return ""
 
 
+def _git_configs(root: str) -> List[str]:
+    """config files of the repositories in root: its own .git and each nested checkout's."""
+    dirs = [root] + [d for d, _ in nested_checkouts(root)]
+    return [
+        os.path.join(d, ".git", "config")
+        for d in dirs
+        if os.path.isfile(os.path.join(d, ".git", "config"))
+    ]
+
+
+def inner_lfs_storage(src: str) -> List[str]:
+    """Repository config files inside src whose lfs.storage is an absolute path inside src:
+    the copy would keep its LFS objects in the source (relative paths follow the copy).
+    """
+    root = os.path.realpath(src)
+    found = []
+    for cfg in _git_configs(root):
+        rc, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
+        v = os.path.expanduser(v.strip())
+        if rc == 0 and os.path.isabs(v) and _inside(os.path.realpath(v), root):
+            found.append(os.path.relpath(cfg, root))
+    return found
+
+
+def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
+    """Point each copied lfs.storage at the same place under dest, and check it is there."""
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel in configs:
+        cfg = os.path.join(real, rel)
+        _, v = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
+        old = os.path.realpath(os.path.expanduser(v.strip()))
+        new = os.path.join(real, os.path.relpath(old, root))
+        rc, _ = run(["git", "config", "--file", cfg, "lfs.storage", new])
+        _, got = run(["git", "config", "--file", cfg, "--get", "lfs.storage"])
+        if rc or got.strip() != new or (os.path.isdir(old) and not os.path.isdir(new)):
+            return f"could not repair lfs.storage in the copied {rel}"
+    return ""
+
+
 def inner_alternates(src: str) -> List[str]:
     """objects/info/alternates files inside src naming an absolute object directory inside
     src: a clone borrowing objects from a repository moved with it. Relative entries stay
@@ -1100,6 +1139,12 @@ def work_paths(src: str) -> List[str]:
             )
         if xy == "??" and not os.path.lexists(p):
             raise WorkNotSaveable(f"untracked {path!r} cannot be found to save")
+        if os.path.islink(p) and _link_repair(p, os.path.realpath(src)):
+            # Restored into a fresh clone elsewhere, the link would still name the source
+            # (an absolute path inside it) or resolve somewhere else (a relative path out).
+            raise WorkNotSaveable(
+                f"{path} is a symlink whose target depends on where this checkout is"
+            )
         if os.path.islink(p) or os.path.isfile(p):
             attrs = xattrs(p)
             if attrs:
@@ -1710,10 +1755,13 @@ def _apply_step(
             )
         alternates = inner_alternates(src)
         abs_links = inner_absolute_links(src)
+        lfs_stores = inner_lfs_storage(src)
         for t in targets:
             if packed and t.startswith(nas):
-                if inner or alternates or abs_links:
-                    what = (inner and inner[0][0]) or (alternates or abs_links)[0]
+                if inner or alternates or abs_links or lfs_stores:
+                    what = (inner and inner[0][0]) or (
+                        alternates or abs_links or lfs_stores
+                    )[0]
                     return False, (
                         f"{what} records absolute paths a tar cannot repair - use l, or "
                         "--no-pack"
@@ -1758,6 +1806,11 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_links"] = abs_links
+            if lfs_stores:
+                problem = repair_lfs_storage(src, t, lfs_stores)
+                if problem:
+                    return False, problem
+                receipt["repaired_lfs_storage"] = lfs_stores
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's

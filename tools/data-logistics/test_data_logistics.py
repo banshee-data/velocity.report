@@ -2044,6 +2044,45 @@ class TwentyFifthReviewRegressionTests(Base):
         self.assertEqual(plain[0], str(self.tmp / "roots"))
 
 
+class TwentySixthReviewRegressionTests(Base):
+    def test_save_refuses_a_link_that_depends_on_the_checkout_path(self):
+        work = self.repo_with_remote()
+        os.symlink(work / "a.txt", work / "abs-link")
+        with self.assertRaises(dl.WorkNotSaveable):
+            dl.work_paths(str(work))
+        os.remove(work / "abs-link")
+        os.symlink("a.txt", work / "rel-link")  # relative inside: fine
+        self.assertEqual(dl.work_paths(str(work)), ["rel-link"])
+
+    def test_internal_lfs_storage_follows_the_copy(self):
+        work = self.repo_with_remote()
+        store = work / ".git/custom-lfs"
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        git(work, "config", "lfs.storage", str(store))
+        make_tree(work, {}, old=True)
+        self.assertEqual(dl.inner_lfs_storage(str(work)), [".git/config"])
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        copy = (self.tmp / "lidar/wt").resolve()
+        got = subprocess.run(
+            ["git", "config", "--get", "lfs.storage"],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(got, str(copy / ".git/custom-lfs"))
+
+
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):
         self.assertTrue(dl.ignored_status("?? web/node_modules"))
