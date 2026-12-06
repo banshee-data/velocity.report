@@ -12,6 +12,7 @@ struct IdentityReviewInspector: View {
     @State private var isOpening = false
 
     private var selected: String? { appState.selectedTrackID }
+    private var reviewed: IdentityJournal? { review.draft ?? review.journal }
     private var sources: [String] { review.sourceIDs(selected: selected) }
     private var currentTrack: String? {
         selected.flatMap { review.rotation?.sources[$0] == nil ? nil : $0 }
@@ -85,9 +86,18 @@ struct IdentityReviewInspector: View {
                     Spacer(minLength: 2)
                     Text(support(rotation.sources[id])).font(.caption)
                 }
-                if review.showReviewed, let journal = review.journal {
+                if review.showReviewed, let journal = reviewed, rotation.sources[id] != nil {
                     assignmentLabel(journal.assignment(trackID: id, at: rotation.timestamp))
                 }
+            }
+            if review.showReviewed, let journal = reviewed, sources.count == 2,
+                sources.allSatisfy({ rotation.sources[$0] != nil }),
+                case .linked(let identity) = journal.assignment(
+                    trackID: sources[0], at: rotation.timestamp),
+                journal.assignment(trackID: sources[1], at: rotation.timestamp) == .linked(identity)
+            {
+                Text("Both sources claim this identity at the same rotation.").font(.caption)
+                    .foregroundStyle(.orange)
             }
             if sources.isEmpty {
                 Text("Select a track in Tracked Objects or click its box or trail.").font(.caption)
@@ -137,7 +147,7 @@ struct IdentityReviewInspector: View {
                 Text("Raw").tag(false)
                 Text("Reviewed").tag(true)
             }.pickerStyle(.segmented)
-            if review.showReviewed, let journal = review.journal, let currentTrack,
+            if review.showReviewed, let journal = reviewed, let currentTrack,
                 let rotation = review.rotation,
                 case .linked(let object) = journal.assignment(
                     trackID: currentTrack, at: rotation.timestamp)
@@ -168,14 +178,26 @@ struct IdentityReviewInspector: View {
             TextField("Physical object ID (optional)", text: $objectName)
             TextField("Reviewer", text: $author)
             TextField("Decision reason", text: $reason)
-            HStack {
-                Button("Link spans") { save(.link) }.disabled(
-                    review.marks.values.filter { $0.last != nil }.count < 2)
-                Button("Split here") { save(.split) }.disabled(!hasMarkedSelection)
-                Button("Flag false") { save(.falseDetection) }.disabled(!hasMarkedSelection)
-            }.disabled(!canSave)
-            Button("Undo last decision") { save(.undo) }.disabled(
-                !canSave || review.journal?.active.last == nil)
+            if review.draft != nil {
+                HStack {
+                    Button("Save decision") { commitPreview() }
+                    Button("Discard preview") { review.discardDraft() }
+                }
+            } else {
+                HStack {
+                    Button("Link spans") { preview(.link) }.disabled(
+                        review.marks.values.filter { $0.last != nil }.count < 2)
+                    Button("Split here") { preview(.split) }.disabled(!hasMarkedSelection)
+                    Button("Flag false") { preview(.falseDetection) }.disabled(!hasMarkedSelection)
+                }.disabled(!canSave)
+                Button("Undo last decision") { preview(.undo) }.disabled(
+                    !canSave || review.journal?.active.last == nil)
+            }
+            if let split = review.journal?.active.last(where: { $0.kind == .split }),
+                let boundary = split.spans.dropFirst().first?.startNs
+            {
+                Button("Jump to last split") { appState.seekToTimestamp(boundary) }
+            }
         }
     }
 
@@ -275,12 +297,18 @@ struct IdentityReviewInspector: View {
             directory: support.appendingPathComponent("VelocityVisualiser/IdentityReview"))
     }
 
-    private func save(_ kind: IdentityDecision.Kind) {
+    private func preview(_ kind: IdentityDecision.Kind) {
         do {
-            try review.save(
+            try review.preview(
                 kind, selected: selected, objectName: objectName, author: author, reason: reason,
                 store: makeStore())
         } catch { review.message = error.localizedDescription }
+    }
+
+    private func commitPreview() {
+        do { try review.saveDraft(store: makeStore()) } catch {
+            review.message = error.localizedDescription
+        }
     }
 }
 
@@ -293,58 +321,68 @@ private struct IdentityEvidenceMap: View {
     let journal: IdentityJournal?
 
     var body: some View {
-        Canvas { context, size in
-            let ids = Set([pinned, selected].compactMap { $0 })
-            let pair = (frame.tracks?.tracks ?? []).filter { ids.contains($0.trackID) }
-            let centre =
-                pair.isEmpty
-                ? fallbackCentre
-                : pair.reduce(SIMD2<Float>.zero) { $0 + SIMD2($1.boxCentreX, $1.boxCentreY) }
-                    / Float(pair.count)
-            let scale = min(size.width, size.height) / 24
-            func project(_ point: SIMD2<Float>) -> CGPoint {
-                CGPoint(
-                    x: size.width / 2 + CGFloat(point.x - centre.x) * scale,
-                    y: size.height / 2 - CGFloat(point.y - centre.y) * scale)
+        Canvas { context, size in paint(context, size: size) }.background(Color.black)
+            .accessibilityLabel("Top view of recorded returns and selected track boxes")
+    }
+
+    private func paint(_ context: GraphicsContext, size: CGSize) {
+        let ids = Set([pinned, selected].compactMap { $0 })
+        let pair: [Track] = (frame.tracks?.tracks ?? []).filter { ids.contains($0.trackID) }
+        let centre: SIMD2<Float>
+        if pair.isEmpty {
+            centre = fallbackCentre
+        } else {
+            let sum = pair.reduce(into: SIMD2<Float>.zero) { total, track in
+                total += SIMD2<Float>(track.boxCentreX, track.boxCentreY)
             }
-            let bounds = CGRect(origin: .zero, size: size)
-            if let cloud = frame.pointCloud, cloud.hasValidPointLayout {
-                var returns = Path()
-                for i in cloud.x.indices {
-                    let point = project(SIMD2(cloud.x[i], cloud.y[i]))
-                    if bounds.contains(point) {
-                        returns.addRect(CGRect(x: point.x, y: point.y, width: 1, height: 1))
-                    }
+            centre = sum / Float(pair.count)
+        }
+        let scale = min(size.width, size.height) / 24
+        let bounds = CGRect(origin: .zero, size: size)
+        func project(_ point: SIMD2<Float>) -> CGPoint {
+            CGPoint(
+                x: size.width / 2 + CGFloat(point.x - centre.x) * scale,
+                y: size.height / 2 - CGFloat(point.y - centre.y) * scale)
+        }
+
+        if let cloud = frame.pointCloud, cloud.hasValidPointLayout {
+            var returns = Path()
+            for i in cloud.x.indices {
+                let point = project(SIMD2<Float>(cloud.x[i], cloud.y[i]))
+                if bounds.contains(point) {
+                    returns.addRect(CGRect(x: point.x, y: point.y, width: 1, height: 1))
                 }
-                context.fill(returns, with: .color(.white.opacity(0.35)))
             }
-            for labelled in mask?.points ?? [] {
-                let point = project(labelled.position)
-                guard bounds.contains(point) else { continue }
-                let dot = CGRect(x: point.x - 1, y: point.y - 1, width: 3, height: 3)
-                context.fill(
-                    Path(ellipseIn: dot), with: .color(labelled.reviewed ? .purple : .yellow))
-            }
-            for track in pair {
-                let placement = journal?.assignment(
-                    trackID: track.trackID, at: frame.timestampNanos)
-                guard placement != .excluded else { continue }
-                let origin = SIMD2(track.boxCentreX, track.boxCentreY)
-                let heading = track.bboxHeadingRad != 0 ? track.bboxHeadingRad : track.headingRad
-                let along = SIMD2(cos(heading), sin(heading)) * (track.bboxLength / 2)
-                let across = SIMD2(-sin(heading), cos(heading)) * (track.bboxWidth / 2)
-                let corners = [
-                    origin + along + across, origin + along - across, origin - along - across,
-                    origin - along + across,
-                ]
-                var outline = Path()
-                outline.addLines(corners.map(project))
-                outline.closeSubpath()
-                context.stroke(
-                    outline, with: .color(track.trackID == pinned ? .orange : .cyan),
-                    style: StrokeStyle(lineWidth: 2, dash: track.misses == 0 ? [] : [4, 3]))
-            }
-        }.background(.black).accessibilityLabel(
-            "Top view of recorded returns and selected track boxes")
+            context.fill(returns, with: .color(Color.white.opacity(0.35)))
+        }
+        for labelled in mask?.points ?? [] {
+            let point = project(labelled.position)
+            guard bounds.contains(point) else { continue }
+            let dot = CGRect(x: point.x - 1, y: point.y - 1, width: 3, height: 3)
+            let colour: Color = labelled.reviewed ? .purple : .yellow
+            context.fill(Path(ellipseIn: dot), with: .color(colour))
+        }
+        for track in pair {
+            let placement = journal?.assignment(trackID: track.trackID, at: frame.timestampNanos)
+            if placement != .excluded { drawBox(track, in: context, project: project) }
+        }
+    }
+
+    private func drawBox(
+        _ track: Track, in context: GraphicsContext, project: (SIMD2<Float>) -> CGPoint
+    ) {
+        let origin = SIMD2<Float>(track.boxCentreX, track.boxCentreY)
+        let heading = track.bboxHeadingRad != 0 ? track.bboxHeadingRad : track.headingRad
+        let along = SIMD2<Float>(cos(heading), sin(heading)) * (track.bboxLength / 2)
+        let across = SIMD2<Float>(-sin(heading), cos(heading)) * (track.bboxWidth / 2)
+        let front = origin + along
+        let back = origin - along
+        let corners = [front + across, front - across, back - across, back + across]
+        var outline = Path()
+        outline.addLines(corners.map(project))
+        outline.closeSubpath()
+        let colour: Color = track.trackID == pinned ? .orange : .cyan
+        let style = StrokeStyle(lineWidth: 2, dash: track.misses == 0 ? [] : [4, 3])
+        context.stroke(outline, with: .color(colour), style: style)
     }
 }
