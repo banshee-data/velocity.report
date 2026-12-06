@@ -1,0 +1,1 @@
+- Added reviewed stop lines and editable directed approach zones to the native Street Painter, with revision-bound export and observed bumper scoring. See [directed approach stop zone](../../ui/visualiser/gerardus-alignment.md#directed-approach-stop-zone).

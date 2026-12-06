@@ -563,3 +563,54 @@ The site lists use bounded popovers with search and a close control, and dismiss
 on Escape or application deactivation. Check both the toolbar and Alignment
 selectors while replay frames are arriving and after bringing another app to
 the front; a passing RPC test does not establish native popup behaviour.
+
+### Directed approach stop zone
+
+In **Paint streets**, choose **Stop line** with a Gerardus server advertising street-use
+rules version 2. For the first Broderick approach, identify both ends of the paint across
+the reviewed lane using independent measured evidence. Enter the measurement source or
+asset revision and save. Select the saved line, choose the directed approach lane and
+crossing polygon, then choose **Create approach zone**. The directed lane segment nearest the stop-line midpoint
+supplies the travel direction. Check it before placing the zone.
+
+The initial depth is 4.5 m. Adjust the initial depth or drag the upstream polygon vertices
+after creation. Save with an author and reopen the zone to inspect the stored shape. Its
+downstream edge follows the two pinned line endpoints. Gerardus records the feature and
+row IDs of the line, lane and crossing. Updating a source requires reviewing its zone
+again before export.
+
+Select a zone or travel lane and use **Add to selection** to preview a compatible second
+saved feature. **Apply merged preview** replaces the pair in one undoable edit. Zone union
+requires overlapping polygons with matching tags and a single outline. Lane joins accept
+ordered shared endpoints or vertex runs with matching tags. The retained revision records
+both input IDs and revisions. Move a line by placing its first endpoint, or extend a travel
+lane at either end. The stop-line tool represents a single measured lane span.
+
+Export the current Gerardus site-frame GeoJSON collection with the accepted recording
+placement. The resulting record includes the stored polygon, full source features, their
+row IDs, the placement and a content digest. The broad survey display has its own outline.
+
+```sh
+python3 tools/s2-archive/directed_stop_zone.py site-street-use.json ZONE_ID placement.json
+```
+
+Pass `--observations FILE --max-gap-s SECONDS` to score one pass against that revision.
+Each observation supplies increasing `time_s`, `observed`, `same_direction`, a measured
+site-frame `front_xy` and unsigned `speed_mph`. Emit missing observations explicitly.
+The approach minimum uses same-direction bumper observations inside the saved zone, up
+to and including the stop line. Once a directed observation is past the line, that
+minimum is frozen. A slowdown outside the zone does not count. Two uninterrupted
+zero-speed samples 0.5 s apart on the line record 0.5 s of observed dwell; an isolated
+zero can set the minimum to 0 mph but adds no dwell.
+
+Crosswalk entry speed is separate. It uses the first observed sample inside the
+crosswalk, at or downstream of the line, only when a preceding observed sample outside
+the crosswalk brackets entry within the allowed gap. A valid entry can be reported even
+if no approach minimum was observed. A hidden entry remains unknown, even if the track
+later leaves and re-enters the crosswalk.
+
+The automated tests cover scoring and revision provenance on fixtures. They do not
+verify the physical Broderick stop line. Before publishing a score, verify both painted
+endpoints against independent measurements, record that evidence with the saved line,
+and verify the recording placement and the source of bumper positions and directions.
+If measurement uncertainty changes the result, leave it unscored.
