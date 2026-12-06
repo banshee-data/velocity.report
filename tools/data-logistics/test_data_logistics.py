@@ -1988,6 +1988,47 @@ class TwentyThirdReviewRegressionTests(Base):
                         os.readlink(offload / "session/normal"), "sub/local.bin"
                     )
 
+    def test_bare_repository_with_outside_worktree_keeps_selected_folder(self):
+        for nested in (False, True):
+            with self.subTest(nested=nested):
+                base = self.tmp / str(nested)
+                base.mkdir()
+                seed = base / "seed"
+                seed.mkdir()
+                git(seed, "init", "-q")
+                (seed / "source.txt").write_text("initial")
+                git(seed, "add", "source.txt")
+                git(seed, "commit", "-q", "-m", "initial")
+                session = base / "session"
+                bare = session / "bare" if nested else session
+                git(base, "clone", "-q", "--bare", str(seed), str(bare))
+                worktree = base / "outside"
+                git(bare, "worktree", "add", "-q", "--detach", str(worktree), "HEAD")
+                (worktree / "source.txt").write_text("unpublished")
+                git(worktree, "add", "source.txt")
+                git(worktree, "commit", "-q", "-m", "unpublished")
+                make_tree(session, {}, old=True)
+                out = base / "lidar"
+                with mock.patch.object(dl, "pr_states", NO_PRS):
+                    ok, why = dl.apply_step(
+                        dl.Step(str(session), "lidar"),
+                        str(out),
+                        "",
+                        log=lambda s: None,
+                        snapshot=NOBODY,
+                        links=[],
+                    )
+                self.assertFalse(ok)
+                self.assertIn(str(worktree), why)
+                self.assertTrue(bare.exists())
+                self.assertFalse((out / "session").exists())
+                self.assertEqual(
+                    subprocess.check_output(
+                        ["git", "show", "HEAD:source.txt"], cwd=worktree
+                    ),
+                    b"unpublished",
+                )
+
 
 class FormatTests(unittest.TestCase):
     def test_ignored_status(self):

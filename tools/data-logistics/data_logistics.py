@@ -341,15 +341,15 @@ def hidden_tracked(path: str) -> List[str]:
     return found
 
 
-def external_worktrees(path: str) -> List[str]:
-    """Worktrees registered to the repository at path that lie outside it and still exist.
-    They keep their commits and index in this repository's .git, so it must not go first.
+def external_worktrees(path: str, selected_root: Optional[str] = None) -> List[str]:
+    """Existing registered worktrees outside the selected folder (by default the repo).
+    They keep their commits and index in this Git store, so it must not go first.
     """
     # -z: a path may itself contain a newline, which would split a line-based record.
     rc, out = run(["git", "worktree", "list", "--porcelain", "-z"], cwd=path)
     if rc:
         return ["(git worktree list failed)"]
-    real = os.path.realpath(path)
+    real = os.path.realpath(selected_root or path)
     found = []
     for line in out.split("\0"):
         if line.startswith("worktree "):
@@ -379,6 +379,13 @@ def nested_checkouts(src: str) -> List[Tuple[str, str]]:
                 found.append((d, _outside_worktree(os.path.join(d, ".git"), root)))
         elif ".git" in files and d != root:
             found.append((d, _outside_gitdir(d, root)))
+        elif "HEAD" in files and "objects" in dirs and "worktrees" in dirs:
+            # A bare Git store has its admin directories at the root, not under .git.
+            outside = external_worktrees(d, root)
+            found.append(
+                (d, f"{d} has outside worktree {outside[0]}" if outside else "")
+            )
+            dirs[:] = [n for n in dirs if n not in ("objects", "refs", "worktrees")]
     return found
 
 
