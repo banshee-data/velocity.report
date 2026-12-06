@@ -118,8 +118,11 @@ vehicle eligible for the histogram contributes once, at its whole-track peak.
 
 Trajectories are translucent, speed-coloured strips projected onto the independent road
 surface. Box outlines gain weight at 15 and 30 mph, the fill steps through 15%, 25%, 35%
-and 45% opacity, and the crimson tier adds a ground halo. The extreme box fill breathes
-once every 3.6 seconds during playback and stays steady when paused or with reduced motion.
+and 45% opacity, and the crimson tier adds a ground halo. From 30 mph the box also carries a
+striped beam that extends into the sky. Crimson stripes descend while playback runs and stay
+still with reduced motion. At 40 mph and above, the stripes are steady grey and white. The
+extreme box fill breathes once every 3.6 seconds during playback and stays steady when paused
+or with reduced motion.
 Google tile materials dim to 65% brightness and 40% saturation in the display pass.
 
 ### Track telemetry

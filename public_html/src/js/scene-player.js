@@ -49,6 +49,7 @@ import {
   surveyTrackColour,
 } from "./scene-colours.js";
 import { MPS_TO_MPH, formatSurveyTrackId } from "./survey-model.js";
+import { SPEED_HARM_HIGH_MPH } from "./speed-harm.js";
 import {
   formatTrackSpeed,
   hasSampledTrackSpeed,
@@ -65,9 +66,11 @@ import {
   createTrackGrounding,
   createTrackBoxGeometry,
   createTrackBoxMaterials,
+  createTrackSpeedBeam,
   placeTrackBox,
   trackBoxAnchor,
   trackBoxSize,
+  SPEED_BEAM_STRIPE_SPACING_M,
   TRACK_FILL_OPACITY,
   TRACK_OUTLINE_OPACITY,
 } from "./scene-track-box.js";
@@ -102,6 +105,9 @@ import {
 
 const VEHICLE_RIBBON_OPACITY = 0.9;
 const MIN_TRAIL_SPEED_MPS = 1 / MPS_TO_MPH;
+// Keep the legacy downward animation at two red stripes per second.
+const SPEED_BEAM_DRIFT_MPS = 2 * SPEED_BEAM_STRIPE_SPACING_M;
+const EXTREME_BEAM_GREY = 0x8a8a8a;
 
 function belowTrailSpeed(track) {
   return Number.isFinite(track.spd) && track.spd < MIN_TRAIL_SPEED_MPS;
@@ -510,7 +516,13 @@ export class TrackVisual {
   constructor(
     scene,
     colour,
-    { foreground = false, emphasiseTrails = false, createOutline } = {},
+    {
+      foreground = false,
+      emphasiseTrails = false,
+      createOutline,
+      speedBeamHeight = 0,
+      speedBeamPhase,
+    } = {},
   ) {
     this.colour = colour;
     this.foreground = foreground;
@@ -543,6 +555,9 @@ export class TrackVisual {
     this.segmentLines = new Map();
     this.ribbon = null;
     this.halo = null;
+    this.speedBeam = null;
+    this.speedBeamHeight = speedBeamHeight;
+    this.speedBeamPhase = speedBeamPhase;
     this.segmentMode = false;
     this.trailPoints = [];
     this.trailCapacity = 0;
@@ -600,6 +615,7 @@ export class TrackVisual {
         .add(this.fill.position);
       this.halo.scale.set(size[0] / 2 + 0.75, 1, size[2] / 2 + 0.75);
     }
+    this._sizeSpeedBeam();
   }
 
   _ensureTrailCapacity(count) {
@@ -758,6 +774,43 @@ export class TrackVisual {
       this.halo.renderOrder = 0.5;
       this.edges.parent?.add(this.halo);
     }
+    if (this.speedBeamHeight > 0 && band?.from >= SPEED_HARM_HIGH_MPH) {
+      if (!this.speedBeam) {
+        this.speedBeam = createTrackSpeedBeam(
+          this.fill.geometry,
+          this.speedBeamHeight,
+          this.speedBeamPhase,
+        );
+        this.edges.add(this.speedBeam);
+        this._sizeSpeedBeam();
+      }
+      const uniforms = this.speedBeam.material.uniforms;
+      const extreme = band.key === "extreme";
+      uniforms.colour.value.setHex(band.colour);
+      if (extreme) uniforms.baseColour.value.setHex(EXTREME_BEAM_GREY);
+      else
+        uniforms.baseColour.value
+          .copy(uniforms.colour.value)
+          .multiplyScalar(0.45);
+      uniforms.drift.value = extreme ? 0 : 1;
+    }
+    this._syncSpeedBeamVisibility();
+  }
+
+  _sizeSpeedBeam() {
+    if (!this.speedBeam) return;
+    // The parent's local Y already carries the box height and its up axis.
+    const height = this.speedBeamHeight / this.edges.scale.y;
+    this.speedBeam.scale.y = height;
+    this.speedBeam.position.y = (1 + height) / 2;
+  }
+
+  _syncSpeedBeamVisibility() {
+    if (this.speedBeam)
+      this.speedBeam.visible =
+        this.boxesVisible &&
+        this.harmBand?.from >= SPEED_HARM_HIGH_MPH &&
+        !this.trailHighlighted;
   }
 
   setSpeedPulse(pulse) {
@@ -788,6 +841,7 @@ export class TrackVisual {
     this.trail.visible = false;
     if (this.ribbon) this.ribbon.visible = false;
     if (this.halo) this.halo.visible = false;
+    if (this.speedBeam) this.speedBeam.visible = false;
     for (const line of this.segmentLines.values()) line.visible = false;
   }
 
@@ -847,6 +901,7 @@ export class TrackVisual {
       highlighted ||
       this.sceneryTrails
     );
+    this._syncSpeedBeamVisibility();
   }
 
   setOpacity(opacity) {
@@ -854,6 +909,8 @@ export class TrackVisual {
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
     this._syncFillOpacity();
     if (this.halo) this.halo.material.opacity = 0.42 * opacity;
+    if (this.speedBeam)
+      this.speedBeam.material.uniforms.opacity.value = opacity;
     if (this.ribbon)
       this.ribbon.material.opacity = this._trailOpacity(VEHICLE_RIBBON_OPACITY);
     this.outline?.setOpacity(
@@ -872,6 +929,7 @@ export class TrackVisual {
     this.fill.visible = visible && (!outlineOnly || this.trailHighlighted);
     this.boxesVisible = visible;
     this._syncHaloVisibility();
+    this._syncSpeedBeamVisibility();
     this._syncTrailVisibility();
   }
 
@@ -903,6 +961,9 @@ export class TrackVisual {
 
   dispose(scene) {
     this.outline?.dispose();
+    this.speedBeam?.removeFromParent();
+    // The beam borrows the fill's cube geometry.
+    this.speedBeam?.material.dispose();
     for (const o of [
       this.edges,
       this.fill,
@@ -1591,9 +1652,11 @@ export async function mountScenePlayer({
   }
   const beamUp = new THREE.Vector3(...surveyBasis.up);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const speedBeamPhase = { value: 0 };
   let speedPulse = 1;
   let speedPulseTime = 0;
   let hasExtremeBox = false;
+  let hasRedBeam = false;
   let viewRevision = 0;
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
@@ -2012,6 +2075,7 @@ export async function mountScenePlayer({
     sceneryCamera?.reset();
     if (invalidatePending) viewRevision++;
     hasExtremeBox = false;
+    hasRedBeam = false;
     for (const v of visuals.values()) v.dispose(scene);
     visuals.clear();
     for (const el of labels.values()) el.remove();
@@ -2096,6 +2160,7 @@ export async function mountScenePlayer({
       sceneryCamera?.mode !== "chase" &&
       reviewFrame.tr?.some(({ id }) => isHighlighted(id));
     hasExtremeBox = false;
+    hasRedBeam = false;
     featuredVisual = undefined;
     for (const t of reviewFrame.tr ?? []) {
       const trackDisplay = ui.trackDisplay?.(t.id);
@@ -2127,6 +2192,8 @@ export async function mountScenePlayer({
           foreground: featured,
           emphasiseTrails: ui.wireframe,
           createOutline,
+          speedBeamHeight: camera.far * 2,
+          speedBeamPhase,
         });
         visuals.set(t.id, v);
       }
@@ -2153,6 +2220,7 @@ export async function mountScenePlayer({
       v.setOpacity(featured ? 1 : opacity);
       v.setVisible(state.boxesVisible, false);
       v.setTrailVisible(state.trailsVisible);
+      hasRedBeam ||= speedBand?.key === "high" && !highlightTrail;
       const trail = trailsByTrack?.get(t.id) ?? [];
       const highlightColour = highlightTrail ? SHORT_TRAIL_COLOUR : undefined;
       if (trail.at(-1)?.section)
@@ -2636,14 +2704,17 @@ export async function mountScenePlayer({
     const wallDt = Math.min(Math.max(raw, 0), MAX_WALL_STEP_SEC);
     lastWall = now;
     const animateSpeed =
-      state.playing &&
-      state.boxesVisible &&
-      hasExtremeBox &&
-      !reducedMotion.matches;
-    speedPulseTime = animateSpeed
+      state.playing && state.boxesVisible && !reducedMotion.matches;
+    const redDashMoving = animateSpeed && hasRedBeam;
+    if (redDashMoving)
+      speedBeamPhase.value =
+        (speedBeamPhase.value + wallDt * SPEED_BEAM_DRIFT_MPS) %
+        SPEED_BEAM_STRIPE_SPACING_M;
+    const pulseMoving = animateSpeed && hasExtremeBox;
+    speedPulseTime = pulseMoving
       ? (speedPulseTime + wallDt) % EXTREME_SPEED_PULSE_SECONDS
       : 0;
-    const nextPulse = animateSpeed ? extremeSpeedPulse(speedPulseTime) : 1;
+    const nextPulse = pulseMoving ? extremeSpeedPulse(speedPulseTime) : 1;
     const pulseChanged = nextPulse !== speedPulse;
     if (pulseChanged) {
       speedPulse = nextPulse;
@@ -2722,7 +2793,13 @@ export async function mountScenePlayer({
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
     const chaseMoving = sceneryCamera?.advance(wallDt);
-    if (viewDirty || scenery?.active || pulseChanged || chaseMoving) {
+    if (
+      viewDirty ||
+      scenery?.active ||
+      redDashMoving ||
+      pulseChanged ||
+      chaseMoving
+    ) {
       viewDirty = false;
       render();
     }
