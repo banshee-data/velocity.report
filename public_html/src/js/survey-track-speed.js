@@ -1,26 +1,11 @@
-import { roadUserKind, SCENE_COLOURS } from "./scene-colours.js";
+import { roadUserKind } from "./scene-colours.js";
 import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
+import {
+  SPEED_HARM_BANDS as TRACK_SPEED_BANDS,
+  getSpeedHarmBand as trackSpeedBand,
+} from "./speed-harm.js";
 
-export const TRACK_SPEED_BANDS = [
-  ["near-stop", 0, "0–<0.1", 0xffc45c],
-  ["slow", 0.1, "0.1–<5", SCENE_COLOURS.walking],
-  ["moderate", 5, "5–<10", SCENE_COLOURS.surveyCycle],
-  ["under", 10, "10–<20", SCENE_COLOURS.surveyCarSlow],
-  ["over", 20, "20–<30", SCENE_COLOURS.surveyCarFast],
-  ["high", 30, "30–<40", SCENE_COLOURS.surveyCarHigh],
-  ["extreme", 40, "40+", SCENE_COLOURS.surveyCarExtreme],
-].map(([key, from, label, colour]) => ({
-  key,
-  from,
-  label,
-  colour,
-  css: `#${colour.toString(16).padStart(6, "0")}`,
-}));
-
-export function trackSpeedBand(speed, mphPerUnit = 1) {
-  if (!Number.isFinite(speed) || speed < 0) return null;
-  return TRACK_SPEED_BANDS.findLast(({ from }) => speed >= from / mphPerUnit);
-}
+export { TRACK_SPEED_BANDS, trackSpeedBand };
 
 /** Use the same sampled-speed label in badges, cards and graph details. */
 export function formatTrackSpeed(mph) {

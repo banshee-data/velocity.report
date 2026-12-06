@@ -6,12 +6,13 @@
  */
 import {
   PERCENTILES,
-  SURVEY_SPEED_BANDS,
   SURVEY_SPEED_THRESHOLD_MPH,
   surveySpeedTier,
   validLimit,
 } from "./survey-model.js";
 import { SCENE_CSS_COLOURS, SURVEY_CAR_CSS_COLOURS } from "./scene-colours.js";
+
+import { speedHarmSegments } from "./speed-harm.js";
 
 export const C = {
   bg: SCENE_CSS_COLOURS.canvas,
@@ -95,21 +96,8 @@ export function shareCeiling(speeds) {
   return Math.max(5, Math.ceil(highest / 5) * 5);
 }
 
-// Colour the speed ranges within a bin while keeping the original height
-// and count. A threshold inside a bin does not imply a finer distribution.
-function speedBinPaints(from, to) {
-  const edges = SURVEY_SPEED_BANDS.map((band) => band.from).filter(
-    (cut) => cut > from && cut < to,
-  );
-  const stops = [from, ...edges, to];
-  return stops.slice(1).map((end, i) => ({
-    start: stops[i],
-    end,
-    tier: surveySpeedTier(stops[i]),
-  }));
-}
-
-const histogramOpacity = (tier) => (tier === "under" ? 0.7 : 0.85);
+const histogramOpacity = (tier) =>
+  ["yield", "human", "neighbourhood"].includes(tier) ? 0.7 : 0.85;
 const overallOpacity = 0.48;
 
 const surveyHistogramLayouts = {
@@ -171,10 +159,10 @@ export function histogramSvg(speed, opts = {}) {
       [label, ...describe].join(", "),
     )}">`,
   );
-  for (const band of speedBinPaints(lo, hi)) {
-    if (band.tier !== "under")
+  for (const { start, end, band } of speedHarmSegments(lo, hi)) {
+    if (start >= SURVEY_SPEED_THRESHOLD_MPH)
       out.push(
-        `<rect x="${n(x(band.start))}" y="${pt}" width="${n(x(band.end) - x(band.start))}" height="${ih}" fill="${C[band.tier]}" opacity=".06"/>`,
+        `<rect x="${n(x(start))}" y="${pt}" width="${n(x(end) - x(start))}" height="${ih}" fill="${band.fillCss}" opacity=".06"/>`,
       );
   }
   if (!compact) {
@@ -208,18 +196,18 @@ export function histogramSvg(speed, opts = {}) {
               : `${share(b)} of vehicles`
         }`,
       );
-      const paints = speedBinPaints(b.from, b.to);
+      const paints = speedHarmSegments(b.from, b.to);
       const binWidth = Math.max(1, x(b.to) - x(b.from) - 2);
       const gap = overall ? Math.min(1, binWidth / 3) : 0;
       const barWidth = overall ? (binWidth - gap) / 2 : binWidth;
       const offset = role === "approach" ? barWidth + gap : 0;
       const barX = (mph) =>
         x(b.from) + 1 + offset + ((mph - b.from) / (b.to - b.from)) * barWidth;
-      for (const { start, end, tier } of paints) {
+      for (const { start, end, band } of paints) {
         const left = n(barX(start));
-        const { opacity } = bandBarStyle(b, null, tier, role);
+        const { opacity, stroke } = bandBarStyle(b, null, band.key, role);
         out.push(
-          `<rect data-band="${b.from}" data-speed-tier="${tier}"${role ? ` data-speed-series="${role}"` : ""} x="${left}" y="${n(top)}" width="${n(barX(end) - left)}" height="${n(pt + ih - top)}" rx="${paints.length === 1 ? 1.5 : 0}" fill="${C[tier]}" opacity="${opacity}"><title>${title}</title></rect>`,
+          `<rect data-band="${b.from}" data-speed-tier="${band.key}"${role ? ` data-speed-series="${role}"` : ""} x="${left}" y="${n(top)}" width="${n(barX(end) - left)}" height="${n(pt + ih - top)}" rx="${paints.length === 1 ? 1.5 : 0}" fill="${band.fillCss}"${stroke ? ` stroke="${stroke}"` : ""} opacity="${opacity}"><title>${title}</title></rect>`,
         );
       }
     }
@@ -481,9 +469,9 @@ export function sparklineSvg(speed, opts = {}) {
     const binWidth = Math.max(0.5, x(end) - x(b.from) - 1);
     const barX = (mph) =>
       x(b.from) + 0.5 + ((mph - b.from) / (end - b.from)) * binWidth;
-    for (const paint of speedBinPaints(b.from, end))
+    for (const paint of speedHarmSegments(b.from, end))
       out.push(
-        `<rect x="${n(barX(paint.start))}" y="${n(height - h)}" width="${n(barX(paint.end) - barX(paint.start))}" height="${n(h)}" fill="${C[paint.tier]}" opacity="${histogramOpacity(paint.tier)}"/>`,
+        `<rect x="${n(barX(paint.start))}" y="${n(height - h)}" width="${n(barX(paint.end) - barX(paint.start))}" height="${n(h)}" fill="${paint.band.fillCss}"${paint.band.key === "extreme" ? ` stroke="${paint.band.css}" stroke-width="0.6"` : ""} opacity="${histogramOpacity(paint.band.key)}"/>`,
       );
   }
   if (limit !== null && limit < hi)
@@ -507,9 +495,10 @@ export function bandBarStyle(
   series,
 ) {
   const multiplier = series === "overall" ? overallOpacity : 1;
+  const edge = tier === "extreme" ? C[tier] : null;
   if (selected === null || selected === undefined)
-    return { opacity: histogramOpacity(tier) * multiplier, stroke: null };
+    return { opacity: histogramOpacity(tier) * multiplier, stroke: edge };
   return bin.from === selected
     ? { opacity: 0.95 * multiplier, stroke: C.text }
-    : { opacity: 0.25 * multiplier, stroke: null };
+    : { opacity: 0.25 * multiplier, stroke: edge };
 }

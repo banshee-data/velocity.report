@@ -502,6 +502,7 @@ async function loadSurveys({
   return {
     families: model.FAMILIES,
     speedThresholdMph: model.SURVEY_SPEED_THRESHOLD_MPH,
+    highSpeedThresholdMph: model.SURVEY_HIGH_SPEED_MPH,
     speedBands: model.SURVEY_SPEED_BANDS,
     trackSpeedBands: TRACK_SPEED_BANDS,
     picker,

@@ -189,8 +189,6 @@ layout: survey.njk
     background: #11181f; color: #fff1ed;
     border: 1px solid rgba(242, 80, 75, 0.55);
   }
-  .scene-label[data-speed-tone] { color: var(--speed-band); }
-  .scene-label[data-speed-tone="extreme"] { background: var(--speed-band); color: #000; }
   .scene-stage__overlay {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     margin: 0; padding: 1.5rem; text-align: center; color: #cfe3e8;
@@ -487,9 +485,7 @@ layout: survey.njk
           {% if not stopReview %}
           <div class="scene-timeline__key" id="scene-timeline-key">
             <span class="scene-timeline__axis">Above</span>
-            {% for band in surveys.speedBands | reverse %}
-            <span><i class="sv-swatch" data-speed-tone="{{ band.key }}"></i>{{ band.label }}</span>
-            {% endfor %}
+            {% include "speed-harm-legend.njk" %}
             <span class="scene-timeline__axis">Below</span>
             <span><i style="background:var(--scene-walking)"></i>Walking</span>
             <span><i style="background:var(--scene-survey-cycle)"></i>Cycling</span>

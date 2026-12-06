@@ -383,9 +383,16 @@ test("survey timeline bands average the per-frame counts using current vehicle s
   try {
     const { byId } = await loadSurveys({ scenesDir: root, index: INDEX });
     assert.deepEqual(byId.x.latest.vehicleTimelineBands, [
-      { under: 0.5, over: 1.5, high: 0.5, extreme: 0.5 },
+      {
+        yield: 0,
+        human: 0,
+        neighbourhood: 0.5,
+        over: 1.5,
+        high: 0.5,
+        extreme: 0.5,
+      },
       null,
-      { under: 0, over: 0, high: 0, extreme: 0 },
+      { yield: 0, human: 0, neighbourhood: 0, over: 0, high: 0, extreme: 0 },
       null,
     ]);
   } finally {

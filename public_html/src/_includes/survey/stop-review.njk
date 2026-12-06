@@ -38,11 +38,8 @@
           <button class="scene-chip stop-review__more" type="button" data-stop-more hidden>Show more tracks</button>
         </div>
       </div>
-      <div class="scene-timeline__key stop-review__legend" id="scene-timeline-key" role="group" aria-label="Track speed bands in miles per hour">
-        <span class="scene-timeline__axis">mph</span>
-        {% for band in surveys.trackSpeedBands %}
-        <span><i aria-hidden="true" style="background:{{ band.css }}"></i>{{ band.label | escape }}</span>
-        {% endfor %}
+      <div class="stop-review__legend" id="scene-timeline-key">
+        {% include "speed-harm-legend.njk" %}
       </div>
     </div>
   </section>

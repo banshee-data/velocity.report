@@ -297,22 +297,6 @@ body:has(.sv-shell) {
   height: 9px;
   border-radius: 2px;
 }
-[data-median-tone="under"],
-[data-speed-tone="under"] {
-  --speed-band: var(--scene-survey-car-slow);
-}
-[data-median-tone="over"],
-[data-speed-tone="over"] {
-  --speed-band: var(--scene-survey-car-fast);
-}
-[data-median-tone="high"],
-[data-speed-tone="high"] {
-  --speed-band: var(--scene-survey-car-high);
-}
-[data-median-tone="extreme"],
-[data-speed-tone="extreme"] {
-  --speed-band: var(--scene-survey-car-extreme);
-}
 .sv-swatch {
   background: var(--speed-band, var(--mute));
 }

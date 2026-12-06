@@ -1524,8 +1524,8 @@ section {
   padding: 0.12rem 0.3rem;
   border: 1px solid #52656c;
   border-radius: 4px;
-  color: #eef6f7;
-  background: #10181f;
+  color: #fff;
+  background: rgb(15 23 42 / 85%);
   font: 600 var(--home-speed-label-size) / 1.2 var(--mono);
   white-space: nowrap;
 }
@@ -1556,9 +1556,6 @@ section {
 }
 .home-survey__labels .scene-label--speed-event[data-track-featured] {
   z-index: 1000002;
-}
-.home-survey__labels .scene-label[data-speed-tone="extreme"] {
-  background: #fff;
 }
 .home-survey__labels button.scene-label {
   pointer-events: auto;
@@ -1760,6 +1757,9 @@ section {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.4rem;
+}
+.home-track__timeline .speed-harm-legend {
+  grid-column: 2;
 }
 .home-track .home-track__play {
   display: grid;

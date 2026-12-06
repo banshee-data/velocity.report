@@ -5,6 +5,7 @@ import {
   truncateMph,
 } from "./survey-model.js";
 import { formatTrackSpeed, trackSpeedBand } from "./survey-track-speed.js";
+import { SPEED_HARM_BANDS, SPEED_HARM_THRESHOLD_MPH } from "./speed-harm.js";
 import {
   analyseStopFrames,
   captureCadence,
@@ -17,6 +18,21 @@ import {
 const PAGE = 60;
 const SPEED_STEP_MPH = 5;
 const n = (value, digits = 2) => value.toFixed(digits);
+let chartNumber = 0;
+
+function speedGradient(id, upper) {
+  const stop = (speed, colour) =>
+    `<stop offset="${speed / upper}" stop-color="${colour}"/>`;
+  const stops = SPEED_HARM_BANDS.flatMap(({ from, fillCss }, i) =>
+    from > upper
+      ? []
+      : [
+          ...(i ? [stop(from, SPEED_HARM_BANDS[i - 1].fillCss)] : []),
+          stop(from, fillCss),
+        ],
+  );
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="95" y2="21">${stops.join("")}</linearGradient></defs>`;
+}
 
 function speedValue(mph) {
   if (mph == null) return "—";
@@ -87,7 +103,9 @@ export function timeChart(
     (max, row) => Math.max(max, (row.speed + SPEED_ROUNDING) * MPS_TO_MPH),
     0,
   );
-  const steps = Math.max(1, Math.ceil(peak / SPEED_STEP_MPH));
+  const steps = Math.ceil(
+    Math.max(SPEED_HARM_THRESHOLD_MPH, peak) / SPEED_STEP_MPH,
+  );
   const upper = steps * SPEED_STEP_MPH;
   const left = 34;
   const right = width - 16;
@@ -96,16 +114,13 @@ export function timeChart(
   const point = (row) =>
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
   const encounter = markBox ? track.encounter : null;
-  const traces = new Map();
-  for (let i = 1; i < samples.length; i++) {
-    const newer = samples[i];
-    if (newer.gap) continue;
-    // Match the trail's colour for the newer sample.
-    const band = trackSpeedBand(newer.speed, MPS_TO_MPH);
-    if (!traces.has(band)) traces.set(band, []);
-    traces.get(band).push(`M${point(samples[i - 1])}L${point(newer)}`);
+  const runs = [];
+  for (const row of samples) {
+    if (!runs.length || row.gap) runs.push([]);
+    runs.at(-1).push(row);
   }
-  let marks = "";
+  const gradient = `stop-speed-scale-${++chartNumber}`;
+  let marks = speedGradient(gradient, upper);
   if (encounter) {
     const startTime = Math.max(chartStart, encounter.approach.start.time);
     const endTime = Math.min(end, encounter.approach.end.time);
@@ -121,6 +136,15 @@ export function timeChart(
       marks += `<text class="stop-speed-tick" x="${left - 5}" y="${n(axisY + 3, 1)}" text-anchor="end">${speed}</text>`;
   }
   marks += `<text x="${left}" y="12">mph</text>`;
+  const harmY = y(SPEED_HARM_THRESHOLD_MPH);
+  marks += line(
+    left,
+    harmY,
+    right,
+    harmY,
+    'class="stop-harm-threshold" data-stop-harm-threshold stroke-dasharray="4 3"',
+  );
+  marks += `<text class="stop-harm-threshold-label" x="${right}" y="${n(harmY - 4, 1)}" text-anchor="end">${SPEED_HARM_THRESHOLD_MPH} mph harm threshold</text>`;
   const elapsed = end - start;
   const labelEveryTick = Math.max(
     1,
@@ -139,13 +163,17 @@ export function timeChart(
   const endpoint = Number(elapsed.toFixed(1));
   if (!elapsed || x(end) - left >= 24)
     marks += `<text class="stop-time-tick" x="${n(x(end), 1)}" y="110" text-anchor="end">${endpoint}s</text>`;
-  for (const [band, segments] of traces)
-    marks += `<path class="stop-series" data-stop-speed-tier="${band.key}" stroke="${band.css}" d="${segments.join(" ")}"/>`;
-  if (!traces.size)
-    for (const row of samples) {
+  for (const run of runs) {
+    if (run.length === 1) {
+      const [row] = run;
       const band = trackSpeedBand(row.speed, MPS_TO_MPH);
-      marks += `<circle cx="${n(x(row.time), 1)}" cy="${n(y(row.speed * MPS_TO_MPH), 1)}" r="2" fill="${band.css}"/>`;
+      marks += `<circle cx="${n(x(row.time), 1)}" cy="${n(y(row.speed * MPS_TO_MPH), 1)}" r="2" fill="${band.fillCss}"/>`;
+      continue;
     }
+    const path = `M${run.map(point).join("L")}`;
+    marks += `<path data-stop-speed-area fill="url(#${gradient})" fill-opacity=".18" d="${path}L${n(x(run.at(-1).time), 1)},95L${n(x(run[0].time), 1)},95Z"/>`;
+    marks += `<path class="stop-series" stroke="url(#${gradient})" d="${path}"/>`;
+  }
   const counted = samples.filter((row) =>
     markBox ? row.inMinimumBox : row.lane,
   );
@@ -165,13 +193,11 @@ export function timeChart(
     if (markBox)
       marks += trackSpeedCallout(event, mph, markerX, markerY, width);
     const band = trackSpeedBand(speed, MPS_TO_MPH);
-    const colour =
-      event === "minimum" && band.key !== "near-stop" ? "#fff" : band.css;
     const title =
       event === "minimum"
         ? "Track minimum inside the scoring box"
         : "Track maximum";
-    marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="none" stroke="${colour}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
+    marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="${band.fillCss}" stroke="${band.css}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
   if (inChart(encounter?.closest.time)) {
     const { time, distance } = encounter.closest;

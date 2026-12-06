@@ -17,7 +17,7 @@ import {
   marinaDisplayLanes,
   marinaStraightBoxYaw,
 } from "../marina-travel-lanes.js";
-import { formatSurveyTrackId } from "../survey-model.js";
+import { formatSurveyTrackId, MPS_TO_MPH } from "../survey-model.js";
 import {
   inMarinaMinimumArea,
   marinaLaneAt,
@@ -231,9 +231,9 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
   assert.equal(survey.timeAt(34), 10);
   assert.match(
     survey.html,
-    /data-stop-speed-tier="near-stop" stroke="#ffc45c"/,
+    /gradientUnits="userSpaceOnUse"[^>]*y1="95" y2="21"/,
   );
-  assert.match(survey.html, /class="stop-track-minimum"[^>]+stroke="#ffc45c"/);
+  assert.match(survey.html, /class="stop-track-minimum"[^>]+stroke="#10B981"/);
   const home = timeChart(track, 460, {
     markBox: true,
     startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
@@ -242,15 +242,43 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
   assert.equal(home.timeAt(444), 15);
   assert.equal(home.x(11.49), null);
   assert.match(home.html, /text-anchor="start">1.5s/);
-  assert.doesNotMatch(
-    home.html,
-    /data-stop-speed-tier="near-stop"|data-stop-minimum-callout/,
-  );
+  assert.doesNotMatch(home.html, /data-stop-minimum-callout/);
   assert.equal(
     timeChart({ ...track, end: 11, samples: samples.slice(0, 2) }, 460, {
       startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
     }).timeAt,
     null,
+  );
+});
+
+test("track telemetry maps the gradient, fill and extrema to the shared mph scale", () => {
+  const samples = [0, 2, 15, 20, 30, 40, 49].map((mph, time) => ({
+    time,
+    speed: mph / MPS_TO_MPH,
+    usable: true,
+  }));
+  const track = {
+    start: 0,
+    end: 6,
+    samples,
+    trackMinimum: samples[0],
+    trackMaximum: samples[5],
+  };
+  const { html } = timeChart(track, 480, { markBox: true });
+  assert.match(html, /offset="0.3" stop-color="#F59E0B"/);
+  assert.match(html, /offset="0.4" stop-color="#F97316"/);
+  assert.match(html, /offset="0.6" stop-color="#EF4444"/);
+  assert.match(html, /data-stop-speed-area fill="url\(#stop-speed-scale-/);
+  assert.match(html, /class="stop-series" stroke="url\(#stop-speed-scale-/);
+  assert.match(html, /data-stop-harm-threshold stroke-dasharray="4 3"/);
+  assert.match(html, /20 mph harm threshold/);
+  assert.match(
+    html,
+    /class="stop-track-minimum"[^>]*fill="#10B981" stroke="#10B981"/,
+  );
+  assert.match(
+    html,
+    /class="stop-track-maximum"[^>]*fill="#EF4444" stroke="#FFFFFF"/,
   );
 });
 

@@ -26,13 +26,13 @@ test("positions are metres east and north of the city origin", () => {
 });
 
 test("a P98 above 30 takes precedence over the P50 colour", () => {
-  assert.equal(pinTone(19.99), "under");
+  assert.equal(pinTone(19.99), "neighbourhood");
   assert.equal(pinTone(20), "over");
   assert.equal(pinTone(22.6), "over");
   assert.equal(pinTone(19.99, true), "high");
   assert.equal(pinTone(22.6, true), "high");
   assert.equal(pinTone(null), "none");
-  assert.equal(pinTone(19.9, null), "under");
+  assert.equal(pinTone(19.9, null), "neighbourhood");
   assert.equal(pinTone(22.6, null), "over");
   assert.ok(pinHeight(26) > pinHeight(20));
   assert.equal(pinHeight(null), 0);
@@ -78,7 +78,7 @@ test("picker sites need a position; only published playback opens", () => {
     [
       ["a", true, "over", "Sep 2026"],
       ["b", false, "none", null],
-      ["d", false, "under", "Sep 2026"],
+      ["d", false, "neighbourhood", "Sep 2026"],
     ],
   );
 });

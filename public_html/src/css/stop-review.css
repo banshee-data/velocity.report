@@ -62,3 +62,37 @@
   stroke: #66d9d0;
   stroke-width: 1.5;
 }
+.speed-harm-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.55rem;
+  color: var(--text-soft, var(--soft));
+  font: 0.67rem/1.35 var(--mono);
+}
+.speed-harm-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  white-space: nowrap;
+}
+.speed-harm-legend i {
+  display: inline-block;
+  width: 0.56rem;
+  height: 0.56rem;
+  border: 1px solid var(--speed-band);
+  border-radius: 2px;
+  background: var(--speed-fill);
+}
+.scene-label[data-speed-badge] {
+  background: rgb(15 23 42 / 85%);
+  color: #fff;
+  font-family: var(--mono);
+}
+.stop-harm-threshold {
+  stroke: currentColor;
+  opacity: 0.48;
+}
+.stop-review__chart .stop-harm-threshold-label {
+  font-size: 9px;
+}

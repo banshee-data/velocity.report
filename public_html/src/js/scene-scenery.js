@@ -214,7 +214,6 @@ export function mountSceneScenery({
   const { key } = panel.dataset;
   let request = 0;
   let layer = null;
-  let createOutline = null;
   const roadCasings = [];
   let firstTileMs;
   let enabledAt;
@@ -274,7 +273,6 @@ export function mountSceneScenery({
     layer = null;
     for (const casing of roadCasings.splice(0)) casing.dispose();
     resetCutaway();
-    createOutline = null;
     setImageryToggle(toggle, false);
     creditBar.hidden = true;
     credits.textContent = "";
@@ -306,11 +304,9 @@ export function mountSceneScenery({
     firstTileMs = undefined;
     lastStatsAt = -Infinity;
     try {
-      const {
-        createSceneryLayer,
-        createTrackOutline,
-        createRoadMarkingCasing,
-      } = await import(/* @vite-ignore */ SCENERY_BUNDLE);
+      const { createSceneryLayer, createRoadMarkingCasing } = await import(
+        /* @vite-ignore */ SCENERY_BUNDLE
+      );
       if (current !== request || signal.aborted) return;
       layer = createSceneryLayer({
         key,
@@ -320,7 +316,6 @@ export function mountSceneScenery({
       for (const mark of roadMarks)
         roadCasings.push(createRoadMarkingCasing(mark));
       resetCutaway();
-      createOutline = createTrackOutline;
       onChange();
     } catch {
       if (current === request)
@@ -351,8 +346,7 @@ export function mountSceneScenery({
       consent?.enableRemembered();
     },
     transferTo(target) {
-      if (!layer || !target?.adopt({ key, layer, createOutline, enabledAt }))
-        return false;
+      if (!layer || !target?.adopt({ key, layer, enabledAt })) return false;
       layer = null;
       stop();
       return true;
@@ -362,7 +356,7 @@ export function mountSceneScenery({
         return false;
       active.layer.moveTo(layerTarget(++request));
       layer?.dispose();
-      ({ layer, createOutline, enabledAt } = active);
+      ({ layer, enabledAt } = active);
       resetCutaway();
       consent.inheritAcknowledgment();
       setImageryToggle(toggle, true);
@@ -401,11 +395,11 @@ export function mountSceneScenery({
           ? "Google 3D imagery is visible."
           : "Loading Google 3D imagery…";
       showStatus(message, d.tileFailure || !d.visible);
-      const outline = d.visible ? createOutline : null;
-      if (!stats || diagnosticsPanel.hidden) return outline;
+      const visible = d.visible > 0;
+      if (!stats || diagnosticsPanel.hidden) return visible;
       const now = performance.now();
       if (d.visible && firstTileMs === undefined) firstTileMs = now - enabledAt;
-      if (now - lastStatsAt < 250) return outline;
+      if (now - lastStatsAt < 250) return visible;
       lastStatsAt = now;
       const { render, memory } = renderer.info;
       stats.textContent = [
@@ -419,7 +413,7 @@ export function mountSceneScenery({
         `Last draw ${render.calls} calls · ${render.triangles} triangles`,
         `Renderer resources ${memory.geometries} geometries · ${memory.textures} textures`,
       ].join("\n");
-      return outline;
+      return visible;
     },
   };
 }

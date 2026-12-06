@@ -735,6 +735,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
       return {
         size: parseFloat(computed.fontSize),
         colour: computed.color,
+        border: computed.borderTopColor,
         opacity: Number(computed.opacity),
       };
     });
@@ -743,7 +744,8 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(Math.abs(popup.x + popup.width / 2 - top.x - top.width / 2) < 1);
   assert.ok(popup.y > top.y + top.height);
   const popupStyle = await style(minimum);
-  assert.equal(popupStyle.colour, "rgb(255, 196, 92)");
+  assert.equal(popupStyle.colour, "rgb(255, 255, 255)");
+  assert.equal(popupStyle.border, "rgb(16, 185, 129)");
   assert.ok(
     Math.abs(popupStyle.size / (await style(speed)).size - 1.12) < 0.01,
   );
@@ -1638,7 +1640,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(await miniChart.getByText(/^LIMIT: \d+$/).isVisible());
   assert.equal(
     await miniChart.getByText("P98", { exact: true }).getAttribute("fill"),
-    "#dc7840",
+    "#F97316",
   );
   assert.ok(
     await page
@@ -1648,7 +1650,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.ok(
     await page
       .locator(".sv-lens__stats .sv-lens__over:visible")
-      .evaluate((node) => getComputedStyle(node).color === "rgb(220, 120, 64)"),
+      .evaluate((node) => getComputedStyle(node).color === "rgb(249, 115, 22)"),
   );
   assert.equal(
     await page.locator(".sv-lens__eyebrow:visible").textContent(),
@@ -1658,7 +1660,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
   assert.equal(await medianPoint.textContent(), "18.9");
   assert.equal(
     await medianPoint.evaluate((node) => getComputedStyle(node).color),
-    "rgb(56, 189, 248)",
+    "rgb(245, 158, 11)",
   );
   for (const role of ["over", "p85", "p98"]) {
     const stat = page.locator(`.sv-lens__stats .sv-lens__${role}:visible`);
@@ -1677,7 +1679,7 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
         node.dataset.speedTone,
         getComputedStyle(node.querySelector("dd")).color,
       ]),
-    ["high", "rgb(242, 95, 92)"],
+    ["high", "rgb(239, 68, 68)"],
   );
   assert.ok(
     await page
@@ -2038,7 +2040,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   });
   await walker.press("Enter");
   assert.equal(await walker.getAttribute("aria-pressed"), "true");
-  await checkSpeedGrid(5);
+  await checkSpeedGrid(20);
   const carSpeed = page.locator(".scene-label").filter({
     hasText: /^12\.0 mph$/,
   });
@@ -2137,7 +2139,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     1,
   );
   const legend = page.locator("#scene-timeline-key");
-  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
   assert.ok(
     await page
       .getByRole("slider", { name: /Track counts by speed/ })
@@ -2240,39 +2242,36 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     await page.locator("[data-survey-repeat] + [data-survey-next]").count(),
     1,
   );
-  const segments = await chart
-    .locator(".stop-series")
-    .evaluateAll((paths) =>
-      paths.map((element) => [
-        element.dataset.stopSpeedTier,
-        element.getAttribute("stroke"),
-        element.getAttribute("d"),
-      ]),
-    );
-  assert.deepEqual(
-    segments.map(([tier, colour]) => [tier, colour]),
-    [
-      ["near-stop", "#ffc45c"],
-      ["slow", "#10b981"],
-      ["moderate", "#bc98f2"],
-      ["under", "#38bdf8"],
-      ["over", "#dc7840"],
-      ["high", "#f25f5c"],
-      ["extreme", "#ffffff"],
-    ],
-  );
-  assert.equal(
-    segments.reduce(
-      (count, [, , trace]) => count + trace.split("L").length - 1,
+  const stops = await chart
+    .locator("linearGradient stop")
+    .evaluateAll((nodes) => [
+      ...new Set(nodes.map((stop) => stop.getAttribute("stop-color"))),
+    ]);
+  assert.deepEqual(stops, [
+    "#10B981",
+    "#06B6D4",
+    "#F59E0B",
+    "#F97316",
+    "#EF4444",
+  ]);
+  const series = chart.locator(".stop-series");
+  for (const path of await series.all()) {
+    assert.match(await path.getAttribute("stroke"), /^url\(#stop-speed-scale-/);
+  }
+  const segments = await series.evaluateAll((paths) =>
+    paths.reduce(
+      (count, path) => count + path.getAttribute("d").split("L").length - 1,
       0,
     ),
-    7,
   );
+  assert.equal(segments, 7);
+  assert.equal(await chart.locator("[data-stop-harm-threshold]").count(), 1);
+  assert.equal(await legend.locator("[data-speed-tone]").count(), 6);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await chart.waitFor({ state: "visible" });
   await checkSpeedGrid(50);
-  assert.ok(await legend.getByText("5–<10", { exact: true }).isVisible());
+  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
   await checkLayout();
   assert.ok(await survey.getByText("SURVEY", { exact: true }).isVisible());
   assert.ok(await share.isVisible());

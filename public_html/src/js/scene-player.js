@@ -48,12 +48,10 @@ import {
   roadUserKind,
   sceneTrackColour,
   surveyTrackColour,
-  SURVEY_CAR_COLOURS,
 } from "./scene-colours.js";
 import {
   MPS_TO_MPH,
   surveySpeedText,
-  surveySpeedTier,
   formatSurveyTrackId,
 } from "./survey-model.js";
 import {
@@ -66,7 +64,7 @@ import {
   extremeSpeedPulse,
   updateVehicleRibbon,
   vehicleRibbonMaterial,
-  vehicleRearSection,
+  groundRibbonSection,
 } from "./scene-vehicle-ribbon.js";
 import {
   createTrackGrounding,
@@ -107,10 +105,6 @@ import {
   laneWindowsForPart,
 } from "./scene-lane-windows.js";
 
-const VERTICAL = new THREE.Vector3(0, 1, 0);
-const SPEED_BEAM_DASH_SPACING = 8;
-// Keep the existing downward dash motion to two passes per second.
-const SPEED_BEAM_PULSE_MPS = SPEED_BEAM_DASH_SPACING * 2;
 const VEHICLE_RIBBON_OPACITY = 0.9;
 const MIN_TRAIL_SPEED_MPS = 1 / MPS_TO_MPH;
 
@@ -301,7 +295,7 @@ export function buildTrailSegments(
   trackIds,
   buildingMask = null,
   maxGapUs = 500000,
-  vehicleRibbons = false,
+  groundRibbons = false,
   grounding = null,
   reviewTracks = null,
   trackSpeedReview = false,
@@ -325,9 +319,10 @@ export function buildTrailSegments(
       const pose = grounding?.pose(t);
       const point = sceneTrailPoint(t, pose);
       const underReview = reviewTracks?.has(t.id);
-      const speedBand = trackSpeedReview
-        ? trackSpeedBand(t.spd, MPS_TO_MPH)
-        : null;
+      const speedBand =
+        groundRibbons || trackSpeedReview
+          ? trackSpeedBand(t.spd, MPS_TO_MPH)
+          : null;
       if (
         !Number.isFinite(frame.t) ||
         !point.every(Number.isFinite) ||
@@ -363,22 +358,16 @@ export function buildTrailSegments(
         !buildingMask?.crosses(trackBoxAnchor(prior.track), trackBoxAnchor(t));
       const slow = belowTrailSpeed(t);
       const retainLowSpeed = trackSpeedReview || underReview;
-      const vehicle =
-        vehicleRibbons &&
-        (roadUserKind(t.c) === "vehicle" ||
-          (joined && prior.vehicle && (slow || !t.c || t.c === "dynamic")));
-      if (slow && !vehicle && !retainLowSpeed) {
+      if (slow && !groundRibbons && !retainLowSpeed) {
         segments.length = 0;
         previous.delete(t.id);
         continue;
       }
-      // A stopped box can retain its axis while its directed motion is unknown.
-      const heading =
-        slow && joined && prior.vehicle ? (prior.heading ?? t.hdg) : t.hdg;
-      const rear = vehicle
-        ? vehicleRearSection(t, frame.t, pose, grounding, heading)
-        : null;
-      // Suppress a stationary-only run while retaining stops on a moving trail.
+      const heading = slow && joined ? (prior.heading ?? t.hdg) : t.hdg;
+      const section =
+        groundRibbons && speedBand
+          ? groundRibbonSection(t, frame.t, pose, grounding, heading)
+          : null;
       const hasMoved = retainLowSpeed || !slow || (joined && prior.hasMoved);
       if (joined && hasMoved) {
         const style = trailStyle(prior.track, t);
@@ -386,9 +375,9 @@ export function buildTrailSegments(
           style,
           points: [prior.point, point],
           ...(speedBand && { colour: speedBand.colour }),
-          rear:
-            rear && prior.rear && style !== "predicted"
-              ? [prior.rear, rear]
+          section:
+            section && prior.section && style !== "predicted"
+              ? [prior.section, section]
               : null,
         });
       }
@@ -398,11 +387,10 @@ export function buildTrailSegments(
       previous.set(t.id, {
         track: t,
         point,
-        rear,
+        section,
         time: frame.t,
         index,
         key,
-        vehicle,
         heading,
         hasMoved,
       });
@@ -490,7 +478,6 @@ const TRAIL_STYLES = {
 };
 
 const SHORT_TRAIL_COLOUR = 0xff425a;
-const shortTrailColourForSpeed = () => SHORT_TRAIL_COLOUR;
 const ZERO_MINIMUM_OUTLINE = trackSpeedBand(0).css;
 const FOREGROUND_BOX_ORDER = 1000;
 const labelCorner = new THREE.Vector3();
@@ -546,7 +533,7 @@ export class TrackVisual {
   constructor(
     scene,
     colour,
-    { foreground = false, emphasiseTrails = false } = {},
+    { foreground = false, emphasiseTrails = false, createOutline } = {},
   ) {
     this.colour = colour;
     this.foreground = foreground;
@@ -554,7 +541,8 @@ export class TrackVisual {
     this.emphasiseTrails = emphasiseTrails;
     this.sceneryTrails = false;
     this.trailHighlighted = false;
-    this.sceneryOutline = null;
+    this.harmBand = null;
+    this.pulse = 1;
     const geometry = createTrackBoxGeometry();
     const materials = createTrackBoxMaterials(colour);
     this.edges = new THREE.LineSegments(
@@ -562,6 +550,11 @@ export class TrackVisual {
       sceneFade(materials.edges),
     );
     this.fill = new THREE.Mesh(geometry.fill, sceneFade(materials.fill));
+    this.outline = createOutline?.(geometry.edges, colour, 1.25, foreground);
+    if (this.outline) {
+      this.edges.add(this.outline.group);
+      this.edges.material.visible = false;
+    }
     if (foreground) {
       this.fill.renderOrder = FOREGROUND_BOX_ORDER;
       this.edges.renderOrder = FOREGROUND_BOX_ORDER + 1;
@@ -572,8 +565,7 @@ export class TrackVisual {
 
     this.segmentLines = new Map();
     this.ribbon = null;
-    this.speedBeam = null;
-    this.speedBeamActive = false;
+    this.halo = null;
     this.segmentMode = false;
     this.trailPoints = [];
     this.trailCapacity = 0;
@@ -607,8 +599,9 @@ export class TrackVisual {
     if (colour === this.colour) return;
     this.colour = colour;
     this.edges.material.color.setHex(colour);
-    this.sceneryOutline?.setColour(colour);
-    if (!this.trailHighlighted) this.fill.material.color.setHex(colour);
+    this.outline?.setColour(colour);
+    if (!this.trailHighlighted)
+      this.fill.material.color.setHex(this.harmBand?.fill ?? colour);
     this.trail.material.color.setHex(colour);
     const observed = this.segmentLines.get("observed")?.material;
     if (observed && !observed.vertexColors) observed.color.setHex(colour);
@@ -621,6 +614,14 @@ export class TrackVisual {
     for (const obj of [this.edges, this.fill]) {
       obj.visible = true;
       placeTrackBox(obj, anchor, size, t.bh ?? t.hdg ?? 0, pose);
+    }
+    if (this.halo) {
+      this.halo.quaternion.copy(this.fill.quaternion);
+      this.halo.position
+        .set(0, 0.06 - size[1] / 2, 0)
+        .applyQuaternion(this.fill.quaternion)
+        .add(this.fill.position);
+      this.halo.scale.set(size[0] / 2 + 0.75, 1, size[2] / 2 + 0.75);
     }
   }
 
@@ -733,118 +734,75 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
-  setVehicleRibbon(segments, now, colourForSpeed, pulse = { value: 1 }) {
+  setVehicleRibbon(segments, now, highlightColour) {
     this.setTrailSegments([]);
-    if (!segments.at(-1)?.rear) return false;
+    if (!segments.at(-1)?.section) return;
     if (!this.ribbon) {
       this.ribbonFadeExponent = { value: 1 };
       this.ribbon = new THREE.Mesh(
         new THREE.BufferGeometry(),
-        vehicleRibbonMaterial(pulse, this.ribbonFadeExponent),
+        vehicleRibbonMaterial(this.ribbonFadeExponent),
       );
       this.ribbon.frustumCulled = false;
       this.trail.parent?.add(this.ribbon);
       this._styleRibbon();
       this.setOpacity(this.opacity);
     }
-    const hasExtreme = updateVehicleRibbon(
-      this.ribbon.geometry,
-      segments,
-      now,
-      colourForSpeed,
-    );
+    updateVehicleRibbon(this.ribbon.geometry, segments, now, highlightColour);
     this._syncTrailVisibility();
-    return hasExtreme;
   }
 
-  setSpeedBeam(
-    active,
-    up,
-    length,
-    phase,
-    pose = null,
-    tier = "high",
-    pulse = { value: 1 },
-  ) {
-    this.speedBeamActive = active;
-    if (active) {
-      if (!this.speedBeam) {
-        const colour = new THREE.Color();
-        const material = new THREE.ShaderMaterial({
-          uniforms: {
-            colour: { value: colour },
-            baseColour: { value: new THREE.Color() },
-            extreme: { value: 0 },
-            speedPulse: pulse,
-            length: { value: length },
-            phase,
-          },
-          toneMapped: false,
-          vertexShader: `
-            uniform float length;
-            varying float heightMetres;
-
-            void main() {
-              heightMetres = (position.y + 0.5) * length;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform vec3 colour;
-            uniform vec3 baseColour;
-            uniform float phase;
-            uniform float extreme;
-            uniform float speedPulse;
-            varying float heightMetres;
-
-            void main() {
-              // Adding phase shifts each repeating dash towards the vehicle.
-              float cycle = (heightMetres + phase * (1.0 - extreme)) / ${SPEED_BEAM_DASH_SPACING.toFixed(1)};
-              float distanceFromDash = abs(fract(cycle) - 0.5);
-              float edge = clamp(fwidth(cycle), 0.01, 0.25);
-              float dash = 1.0 - smoothstep(0.18 - edge, 0.18 + edge, distanceFromDash);
-              gl_FragColor = vec4(mix(baseColour, colour, dash) * mix(1.0, speedPulse, extreme), 1.0);
-              #include <colorspace_fragment>
-            }
-          `,
-        });
-        this.speedBeam = new THREE.Mesh(
-          new THREE.BoxGeometry(1, 1, 1),
-          material,
-        );
-        this.edges.parent?.add(this.speedBeam);
-      }
-      const uniforms = this.speedBeam.material.uniforms;
-      if (tier !== this.speedBeamTier) {
-        const extreme = tier === "extreme";
-        uniforms.extreme.value = Number(extreme);
-        uniforms.colour.value.setHex(SURVEY_CAR_COLOURS[tier]);
-        uniforms.baseColour.value
-          .copy(uniforms.colour.value)
-          .multiplyScalar(extreme ? 0.72 : 0.45);
-        this.speedBeamTier = tier;
-      }
-      uniforms.length.value = length;
-      this.speedBeam.scale.set(this.fill.scale.x, length, this.fill.scale.z);
-      this.speedBeam.position.copy(this.fill.position);
-      this.speedBeam.position.addScaledVector(
-        up,
-        (this.fill.scale.y + length) / 2,
+  setSpeedHarmBand(band) {
+    if (this.harmBand === band) return;
+    this.harmBand = band;
+    this.pulse = 1;
+    this.outline?.setWidth(band?.strokeWidth ?? 1.25);
+    if (!this.trailHighlighted)
+      this.fill.material.color.setHex(band?.fill ?? this.colour);
+    if (band?.key === "high" && !this.halo) {
+      const geometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+      const colours = new Float32Array(geometry.attributes.position.count * 4);
+      colours.fill(1, 0, 4);
+      for (let i = 4; i < colours.length; i += 4) colours.fill(1, i, i + 3);
+      geometry.setAttribute("color", new THREE.BufferAttribute(colours, 4));
+      this.halo = new THREE.Mesh(
+        geometry,
+        sceneFade(
+          new THREE.MeshBasicMaterial({
+            color: band.colour,
+            opacity: 0.42,
+            vertexColors: true,
+            depthWrite: false,
+            depthTest: !this.sceneryTrails,
+            side: THREE.DoubleSide,
+          }),
+        ),
       );
-      if (pose) {
-        this.speedBeam.quaternion.copy(this.fill.quaternion);
-      } else {
-        this.speedBeam.quaternion.setFromUnitVectors(VERTICAL, up);
-        this.speedBeam.rotateY(this.fill.rotation.y);
-      }
+      this.halo.renderOrder = 0.5;
+      this.edges.parent?.add(this.halo);
     }
-    this._syncBeamVisibility();
   }
 
-  _syncBeamVisibility() {
-    if (this.speedBeam)
-      this.speedBeam.visible =
-        this.speedBeamActive && this.boxesVisible && this.opacity === 1;
+  setSpeedPulse(pulse) {
+    if (this.harmBand?.key !== "extreme" || pulse === this.pulse) return;
+    this.pulse = pulse;
+    this._syncFillOpacity();
+  }
+
+  _syncFillOpacity() {
+    this.fill.material.opacity = this.trailHighlighted
+      ? 0.78
+      : (this.harmBand?.opacity ?? TRACK_FILL_OPACITY) *
+        this.opacity *
+        this.pulse;
+  }
+
+  _syncHaloVisibility() {
+    if (this.halo)
+      this.halo.visible =
+        this.boxesVisible &&
+        this.harmBand?.key === "high" &&
+        !this.trailHighlighted;
   }
 
   hide() {
@@ -852,24 +810,26 @@ export class TrackVisual {
     this.fill.visible = false;
     this.trail.visible = false;
     if (this.ribbon) this.ribbon.visible = false;
-    if (this.speedBeam) this.speedBeam.visible = false;
+    if (this.halo) this.halo.visible = false;
     for (const line of this.segmentLines.values()) line.visible = false;
   }
 
-  /** A stronger annotation pass while photo scenery is visible. */
-  setSceneryOutline(createOutline) {
-    const sceneryTrails = Boolean(createOutline);
-    if (sceneryTrails === this.sceneryTrails) return;
-    this.sceneryTrails = sceneryTrails;
-    // The homepage's featured box already has a foreground screen outline.
-    if (!this.foreground) {
-      this.sceneryOutline?.dispose();
-      this.sceneryOutline =
-        createOutline?.(this.edges.geometry, this.colour) ?? null;
-      if (this.sceneryOutline) this.edges.add(this.sceneryOutline.group);
-      this.edges.material.visible = !this.sceneryOutline;
-      this.fill.renderOrder = this.sceneryOutline ? 2 : 0;
-    }
+  /** Keep overlays legible over the optional imagery pass. */
+  setSceneryVisible(visible) {
+    if (visible === this.sceneryTrails) return;
+    this.sceneryTrails = visible;
+    this.outline?.setOverImagery(visible);
+    this.fill.material.depthTest = !(
+      visible ||
+      this.foreground ||
+      this.trailHighlighted
+    );
+    this.fill.renderOrder = this.foreground
+      ? FOREGROUND_BOX_ORDER
+      : visible
+        ? 2
+        : 0;
+    if (this.halo) this.halo.material.depthTest = !visible;
     this._styleTrail(this.trail);
     for (const line of this.segmentLines.values()) this._styleTrail(line);
     this._styleRibbon();
@@ -903,21 +863,23 @@ export class TrackVisual {
     if (this.trailHighlighted === highlighted) return;
     this.trailHighlighted = highlighted;
     this.fill.material.color.setHex(
-      highlighted ? SHORT_TRAIL_COLOUR : this.colour,
+      highlighted ? SHORT_TRAIL_COLOUR : (this.harmBand?.fill ?? this.colour),
     );
-    this.fill.material.depthTest = !(this.foreground || highlighted);
+    this.fill.material.depthTest = !(
+      this.foreground ||
+      highlighted ||
+      this.sceneryTrails
+    );
   }
 
   setOpacity(opacity) {
     this.opacity = opacity;
     this.edges.material.opacity = TRACK_OUTLINE_OPACITY * opacity;
-    this._syncBeamVisibility();
-    this.fill.material.opacity = this.trailHighlighted
-      ? 0.78
-      : (this.sceneryOutline ? 0.38 : TRACK_FILL_OPACITY) * opacity;
+    this._syncFillOpacity();
+    if (this.halo) this.halo.material.opacity = 0.42 * opacity;
     if (this.ribbon)
       this.ribbon.material.opacity = this._trailOpacity(VEHICLE_RIBBON_OPACITY);
-    this.sceneryOutline?.setOpacity(
+    this.outline?.setOpacity(
       opacity * sceneRangeOpacity(this.edges.position.length()),
     );
     const trailOpacity = this._trailOpacity(0.7);
@@ -932,7 +894,7 @@ export class TrackVisual {
     this.edges.visible = visible;
     this.fill.visible = visible && (!outlineOnly || this.trailHighlighted);
     this.boxesVisible = visible;
-    this._syncBeamVisibility();
+    this._syncHaloVisibility();
     this._syncTrailVisibility();
   }
 
@@ -963,14 +925,14 @@ export class TrackVisual {
   }
 
   dispose(scene) {
-    this.sceneryOutline?.dispose();
+    this.outline?.dispose();
     for (const o of [
       this.edges,
       this.fill,
       this.trail,
       ...this.segmentLines.values(),
       ...(this.ribbon ? [this.ribbon] : []),
-      ...(this.speedBeam ? [this.speedBeam] : []),
+      ...(this.halo ? [this.halo] : []),
     ]) {
       scene.remove(o);
       o.geometry.dispose();
@@ -1356,9 +1318,11 @@ export async function mountScenePlayer({
   const followingReview = Boolean(session.parts[0]?.header?.following?.summary);
   const surveyTraffic = ui.surveyTraffic && !followingReview;
   const trackSpeedReview = surveyTraffic && ui.trackSpeedReview;
-  const colourForVehicleSpeed = trackSpeedReview
-    ? (mph) => trackSpeedBand(mph)?.colour
-    : (mph) => surveyTrackColour("car", mph);
+  const outlineURL = "../scenery/track-outline.js";
+  const createOutline = surveyTraffic
+    ? (await import(/* @vite-ignore */ outlineURL).catch(() => null))
+        ?.createTrackOutline
+    : null;
   const partSummaryRequests = surveyTraffic
     ? session.parts.map((part, i) =>
         fetchOptionalJSON(
@@ -1653,13 +1617,10 @@ export async function mountScenePlayer({
         contextAvailable && (ui.crosswalkToggle?.checked ?? true);
   }
   const beamUp = new THREE.Vector3(...surveyBasis.up);
-  const beamPhase = { value: 0 };
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const speedPulse = { value: 1 };
+  let speedPulse = 1;
   let speedPulseTime = 0;
-  let hasRedBeam = false;
-  let hasExtremeBeam = false;
-  let hasExtremeRibbon = false;
+  let hasExtremeBox = false;
   let viewRevision = 0;
   const visuals = new Map();
   const pointCloud = new PointCloudVisual(scene);
@@ -1738,21 +1699,19 @@ export async function mountScenePlayer({
     renderedCamera = sceneryCamera?.current(scenery?.active) ?? camera;
     const foregroundOrigin =
       !capture && sceneryCamera?.mode === "aerial" ? origin.position : null;
-    const createOutline = scenery?.update(
-      renderedCamera,
-      foregroundOrigin,
-      sceneryFrame,
+    const sceneryVisible = Boolean(
+      scenery?.update(renderedCamera, foregroundOrigin, sceneryFrame),
     );
     if (ui.wireframe) {
-      groundGroup.visible = !createOutline && state.gridVisible;
+      groundGroup.visible = !sceneryVisible && state.gridVisible;
       if (vectorGroup)
         vectorGroup.visible =
-          !createOutline && state.vectorsVisible && contextAvailable;
+          !sceneryVisible && state.vectorsVisible && contextAvailable;
     }
-    if (createOutline || hadSceneryOutline)
+    if (sceneryVisible || hadSceneryOutline)
       for (const visual of visuals.values())
-        visual.setSceneryOutline(createOutline);
-    hadSceneryOutline = Boolean(createOutline);
+        visual.setSceneryVisible(sceneryVisible);
+    hadSceneryOutline = sceneryVisible;
     setRoadMarkingsOverImagery(lanes, hadSceneryOutline);
     if (surveyLaneGroup)
       setRoadMarkingsOverImagery(surveyLaneGroup.children, hadSceneryOutline);
@@ -1910,7 +1869,8 @@ export async function mountScenePlayer({
             formatTrackSpeed(event.speed * MPS_TO_MPH),
           );
           const colour = trackSpeedBand(event.speed, MPS_TO_MPH).css;
-          el.style.color = el.style.borderColor = colour;
+          el.setAttribute("data-speed-badge", "");
+          el.style.borderColor = colour;
           if (event.id === ui.featuredTrackId) el.dataset.trackFeatured = "";
           ui.labelLayer.appendChild(el);
           badge = el;
@@ -2063,9 +2023,7 @@ export async function mountScenePlayer({
     clearFollowing();
     sceneryCamera?.reset();
     if (invalidatePending) viewRevision++;
-    hasRedBeam = false;
-    hasExtremeBeam = false;
-    hasExtremeRibbon = false;
+    hasExtremeBox = false;
     for (const v of visuals.values()) v.dispose(scene);
     visuals.clear();
     for (const el of labels.values()) el.remove();
@@ -2149,9 +2107,7 @@ export async function mountScenePlayer({
       trackSpeedReview &&
       sceneryCamera?.mode !== "chase" &&
       reviewFrame.tr?.some(({ id }) => isHighlighted(id));
-    hasRedBeam = false;
-    hasExtremeBeam = false;
-    hasExtremeRibbon = false;
+    hasExtremeBox = false;
     featuredVisual = undefined;
     for (const t of reviewFrame.tr ?? []) {
       const trackDisplay = ui.trackDisplay?.(t.id);
@@ -2170,43 +2126,34 @@ export async function mountScenePlayer({
               contextAvailable ? partReplayPeaks[partIndex] : null,
             )
           : null;
-      const speedCodedVehicle =
-        replaySpeed?.vehicle ??
-        (surveyTraffic && roadUserKind(t.c) === "vehicle");
-      const speedBand = trackSpeedReview
-        ? trackSpeedBand(t.spd, MPS_TO_MPH)
+      const speed = replaySpeed?.speed ?? t.spd;
+      const speedBand = surveyTraffic
+        ? trackSpeedBand(speed, MPS_TO_MPH)
         : null;
-      const speedTier = trackSpeedReview
-        ? speedBand?.key
-        : speedCodedVehicle && !reviewing
-          ? surveySpeedTier(replaySpeed?.speed ?? t.spd, MPS_TO_MPH)
-          : null;
       const band =
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      const colour = trackSpeedReview
-        ? (speedBand?.colour ?? SCENE_COLOURS.dynamic)
-        : reviewing
-          ? 0x56d5e8
-          : surveyTraffic
-            ? (SURVEY_CAR_COLOURS[speedTier] ??
-              surveyTrackColour(t.c, replaySpeed?.speed ?? t.spd, MPS_TO_MPH))
-            : band
-              ? Number.parseInt(band.colour.slice(1), 16)
-              : followingReview
-                ? 0x6b7c88
-                : sceneTrackColour(t.c);
+      const colour = surveyTraffic
+        ? surveyTrackColour(t.c, speed, MPS_TO_MPH)
+        : band
+          ? Number.parseInt(band.colour.slice(1), 16)
+          : followingReview
+            ? 0x6b7c88
+            : sceneTrackColour(t.c);
       let v = visuals.get(t.id);
       if (!v) {
         v = new TrackVisual(scene, colour, {
           foreground: featured,
           emphasiseTrails: ui.wireframe,
+          createOutline,
         });
         visuals.set(t.id, v);
       }
       // The recorded class can change while the same track stays visible.
       v.setColour(colour);
+      v.setSpeedHarmBand(speedBand);
+      hasExtremeBox ||= speedBand?.key === "extreme";
       if (featured) featuredVisual = v;
       const pose = surveyGrounding?.pose(t);
       v.update(t, pose);
@@ -2224,39 +2171,13 @@ export async function mountScenePlayer({
       const highlightTrail = trackDisplay === "highlight";
       v.setTrailHighlight(highlightTrail);
       v.setOpacity(featured ? 1 : opacity);
-      v.setVisible(state.boxesVisible, speedCodedVehicle && !reviewing);
+      v.setVisible(state.boxesVisible, false);
       v.setTrailVisible(state.trailsVisible);
       const trail = trailsByTrack?.get(t.id) ?? [];
-      if (
-        speedCodedVehicle &&
-        (trackSpeedReview ? trail.at(-1)?.rear : !reviewing)
-      ) {
-        const hasExtreme = v.setVehicleRibbon(
-          trail,
-          frame.t,
-          highlightTrail ? shortTrailColourForSpeed : colourForVehicleSpeed,
-          speedPulse,
-        );
-        hasExtremeRibbon ||= hasExtreme;
-      } else
-        v.setTrailSegments(
-          trail,
-          highlightTrail ? SHORT_TRAIL_COLOUR : undefined,
-        );
-      const showBeam = speedTier === "high" || speedTier === "extreme";
-      if (showBeam || v.speedBeam) {
-        v.setSpeedBeam(
-          showBeam,
-          beamUp,
-          camera.far * 2,
-          beamPhase,
-          pose,
-          speedTier,
-          speedPulse,
-        );
-        hasRedBeam ||= showBeam && speedTier === "high";
-        hasExtremeBeam ||= showBeam && speedTier === "extreme";
-      }
+      const highlightColour = highlightTrail ? SHORT_TRAIL_COLOUR : undefined;
+      if (trail.at(-1)?.section)
+        v.setVehicleRibbon(trail, frame.t, highlightColour);
+      else v.setTrailSegments(trail, highlightColour);
 
       // Unresolved samples can display the track's recorded motor-vehicle peak.
       if (ui.labelLayer) {
@@ -2323,20 +2244,11 @@ export async function mountScenePlayer({
           const labelBand = ui.trackCards
             ? trackSpeedBand(sampledCurrentMph)
             : speedBand;
-          const labelTier = ui.trackCards ? labelBand?.key : speedTier;
-          label.style.color = trackSpeedReview
-            ? labelTier === "extreme"
-              ? "#000"
-              : (labelBand?.css ?? "")
-            : reviewing
-              ? "#a9eff8"
-              : (band?.colour ?? "");
-          if (labelTier) label.dataset.speedTone = labelTier;
+          label.toggleAttribute("data-speed-badge", Boolean(surveyTraffic));
+          label.style.color = band?.colour ?? "";
+          if (labelBand) label.dataset.speedTone = labelBand.key;
           else delete label.dataset.speedTone;
-          label.style.borderColor =
-            surveyTraffic && (!ui.trackCards || labelTier)
-              ? `#${colour.toString(16).padStart(6, "0")}`
-              : "";
+          label.style.borderColor = labelBand?.css ?? "";
           label.title = ui.trackCards
             ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Grandma" : `track ${formatSurveyTrackId(t.id)}`}`
             : !contextAvailable
@@ -2781,22 +2693,19 @@ export async function mountScenePlayer({
     const wallDt = Math.min(Math.max(raw, 0), MAX_WALL_STEP_SEC);
     lastWall = now;
     const animateSpeed =
-      state.playing && state.boxesVisible && !reducedMotion.matches;
-    const redDashMoving = animateSpeed && hasRedBeam;
-    if (redDashMoving) {
-      beamPhase.value =
-        (beamPhase.value + wallDt * SPEED_BEAM_PULSE_MPS) %
-        SPEED_BEAM_DASH_SPACING;
-    }
-    const slowPulseMoving =
-      animateSpeed &&
-      (hasExtremeBeam || (state.trailsVisible && hasExtremeRibbon));
-    speedPulseTime = slowPulseMoving
+      state.playing &&
+      state.boxesVisible &&
+      hasExtremeBox &&
+      !reducedMotion.matches;
+    speedPulseTime = animateSpeed
       ? (speedPulseTime + wallDt) % EXTREME_SPEED_PULSE_SECONDS
       : 0;
-    const nextPulse = slowPulseMoving ? extremeSpeedPulse(speedPulseTime) : 1;
-    const pulseChanged = nextPulse !== speedPulse.value;
-    speedPulse.value = nextPulse;
+    const nextPulse = animateSpeed ? extremeSpeedPulse(speedPulseTime) : 1;
+    const pulseChanged = nextPulse !== speedPulse;
+    if (pulseChanged) {
+      speedPulse = nextPulse;
+      for (const visual of visuals.values()) visual.setSpeedPulse(speedPulse);
+    }
 
     if (
       surveyDeparture &&
@@ -2870,13 +2779,7 @@ export async function mountScenePlayer({
     // an orbit, a pan, a zoom, a resize. This is what keeps the viewport live
     // while playback is paused.
     const chaseMoving = sceneryCamera?.advance(wallDt);
-    if (
-      viewDirty ||
-      scenery?.active ||
-      redDashMoving ||
-      pulseChanged ||
-      chaseMoving
-    ) {
+    if (viewDirty || scenery?.active || pulseChanged || chaseMoving) {
       viewDirty = false;
       render();
     }

@@ -1,5 +1,6 @@
 const fs = require("fs");
 const { createHash } = require("node:crypto");
+const { basename } = require("node:path");
 const { gunzipSync } = require("node:zlib");
 const syntaxHighlight = require("@11ty/eleventy-plugin-syntaxhighlight");
 const markdownIt = require("markdown-it");
@@ -148,32 +149,32 @@ module.exports = async function (eleventyConfig) {
   const threeVersion = JSON.parse(
     fs.readFileSync("node_modules/three/package.json", "utf8"),
   ).version;
-  let sceneryBundle;
-  if (googleSceneryEnabled) {
-    const { outputFiles } = await require("esbuild").build({
-      entryPoints: ["scenery/google-tiles.js"],
-      bundle: true,
-      minify: true,
-      format: "esm",
-      target: ["chrome120", "firefox124", "safari17.4"],
-      write: false,
-      plugins: [
-        {
-          name: "shared-three",
-          setup(build) {
-            build.onResolve({ filter: /^three$/ }, () => ({
-              path: "../vendor/three/three.module.js",
-              external: true,
-            }));
-          },
+  const { outputFiles: viewerBundles } = await require("esbuild").build({
+    entryPoints: [
+      "scenery/track-outline.js",
+      ...(googleSceneryEnabled ? ["scenery/google-tiles.js"] : []),
+    ],
+    outdir: "viewer",
+    bundle: true,
+    minify: true,
+    format: "esm",
+    target: ["chrome120", "firefox124", "safari17.4"],
+    write: false,
+    plugins: [
+      {
+        name: "shared-three",
+        setup(build) {
+          build.onResolve({ filter: /^three$/ }, () => ({
+            path: "../vendor/three/three.module.js",
+            external: true,
+          }));
         },
-      ],
-    });
-    sceneryBundle = outputFiles[0].contents;
-  }
-  const versionInput = sceneryBundle
-    ? threeVersion + createHash("sha256").update(sceneryBundle).digest("hex")
-    : threeVersion;
+      },
+    ],
+  });
+  const digest = createHash("sha256").update(threeVersion);
+  for (const bundle of viewerBundles) digest.update(bundle.contents);
+  const versionInput = digest.digest("hex");
   const modulesDir = `modules/${moduleVersion("src/js", versionInput)}`;
   eleventyConfig.addGlobalData("modulesBase", `/${modulesDir}`);
   eleventyConfig.addPassthroughCopy({ "src/js": `${modulesDir}/js` });
@@ -182,9 +183,21 @@ module.exports = async function (eleventyConfig) {
     "mapsBrowserKey",
     /^[\w-]+$/.test(mapsBrowserKey) ? mapsBrowserKey : "",
   );
-  if (sceneryBundle) {
+  const scenery = `${modulesDir}/scenery`;
+  eleventyConfig.on("eleventy.after", ({ directories, outputMode }) => {
+    if (outputMode !== "fs") return;
+    fs.mkdirSync(`${directories.output}/${scenery}`, { recursive: true });
+    for (const bundle of viewerBundles)
+      fs.writeFileSync(
+        `${directories.output}/${scenery}/${basename(bundle.path)}`,
+        bundle.contents,
+      );
+  });
+  eleventyConfig.addPassthroughCopy({
+    "node_modules/three/LICENSE": `${scenery}/three-LICENSE.txt`,
+  });
+  if (googleSceneryEnabled) {
     const libs = "node_modules/three/examples/jsm/libs";
-    const scenery = `${modulesDir}/scenery`;
     for (const file of [
       "draco_decoder.wasm",
       "draco_wasm_wrapper.js",
@@ -202,15 +215,6 @@ module.exports = async function (eleventyConfig) {
     eleventyConfig.addPassthroughCopy({
       "scenery/google-maps-attribution.png": `${scenery}/google-maps-attribution.png`,
       "node_modules/3d-tiles-renderer/LICENSE": `${scenery}/3d-tiles-renderer-LICENSE.txt`,
-      "node_modules/three/LICENSE": `${scenery}/three-LICENSE.txt`,
-    });
-    eleventyConfig.on("eleventy.after", ({ directories, outputMode }) => {
-      if (outputMode !== "fs") return;
-      fs.mkdirSync(`${directories.output}/${scenery}`, { recursive: true });
-      fs.writeFileSync(
-        `${directories.output}/${scenery}/google-tiles.js`,
-        sceneryBundle,
-      );
     });
   }
   // Scene assets are exported binaries (gzipped NDJSON frames plus their
