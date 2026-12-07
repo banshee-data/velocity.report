@@ -126,12 +126,12 @@ histogram is available from the track review controls on every published speed s
 vehicle eligible for the histogram contributes once, at its whole-track peak.
 
 Trajectories are translucent, speed-coloured strips projected onto the independent road
-surface. Box outlines gain weight at 15 and 30 mph, the fill steps through 15%, 25%, 35%
-and 45% opacity, and the crimson tier adds a ground halo. From 30 mph the box also carries a
-striped beam that extends into the sky. Crimson stripes descend while playback runs and stay
-still with reduced motion. At 40 mph and above, the stripes are steady grey and white. The
-extreme box fill breathes once every 3.6 seconds during playback and stays steady when paused
-or with reduced motion.
+surface. Each section keeps the colour of the speed observed at its start. Red marks the
+parts travelled above 30 mph. The vehicle box and its speed readout use the whole-track peak.
+The roof beam and ground halo use the current observed speed. Above 30 mph the crimson
+stripes descend during playback and stay still with reduced motion. At 40 mph and above,
+the stripes are steady grey and white. The extreme box fill breathes once every 3.6 seconds
+during playback at those speeds and stays steady when paused or with reduced motion.
 Google tile materials dim to 65% brightness and 40% saturation in the display pass.
 
 ### Track telemetry
@@ -158,11 +158,11 @@ any gap. When tracks overlap, it changes after the current car's last detected f
 The scene keeps playing while the selection changes. Loop returns to the beginning
 after the last car. With Loop off, the recording continues beyond the passage. Car
 restarts the sequence and Grandma selects her own track.
-All public 3D playback views use the same renderer and speed annotations. Live speed labels
-appear for selected or hovered subjects. Minimum and maximum callouts follow their boxes
-for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderick the
-minimum uses the reviewed scoring area. Surveys without a scoring area use the full track
-for the minimum.
+All public 3D playback views use the same renderer and speed annotations. Speed labels appear
+for selected or hovered subjects. Minimum callouts follow their boxes for five seconds and
+fade over 600 ms. Track charts label both extrema. At Marina–Broderick the reviewed minimum
+uses the scoring area. A chart uses the extrema of its displayed measurements where a
+reviewed sample is outside the plot or unavailable.
 
 Corner icons stay visible for the whole track. The top-left ✅ marks a measured speed
 below 0.01 mph. In the reviewed Marina–Broderick replay, that sample must fall inside the

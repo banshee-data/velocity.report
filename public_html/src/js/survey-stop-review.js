@@ -113,12 +113,10 @@ function minimumMarker(minimum, start, x, y, allowance) {
   return `<g class="stop-minimum" fill="${band.css}" stroke="${band.css}"><title>Lane minimum ${formatTrackSpeed(mph)} at ${n(time - start, 1)} s into the track · ${lane}</title>${marks}</g>`;
 }
 
-function trackSpeedCallout(event, mph, markerX, markerY, width, bottom) {
+function trackSpeedCallout(event, mph, markerX, markerY, width, labelY) {
   const text = `${event === "minimum" ? "Min" : "Max"} ${formatTrackSpeed(mph)}`;
   const edge = text.length * 3.5 + 4;
   const labelX = Math.min(width - edge, Math.max(edge, markerX));
-  const below = event === "minimum" ? markerY < 38 : markerY <= bottom - 23;
-  const labelY = markerY + (below ? 23 : -17);
   const lineEnd = labelY + (labelY > markerY ? -10 : 4);
   return `<g class="stop-track-speed-callout" data-stop-${event}-callout>
     ${line(markerX, markerY, labelX, lineEnd, 'stroke="currentColor"')}
@@ -131,9 +129,7 @@ export function timeChart(
   width,
   {
     markBox = false,
-    markExtrema = markBox,
     scored = true,
-    hideExtrema = false,
     metric = null,
     encounter = null,
     startTrimSeconds = 0,
@@ -235,35 +231,71 @@ export function timeChart(
   );
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},${bottom + 2}v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
-  if (
-    !hideExtrema &&
-    (!metric || metric.key === "minimum") &&
-    inChart(minimum?.time)
-  )
+  if ((!metric || metric.key === "minimum") && inChart(minimum?.time))
     marks += minimumMarker(minimum, start, x, y, samplingAllowance);
-  const extrema = metric
-    ? [[metric.key, metric.sample(track)]]
-    : [
-        ["minimum", track.trackMinimum],
-        ["maximum", markExtrema ? track.trackMaximum : null],
-      ];
-  for (const [event, sample] of hideExtrema ? [] : extrema) {
-    if (!inChart(sample?.time)) continue;
+  // Prefer the reviewed extrema when they are visible. Trimmed charts and
+  // tracks without a scoped metric still show the extrema of the measured trace.
+  const observed = samples.filter((sample) => !sample.coasted);
+  const [visibleMin, visibleMax] = observed.reduce(
+    ([min, max], sample) => [
+      !min || sample.speed < min.speed ? sample : min,
+      !max || sample.speed > max.speed ? sample : max,
+    ],
+    [null, null],
+  );
+  const reviewedMinimum = (metric && track.reviewMinimum) ?? track.trackMinimum;
+  const extrema = [
+    ["minimum", reviewedMinimum, visibleMin],
+    ["maximum", track.trackMaximum, visibleMax],
+  ].flatMap(([event, preferred, fallback]) => {
+    const usePreferred = inChart(preferred?.time) && !preferred.coasted;
+    const sample = usePreferred ? preferred : fallback;
+    if (!sample) return [];
     const { time, speed } = sample;
     const mph = speed * MPS_TO_MPH;
     const markerX = x(time);
     const markerY = y(mph);
-    if (markExtrema)
-      marks += trackSpeedCallout(event, mph, markerX, markerY, width, bottom);
-    const band = trackSpeedBand(speed, MPS_TO_MPH);
-    const title =
-      event === "minimum"
+    const below = event === "minimum" ? markerY < 38 : markerY <= bottom - 23;
+    const labelY = Math.max(
+      12,
+      Math.min(bottom - 2, markerY + (below ? 23 : -17)),
+    );
+    const title = !usePreferred
+      ? `${event === "minimum" ? "Minimum" : "Maximum"} in the displayed trace`
+      : event === "minimum"
         ? scored
-          ? metric
+          ? metric && preferred === track.reviewMinimum
             ? "Track minimum inside a counted lane"
             : "Track minimum inside the scoring box"
           : "Track minimum"
         : "Track maximum";
+    return [{ event, time, speed, mph, markerX, markerY, labelY, title }];
+  });
+  const [minMark, maxMark] = extrema;
+  if (
+    maxMark &&
+    Math.abs(minMark.markerX - maxMark.markerX) < 96 &&
+    Math.abs(minMark.labelY - maxMark.labelY) < 13
+  ) {
+    const center = Math.max(
+      20,
+      Math.min(bottom - 10, (minMark.labelY + maxMark.labelY) / 2),
+    );
+    minMark.labelY = center + 7;
+    maxMark.labelY = center - 7;
+  }
+  for (const {
+    event,
+    time,
+    speed,
+    mph,
+    markerX,
+    markerY,
+    labelY,
+    title,
+  } of extrema) {
+    marks += trackSpeedCallout(event, mph, markerX, markerY, width, labelY);
+    const band = trackSpeedBand(speed, MPS_TO_MPH);
     marks += `<circle class="stop-track-${event}" cx="${n(markerX, 1)}" cy="${n(markerY, 1)}" r="4" fill="${band.fillCss}" stroke="${band.css}"><title>${title} · ${formatTrackSpeed(mph)} at ${n(time - start, 1)}s</title></circle>`;
   }
   if (inChart(encounter?.closest.time)) {
@@ -469,8 +501,6 @@ export function mountStopReview(
           : "Track speed";
     const result = track
       ? timeChart(track, Math.max(112, chartWidth), {
-          markExtrema: !track.ids.includes(featuredTrackId),
-          hideExtrema: track.ids.includes(featuredTrackId),
           scored: scoredSite,
           metric,
           encounter:
@@ -971,17 +1001,10 @@ export function mountStopReview(
     session.interaction.setSpeedMilestones(
       trackSpeedMilestones(candidates, scoredSite),
     );
-    session.interaction.setSpeedEvents(
+    session.interaction.setSpeedMinima(
       candidates.flatMap((track) => {
-        if (track.ids.includes(featuredTrackId)) return [];
-        return [
-          [track.trackMinimum, "Min"],
-          [track.trackMaximum, "Max"],
-        ].flatMap(([sample, kind]) =>
-          sample
-            ? [{ id: sample.id, kind, speed: sample.speed, time: sample.time }]
-            : [],
-        );
+        const sample = track.trackMinimum;
+        return sample && !track.ids.includes(featuredTrackId) ? [sample] : [];
       }),
     );
     byId = new Map(

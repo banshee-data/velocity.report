@@ -756,7 +756,96 @@ test("home speed cards show the individual track and can return to Grandma", asy
     .waitFor();
 });
 
-test("home speed popups stay near the object, hold their band colour and fade", async (t) => {
+test("the 30.46 mph homepage track keeps its warning while only measured fast samples light the beam and trail", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    serviceWorkers: "block",
+  });
+  await intercept(context, server);
+  await context.route(server.url + "/", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(data-home-config>)([^<]+)(<\/script>)/,
+      (_, open, raw, close) => {
+        const config = JSON.parse(raw);
+        for (const view of config.vantages) view.distance_m = 115;
+        return open + JSON.stringify(config) + close;
+      },
+    );
+    await route.fulfill({ response, body });
+  });
+  await context.route("**/js/scene-player.js", async (route) => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const anchor = "const visuals = new Map();";
+    assert.ok(source.includes(anchor));
+    const body = source.replace(
+      anchor,
+      `${anchor}
+      window.inspectReplayTrack = (id) => ({ visual: visuals.get(id), time: state.seconds });
+    `,
+    );
+    await route.fulfill({ response, body });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await page.goto(server.url, { waitUntil: "domcontentloaded" });
+  const plot = page.locator("[data-home-track-chart]");
+  const label = page.locator("[data-home-track-title]");
+  await page.getByRole("button", { name: "Pause", exact: true }).press("Enter");
+  assert.equal(await label.textContent(), "Track 000v");
+  assert.equal(
+    await plot.locator("[data-stop-maximum-callout] text").textContent(),
+    "Max 30.46 mph",
+  );
+  const { start } = await page
+    .locator("[data-home-config]")
+    .evaluate((node) => JSON.parse(node.textContent).openingTracks[0]);
+  const check = async (seconds, active) => {
+    const chart = plot.locator("svg");
+    const point = await homeTimelinePoint(chart, seconds - start);
+    await chart.dispatchEvent("click", { clientX: point.x, clientY: point.y });
+    await page.waitForFunction(
+      ({ seconds, active }) => {
+        const { visual, time } = window.inspectReplayTrack("v");
+        const warning = document.querySelector(
+          '[data-track-speed-milestones="v"]',
+        );
+        if (
+          !visual ||
+          !warning ||
+          warning.hidden ||
+          Math.abs(time - seconds) > 0.04
+        )
+          return false;
+        const ribbon = visual.ribbon;
+        const rgb = ribbon?.geometry.getAttribute("color");
+        let red = false;
+        if (ribbon?.visible && rgb) {
+          for (let i = 0; i < ribbon.geometry.drawRange.count; i++) {
+            if (rgb.getX(i) > 0.84 && rgb.getY(i) < 0.08 && rgb.getZ(i) < 0.08)
+              red = true;
+          }
+        }
+        return (
+          warning.dataset.speedMark === "❗️" &&
+          Boolean(visual.speedBeam?.visible) === active &&
+          Boolean(visual.halo?.visible) === active &&
+          red === active
+        );
+      },
+      { seconds, active },
+    );
+    assert.equal(await page.locator("[data-track-maximum-popup]").count(), 0);
+  };
+  await check(20.55, false);
+  await check(21.55, true);
+  await check(21.66, false);
+  await check(20.55, false);
+});
+
+test("home minimum popups follow their box while maximum labels stay on the chart", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -791,7 +880,6 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   const [carStart, , , minimumTime] = cards.get("29");
   for (const id of ["t", "1j", "3b", "3g", "1z", "2v", "32"])
     assert.equal(cards.has(id), false, `unexpected replay card for ${id}`);
-  const [, , , , maxSpeed, maximumTime] = cards.get("1e");
   const plot = page.locator("[data-home-track-chart]");
   const seek = async (seconds, rangeStart) => {
     const chart = plot.locator("svg");
@@ -891,38 +979,18 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   await minimum.waitFor({ state: "detached" });
   assert.equal(await nearZeroMark.isVisible(), true);
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
-  const maximum = page.locator('[data-track-maximum-popup="1e"]');
-  await seek(maximumTime - 0.5, start);
-  assert.equal(await maximum.count(), 0);
-  await seek(maximumTime + 0.5, start);
-  await maximum.waitFor();
-  assert.equal(
-    await maximum.innerText(),
-    `Max\n${(Math.trunc(maxSpeed * MPS_TO_MPH * 100) / 100).toFixed(2)} mph`,
-  );
-  const maxStyle = await style(maximum);
-  await seek(maximumTime + 2.6, start);
-  assert.deepEqual(await style(maximum), maxStyle);
-  await seek(maximumTime + 3.3, start);
-  const fadedMax = await style(maximum);
-  assert.equal(fadedMax.colour, maxStyle.colour);
-  assert.ok(fadedMax.opacity > 0 && fadedMax.opacity < 1);
-  await seek(maximumTime + 3.9, start);
-  await maximum.waitFor({ state: "detached" });
   const grandmaPeak = config.featuredTrack.samples
     .filter(({ usable }) => usable)
     .reduce((peak, sample) => (sample.speed > peak.speed ? sample : peak));
   await seek(grandmaPeak.time + 0.5, start);
   assert.equal(
     await page
-      .locator(
-        '[data-track-minimum-popup="13"], [data-track-maximum-popup="13"]',
-      )
+      .locator('[data-track-minimum-popup="13"], [data-track-maximum-popup]')
       .count(),
     0,
   );
-  assert.equal(await plot.locator("[data-stop-maximum-callout]").count(), 0);
-  assert.equal(await plot.locator("[data-stop-minimum-callout]").count(), 0);
+  assert.equal(await plot.locator("[data-stop-maximum-callout]").count(), 1);
+  assert.equal(await plot.locator("[data-stop-minimum-callout]").count(), 1);
 });
 
 test("Marina replay shows the two reviewed fragments as one selectable track", async (t) => {
@@ -998,7 +1066,7 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
   const glitch = page.locator('[data-track-card="31"]');
   assert.equal(await glitch.count(), 0);
   const preview = controls.getByRole("checkbox", {
-    name: "Show filtered tracks in red",
+    name: "Show filtered tracks in violet",
   });
   await preview.tap();
   await glitch.waitFor({ state: "attached" });
@@ -2413,21 +2481,36 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     const points = [
       ...outline.getAttribute("d").matchAll(/(-?[\d.]+),(-?[\d.]+)/g),
     ];
-    const xs = points.map(([, x]) => Number(x));
-    const ys = points.map(([, , y]) => Number(y));
-    const { left, top, width, pointerEvents } = getComputedStyle(element);
+    const style = getComputedStyle(element);
+    const left = parseFloat(style.left);
+    const top = parseFloat(style.top);
+    const width = parseFloat(style.width);
+    const rightOffset = parseFloat(
+      style.getPropertyValue("--right-roof-offset"),
+    );
+    const distanceToVertex = (x, y) =>
+      Math.min(
+        ...points.map(([, vx, vy]) =>
+          Math.hypot(Number(vx) - x, Number(vy) - y),
+        ),
+      );
     return {
-      left: parseFloat(left) - Math.min(...xs),
-      top: parseFloat(top) - Math.min(...ys),
-      right: parseFloat(left) + parseFloat(width) - Math.max(...xs),
-      pointerEvents,
+      left: distanceToVertex(left, top),
+      right: distanceToVertex(left + width, top + rightOffset),
+      pointerEvents: style.pointerEvents,
+      scale:
+        parseFloat(style.fontSize) /
+        parseFloat(getComputedStyle(document.documentElement).fontSize),
+      warningStroke: getComputedStyle(element, "::after").filter,
       nearZero: getComputedStyle(element, "::before").content,
       warning: getComputedStyle(element, "::after").content,
     };
   });
-  for (const edge of ["left", "top", "right"])
+  for (const edge of ["left", "right"])
     assert.ok(Math.abs(anchors[edge]) < 0.1, `${edge}: ${anchors[edge]}`);
   assert.equal(anchors.pointerEvents, "none");
+  assert.ok(Math.abs(anchors.scale - 0.85) < 0.01);
+  assert.match(anchors.warningStroke, /drop-shadow\(rgb\(255, 255, 255\)/);
   assert.equal(anchors.nearZero, '"✅"');
   assert.equal(anchors.warning, '"‼️"');
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -3354,6 +3437,8 @@ test("track metrics and looping are shared across desktop, compact and fullscree
     .first()
     .innerHTML();
   await metric.selectOption("maximum");
+  assert.equal(await chart.locator("[data-stop-minimum-callout]").count(), 1);
+  assert.equal(await chart.locator("[data-stop-maximum-callout]").count(), 1);
   assert.match(await histogram.textContent(), /Maximum speed distribution/);
   assert.match(await histogram.textContent(), /Whole track/);
   assert.match(await histogram.textContent(), /peak ≥5 mph/);

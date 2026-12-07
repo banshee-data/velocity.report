@@ -26,14 +26,9 @@ export function isShortHomeTrack(track, minimumSeconds) {
 }
 
 // Time is measured on the replay clock, so seeking can reconstruct a popup.
-export function speedEventPopupOpacity(
-  seconds,
-  eventTime,
-  kind,
-  reducedMotion = false,
-) {
+export function minimumPopupOpacity(seconds, eventTime, reducedMotion = false) {
   const elapsed = seconds - eventTime;
-  const hold = kind === "Max" ? 3 : 5;
+  const hold = 5;
   if (elapsed < 0) return 0;
   if (elapsed <= hold) return 1;
   return reducedMotion ? 0 : Math.max(0, 1 - (elapsed - hold) / 0.6);

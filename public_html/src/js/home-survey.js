@@ -76,7 +76,7 @@ async function mountHomeSurvey(root) {
         featuredTrackId: featuredTrack.id,
         speedMilestones,
         trackCards,
-        trackBoxYaw: (id) => trackCards.get(String(id))?.[6],
+        trackBoxYaw: (id) => trackCards.get(String(id))?.[4],
         trackDisplay(id) {
           if (isShortHomeTrack(trackCards.get(String(id)), minimumTrailSeconds))
             return previewShortTrails ? "highlight" : "hide";

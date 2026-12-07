@@ -12,7 +12,7 @@ import {
   homeCameraVantage,
   isShortHomeTrack,
   openingCarTiming,
-  speedEventPopupOpacity,
+  minimumPopupOpacity,
 } from "../home-survey-model.js";
 import {
   marinaHomepageTrackReview,
@@ -404,7 +404,14 @@ test("only the homepage chart skips the first 1.5 seconds of the trace", () => {
   assert.equal(home.timeAt(444), 15);
   assert.equal(home.x(11.49), null);
   assert.match(home.html, /text-anchor="start">1.5s/);
-  assert.doesNotMatch(home.html, /data-stop-minimum-callout/);
+  assert.match(home.html, /data-stop-minimum-callout[\s\S]*?Min 4\.47 mph/);
+  assert.match(home.html, /data-stop-maximum-callout[\s\S]*?Max 4\.47 mph/);
+  const labelYs = [
+    ...home.html.matchAll(
+      /data-stop-(?:minimum|maximum)-callout>[\s\S]*?<text [^>]*y="([^"]+)"/g,
+    ),
+  ];
+  assert.ok(Math.abs(Number(labelYs[0][1]) - Number(labelYs[1][1])) >= 13);
   assert.equal(
     timeChart({ ...track, end: 11, samples: samples.slice(0, 2) }, 460, {
       startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
@@ -536,7 +543,8 @@ test("speed charts end before the final coast while the replay keeps its full li
     assert.equal(chart.timeAt(444), 2);
     assert.equal(chart.x(2), 444);
     assert.equal(chart.x(3), null);
-    assert.doesNotMatch(chart.html, /data-stop-maximum-callout/);
+    assert.match(chart.html, /data-stop-maximum-callout[\s\S]*?Max 6\.71 mph/);
+    assert.match(chart.html, /data-stop-minimum-callout/);
   }
 });
 
@@ -725,20 +733,13 @@ test("the homepage review follows the same observed subjects through the new exp
   assert.deepEqual(seen, new Set(matches.keys()));
 });
 
-test("Min and Max hold for five and three seconds, then fade over 600 ms", () => {
-  for (const [kind, hold] of [
-    ["Min", 5],
-    ["Max", 3],
-  ]) {
-    assert.equal(speedEventPopupOpacity(19.999, 20, kind), 0);
-    assert.equal(speedEventPopupOpacity(20, 20, kind), 1);
-    assert.equal(speedEventPopupOpacity(20 + hold, 20, kind), 1);
-    assert.ok(
-      Math.abs(speedEventPopupOpacity(20 + hold + 0.3, 20, kind) - 0.5) < 1e-9,
-    );
-    assert.equal(speedEventPopupOpacity(20 + hold + 0.601, 20, kind), 0);
-    assert.equal(speedEventPopupOpacity(20 + hold + 0.3, 20, kind, true), 0);
-  }
+test("the minimum popup holds for five seconds, then fades over 600 ms", () => {
+  assert.equal(minimumPopupOpacity(19.999, 20), 0);
+  assert.equal(minimumPopupOpacity(20, 20), 1);
+  assert.equal(minimumPopupOpacity(25, 20), 1);
+  assert.ok(Math.abs(minimumPopupOpacity(25.3, 20) - 0.5) < 1e-9);
+  assert.equal(minimumPopupOpacity(25.601, 20), 0);
+  assert.equal(minimumPopupOpacity(25.3, 20, true), 0);
 });
 
 test("crossing review distinguishes speeding up on approach from entering an occupied crossing", () => {
