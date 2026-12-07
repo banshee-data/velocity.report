@@ -86,7 +86,8 @@ so one checkout can take hours to reach the NAS. Pick by what the checkout holds
 | `unpushed.bundle` | commits on no remote (for a standalone clone, from every local ref: branches, tags, notes, stash) |
 | `info.json`       | source path, repository, branch, `HEAD` and each saved file's SHA-256                             |
 
-`files.tar` is read back and every file's hash is checked; the bundle passes
+`files.tar` also records the folders above each saved file, so `tar -xpf` restores a private
+folder's mode. It is read back and every file's hash and folder's mode is checked; the bundle passes
 `git bundle verify`, and its pack is read in full with `git index-pack`, since `verify` alone
 checks only that the bundle's prerequisite commits exist. Ignored files (build output, caches) are not saved. Use `l` for a
 checkout whose ignored files matter. Standalone clone stash commits are saved in the bundle;
@@ -151,7 +152,7 @@ branch tip. Stop if any command fails.
   if [ -s "$archive/staged.patch" ]; then
     git apply --cached --whitespace=nowarn "$archive/staged.patch"
   fi
-  tar -xf "$archive/files.tar"
+  tar -xpf "$archive/files.tar"
   git status --short --untracked-files=all
 )
 ```

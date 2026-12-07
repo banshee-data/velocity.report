@@ -837,6 +837,7 @@ def repair_remote_urls(
 def _effective_local_remotes(
     checkout: str,
     resolve: bool = True,
+    base: Optional[str] = None,
 ) -> Optional[Dict[Tuple[str, bool], List[str]]]:
     """Read fetch and push URLs exactly as Git resolves aliases, without fetching."""
     rc, names = run(["git", "remote"], cwd=checkout)
@@ -854,9 +855,9 @@ def _effective_local_remotes(
             paths = [_local_remote_path(url) for url in urls.splitlines()]
             local = [
                 (
-                    os.path.realpath(os.path.join(checkout, path))
+                    os.path.realpath(os.path.join(base or checkout, path))
                     if resolve
-                    else os.path.join(checkout, path)
+                    else os.path.join(base or checkout, path)
                 )
                 for path in paths
                 if path
@@ -1424,11 +1425,24 @@ def inner_alternates(src: str) -> List[str]:
             p = os.path.join(d, "alternates")
             with open(p, encoding="utf-8", errors="surrogateescape") as f:
                 lines = f.read().splitlines()
-            if any(
-                os.path.isabs(x) and _inside(os.path.realpath(x), root) for x in lines
-            ):
+            if any(_alternate_in_source(x, src) for x in lines):
                 found.append(os.path.relpath(p, root))
     return found
+
+
+def _alternate_in_source(x: str, src: str) -> bool:
+    """True if absolute alternate x depends on src: it resolves inside src, or its path
+    runs through src (a symlink there leading elsewhere) and so breaks once src is gone.
+    """
+    if not os.path.isabs(x):
+        return False
+    root = os.path.realpath(src)
+    spelt = os.path.normpath(x)
+    return (
+        _inside(os.path.realpath(x), root)
+        or _inside(spelt, root)
+        or _inside(spelt, os.path.abspath(src))
+    )
 
 
 def external_relative_alternate(src: str) -> str:
@@ -1463,9 +1477,15 @@ def repair_alternates(src: str, dest: str, files: List[str]) -> str:
             lines = f.read().splitlines()
         fixed = []
         for x in lines:
-            rx = os.path.realpath(x) if os.path.isabs(x) else ""
-            if rx and _inside(rx, root):
-                x = os.path.join(real, os.path.relpath(rx, root))
+            if _alternate_in_source(x, src):
+                rx = os.path.realpath(x)
+                # Inside the folder: the copy. Reached through a link in it to another
+                # repository: that repository's own path, which outlives the source.
+                x = (
+                    os.path.join(real, os.path.relpath(rx, root))
+                    if _inside(rx, root)
+                    else rx
+                )
             fixed.append(x)
         with open(p, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write("".join(x + "\n" for x in fixed))
@@ -2211,6 +2231,30 @@ def history_state(src: str, worktree: bool) -> Tuple[str, ...]:
     return tuple(parts)
 
 
+def work_manifest(src: str, paths: List[str]) -> Tuple[Dict[str, str], List[str]]:
+    """Hashes and modes of saved files plus the modes of every folder above them.
+
+    Folder entries carry each saved file's parent permissions, so a 0700 folder that
+    keeps an untracked secret private is not recreated with the umask on restore.
+    """
+    out = hash_paths(src, paths)
+    folders = sorted(
+        {
+            os.path.join(*Path(rel).parts[:n])
+            for rel in paths
+            for n in range(1, len(Path(rel).parts))
+        }
+    )
+    for rel in folders:
+        st = os.lstat(os.path.join(src, rel))
+        if not stat.S_ISDIR(st.st_mode):
+            raise WorkNotSaveable(
+                f"{rel} is not a folder, so files.tar cannot record it"
+            )
+        out[rel + MODE_KEY] = mode_of(st.st_mode)
+    return out, folders
+
+
 def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict]:
     """Save a checkout's uncommitted files and unpushed commits to out, verified.
 
@@ -2230,7 +2274,10 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
         os.makedirs(out, mode=0o700, exist_ok=False)
     except OSError as e:
         return False, f"could not create a private saved-work directory: {e}", {}
-    expected = hash_paths(src, paths)
+    try:
+        expected, folders = work_manifest(src, paths)
+    except WorkNotSaveable as e:
+        return False, str(e), {}
     log(f"  saving {len(paths)} changed files to {out}")
     tar_path = os.path.join(out, "files.tar")
     part = tar_path + ".part"
@@ -2238,7 +2285,7 @@ def save_work(src: str, git: dict, out: str, log=print) -> Tuple[bool, str, dict
 
     with tarfile.open(part, "w", format=tarfile.PAX_FORMAT) as tf:
         tf.inodes = _NoHardLinks()
-        for rel in paths:
+        for rel in folders + paths:
             tf.add(os.path.join(src, rel), arcname=rel, recursive=False)
     os.replace(part, tar_path)
     probs = compare(expected, tar_manifest(tar_path))
@@ -2449,6 +2496,18 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
         for d, dirs, files in os.walk(modules):
             if "HEAD" in files and "objects" in dirs:
                 out += git_dir_references(d)
+                # Its fetch and push targets: run in the module's git directory, with
+                # relative URLs read from its working tree (core.worktree) when it has one.
+                cfg = os.path.join(d, "config")
+                remotes = _effective_local_remotes(
+                    d, resolve=False, base=_remote_base(cfg) or d
+                )
+                out += [
+                    (cfg, target)
+                    for paths in (remotes or {}).values()
+                    for path in paths
+                    for target in link_targets(path)
+                ]
                 dirs[:] = []
     return out
 
@@ -3080,7 +3139,7 @@ def _apply_step(
             )
     if step.dest == "save":
         try:
-            now_files = hash_paths(src, work_paths(src))
+            now_files = work_manifest(src, work_paths(src))[0]
         except WorkNotSaveable as e:
             return False, f"{e} after the save"
         if now_files != saved_files:

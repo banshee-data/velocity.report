@@ -3648,5 +3648,107 @@ class IncomingLocalRemotesAndLinkedRefsTests(Base):
                 git(linked, "show-ref", "--verify", "refs/worktree/private")
 
 
+class ModuleRemotesAliasAlternatesFolderModesTests(Base):
+    def test_deinitialised_submodule_remote_keeps_its_supplier(self):
+        supplier = self.tmp / "roots/session/upstream"
+        supplier.mkdir(parents=True)
+        git(supplier, "init", "-q")
+        (supplier / "s.txt").write_text("s")
+        git(supplier, "add", "s.txt")
+        git(supplier, "commit", "-q", "-m", "s")
+        consumer = self.tmp / "roots/consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        git(
+            consumer,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(supplier),
+            "module",
+        )
+        git(consumer, "submodule", "deinit", "-q", "-f", "module")
+        (consumer / ".gitmodules").unlink()  # only the retained repository names it
+        cfg = str(consumer / ".git/modules/module/config")
+        links = dl.link_index([str(self.tmp / "roots")])
+        self.assertIn(cfg, [p for p, _ in links])
+        session = self.tmp / "roots/session"
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=links,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("modules/module", why)
+        self.assertTrue(supplier.exists())
+
+    def test_alternate_through_source_alias_stays_readable(self):
+        external = self.tmp / "external"
+        external.mkdir()
+        git(external, "init", "-q")
+        (external / "f.txt").write_text("f")
+        git(external, "add", "f.txt")
+        git(external, "commit", "-q", "-m", "f")
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        os.symlink(external, session / "alias")
+        borrower = session / "borrower"
+        git(session, "clone", "-q", "--shared", str(external), str(borrower))
+        alt = borrower / ".git/objects/info/alternates"
+        alt.write_text(str(session / "alias/.git/objects") + "\n")
+        git(borrower, "cat-file", "-e", "HEAD^{tree}")
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        git(self.tmp / "lidar/session/borrower", "cat-file", "-e", "HEAD^{tree}")
+
+    def test_save_work_keeps_private_folder_mode(self):
+        work = self.repo_with_remote()
+        private = work / "private"
+        private.mkdir()
+        (private / "secret").write_text("s")
+        os.chmod(private / "secret", 0o644)
+        os.chmod(private, 0o700)
+        want = dl.mode_of(os.lstat(private).st_mode)
+        g = dl.git_info(str(work), NO_PRS)
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        tar = Path(lidar, "wt.work/files.tar")
+        self.assertEqual(dl.tar_manifest(str(tar))["private" + dl.MODE_KEY], want)
+        restored = self.tmp / "restored"
+        restored.mkdir()
+        subprocess.run(
+            ["sh", "-c", 'umask 022 && tar -xpf "$1"', "sh", str(tar)],
+            cwd=restored,
+            check=True,
+        )
+        self.assertEqual(stat.S_IMODE(os.lstat(restored / "private").st_mode), 0o700)
+
+
 if __name__ == "__main__":
     unittest.main()
