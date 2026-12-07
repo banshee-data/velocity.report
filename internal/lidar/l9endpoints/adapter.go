@@ -486,6 +486,13 @@ func flattenSamplePoints(points [][3]float32) []float32 {
 // cluster's points, and under the ground anchor its base and height. The
 // tracked position and velocity are unchanged.
 func publishBox(track *Track, t *l5tracks.TrackedObject) {
+	if motion, active := t.BumperMotionEstimate(); active {
+		track.BumperMotion = &BumperMotion{
+			Supported: motion.Supported, Stopped: motion.Stopped,
+			SpeedMps: motion.SpeedMps, RangeRateMps: motion.RangeRateMps,
+			BodyX: motion.X, BodyY: motion.Y,
+		}
+	}
 	if t.BoxLength <= 0 {
 		return
 	}

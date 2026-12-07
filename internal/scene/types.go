@@ -227,6 +227,9 @@ type TrackJSON struct {
 	VX    float64 `json:"vx"`
 	VY    float64 `json:"vy"`
 	Speed float64 `json:"spd"`
+	// SpeedSource is present when the bumper estimator attempted this track.
+	SpeedSource  string   `json:"speed_source,omitempty"`
+	RangeRateMps *float64 `json:"range_rate_mps,omitempty"`
 	// MaxSpeed is the track's peak so far, not this frame's. The pipeline
 	// carries it as a running maximum, so a label built from it shows what the
 	// object has done up to the moment on screen rather than an instant that
@@ -354,8 +357,10 @@ type TimelineSummary struct {
 	MaxSpeed float64 `json:"max_speed"`
 
 	// ReplayVehiclePeaksMPS contains one peak per part-local track recorded
-	// as a motor vehicle. It uses only speeds in the retained frames.
-	ReplayVehiclePeaksMPS map[string]float64 `json:"replay_vehicle_peaks_mps,omitempty"`
+	// as a motor vehicle. Bumper-enabled tracks use native observed rotations
+	// in the selected capture range, including rotations hidden by stride.
+	ReplayVehiclePeaksMPS    map[string]float64 `json:"replay_vehicle_peaks_mps,omitempty"`
+	ReplayVehiclePeakSources map[string]string  `json:"replay_vehicle_peak_sources,omitempty"`
 }
 
 // VehicleSpeedSummary applies the radar report's aggregate speed semantics to

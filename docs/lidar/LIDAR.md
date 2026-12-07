@@ -220,6 +220,8 @@ The [scene refresh](operations/scene-export-refresh-2026-11.md) records the subs
 their source and registration choices, and the separate playback acceptance checks.
 The [Student-t refresh](operations/student-t-survey-refresh.md) records the pre53 tracker
 rerun, the updated speed statistics and reviewed lane windows across the public surveys.
+The [Marina bumper speed study](operations/marina-bumper-stop-study.md) traces two reviewed stops
+and measures the speed discontinuity when the sensor-facing end changes during a pass.
 
 ## Terminology
 

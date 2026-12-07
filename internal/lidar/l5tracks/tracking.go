@@ -101,6 +101,7 @@ type TrackPoint struct {
 
 // TrackedObject represents a single tracked object in the tracker.
 type TrackedObject struct {
+	bumperMotion bumperMotionState
 	// Identity + shared measurement fields (persisted to both lidar_tracks
 	// and lidar_run_tracks)
 	TrackID          string
@@ -688,6 +689,7 @@ func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap 
 	for clusterIdx, trackID := range associations {
 		if track := t.Tracks[trackID]; trackID != "" && track != nil && track.TrackState != TrackDeleted {
 			t.updateBox(track, &clusters[clusterIdx], nowNanos)
+			t.updateBumperMotion(track, &clusters[clusterIdx], nowNanos)
 			stampTrailDisplay(track, nowNanos)
 		}
 	}
@@ -732,6 +734,7 @@ func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap 
 			if track.Misses > track.MaxOcclusionFrames {
 				track.MaxOcclusionFrames = track.Misses
 			}
+			t.updateBumperMotion(track, nil, nowNanos)
 			support := t.supportForAbsence(track, clusters)
 			if gap {
 				support = SupportMissedUnknown
@@ -1029,6 +1032,7 @@ func (t *Tracker) AdvanceMisses(timestamp time.Time) {
 			continue
 		}
 		t.observeBaselineAssociation(track, false)
+		t.updateBumperMotion(track, nil, nowNanos)
 		track.Misses++
 		track.Hits = 0
 		if t.Config.SolidBody.Enabled && track.solidBody.seeded {

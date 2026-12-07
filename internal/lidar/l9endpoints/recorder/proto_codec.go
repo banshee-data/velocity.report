@@ -143,6 +143,7 @@ func frameBundleToStorageProto(frame *l9endpoints.FrameBundle) *pb.FrameBundle {
 				BboxCenterX:       t.BBoxCenterX,
 				BboxCenterY:       t.BBoxCenterY,
 				BboxCenterValid:   t.BBoxCenterValid,
+				BumperMotion:      l9endpoints.BumperMotionProto(t.BumperMotion),
 				HeightP95Max:      t.HeightP95Max,
 				IntensityMeanAvg:  t.IntensityMeanAvg,
 				AvgSpeedMps:       t.AvgSpeedMps,
@@ -337,6 +338,7 @@ func protoToFrameBundle(pbFrame *pb.FrameBundle) *l9endpoints.FrameBundle {
 				BBoxCenterX:       t.BboxCenterX,
 				BBoxCenterY:       t.BboxCenterY,
 				BBoxCenterValid:   t.BboxCenterValid,
+				BumperMotion:      bumperMotionFromProto(t.BumperMotion),
 				HeightP95Max:      t.HeightP95Max,
 				IntensityMeanAvg:  t.IntensityMeanAvg,
 				AvgSpeedMps:       t.AvgSpeedMps,
@@ -493,4 +495,15 @@ func uint32SliceToBytes(u []uint32) []uint8 {
 		}
 	}
 	return result
+}
+
+func bumperMotionFromProto(m *pb.BumperMotion) *l9endpoints.BumperMotion {
+	if m == nil {
+		return nil
+	}
+	return &l9endpoints.BumperMotion{
+		Supported: m.Supported, Stopped: m.Stopped,
+		SpeedMps: m.SpeedMps, RangeRateMps: m.RangeRateMps,
+		BodyX: m.BodyX, BodyY: m.BodyY,
+	}
 }

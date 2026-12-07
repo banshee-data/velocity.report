@@ -285,6 +285,19 @@ message Track {
   float bbox_center_x = 36;
   float bbox_center_y = 37;
   bool bbox_center_valid = 38;
+
+  // Optional motion estimate from the supported sensor-facing bumper end.
+  // The legacy state and speed above retain their original meaning.
+  BumperMotion bumper_motion = 39;
+}
+
+message BumperMotion {
+  bool supported = 1;
+  bool stopped = 2;
+  float speed_mps = 3;
+  float range_rate_mps = 4;
+  float body_x = 5;
+  float body_y = 6;
 }
 
 message TrackPoint {

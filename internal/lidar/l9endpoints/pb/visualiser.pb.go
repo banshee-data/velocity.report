@@ -1291,8 +1291,11 @@ type Track struct {
 	BboxCenterX     float32 `protobuf:"fixed32,36,opt,name=bbox_center_x,json=bboxCenterX,proto3" json:"bbox_center_x,omitempty"`
 	BboxCenterY     float32 `protobuf:"fixed32,37,opt,name=bbox_center_y,json=bboxCenterY,proto3" json:"bbox_center_y,omitempty"`
 	BboxCenterValid bool    `protobuf:"varint,38,opt,name=bbox_center_valid,json=bboxCenterValid,proto3" json:"bbox_center_valid,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Optional motion estimate from the supported sensor-facing bumper end.
+	// The legacy state and speed above retain their original meaning.
+	BumperMotion  *BumperMotion `protobuf:"bytes,39,opt,name=bumper_motion,json=bumperMotion,proto3" json:"bumper_motion,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Track) Reset() {
@@ -1591,6 +1594,97 @@ func (x *Track) GetBboxCenterValid() bool {
 	return false
 }
 
+func (x *Track) GetBumperMotion() *BumperMotion {
+	if x != nil {
+		return x.BumperMotion
+	}
+	return nil
+}
+
+type BumperMotion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Supported     bool                   `protobuf:"varint,1,opt,name=supported,proto3" json:"supported,omitempty"`
+	Stopped       bool                   `protobuf:"varint,2,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	SpeedMps      float32                `protobuf:"fixed32,3,opt,name=speed_mps,json=speedMps,proto3" json:"speed_mps,omitempty"`
+	RangeRateMps  float32                `protobuf:"fixed32,4,opt,name=range_rate_mps,json=rangeRateMps,proto3" json:"range_rate_mps,omitempty"`
+	BodyX         float32                `protobuf:"fixed32,5,opt,name=body_x,json=bodyX,proto3" json:"body_x,omitempty"`
+	BodyY         float32                `protobuf:"fixed32,6,opt,name=body_y,json=bodyY,proto3" json:"body_y,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BumperMotion) Reset() {
+	*x = BumperMotion{}
+	mi := &file_visualiser_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BumperMotion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BumperMotion) ProtoMessage() {}
+
+func (x *BumperMotion) ProtoReflect() protoreflect.Message {
+	mi := &file_visualiser_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BumperMotion.ProtoReflect.Descriptor instead.
+func (*BumperMotion) Descriptor() ([]byte, []int) {
+	return file_visualiser_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *BumperMotion) GetSupported() bool {
+	if x != nil {
+		return x.Supported
+	}
+	return false
+}
+
+func (x *BumperMotion) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
+	}
+	return false
+}
+
+func (x *BumperMotion) GetSpeedMps() float32 {
+	if x != nil {
+		return x.SpeedMps
+	}
+	return 0
+}
+
+func (x *BumperMotion) GetRangeRateMps() float32 {
+	if x != nil {
+		return x.RangeRateMps
+	}
+	return 0
+}
+
+func (x *BumperMotion) GetBodyX() float32 {
+	if x != nil {
+		return x.BodyX
+	}
+	return 0
+}
+
+func (x *BumperMotion) GetBodyY() float32 {
+	if x != nil {
+		return x.BodyY
+	}
+	return 0
+}
+
 type TrackPoint struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	X           float32                `protobuf:"fixed32,1,opt,name=x,proto3" json:"x,omitempty"`
@@ -1611,7 +1705,7 @@ type TrackPoint struct {
 
 func (x *TrackPoint) Reset() {
 	*x = TrackPoint{}
-	mi := &file_visualiser_proto_msgTypes[8]
+	mi := &file_visualiser_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1623,7 +1717,7 @@ func (x *TrackPoint) String() string {
 func (*TrackPoint) ProtoMessage() {}
 
 func (x *TrackPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[8]
+	mi := &file_visualiser_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1636,7 +1730,7 @@ func (x *TrackPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackPoint.ProtoReflect.Descriptor instead.
 func (*TrackPoint) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{8}
+	return file_visualiser_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TrackPoint) GetX() float32 {
@@ -1719,7 +1813,7 @@ type TrackTrail struct {
 
 func (x *TrackTrail) Reset() {
 	*x = TrackTrail{}
-	mi := &file_visualiser_proto_msgTypes[9]
+	mi := &file_visualiser_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1731,7 +1825,7 @@ func (x *TrackTrail) String() string {
 func (*TrackTrail) ProtoMessage() {}
 
 func (x *TrackTrail) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[9]
+	mi := &file_visualiser_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1744,7 +1838,7 @@ func (x *TrackTrail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackTrail.ProtoReflect.Descriptor instead.
 func (*TrackTrail) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{9}
+	return file_visualiser_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TrackTrail) GetTrackId() string {
@@ -1773,7 +1867,7 @@ type TrackSet struct {
 
 func (x *TrackSet) Reset() {
 	*x = TrackSet{}
-	mi := &file_visualiser_proto_msgTypes[10]
+	mi := &file_visualiser_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1785,7 +1879,7 @@ func (x *TrackSet) String() string {
 func (*TrackSet) ProtoMessage() {}
 
 func (x *TrackSet) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[10]
+	mi := &file_visualiser_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1798,7 +1892,7 @@ func (x *TrackSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackSet.ProtoReflect.Descriptor instead.
 func (*TrackSet) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{10}
+	return file_visualiser_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TrackSet) GetFrameId() uint64 {
@@ -1841,7 +1935,7 @@ type AssociationCandidate struct {
 
 func (x *AssociationCandidate) Reset() {
 	*x = AssociationCandidate{}
-	mi := &file_visualiser_proto_msgTypes[11]
+	mi := &file_visualiser_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +1947,7 @@ func (x *AssociationCandidate) String() string {
 func (*AssociationCandidate) ProtoMessage() {}
 
 func (x *AssociationCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[11]
+	mi := &file_visualiser_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1866,7 +1960,7 @@ func (x *AssociationCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssociationCandidate.ProtoReflect.Descriptor instead.
 func (*AssociationCandidate) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{11}
+	return file_visualiser_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AssociationCandidate) GetClusterId() int64 {
@@ -1911,7 +2005,7 @@ type GatingEllipse struct {
 
 func (x *GatingEllipse) Reset() {
 	*x = GatingEllipse{}
-	mi := &file_visualiser_proto_msgTypes[12]
+	mi := &file_visualiser_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1923,7 +2017,7 @@ func (x *GatingEllipse) String() string {
 func (*GatingEllipse) ProtoMessage() {}
 
 func (x *GatingEllipse) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[12]
+	mi := &file_visualiser_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1936,7 +2030,7 @@ func (x *GatingEllipse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatingEllipse.ProtoReflect.Descriptor instead.
 func (*GatingEllipse) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{12}
+	return file_visualiser_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GatingEllipse) GetTrackId() string {
@@ -1995,7 +2089,7 @@ type InnovationResidual struct {
 
 func (x *InnovationResidual) Reset() {
 	*x = InnovationResidual{}
-	mi := &file_visualiser_proto_msgTypes[13]
+	mi := &file_visualiser_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2007,7 +2101,7 @@ func (x *InnovationResidual) String() string {
 func (*InnovationResidual) ProtoMessage() {}
 
 func (x *InnovationResidual) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[13]
+	mi := &file_visualiser_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2020,7 +2114,7 @@ func (x *InnovationResidual) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InnovationResidual.ProtoReflect.Descriptor instead.
 func (*InnovationResidual) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{13}
+	return file_visualiser_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *InnovationResidual) GetTrackId() string {
@@ -2078,7 +2172,7 @@ type StatePrediction struct {
 
 func (x *StatePrediction) Reset() {
 	*x = StatePrediction{}
-	mi := &file_visualiser_proto_msgTypes[14]
+	mi := &file_visualiser_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2090,7 +2184,7 @@ func (x *StatePrediction) String() string {
 func (*StatePrediction) ProtoMessage() {}
 
 func (x *StatePrediction) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[14]
+	mi := &file_visualiser_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2103,7 +2197,7 @@ func (x *StatePrediction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatePrediction.ProtoReflect.Descriptor instead.
 func (*StatePrediction) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{14}
+	return file_visualiser_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StatePrediction) GetTrackId() string {
@@ -2155,7 +2249,7 @@ type DebugOverlaySet struct {
 
 func (x *DebugOverlaySet) Reset() {
 	*x = DebugOverlaySet{}
-	mi := &file_visualiser_proto_msgTypes[15]
+	mi := &file_visualiser_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2167,7 +2261,7 @@ func (x *DebugOverlaySet) String() string {
 func (*DebugOverlaySet) ProtoMessage() {}
 
 func (x *DebugOverlaySet) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[15]
+	mi := &file_visualiser_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2180,7 +2274,7 @@ func (x *DebugOverlaySet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DebugOverlaySet.ProtoReflect.Descriptor instead.
 func (*DebugOverlaySet) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{15}
+	return file_visualiser_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DebugOverlaySet) GetFrameId() uint64 {
@@ -2241,7 +2335,7 @@ type LabelEvent struct {
 
 func (x *LabelEvent) Reset() {
 	*x = LabelEvent{}
-	mi := &file_visualiser_proto_msgTypes[16]
+	mi := &file_visualiser_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2253,7 +2347,7 @@ func (x *LabelEvent) String() string {
 func (*LabelEvent) ProtoMessage() {}
 
 func (x *LabelEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[16]
+	mi := &file_visualiser_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2266,7 +2360,7 @@ func (x *LabelEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LabelEvent.ProtoReflect.Descriptor instead.
 func (*LabelEvent) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{16}
+	return file_visualiser_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *LabelEvent) GetLabelId() string {
@@ -2336,7 +2430,7 @@ type LabelSet struct {
 
 func (x *LabelSet) Reset() {
 	*x = LabelSet{}
-	mi := &file_visualiser_proto_msgTypes[17]
+	mi := &file_visualiser_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2348,7 +2442,7 @@ func (x *LabelSet) String() string {
 func (*LabelSet) ProtoMessage() {}
 
 func (x *LabelSet) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[17]
+	mi := &file_visualiser_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2361,7 +2455,7 @@ func (x *LabelSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LabelSet.ProtoReflect.Descriptor instead.
 func (*LabelSet) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{17}
+	return file_visualiser_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LabelSet) GetSessionId() string {
@@ -2419,7 +2513,7 @@ type PlaybackInfo struct {
 
 func (x *PlaybackInfo) Reset() {
 	*x = PlaybackInfo{}
-	mi := &file_visualiser_proto_msgTypes[18]
+	mi := &file_visualiser_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2431,7 +2525,7 @@ func (x *PlaybackInfo) String() string {
 func (*PlaybackInfo) ProtoMessage() {}
 
 func (x *PlaybackInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[18]
+	mi := &file_visualiser_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2444,7 +2538,7 @@ func (x *PlaybackInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaybackInfo.ProtoReflect.Descriptor instead.
 func (*PlaybackInfo) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{18}
+	return file_visualiser_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PlaybackInfo) GetLogStartNs() int64 {
@@ -2574,7 +2668,7 @@ type FrameBundle struct {
 
 func (x *FrameBundle) Reset() {
 	*x = FrameBundle{}
-	mi := &file_visualiser_proto_msgTypes[19]
+	mi := &file_visualiser_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2586,7 +2680,7 @@ func (x *FrameBundle) String() string {
 func (*FrameBundle) ProtoMessage() {}
 
 func (x *FrameBundle) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[19]
+	mi := &file_visualiser_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2599,7 +2693,7 @@ func (x *FrameBundle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameBundle.ProtoReflect.Descriptor instead.
 func (*FrameBundle) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{19}
+	return file_visualiser_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *FrameBundle) GetFrameId() uint64 {
@@ -2701,7 +2795,7 @@ type StreamRequest struct {
 
 func (x *StreamRequest) Reset() {
 	*x = StreamRequest{}
-	mi := &file_visualiser_proto_msgTypes[20]
+	mi := &file_visualiser_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2713,7 +2807,7 @@ func (x *StreamRequest) String() string {
 func (*StreamRequest) ProtoMessage() {}
 
 func (x *StreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[20]
+	mi := &file_visualiser_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2726,7 +2820,7 @@ func (x *StreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamRequest.ProtoReflect.Descriptor instead.
 func (*StreamRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{20}
+	return file_visualiser_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StreamRequest) GetSensorId() string {
@@ -2790,7 +2884,7 @@ type PlaybackStatus struct {
 
 func (x *PlaybackStatus) Reset() {
 	*x = PlaybackStatus{}
-	mi := &file_visualiser_proto_msgTypes[21]
+	mi := &file_visualiser_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2802,7 +2896,7 @@ func (x *PlaybackStatus) String() string {
 func (*PlaybackStatus) ProtoMessage() {}
 
 func (x *PlaybackStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[21]
+	mi := &file_visualiser_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2815,7 +2909,7 @@ func (x *PlaybackStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaybackStatus.ProtoReflect.Descriptor instead.
 func (*PlaybackStatus) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{21}
+	return file_visualiser_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PlaybackStatus) GetPaused() bool {
@@ -2854,7 +2948,7 @@ type PauseRequest struct {
 
 func (x *PauseRequest) Reset() {
 	*x = PauseRequest{}
-	mi := &file_visualiser_proto_msgTypes[22]
+	mi := &file_visualiser_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2866,7 +2960,7 @@ func (x *PauseRequest) String() string {
 func (*PauseRequest) ProtoMessage() {}
 
 func (x *PauseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[22]
+	mi := &file_visualiser_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2879,7 +2973,7 @@ func (x *PauseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseRequest.ProtoReflect.Descriptor instead.
 func (*PauseRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{22}
+	return file_visualiser_proto_rawDescGZIP(), []int{23}
 }
 
 type PlayRequest struct {
@@ -2890,7 +2984,7 @@ type PlayRequest struct {
 
 func (x *PlayRequest) Reset() {
 	*x = PlayRequest{}
-	mi := &file_visualiser_proto_msgTypes[23]
+	mi := &file_visualiser_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2902,7 +2996,7 @@ func (x *PlayRequest) String() string {
 func (*PlayRequest) ProtoMessage() {}
 
 func (x *PlayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[23]
+	mi := &file_visualiser_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2915,7 +3009,7 @@ func (x *PlayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayRequest.ProtoReflect.Descriptor instead.
 func (*PlayRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{23}
+	return file_visualiser_proto_rawDescGZIP(), []int{24}
 }
 
 type SeekRequest struct {
@@ -2931,7 +3025,7 @@ type SeekRequest struct {
 
 func (x *SeekRequest) Reset() {
 	*x = SeekRequest{}
-	mi := &file_visualiser_proto_msgTypes[24]
+	mi := &file_visualiser_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2943,7 +3037,7 @@ func (x *SeekRequest) String() string {
 func (*SeekRequest) ProtoMessage() {}
 
 func (x *SeekRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[24]
+	mi := &file_visualiser_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2956,7 +3050,7 @@ func (x *SeekRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SeekRequest.ProtoReflect.Descriptor instead.
 func (*SeekRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{24}
+	return file_visualiser_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SeekRequest) GetTarget() isSeekRequest_Target {
@@ -3009,7 +3103,7 @@ type SetRateRequest struct {
 
 func (x *SetRateRequest) Reset() {
 	*x = SetRateRequest{}
-	mi := &file_visualiser_proto_msgTypes[25]
+	mi := &file_visualiser_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3021,7 +3115,7 @@ func (x *SetRateRequest) String() string {
 func (*SetRateRequest) ProtoMessage() {}
 
 func (x *SetRateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[25]
+	mi := &file_visualiser_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3034,7 +3128,7 @@ func (x *SetRateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRateRequest.ProtoReflect.Descriptor instead.
 func (*SetRateRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{25}
+	return file_visualiser_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetRateRequest) GetRate() float32 {
@@ -3060,7 +3154,7 @@ type OverlayModeRequest struct {
 
 func (x *OverlayModeRequest) Reset() {
 	*x = OverlayModeRequest{}
-	mi := &file_visualiser_proto_msgTypes[26]
+	mi := &file_visualiser_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3072,7 +3166,7 @@ func (x *OverlayModeRequest) String() string {
 func (*OverlayModeRequest) ProtoMessage() {}
 
 func (x *OverlayModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[26]
+	mi := &file_visualiser_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3085,7 +3179,7 @@ func (x *OverlayModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OverlayModeRequest.ProtoReflect.Descriptor instead.
 func (*OverlayModeRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{26}
+	return file_visualiser_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *OverlayModeRequest) GetShowPoints() bool {
@@ -3153,7 +3247,7 @@ type OverlayModeResponse struct {
 
 func (x *OverlayModeResponse) Reset() {
 	*x = OverlayModeResponse{}
-	mi := &file_visualiser_proto_msgTypes[27]
+	mi := &file_visualiser_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3259,7 @@ func (x *OverlayModeResponse) String() string {
 func (*OverlayModeResponse) ProtoMessage() {}
 
 func (x *OverlayModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[27]
+	mi := &file_visualiser_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3272,7 @@ func (x *OverlayModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OverlayModeResponse.ProtoReflect.Descriptor instead.
 func (*OverlayModeResponse) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{27}
+	return file_visualiser_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *OverlayModeResponse) GetSuccess() bool {
@@ -3196,7 +3290,7 @@ type CapabilitiesRequest struct {
 
 func (x *CapabilitiesRequest) Reset() {
 	*x = CapabilitiesRequest{}
-	mi := &file_visualiser_proto_msgTypes[28]
+	mi := &file_visualiser_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3208,7 +3302,7 @@ func (x *CapabilitiesRequest) String() string {
 func (*CapabilitiesRequest) ProtoMessage() {}
 
 func (x *CapabilitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[28]
+	mi := &file_visualiser_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3221,7 +3315,7 @@ func (x *CapabilitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitiesRequest.ProtoReflect.Descriptor instead.
 func (*CapabilitiesRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{28}
+	return file_visualiser_proto_rawDescGZIP(), []int{29}
 }
 
 type CapabilitiesResponse struct {
@@ -3239,7 +3333,7 @@ type CapabilitiesResponse struct {
 
 func (x *CapabilitiesResponse) Reset() {
 	*x = CapabilitiesResponse{}
-	mi := &file_visualiser_proto_msgTypes[29]
+	mi := &file_visualiser_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3251,7 +3345,7 @@ func (x *CapabilitiesResponse) String() string {
 func (*CapabilitiesResponse) ProtoMessage() {}
 
 func (x *CapabilitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[29]
+	mi := &file_visualiser_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3264,7 +3358,7 @@ func (x *CapabilitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitiesResponse.ProtoReflect.Descriptor instead.
 func (*CapabilitiesResponse) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{29}
+	return file_visualiser_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CapabilitiesResponse) GetSupportsPoints() bool {
@@ -3325,7 +3419,7 @@ type RecordingRequest struct {
 
 func (x *RecordingRequest) Reset() {
 	*x = RecordingRequest{}
-	mi := &file_visualiser_proto_msgTypes[30]
+	mi := &file_visualiser_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3337,7 +3431,7 @@ func (x *RecordingRequest) String() string {
 func (*RecordingRequest) ProtoMessage() {}
 
 func (x *RecordingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[30]
+	mi := &file_visualiser_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3350,7 +3444,7 @@ func (x *RecordingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordingRequest.ProtoReflect.Descriptor instead.
 func (*RecordingRequest) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{30}
+	return file_visualiser_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RecordingRequest) GetOutputPath() string {
@@ -3371,7 +3465,7 @@ type RecordingStatus struct {
 
 func (x *RecordingStatus) Reset() {
 	*x = RecordingStatus{}
-	mi := &file_visualiser_proto_msgTypes[31]
+	mi := &file_visualiser_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3383,7 +3477,7 @@ func (x *RecordingStatus) String() string {
 func (*RecordingStatus) ProtoMessage() {}
 
 func (x *RecordingStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_visualiser_proto_msgTypes[31]
+	mi := &file_visualiser_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3396,7 +3490,7 @@ func (x *RecordingStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordingStatus.ProtoReflect.Descriptor instead.
 func (*RecordingStatus) Descriptor() ([]byte, []int) {
-	return file_visualiser_proto_rawDescGZIP(), []int{31}
+	return file_visualiser_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RecordingStatus) GetRecording() bool {
@@ -3512,8 +3606,7 @@ const file_visualiser_proto_rawDesc = "" +
 	"\bframe_id\x18\x01 \x01(\x04R\aframeId\x12!\n" +
 	"\ftimestamp_ns\x18\x02 \x01(\x03R\vtimestampNs\x12;\n" +
 	"\bclusters\x18\x03 \x03(\v2\x1f.velocity.visualiser.v1.ClusterR\bclusters\x12@\n" +
-	"\x06method\x18\x04 \x01(\x0e2(.velocity.visualiser.v1.ClusteringMethodR\x06method\"\xe8\n" +
-	"\n" +
+	"\x06method\x18\x04 \x01(\x0e2(.velocity.visualiser.v1.ClusteringMethodR\x06method\"\xb3\v\n" +
 	"\x05Track\x12\x19\n" +
 	"\btrack_id\x18\x01 \x01(\tR\atrackId\x12\x1b\n" +
 	"\tsensor_id\x18\x02 \x01(\tR\bsensorId\x128\n" +
@@ -3560,7 +3653,15 @@ const file_visualiser_proto_rawDesc = "" +
 	"\x0eheading_source\x18# \x01(\x05R\rheadingSource\x12\"\n" +
 	"\rbbox_center_x\x18$ \x01(\x02R\vbboxCenterX\x12\"\n" +
 	"\rbbox_center_y\x18% \x01(\x02R\vbboxCenterY\x12*\n" +
-	"\x11bbox_center_valid\x18& \x01(\bR\x0fbboxCenterValid\"\xb1\x02\n" +
+	"\x11bbox_center_valid\x18& \x01(\bR\x0fbboxCenterValid\x12I\n" +
+	"\rbumper_motion\x18' \x01(\v2$.velocity.visualiser.v1.BumperMotionR\fbumperMotion\"\xb7\x01\n" +
+	"\fBumperMotion\x12\x1c\n" +
+	"\tsupported\x18\x01 \x01(\bR\tsupported\x12\x18\n" +
+	"\astopped\x18\x02 \x01(\bR\astopped\x12\x1b\n" +
+	"\tspeed_mps\x18\x03 \x01(\x02R\bspeedMps\x12$\n" +
+	"\x0erange_rate_mps\x18\x04 \x01(\x02R\frangeRateMps\x12\x15\n" +
+	"\x06body_x\x18\x05 \x01(\x02R\x05bodyX\x12\x15\n" +
+	"\x06body_y\x18\x06 \x01(\x02R\x05bodyY\"\xb1\x02\n" +
 	"\n" +
 	"TrackPoint\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x02R\x01x\x12\f\n" +
@@ -3801,7 +3902,7 @@ func file_visualiser_proto_rawDescGZIP() []byte {
 }
 
 var file_visualiser_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_visualiser_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_visualiser_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_visualiser_proto_goTypes = []any{
 	(DecimationMode)(0),          // 0: velocity.visualiser.v1.DecimationMode
 	(FrameType)(0),               // 1: velocity.visualiser.v1.FrameType
@@ -3819,30 +3920,31 @@ var file_visualiser_proto_goTypes = []any{
 	(*Cluster)(nil),              // 13: velocity.visualiser.v1.Cluster
 	(*ClusterSet)(nil),           // 14: velocity.visualiser.v1.ClusterSet
 	(*Track)(nil),                // 15: velocity.visualiser.v1.Track
-	(*TrackPoint)(nil),           // 16: velocity.visualiser.v1.TrackPoint
-	(*TrackTrail)(nil),           // 17: velocity.visualiser.v1.TrackTrail
-	(*TrackSet)(nil),             // 18: velocity.visualiser.v1.TrackSet
-	(*AssociationCandidate)(nil), // 19: velocity.visualiser.v1.AssociationCandidate
-	(*GatingEllipse)(nil),        // 20: velocity.visualiser.v1.GatingEllipse
-	(*InnovationResidual)(nil),   // 21: velocity.visualiser.v1.InnovationResidual
-	(*StatePrediction)(nil),      // 22: velocity.visualiser.v1.StatePrediction
-	(*DebugOverlaySet)(nil),      // 23: velocity.visualiser.v1.DebugOverlaySet
-	(*LabelEvent)(nil),           // 24: velocity.visualiser.v1.LabelEvent
-	(*LabelSet)(nil),             // 25: velocity.visualiser.v1.LabelSet
-	(*PlaybackInfo)(nil),         // 26: velocity.visualiser.v1.PlaybackInfo
-	(*FrameBundle)(nil),          // 27: velocity.visualiser.v1.FrameBundle
-	(*StreamRequest)(nil),        // 28: velocity.visualiser.v1.StreamRequest
-	(*PlaybackStatus)(nil),       // 29: velocity.visualiser.v1.PlaybackStatus
-	(*PauseRequest)(nil),         // 30: velocity.visualiser.v1.PauseRequest
-	(*PlayRequest)(nil),          // 31: velocity.visualiser.v1.PlayRequest
-	(*SeekRequest)(nil),          // 32: velocity.visualiser.v1.SeekRequest
-	(*SetRateRequest)(nil),       // 33: velocity.visualiser.v1.SetRateRequest
-	(*OverlayModeRequest)(nil),   // 34: velocity.visualiser.v1.OverlayModeRequest
-	(*OverlayModeResponse)(nil),  // 35: velocity.visualiser.v1.OverlayModeResponse
-	(*CapabilitiesRequest)(nil),  // 36: velocity.visualiser.v1.CapabilitiesRequest
-	(*CapabilitiesResponse)(nil), // 37: velocity.visualiser.v1.CapabilitiesResponse
-	(*RecordingRequest)(nil),     // 38: velocity.visualiser.v1.RecordingRequest
-	(*RecordingStatus)(nil),      // 39: velocity.visualiser.v1.RecordingStatus
+	(*BumperMotion)(nil),         // 16: velocity.visualiser.v1.BumperMotion
+	(*TrackPoint)(nil),           // 17: velocity.visualiser.v1.TrackPoint
+	(*TrackTrail)(nil),           // 18: velocity.visualiser.v1.TrackTrail
+	(*TrackSet)(nil),             // 19: velocity.visualiser.v1.TrackSet
+	(*AssociationCandidate)(nil), // 20: velocity.visualiser.v1.AssociationCandidate
+	(*GatingEllipse)(nil),        // 21: velocity.visualiser.v1.GatingEllipse
+	(*InnovationResidual)(nil),   // 22: velocity.visualiser.v1.InnovationResidual
+	(*StatePrediction)(nil),      // 23: velocity.visualiser.v1.StatePrediction
+	(*DebugOverlaySet)(nil),      // 24: velocity.visualiser.v1.DebugOverlaySet
+	(*LabelEvent)(nil),           // 25: velocity.visualiser.v1.LabelEvent
+	(*LabelSet)(nil),             // 26: velocity.visualiser.v1.LabelSet
+	(*PlaybackInfo)(nil),         // 27: velocity.visualiser.v1.PlaybackInfo
+	(*FrameBundle)(nil),          // 28: velocity.visualiser.v1.FrameBundle
+	(*StreamRequest)(nil),        // 29: velocity.visualiser.v1.StreamRequest
+	(*PlaybackStatus)(nil),       // 30: velocity.visualiser.v1.PlaybackStatus
+	(*PauseRequest)(nil),         // 31: velocity.visualiser.v1.PauseRequest
+	(*PlayRequest)(nil),          // 32: velocity.visualiser.v1.PlayRequest
+	(*SeekRequest)(nil),          // 33: velocity.visualiser.v1.SeekRequest
+	(*SetRateRequest)(nil),       // 34: velocity.visualiser.v1.SetRateRequest
+	(*OverlayModeRequest)(nil),   // 35: velocity.visualiser.v1.OverlayModeRequest
+	(*OverlayModeResponse)(nil),  // 36: velocity.visualiser.v1.OverlayModeResponse
+	(*CapabilitiesRequest)(nil),  // 37: velocity.visualiser.v1.CapabilitiesRequest
+	(*CapabilitiesResponse)(nil), // 38: velocity.visualiser.v1.CapabilitiesResponse
+	(*RecordingRequest)(nil),     // 39: velocity.visualiser.v1.RecordingRequest
+	(*RecordingStatus)(nil),      // 40: velocity.visualiser.v1.RecordingStatus
 }
 var file_visualiser_proto_depIdxs = []int32{
 	0,  // 0: velocity.visualiser.v1.PointCloudFrame.decimation_mode:type_name -> velocity.visualiser.v1.DecimationMode
@@ -3854,48 +3956,49 @@ var file_visualiser_proto_depIdxs = []int32{
 	6,  // 6: velocity.visualiser.v1.Track.object_class:type_name -> velocity.visualiser.v1.ObjectClass
 	4,  // 7: velocity.visualiser.v1.Track.occlusion_state:type_name -> velocity.visualiser.v1.OcclusionState
 	5,  // 8: velocity.visualiser.v1.Track.motion_model:type_name -> velocity.visualiser.v1.MotionModel
-	16, // 9: velocity.visualiser.v1.TrackTrail.points:type_name -> velocity.visualiser.v1.TrackPoint
-	15, // 10: velocity.visualiser.v1.TrackSet.tracks:type_name -> velocity.visualiser.v1.Track
-	17, // 11: velocity.visualiser.v1.TrackSet.trails:type_name -> velocity.visualiser.v1.TrackTrail
-	19, // 12: velocity.visualiser.v1.DebugOverlaySet.association_candidates:type_name -> velocity.visualiser.v1.AssociationCandidate
-	20, // 13: velocity.visualiser.v1.DebugOverlaySet.gating_ellipses:type_name -> velocity.visualiser.v1.GatingEllipse
-	21, // 14: velocity.visualiser.v1.DebugOverlaySet.residuals:type_name -> velocity.visualiser.v1.InnovationResidual
-	22, // 15: velocity.visualiser.v1.DebugOverlaySet.predictions:type_name -> velocity.visualiser.v1.StatePrediction
-	6,  // 16: velocity.visualiser.v1.LabelEvent.object_class:type_name -> velocity.visualiser.v1.ObjectClass
-	24, // 17: velocity.visualiser.v1.LabelSet.labels:type_name -> velocity.visualiser.v1.LabelEvent
-	7,  // 18: velocity.visualiser.v1.PlaybackInfo.source_mode:type_name -> velocity.visualiser.v1.SourceMode
-	8,  // 19: velocity.visualiser.v1.FrameBundle.coordinate_frame:type_name -> velocity.visualiser.v1.CoordinateFrameInfo
-	9,  // 20: velocity.visualiser.v1.FrameBundle.point_cloud:type_name -> velocity.visualiser.v1.PointCloudFrame
-	14, // 21: velocity.visualiser.v1.FrameBundle.clusters:type_name -> velocity.visualiser.v1.ClusterSet
-	18, // 22: velocity.visualiser.v1.FrameBundle.tracks:type_name -> velocity.visualiser.v1.TrackSet
-	23, // 23: velocity.visualiser.v1.FrameBundle.debug:type_name -> velocity.visualiser.v1.DebugOverlaySet
-	26, // 24: velocity.visualiser.v1.FrameBundle.playback_info:type_name -> velocity.visualiser.v1.PlaybackInfo
-	1,  // 25: velocity.visualiser.v1.FrameBundle.frame_type:type_name -> velocity.visualiser.v1.FrameType
-	11, // 26: velocity.visualiser.v1.FrameBundle.background:type_name -> velocity.visualiser.v1.BackgroundSnapshot
-	0,  // 27: velocity.visualiser.v1.StreamRequest.point_decimation:type_name -> velocity.visualiser.v1.DecimationMode
-	28, // 28: velocity.visualiser.v1.VisualiserService.StreamFrames:input_type -> velocity.visualiser.v1.StreamRequest
-	30, // 29: velocity.visualiser.v1.VisualiserService.Pause:input_type -> velocity.visualiser.v1.PauseRequest
-	31, // 30: velocity.visualiser.v1.VisualiserService.Play:input_type -> velocity.visualiser.v1.PlayRequest
-	32, // 31: velocity.visualiser.v1.VisualiserService.Seek:input_type -> velocity.visualiser.v1.SeekRequest
-	33, // 32: velocity.visualiser.v1.VisualiserService.SetRate:input_type -> velocity.visualiser.v1.SetRateRequest
-	34, // 33: velocity.visualiser.v1.VisualiserService.SetOverlayModes:input_type -> velocity.visualiser.v1.OverlayModeRequest
-	36, // 34: velocity.visualiser.v1.VisualiserService.GetCapabilities:input_type -> velocity.visualiser.v1.CapabilitiesRequest
-	38, // 35: velocity.visualiser.v1.VisualiserService.StartRecording:input_type -> velocity.visualiser.v1.RecordingRequest
-	38, // 36: velocity.visualiser.v1.VisualiserService.StopRecording:input_type -> velocity.visualiser.v1.RecordingRequest
-	27, // 37: velocity.visualiser.v1.VisualiserService.StreamFrames:output_type -> velocity.visualiser.v1.FrameBundle
-	29, // 38: velocity.visualiser.v1.VisualiserService.Pause:output_type -> velocity.visualiser.v1.PlaybackStatus
-	29, // 39: velocity.visualiser.v1.VisualiserService.Play:output_type -> velocity.visualiser.v1.PlaybackStatus
-	29, // 40: velocity.visualiser.v1.VisualiserService.Seek:output_type -> velocity.visualiser.v1.PlaybackStatus
-	29, // 41: velocity.visualiser.v1.VisualiserService.SetRate:output_type -> velocity.visualiser.v1.PlaybackStatus
-	35, // 42: velocity.visualiser.v1.VisualiserService.SetOverlayModes:output_type -> velocity.visualiser.v1.OverlayModeResponse
-	37, // 43: velocity.visualiser.v1.VisualiserService.GetCapabilities:output_type -> velocity.visualiser.v1.CapabilitiesResponse
-	39, // 44: velocity.visualiser.v1.VisualiserService.StartRecording:output_type -> velocity.visualiser.v1.RecordingStatus
-	39, // 45: velocity.visualiser.v1.VisualiserService.StopRecording:output_type -> velocity.visualiser.v1.RecordingStatus
-	37, // [37:46] is the sub-list for method output_type
-	28, // [28:37] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	16, // 9: velocity.visualiser.v1.Track.bumper_motion:type_name -> velocity.visualiser.v1.BumperMotion
+	17, // 10: velocity.visualiser.v1.TrackTrail.points:type_name -> velocity.visualiser.v1.TrackPoint
+	15, // 11: velocity.visualiser.v1.TrackSet.tracks:type_name -> velocity.visualiser.v1.Track
+	18, // 12: velocity.visualiser.v1.TrackSet.trails:type_name -> velocity.visualiser.v1.TrackTrail
+	20, // 13: velocity.visualiser.v1.DebugOverlaySet.association_candidates:type_name -> velocity.visualiser.v1.AssociationCandidate
+	21, // 14: velocity.visualiser.v1.DebugOverlaySet.gating_ellipses:type_name -> velocity.visualiser.v1.GatingEllipse
+	22, // 15: velocity.visualiser.v1.DebugOverlaySet.residuals:type_name -> velocity.visualiser.v1.InnovationResidual
+	23, // 16: velocity.visualiser.v1.DebugOverlaySet.predictions:type_name -> velocity.visualiser.v1.StatePrediction
+	6,  // 17: velocity.visualiser.v1.LabelEvent.object_class:type_name -> velocity.visualiser.v1.ObjectClass
+	25, // 18: velocity.visualiser.v1.LabelSet.labels:type_name -> velocity.visualiser.v1.LabelEvent
+	7,  // 19: velocity.visualiser.v1.PlaybackInfo.source_mode:type_name -> velocity.visualiser.v1.SourceMode
+	8,  // 20: velocity.visualiser.v1.FrameBundle.coordinate_frame:type_name -> velocity.visualiser.v1.CoordinateFrameInfo
+	9,  // 21: velocity.visualiser.v1.FrameBundle.point_cloud:type_name -> velocity.visualiser.v1.PointCloudFrame
+	14, // 22: velocity.visualiser.v1.FrameBundle.clusters:type_name -> velocity.visualiser.v1.ClusterSet
+	19, // 23: velocity.visualiser.v1.FrameBundle.tracks:type_name -> velocity.visualiser.v1.TrackSet
+	24, // 24: velocity.visualiser.v1.FrameBundle.debug:type_name -> velocity.visualiser.v1.DebugOverlaySet
+	27, // 25: velocity.visualiser.v1.FrameBundle.playback_info:type_name -> velocity.visualiser.v1.PlaybackInfo
+	1,  // 26: velocity.visualiser.v1.FrameBundle.frame_type:type_name -> velocity.visualiser.v1.FrameType
+	11, // 27: velocity.visualiser.v1.FrameBundle.background:type_name -> velocity.visualiser.v1.BackgroundSnapshot
+	0,  // 28: velocity.visualiser.v1.StreamRequest.point_decimation:type_name -> velocity.visualiser.v1.DecimationMode
+	29, // 29: velocity.visualiser.v1.VisualiserService.StreamFrames:input_type -> velocity.visualiser.v1.StreamRequest
+	31, // 30: velocity.visualiser.v1.VisualiserService.Pause:input_type -> velocity.visualiser.v1.PauseRequest
+	32, // 31: velocity.visualiser.v1.VisualiserService.Play:input_type -> velocity.visualiser.v1.PlayRequest
+	33, // 32: velocity.visualiser.v1.VisualiserService.Seek:input_type -> velocity.visualiser.v1.SeekRequest
+	34, // 33: velocity.visualiser.v1.VisualiserService.SetRate:input_type -> velocity.visualiser.v1.SetRateRequest
+	35, // 34: velocity.visualiser.v1.VisualiserService.SetOverlayModes:input_type -> velocity.visualiser.v1.OverlayModeRequest
+	37, // 35: velocity.visualiser.v1.VisualiserService.GetCapabilities:input_type -> velocity.visualiser.v1.CapabilitiesRequest
+	39, // 36: velocity.visualiser.v1.VisualiserService.StartRecording:input_type -> velocity.visualiser.v1.RecordingRequest
+	39, // 37: velocity.visualiser.v1.VisualiserService.StopRecording:input_type -> velocity.visualiser.v1.RecordingRequest
+	28, // 38: velocity.visualiser.v1.VisualiserService.StreamFrames:output_type -> velocity.visualiser.v1.FrameBundle
+	30, // 39: velocity.visualiser.v1.VisualiserService.Pause:output_type -> velocity.visualiser.v1.PlaybackStatus
+	30, // 40: velocity.visualiser.v1.VisualiserService.Play:output_type -> velocity.visualiser.v1.PlaybackStatus
+	30, // 41: velocity.visualiser.v1.VisualiserService.Seek:output_type -> velocity.visualiser.v1.PlaybackStatus
+	30, // 42: velocity.visualiser.v1.VisualiserService.SetRate:output_type -> velocity.visualiser.v1.PlaybackStatus
+	36, // 43: velocity.visualiser.v1.VisualiserService.SetOverlayModes:output_type -> velocity.visualiser.v1.OverlayModeResponse
+	38, // 44: velocity.visualiser.v1.VisualiserService.GetCapabilities:output_type -> velocity.visualiser.v1.CapabilitiesResponse
+	40, // 45: velocity.visualiser.v1.VisualiserService.StartRecording:output_type -> velocity.visualiser.v1.RecordingStatus
+	40, // 46: velocity.visualiser.v1.VisualiserService.StopRecording:output_type -> velocity.visualiser.v1.RecordingStatus
+	38, // [38:47] is the sub-list for method output_type
+	29, // [29:38] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_visualiser_proto_init() }
@@ -3903,7 +4006,7 @@ func file_visualiser_proto_init() {
 	if File_visualiser_proto != nil {
 		return
 	}
-	file_visualiser_proto_msgTypes[24].OneofWrappers = []any{
+	file_visualiser_proto_msgTypes[25].OneofWrappers = []any{
 		(*SeekRequest_TimestampNs)(nil),
 		(*SeekRequest_FrameId)(nil),
 	}
@@ -3913,7 +4016,7 @@ func file_visualiser_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_visualiser_proto_rawDesc), len(file_visualiser_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   32,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

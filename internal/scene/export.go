@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -241,6 +242,31 @@ func Export(opts Options) (*Result, error) {
 	)
 
 	var pending *Frame
+	var speedFrame, pendingSource *l9endpoints.FrameBundle
+	lastSpeedNS := int64(0)
+	sourcePeaks := map[string]bumperPeak{}
+	observeSpeed := func(nextNs int64) {
+		if speedFrame == nil {
+			return
+		}
+		if speedFrame.TimestampNanos <= lastSpeedNS ||
+			(lastSpeedNS == 0 && speedFrame.TimestampNanos >= nextNs) {
+			// Striding can hide the preceding accepted native rotation and
+			// make this frame appear monotonic in the thinned replay. Omit the
+			// experimental track observations before they reach the viewer
+			// or timeline. Keep legacy tracks and the frame cadence unchanged.
+			if pending != nil && pendingSource == speedFrame {
+				pending.Tracks = slices.DeleteFunc(pending.Tracks, func(t TrackJSON) bool {
+					return t.SpeedSource != ""
+				})
+			}
+			return
+		}
+		lastSpeedNS = speedFrame.TimestampNanos
+		if speedFrame.Tracks != nil {
+			recordBumperPeaks(sourcePeaks, speedFrame.Tracks.Tracks)
+		}
+	}
 
 	// commit publishes f, using nextNs (the timestamp of the frame that
 	// follows it) to validate the very first frame. Later frames are judged
@@ -296,6 +322,8 @@ func Export(opts Options) (*Result, error) {
 			break
 		}
 		sourceFramesRead++
+		observeSpeed(fb.TimestampNanos)
+		speedFrame = fb
 		if (rotationIdx-start)%opts.Stride != 0 {
 			continue
 		}
@@ -360,14 +388,19 @@ func Export(opts Options) (*Result, error) {
 		// on that frame would reject every frame after it.
 		if pending == nil {
 			f := frame
-			pending = &f
+			pending, pendingSource = &f, fb
 			continue
 		}
 		if err := commit(*pending, frame.TimeUs); err != nil {
 			return nil, err
 		}
 		f := frame
-		pending = &f
+		pending, pendingSource = &f, fb
+	}
+
+	// Judge the last native rotation before publishing the final held frame.
+	if speedFrame != nil {
+		observeSpeed(speedFrame.TimestampNanos + 1)
 	}
 
 	// The final held frame has no successor to check against; accept it if it
@@ -376,6 +409,14 @@ func Export(opts Options) (*Result, error) {
 		if err := commit(*pending, pending.TimeUs+1); err != nil {
 			return nil, err
 		}
+	}
+
+	for source, peak := range sourcePeaks {
+		id := keys.seen[source]
+		if opts.KeepTrackIDs {
+			id = source
+		}
+		timeline.applyBumperPeak(id, peak)
 	}
 
 	if err := w.close(); err != nil {
@@ -545,10 +586,27 @@ func projectFrame(fb *l9endpoints.FrameBundle, opts Options, keys *trackKeyer, t
 					Class:    t.ObjectClass,
 					Conf:     round2(t.ClassConfidence),
 				})
+				projected := &out.Tracks[len(out.Tracks)-1]
 				if t.BBoxCenterValid {
 					bx, by := round2(t.BBoxCenterX), round2(t.BBoxCenterY)
-					out.Tracks[len(out.Tracks)-1].BoxX = &bx
-					out.Tracks[len(out.Tracks)-1].BoxY = &by
+					projected.BoxX, projected.BoxY = &bx, &by
+				}
+				if motion := t.BumperMotion; motion != nil {
+					projected.SpeedSource = "tracker_fallback"
+					if t.Misses > 0 {
+						projected.SpeedSource = "coasted"
+					} else if motion.Supported {
+						rate := round2(motion.RangeRateMps)
+						projected.Speed, projected.RangeRateMps = round2(motion.SpeedMps), &rate
+						projected.SpeedSource = "bumper"
+						if motion.Stopped {
+							bx, by := round2(motion.BodyX), round2(motion.BodyY)
+							projected.BoxX, projected.BoxY = &bx, &by
+						}
+					}
+					// This frame's source is explicit. The timeline records
+					// the life-cycle maximum for the chosen source.
+					projected.MaxSpeed = 0
 				}
 			}
 		}
