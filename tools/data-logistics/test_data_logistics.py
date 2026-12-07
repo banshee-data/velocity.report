@@ -1449,7 +1449,7 @@ class TwelfthReviewRegressionTests(Base):
         import tarfile
 
         with tarfile.open(os.path.join(lidar, "wt.work/files.tar")) as tf:
-            self.assertEqual(tf.getnames(), [name])
+            self.assertEqual(tf.getnames(), [".", name])
 
 
 class ThirteenthReviewRegressionTests(Base):
@@ -3999,6 +3999,70 @@ class GitAttributesDependenciesTests(Base):
             )
         self.assertTrue(ok, why)
         self.assertNotIn("secret.env", self.ignored(self.tmp / "lidar/wt"))
+
+
+class OfflineWorktreesAndCheckoutRootModesTests(Base):
+    def test_offline_locked_worktree_keeps_admin_in_root_and_nested_copy(self):
+        work = self.repo_with_remote()
+        linked = self.tmp / "removable/side"
+        linked.parent.mkdir()
+        git(work, "worktree", "add", "--detach", str(linked), "HEAD")
+        (linked / "only-staged").write_bytes(b"unique staged data")
+        git(linked, "add", "only-staged")
+        git(work, "worktree", "lock", "--reason", "temporarily detached", str(linked))
+        admin = work / ".git/worktrees/side"
+        linked.rename(linked.with_name("offline"))
+        make_tree(work, {}, old=True)
+        self.assertIn(str(linked), dl.external_worktrees(str(work)))
+        for source in (work, work.parent):
+            with self.subTest(source=source), mock.patch.object(
+                dl, "pr_states", NO_PRS
+            ):
+                ok, why = dl.apply_step(
+                    dl.Step(str(source), "lidar"),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok, why)
+                self.assertIn("worktree", why)
+                self.assertTrue((admin / "index").exists())
+                stored = subprocess.check_output(
+                    ["git", "--git-dir", str(admin), "show", ":only-staged"]
+                )
+                self.assertEqual(stored, b"unique staged data")
+
+    def test_save_work_restores_0700_root_from_tar(self):
+        work = self.repo_with_remote()
+        git(work, "config", "core.filemode", "true")
+        work.chmod(0o700)
+        root_file = work / "only-root"
+        root_file.write_bytes(b"synthetic root data")
+        root_file.chmod(0o644)
+        make_tree(work, {}, old=True)
+        lidar = self.tmp / "lidar"
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save"),
+                str(lidar),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        restore = self.tmp / "restored"
+        git(self.tmp, "clone", "-b", "main", str(self.tmp / "remote.git"), str(restore))
+        restore.chmod(0o755)
+        tar = lidar / "wt.work/files.tar"
+        subprocess.run(
+            ["sh", "-c", 'umask 022 && tar -xpf "$1"', "sh", str(tar)],
+            cwd=restore,
+            check=True,
+        )
+        self.assertEqual(restore.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((restore / "only-root").stat().st_mode & 0o777, 0o644)
+        self.assertEqual((restore / "only-root").read_bytes(), b"synthetic root data")
 
 
 if __name__ == "__main__":

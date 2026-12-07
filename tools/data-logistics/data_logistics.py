@@ -449,12 +449,18 @@ def external_worktrees(path: str, selected_root: Optional[str] = None) -> List[s
         return ["(git worktree list failed)"]
     real = os.path.realpath(selected_root or path)
     found = []
-    for line in out.split("\0"):
-        if line.startswith("worktree "):
-            wt = os.path.realpath(line[len("worktree ") :])
-            inside = wt == real or wt.startswith(real + os.sep)
-            if not inside and os.path.exists(wt):
-                found.append(wt)
+    for record in out.split("\0\0"):
+        fields = record.split("\0")
+        if not fields or not fields[0].startswith("worktree "):
+            continue
+        wt = os.path.realpath(fields[0][len("worktree ") :])
+        locked = any(f == "locked" or f.startswith("locked ") for f in fields[1:])
+        available = os.path.exists(wt)
+        # Git's lock specifically represents a worktree that may appear absent
+        # while its drive is offline. Its index and private refs are still live.
+        if (locked and not available) or (not _inside(wt, real) and available):
+            found.append(wt)
+
     return found
 
 
@@ -1618,23 +1624,12 @@ def _outside_gitdir(checkout: str, root: str) -> str:
 
 
 def _outside_worktree(dotgit: str, root: str) -> str:
-    """For a repository's .git directory: a registered worktree outside root that exists."""
-    wts = os.path.join(dotgit, "worktrees")
-    try:
-        names = sorted(os.listdir(wts))
-    except FileNotFoundError:
+    """Protect registered worktrees of nested repositories, including offline locks."""
+    if not os.path.lexists(os.path.join(dotgit, "worktrees")):
         return ""
-    except OSError:
-        return f"{wts} cannot be read"
-    for n in names:
-        try:
-            with open(os.path.join(wts, n, "gitdir"), encoding="utf-8") as f:
-                wt = os.path.dirname(os.path.realpath(f.read().strip()))
-        except (OSError, UnicodeDecodeError):
-            continue  # a worktree git itself would prune
-        if not _inside(wt, root) and os.path.exists(wt):
-            return f"{os.path.dirname(dotgit)} has worktree {wt}"
-    return ""
+    checkout = os.path.dirname(dotgit)
+    linked = external_worktrees(checkout, root)
+    return f"{checkout} has worktree {linked[0]}" if linked else ""
 
 
 def stash_commits(path: str) -> List[str]:
@@ -2328,7 +2323,8 @@ def work_manifest(src: str, paths: List[str]) -> Tuple[Dict[str, str], List[str]
     """
     out = hash_paths(src, paths)
     folders = sorted(
-        {
+        {"."}
+        | {
             os.path.join(*Path(rel).parts[:n])
             for rel in paths
             for n in range(1, len(Path(rel).parts))
@@ -3351,6 +3347,14 @@ def _apply_step(
         private_refs = linked_private_refs_problem(src) or linked_admin_lfs_problem(src)
         if private_refs:
             return False, private_refs
+    if git and not git.worktree:
+        linked = external_worktrees(src)
+        if linked:
+            return False, f"other worktrees depend on its .git, e.g. {linked[0]}"
+    if step.dest not in ("save", "delete"):
+        stranded = [reason for _, reason in nested_checkouts(src) if reason]
+        if stranded:
+            return False, stranded[0]
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
