@@ -252,8 +252,9 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
 
 
 def stale_remote_refs(path: str, worktree: bool = False) -> str:
-    """A problem if a remote-tracking branch no longer matches its server (deleted or
-    force-pushed since the last fetch) and that hides commits lost with the folder, else "".
+    """A problem if a remote-tracking ref cannot be shown to match its server (deleted or
+    force-pushed since the last fetch, its remote unreachable or unconfigured, or a ref
+    that names no remote branch) and that hides commits lost with the folder, else "".
     Commits are judged unpushed against those tracking refs, so a stale one could hide
     commits the remote no longer has. One that hides none of this folder's commits is
     harmless: a linked worktree loses only HEAD's history, so a repository-wide stale ref
@@ -267,13 +268,16 @@ def stale_remote_refs(path: str, worktree: bool = False) -> str:
     if rc:
         return "cannot list remote-tracking refs"
     local: Dict[str, Dict[str, str]] = {}
+    # Unverified ref -> why, in the order found. git rev-list --remotes trusts them all.
+    unverified: Dict[str, str] = {}
     for line in out.splitlines():
         sha, ref = line.split(" ", 1)
         parts = ref.split("/", 3)  # refs, remotes, <remote>, <branch>
         if len(parts) != 4:
-            # git rev-list --remotes trusts every ref here, so one this check cannot map
-            # to a remote branch (a custom refspec's refs/remotes/main) must not pass.
-            return f"{ref} does not name a remote branch, so it cannot be verified"
+            # One this check cannot map to a remote branch (a custom refspec's
+            # refs/remotes/main) cannot be verified.
+            unverified[ref] = "does not name a remote branch, so it cannot be verified"
+            continue
         local.setdefault(parts[2], {})[parts[3]] = sha
     # A remote inside the folder itself (origin = ., or a bare backup under .git) goes
     # with it, so its tracking refs prove nothing about what survives removal.
@@ -290,8 +294,10 @@ def stale_remote_refs(path: str, worktree: bool = False) -> str:
     env = dict(
         os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
     )
-    stale: List[str] = []
     for remote, branches in local.items():
+        unreachable = (
+            f"cannot be checked: remote {remote} is unreachable or not configured"
+        )
         try:
             p = subprocess.run(
                 ["git", "ls-remote", "--heads", remote],
@@ -302,9 +308,11 @@ def stale_remote_refs(path: str, worktree: bool = False) -> str:
                 env=env,
             )
         except (OSError, subprocess.TimeoutExpired):
-            return f"cannot reach remote {remote} to check its branches"
-        if p.returncode:
-            return f"cannot reach remote {remote} to check its branches"
+            p = None
+        if p is None or p.returncode:
+            for branch in sorted(branches):
+                unverified[f"refs/remotes/{remote}/{branch}"] = unreachable
+            continue
         server = {}
         for ln in p.stdout.decode("utf-8", "surrogateescape").splitlines():
             sha, ref = ln.split("\t", 1)
@@ -318,23 +326,28 @@ def stale_remote_refs(path: str, worktree: bool = False) -> str:
                 else server.get(branch) == sha
             )
             if not current:
-                stale.append(f"refs/remotes/{remote}/{branch}")
-    if not stale:
+                unverified[f"refs/remotes/{remote}/{branch}"] = (
+                    "is stale (deleted or moved on the remote)"
+                )
+    if not unverified:
         return ""
-    hidden = _hidden_by_stale(path, worktree, stale)
+    hidden = _hidden_by_stale(path, worktree, list(unverified))
     if hidden == 0:
         return ""
-    name = stale[0][len("refs/remotes/") :]
-    more = f" (and {len(stale) - 1} more)" if len(stale) > 1 else ""
+    ref, why = next(iter(unverified.items()))
+    name = ref[len("refs/remotes/") :] if ref.count("/") >= 3 else ref
+    more = f" (and {len(unverified) - 1} more)" if len(unverified) > 1 else ""
     what = (
-        "and its commits cannot be checked"
+        "and the commits it may cover cannot be counted"
         if hidden < 0
         else f"and it is the only remote ref covering {hidden} commit(s) here"
     )
-    return (
-        f"{name} is stale (deleted or moved on the remote){more} {what} - run "
-        "git fetch --prune and scan again"
+    fix = (
+        "run git fetch --prune and scan again"
+        if why.startswith("is stale")
+        else f"push those commits or delete {ref} (git update-ref -d), then scan again"
     )
+    return f"{name} {why}{more}, {what} - {fix}"
 
 
 def _hidden_by_stale(path: str, worktree: bool, stale: List[str]) -> int:

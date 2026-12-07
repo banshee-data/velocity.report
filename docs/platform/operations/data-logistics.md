@@ -303,8 +303,9 @@ Anything older than 8 quarters (about two years) is dropped.
   `status.showUntrackedFiles=no` hides them from `git status`.
 - `x`, `w` and moves of a linked worktree first check each remote-tracking branch against
   its server (`git ls-remote --heads`): a branch deleted or force-pushed since the last fetch
-  could hide commits the remote no longer has. It refuses only when such a stale branch is
-  the sole remote ref covering commits the folder would lose: for a linked worktree, HEAD's
+  could hide commits the remote no longer has, and so could a ref whose remote is unreachable
+  or no longer configured (an orphan `refs/remotes/pr/503`). It refuses only when such refs
+  are the sole remote refs covering commits the folder would lose: for a linked worktree, HEAD's
   history; for a standalone clone, every local ref and the stale branch's own commits. A
   branch deleted after its PR merged therefore no longer keeps every worktree of the
   repository. When it does refuse, run `git fetch --prune` and scan again.

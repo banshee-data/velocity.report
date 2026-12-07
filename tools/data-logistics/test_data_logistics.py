@@ -4793,6 +4793,25 @@ class StaleRefScopeTests(Base):
         self.assertIn("origin/side is stale", why)
         self.assertIn("covering 1 commit", why)
 
+    def test_orphan_remote_ref_only_keeps_the_worktree_it_covers(self):
+        # refs/remotes/pr/503 left behind by a removed remote: ls-remote cannot check it.
+        work = self.repo_with_remote("main-repo")
+        git(work, "commit", "-q", "--allow-empty", "-m", "only on the orphan ref")
+        git(work, "update-ref", "refs/remotes/pr/503", "HEAD")
+        git(work, "update-ref", "refs/remotes/flat", "HEAD")
+        clean = self.tmp / "roots/clean"
+        git(work, "worktree", "add", "-q", "--detach", str(clean), "origin/main")
+        self.assertEqual(dl.stale_remote_refs(str(clean), True), "")
+        covered = self.tmp / "roots/covered"
+        git(work, "worktree", "add", "-q", "--detach", str(covered), "pr/503")
+        why = dl.stale_remote_refs(str(covered), True)
+        self.assertIn("(and 1 more)", why)  # the flat ref, then pr/503
+        self.assertIn("covering 1 commit", why)
+        git(work, "update-ref", "-d", "refs/remotes/flat")
+        self.assertIn(
+            "cannot be checked: remote pr", dl.stale_remote_refs(str(covered), True)
+        )
+
     def test_standalone_clone_still_refuses_a_stale_refs_own_commits(self):
         work = self.repo_with_remote()
         self.deleted_branch(work)
