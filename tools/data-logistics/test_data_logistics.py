@@ -4516,5 +4516,37 @@ class QuotedAlternateTests(Base):
         self.assertTrue(dl.inner_alternates(str(session)))
 
 
+class FreshPrStateTests(Base):
+    def test_pr_opened_after_scan_blocks_delete(self):
+        work = self.repo_with_remote()
+        git(work, "checkout", "-q", "-b", "feature")
+        git(work, "push", "-q", "-u", "origin", "feature")
+        responses = iter(["[]", '[{"headRefName": "feature", "state": "OPEN"}]'])
+        real_run = dl.run
+
+        def fake_run(cmd, *a, **kw):
+            if cmd[:3] == ["gh", "pr", "list"]:
+                return 0, next(responses)
+            return real_run(cmd, *a, **kw)
+
+        with mock.patch.object(dl, "run", fake_run), mock.patch.dict(
+            dl._PR_CACHE, clear=True
+        ):
+            g = dl.git_info(str(work), dl.pr_states)
+            self.assertEqual(g.pr, "")
+            make_tree(work, {}, old=True)
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "delete", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("open PR", why)
+        self.assertTrue(work.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

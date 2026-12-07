@@ -1810,7 +1810,12 @@ def unpushed_refs(worktree: bool, stashes: Iterable[str] = ()) -> List[str]:
     return ["HEAD", *local, "--not", "--remotes"]
 
 
-def pr_states(repo: str, _cache: Dict[str, Dict[str, str]] = {}) -> Dict[str, str]:
+_PR_CACHE: Dict[str, Dict[str, str]] = {}
+
+
+def pr_states(
+    repo: str, _cache: Dict[str, Dict[str, str]] = _PR_CACHE
+) -> Dict[str, str]:
     """Branch -> PR state for a repo, one gh call per repo; OPEN beats MERGED beats CLOSED."""
     if repo not in _cache:
         rank = {"OPEN": 3, "MERGED": 2, "CLOSED": 1}
@@ -1837,6 +1842,12 @@ def pr_states(repo: str, _cache: Dict[str, Dict[str, str]] = {}) -> Dict[str, st
                     out[b] = s
         _cache[repo] = out
     return _cache[repo]
+
+
+def fresh_pr_states(repo: str) -> Dict[str, str]:
+    """pr_states read again from GitHub: a PR opened since the scan forbids deletion."""
+    _PR_CACHE.pop(repo, None)
+    return pr_states(repo)
 
 
 class OpenFilesUnknown(RuntimeError):
@@ -3204,7 +3215,8 @@ def _apply_step(
         return ("open by " + ",".join(users[:3])) if users else ""
 
     def fresh_git() -> Tuple[Optional[GitInfo], str]:
-        g = git_info(src, pr_states)
+        # The scan's cached PR states may be stale by now; authorise against GitHub's.
+        g = git_info(src, fresh_pr_states)
         if step.git and not g:
             return (
                 None,
