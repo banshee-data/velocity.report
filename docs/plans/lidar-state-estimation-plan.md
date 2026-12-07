@@ -28,6 +28,10 @@ defines the evidence, storage contracts, and acceptance gates for a physical tra
 > that trajectory and emits only metrics supported by class, geometry,
 > observation coverage and uncertainty.
 
+The [Marina bumper speed study](../lidar/operations/marina-bumper-stop-study.md) measures
+stationary position jitter and the front-to-rear observation handoff on native rotations. It
+proposes using each supported end as an observation of a common body state.
+
 ## Delivery priorities, September 2026
 
 The September 26 [sprint plan](lidar-052-mvp-sprint-plan.md) gives the remaining implementation

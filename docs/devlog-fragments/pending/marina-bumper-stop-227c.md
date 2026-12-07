@@ -1,0 +1,1 @@
+- Measured native tracker jitter through two reviewed Marina–Broderick stops and quantified the front-to-rear speed discontinuity on two passes. The paired return and box diagnostics record repeatability, coverage gaps and the remaining physical validation in the [Marina bumper speed study](../../lidar/operations/marina-bumper-stop-study.md).
