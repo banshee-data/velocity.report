@@ -294,7 +294,10 @@ Anything older than 8 quarters (about two years) is dropped.
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,
   which cannot be repaired. A relative `objects/info/alternates` entry that climbs out of the
-  folder, even one that comes back in by the folder's old pathname, keeps the source.
+  folder, even one that comes back in by the folder's old pathname, keeps the source. So does
+  a submodule URL in `.gitmodules` or a superproject's config naming a supplier inside the
+  folder by absolute path (`git submodule sync` would restore it), and a `commit.template`,
+  attributes or excludes file that no longer resolves to the same file from the copy.
 - `x` and `w` refuse a standalone clone with annotated tags no remote has
   (`git ls-remote --tags`, asked only when annotated tags exist): a tag object can be local
   even when the commit it names is pushed. The same holds for any ref to a tag object, blob or

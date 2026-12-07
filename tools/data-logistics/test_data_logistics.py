@@ -4999,5 +4999,72 @@ class OfflineWorktreeSettingsTests(Base):
         self.assertTrue(hooks.exists())
 
 
+class AliasPointerSubmoduleUrlAndTemplateTests(Base):
+    def move(self, folder, ref_roots=()):
+        make_tree(folder, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            result = dl.apply_plan(
+                [dl.Step(str(folder), "lidar")],
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                ref_roots=list(ref_roots),
+            )
+        return result[0][1], result[0][2]
+
+    def test_relative_gitdir_through_outside_alias_is_repaired(self):
+        session = self.tmp / "roots/session"
+        consumer = session / "consumer"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q", "--separate-git-dir", str(session / "admin.git"))
+        ext = self.tmp / "external"
+        ext.mkdir()
+        (ext / "admin.git").symlink_to(session / "admin.git")
+        (session / "alias").symlink_to(ext)
+        (consumer / ".git").write_text("gitdir: ../alias/admin.git\n")
+        git(consumer, "status")
+        pairs = dl.inner_worktrees(str(session))
+        self.assertEqual(pairs, [("consumer", "admin.git")])
+        dest = self.tmp / "lidar/session"
+        shutil.copytree(session, dest, symlinks=True)
+        self.assertEqual(dl.repair_worktrees(str(dest), pairs), "")
+        top = subprocess.run(
+            ["git", "rev-parse", "--absolute-git-dir"],
+            cwd=dest / "consumer",
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(top), os.path.realpath(dest / "admin.git"))
+
+    def test_submodule_url_inside_the_folder_keeps_the_source(self):
+        session = self.tmp / "roots/session"
+        supplier = session / "supplier"
+        supplier.mkdir(parents=True)
+        git(supplier, "init", "-q")
+        sup = session / "super"
+        sup.mkdir()
+        git(sup, "init", "-q")
+        git(sup, "config", "--file", ".gitmodules", "submodule.lib.url", str(supplier))
+        git(sup, "config", "submodule.lib.url", f"file://{supplier}")
+        why = dl.source_submodule_url(str(session))
+        self.assertIn("submodule.lib.url", why)
+        self.assertIn("super/.gitmodules", why)
+        ok, why = self.move(session)
+        self.assertFalse(ok, why)
+        self.assertIn("git submodule sync", why)
+        self.assertTrue(session.exists())
+
+    def test_commit_template_inside_the_folder_keeps_the_source(self):
+        work = self.repo_with_remote()
+        (work / "template.txt").write_text("subject\n")
+        git(work, "config", "commit.template", str(work / "template.txt"))
+        ok, why = self.move(work)
+        self.assertFalse(ok, why)
+        self.assertIn("commit.template", why)
+        self.assertTrue((work / "template.txt").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1273,7 +1273,8 @@ def check_hooks_paths(src: str, dest: str, hooks: Dict[str, str]) -> str:
 
 # Path-valued settings naming a file Git reads on every status and add: an attributes
 # file (filters) or an excludes file (ignore rules) left behind changes the copy silently.
-GIT_FILE_SETTINGS = ("core.attributesFile", "core.excludesFile")
+# Files Git reads by configured path; commit.template too (a commit needs it to start).
+GIT_FILE_SETTINGS = ("core.attributesFile", "core.excludesFile", "commit.template")
 
 
 def attributes_file_path(
@@ -1446,15 +1447,70 @@ def _path_through(path: str, src: str) -> bool:
 
 
 def _climbs_out(cfg: str, value: str, root: str) -> bool:
-    """True if relative value, read against the git directory holding cfg, climbs out of
-    root (../../original/session/x). It may come back in by root's old pathname and so
+    """True if relative value, read against the directory holding cfg, climbs out of
+    root (../../original/session/x) or passes through a directory outside it. It may come back in by root's old pathname and so
     resolve inside root now, but in the copy it still names the original location."""
     if not value or os.path.isabs(value) or value.startswith("~"):
         return False
     spelled = os.path.normpath(
         os.path.join(os.path.relpath(os.path.dirname(cfg), root), value)
     )
-    return spelled == os.pardir or spelled.startswith(os.pardir + os.sep)
+    if spelled == os.pardir or spelled.startswith(os.pardir + os.sep):
+        return True
+    # A link on the way can leave root and lead back in (../alias/admin.git, alias ->
+    # outside, its admin.git -> root/admin.git): the copy would still pass through the
+    # outside directory to the original. Every directory on the way must stay in root.
+    path = os.path.dirname(cfg)
+    for part in value.split(os.sep)[:-1]:
+        path = os.path.join(path, part)
+        if part and not _inside(os.path.realpath(path), root):
+            return True
+    return False
+
+
+def source_submodule_url(src: str) -> str:
+    """A submodule URL (in .gitmodules or a superproject's config) that names a supplier
+    inside src by absolute path: git submodule sync would restore it in the copy and point
+    the submodule back at the deleted source. "" if none."""
+    root = os.path.realpath(src)
+    checkouts = dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)])
+    for d in checkouts:
+        sources = [["--file", os.path.join(d, ".gitmodules")]]
+        if os.path.lexists(os.path.join(d, ".git")):
+            sources.append(["--local"])
+        for source in sources:
+            if source[0] == "--file" and not os.path.isfile(source[1]):
+                continue
+            rc, out = run(
+                [
+                    "git",
+                    "config",
+                    *source,
+                    "--null",
+                    "--get-regexp",
+                    r"^submodule\..*\.url$",
+                ],
+                cwd=d,
+            )
+            if rc not in (0, 1):
+                return f"could not read submodule URLs in {os.path.relpath(d, root)}"
+            for record in out.split("\0"):
+                key, _, url = record.partition("\n")
+                if url.startswith("file://"):
+                    url = url[len("file://") :]
+                url = os.path.expanduser(url)
+                if os.path.isabs(url) and (
+                    _inside(os.path.realpath(url), root) or _path_through(url, root)
+                ):
+                    where = ".gitmodules" if source[0] == "--file" else ".git/config"
+                    rel = os.path.normpath(
+                        os.path.join(os.path.relpath(d, root), where)
+                    )
+                    return (
+                        f"{rel} sets {key} to a path inside the folder; git submodule "
+                        "sync would point the copy back at the source - keep the source"
+                    )
+    return ""
 
 
 def inner_lfs_storage(src: str) -> List[str]:
@@ -3545,6 +3601,9 @@ def _apply_step(
             return False, str(e)
         receipt["files"] = len(src_man)
         inner = inner_worktrees(src)
+        submodule_url = source_submodule_url(src)
+        if submodule_url:
+            return False, submodule_url
         alternate = external_relative_alternate(src)
         if alternate:
             return (
