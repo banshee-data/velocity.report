@@ -4243,5 +4243,49 @@ class IncludeAliasesAndPrivateTrackedFilesTests(Base):
         self.assertEqual(tracked.read_text(), "a")
 
 
+class MovedCheckoutHookAliasTests(Base):
+    def test_absolute_hooks_alias_inside_source_keeps_the_checkout(self):
+        checkout = self.repo_with_remote()
+        supplier = self.tmp / "external-hooks"
+        make_tree(
+            supplier,
+            {"pre-commit": b"#!/bin/sh\necho disposable-rejection >&2\nexit 23\n"},
+        )
+        (supplier / "pre-commit").chmod(0o700)
+        alias = checkout / "hook-alias"
+        os.symlink(supplier, alias)
+        git(checkout, "config", "core.hooksPath", str(alias))
+        make_tree(checkout, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(checkout), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("core.hooksPath still depends on the source", why)
+        self.assertTrue(checkout.exists())
+        p = subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.com",
+                "commit",
+                "--allow-empty",
+                "-m",
+                "disposable test",
+            ],
+            cwd=checkout,
+            capture_output=True,
+        )
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn(b"disposable-rejection", p.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

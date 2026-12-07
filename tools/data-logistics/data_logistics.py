@@ -1133,7 +1133,17 @@ def check_hooks_paths(src: str, dest: str, hooks: Dict[str, str]) -> str:
             if _inside(old, root)
             else old
         )
-        if _git_hooks_path(os.path.join(real, rel)) != expected:
+        checkout = os.path.join(real, rel)
+        rc, setting = run(
+            ["git", "config", "--null", "--path", "--get", "core.hooksPath"],
+            cwd=checkout,
+        )
+        path = setting.split("\0")[0]
+        # A saved spelling can still traverse an alias in the source even if its
+        # present resolved hooks directory is external and unchanged.
+        if rc or not path or _path_through(os.path.join(checkout, path), root):
+            return f"copied Git core.hooksPath still depends on the source: {rel}; keep the source"
+        if _git_hooks_path(checkout) != expected:
             return (
                 f"Git core.hooksPath changes after relocation: {rel}; keep the source"
             )
