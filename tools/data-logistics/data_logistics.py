@@ -2266,6 +2266,10 @@ def manifest(root: str) -> Dict[str, str]:
             rel = os.path.relpath(p, root)
             if os.path.islink(p):
                 out[rel] = "link:" + os.readlink(p)
+                # A symlink carries its own attributes (macOS): verify them too, so a
+                # tar that drops them is refused like one that drops a file's.
+                for an, av in xattrs(p).items():
+                    out[rel + XATTR_KEY + an] = hashlib.sha256(av).hexdigest()
                 continue
             mode = os.lstat(p).st_mode
             if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):

@@ -5066,5 +5066,43 @@ class AliasPointerSubmoduleUrlAndTemplateTests(Base):
         self.assertTrue((work / "template.txt").exists())
 
 
+class SymlinkXattrTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.src = self.tmp / "roots/scratch"
+        make_tree(self.src, {"a.txt": b"a"})
+        os.symlink("a.txt", self.src / "link")
+        rc = (
+            subprocess.run(
+                [
+                    "xattr",
+                    "-s",
+                    "-w",
+                    "user.keep",
+                    "on-the-link",
+                    str(self.src / "link"),
+                ],
+                capture_output=True,
+            ).returncode
+            if shutil.which("xattr")
+            else 1
+        )
+        if rc:
+            self.skipTest("cannot set an extended attribute on a symlink here")
+
+    def test_symlink_attribute_is_in_the_manifest(self):
+        man = dl.manifest(str(self.src))
+        self.assertIn("link" + dl.XATTR_KEY + "user.keep", man)
+        self.assertNotIn("a.txt" + dl.XATTR_KEY + "user.keep", man)
+
+    def test_copy_keeps_the_symlink_attribute(self):
+        dst = self.tmp / "copy"
+        rc, err = dl.copy_tree(str(self.src) + "/", str(dst))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            dl.compare(dl.manifest(str(self.src)), dl.manifest(str(dst))), []
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
