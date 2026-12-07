@@ -4444,5 +4444,36 @@ class FlatRefsModuleHooksAndIncomingWorkTreeTests(Base):
         self.assertTrue(tree.exists())
 
 
+class NonCommitRefsOutsideTagsTests(Base):
+    def test_blob_ref_outside_tags_blocks_delete_and_save(self):
+        work = self.repo_with_remote()
+        (work / "blob.txt").write_text("unique")
+        blob = subprocess.run(
+            ["git", "hash-object", "-w", "blob.txt"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        (work / "blob.txt").unlink()
+        git(work, "update-ref", "refs/archive/private", blob)
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed_tags, 1)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("non-commit object", why)
+        git(work, "push", "-q", "origin", "refs/archive/private")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed_tags, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

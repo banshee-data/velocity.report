@@ -237,7 +237,7 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     if not g.worktree:
         g.unpushed_tags = unpublished_tags(path)
         if g.unpushed_tags < 0:
-            g.error = g.error or "git ls-remote --tags failed"
+            g.error = g.error or "git ls-remote failed"
         g.linked = external_worktrees(path)
         g.lfs_objects = has_lfs_objects(path, common.strip())
     # --absolute-git-dir points to this linked worktree's own admin, not the
@@ -320,26 +320,24 @@ def stale_remote_refs(path: str) -> str:
 
 
 def unpublished_tags(path: str) -> int:
-    """Tags on non-commit objects not advertised by a remote, or -1 on failure.
+    """Refs to non-commit objects not advertised by a remote, or -1 on failure.
 
-    Commit reachability cannot preserve a tag object, blob or tree. Require the
-    matching tag ref and object rather than an unrelated tag on the same object.
+    Commit reachability cannot preserve a tag object, blob or tree, whether its ref is a
+    tag or in any other namespace (refs/archive/...). Require the matching ref and object
+    rather than an unrelated ref on the same object. Remote-tracking refs are the remotes'.
     """
     rc, out = run(
-        [
-            "git",
-            "for-each-ref",
-            "--format=%(objectname) %(objecttype) %(refname)",
-            "refs/tags",
-        ],
+        ["git", "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)"],
         cwd=path,
     )
     if rc:
         return -1
     tags = {
         (object_id, ref)
-        for object_id, object_type, ref in (line.split() for line in out.splitlines())
-        if object_type != "commit"
+        for object_id, object_type, ref in (
+            line.split(" ", 2) for line in out.splitlines()
+        )
+        if object_type != "commit" and not ref.startswith("refs/remotes/")
     }
     if not tags:
         return 0
@@ -360,7 +358,7 @@ def unpublished_tags(path: str) -> int:
             continue
         try:
             p = subprocess.run(
-                ["git", "ls-remote", "--tags", r],
+                ["git", "ls-remote", r],
                 cwd=path,
                 capture_output=True,
                 timeout=60,
@@ -1891,7 +1889,7 @@ def can_delete(c: Candidate) -> Tuple[bool, str]:
     if g.unpushed_tags:
         return (
             False,
-            f"{g.unpushed_tags} annotated tag(s) or lightweight non-commit tag(s) on no remote - push them or use l",
+            f"{g.unpushed_tags} annotated tag(s) or other ref(s) to a non-commit object on no remote - push them or use l",
         )
     if g.lfs_objects:
         # Commits can reach the remote without their LFS payloads (a push with
@@ -3190,7 +3188,7 @@ def _apply_step(
         )
     if step.dest == "save" and git and git.unpushed_tags:
         return False, (
-            f"{git.unpushed_tags} annotated tag(s) or lightweight non-commit tag(s) on no remote, which the bundle of "
+            f"{git.unpushed_tags} annotated tag(s) or other ref(s) to a non-commit object on no remote, which the bundle of "
             "commits does not keep - push them or use l"
         )
     if step.dest == "save" and git and git.lfs_objects:
