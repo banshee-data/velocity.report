@@ -907,15 +907,18 @@ def _effective_local_remotes(
 def local_remote_snapshot(src: str) -> Tuple[Dict[str, dict], str]:
     root = os.path.realpath(src)
     snapshot = {}
-    for checkout in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
-        if not (
-            os.path.lexists(os.path.join(checkout, ".git"))
-            or (
-                os.path.isfile(os.path.join(checkout, "HEAD"))
-                and os.path.isdir(os.path.join(checkout, "objects"))
-            )
-        ):
-            continue
+    checkouts = [
+        d
+        for d in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)])
+        if os.path.lexists(os.path.join(d, ".git"))
+        or (
+            os.path.isfile(os.path.join(d, "HEAD"))
+            and os.path.isdir(os.path.join(d, "objects"))
+        )
+    ]
+    # Retained submodule repositories too: url.*.insteadOf can expand their remotes into
+    # the folder where inner_remote_urls (raw settings) cannot see it.
+    for checkout in checkouts + _retained_module_dirs(root):
         rel = os.path.relpath(checkout, root)
         endpoints = _effective_local_remotes(checkout)
         if endpoints is None:
@@ -1525,7 +1528,10 @@ def inner_core_worktree(src: str) -> List[str]:
         if not v:
             continue
         inside = _inside(_config_dir(cfg, "core.worktree"), root)
-        if included or (inside if os.path.isabs(v) else not inside):
+        # An absolute path through a symlink in src (alias -> an outside tree) breaks
+        # with src although it resolves elsewhere: pin it to the resolved tree.
+        through = os.path.isabs(v) and _path_through(v, root)
+        if included or through or (inside if os.path.isabs(v) else not inside):
             found.append(os.path.relpath(cfg, root))
     return found
 
@@ -1557,7 +1563,12 @@ def repair_core_worktree(src: str, dest: str, configs: List[str]) -> str:
                 new,
             ]
         )
-        if rc or _config_dir(cfg, "core.worktree") != os.path.realpath(new):
+        spelt, _ = _relocation_config(cfg, "core.worktree")
+        if (
+            rc
+            or _config_dir(cfg, "core.worktree") != os.path.realpath(new)
+            or (os.path.isabs(spelt) and _path_through(spelt, root))
+        ):
             return f"could not repair core.worktree in the copied {rel}"
         if os.path.isdir(new):
             env = dict(os.environ, GIT_DIR=os.path.dirname(cfg))

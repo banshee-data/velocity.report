@@ -4605,5 +4605,98 @@ class UnlockedOfflineWorktreeTests(Base):
         self.assertTrue((main / ".git/worktrees/side").exists())
 
 
+class ModuleInsteadOfAndWorkTreeAliasTests(Base):
+    def test_retained_module_insteadof_remote_into_source_keeps_it(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        git(sub_src, "commit", "-q", "--allow-empty", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        supplier = work / "supplier.git"
+        git(work, "clone", "-q", "--bare", str(sub_src), str(supplier))
+        (work / ".git/info/exclude").write_text("supplier.git/\n")
+        module = work / "module"
+        git(module, "config", f"url.{supplier}.insteadOf", "sup:")
+        git(module, "remote", "set-url", "origin", "sup:")
+        git(work, "submodule", "deinit", "-q", "-f", "module")
+        snapshot, problem = dl.local_remote_snapshot(str(work))
+        self.assertEqual(problem, "")
+        self.assertIn(os.path.join(".git", "modules", "module"), snapshot)
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok, why)
+        self.assertTrue(supplier.exists())
+
+    def test_core_worktree_through_source_alias_is_pinned(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        external = self.tmp / "external-tree"
+        make_tree(external, {"f.txt": b"f"})
+        os.symlink(external, session / "alias")
+        admin = session / "admin.git"
+        git(session, "init", "-q", "--bare", str(admin))
+        git(session, "--git-dir", str(admin), "config", "core.bare", "false")
+        git(
+            session,
+            "--git-dir",
+            str(admin),
+            "config",
+            "core.worktree",
+            str(session / "alias"),
+        )
+        self.assertIn("admin.git/config", dl.inner_core_worktree(str(session)))
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        got = subprocess.run(
+            [
+                "git",
+                "config",
+                "--file",
+                str(self.tmp / "lidar/session/admin.git/config"),
+                "--get",
+                "core.worktree",
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(got), str(external.resolve()))
+        git(
+            external,
+            "--git-dir",
+            str(self.tmp / "lidar/session/admin.git"),
+            "status",
+            "--short",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
