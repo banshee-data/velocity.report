@@ -265,8 +265,11 @@ def stale_remote_refs(path: str) -> str:
     for line in out.splitlines():
         sha, ref = line.split(" ", 1)
         parts = ref.split("/", 3)  # refs, remotes, <remote>, <branch>
-        if len(parts) == 4:
-            local.setdefault(parts[2], {})[parts[3]] = sha
+        if len(parts) != 4:
+            # git rev-list --remotes trusts every ref here, so one this check cannot map
+            # to a remote branch (a custom refspec's refs/remotes/main) must not pass.
+            return f"{ref} does not name a remote branch, so it cannot be verified"
+        local.setdefault(parts[2], {})[parts[3]] = sha
     # A remote inside the folder itself (origin = ., or a bare backup under .git) goes
     # with it, so its tracking refs prove nothing about what survives removal.
     endpoints = _effective_local_remotes(path)
@@ -1138,6 +1141,24 @@ def configured_hooks(src: str) -> Tuple[Dict[str, str], str]:
         if rc == 1:
             continue
         hook_dir = _git_hooks_path(checkout) if not rc else None
+        if not hook_dir:
+            return {}, f"could not verify configured Git hooks path for {rel}"
+        hooks[rel] = hook_dir
+    # Submodule repositories retained under modules/ (a deinitialised one has no checkout
+    # to find it by) can name their own hooks path too.
+    module_dirs = [
+        os.path.dirname(m)
+        for cfg in _git_configs(root)
+        for m in _module_configs(os.path.dirname(cfg))
+    ]
+    for d in dict.fromkeys(module_dirs):
+        if not _inside(os.path.realpath(d), root):
+            continue
+        rel = os.path.relpath(d, root)
+        rc, _ = run(["git", "config", "--get", "core.hooksPath"], cwd=d)
+        if rc == 1:
+            continue
+        hook_dir = _git_hooks_path(d) if not rc else None
         if not hook_dir:
             return {}, f"could not verify configured Git hooks path for {rel}"
         hooks[rel] = hook_dir
@@ -2724,11 +2745,31 @@ def pointed_git_dirs(dotgit: str) -> List[str]:
 GIT_DIR_LINK_PARENTS = ("", "lfs", "objects", "objects/info", "modules", "info")
 
 
+def work_tree_reference(git_dir: str) -> List[Tuple[str, str]]:
+    """A configured core.worktree and the links on its way: a git directory used with
+    --git-dir needs that working tree, which has no .git marker to find it by."""
+    cfg = os.path.join(git_dir, "config")
+    if not os.path.isfile(cfg):
+        return []
+    rc, out = run(
+        ["git", "config", "--file", cfg, "--includes", "--get", "core.worktree"]
+    )
+    value = out.removesuffix("\n")
+    if rc or not value or "\0" in value:
+        return []
+    path = os.path.join(git_dir, os.path.expanduser(value))
+    return [(cfg, target) for target in link_targets(path)]
+
+
 def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
     """Everything a git directory depends on outside itself: borrowed objects, a configured
     LFS store, and storage symlinks inside it (.git/lfs -> elsewhere), which the walk never
     reaches because it does not descend into git directories."""
-    out = borrowed_objects(git_dir) + lfs_store_reference(git_dir)
+    out = (
+        borrowed_objects(git_dir)
+        + lfs_store_reference(git_dir)
+        + work_tree_reference(git_dir)
+    )
     for parent in GIT_DIR_LINK_PARENTS:
         base = os.path.join(git_dir, parent) if parent else git_dir
         if os.path.islink(base) and parent:

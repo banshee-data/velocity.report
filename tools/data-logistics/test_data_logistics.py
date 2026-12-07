@@ -4388,5 +4388,61 @@ class SelfRemoteTagsAndScopedRemovalTests(Base):
         self.assertTrue(admin.exists())
 
 
+class FlatRefsModuleHooksAndIncomingWorkTreeTests(Base):
+    def test_flat_remote_tracking_ref_is_not_trusted(self):
+        work = self.repo_with_remote()
+        git(work, "commit", "-q", "--allow-empty", "-m", "only here")
+        git(work, "update-ref", "refs/remotes/main", "HEAD")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed, 0)
+        self.assertIn("refs/remotes/main", dl.stale_remote_refs(str(work)))
+
+    def test_retained_module_hooks_path_into_source_keeps_it(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        git(sub_src, "commit", "-q", "--allow-empty", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        (work / "myhooks").mkdir()
+        (work / ".git/info/exclude").write_text("myhooks/\n")
+        git(work / "module", "config", "core.hooksPath", str(work / "myhooks"))
+        git(work, "submodule", "deinit", "-q", "-f", "module")
+        hooks, problem = dl.configured_hooks(str(work))
+        self.assertEqual(problem, "")
+        self.assertIn(os.path.join(".git", "modules", "module"), hooks)
+
+    def test_external_git_dir_core_worktree_keeps_its_tree(self):
+        root = self.tmp / "roots"
+        tree = root / "session/tree"
+        make_tree(tree, {"f.txt": b"f"})
+        admin = root / "admin.git"
+        git(root, "init", "-q", "--bare", str(admin))
+        git(root, "--git-dir", str(admin), "config", "core.bare", "false")
+        git(root, "--git-dir", str(admin), "config", "core.worktree", str(tree))
+        session = root / "session"
+        make_tree(session, {}, old=True)
+        result = dl.apply_plan(
+            [dl.Step(str(session), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(root)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(tree.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
