@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -241,12 +242,24 @@ func Export(opts Options) (*Result, error) {
 	)
 
 	var pending *Frame
-	var speedFrame *l9endpoints.FrameBundle
+	var speedFrame, pendingSource *l9endpoints.FrameBundle
 	lastSpeedNS := int64(0)
 	sourcePeaks := map[string]bumperPeak{}
 	observeSpeed := func(nextNs int64) {
-		if speedFrame == nil || speedFrame.TimestampNanos <= lastSpeedNS ||
+		if speedFrame == nil {
+			return
+		}
+		if speedFrame.TimestampNanos <= lastSpeedNS ||
 			(lastSpeedNS == 0 && speedFrame.TimestampNanos >= nextNs) {
+			// Striding can hide the preceding accepted native rotation and
+			// make this frame appear monotonic in the thinned replay. Omit the
+			// experimental track observations before they reach the viewer
+			// or timeline. Keep legacy tracks and the frame cadence unchanged.
+			if pending != nil && pendingSource == speedFrame {
+				pending.Tracks = slices.DeleteFunc(pending.Tracks, func(t TrackJSON) bool {
+					return t.SpeedSource != ""
+				})
+			}
 			return
 		}
 		lastSpeedNS = speedFrame.TimestampNanos
@@ -375,14 +388,19 @@ func Export(opts Options) (*Result, error) {
 		// on that frame would reject every frame after it.
 		if pending == nil {
 			f := frame
-			pending = &f
+			pending, pendingSource = &f, fb
 			continue
 		}
 		if err := commit(*pending, frame.TimeUs); err != nil {
 			return nil, err
 		}
 		f := frame
-		pending = &f
+		pending, pendingSource = &f, fb
+	}
+
+	// Judge the last native rotation before publishing the final held frame.
+	if speedFrame != nil {
+		observeSpeed(speedFrame.TimestampNanos + 1)
 	}
 
 	// The final held frame has no successor to check against; accept it if it
@@ -393,9 +411,6 @@ func Export(opts Options) (*Result, error) {
 		}
 	}
 
-	if speedFrame != nil {
-		observeSpeed(speedFrame.TimestampNanos + 1)
-	}
 	for source, peak := range sourcePeaks {
 		id := keys.seen[source]
 		if opts.KeepTrackIDs {

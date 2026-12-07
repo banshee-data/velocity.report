@@ -754,6 +754,10 @@ func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
 		TrackID: "fallback", State: l9endpoints.TrackStateConfirmed,
 		ObjectClass: "car", SpeedMps: 10, BumperMotion: &l9endpoints.BumperMotion{},
 	}
+	legacy := l9endpoints.Track{
+		TrackID: "legacy", State: l9endpoints.TrackStateConfirmed,
+		ObjectClass: "car", SpeedMps: 1,
+	}
 	for i, ns := range evenTimestamps(5) {
 		row, other := bumper, fallback
 		switch i {
@@ -777,7 +781,7 @@ func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
 		if err := rec.Record(&l9endpoints.FrameBundle{
 			FrameID: uint64(i), TimestampNanos: ns, SensorID: "sensor",
 			FrameType: l9endpoints.FrameTypeForeground,
-			Tracks:    &l9endpoints.TrackSet{Tracks: []l9endpoints.Track{row, other}},
+			Tracks:    &l9endpoints.TrackSet{Tracks: []l9endpoints.Track{row, other, legacy}},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -796,6 +800,9 @@ func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
 	if row := frames[2].Tracks[0]; row.SpeedSource != "tracker_fallback" || row.RangeRateMps != nil {
 		t.Fatalf("fallback advertised unsupported bumper speed: %+v", row)
 	}
+	if tracks := frames[1].Tracks; len(tracks) != 1 || tracks[0].ID != "legacy" || tracks[0].Speed != 1 {
+		t.Fatalf("native-clock rejection should keep only unchanged legacy observations: %+v", tracks)
+	}
 	data, err := os.ReadFile(filepath.Join(out, "timeline.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -803,6 +810,9 @@ func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
 	var timeline TimelineSummary
 	if err := json.Unmarshal(data, &timeline); err != nil {
 		t.Fatal(err)
+	}
+	if timeline.MaxSpeed != 16 || timeline.Buckets[0].MaxSpeed != 16 {
+		t.Fatalf("unaccepted bumper sample leaked into timeline extrema: %g / %+v", timeline.MaxSpeed, timeline.Buckets)
 	}
 	if timeline.ReplayVehiclePeaksMPS["bumper"] != 12 || timeline.ReplayVehiclePeakSources["bumper"] != "bumper" ||
 		timeline.ReplayVehiclePeaksMPS["fallback"] != 11 || timeline.ReplayVehiclePeakSources["fallback"] != "tracker_fallback" {
