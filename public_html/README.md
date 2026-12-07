@@ -57,8 +57,10 @@ subsequent replay/export coverage and rendered acceptance checks.
 The [survey box audit](../docs/lidar/operations/survey-box-lifecycle-audit.md) gives exact
 replay seeks for changing class and speed labels, plus a read-only check of the peak table.
 The replay reads each part's `replay_vehicle_peaks_mps` at load time. It shows that peak from
-first appearance and applies the corresponding speed colour on vehicle boxes. Trails use the
-speed at each displayed sample. The car histogram has its own recorded population and peak table.
+first appearance and applies the corresponding speed colour on vehicle boxes. Trails and
+selected-track charts use the speed at each displayed sample. The car histogram has its own recorded
+population and peak table. The [Marina bumper speed study](../docs/lidar/operations/marina-bumper-stop-study.md)
+records how the publication profile selects measured and fallback peaks.
 A moving vehicle's trail stays connected through recorded stops and keeps its current
 sample speed for ribbon colouring. Missing frames and changes in track identity still
 leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)

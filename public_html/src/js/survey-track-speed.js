@@ -17,6 +17,12 @@ export function formatTrackSpeed(mph) {
   return `${mph === 0 ? "0" : truncateMph(mph, 2).toFixed(2)} mph`;
 }
 
+/** The retained sample can be a coast or predate the whole-track speed peak. */
+export function replayVehiclePeak({ id }, peaks) {
+  const peak = peaks?.[id];
+  return Number.isFinite(peak) && peak >= 0 ? peak : undefined;
+}
+
 /** Legacy exports start at zero before the tracker estimates a velocity. */
 export function hasSampledTrackSpeed({ spd, mspd, support, speed_source }) {
   return (
