@@ -347,7 +347,14 @@ def unpublished_tags(path: str) -> int:
     env = dict(
         os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
     )
+    # A remote inside the checkout (self = .) goes with it: its tags prove nothing.
+    endpoints = _effective_local_remotes(path)
+    if endpoints is None:
+        return -1
+    root = os.path.realpath(path)
     for r in remotes.split():
+        if any(_inside(t, root) for t in endpoints.get((r, False), [])):
+            continue
         try:
             p = subprocess.run(
                 ["git", "ls-remote", "--tags", r],
@@ -2078,7 +2085,8 @@ def remove(c_path: str, git: Optional[dict]) -> None:
             ["git", "-C", git["repo"], "worktree", "remove", "--force", c_path],
             timeout=600,
         )
-        run(["git", "-C", git["repo"], "worktree", "prune"])
+        # No repository-wide prune: it would also drop the registration and index of any
+        # other, unlocked worktree that is offline for now. remove already unregistered it.
         if rc == 0 and not os.path.exists(c_path):
             return
     for d, dirs, _ in os.walk(

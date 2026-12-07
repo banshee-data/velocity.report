@@ -4358,5 +4358,35 @@ class SourceLocalRemoteProofTests(Base):
         self.check(setup)
 
 
+class SelfRemoteTagsAndScopedRemovalTests(Base):
+    def test_self_remote_does_not_publish_a_blob_tag(self):
+        work = self.repo_with_remote()
+        (work / "blob.txt").write_text("unique")
+        blob = subprocess.run(
+            ["git", "hash-object", "-w", "blob.txt"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        (work / "blob.txt").unlink()
+        git(work, "tag", "blobtag", blob)
+        self.assertEqual(dl.unpublished_tags(str(work)), 1)
+        git(work, "remote", "add", "self", ".")
+        self.assertEqual(dl.unpublished_tags(str(work)), 1)
+
+    def test_removing_one_worktree_keeps_an_offline_sibling_registration(self):
+        main = self.repo_with_remote()
+        one, two = self.tmp / "one", self.tmp / "two"
+        git(main, "worktree", "add", "-q", "--detach", str(one), "HEAD")
+        git(main, "worktree", "add", "-q", "--detach", str(two), "HEAD")
+        os.rename(two, self.tmp / "two-offline")
+        admin = main / ".git/worktrees/two"
+        self.assertTrue(admin.exists())
+        dl.remove(str(one), {"worktree": True, "repo": str(main)})
+        self.assertFalse(one.exists())
+        self.assertTrue(admin.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
