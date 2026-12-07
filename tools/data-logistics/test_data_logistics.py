@@ -4755,5 +4755,52 @@ class AlternateThroughBridgeTests(Base):
         git(self.tmp / "lidar/session/consumer", "cat-file", "-e", "HEAD^{tree}")
 
 
+class StaleRefScopeTests(Base):
+    """A stale tracking ref only blocks the folders whose commits it hides."""
+
+    def deleted_branch(self, work):
+        """Push a side branch, fetch it, then delete it on the server only."""
+        git(work, "checkout", "-q", "-b", "side")
+        (work / "side.txt").write_text("side")
+        git(work, "add", "side.txt")
+        git(work, "commit", "-q", "-m", "side")
+        git(work, "push", "-q", "origin", "side")
+        git(work, "fetch", "-q")
+        git(work, "checkout", "-q", "main")
+        git(self.tmp / "remote.git", "update-ref", "-d", "refs/heads/side")
+
+    def test_other_branch_stale_ref_does_not_keep_a_pushed_worktree(self):
+        work = self.repo_with_remote("main-repo")
+        self.deleted_branch(work)
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "origin/main")
+        self.assertEqual(dl.stale_remote_refs(str(wt), True), "")
+        g = dl.git_info(str(wt), NO_PRS)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(wt), "delete", dl.asdict(g)), "", "", snapshot=NOBODY
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(wt.exists())
+
+    def test_stale_ref_that_covers_the_worktree_head_keeps_it(self):
+        work = self.repo_with_remote("main-repo")
+        self.deleted_branch(work)
+        wt = self.tmp / "roots/linked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "origin/side")
+        self.assertEqual(dl.git_info(str(wt), NO_PRS).unpushed, 0)
+        why = dl.stale_remote_refs(str(wt), True)
+        self.assertIn("origin/side is stale", why)
+        self.assertIn("covering 1 commit", why)
+
+    def test_standalone_clone_still_refuses_a_stale_refs_own_commits(self):
+        work = self.repo_with_remote()
+        self.deleted_branch(work)
+        git(work, "branch", "-q", "-D", "side")
+        self.assertIn("origin/side is stale", dl.stale_remote_refs(str(work)))
+        git(work, "fetch", "-q", "--prune")
+        self.assertEqual(dl.stale_remote_refs(str(work)), "")
+
+
 if __name__ == "__main__":
     unittest.main()

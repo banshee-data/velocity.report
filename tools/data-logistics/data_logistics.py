@@ -251,10 +251,15 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     return g
 
 
-def stale_remote_refs(path: str) -> str:
+def stale_remote_refs(path: str, worktree: bool = False) -> str:
     """A problem if a remote-tracking branch no longer matches its server (deleted or
-    force-pushed since the last fetch), else "". Commits are judged unpushed against those
-    tracking refs, so a stale one could hide commits the remote no longer has."""
+    force-pushed since the last fetch) and that hides commits lost with the folder, else "".
+    Commits are judged unpushed against those tracking refs, so a stale one could hide
+    commits the remote no longer has. One that hides none of this folder's commits is
+    harmless: a linked worktree loses only HEAD's history, so a repository-wide stale ref
+    for some other branch must not keep every worktree. A standalone clone loses every ref,
+    the stale ones included, so there a stale ref is refused unless live refs cover it.
+    """
     rc, out = run(
         ["git", "for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes"],
         cwd=path,
@@ -285,6 +290,7 @@ def stale_remote_refs(path: str) -> str:
     env = dict(
         os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
     )
+    stale: List[str] = []
     for remote, branches in local.items():
         try:
             p = subprocess.run(
@@ -312,11 +318,47 @@ def stale_remote_refs(path: str) -> str:
                 else server.get(branch) == sha
             )
             if not current:
-                return (
-                    f"{remote}/{branch} is stale (deleted or moved on the remote) - run "
-                    "git fetch --prune and scan again"
-                )
-    return ""
+                stale.append(f"refs/remotes/{remote}/{branch}")
+    if not stale:
+        return ""
+    hidden = _hidden_by_stale(path, worktree, stale)
+    if hidden == 0:
+        return ""
+    name = stale[0][len("refs/remotes/") :]
+    more = f" (and {len(stale) - 1} more)" if len(stale) > 1 else ""
+    what = (
+        "and its commits cannot be checked"
+        if hidden < 0
+        else f"and it is the only remote ref covering {hidden} commit(s) here"
+    )
+    return (
+        f"{name} is stale (deleted or moved on the remote){more} {what} - run "
+        "git fetch --prune and scan again"
+    )
+
+
+def _hidden_by_stale(path: str, worktree: bool, stale: List[str]) -> int:
+    """How many commits lost with the folder only the stale tracking refs exclude: the
+    unpushed count against live tracking refs alone, less the count against all of them
+    (what git_info reports). -1 if git cannot say."""
+    rc, out = run(
+        ["git", "for-each-ref", "--format=%(refname)", "refs/remotes"], cwd=path
+    )
+    if rc:
+        return -1
+    dead = set(stale)
+    live = [r for r in out.splitlines() if r and r not in dead]
+    revs = unpushed_refs(worktree, [] if worktree else stash_commits(path))
+    tips = revs[: revs.index("--not")]
+    counts = []
+    for exclude in (live, ["--remotes"]):
+        rc, out = run(
+            ["git", "rev-list", "--count", *tips, "--not", *exclude, "--"], cwd=path
+        )
+        if rc or not out.strip().isdigit():
+            return -1
+        counts.append(int(out))
+    return counts[0] - counts[1]
 
 
 def unpublished_tags(path: str) -> int:
@@ -3277,7 +3319,7 @@ def _apply_step(
         return False, why
     if git and (step.dest in ("save", "delete") or git.worktree):
         # What counts as pushed is read from remote-tracking refs: they must be current.
-        stale = stale_remote_refs(src)
+        stale = stale_remote_refs(src, git.worktree)
         if stale:
             return False, stale
     if git and git.error and (step.dest == "save" or git.worktree):
@@ -3623,7 +3665,7 @@ def _apply_step(
             return False, attr
     if git and (step.dest in ("save", "delete") or git.worktree):
         # A cached tracking tip can be displaced while the archive is being verified.
-        stale = stale_remote_refs(src)
+        stale = stale_remote_refs(src, git.worktree)
         if stale:
             return False, stale
     if git and (git.worktree or step.dest in ("save", "delete")):
