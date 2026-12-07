@@ -7,6 +7,7 @@ import {
   GOOGLE_ACK_VERSION,
 } from "../../public_html/src/js/scene-scenery.js";
 import { MPS_TO_MPH } from "../../public_html/src/js/survey-model.js";
+import { formatTrackSpeed } from "../../public_html/src/js/survey-track-speed.js";
 import {
   cutaway,
   imagery,
@@ -756,7 +757,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
     .waitFor();
 });
 
-test("the 30.46 mph homepage track keeps its warning while the box, beam and trail follow observed speed", async (t) => {
+test("the 30.46 mph homepage track keeps its warning while its caption and effects follow observed speed", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -799,7 +800,7 @@ test("the 30.46 mph homepage track keeps its warning while the box, beam and tra
     await plot.locator("[data-stop-maximum-callout] text").textContent(),
     "Max 30.46 mph",
   );
-  const { start } = await page
+  const { start, samples } = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).openingTracks[0]);
   const check = async (seconds, band, boxColour, active = false) => {
@@ -829,7 +830,7 @@ test("the 30.46 mph homepage track keeps its warning while the box, beam and tra
           }
         }
         return (
-          warning.dataset.speedMark === "❗️" &&
+          warning.dataset.speedMark === "⚠️" &&
           (visual.harmBand?.key ?? null) === band &&
           Boolean(visual.speedBeam?.visible) === active &&
           Boolean(visual.halo?.visible) === active &&
@@ -849,12 +850,17 @@ test("the 30.46 mph homepage track keeps its warning while the box, beam and tra
         readout: badge.textContent,
       };
     });
+    const sample = samples.findLast(({ time }) => time <= seconds);
+    const caption =
+      sample?.usable && !sample.coasted
+        ? formatTrackSpeed(sample.speed * MPS_TO_MPH)
+        : "—";
     assert.deepEqual(colours, {
       outline: boxColour,
       fill: boxColour,
       badgeBand: band,
       badgeBorder: `rgb(${boxColour >> 16}, ${(boxColour >> 8) & 255}, ${boxColour & 255})`,
-      readout: "30.46 mph",
+      readout: caption,
     });
     assert.equal(await page.locator("[data-track-maximum-popup]").count(), 0);
   };
@@ -2416,7 +2422,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   );
   await carSpeed.waitFor({ state: "attached" });
   assert.equal(await carSpeed.isVisible(), false);
-  assert.equal(await carSpeed.textContent(), "45.00 mph");
+  assert.equal(await carSpeed.textContent(), "12.00 mph");
   assert.equal(await carSpeed.getAttribute("data-speed-tone"), "human");
   const roof = await carSpeed.evaluate((label) =>
     label.getBoundingClientRect().toJSON(),
@@ -2481,7 +2487,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
         const speedPulses = speedScale > 1.01;
         return (
           marks.dataset.nearZeroMark === "✅" &&
-          marks.dataset.speedMark === "‼️" &&
+          marks.dataset.speedMark === "⚠️" &&
           nearZeroPulses === nearZeroActive &&
           speedPulses === speedActive
         );
@@ -2541,7 +2547,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   assert.ok(Math.abs(anchors.scale - 0.85) < 0.01);
   assert.match(anchors.warningStroke, /drop-shadow\(rgb\(255, 255, 255\)/);
   assert.equal(anchors.nearZero, '"✅"');
-  assert.equal(anchors.warning, '"‼️"');
+  assert.equal(anchors.warning, '"⚠️"');
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expectMarks(false, false);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -3434,19 +3440,19 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.deepEqual(await bandOrder(histogramLegend), fastestFirst.toReversed());
   assert.deepEqual(
     await legend.locator(".speed-harm-legend__mark").allTextContents(),
-    ["‼️", "❗️", "✅"],
+    ["⚠️", "⚠️", "✅"],
   );
   assert.equal(
     await legend
       .locator('[data-speed-tone="extreme"] .speed-harm-legend__mark')
       .textContent(),
-    "‼️",
+    "⚠️",
   );
   assert.equal(
     await legend
       .locator('[data-speed-tone="high"] .speed-harm-legend__mark')
       .textContent(),
-    "❗️",
+    "⚠️",
   );
   const nearZeroRow = legend.locator(".speed-harm-legend > span").last();
   assert.equal(

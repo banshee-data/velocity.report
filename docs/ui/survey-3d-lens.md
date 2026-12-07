@@ -129,7 +129,7 @@ Trajectories are translucent, speed-coloured strips projected onto the independe
 surface. Each section keeps the colour of the speed observed at its start. Red marks the
 parts travelled above 30 mph. The box outline, fill, badge border, roof beam and ground halo
 follow the current observed speed. Boxes with no current observation use a neutral colour.
-The numeric peak readout remains visible on the selected or hovered track. Above 30 mph the crimson
+The caption on a selected or hovered box shows its current observed speed. Above 30 mph the crimson
 stripes descend during playback and stay still with reduced motion. At 40 mph and above,
 the stripes are steady grey and white. The extreme box fill breathes once every 3.6 seconds
 during playback at those speeds and stays steady when paused or with reduced motion.
@@ -169,8 +169,8 @@ Corner icons stay visible for the whole track. The top-left ✅ marks a measured
 below 0.01 mph. In the reviewed Marina–Broderick replay, that sample must fall inside the
 minimum-speed area. The icon grows as the recorded speed falls below the threshold,
 stays enlarged during a sustained near-zero reading and settles slowly afterwards.
-The top-right ❗️ marks a track that reached 30 mph, or ‼️ if it reached 40 mph. The warning
-pulses at the first sample that reaches its threshold. Scrubbing replays each pulse at
+The top-right ⚠️ marks a track that reached 30 mph or more. It pulses at the first sample
+that reaches the track's highest warning tier. Scrubbing replays each pulse at
 the corresponding time, and reduced motion keeps the icons steady. The replay speed
 legend shows all three icons and lists the measured-speed threshold below the green band.
 

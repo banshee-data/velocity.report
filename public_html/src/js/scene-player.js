@@ -55,7 +55,6 @@ import {
   formatTrackSpeed,
   hasSampledTrackSpeed,
   replaySampleSpeedBand,
-  replayVehiclePeak,
   trackSpeedBand,
 } from "./survey-track-speed.js";
 import {
@@ -493,12 +492,7 @@ export function speedMilestoneMarks(hit, time, reducedMotion) {
   const nearZero = hit.nearZeroIntervals?.length
     ? TRACK_SPEED_MARKS.nearZero
     : "";
-  const warning =
-    hit.extremeAt != null
-      ? TRACK_SPEED_MARKS.extreme
-      : hit.highAt != null
-        ? TRACK_SPEED_MARKS.high
-        : "";
+  const warning = warningAt == null ? "" : TRACK_SPEED_MARKS.warning;
   let nearZeroScale = 1;
   if (!reducedMotion) {
     for (const [start, end] of hit.nearZeroIntervals ?? []) {
@@ -1450,15 +1444,10 @@ export async function mountScenePlayer({
     ? (await import(/* @vite-ignore */ outlineURL).catch(() => null))
         ?.createTrackOutline
     : null;
-  // A part's compact IDs belong only to that part. Start the requests before
-  // setting up the scene and read the peaks before rendering the first box.
-  const timelineRequests = session.parts.map((part, index) => {
-    const url =
-      (index === 0 && ui.timelineURL) ||
-      (surveyTraffic && part.baseURL && `${part.baseURL}timeline.json`);
-    return url ? fetchOptionalJSON(url) : null;
-  });
-  const timelineRequest = timelineRequests[0];
+  const timelineRequest =
+    ui.timelineCanvas && ui.timelineURL
+      ? fetchOptionalJSON(ui.timelineURL)
+      : null;
   renderFollowingStats(ui.followingStats, session.parts[0]?.header?.following);
   if (ui.timelineKey) ui.timelineKey.hidden = followingReview;
   if (ui.generatorVersions && generatorVersions.length) {
@@ -1767,7 +1756,6 @@ export async function mountScenePlayer({
   // has loaded, and the bucket the page has selected.
   let bandTracks = null;
   let selectedBand = null;
-  let replayPeaksByPart = [];
 
   let hadSceneryOutline = false;
   let transitOwnsDrawing = false;
@@ -2305,10 +2293,10 @@ export async function mountScenePlayer({
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      const hasSpeedSample = !t.coasted && hasSampledTrackSpeed(t);
+      const sampledSpeed = !t.coasted && hasSampledTrackSpeed(t) ? t.spd : NaN;
       const sampledBand =
-        speedHarm && !band && hasSpeedSample
-          ? replaySampleSpeedBand(t.spd, MPS_TO_MPH)
+        speedHarm && !band
+          ? replaySampleSpeedBand(sampledSpeed, MPS_TO_MPH)
           : null;
       const colour = band
         ? Number.parseInt(band.colour.slice(1), 16)
@@ -2414,15 +2402,7 @@ export async function mountScenePlayer({
       }
 
       if (ui.labelLayer) {
-        // The track peak is text for review. The box and badge ink describe
-        // the recorded sample on screen.
-        const labelSpeed =
-          speedHarm && !band
-            ? ((contextAvailable
-                ? replayVehiclePeak(t, replayPeaksByPart[partIndex])
-                : undefined) ?? (hasSpeedSample ? t.spd : NaN))
-            : (t.mspd ?? t.spd ?? 0);
-        const mph = labelSpeed * MPS_TO_MPH;
+        const mph = sampledSpeed * MPS_TO_MPH;
         const text = surveyTraffic
           ? formatTrackSpeed(mph)
           : sceneTrackLabel(t, mph, followingReview);
@@ -3310,12 +3290,6 @@ export async function mountScenePlayer({
 
   // --- timeline annotation -------------------------------------------------
 
-  if (surveyTraffic) {
-    const summaries = await Promise.all(timelineRequests);
-    replayPeaksByPart = summaries.map(
-      (summary) => summary?.replay_vehicle_peaks_mps,
-    );
-  }
   if (ui.timelineCanvas && ui.timelineURL) {
     try {
       const summary = await timelineRequest;

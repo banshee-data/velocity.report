@@ -139,7 +139,7 @@ test("speed marks persist and only the corresponding threshold pulses", () => {
   const hit = { nearZeroIntervals: [[10, 18]], highAt: 3, extremeAt: 5 };
   const still = {
     nearZero: "✅",
-    warning: "‼️",
+    warning: "⚠️",
     nearZeroScale: 1,
     warningScale: 1,
   };
@@ -154,7 +154,7 @@ test("speed marks persist and only the corresponding threshold pulses", () => {
   assert.deepEqual(speedMilestoneMarks(hit, 15, true), still);
 
   const high = { highAt: 0 };
-  assert.equal(speedMilestoneMarks(high, 0).warning, "❗️");
+  assert.equal(speedMilestoneMarks(high, 0).warning, "⚠️");
   assert.equal(speedMilestoneMarks(high, 0.25).warningScale, 1.5);
   const briefNearZeroReading = { nearZeroIntervals: [[0, 0]] };
   assert.ok(speedMilestoneMarks(briefNearZeroReading, 2).nearZeroScale > 1);

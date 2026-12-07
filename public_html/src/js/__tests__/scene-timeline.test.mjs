@@ -7,31 +7,24 @@ import assert from "node:assert/strict";
 import { createTimelineStrip } from "../scene-timeline.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 import {
-  replayVehiclePeak,
+  hasSampledTrackSpeed,
   trackSpeedBand,
   trackSpeedCounts,
 } from "../survey-track-speed.js";
 
-test("the peak readout stays steady while tracker and bumper samples select different speed bands", () => {
+test("tracker and bumper samples supply measured speeds while carried-forward speeds do not", () => {
   const first = { id: "c", spd: 1.8, speed_source: "tracker_fallback" };
   const stopped = { id: "c", spd: 0, speed_source: "bumper" };
   const moving = { id: "c", spd: 10, speed_source: "bumper" };
-  const peaks = { c: 11.62 };
-  assert.equal(replayVehiclePeak(first, peaks), 11.62);
-  assert.equal(replayVehiclePeak(stopped, peaks), 11.62);
-  assert.equal(replayVehiclePeak(moving, peaks), 11.62);
+  for (const sample of [first, stopped, moving])
+    assert.ok(hasSampledTrackSpeed(sample));
+  assert.equal(
+    hasSampledTrackSpeed({ ...moving, speed_source: "coasted" }),
+    false,
+  );
   assert.equal(trackSpeedBand(first.spd, MPS_TO_MPH).key, "yield");
   assert.equal(trackSpeedBand(stopped.spd, MPS_TO_MPH).key, "yield");
   assert.equal(trackSpeedBand(moving.spd, MPS_TO_MPH).key, "over");
-});
-
-test("vehicle peaks are local to a part and keep a measured zero", () => {
-  const row = { id: "c", spd: 2 };
-  assert.equal(replayVehiclePeak(row, { c: 0 }), 0);
-  assert.equal(replayVehiclePeak(row, { c: 4 }), 4);
-  assert.equal(replayVehiclePeak(row, { d: 17 }), undefined);
-  assert.equal(replayVehiclePeak(row, { c: null }), undefined);
-  assert.equal(replayVehiclePeak(row, undefined), undefined);
 });
 
 /** A canvas stand-in that lets tests fire events and read attributes. */
