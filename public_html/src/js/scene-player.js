@@ -53,7 +53,7 @@ import { SPEED_HARM_HIGH_MPH } from "./speed-harm.js";
 import {
   TRACK_SPEED_MARKS,
   formatTrackSpeed,
-  hasSampledTrackSpeed,
+  observedTrackSpeed,
   replaySampleSpeedBand,
   trackSpeedBand,
 } from "./survey-track-speed.js";
@@ -79,8 +79,10 @@ import {
   TRACK_OUTLINE_OPACITY,
 } from "./scene-track-box.js";
 import {
+  SPEED_CAPTION_HOLD_US,
   canJoinNativeTracks,
   consecutiveRotations,
+  heldTrackSpeeds,
   interpolateTrackPositions,
   isPredictedSupport,
   trailContinuityKey,
@@ -2198,6 +2200,22 @@ export async function mountScenePlayer({
 
   let interpolatedFrames = 0;
 
+  function needsCaptionHistory(frame, header) {
+    return (
+      surveyTraffic &&
+      ui.labelLayer &&
+      followingScopeAt(header, frame.t).available &&
+      frame.tr?.some((track) => observedTrackSpeed(track) === undefined)
+    );
+  }
+
+  function heldCaptions(frame, history, us, header) {
+    const frames = followingScopePeriods(header)
+      ? history.filter(({ t }) => followingScopeAt(header, t).available)
+      : history;
+    return heldTrackSpeeds(frame, frames, us, header?.frame_stride || 1);
+  }
+
   function renderFrame(
     frame,
     partIndex,
@@ -2206,6 +2224,7 @@ export async function mountScenePlayer({
     trailsByTrack = null,
     chaseHistory = [],
     motion = null,
+    heldSpeeds = null,
   ) {
     // Track identifiers are export-local, so they carry no meaning across a
     // part boundary. Drop all visuals rather than let a trail jump sites.
@@ -2293,7 +2312,7 @@ export async function mountScenePlayer({
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      const sampledSpeed = !t.coasted && hasSampledTrackSpeed(t) ? t.spd : NaN;
+      const sampledSpeed = observedTrackSpeed(t);
       const sampledBand =
         speedHarm && !band
           ? replaySampleSpeedBand(sampledSpeed, MPS_TO_MPH)
@@ -2402,13 +2421,19 @@ export async function mountScenePlayer({
       }
 
       if (ui.labelLayer) {
-        const mph = sampledSpeed * MPS_TO_MPH;
+        const heldSpeed = contextAvailable ? heldSpeeds?.get(t.id) : undefined;
+        const mph = (sampledSpeed ?? heldSpeed) * MPS_TO_MPH;
         const text = surveyTraffic
-          ? formatTrackSpeed(mph)
+          ? Number.isFinite(mph)
+            ? formatTrackSpeed(mph)
+            : ""
           : sceneTrackLabel(t, mph, followingReview);
         if (text || labels.has(t.id)) {
           const label = labelFor(t.id);
           if (label.textContent !== text) label.textContent = text;
+          if (heldSpeed !== undefined)
+            label.setAttribute("aria-description", "Last observed speed");
+          else label.removeAttribute("aria-description");
           if (ui.reviewOutline)
             label.toggleAttribute(
               "data-track-focused",
@@ -2602,17 +2627,28 @@ export async function mountScenePlayer({
       // Chase also uses the recorded path when visible trails are off.
       let trailsByTrack = null;
       let chaseHistory = [];
+      let heldSpeeds = null;
       const trailSeconds = state.trailsVisible
         ? (state.trailHistorySec ?? 5)
         : 0;
       const chaseSeconds = sceneryCamera?.historySeconds ?? 0;
-      if (trailSeconds || chaseSeconds) {
+      const captionSeconds = needsCaptionHistory(frame, header)
+        ? SPEED_CAPTION_HOLD_US / 1e6
+        : 0;
+      if (trailSeconds || chaseSeconds || captionSeconds) {
         const history = await session.trailHistoryForPart(
           partIndex,
           us ?? session.locate(seconds).us,
-          Math.max(trailSeconds, chaseSeconds),
+          Math.max(trailSeconds, chaseSeconds, captionSeconds),
           { skipUnavailable: true },
         );
+        if (captionSeconds)
+          heldSpeeds = heldCaptions(
+            frame,
+            history.frames,
+            history.toUs,
+            header,
+          );
         if (chaseSeconds) chaseHistory = history.frames;
         if (trailSeconds) {
           const fromUs = Math.max(
@@ -2676,6 +2712,7 @@ export async function mountScenePlayer({
               nextFrame,
               us,
             },
+        heldSpeeds,
       );
       if (ui.stats) {
         const tracks = frame.tr ?? [];
@@ -3400,7 +3437,27 @@ export async function mountScenePlayer({
       pointOpacity = 1;
     }
 
-    renderFrame(frame, partIndex, pointFrame, pointOpacity, trailsByTrack);
+    const part = session.parts[partIndex];
+    const heldSpeeds = needsCaptionHistory(frame, part.header)
+      ? heldCaptions(
+          frame,
+          await part.framesInRange(us - SPEED_CAPTION_HOLD_US, us, {
+            skipUnavailable: true,
+          }),
+          us,
+          part.header,
+        )
+      : null;
+    renderFrame(
+      frame,
+      partIndex,
+      pointFrame,
+      pointOpacity,
+      trailsByTrack,
+      [],
+      null,
+      heldSpeeds,
+    );
     const appliedFovDeg = viewSpec.fovDeg ?? DEFAULT_FOV_DEG;
     applyCapturePose(
       camera,

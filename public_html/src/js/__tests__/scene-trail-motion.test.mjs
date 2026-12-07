@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { buildTrailSegments, TrackVisual } from "../scene-player.js";
-import { interpolateTrackPositions } from "../scene-trail-motion.js";
+import {
+  heldTrackSpeeds,
+  interpolateTrackPositions,
+} from "../scene-trail-motion.js";
 import {
   groundRibbonSection,
   sampleGroundRibbon,
@@ -30,6 +33,60 @@ function history(left, right, mask) {
     { fullRate: true },
   ).get(track.id);
 }
+
+describe("speed captions on frames without an observed speed", () => {
+  const coasted = { ...track, coasted: true, spd: 99 };
+  const frame = (index, tracks = [coasted]) => ({
+    f: first.f + index,
+    t: first.t + index * 100_000,
+    tr: tracks,
+  });
+
+  test("holds the nearest observation for half a second of replay time", () => {
+    const frames = [first, frame(1), frame(2), frame(3), frame(4), frame(5)];
+    const last = frames.at(-1);
+    assert.equal(heldTrackSpeeds(last, frames, last.t).get(track.id), 6);
+    assert.equal(heldTrackSpeeds(last, frames, last.t + 1).size, 0);
+    assert.equal(
+      heldTrackSpeeds(frames[1], frames, frames[1].t).get(track.id),
+      6,
+    );
+    assert.equal(heldTrackSpeeds(first, frames, first.t).size, 0);
+  });
+
+  test("holds a supported zero on stride two and rejects unsupported samples", () => {
+    const zero = frame(0, [{ ...track, spd: 0, speed_source: "bumper" }]);
+    const carried = frame(2, [{ ...track, spd: 9, speed_source: "coasted" }]);
+    const inferred = frame(4, [
+      { ...track, spd: 8, support: "occluded_inferred" },
+    ]);
+    assert.equal(
+      heldTrackSpeeds(inferred, [zero, carried], inferred.t, 2).get(track.id),
+      0,
+    );
+    assert.equal(heldTrackSpeeds(inferred, [carried], inferred.t, 2).size, 0);
+    const initial = frame(0, [{ ...track, spd: 0 }]);
+    assert.equal(heldTrackSpeeds(carried, [initial], carried.t, 2).size, 0);
+  });
+
+  test("never fills before the first observation or across track or recording gaps", () => {
+    const current = frame(2);
+    const later = frame(3, [track]);
+    assert.equal(heldTrackSpeeds(current, [later], current.t).size, 0);
+    assert.equal(heldTrackSpeeds(current, [first], current.t).size, 0);
+    for (const tracks of [
+      [],
+      [{ ...coasted, id: "other" }],
+      [{ ...coasted, replayFragmentId: "other" }],
+      [coasted, coasted],
+    ]) {
+      assert.equal(
+        heldTrackSpeeds(current, [first, frame(1, tracks)], current.t).size,
+        0,
+      );
+    }
+  });
+});
 
 describe("opt-in interpolation on consecutive rotations", () => {
   test("weights the same box anchor by capture time and keeps recorded rows intact", () => {

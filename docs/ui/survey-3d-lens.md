@@ -129,8 +129,9 @@ Trajectories are translucent, speed-coloured strips projected onto the independe
 surface. Each section keeps the colour of the speed observed at its start. Red marks the
 parts travelled above 30 mph. The box outline, fill, badge border, roof beam and ground halo
 follow the current observed speed. Boxes with no current observation use a neutral colour.
-The caption on a selected or hovered box shows its current observed speed. Above 30 mph the crimson
-stripes descend during playback and stay still with reduced motion. At 40 mph and above,
+The caption on a selected or hovered box shows its current observed speed. During a brief gap
+it holds the last observed speed for up to half a second of replay time, then disappears.
+Above 30 mph the crimson stripes descend during playback and stay still with reduced motion. At 40 mph and above,
 the stripes are steady grey and white. The extreme box fill breathes once every 3.6 seconds
 during playback at those speeds and stays steady when paused or with reduced motion.
 Google tile materials dim to 65% brightness and 40% saturation in the display pass.

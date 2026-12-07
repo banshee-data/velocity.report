@@ -785,6 +785,10 @@ test("the 30.46 mph homepage track keeps its warning while its caption and effec
       anchor,
       `${anchor}
       window.inspectReplayTrack = (id) => ({ visual: visuals.get(id), time: state.seconds });
+      window.seekReplayWithoutTrails = (seconds) => {
+        state.trailsVisible = false;
+        seekPlayback(seconds, { fromTrackReview: true });
+      };
     `,
     );
     await route.fulfill({ response, body });
@@ -803,7 +807,7 @@ test("the 30.46 mph homepage track keeps its warning while its caption and effec
   const { start, samples } = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).openingTracks[0]);
-  const check = async (seconds, band, boxColour, active = false) => {
+  const check = async (seconds, band, boxColour, active = false, held) => {
     const chart = plot.locator("svg");
     const point = await homeTimelinePoint(chart, seconds - start);
     await chart.dispatchEvent("click", { clientX: point.x, clientY: point.y });
@@ -848,28 +852,35 @@ test("the 30.46 mph homepage track keeps its warning while its caption and effec
         badgeBand: badge.dataset.speedTone ?? null,
         badgeBorder: getComputedStyle(badge).borderTopColor,
         readout: badge.textContent,
+        description: badge.getAttribute("aria-description"),
       };
     });
     const sample = samples.findLast(({ time }) => time <= seconds);
-    const caption =
-      sample?.usable && !sample.coasted
-        ? formatTrackSpeed(sample.speed * MPS_TO_MPH)
-        : "—";
     assert.deepEqual(colours, {
       outline: boxColour,
       fill: boxColour,
       badgeBand: band,
       badgeBorder: `rgb(${boxColour >> 16}, ${(boxColour >> 8) & 255}, ${boxColour & 255})`,
-      readout: caption,
+      readout: held ?? formatTrackSpeed(sample.speed * MPS_TO_MPH),
+      description: held ? "Last observed speed" : null,
     });
     assert.equal(await page.locator("[data-track-maximum-popup]").count(), 0);
   };
   await check(16.05, "human", 0x06b6d4);
+  await check(21.66, null, 0x8899a6, false, "30.26 mph");
   await check(18.65, "neighbourhood", 0xf59e0b);
   await check(20.55, "over", 0xf97316);
   await check(21.55, "high", 0xef4444, true);
-  await check(21.66, null, 0x8899a6);
   await check(16.05, "human", 0x06b6d4);
+  await page.evaluate(() => window.seekReplayWithoutTrails(21.66));
+  const badge = page.locator(".scene-label[data-track-card='v']");
+  await badge.filter({ hasText: "30.26 mph" }).waitFor({ state: "attached" });
+  await page.evaluate(() => window.seekReplayWithoutTrails(22.65));
+  await page.waitForFunction(() => {
+    const { visual, time } = window.inspectReplayTrack("v");
+    const badge = document.querySelector(".scene-label[data-track-card='v']");
+    return time === 22.65 && visual?.edges.visible && !badge?.textContent;
+  });
 });
 
 test("home minimum popups follow their box while maximum labels stay on the chart", async (t) => {
@@ -2460,6 +2471,12 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     "0",
   );
   const marks = page.locator('[data-track-speed-milestones="car-a"]');
+  const [checkmarkFilter, warningFilter] = await marks.evaluate((mark) => [
+    getComputedStyle(mark, "::before").filter,
+    getComputedStyle(mark, "::after").filter,
+  ]);
+  assert.match(warningFilter, /drop-shadow\(rgb\(255, 255, 255\)/);
+  assert.equal(checkmarkFilter, warningFilter);
   const seekTrack = async (seconds) => {
     const point = await homeTimelinePoint(chart, seconds);
     await chart.dispatchEvent("pointerdown", {

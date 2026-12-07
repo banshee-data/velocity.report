@@ -74,6 +74,8 @@
 .scene-speed-milestones::after {
   position: absolute;
   bottom: -2px;
+  filter: drop-shadow(0.65px 0 #fff) drop-shadow(-0.65px 0 #fff)
+    drop-shadow(0 0.65px #fff) drop-shadow(0 -0.65px #fff);
 }
 .scene-speed-milestones::before {
   content: attr(data-near-zero-mark);
@@ -87,8 +89,6 @@
   left: calc(100% - 2px);
   scale: var(--speed-mark-scale, 1);
   transform-origin: bottom left;
-  filter: drop-shadow(0.65px 0 #fff) drop-shadow(-0.65px 0 #fff)
-    drop-shadow(0 0.65px #fff) drop-shadow(0 -0.65px #fff);
 }
 .stop-counted-samples {
   stroke: var(--site-chart-counted, #66d9d0);
