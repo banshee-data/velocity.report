@@ -1112,6 +1112,56 @@ def check_hooks_paths(src: str, dest: str, hooks: Dict[str, str]) -> str:
     return ""
 
 
+def attributes_file_path(checkout: str) -> Tuple[int, str]:
+    rc, out = run(
+        ["git", "config", "--null", "--path", "--get", "core.attributesFile"],
+        cwd=checkout,
+    )
+    return rc, out.split("\0")[0]
+
+
+def configured_attributes_files(src: str) -> Tuple[Dict[str, str], str]:
+    """Explicit effective attributes files, without running Git filters."""
+    root = os.path.realpath(src)
+    attrs = {}
+    for checkout in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
+        if not (
+            os.path.lexists(os.path.join(checkout, ".git"))
+            or (
+                os.path.isfile(os.path.join(checkout, "HEAD"))
+                and os.path.isdir(os.path.join(checkout, "objects"))
+            )
+        ):
+            continue
+        rel = os.path.relpath(checkout, root)
+        rc, path = attributes_file_path(checkout)
+        if rc == 1:
+            continue
+        if rc or not path:
+            return {}, f"could not verify Git core.attributesFile for {rel}"
+        attrs[rel] = os.path.realpath(os.path.join(checkout, path))
+    return attrs, ""
+
+
+def check_attributes_files(src: str, dest: str, attrs: Dict[str, str]) -> str:
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel, old in attrs.items():
+        checkout = os.path.join(real, rel)
+        rc, path = attributes_file_path(checkout)
+        expected = (
+            os.path.join(real, os.path.relpath(old, root))
+            if _inside(old, root)
+            else old
+        )
+        if (
+            rc
+            or os.path.realpath(os.path.join(checkout, path)) != expected
+            or (os.path.isfile(old) and not os.path.isfile(expected))
+        ):
+            return f"Git core.attributesFile changes after relocation: {rel}; keep the source"
+    return ""
+
+
 def _worktree_config(cfg: str) -> str:
     """The per-worktree config file that overrides cfg (extensions.worktreeConfig with
     git config --worktree), or "" when there is none."""
@@ -2418,14 +2468,17 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 out += git_dir_references(os.path.join(d, ".git"))
                 out += local_remote_references(d, os.path.join(d, ".git"))
                 out += hooks_references(d, os.path.join(d, ".git"))
+                out += attributes_file_references(d, os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
                 out += git_dir_references(d)
                 out += local_remote_references(d, os.path.join(d, "config"))
                 out += hooks_references(d, os.path.join(d, "config"))
+                out += attributes_file_references(d, os.path.join(d, "config"))
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
                 out += local_remote_references(d, os.path.join(d, ".git"))
                 out += hooks_references(d, os.path.join(d, ".git"))
+                out += attributes_file_references(d, os.path.join(d, ".git"))
                 # That directory (and a linked worktree's common one) can borrow objects
                 # or name an LFS store too, wherever it is kept: --separate-git-dir.
                 for gd in pointed_git_dirs(os.path.join(d, ".git")):
@@ -2468,6 +2521,22 @@ def hooks_references(
         return []
     # Retained modules may still declare a worktree, but receive-side hooks run
     # from the Git directory. Index both applicable bases for a relative value.
+    bases = [checkout]
+    if base and base != checkout:
+        bases.append(base)
+    return [
+        (marker, target)
+        for cwd in bases
+        for target in link_targets(os.path.join(cwd, path))
+    ]
+
+
+def attributes_file_references(
+    checkout: str, marker: str, base: Optional[str] = None
+) -> List[Tuple[str, str]]:
+    rc, path = attributes_file_path(checkout)
+    if rc or not path:
+        return []
     bases = [checkout]
     if base and base != checkout:
         bases.append(base)
@@ -2554,7 +2623,9 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
                 # Its fetch and push targets: run in the module's git directory, with
                 # relative URLs read from its working tree (core.worktree) when it has one.
                 cfg = os.path.join(d, "config")
-                out += hooks_references(d, cfg, base=_config_dir(cfg, "core.worktree"))
+                configured_tree = _config_dir(cfg, "core.worktree")
+                out += hooks_references(d, cfg, base=configured_tree)
+                out += attributes_file_references(d, cfg, base=configured_tree)
                 remotes = _effective_local_remotes(
                     d, resolve=False, base=_remote_base(cfg) or d
                 )
@@ -3054,8 +3125,16 @@ def _apply_step(
         hooks, problem = configured_hooks(src)
         if problem:
             return False, problem
+        attrs, problem = configured_attributes_files(src)
+        if problem:
+            return False, problem
         for t in targets:
             if packed and t.startswith(nas):
+                if attrs:
+                    return False, (
+                        "configured Git core.attributesFile cannot be verified in a tar "
+                        "- use l, or --no-pack"
+                    )
                 if remote_snapshot:
                     return False, (
                         "local Git remotes cannot be verified in a tar - use l, or --no-pack"
@@ -3149,8 +3228,10 @@ def _apply_step(
                 problem = repair_linked_lfs_storage(src, t, inner)
                 if problem:
                     return False, problem
-            problem = check_included_config(t, include_snapshot) or check_hooks_paths(
-                src, t, hooks
+            problem = (
+                check_included_config(t, include_snapshot)
+                or check_hooks_paths(src, t, hooks)
+                or check_attributes_files(src, t, attrs)
             )
             if problem:
                 return False, problem

@@ -3869,5 +3869,72 @@ class IncomingHooksPathTests(Base):
         self.assertTrue(hooks.exists())
 
 
+class GitAttributesDependenciesTests(Base):
+    def read_attrs(self, checkout):
+        return subprocess.check_output(
+            ["git", "check-attr", "disposable-marker", "--", "a.txt"],
+            cwd=checkout,
+            text=True,
+        )
+
+    def test_full_move_retains_source_when_absolute_attributes_path_would_break(self):
+        work = self.repo_with_remote()
+        attrs = work / ".git/rules"
+        attrs.write_text("*.txt disposable-marker\n")
+        git(work, "config", "core.attributesFile", str(attrs))
+        self.assertIn("disposable-marker: set", self.read_attrs(work))
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("core.attributesFile changes", why)
+        self.assertTrue(work.exists())
+        self.assertIn("disposable-marker: set", self.read_attrs(work))
+
+    def test_incoming_relative_attributes_files_keep_their_supplier(self):
+        work = self.repo_with_remote()
+        supplier = work.parent / "supplier"
+        make_tree(supplier, {"rules": b"*.txt disposable-marker\n"})
+        git(work, "config", "core.attributesFile", "../supplier/rules")
+        self.assertIn("disposable-marker: set", self.read_attrs(work))
+        result = dl.apply_plan(
+            [dl.Step(str(supplier), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(work.parent)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(supplier.exists())
+        self.assertIn("disposable-marker: set", self.read_attrs(work))
+
+    def test_internal_relative_attributes_file_still_works_in_copy(self):
+        work = self.repo_with_remote()
+        (work / ".git/rules").write_text("*.txt disposable-marker\n")
+        git(work, "config", "core.attributesFile", ".git/rules")
+        self.assertIn("disposable-marker: set", self.read_attrs(work))
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        self.assertIn("disposable-marker: set", self.read_attrs(self.tmp / "lidar/wt"))
+
+
 if __name__ == "__main__":
     unittest.main()
