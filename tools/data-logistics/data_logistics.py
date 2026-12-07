@@ -1112,16 +1112,25 @@ def check_hooks_paths(src: str, dest: str, hooks: Dict[str, str]) -> str:
     return ""
 
 
-def attributes_file_path(checkout: str) -> Tuple[int, str]:
+# Path-valued settings naming a file Git reads on every status and add: an attributes
+# file (filters) or an excludes file (ignore rules) left behind changes the copy silently.
+GIT_FILE_SETTINGS = ("core.attributesFile", "core.excludesFile")
+
+
+def attributes_file_path(
+    checkout: str, key: str = "core.attributesFile"
+) -> Tuple[int, str]:
     rc, out = run(
-        ["git", "config", "--null", "--path", "--get", "core.attributesFile"],
+        ["git", "config", "--null", "--path", "--get", key],
         cwd=checkout,
     )
     return rc, out.split("\0")[0]
 
 
-def configured_attributes_files(src: str) -> Tuple[Dict[str, str], str]:
-    """Explicit effective attributes files, without running Git filters."""
+def configured_attributes_files(
+    src: str,
+) -> Tuple[Dict[Tuple[str, str], str], str]:
+    """Explicit effective attributes and excludes files, without running Git filters."""
     root = os.path.realpath(src)
     attrs = {}
     for checkout in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
@@ -1134,20 +1143,23 @@ def configured_attributes_files(src: str) -> Tuple[Dict[str, str], str]:
         ):
             continue
         rel = os.path.relpath(checkout, root)
-        rc, path = attributes_file_path(checkout)
-        if rc == 1:
-            continue
-        if rc or not path:
-            return {}, f"could not verify Git core.attributesFile for {rel}"
-        attrs[rel] = os.path.realpath(os.path.join(checkout, path))
+        for key in GIT_FILE_SETTINGS:
+            rc, path = attributes_file_path(checkout, key)
+            if rc == 1:
+                continue
+            if rc or not path:
+                return {}, f"could not verify Git {key} for {rel}"
+            attrs[(rel, key)] = os.path.realpath(os.path.join(checkout, path))
     return attrs, ""
 
 
-def check_attributes_files(src: str, dest: str, attrs: Dict[str, str]) -> str:
+def check_attributes_files(
+    src: str, dest: str, attrs: Dict[Tuple[str, str], str]
+) -> str:
     root, real = os.path.realpath(src), os.path.realpath(dest)
-    for rel, old in attrs.items():
+    for (rel, key), old in attrs.items():
         checkout = os.path.join(real, rel)
-        rc, path = attributes_file_path(checkout)
+        rc, path = attributes_file_path(checkout, key)
         expected = (
             os.path.join(real, os.path.relpath(old, root))
             if _inside(old, root)
@@ -1158,7 +1170,7 @@ def check_attributes_files(src: str, dest: str, attrs: Dict[str, str]) -> str:
             or os.path.realpath(os.path.join(checkout, path)) != expected
             or (os.path.isfile(old) and not os.path.isfile(expected))
         ):
-            return f"Git core.attributesFile changes after relocation: {rel}; keep the source"
+            return f"Git {key} changes after relocation: {rel}; keep the source"
     return ""
 
 
@@ -2534,17 +2546,20 @@ def hooks_references(
 def attributes_file_references(
     checkout: str, marker: str, base: Optional[str] = None
 ) -> List[Tuple[str, str]]:
-    rc, path = attributes_file_path(checkout)
-    if rc or not path:
-        return []
     bases = [checkout]
     if base and base != checkout:
         bases.append(base)
-    return [
-        (marker, target)
-        for cwd in bases
-        for target in link_targets(os.path.join(cwd, path))
-    ]
+    out = []
+    for key in GIT_FILE_SETTINGS:
+        rc, path = attributes_file_path(checkout, key)
+        if rc or not path:
+            continue
+        out += [
+            (marker, target)
+            for cwd in bases
+            for target in link_targets(os.path.join(cwd, path))
+        ]
+    return out
 
 
 def git_pointer(dotgit: str) -> List[Tuple[str, str]]:
@@ -3132,8 +3147,8 @@ def _apply_step(
             if packed and t.startswith(nas):
                 if attrs:
                     return False, (
-                        "configured Git core.attributesFile cannot be verified in a tar "
-                        "- use l, or --no-pack"
+                        f"configured Git {sorted(attrs)[0][1]} cannot be verified in a "
+                        "tar - use l, or --no-pack"
                     )
                 if remote_snapshot:
                     return False, (

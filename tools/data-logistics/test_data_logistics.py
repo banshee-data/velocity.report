@@ -3935,6 +3935,71 @@ class GitAttributesDependenciesTests(Base):
         self.assertFalse(work.exists())
         self.assertIn("disposable-marker: set", self.read_attrs(self.tmp / "lidar/wt"))
 
+    def ignored(self, checkout):
+        return subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=checkout,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    def test_full_move_retains_source_when_absolute_excludes_path_would_break(self):
+        work = self.repo_with_remote()
+        rules = work / ".git/private.ignore"
+        rules.write_text("secret.env\n")
+        (work / "secret.env").write_text("x")
+        git(work, "config", "core.excludesFile", str(rules))
+        self.assertNotIn("secret.env", self.ignored(work))
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("core.excludesFile changes", why)
+        self.assertTrue(work.exists())
+        self.assertNotIn("secret.env", self.ignored(work))
+
+    def test_incoming_excludes_file_keeps_its_supplier(self):
+        work = self.repo_with_remote()
+        supplier = work.parent / "supplier"
+        make_tree(supplier, {"ignore": b"secret.env\n"})
+        git(work, "config", "core.excludesFile", "../supplier/ignore")
+        result = dl.apply_plan(
+            [dl.Step(str(supplier), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(work.parent)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(supplier.exists())
+
+    def test_internal_relative_excludes_file_still_works_in_copy(self):
+        work = self.repo_with_remote()
+        (work / ".git/private.ignore").write_text("secret.env\n")
+        (work / "secret.env").write_text("x")
+        git(work, "config", "core.excludesFile", ".git/private.ignore")
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        self.assertNotIn("secret.env", self.ignored(self.tmp / "lidar/wt"))
+
 
 if __name__ == "__main__":
     unittest.main()
