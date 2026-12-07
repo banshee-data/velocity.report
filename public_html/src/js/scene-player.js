@@ -1917,13 +1917,23 @@ export async function mountScenePlayer({
             const el = trackLabelButton(event.id);
             el.className = "scene-label scene-label--speed-event";
             el.title = `View the speed graph for track ${formatSurveyTrackId(event.id)}`;
-            if (isMinimum) el.dataset.trackMinimumPopup = event.id;
-            else el.dataset.trackMaximumPopup = event.id;
-            el.append(
-              `${event.kind} `,
-              document.createElement("br"),
-              formatTrackSpeed(event.speed * MPS_TO_MPH),
-            );
+            const speed = formatTrackSpeed(event.speed * MPS_TO_MPH);
+            if (isMinimum) {
+              el.dataset.trackMinimumPopup = event.id;
+              const caption = document.createElement("span");
+              caption.className = "scene-label__speed-caption";
+              const unit = document.createElement("span");
+              unit.textContent = "MIN MPH";
+              caption.appendChild(unit);
+              const value = document.createElement("span");
+              value.className = "scene-label__speed-value";
+              value.textContent = speed.replace(/ mph$/, "");
+              el.setAttribute("aria-label", `Minimum speed ${speed}`);
+              el.append(caption, value);
+            } else {
+              el.dataset.trackMaximumPopup = event.id;
+              el.append(`${event.kind} `, document.createElement("br"), speed);
+            }
             const colour = trackSpeedBand(event.speed, MPS_TO_MPH).css;
             el.setAttribute("data-speed-badge", "");
             el.style.borderColor = colour;

@@ -107,6 +107,26 @@
   text-align: center;
   z-index: 1000000;
 }
+:is(.home-survey__labels, .scene-page) .scene-label[data-track-minimum-popup] {
+  display: grid;
+  padding: 0.08rem 0.2rem;
+  line-height: 1.08;
+  text-align: center;
+}
+.scene-label__speed-value {
+  min-inline-size: 1.5rem;
+}
+/* The number sizes the grid column; the caption scales within that width. */
+.scene-label__speed-caption {
+  container-type: inline-size;
+}
+.scene-label__speed-caption > span {
+  display: block;
+  font:
+    400 clamp(0.375rem, 27cqi, 0.625rem) / 1 "Tiny5",
+    var(--mono);
+  letter-spacing: 0;
+}
 .scene-page .scene-label--speed-event[data-adjacent-speed-event] {
   transform: translateX(0.35rem);
   margin-top: 1.55rem;

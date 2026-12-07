@@ -1,0 +1,1 @@
+- Tightened the minimum-speed replay badge, placed a pixel-font MIN MPH label above the number, and scaled the caption to the width of the displayed value.

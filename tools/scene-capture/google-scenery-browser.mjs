@@ -813,7 +813,37 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.equal(await minimum.count(), 0);
   await seek(minimumTime + 0.5, carStart);
   await minimum.waitFor();
-  assert.equal(await minimum.innerText(), "Min\n0 mph");
+  assert.equal(await minimum.innerText(), "MIN MPH\n0");
+  assert.equal(await minimum.getAttribute("aria-label"), "Minimum speed 0 mph");
+  const [underTen, overTen] = await minimum.evaluate(async (badge) => {
+    const { fonts } = document;
+    const loaded = await fonts.load('8px "Tiny5"', "MIN MPH");
+    if (!loaded.length) throw new Error("The Tiny5 badge font did not load");
+    const caption = badge.querySelector(".scene-label__speed-caption > span");
+    const value = badge.querySelector(".scene-label__speed-value");
+    const original = value.textContent;
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const measures = ["9.99", "10.01"].map((speed) => {
+      value.textContent = speed;
+      const box = badge.getBoundingClientRect();
+      const label = range.getBoundingClientRect();
+      return {
+        width: box.width,
+        caption: parseFloat(getComputedStyle(caption).fontSize),
+        number: getComputedStyle(value).fontSize,
+        font: getComputedStyle(caption).fontFamily,
+        fits: label.left >= box.left && label.right <= box.right,
+      };
+    });
+    value.textContent = original;
+    return measures;
+  });
+  assert.ok(overTen.width > underTen.width);
+  assert.ok(overTen.caption > underTen.caption);
+  assert.equal(overTen.number, underTen.number);
+  assert.match(overTen.font, /Tiny5/);
+  assert.ok(underTen.fits && overTen.fits);
   const style = (locator) =>
     locator.evaluate((node) => {
       const computed = getComputedStyle(node);
