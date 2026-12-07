@@ -1602,6 +1602,65 @@ def hidden_mode_changes(src: str) -> str:
     return ""
 
 
+_C_ESCAPES = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11}
+
+
+def _alternate_entry(line: str) -> Optional[str]:
+    """An alternates line as Git reads it: "" for a blank or # comment line, the path
+    (a line starting with a double quote is C-style quoted, as git's unquote_c_style
+    decodes it), or None for a quoted entry that cannot be decoded."""
+    if not line or line.startswith("#"):
+        return ""
+    if not line.startswith('"'):
+        return line
+    raw = os.fsencode(line)
+    out = bytearray()
+    i = 1
+    while i < len(raw):
+        c = raw[i]
+        if c == ord('"'):
+            return os.fsdecode(bytes(out)) if i == len(raw) - 1 else None
+        if c != ord("\\"):
+            out.append(c)
+            i += 1
+            continue
+        i += 1
+        if i >= len(raw):
+            return None
+        e = chr(raw[i])
+        if e in ('"', "\\"):
+            out.append(raw[i])
+            i += 1
+        elif e in _C_ESCAPES:
+            out.append(_C_ESCAPES[e])
+            i += 1
+        elif (
+            e in "0123"
+            and i + 2 < len(raw)
+            and all(chr(b) in "01234567" for b in raw[i : i + 3])
+        ):
+            out.append(int(raw[i : i + 3], 8))
+            i += 3
+        else:
+            return None
+    return None  # no closing quote
+
+
+def _quote_alternate(path: str) -> str:
+    """C-style quote path for an alternates line (the inverse of _alternate_entry)."""
+    out = ['"']
+    for b in os.fsencode(path):
+        ch = chr(b)
+        if ch in ('"', "\\"):
+            out.append("\\" + ch)
+        elif b < 0x20 or b >= 0x7F:
+            out.append("\\%03o" % b)
+        else:
+            out.append(ch)
+    out.append('"')
+    return "".join(out)
+
+
 def inner_alternates(src: str) -> List[str]:
     """objects/info/alternates files inside src naming an absolute object directory inside
     src: a clone borrowing objects from a repository moved with it. Relative entries stay
@@ -1613,7 +1672,9 @@ def inner_alternates(src: str) -> List[str]:
             p = os.path.join(d, "alternates")
             with open(p, encoding="utf-8", errors="surrogateescape") as f:
                 lines = f.read().splitlines()
-            if any(_alternate_in_source(x, src) for x in lines):
+            entries = [_alternate_entry(x) for x in lines]
+            # An entry that cannot be decoded is kept for repair_alternates to refuse.
+            if any(x is None or _alternate_in_source(x, src) for x in entries):
                 found.append(os.path.relpath(p, root))
     return found
 
@@ -1641,7 +1702,9 @@ def external_relative_alternate(src: str) -> str:
         alt = os.path.join(d, "alternates")
         with open(alt, encoding="utf-8", errors="surrogateescape") as f:
             for raw in f:
-                entry = raw.rstrip("\r\n")
+                entry = _alternate_entry(raw.rstrip("\r\n"))
+                if entry is None:
+                    return os.path.relpath(alt, src)  # cannot tell where it leads
                 if not entry or os.path.isabs(entry):
                     continue
                 # Git resolves relative entries against the object directory, not info/.
@@ -1664,8 +1727,11 @@ def repair_alternates(src: str, dest: str, files: List[str]) -> str:
         with open(p, encoding="utf-8", errors="surrogateescape") as f:
             lines = f.read().splitlines()
         fixed = []
-        for x in lines:
-            if _alternate_in_source(x, src):
+        for line in lines:
+            x = _alternate_entry(line)
+            if x is None:
+                return f"cannot read a quoted entry in the object alternates {rel}"
+            if x and _alternate_in_source(x, src):
                 rx = os.path.realpath(x)
                 # Inside the folder: the copy. Reached through a link in it to another
                 # repository: that repository's own path, which outlives the source.
@@ -1674,7 +1740,10 @@ def repair_alternates(src: str, dest: str, files: List[str]) -> str:
                     if _inside(rx, root)
                     else rx
                 )
-            fixed.append(x)
+                line = _quote_alternate(x) if line.startswith('"') else x
+                if not line.startswith('"') and ("\n" in x or x.startswith(('"', "#"))):
+                    line = _quote_alternate(x)
+            fixed.append(line)
         with open(p, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write("".join(x + "\n" for x in fixed))
         git_rel = os.path.dirname(os.path.dirname(os.path.dirname(rel)))
@@ -2850,14 +2919,14 @@ def borrowed_objects(git_dir: str) -> List[Tuple[str, str]]:
     alt = os.path.join(git_dir, "objects", "info", "alternates")
     try:
         with open(alt, encoding="utf-8", errors="surrogateescape") as f:
-            lines = [x.strip() for x in f.read().splitlines()]
+            lines = [_alternate_entry(x) for x in f.read().splitlines()]
     except OSError:
         return []
     base = os.path.join(git_dir, "objects")
     return [
         (alt, target)
         for x in lines
-        if x and not x.startswith("#")
+        if x
         for target in link_targets(os.path.join(base, x))
     ]
 

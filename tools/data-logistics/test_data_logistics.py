@@ -4475,5 +4475,46 @@ class NonCommitRefsOutsideTagsTests(Base):
         self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed_tags, 0)
 
 
+class QuotedAlternateTests(Base):
+    def test_quoted_absolute_alternate_is_relocated(self):
+        session = self.tmp / "roots/session"
+        supplier = session / "supplier"
+        supplier.mkdir(parents=True)
+        git(supplier, "init", "-q")
+        (supplier / "f.txt").write_text("f")
+        git(supplier, "add", "f.txt")
+        git(supplier, "commit", "-q", "-m", "f")
+        consumer = session / "consumer"
+        git(session, "clone", "-q", "--shared", str(supplier), str(consumer))
+        alt = consumer / ".git/objects/info/alternates"
+        alt.write_text(dl._quote_alternate(str(supplier / ".git/objects")) + "\n")
+        git(consumer, "cat-file", "-e", "HEAD^{tree}")
+        self.assertEqual(
+            dl.inner_alternates(str(session)),
+            ["consumer/.git/objects/info/alternates"],
+        )
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        git(self.tmp / "lidar/session/consumer", "cat-file", "-e", "HEAD^{tree}")
+
+    def test_undecodable_quoted_alternate_keeps_the_source(self):
+        session = self.tmp / "roots/session"
+        repo = session / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-q")
+        (repo / ".git/objects/info/alternates").write_text('"/nowhere\\q"\n')
+        self.assertTrue(dl.inner_alternates(str(session)))
+
+
 if __name__ == "__main__":
     unittest.main()
