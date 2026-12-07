@@ -4159,5 +4159,41 @@ class RemoteAliasStashRefsAndRemovalModeTests(Base):
         self.assertFalse(tree.exists())
 
 
+class PrivateTrackedFolderModeTests(Base):
+    def test_save_work_keeps_private_folder_of_unchanged_tracked_file(self):
+        work = self.repo_with_remote()
+        (work / "private").mkdir()
+        (work / "private/secret").write_text("s")
+        git(work, "add", "private/secret")
+        git(work, "commit", "-q", "-m", "secret")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        os.chmod(work / "private", 0o700)
+        g = dl.git_info(str(work), NO_PRS)
+        make_tree(work, {}, old=True)
+        lidar = str(self.tmp / "lidar")
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                lidar,
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertTrue(ok, why)
+        tar = Path(lidar, "wt.work/files.tar")
+        self.assertEqual(
+            dl.tar_manifest(str(tar))["private" + dl.MODE_KEY], dl.mode_of(0o40700)
+        )
+        restored = self.tmp / "restored"
+        git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), str(restored))
+        subprocess.run(
+            ["sh", "-c", 'umask 022 && tar -xpf "$1"', "sh", str(tar)],
+            cwd=restored,
+            check=True,
+        )
+        self.assertEqual(stat.S_IMODE(os.lstat(restored / "private").st_mode), 0o700)
+
+
 if __name__ == "__main__":
     unittest.main()

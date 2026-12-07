@@ -2342,6 +2342,31 @@ def history_state(src: str, worktree: bool) -> Tuple[str, ...]:
     return tuple(parts)
 
 
+def _private_tracked_folders(src: str) -> set:
+    """Folders of tracked files that withhold read or search from group or others. Git
+    keeps no folder modes, so a fresh clone recreates them with the umask and would
+    expose unchanged tracked files they protected."""
+    rc, out = run(["git", "ls-files", "-z"], cwd=src)
+    if rc:
+        raise WorkNotSaveable(
+            "git ls-files failed, so folder permissions cannot be saved"
+        )
+    found = set()
+    for d in {
+        os.path.join(*Path(name).parts[:n])
+        for name in out.split("\0")
+        if name
+        for n in range(1, len(Path(name).parts))
+    }:
+        try:
+            st = os.lstat(os.path.join(src, d))
+        except FileNotFoundError:
+            continue  # a deleted tracked folder: the patch records it
+        if stat.S_ISDIR(st.st_mode) and st.st_mode & 0o055 != 0o055:
+            found.add(d)
+    return found
+
+
 def work_manifest(src: str, paths: List[str]) -> Tuple[Dict[str, str], List[str]]:
     """Hashes and modes of saved files plus the modes of every folder above them.
 
@@ -2356,6 +2381,7 @@ def work_manifest(src: str, paths: List[str]) -> Tuple[Dict[str, str], List[str]
             for rel in paths
             for n in range(1, len(Path(rel).parts))
         }
+        | _private_tracked_folders(src)
     )
     for rel in folders:
         st = os.lstat(os.path.join(src, rel))
