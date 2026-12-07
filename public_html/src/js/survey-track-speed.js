@@ -44,6 +44,10 @@ export function hasSampledTrackSpeed({ spd, mspd, support, speed_source }) {
   );
 }
 
+export function observedTrackSpeed(track) {
+  return !track.coasted && hasSampledTrackSpeed(track) ? track.spd : undefined;
+}
+
 /** Count one ID per interval, using its highest speed and prevailing mode. */
 export function trackSpeedCounts(
   frames,

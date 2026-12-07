@@ -1,0 +1,1 @@
+- Kept the last observed speed in homepage and survey box captions for up to half a second of replay time during short tracking gaps. Hid captions when that observation expired or a usable speed had yet to be observed. Verified by seeking directly into a coast on Marina’s 30.46 mph track and checking that the box stayed neutral.
