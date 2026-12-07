@@ -2,7 +2,7 @@ import * as THREE from "../vendor/three/three.module.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 import { trackBoxAnchor } from "./scene-track-box.js";
 import { MPS_TO_MPH } from "./survey-model.js";
-import { getSpeedHarmBand } from "./speed-harm.js";
+import { replaySampleSpeedBand } from "./survey-track-speed.js";
 import { sceneFade } from "./scene-fade.js";
 
 const HISTORY_US = 2_000_000;
@@ -153,7 +153,8 @@ export function updateVehicleRibbon(
     const a = older.time < cutoff ? clipSection(older, newer, cutoff) : older;
     const alphaA = ((a.time - cutoff) / HISTORY_US) ** 1.6;
     const alphaB = ((newer.time - cutoff) / HISTORY_US) ** 1.6;
-    colour.setHex(highlightColour ?? getSpeedHarmBand(newer.mph).colour);
+    // The replay holds the older speed until the next recorded observation.
+    colour.setHex(highlightColour ?? replaySampleSpeedBand(older.mph).colour);
     const [left, right] = a.ends;
     const [nextLeft, nextRight] = newer.ends;
     for (const [point, alpha] of [

@@ -1,0 +1,3 @@
+- Kept ⚠️ warnings visible for the full track and tied box captions, colours, roof beams, ground halos and trails to the observed speed.
+- Anchored smaller speed icons to the box roof corners and outlined the warning icon in white.
+- Kept maximum-speed callouts on the charts and labelled both extrema in each track chart.

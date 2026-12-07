@@ -18,6 +18,7 @@ export const SCENE_COLOURS = Object.freeze({
   surveyCarSlow: SPEED_HARM_BY_KEY.human.colour,
   surveyCarFast: SPEED_HARM_BY_KEY.over.colour,
   surveyCycle: 0xbc98f2,
+  shortTrailReview: 0xd8b4fe,
   surveyBird: 0x9d9ba3,
   walking: 0x10b981,
   primary: 0x10b981,

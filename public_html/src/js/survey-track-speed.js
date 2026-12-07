@@ -2,16 +2,24 @@ import { roadUserKind } from "./scene-colours.js";
 import { MPS_TO_MPH, truncateMph } from "./survey-model.js";
 import {
   SPEED_HARM_BANDS as TRACK_SPEED_BANDS,
+  SPEED_HARM_BY_KEY,
+  SPEED_HARM_HIGH_MPH,
   getSpeedHarmBand as trackSpeedBand,
 } from "./speed-harm.js";
 
 export { TRACK_SPEED_BANDS, trackSpeedBand };
 
+/** Replay accents use the sampled speed and start strictly above 30 mph. */
+export function replaySampleSpeedBand(speed, mphPerUnit = 1) {
+  return speed === SPEED_HARM_HIGH_MPH / mphPerUnit
+    ? SPEED_HARM_BY_KEY.over
+    : trackSpeedBand(speed, mphPerUnit);
+}
+
 export const TRACK_NEAR_ZERO_MPH = 0.01;
 export const TRACK_SPEED_MARKS = Object.freeze({
   nearZero: "✅",
-  high: "❗️",
-  extreme: "‼️",
+  warning: "⚠️",
 });
 
 export function lastNonCoastedTime(samples) {
@@ -22,12 +30,6 @@ export function lastNonCoastedTime(samples) {
 export function formatTrackSpeed(mph) {
   if (!Number.isFinite(mph)) return "—";
   return `${mph === 0 ? "0" : truncateMph(mph, 2).toFixed(2)} mph`;
-}
-
-/** The retained sample can be a coast or predate the whole-track speed peak. */
-export function replayVehiclePeak({ id }, peaks) {
-  const peak = peaks?.[id];
-  return Number.isFinite(peak) && peak >= 0 ? peak : undefined;
 }
 
 /** Legacy exports start at zero before the tracker estimates a velocity. */

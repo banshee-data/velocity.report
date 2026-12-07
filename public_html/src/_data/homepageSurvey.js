@@ -151,7 +151,7 @@ module.exports = async () => {
         distance_m: 44.90891626335674,
       },
     ],
-    featuredTrack: { ...replayTrack(granny), trackMaximum: null },
+    featuredTrack: replayTrack(granny),
     publishedBoxYaws,
     publishedReviewedEncounter:
       encounter && publishedEncounterId
@@ -165,7 +165,6 @@ module.exports = async () => {
     trackCards: tracks.map((track) => {
       const { id, start, end } = track;
       const minimum = id === granny.id ? null : track.trackMinimum;
-      const maximum = id === granny.id ? null : track.trackMaximum;
       return [
         id,
         [
@@ -173,8 +172,6 @@ module.exports = async () => {
           end,
           minimum?.speed ?? null,
           minimum?.time ?? null,
-          maximum?.speed ?? null,
-          maximum?.time ?? null,
           marinaStraightBoxYaw(track) ?? null,
         ],
       ];

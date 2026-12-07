@@ -1553,10 +1553,6 @@ section {
   text-align: center;
   z-index: 1000000;
 }
-.home-survey__labels .scene-label--speed-event[data-adjacent-speed-event] {
-  transform: translateX(0.35rem);
-  margin-top: 1.55rem;
-}
 .home-survey__labels .scene-label--speed-event[data-track-featured] {
   z-index: 1000002;
 }

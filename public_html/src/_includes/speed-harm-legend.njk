@@ -3,8 +3,8 @@
   {% for band in speedLegendBands | default(surveys.trackSpeedBands) %}
   <span data-speed-tone="{{ band.key }}" title="{{ band.name | escape }}">
     <i aria-hidden="true"></i>{{ band.label | escape }}<span class="sr-only"> mph, {{ band.name | escape }}</span>
-    {% if showTrackSpeedMarks and surveys.trackSpeedMarks[band.key] %}
-    <span class="speed-harm-legend__mark" aria-hidden="true">{{ surveys.trackSpeedMarks[band.key] }}</span>
+    {% if showTrackSpeedMarks and (band.key == "high" or band.key == "extreme") %}
+    <span class="speed-harm-legend__mark" aria-hidden="true">{{ surveys.trackSpeedMarks.warning }}</span>
     {% endif %}
   </span>
   {% endfor %}
