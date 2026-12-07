@@ -3593,5 +3593,60 @@ class FortySeventhReviewRegressionTests(Base):
         self.assertTrue(session.exists())
 
 
+class IncomingLocalRemotesAndLinkedRefsTests(Base):
+    def test_external_effective_fetch_and_push_keep_local_suppliers(self):
+        root = self.tmp / "roots"
+        root.mkdir()
+        consumer = root / "consumer"
+        consumer.mkdir()
+        git(consumer, "init")
+        for label in ("fetch", "push"):
+            supplier = root / f"{label}.git"
+            git(root, "init", "--bare", str(supplier))
+        git(consumer, "remote", "add", "upstream", "../fetch.git")
+        git(consumer, "remote", "set-url", "--push", "upstream", "../push.git")
+        for label in ("fetch", "push"):
+            supplier = root / f"{label}.git"
+            make_tree(supplier, {}, old=True)
+            result = dl.apply_plan(
+                [dl.Step(str(supplier), "lidar")],
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                ref_roots=[str(root)],
+            )
+            _, ok, why = result[0]
+            self.assertFalse(ok, why)
+            self.assertIn("referenced by", why)
+            self.assertTrue(supplier.exists())
+
+    def test_private_linked_ref_preserves_worktree_for_all_actions(self):
+        main = self.repo_with_remote()
+        linked = self.tmp / "roots/side"
+        git(main, "worktree", "add", "--detach", str(linked), "HEAD")
+        git(linked, "commit", "--allow-empty", "-m", "private")
+        git(linked, "update-ref", "refs/worktree/private", "HEAD")
+        git(linked, "reset", "--hard", "HEAD^")
+        make_tree(linked, {}, old=True)
+        g = dl.asdict(dl.git_info(str(linked), NO_PRS))
+        self.assertIn("private refs", g["error"])
+        for action in ("save", "delete", "lidar"):
+            with self.subTest(action=action), mock.patch.object(
+                dl, "pr_states", NO_PRS
+            ):
+                ok, why = dl.apply_step(
+                    dl.Step(str(linked), action, g),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok, why)
+                self.assertIn("private refs", why)
+                self.assertTrue(linked.exists())
+                git(linked, "show-ref", "--verify", "refs/worktree/private")
+
+
 if __name__ == "__main__":
     unittest.main()

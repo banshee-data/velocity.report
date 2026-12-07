@@ -172,6 +172,28 @@ def run(
         return 1, ""
 
 
+def linked_private_refs_problem(path: str) -> str:
+    """Refs Git deletes with a linked worktree are not in its shared history bundle."""
+    rc, refs = run(
+        [
+            "git",
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/worktree",
+            "refs/bisect",
+            "refs/rewritten",
+        ],
+        cwd=path,
+    )
+    if rc:
+        return "could not inspect private linked worktree refs"
+    if refs:
+        return (
+            "linked worktree has private refs not kept by removal; preserve them first"
+        )
+    return ""
+
+
 def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInfo]:
     """Git state of a checkout at path, or None if path is not the top of one."""
     dotgit = Path(path, ".git")
@@ -181,13 +203,15 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
     if rc or os.path.realpath(top.strip()) != os.path.realpath(path):
         return None
     g = GitInfo(worktree=dotgit.is_file())
+    if g.worktree:
+        g.error = linked_private_refs_problem(path)
     g.branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)[1].strip()
     # Submodules are inspected: an edit inside one shows as " M module" and counts as work.
     # --untracked-files=all overrides a status.showUntrackedFiles=no setting that would
     # otherwise hide untracked work from this check.
     rc, st = run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=path)
     if rc:
-        g.error = "git status failed"
+        g.error = g.error or "git status failed"
     g.dirty = sum(1 for line in st.splitlines() if line and not ignored_status(line))
     stashes = [] if g.worktree else stash_commits(path)
     rc, n = run(
@@ -812,6 +836,7 @@ def repair_remote_urls(
 
 def _effective_local_remotes(
     checkout: str,
+    resolve: bool = True,
 ) -> Optional[Dict[Tuple[str, bool], List[str]]]:
     """Read fetch and push URLs exactly as Git resolves aliases, without fetching."""
     rc, names = run(["git", "remote"], cwd=checkout)
@@ -828,7 +853,13 @@ def _effective_local_remotes(
                 return None
             paths = [_local_remote_path(url) for url in urls.splitlines()]
             local = [
-                os.path.realpath(os.path.join(checkout, path)) for path in paths if path
+                (
+                    os.path.realpath(os.path.join(checkout, path))
+                    if resolve
+                    else os.path.join(checkout, path)
+                )
+                for path in paths
+                if path
             ]
             if local:
                 endpoints[name, push] = local
@@ -2311,10 +2342,13 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
         for d, dirs, files in os.walk(root):
             if ".git" in dirs:  # before .git is pruned from the walk below
                 out += git_dir_references(os.path.join(d, ".git"))
+                out += local_remote_references(d, os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
                 out += git_dir_references(d)
+                out += local_remote_references(d, os.path.join(d, "config"))
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
+                out += local_remote_references(d, os.path.join(d, ".git"))
                 # That directory (and a linked worktree's common one) can borrow objects
                 # or name an LFS store too, wherever it is kept: --separate-git-dir.
                 for gd in pointed_git_dirs(os.path.join(d, ".git")):
@@ -2329,6 +2363,17 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 if os.path.islink(p):
                     out.extend((p, target) for target in link_targets(p))
     return out
+
+
+def local_remote_references(checkout: str, marker: str) -> List[Tuple[str, str]]:
+    """Incoming dependencies from a checkout's actual effective local Git remotes."""
+    remotes = _effective_local_remotes(checkout, resolve=False)
+    return [
+        (marker, target)
+        for paths in (remotes or {}).values()
+        for path in paths
+        for target in link_targets(path)
+    ]
 
 
 def git_pointer(dotgit: str) -> List[Tuple[str, str]]:
@@ -3091,6 +3136,10 @@ def _apply_step(
                 False,
                 "checkout has retained submodule history or unreadable modules",
             )
+    if git and git.worktree:
+        private_refs = linked_private_refs_problem(src)
+        if private_refs:
+            return False, private_refs
     remove(src, asdict(git) if git else None)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
