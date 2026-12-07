@@ -4287,5 +4287,36 @@ class MovedCheckoutHookAliasTests(Base):
         self.assertIn(b"disposable-rejection", p.stderr)
 
 
+class GitFileSettingThroughSourceAliasTests(Base):
+    def check(self, key, name):
+        external = self.tmp / "external-rules"
+        external.mkdir()
+        (external / "ignore").write_text("secret.env\n")
+        (external / "attributes").write_text("*.txt disposable-marker\n")
+        work = self.repo_with_remote()
+        os.symlink(external, work / "alias")
+        (work / ".git/info/exclude").write_text("alias\n")
+        git(work, "config", key, str(work / "alias" / name))
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok, why)
+        self.assertIn(f"{key} changes", why)
+        self.assertTrue(work.exists())
+
+    def test_excludes_file_through_source_alias_keeps_the_source(self):
+        self.check("core.excludesFile", "ignore")
+
+    def test_attributes_file_through_source_alias_keeps_the_source(self):
+        self.check("core.attributesFile", "attributes")
+
+
 if __name__ == "__main__":
     unittest.main()

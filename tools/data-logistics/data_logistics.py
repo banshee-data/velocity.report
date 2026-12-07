@@ -1211,6 +1211,9 @@ def check_attributes_files(
             rc
             or os.path.realpath(os.path.join(checkout, path)) != expected
             or (os.path.isfile(old) and not os.path.isfile(expected))
+            # Resolved, a path through a symlink in the source (alias -> an outside
+            # file) matches; spelt, it still names the source and breaks without it.
+            or _path_through(os.path.join(checkout, path), root)
         ):
             return f"Git {key} changes after relocation: {rel}; keep the source"
     return ""
