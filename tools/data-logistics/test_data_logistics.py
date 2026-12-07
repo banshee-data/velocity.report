@@ -4195,5 +4195,53 @@ class PrivateTrackedFolderModeTests(Base):
         self.assertEqual(stat.S_IMODE(os.lstat(restored / "private").st_mode), 0o700)
 
 
+class IncludeAliasesAndPrivateTrackedFilesTests(Base):
+    def test_absolute_include_through_internal_alias_keeps_effective_settings(self):
+        work = self.repo_with_remote()
+        session = work.parent
+        external = self.tmp / "shared-config"
+        make_tree(external, {"extra": b"[dataLogistics]\n probe = synthetic\n"})
+        os.symlink(external, session / "alias")
+        git(work, "config", "include.path", str(session / "alias/extra"))
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        copy = self.tmp / "lidar/roots/wt"
+        val = subprocess.check_output(
+            ["git", "config", "--get", "dataLogistics.probe"], cwd=copy
+        )
+        self.assertEqual(val, b"synthetic\n")
+
+    def test_save_refuses_discarding_unchanged_tracked_private_file_mode(self):
+        work = self.repo_with_remote()
+        tracked = work / "a.txt"
+        tracked.chmod(0o600)
+        self.assertEqual(
+            subprocess.check_output(["git", "status", "--porcelain"], cwd=work), b""
+        )
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("private tracked file permissions", why)
+        self.assertEqual(tracked.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(tracked.read_text(), "a")
+
+
 if __name__ == "__main__":
     unittest.main()

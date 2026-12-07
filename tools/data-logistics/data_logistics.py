@@ -951,11 +951,12 @@ def inner_includes(src: str) -> List[Tuple[str, str, str]]:
                 continue
             key, value = record.split("\n", 1)
             path = os.path.expanduser(value)
-            target = os.path.realpath(os.path.join(os.path.dirname(cfg), path))
+            spelt = os.path.join(os.path.dirname(cfg), path)
+            target = os.path.realpath(spelt)
             inside = _inside(target, root)
             if inside and os.path.isfile(target):
                 queue.append(target)
-            if inside if os.path.isabs(path) else not inside:
+            if _path_through(spelt, root) if os.path.isabs(path) else not inside:
                 found.append((os.path.relpath(cfg, root), key, value))
     return found
 
@@ -1063,13 +1064,32 @@ def config_include_snapshot(src: str) -> Tuple[Dict[str, List[str]], str, str]:
     return snapshot, conditional, ""
 
 
-def check_included_config(dest: str, original: Dict[str, List[str]]) -> str:
+def check_included_config(src: str, dest: str, original: Dict[str, List[str]]) -> str:
     for rel, expected in original.items():
-        entries = _effective_config_records(os.path.join(os.path.realpath(dest), rel))
+        cfg = os.path.join(os.path.realpath(dest), rel)
+        entries = _effective_config_records(cfg)
         if entries is None or _ordinary_config(entries) != expected:
             return (
                 f"effective Git config changes after relocation: {rel}; keep the source"
             )
+        rc, origins = run(
+            [
+                "git",
+                "--git-dir",
+                os.path.dirname(cfg),
+                "config",
+                "--includes",
+                "--show-origin",
+                "--null",
+                "--list",
+            ]
+        )
+        if rc or any(
+            _path_through(os.path.join(os.path.dirname(cfg), item[len("file:") :]), src)
+            for item in origins.split("\0")[::2]
+            if item.startswith("file:")
+        ):
+            return f"effective Git config still depends on the source: {rel}; keep the source"
     return ""
 
 
@@ -2342,7 +2362,7 @@ def history_state(src: str, worktree: bool) -> Tuple[str, ...]:
     return tuple(parts)
 
 
-def _private_tracked_folders(src: str) -> set:
+def _private_tracked_folders(src: str, saved: Iterable[str]) -> set:
     """Folders of tracked files that withhold read or search from group or others. Git
     keeps no folder modes, so a fresh clone recreates them with the umask and would
     expose unchanged tracked files they protected."""
@@ -2351,11 +2371,22 @@ def _private_tracked_folders(src: str) -> set:
         raise WorkNotSaveable(
             "git ls-files failed, so folder permissions cannot be saved"
         )
+    tracks = {name for name in out.split("\0") if name}
+    saved_paths = set(saved)
+    for name in sorted(tracks - saved_paths):
+        try:
+            st = os.lstat(os.path.join(src, name))
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(st.st_mode) and st.st_mode & 0o044 != 0o044:
+            raise WorkNotSaveable(
+                f"{name} has private tracked file permissions not kept by Save Work; "
+                "use l to copy the whole checkout"
+            )
     found = set()
     for d in {
         os.path.join(*Path(name).parts[:n])
-        for name in out.split("\0")
-        if name
+        for name in tracks
         for n in range(1, len(Path(name).parts))
     }:
         try:
@@ -2381,7 +2412,7 @@ def work_manifest(src: str, paths: List[str]) -> Tuple[Dict[str, str], List[str]
             for rel in paths
             for n in range(1, len(Path(rel).parts))
         }
-        | _private_tracked_folders(src)
+        | _private_tracked_folders(src, paths)
     )
     for rel in folders:
         st = os.lstat(os.path.join(src, rel))
@@ -3309,7 +3340,7 @@ def _apply_step(
                 if problem:
                     return False, problem
             problem = (
-                check_included_config(t, include_snapshot)
+                check_included_config(src, t, include_snapshot)
                 or check_hooks_paths(src, t, hooks)
                 or check_attributes_files(src, t, attrs)
             )
