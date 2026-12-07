@@ -882,8 +882,8 @@ layout: survey.njk
     start: homepageSurvey.featuredTrack.start,
     assets: homepageSurvey.assets
   } if sceneId == homepageSurvey.siteId else null,
-  marinaTrackCards: homepageSurvey.trackCards if sceneId == homepageSurvey.siteId else null,
-  reviewedEncounter: homepageSurvey.reviewedEncounter if sceneId == homepageSurvey.siteId else null,
+  marinaBoxYaws: homepageSurvey.publishedBoxYaws if sceneId == homepageSurvey.siteId else null,
+  reviewedEncounter: homepageSurvey.publishedReviewedEncounter if sceneId == homepageSurvey.siteId else null,
   prefix: sitePrefix,
   playlist: surveys.playbackSites,
   citySites: surveys.picker,

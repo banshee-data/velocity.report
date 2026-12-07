@@ -42,8 +42,13 @@ const betweenLanes = { x: -1, y: 30 };
 import { timeChart } from "../survey-stop-review.js";
 
 test("the homepage opens with all four reviewed Marina cars in recording order", async () => {
-  const { openingTracks, featuredTrack, replayAssets, reviewedEncounter } =
-    await homepageSurvey();
+  const {
+    openingTracks,
+    featuredTrack,
+    replayAssets,
+    reviewedEncounter,
+    publishedReviewedEncounter,
+  } = await homepageSurvey();
   assert.equal(
     replayAssets,
     "/surveys/marina-broderick/replay-source/stride-1",
@@ -71,6 +76,8 @@ test("the homepage opens with all four reviewed Marina cars in recording order",
     ],
   );
   assert.equal(reviewedEncounter.id, "2r");
+  assert.equal(publishedReviewedEncounter.id, "2s");
+  assert.deepEqual(publishedReviewedEncounter.data, reviewedEncounter.data);
 });
 
 test("the continuous opening holds the outgoing chart through overlaps and gaps", () => {
@@ -603,12 +610,12 @@ test("Marina review deduplicates and removes the flagged detections in the publi
   );
   const pairs = new Map([
     ["3a", "3b"],
-    ["3h", "3f"],
+    ["3h", "3g"],
     ["1o", "1z"],
-    ["2r", "2v"],
+    ["2s", "2v"],
     ["33", "32"],
   ]);
-  const removed = ["s", "1j"];
+  const removed = ["t", "1j"];
   const seenFragments = new Set();
   const aliasPrefix = [];
   const { chunks } = read("index.json");
@@ -645,7 +652,7 @@ test("Marina review deduplicates and removes the flagged detections in the publi
   assert.deepEqual(aliasPrefix, [
     ["32", 60_423_826],
     ["32", 60_624_144],
-    ["3f", 75_823_898],
+    ["3g", 75_823_898],
   ]);
 });
 
@@ -676,21 +683,21 @@ test("the homepage review follows the same observed subjects through the new exp
   const matches = new Map([
     ["v", "v"],
     ["1b", "1b"],
-    ["2r", "2r"],
+    ["2s", "2r"],
     ["3a", "3a"],
     ["13", "13"],
     ["10", "10"],
     ["1s", "1s"],
     ["3b", "3b"],
     ["3h", "3h"],
-    ["3f", "3g"],
+    ["3g", "3g"],
     ["1o", "1o"],
     ["1z", "1z"],
     ["2v", "2v"],
     ["2a", "29"],
     ["33", "33"],
     ["32", "32"],
-    ["s", "t"],
+    ["t", "t"],
     ["1j", "1j"],
   ]);
   const seen = new Set();
@@ -702,15 +709,15 @@ test("the homepage review follows the same observed subjects through the new exp
     const native = byRotation.get(frame.f);
     assert.equal(native.t, frame.t);
     const reviewed = review(native);
-    for (const { id, bx, by, coasted } of frame.tr ?? []) {
+    for (const { id, x, y, vx, vy, coasted } of frame.tr ?? []) {
       const replayId = matches.get(id);
       if (!replayId || coasted) continue;
       const row = native.tr?.find((track) => track.id === replayId);
       assert.deepEqual(
-        [row?.bx, row?.by, Boolean(row?.coasted)],
-        [bx, by, false],
+        [row?.x, row?.y, row?.vx, row?.vy, Boolean(row?.coasted)],
+        [x, y, vx, vy, false],
       );
-      if (id === "s" || id === "1j" || id === "3f")
+      if (id === "t" || id === "1j" || id === "3g")
         assert.ok(!reviewed.tr.some((track) => track.id === replayId));
       seen.add(id);
     }

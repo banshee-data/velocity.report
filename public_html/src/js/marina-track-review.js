@@ -17,6 +17,19 @@ const PUBLISHED_REVIEW = {
   digest: "e8fad59d1262159ce3880b5efece6b9fe9763eecd1bbbf48820a51fae9e005d7",
   merges: MERGES,
   removed: ["s", "1j"],
+  encounterId: "2r",
+};
+// These three compact IDs changed when the same observed rows were re-exported.
+const BUMPER_REVIEW = {
+  stride: 2,
+  digest: "a08bb7eb8443cf685185f2014bcfeaf49cb5ae25865446df9859222e03fa21e4",
+  merges: MERGES.map((merge) => ({
+    ...merge,
+    id: merge.id === "2r" ? "2s" : merge.id,
+    fragment: merge.fragment === "3f" ? "3g" : merge.fragment,
+  })),
+  removed: ["t", "1j"],
+  encounterId: "2s",
 };
 const HOMEPAGE_REVIEW = {
   stride: 1,
@@ -27,15 +40,18 @@ const HOMEPAGE_REVIEW = {
   removed: ["t", "1j"],
 };
 
-function reviewFor(header, { stride, digest, merges, removed }) {
-  if (
-    header?.site !== SITE ||
-    header.start_ns !== START_NS ||
-    header.source_vrlog_sha256 !== digest ||
-    header.frame_stride !== stride
-  )
-    return undefined;
+function matchesReview(header, { stride, digest }) {
+  return (
+    header?.site === SITE &&
+    header.start_ns === START_NS &&
+    header.source_vrlog_sha256 === digest &&
+    header.frame_stride === stride
+  );
+}
 
+function reviewFor(header, review) {
+  if (!review || !matchesReview(header, review)) return undefined;
+  const { merges, removed } = review;
   const mergeById = new Map(
     merges.flatMap((merge) => [
       [merge.id, merge],
@@ -66,8 +82,18 @@ function reviewFor(header, { stride, digest, merges, removed }) {
   };
 }
 
+function publishedReview(header) {
+  return [BUMPER_REVIEW, PUBLISHED_REVIEW].find((review) =>
+    matchesReview(header, review),
+  );
+}
+
 export function marinaTrackReview(header) {
-  return reviewFor(header, PUBLISHED_REVIEW);
+  return reviewFor(header, publishedReview(header));
+}
+
+export function marinaSurveyEncounterId(header) {
+  return publishedReview(header)?.encounterId;
 }
 
 export function marinaHomepageTrackReview(header) {
