@@ -23,6 +23,7 @@ import {
   TRACK_METRIC_MIN_PEAK_MPH,
   TRACK_REVIEW_METRICS,
   trackMetricDistribution,
+  trackSpeedMilestones,
 } from "./survey-stop-metrics.js";
 
 const PAGE = 60;
@@ -967,6 +968,9 @@ export function mountStopReview(
       joinFragments: scoredSite,
       scoringArea: scoredSite ? MARINA_SCORING_AREA : null,
     });
+    session.interaction.setSpeedMilestones(
+      trackSpeedMilestones(candidates, scoredSite),
+    );
     session.interaction.setSpeedEvents(
       candidates.flatMap((track) => {
         if (track.ids.includes(featuredTrackId)) return [];

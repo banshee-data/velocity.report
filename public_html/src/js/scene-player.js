@@ -1777,6 +1777,8 @@ export async function mountScenePlayer({
   let labelWidth;
   let labelHeight;
   const speedEvents = new Map();
+  let speedMilestones = new Map(ui.speedMilestones);
+  const milestoneLabels = new Map();
   function setSpeedEvents(events) {
     speedEvents.clear();
     for (const event of events) {
@@ -1962,6 +1964,61 @@ export async function mountScenePlayer({
     }
   }
 
+  function positionSpeedMilestones(camera, width, height) {
+    const time = state.seconds;
+    for (const [id, visual] of visuals) {
+      const box = visual.edges;
+      const hit = currentPart === 0 ? speedMilestones.get(String(id)) : null;
+      const stopped = time >= hit?.stoppedAt;
+      const warning =
+        time >= hit?.extremeAt ? "‼️" : time >= hit?.highAt ? "❗️" : "";
+      let label = milestoneLabels.get(id);
+      let left = Infinity;
+      let right = -Infinity;
+      let top = -Infinity;
+      const opacity =
+        box.visible && (stopped || warning)
+          ? sceneRangeOpacity(box.position.length()) * visual.opacity
+          : 0;
+      if (opacity) {
+        // Project the corners of the box being drawn, including its interpolated pose.
+        const corners = box.geometry.getAttribute("position");
+        for (let i = 0; i < corners.count; i++) {
+          projected
+            .fromBufferAttribute(corners, i)
+            .applyMatrix4(box.matrixWorld)
+            .project(camera);
+          if (Math.abs(projected.z) > 1) {
+            top = Infinity;
+            break;
+          }
+          left = Math.min(left, projected.x);
+          right = Math.max(right, projected.x);
+          top = Math.max(top, projected.y);
+        }
+      }
+      const visible = Math.abs(top) <= 1 && left <= 1 && right >= -1;
+      if (!visible) {
+        if (label) label.hidden = true;
+        continue;
+      }
+      if (!label) {
+        label = document.createElement("span");
+        label.className = "scene-speed-milestones";
+        label.dataset.trackSpeedMilestones = id;
+        ui.labelLayer.appendChild(label);
+        milestoneLabels.set(id, label);
+      }
+      label.hidden = false;
+      label.dataset.stopMark = stopped ? "✅" : "";
+      label.dataset.speedMark = warning;
+      label.style.left = `${((left + 1) * width) / 2}px`;
+      label.style.top = `${((1 - top) * height) / 2}px`;
+      label.style.width = `${((right - left) * width) / 2}px`;
+      label.style.opacity = String(opacity);
+    }
+  }
+
   function boxOutlinePath(box, camera, width, height) {
     if (!box?.visible) return "";
     let path = "";
@@ -2086,6 +2143,8 @@ export async function mountScenePlayer({
       el.style.top = `${y}px`;
     }
     positionTrackAnnotations(camera, w, h);
+    if (milestoneLabels.size || speedMilestones.size)
+      positionSpeedMilestones(camera, w, h);
   }
 
   /** Drops every box, trail and label. Used at a part change and at a wrap. */
@@ -2101,6 +2160,8 @@ export async function mountScenePlayer({
     labels.clear();
     for (const el of speedEventLabels.values()) el.remove();
     speedEventLabels.clear();
+    for (const el of milestoneLabels.values()) el.remove();
+    milestoneLabels.clear();
     featuredName?.remove();
     featuredName = featuredVisual = undefined;
     for (const path of outlinePaths ?? []) path.removeAttribute("d");
@@ -2359,6 +2420,8 @@ export async function mountScenePlayer({
         visuals.delete(id);
         labels.get(id)?.remove();
         labels.delete(id);
+        milestoneLabels.get(id)?.remove();
+        milestoneLabels.delete(id);
       }
     }
     clearFollowing();
@@ -3449,6 +3512,10 @@ export async function mountScenePlayer({
   session.interaction = {
     trackAt,
     setSpeedEvents,
+    setSpeedMilestones(hits) {
+      speedMilestones = hits;
+      markDirty();
+    },
     setTrackSelection(callback) {
       onTrackSelection = callback;
       markDirty();

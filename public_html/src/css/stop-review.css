@@ -58,6 +58,31 @@
 .scene-label[data-track-focused] {
   box-shadow: 0 0 0 2px #fff;
 }
+.scene-speed-milestones {
+  position: absolute;
+  z-index: 1000004;
+  height: 1em;
+  transform: translateY(-100%);
+  pointer-events: none;
+  font:
+    1rem/1 "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+}
+.scene-speed-milestones::before,
+.scene-speed-milestones::after {
+  position: absolute;
+  bottom: 2px;
+}
+.scene-speed-milestones::before {
+  content: attr(data-stop-mark);
+  right: 100%;
+}
+.scene-speed-milestones::after {
+  content: attr(data-speed-mark);
+  left: 100%;
+}
 .stop-counted-samples {
   stroke: var(--site-chart-counted, #66d9d0);
   stroke-width: 1.5;

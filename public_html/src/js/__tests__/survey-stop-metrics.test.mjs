@@ -9,6 +9,7 @@ import {
   sortStopCandidates,
   TRACK_REVIEW_METRICS,
   trackMetricDistribution,
+  trackSpeedMilestones,
 } from "../survey-stop-metrics.js";
 
 const track = (id, spd, changes = {}) => ({
@@ -74,6 +75,37 @@ test("excludes coasts from the minimum and breaks the speed trace at gaps", () =
       .map(({ time }) => time),
     [0.6, 1],
   );
+});
+
+test("speed milestones use the first qualifying observed sample for each box", () => {
+  const at = (seconds, id, mph, changes) =>
+    frame(
+      seconds,
+      track(id, mph / MPS_TO_MPH, { support: "observed", ...changes }),
+    );
+  const frames = [
+    at(0, "a", 0, { x: 100 }),
+    at(1, "a", 0.01),
+    at(2, "a", 0, { coasted: true, support: undefined, mspd: 1 }),
+    at(3, "a", 0.009),
+    at(4, "a", 0),
+    at(5, "a", 29.99),
+    at(6, "a", 30),
+    at(7, "a", 40, { support: "coasted" }),
+    at(8, "a", 39.99),
+    at(9, "a", 40),
+    at(10, "a", 45),
+    at(11, "b", 40),
+  ];
+  const candidates = analyseStopFrames(frames, { retainedHz: 1 });
+  assert.deepEqual(
+    trackSpeedMilestones(candidates, true),
+    new Map([
+      ["a", { stoppedAt: 3, highAt: 6, extremeAt: 9 }],
+      ["b", { highAt: 11, extremeAt: 11 }],
+    ]),
+  );
+  assert.equal(trackSpeedMilestones(candidates, false).get("a").stoppedAt, 0);
 });
 
 test("unscored surveys measure extrema across retained observations at their own site", () => {

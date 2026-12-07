@@ -252,6 +252,28 @@ export function analyseStopFrames(
   });
 }
 
+/** First observed hit per drawn box, in replay time and before speed formatting. */
+export function trackSpeedMilestones(tracks, scoredSite) {
+  const hits = new Map();
+  const stoppedSpeed = 0.01 / MPS_TO_MPH;
+  const highSpeed = SPEED_HARM_BY_KEY.high.from / MPS_TO_MPH;
+  const extremeSpeed = SPEED_HARM_BY_KEY.extreme.from / MPS_TO_MPH;
+  for (const { samples } of tracks) {
+    for (const { id, time, speed, usable, coasted, inMinimumBox } of samples) {
+      if (!usable || coasted) continue;
+      const stopped = speed < stoppedSpeed && (!scoredSite || inMinimumBox);
+      const high = speed >= highSpeed;
+      if (!stopped && !high) continue;
+      const hit = hits.get(id) ?? {};
+      if (stopped) hit.stoppedAt ??= time;
+      if (high) hit.highAt ??= time;
+      if (speed >= extremeSpeed) hit.extremeAt ??= time;
+      hits.set(id, hit);
+    }
+  }
+  return hits;
+}
+
 const minimumSample = (track) => track.reviewMinimum ?? track.minimum;
 
 export const TRACK_REVIEW_METRICS = Object.freeze([

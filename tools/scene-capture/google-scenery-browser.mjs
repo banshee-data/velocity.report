@@ -813,6 +813,10 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.equal(await minimum.count(), 0);
   await seek(minimumTime + 0.5, carStart);
   await minimum.waitFor();
+  const stopMark = page.locator(
+    '[data-track-speed-milestones="29"][data-stop-mark="✅"]',
+  );
+  await stopMark.waitFor();
   assert.equal(await minimum.innerText(), "MIN MPH\n0");
   assert.equal(await minimum.getAttribute("aria-label"), "Minimum speed 0 mph");
   const [underTen, overTen] = await minimum.evaluate(async (badge) => {
@@ -874,6 +878,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
   await seek(minimumTime + 5.9, carStart);
   await minimum.waitFor({ state: "detached" });
+  assert.equal(await stopMark.isVisible(), true);
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
   const maximum = page.locator('[data-track-maximum-popup="1e"]');
   await seek(maximumTime - 0.5, start);
@@ -2340,6 +2345,64 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     await page.locator("#scene-timeline").getAttribute("aria-valuenow"),
     "0",
   );
+  const marks = page.locator('[data-track-speed-milestones="car-a"]');
+  const seekTrack = async (seconds) => {
+    const point = await homeTimelinePoint(chart, seconds);
+    await chart.dispatchEvent("pointerdown", {
+      clientX: point.x,
+      clientY: point.y,
+      buttons: 1,
+    });
+  };
+  const expectMarks = (stop, speed) =>
+    page.waitForFunction(
+      ([stop, speed]) => {
+        const marks = document.querySelector(
+          '[data-track-speed-milestones="car-a"]',
+        );
+        return !stop && !speed
+          ? !marks || marks.hidden
+          : marks &&
+              !marks.hidden &&
+              marks.dataset.stopMark === stop &&
+              marks.dataset.speedMark === speed;
+      },
+      [stop, speed],
+    );
+  await expectMarks("", "");
+  await seekTrack(0.3);
+  await expectMarks("✅", "");
+  await seekTrack(1.3);
+  await expectMarks("✅", "❗️");
+  await seekTrack(1.5);
+  await expectMarks("✅", "‼️");
+  const anchors = await marks.evaluate((element) => {
+    const outline = element.parentElement.querySelector(
+      ".scene-review-outline path",
+    );
+    const points = [
+      ...outline.getAttribute("d").matchAll(/(-?[\d.]+),(-?[\d.]+)/g),
+    ];
+    const xs = points.map(([, x]) => Number(x));
+    const ys = points.map(([, , y]) => Number(y));
+    const { left, top, width, pointerEvents } = getComputedStyle(element);
+    return {
+      left: parseFloat(left) - Math.min(...xs),
+      top: parseFloat(top) - Math.min(...ys),
+      right: parseFloat(left) + parseFloat(width) - Math.max(...xs),
+      pointerEvents,
+      stop: getComputedStyle(element, "::before").content,
+      warning: getComputedStyle(element, "::after").content,
+    };
+  });
+  for (const edge of ["left", "top", "right"])
+    assert.ok(Math.abs(anchors[edge]) < 0.1, `${edge}: ${anchors[edge]}`);
+  assert.equal(anchors.pointerEvents, "none");
+  assert.equal(anchors.stop, '"✅"');
+  assert.equal(anchors.warning, '"‼️"');
+  await seekTrack(0.1);
+  await expectMarks("", "");
+  await page.locator("#scene-timeline").press("Home");
   const viewport = page.locator("#scene-canvas");
   const viewBounds = await viewport.boundingBox();
   const panX = viewBounds.x + viewBounds.width / 2;
