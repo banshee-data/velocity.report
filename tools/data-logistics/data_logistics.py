@@ -1277,6 +1277,16 @@ def _lfs_storage(cfg: str) -> str:
     return os.path.realpath(path) if path else ""
 
 
+def _path_through(path: str, src: str) -> bool:
+    """True if path is spelt inside src or passes a symlink there on the way to its
+    target, so it stops resolving once src is gone even when the target is elsewhere."""
+    if not path:
+        return False
+    roots = {os.path.realpath(src), os.path.abspath(src)}
+    spelt = os.path.normpath(path)
+    return any(_inside(p, r) for r in roots for p in {spelt} | set(link_targets(path)))
+
+
 def inner_lfs_storage(src: str) -> List[str]:
     """Repository config files inside src whose lfs.storage a copy would misread: an
     absolute path inside src (the copy would keep using the source) or a relative path
@@ -1289,9 +1299,12 @@ def inner_lfs_storage(src: str) -> List[str]:
         if not v:
             continue
         inside = _inside(_lfs_storage(cfg), root)
+        # An absolute path through a symlink in src (alias -> an outside store) breaks
+        # with src even though its target is elsewhere.
+        through = os.path.isabs(v) and _path_through(_lfs_storage_path(cfg), root)
         # A conditional include might disappear at the new location even if
         # the setting itself is an otherwise portable relative path.
-        if included or (inside if os.path.isabs(v) else not inside):
+        if included or through or (inside if os.path.isabs(v) else not inside):
             found.append(os.path.relpath(cfg, root))
     return found
 
@@ -1310,7 +1323,9 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
             else old
         )
         cfg = os.path.join(real, rel)
-        if _lfs_storage(cfg) == os.path.realpath(new):
+        if _lfs_storage(cfg) == os.path.realpath(new) and not _path_through(
+            _lfs_storage_path(cfg), root
+        ):
             if os.path.isdir(old) and not os.path.isdir(new):
                 return f"could not preserve lfs.storage in the copied {rel}"
             continue
@@ -1330,6 +1345,7 @@ def repair_lfs_storage(src: str, dest: str, configs: List[str]) -> str:
         if (
             rc
             or _lfs_storage(cfg) != os.path.realpath(new)
+            or _path_through(_lfs_storage_path(cfg), root)
             or (os.path.isdir(old) and not os.path.isdir(new))
         ):
             return f"could not repair lfs.storage in the copied {rel}"

@@ -4065,5 +4065,39 @@ class OfflineWorktreesAndCheckoutRootModesTests(Base):
         self.assertEqual((restore / "only-root").read_bytes(), b"synthetic root data")
 
 
+class LfsStorageThroughSourceAliasTests(Base):
+    def test_absolute_lfs_storage_through_source_alias_is_pinned(self):
+        work = self.repo_with_remote()
+        external = self.tmp / "external-lfs"
+        (external / "objects/ab").mkdir(parents=True)
+        (external / "objects/ab/x").write_bytes(b"payload")
+        os.symlink(external, work / "alias")
+        (work / ".git/info/exclude").write_text("alias\n")
+        git(work, "config", "lfs.storage", str(work / "alias"))
+        self.assertIn(".git/config", dl.inner_lfs_storage(str(work)))
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        dest = str(self.tmp / "lidar/wt/.git/config")
+        got = subprocess.run(
+            ["git", "config", "--file", dest, "--get", "lfs.storage"],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(got), str(external.resolve()))
+        self.assertFalse(got.startswith(str(work)))
+        self.assertTrue(os.path.isfile(os.path.join(got, "objects/ab/x")))
+
+
 if __name__ == "__main__":
     unittest.main()
