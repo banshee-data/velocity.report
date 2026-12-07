@@ -969,7 +969,7 @@ export function mountStopReview(
       scoringArea: scoredSite ? MARINA_SCORING_AREA : null,
     });
     session.interaction.setSpeedMilestones(
-      trackSpeedMilestones(candidates, scoredSite),
+      trackSpeedMilestones(candidates),
     );
     session.interaction.setSpeedEvents(
       candidates.flatMap((track) => {

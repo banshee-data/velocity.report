@@ -70,18 +70,9 @@
     "Noto Color Emoji",
     sans-serif;
 }
-.scene-speed-milestones::before,
 .scene-speed-milestones::after {
   position: absolute;
   bottom: 2px;
-}
-.scene-speed-milestones::before {
-  content: attr(data-stop-mark);
-  right: 100%;
-  scale: var(--stop-mark-scale, 1);
-  transform-origin: bottom right;
-}
-.scene-speed-milestones::after {
   content: attr(data-speed-mark);
   left: 100%;
   scale: var(--speed-mark-scale, 1);

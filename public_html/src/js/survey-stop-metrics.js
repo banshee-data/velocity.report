@@ -1,9 +1,6 @@
 import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
-import {
-  TRACK_STOP_BELOW_MPH,
-  hasSampledTrackSpeed,
-} from "./survey-track-speed.js";
+import { hasSampledTrackSpeed } from "./survey-track-speed.js";
 import { SPEED_HARM_BY_KEY } from "./speed-harm.js";
 
 export const MARINA_SCORING_AREA = {
@@ -255,41 +252,16 @@ export function analyseStopFrames(
   });
 }
 
-/** Observed stop intervals and first speed hits per drawn box, in replay time. */
-export function trackSpeedMilestones(tracks, scoredSite) {
+/** First observed high-speed hits per drawn box, in replay time. */
+export function trackSpeedMilestones(tracks) {
   const hits = new Map();
-  const stoppedSpeed = TRACK_STOP_BELOW_MPH / MPS_TO_MPH;
   const highSpeed = SPEED_HARM_BY_KEY.high.from / MPS_TO_MPH;
   const extremeSpeed = SPEED_HARM_BY_KEY.extreme.from / MPS_TO_MPH;
   for (const { samples } of tracks) {
-    let stop;
-    let stopId;
-    for (const {
-      id,
-      time,
-      speed,
-      usable,
-      coasted,
-      inMinimumBox,
-      gap,
-    } of samples) {
-      const observed = usable && !coasted;
-      const stopped =
-        observed && speed < stoppedSpeed && (!scoredSite || inMinimumBox);
-      const high = observed && speed >= highSpeed;
-      if (!stopped || gap || stopId !== id) stop = undefined;
-      if (!stopped && !high) continue;
+    for (const { id, time, speed, usable, coasted } of samples) {
+      if (!usable || coasted || !(speed >= highSpeed)) continue;
       const hit = hits.get(id) ?? {};
-      if (stopped) {
-        if (stop) {
-          stop[1] = time;
-        } else {
-          stop = [time, time];
-          stopId = id;
-          (hit.stops ??= []).push(stop);
-        }
-      }
-      if (high) hit.highAt ??= time;
+      hit.highAt ??= time;
       if (speed >= extremeSpeed) hit.extremeAt ??= time;
       hits.set(id, hit);
     }

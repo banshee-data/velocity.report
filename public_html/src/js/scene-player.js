@@ -467,7 +467,6 @@ const TRAIL_STYLES = {
 const SHORT_TRAIL_COLOUR = 0xff425a;
 const ZERO_MINIMUM_OUTLINE = trackSpeedBand(0).css;
 const FOREGROUND_BOX_ORDER = 1000;
-const STOP_MARK_BREATH = { rise: 0.8, fall: 2.8, peak: 1.6 };
 const SPEED_MARK_PULSE = { rise: 0.25, fall: 0.95, peak: 1.5 };
 const labelCorner = new THREE.Vector3();
 
@@ -480,31 +479,20 @@ function milestonePulse(time, start, end, { rise, fall, peak }) {
   return 1 + (peak - 1) * Math.sin((phase * Math.PI) / 2) ** 2;
 }
 
-/** Keep the marks for the full pass and scale them from the replay clock. */
+/** Keep the warning for the full pass and scale it from the replay clock. */
 export function speedMilestoneMarks(hit, time, reducedMotion) {
   const warningAt = hit.extremeAt ?? hit.highAt;
-  const stop = hit.stops?.length ? TRACK_SPEED_MARKS.stop : "";
   const warning =
     hit.extremeAt != null
       ? TRACK_SPEED_MARKS.extreme
       : hit.highAt != null
         ? TRACK_SPEED_MARKS.high
         : "";
-  let stopScale = 1;
-  if (!reducedMotion) {
-    for (const [start, end] of hit.stops ?? []) {
-      if (start > time) break;
-      stopScale = Math.max(
-        stopScale,
-        milestonePulse(time, start, end, STOP_MARK_BREATH),
-      );
-    }
-  }
   const warningScale =
     !reducedMotion && warningAt != null
       ? milestonePulse(time, warningAt, warningAt, SPEED_MARK_PULSE)
       : 1;
-  return { stop, warning, stopScale, warningScale };
+  return { warning, warningScale };
 }
 
 /** Anchors a badge to the roof or a projected box edge. */
@@ -2046,15 +2034,13 @@ export async function mountScenePlayer({
         ui.labelLayer.appendChild(label);
         milestoneLabels.set(id, label);
       }
-      const { stop, warning, stopScale, warningScale } = speedMilestoneMarks(
+      const { warning, warningScale } = speedMilestoneMarks(
         hit,
         time,
         reducedMotion.matches,
       );
       label.hidden = false;
-      label.dataset.stopMark = stop;
       label.dataset.speedMark = warning;
-      label.style.setProperty("--stop-mark-scale", stopScale);
       label.style.setProperty("--speed-mark-scale", warningScale);
       label.style.left = `${((left + 1) * width) / 2}px`;
       label.style.top = `${((1 - top) * height) / 2}px`;
