@@ -808,6 +808,74 @@ def repair_remote_urls(
     return ""
 
 
+def _effective_local_remotes(
+    checkout: str,
+) -> Optional[Dict[Tuple[str, bool], List[str]]]:
+    """Read fetch and push URLs exactly as Git resolves aliases, without fetching."""
+    rc, names = run(["git", "remote"], cwd=checkout)
+    if rc:
+        return None
+    endpoints = {}
+    for name in names.splitlines():
+        for push in (False, True):
+            flags = ["--all"] + (["--push"] if push else [])
+            rc, urls = run(
+                ["git", "remote", "get-url", *flags, "--", name], cwd=checkout
+            )
+            if rc:
+                return None
+            paths = [_local_remote_path(url) for url in urls.splitlines()]
+            local = [
+                os.path.realpath(os.path.join(checkout, path)) for path in paths if path
+            ]
+            if local:
+                endpoints[name, push] = local
+    return endpoints
+
+
+def local_remote_snapshot(src: str) -> Tuple[Dict[str, dict], str]:
+    root = os.path.realpath(src)
+    snapshot = {}
+    for checkout in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
+        if not (
+            os.path.lexists(os.path.join(checkout, ".git"))
+            or (
+                os.path.isfile(os.path.join(checkout, "HEAD"))
+                and os.path.isdir(os.path.join(checkout, "objects"))
+            )
+        ):
+            continue
+        rel = os.path.relpath(checkout, root)
+        endpoints = _effective_local_remotes(checkout)
+        if endpoints is None:
+            return (
+                {},
+                f"could not verify whether effective Git config changes for {rel}: remote URLs unavailable",
+            )
+        if endpoints:
+            snapshot[rel] = endpoints
+    return snapshot, ""
+
+
+def check_local_remotes(src: str, dest: str, snapshot: Dict[str, dict]) -> str:
+    root, real = os.path.realpath(src), os.path.realpath(dest)
+    for rel, endpoints in snapshot.items():
+        expected = {
+            key: [
+                (
+                    os.path.join(real, os.path.relpath(path, root))
+                    if _inside(path, root)
+                    else path
+                )
+                for path in paths
+            ]
+            for key, paths in endpoints.items()
+        }
+        if _effective_local_remotes(os.path.join(real, rel)) != expected:
+            return f"effective local Git remote changes after relocation for {rel}; keep the source"
+    return ""
+
+
 def inner_includes(src: str) -> List[Tuple[str, str, str]]:
     """(config file relative to src, key, value) for each include.path or includeIf.*.path
     a copy would misread: an absolute path inside src (the copy would keep reading the
@@ -2452,6 +2520,36 @@ def pack_is_whole(src: str, bundle: str) -> bool:
 
 
 def bundle_unpushed(src: str, refs: List[str], path: str) -> Tuple[int, str]:
+    """Verify the bundle in private staging, then publish into an owner-only file."""
+    import tempfile
+
+    parent = os.path.dirname(os.path.abspath(path))
+    try:
+        os.makedirs(parent, exist_ok=True)
+        with tempfile.TemporaryDirectory(
+            prefix=".private-bundle-", dir=parent
+        ) as scratch:
+            staged = os.path.join(scratch, "objects.bundle")
+            count, problem = _create_verified_bundle(src, refs, staged)
+            if problem or not count:
+                return count, problem
+            with open(staged, "rb") as inp:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "wb") as out:
+                    if stat.S_IMODE(os.fstat(out.fileno()).st_mode) & 0o077:
+                        return (
+                            count,
+                            "destination cannot enforce private bundle permissions",
+                        )
+                    shutil.copyfileobj(inp, out)
+            if not pack_is_whole(src, path):
+                return count, "published bundle's pack could not be read back"
+            return count, ""
+    except OSError as e:
+        return 0, f"could not publish a private bundle: {e}"
+
+
+def _create_verified_bundle(src: str, refs: List[str], path: str) -> Tuple[int, str]:
     """Write commits on no remote to a bundle and prove it restores. Returns (count, problem).
 
     A bundle's tips must be refs, so stash commits (passed as ids) get temporary refs for
@@ -2768,6 +2866,9 @@ def _apply_step(
         work_trees = inner_core_worktree(src)
         includes = inner_includes(src)
         remotes = inner_remote_urls(src)
+        remote_snapshot, problem = local_remote_snapshot(src)
+        if problem:
+            return False, problem
         include_snapshot, conditional, problem = config_include_snapshot(src)
         if problem:
             return False, problem
@@ -2776,6 +2877,10 @@ def _apply_step(
             return False, problem
         for t in targets:
             if packed and t.startswith(nas):
+                if remote_snapshot:
+                    return False, (
+                        "local Git remotes cannot be verified in a tar - use l, or --no-pack"
+                    )
                 if hooks:
                     return False, (
                         "configured Git core.hooksPath cannot be verified in a tar "
@@ -2876,6 +2981,9 @@ def _apply_step(
                 if problem:
                     return False, problem
                 receipt["repaired_remote_urls"] = [r[0] for r in remotes]
+            problem = check_local_remotes(src, t, remote_snapshot)
+            if problem:
+                return False, problem
         if git and git.worktree:
             # A linked worktree's copy holds only a .git pointer file: its commits live in
             # the main repository. Bundle any commit on no remote, which a detached HEAD's

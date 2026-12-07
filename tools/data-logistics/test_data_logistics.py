@@ -3458,5 +3458,88 @@ class RelativeRemoteUrlRegressionTests(Base):
         self.assertEqual(dl.inner_remote_urls(str(session)), [])
 
 
+class EffectiveLocalRemoteAndPrivateBundleTests(Base):
+    def test_relative_remote_checked_in_linked_context(self):
+        main = self.repo_with_remote()
+        session = main.parent
+        side = session / "nested/side"
+        git(main, "worktree", "add", "--detach", str(side), "HEAD")
+        git(session, "init", "--bare", str(session / "remote.git"))
+        git(main, "remote", "set-url", "origin", "../../remote.git")
+        refs = ["git", "ls-remote", "origin", "refs/heads/main"]
+        self.assertTrue(subprocess.check_output(refs, cwd=main))
+        self.assertFalse(subprocess.check_output(refs, cwd=side))
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("effective local Git remote", why)
+        self.assertTrue(session.exists())
+
+    def test_relative_submodule_remote_checked_from_working_directory(self):
+        main = self.repo_with_remote()
+        upstream = self.tmp / "sub-upstream"
+        upstream.mkdir()
+        git(upstream, "init")
+        git(upstream, "commit", "--allow-empty", "-m", "submodule")
+        git(
+            main,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            str(upstream),
+            "nested/module",
+        )
+        git(main, "commit", "-m", "submodule")
+        module = main / "nested/module"
+        git(module, "remote", "set-url", "origin", "../../../../sub-upstream")
+        refs = ["git", "ls-remote", "origin", "HEAD"]
+        self.assertTrue(subprocess.check_output(refs, cwd=module))
+        make_tree(main, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(main), "lidar"),
+                str(self.tmp / "offload/lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("effective local Git remote", why)
+        self.assertTrue(main.exists())
+
+    def test_linked_bundle_is_private_before_creation_and_publication(self):
+        main = self.repo_with_remote()
+        side = self.tmp / "roots/side"
+        git(main, "worktree", "add", "--detach", str(side), "HEAD")
+        git(side, "commit", "--allow-empty", "-m", "unpushed work")
+        final = self.tmp / "offload/side.unpushed.bundle"
+        original = dl._create_verified_bundle
+
+        def check_staging(src, refs, staged):
+            self.assertEqual(Path(staged).parent.stat().st_mode & 0o777, 0o700)
+            self.assertFalse(final.exists())
+            return original(src, refs, staged)
+
+        old_umask = os.umask(0o022)
+        try:
+            with mock.patch.object(dl, "_create_verified_bundle", check_staging):
+                count, why = dl.bundle_unpushed(
+                    str(side), dl.unpushed_refs(True), str(final)
+                )
+        finally:
+            os.umask(old_umask)
+        self.assertEqual((count, why), (1, ""))
+        self.assertEqual(final.stat().st_mode & 0o777, 0o600)
+        self.assertTrue(dl.pack_is_whole(str(side), str(final)))
+
+
 if __name__ == "__main__":
     unittest.main()
