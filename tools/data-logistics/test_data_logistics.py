@@ -4722,5 +4722,38 @@ class UnchangedTrackedLinkTests(Base):
         self.assertTrue(work.exists())
 
 
+class AlternateThroughBridgeTests(Base):
+    def test_outside_alias_through_source_bridge_is_pinned(self):
+        external = self.tmp / "external-supplier"
+        external.mkdir()
+        git(external, "init", "-q")
+        (external / "f.txt").write_text("f")
+        git(external, "add", "f.txt")
+        git(external, "commit", "-q", "-m", "f")
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        os.symlink(external, session / "bridge")
+        os.symlink(session / "bridge", self.tmp / "outside-alias")
+        consumer = session / "consumer"
+        git(session, "clone", "-q", "--shared", str(external), str(consumer))
+        alt = consumer / ".git/objects/info/alternates"
+        alt.write_text(str(self.tmp / "outside-alias/.git/objects") + "\n")
+        git(consumer, "cat-file", "-e", "HEAD^{tree}")
+        self.assertTrue(dl.inner_alternates(str(session)))
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        git(self.tmp / "lidar/session/consumer", "cat-file", "-e", "HEAD^{tree}")
+
+
 if __name__ == "__main__":
     unittest.main()

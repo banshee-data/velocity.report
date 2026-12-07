@@ -1702,13 +1702,9 @@ def _alternate_in_source(x: str, src: str) -> bool:
     """
     if not os.path.isabs(x):
         return False
-    root = os.path.realpath(src)
-    spelt = os.path.normpath(x)
-    return (
-        _inside(os.path.realpath(x), root)
-        or _inside(spelt, root)
-        or _inside(spelt, os.path.abspath(src))
-    )
+    # _path_through also follows every link on the way, so an alias outside src that
+    # leads through a link inside it (outside -> src/bridge -> elsewhere) counts too.
+    return _inside(os.path.realpath(x), os.path.realpath(src)) or _path_through(x, src)
 
 
 def external_relative_alternate(src: str) -> str:
