@@ -2417,12 +2417,15 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
             if ".git" in dirs:  # before .git is pruned from the walk below
                 out += git_dir_references(os.path.join(d, ".git"))
                 out += local_remote_references(d, os.path.join(d, ".git"))
+                out += hooks_references(d, os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
                 out += git_dir_references(d)
                 out += local_remote_references(d, os.path.join(d, "config"))
+                out += hooks_references(d, os.path.join(d, "config"))
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
                 out += local_remote_references(d, os.path.join(d, ".git"))
+                out += hooks_references(d, os.path.join(d, ".git"))
                 # That directory (and a linked worktree's common one) can borrow objects
                 # or name an LFS store too, wherever it is kept: --separate-git-dir.
                 for gd in pointed_git_dirs(os.path.join(d, ".git")):
@@ -2448,6 +2451,19 @@ def local_remote_references(checkout: str, marker: str) -> List[Tuple[str, str]]
         for path in paths
         for target in link_targets(path)
     ]
+
+
+def hooks_references(checkout: str, marker: str) -> List[Tuple[str, str]]:
+    """An effective core.hooksPath and the links on its way: moving the folder it names
+    would silently disable the checkout's hooks."""
+    # The value as spelt (git rev-parse would resolve its links away); a relative one is
+    # read from the top of the working tree, or from a bare repository itself.
+    rc, out = run(["git", "config", "--path", "--get", "core.hooksPath"], cwd=checkout)
+    path = out.removesuffix("\n")
+    if rc or not path or "\0" in path:
+        return []
+    path = os.path.join(checkout, path)
+    return [(marker, target) for target in link_targets(path)]
 
 
 def git_pointer(dotgit: str) -> List[Tuple[str, str]]:

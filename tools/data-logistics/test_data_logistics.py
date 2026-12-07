@@ -3813,5 +3813,35 @@ class FileURLAuthorityAndLinkedLfsTests(Base):
                 )
 
 
+class IncomingHooksPathTests(Base):
+    def test_external_hooks_path_keeps_its_supplier(self):
+        root = self.tmp / "roots"
+        hooks = root / "session/hooks"
+        hooks.mkdir(parents=True)
+        (hooks / "pre-commit").write_text("#!/bin/sh\nexit 1\n")
+        os.chmod(hooks / "pre-commit", 0o755)
+        os.symlink(root / "session", self.tmp / "alias")  # outside the walk
+        consumer = root / "consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        git(consumer, "config", "core.hooksPath", str(self.tmp / "alias/hooks"))
+        links = dl.link_index([str(root)])
+        self.assertIn(str(self.tmp / "alias"), [t for _, t in links])
+        session = root / "session"
+        make_tree(session, {}, old=True)
+        result = dl.apply_plan(
+            [dl.Step(str(session), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(root)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue((hooks / "pre-commit").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
