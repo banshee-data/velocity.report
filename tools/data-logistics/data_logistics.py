@@ -596,8 +596,14 @@ def inner_worktrees(src: str) -> List[Tuple[str, str]]:
         text = line[len("gitdir:") :].strip()
         gd = os.path.realpath(os.path.join(d, text))
         linked = os.path.basename(os.path.dirname(gd)) == "worktrees"
-        if not linked and not os.path.isabs(text):
-            continue  # a submodule's pointer is relative and follows the copy
+        # A submodule's pointer is relative and follows the copy, unless it climbs out of
+        # src and back in by its old pathname: then the copy would still name the source.
+        if (
+            not linked
+            and not os.path.isabs(text)
+            and not _climbs_out(dotgit, text, root)
+        ):
+            continue
         # A linked worktree, or a checkout made with --separate-git-dir whose git
         # directory is elsewhere inside src: either way the pointer is absolute.
         pairs.append((os.path.relpath(d, root), os.path.relpath(gd, root)))

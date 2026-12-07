@@ -4928,6 +4928,30 @@ class ReturningRelativeSettingTests(Base):
             os.path.realpath(dest / ".git/lfs"),
         )
 
+    def test_returning_relative_gitdir_pointer_is_repaired_in_the_copy(self):
+        session = self.tmp / "roots/session"
+        consumer = session / "consumer"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q", "--separate-git-dir", str(session / "admin.git"))
+        up = os.path.relpath(self.tmp, consumer)
+        (consumer / ".git").write_text(
+            "gitdir: " + os.path.join(up, "roots/session/admin.git") + "\n"
+        )
+        git(consumer, "status")
+        pairs = dl.inner_worktrees(str(session))
+        self.assertEqual(pairs, [("consumer", "admin.git")])
+        dest = self.tmp / "lidar/session"
+        shutil.copytree(session, dest, symlinks=True)
+        self.assertEqual(dl.repair_worktrees(str(dest), pairs), "")
+        top = subprocess.run(
+            ["git", "rev-parse", "--absolute-git-dir"],
+            cwd=dest / "consumer",
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(os.path.realpath(top), os.path.realpath(dest / "admin.git"))
+
     def test_returning_relative_core_worktree_is_repaired_in_the_copy(self):
         session = self.tmp / "roots/session"
         tree = session / "tree"
