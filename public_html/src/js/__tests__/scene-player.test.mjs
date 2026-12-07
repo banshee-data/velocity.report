@@ -1,4 +1,3 @@
-import { getSpeedHarmBand } from "../speed-harm.js";
 // Tests for the trail-reconstruction pieces of the scene player. TrackVisual
 // builds real three.js scene-graph objects (BufferGeometry, materials) but
 // none of it needs a WebGLRenderer or a DOM, so it runs fine under plain Node.
@@ -1190,11 +1189,13 @@ test("ribbon and line colours hold each observed speed through acceleration and 
   visual.dispose(scene);
 });
 
-test("box fill and edge weight use the peak while the halo follows the sample", () => {
+test("box fill, outlines and halo follow the observed band and reset on a coast", () => {
   const scene = new THREE.Scene();
   const outline = {
     group: new THREE.Group(),
-    setColour() {},
+    setColour(colour) {
+      this.colour = colour;
+    },
     setOverImagery() {},
     setOpacity() {},
     setWidth(width) {
@@ -1205,22 +1206,28 @@ test("box fill and edge weight use the peak while the halo follows the sample", 
     },
   };
   const visual = new TrackVisual(scene, 0x10b981, {
-    createOutline: () => outline,
+    createOutline: (_geometry, colour) => {
+      outline.colour = colour;
+      return outline;
+    },
   });
   const track = { x: 2, y: 6, z: 1, l: 4, w: 2, h: 2, bh: 0.7 };
   for (const [mph, width, opacity, colour] of [
     [0, 1.25, 0.15, 0x10b981],
+    [12, 1.25, 0.15, 0x06b6d4],
     [15, 1.8, 0.25, 0xf59e0b],
+    [30, 1.8, 0.25, 0xf97316],
     [30.46, 2.6, 0.35, 0xef4444],
     [40, 2.8, 0.45, 0xffffff],
   ]) {
     visual.setColour(colour);
-    visual.setSpeedHarmBand(getSpeedHarmBand(mph));
-    visual.setSpeedEffects(replaySampleSpeedBand(mph));
+    visual.setSpeedHarmBand(replaySampleSpeedBand(mph));
     visual.update(track);
     visual.setVisible(true);
     visual.setOpacity(1);
     assert.equal(outline.width, width);
+    assert.equal(outline.colour, colour);
+    assert.equal(visual.edges.material.color.getHex(), colour);
     assert.equal(visual.fill.material.opacity, opacity);
     assert.equal(
       visual.fill.material.color.getHex(),
@@ -1232,6 +1239,10 @@ test("box fill and edge weight use the peak while the halo follows the sample", 
   }
   visual.setSpeedPulse(0.92);
   assert.equal(visual.fill.material.opacity, 0.45 * 0.92);
+  visual.setColour(SCENE_COLOURS.dynamic);
+  visual.setSpeedHarmBand(null);
+  assert.equal(outline.width, 1.25);
+  assert.equal(visual.fill.material.color.getHex(), SCENE_COLOURS.dynamic);
   visual.setVisible(false);
   assert.equal(visual.fill.visible, false);
   visual.dispose(scene);
@@ -1250,12 +1261,13 @@ test("the beam follows the roof and the current speed with a strict 30 mph bound
   const pose = createTrackGrounding(basis, () => null).pose(track);
   visual.update(track, pose);
 
-  visual.setSpeedHarmBand(getSpeedHarmBand(30.46));
   for (const mph of [29.99, 30]) {
-    visual.setSpeedEffects(replaySampleSpeedBand(mph / MPS_TO_MPH, MPS_TO_MPH));
+    visual.setSpeedHarmBand(
+      replaySampleSpeedBand(mph / MPS_TO_MPH, MPS_TO_MPH),
+    );
     assert.equal(visual.speedBeam, null);
   }
-  visual.setSpeedEffects(replaySampleSpeedBand(30.46));
+  visual.setSpeedHarmBand(replaySampleSpeedBand(30.46));
   const beam = visual.speedBeam;
   const { baseColour, colour, drift, opacity } = beam.material.uniforms;
   assert.equal(beam.visible, true);
@@ -1275,7 +1287,7 @@ test("the beam follows the roof and the current speed with a strict 30 mph bound
     assert.ok(end.distanceTo(roof.addScaledVector(up, 4000)) < 1e-9);
   }
 
-  visual.setSpeedEffects(replaySampleSpeedBand(40));
+  visual.setSpeedHarmBand(replaySampleSpeedBand(40));
   assert.equal(visual.speedBeam, beam);
   assert.equal(colour.value.getHex(), 0xffffff);
   assert.equal(baseColour.value.getHex(), 0x8a8a8a);
@@ -1289,10 +1301,10 @@ test("the beam follows the roof and the current speed with a strict 30 mph bound
   assert.equal(beam.visible, false);
   visual.setVisible(true);
   assert.equal(beam.visible, true);
-  visual.setSpeedEffects(replaySampleSpeedBand(29));
+  visual.setSpeedHarmBand(replaySampleSpeedBand(29));
   assert.equal(beam.visible, false);
   assert.equal(visual.halo.visible, false);
-  assert.equal(visual.fill.material.color.getHex(), 0xef4444);
+  assert.equal(visual.fill.material.color.getHex(), 0xf97316);
 
   let disposed = false;
   beam.material.addEventListener("dispose", () => {

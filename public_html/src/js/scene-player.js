@@ -47,7 +47,6 @@ import {
   SCENE_COLOURS,
   SCENE_CSS_COLOURS,
   sceneTrackColour,
-  surveyTrackColour,
 } from "./scene-colours.js";
 import { MPS_TO_MPH, formatSurveyTrackId } from "./survey-model.js";
 import { SPEED_HARM_HIGH_MPH } from "./speed-harm.js";
@@ -609,7 +608,6 @@ export class TrackVisual {
     this.sceneryTrails = false;
     this.trailHighlighted = false;
     this.harmBand = null;
-    this.effectBand = null;
     this.pulse = 1;
     const geometry = createTrackBoxGeometry();
     const materials = createTrackBoxMaterials(colour);
@@ -830,6 +828,7 @@ export class TrackVisual {
     this._syncTrailVisibility();
   }
 
+  /** Apply one observed speed band to the box and its active accents. */
   setSpeedHarmBand(band) {
     if (this.harmBand === band) return;
     this.harmBand = band;
@@ -837,15 +836,7 @@ export class TrackVisual {
     this.outline?.setWidth(band?.strokeWidth ?? 1.25);
     if (!this.trailHighlighted)
       this.fill.material.color.setHex(band?.fill ?? this.colour);
-  }
-
-  setSpeedEffects(band) {
-    if (this.effectBand === band) return;
-    this.effectBand = band;
-    if (this.pulse !== 1) {
-      this.pulse = 1;
-      this._syncFillOpacity();
-    }
+    this._syncFillOpacity();
     if (band?.key === "high" && !this.halo) {
       const geometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
       const colours = new Float32Array(geometry.attributes.position.count * 4);
@@ -904,12 +895,12 @@ export class TrackVisual {
     if (this.speedBeam)
       this.speedBeam.visible =
         this.boxesVisible &&
-        this.effectBand?.from >= SPEED_HARM_HIGH_MPH &&
+        this.harmBand?.from >= SPEED_HARM_HIGH_MPH &&
         !this.trailHighlighted;
   }
 
   setSpeedPulse(pulse) {
-    if (this.effectBand?.key !== "extreme" || pulse === this.pulse) return;
+    if (this.harmBand?.key !== "extreme" || pulse === this.pulse) return;
     this.pulse = pulse;
     this._syncFillOpacity();
   }
@@ -926,7 +917,7 @@ export class TrackVisual {
     if (this.halo)
       this.halo.visible =
         this.boxesVisible &&
-        this.effectBand?.key === "high" &&
+        this.harmBand?.key === "high" &&
         !this.trailHighlighted;
   }
 
@@ -2310,27 +2301,23 @@ export async function mountScenePlayer({
       if (!featured && !reviewing && contextAvailable && buildingMask.hides(t))
         continue;
       seen.add(t.id);
-      const peak = contextAvailable
-        ? replayVehiclePeak(t, replayPeaksByPart[partIndex])
-        : undefined;
-      const boxSpeed = peak ?? t.spd;
       const band =
         followingReview || (!surveyTraffic && followingLabel(t))
           ? gapBand(t.following?.track_minimum_time_gap_s)
           : null;
-      const speedBand =
-        speedHarm && !band ? trackSpeedBand(boxSpeed, MPS_TO_MPH) : null;
+      const hasSpeedSample = !t.coasted && hasSampledTrackSpeed(t);
       const sampledBand =
-        speedHarm && !band && !t.coasted && hasSampledTrackSpeed(t)
+        speedHarm && !band && hasSpeedSample
           ? replaySampleSpeedBand(t.spd, MPS_TO_MPH)
           : null;
       const colour = band
         ? Number.parseInt(band.colour.slice(1), 16)
-        : speedHarm
-          ? surveyTrackColour(t.c, boxSpeed, MPS_TO_MPH)
-          : followingReview
-            ? 0x6b7c88
-            : sceneTrackColour(t.c);
+        : (sampledBand?.colour ??
+          (surveyTraffic
+            ? SCENE_COLOURS.dynamic
+            : followingReview
+              ? 0x6b7c88
+              : sceneTrackColour(t.c)));
       let v = visuals.get(t.id);
       if (!v) {
         v = new TrackVisual(scene, colour, {
@@ -2344,8 +2331,7 @@ export async function mountScenePlayer({
       }
       // The recorded class can change while the same track stays visible.
       v.setColour(colour);
-      v.setSpeedHarmBand(speedBand);
-      v.setSpeedEffects(sampledBand);
+      v.setSpeedHarmBand(sampledBand);
       hasExtremeBox ||= sampledBand?.key === "extreme";
       if (featured) featuredVisual = v;
       const position = motion?.positions?.get(t.id);
@@ -2428,12 +2414,15 @@ export async function mountScenePlayer({
       }
 
       if (ui.labelLayer) {
-        const mph =
+        // The track peak is text for review. The box and badge ink describe
+        // the recorded sample on screen.
+        const labelSpeed =
           speedHarm && !band
-            ? peak !== undefined || hasSampledTrackSpeed(t)
-              ? boxSpeed * MPS_TO_MPH
-              : NaN
-            : (t.mspd ?? t.spd ?? 0) * MPS_TO_MPH;
+            ? ((contextAvailable
+                ? replayVehiclePeak(t, replayPeaksByPart[partIndex])
+                : undefined) ?? (hasSpeedSample ? t.spd : NaN))
+            : (t.mspd ?? t.spd ?? 0);
+        const mph = labelSpeed * MPS_TO_MPH;
         const text = surveyTraffic
           ? formatTrackSpeed(mph)
           : sceneTrackLabel(t, mph, followingReview);
@@ -2451,15 +2440,16 @@ export async function mountScenePlayer({
             label.style.zIndex = String(
               Math.round((Number.isFinite(mph) ? mph : 0) * 1000),
             );
-          const labelBand = surveyTraffic ? trackSpeedBand(mph) : speedBand;
           label.toggleAttribute(
             "data-speed-badge",
             Boolean(speedHarm && !band),
           );
           label.style.color = band?.colour ?? "";
-          if (labelBand) label.dataset.speedTone = labelBand.key;
+          if (sampledBand) label.dataset.speedTone = sampledBand.key;
           else delete label.dataset.speedTone;
-          label.style.borderColor = labelBand?.css ?? "";
+          label.style.borderColor =
+            sampledBand?.css ??
+            (speedHarm && !band ? SCENE_CSS_COLOURS.dynamic : "");
           label.title = surveyTraffic
             ? onTrackSelection
               ? `View the speed graph for ${String(t.id) === ui.featuredTrackId ? "Grandma" : `track ${formatSurveyTrackId(t.id)}`}`

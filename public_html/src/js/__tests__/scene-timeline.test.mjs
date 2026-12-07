@@ -12,17 +12,17 @@ import {
   trackSpeedCounts,
 } from "../survey-track-speed.js";
 
-test("a vehicle's full-rate peak colours its first box without replacing sampled speed", () => {
+test("the peak readout stays steady while tracker and bumper samples select different speed bands", () => {
   const first = { id: "c", spd: 1.8, speed_source: "tracker_fallback" };
   const stopped = { id: "c", spd: 0, speed_source: "bumper" };
+  const moving = { id: "c", spd: 10, speed_source: "bumper" };
   const peaks = { c: 11.62 };
   assert.equal(replayVehiclePeak(first, peaks), 11.62);
   assert.equal(replayVehiclePeak(stopped, peaks), 11.62);
-  assert.equal(
-    trackSpeedBand(replayVehiclePeak(first, peaks), MPS_TO_MPH).key,
-    trackSpeedBand(replayVehiclePeak(stopped, peaks), MPS_TO_MPH).key,
-  );
-  assert.equal(stopped.spd, 0);
+  assert.equal(replayVehiclePeak(moving, peaks), 11.62);
+  assert.equal(trackSpeedBand(first.spd, MPS_TO_MPH).key, "yield");
+  assert.equal(trackSpeedBand(stopped.spd, MPS_TO_MPH).key, "yield");
+  assert.equal(trackSpeedBand(moving.spd, MPS_TO_MPH).key, "over");
 });
 
 test("vehicle peaks are local to a part and keep a measured zero", () => {

@@ -756,7 +756,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
     .waitFor();
 });
 
-test("the 30.46 mph homepage track keeps its warning while only measured fast samples light the beam and trail", async (t) => {
+test("the 30.46 mph homepage track keeps its warning while the box, beam and trail follow observed speed", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -802,12 +802,12 @@ test("the 30.46 mph homepage track keeps its warning while only measured fast sa
   const { start } = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).openingTracks[0]);
-  const check = async (seconds, active) => {
+  const check = async (seconds, band, boxColour, active = false) => {
     const chart = plot.locator("svg");
     const point = await homeTimelinePoint(chart, seconds - start);
     await chart.dispatchEvent("click", { clientX: point.x, clientY: point.y });
     await page.waitForFunction(
-      ({ seconds, active }) => {
+      ({ seconds, band, active }) => {
         const { visual, time } = window.inspectReplayTrack("v");
         const warning = document.querySelector(
           '[data-track-speed-milestones="v"]',
@@ -830,19 +830,40 @@ test("the 30.46 mph homepage track keeps its warning while only measured fast sa
         }
         return (
           warning.dataset.speedMark === "❗️" &&
+          (visual.harmBand?.key ?? null) === band &&
           Boolean(visual.speedBeam?.visible) === active &&
           Boolean(visual.halo?.visible) === active &&
           red === active
         );
       },
-      { seconds, active },
+      { seconds, band, active },
     );
+    const colours = await page.evaluate(() => {
+      const { visual } = window.inspectReplayTrack("v");
+      const badge = document.querySelector(".scene-label[data-track-card='v']");
+      return {
+        outline: visual.edges.material.color.getHex(),
+        fill: visual.fill.material.color.getHex(),
+        badgeBand: badge.dataset.speedTone ?? null,
+        badgeBorder: getComputedStyle(badge).borderTopColor,
+        readout: badge.textContent,
+      };
+    });
+    assert.deepEqual(colours, {
+      outline: boxColour,
+      fill: boxColour,
+      badgeBand: band,
+      badgeBorder: `rgb(${boxColour >> 16}, ${(boxColour >> 8) & 255}, ${boxColour & 255})`,
+      readout: "30.46 mph",
+    });
     assert.equal(await page.locator("[data-track-maximum-popup]").count(), 0);
   };
-  await check(20.55, false);
-  await check(21.55, true);
-  await check(21.66, false);
-  await check(20.55, false);
+  await check(16.05, "human", 0x06b6d4);
+  await check(18.65, "neighbourhood", 0xf59e0b);
+  await check(20.55, "over", 0xf97316);
+  await check(21.55, "high", 0xef4444, true);
+  await check(21.66, null, 0x8899a6);
+  await check(16.05, "human", 0x06b6d4);
 });
 
 test("home minimum popups follow their box while maximum labels stay on the chart", async (t) => {
@@ -2396,7 +2417,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   await carSpeed.waitFor({ state: "attached" });
   assert.equal(await carSpeed.isVisible(), false);
   assert.equal(await carSpeed.textContent(), "45.00 mph");
-  assert.equal(await carSpeed.getAttribute("data-speed-tone"), "extreme");
+  assert.equal(await carSpeed.getAttribute("data-speed-tone"), "human");
   const roof = await carSpeed.evaluate((label) =>
     label.getBoundingClientRect().toJSON(),
   );
@@ -2470,10 +2491,18 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   await expectMarks(false, false);
   await seekTrack(0.3);
   await expectMarks(true, false);
+  assert.equal(await carSpeed.getAttribute("data-speed-tone"), "yield");
   await seekTrack(1.3);
   await expectMarks(true, false, 1.4);
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".scene-label[data-track-id='car-a']")?.dataset
+        .speedTone === "high",
+  );
   await seekTrack(1.55);
   await expectMarks(true, true);
+  assert.equal(await carSpeed.getAttribute("data-speed-tone"), "extreme");
+  assert.equal(await carSpeed.textContent(), "45.00 mph");
   const anchors = await marks.evaluate((element) => {
     const outline = element.parentElement.querySelector(
       ".scene-review-outline path",

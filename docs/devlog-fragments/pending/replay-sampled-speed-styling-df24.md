@@ -1,3 +1,3 @@
-- Kept peak-speed warnings visible for the full track and tied roof beams, ground halos and trail colours to the recorded speed at each point.
+- Kept peak-speed warnings visible for the full track and tied box colours, roof beams, ground halos and trails to the recorded speed at each point.
 - Anchored smaller speed icons to the box roof corners and outlined the exclamation marks in white.
 - Kept maximum-speed callouts on the charts and labelled both extrema in each track chart.
