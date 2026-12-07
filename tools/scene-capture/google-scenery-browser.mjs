@@ -3180,6 +3180,28 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.equal(await trackList.isVisible(), false);
   assert.match(await histogram.textContent(), /Counted junction lanes/);
   assert.match(await histogram.textContent(), /peak ≥5 mph/);
+  const bandOrder = (legend) =>
+    legend
+      .locator("[data-speed-tone]")
+      .evaluateAll((bands) => bands.map((band) => band.dataset.speedTone));
+  const fastestFirst = [
+    "extreme",
+    "high",
+    "over",
+    "neighbourhood",
+    "human",
+    "yield",
+  ];
+  assert.deepEqual(
+    await bandOrder(panel.locator("#scene-timeline-key")),
+    fastestFirst,
+  );
+  assert.deepEqual(
+    await bandOrder(
+      page.locator("[data-family=speed] .speed-harm-legend").first(),
+    ),
+    fastestFirst.toReversed(),
+  );
   const below = await page
     .locator("[data-family=speed] .sv-chart--histogram")
     .first()
@@ -3216,6 +3238,8 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await page.locator('[data-survey-review-view="desktop"]').waitFor();
   assert.equal(await chart.locator("[data-stop-crossing-approach]").count(), 0);
   assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
+  await chart.waitFor();
+  assert.equal(await panel.locator("[data-stop-chart-summary]").count(), 0);
   assert.equal(await chart.locator(".stop-harm-threshold-label").count(), 0);
   await loop.press("Enter");
 

@@ -1,6 +1,6 @@
 <div class="speed-harm-legend" role="group" aria-label="Speed-harm bands in miles per hour">
   <span aria-hidden="true">mph</span>
-  {% for band in surveys.trackSpeedBands %}
+  {% for band in speedLegendBands | default(surveys.trackSpeedBands) %}
   <span data-speed-tone="{{ band.key }}" title="{{ band.name | escape }}">
     <i aria-hidden="true"></i>{{ band.label | escape }}<span class="sr-only"> mph, {{ band.name | escape }}</span>
   </span>
