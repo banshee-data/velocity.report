@@ -54,6 +54,15 @@ for (const retainedHz of [5, 10, 20]) {
   });
 }
 
+test("recognises a supported bumper zero without a running maximum", () => {
+  const frames = [2, 0, 0, 2].map((speed, index) =>
+    frame(index * 0.2, track("car", speed, { speed_source: "bumper" })),
+  );
+  const [candidate] = analyseStopFrames(frames, { retainedHz: 5 });
+  assert.equal(candidate.minimum.speed, 0);
+  assert.ok(candidate.samples.every(({ usable }) => usable));
+});
+
 test("excludes coasts from the minimum and breaks the speed trace at gaps", () => {
   const rows = [1, 0.1, 0.01, 0.15, 0.13, 0.14, 1].map((speed, index) =>
     frame(

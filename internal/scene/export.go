@@ -246,11 +246,13 @@ func Export(opts Options) (*Result, error) {
 	sourcePeaks := map[string]bumperPeak{}
 	observeSpeed := func(nextNs int64) {
 		if speedFrame == nil || speedFrame.TimestampNanos <= lastSpeedNS ||
-			speedFrame.TimestampNanos >= nextNs || speedFrame.Tracks == nil {
+			(lastSpeedNS == 0 && speedFrame.TimestampNanos >= nextNs) {
 			return
 		}
 		lastSpeedNS = speedFrame.TimestampNanos
-		recordBumperPeaks(sourcePeaks, speedFrame.Tracks.Tracks)
+		if speedFrame.Tracks != nil {
+			recordBumperPeaks(sourcePeaks, speedFrame.Tracks.Tracks)
+		}
 	}
 
 	// commit publishes f, using nextNs (the timestamp of the frame that

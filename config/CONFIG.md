@@ -58,9 +58,9 @@ LiDAR networking is process-level CLI configuration:
 `--lidar-foreground-forward-port` are startup-only and do not appear in the
 JSON tuning schema or the `/api/lidar/params` hot-reload flow.
 
-The [Marina bumper-motion set](experiments/marina-bumper-motion.json) enables
+The [Marina bumper-motion publication profile](profiles/marina-bumper-motion.json) enables
 `l5.cv_kf_v1.bumper_motion.enabled` at startup. It requires a box model that
-retains matched cluster members. The recording carries the optional estimate
+retains matched cluster members. Select this profile only for the Marina survey. The recording carries the optional estimate
 and its support beside the raw track state. Survey exports use supported
 bumper observations for that track's peak, with an explicit tracker fallback
 for vehicles whose replay provides no qualified bumper estimate.

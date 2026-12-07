@@ -763,7 +763,10 @@ func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
 			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 12, RangeRateMps: -7}
 			other.SpeedMps = 11
 		case 2:
-			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 2, RangeRateMps: -1}
+			// This rotation's time regresses below the skipped native frame
+			// above. Its speed must not replace the accepted native peak.
+			ns -= 150_000_000
+			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 65, RangeRateMps: -1}
 		case 3:
 			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 70}
 			row.Misses, other.Misses = 1, 1
