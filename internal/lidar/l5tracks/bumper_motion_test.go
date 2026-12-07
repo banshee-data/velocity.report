@@ -148,3 +148,29 @@ func TestBumperMotionRejectsUnreliableEvidence(t *testing.T) {
 		t.Fatal("zero range wrote a non-finite speed")
 	}
 }
+
+func TestBumperMotionRequiresChronologyAndComparableVelocity(t *testing.T) {
+	track, cluster := bumperFixture(20, 3, 26)
+	if _, ok := bumperPlane(cluster.Members, track.PublishedBox(), 0, 0, 0, 1); ok {
+		t.Fatal("accepted a zero measurement axis")
+	}
+
+	var state bumperMotionState
+	if !state.accept(bumperSample{ns: 100, along: 20}, 0) {
+		t.Fatal("rejected the first observation")
+	}
+	if state.accept(bumperSample{ns: 100, along: 20}, 0) || state.prior.ns != 0 {
+		t.Fatal("duplicate timestamp left an active geometry window")
+	}
+
+	tracker := NewTracker(TrackerConfig{BumperMotion: true})
+	// Each step is smaller than the position innovation limit. Only the
+	// multi-sample comparison should reject the false 1.7 m/s motion.
+	for i := int64(1); i < 7; i++ {
+		stepBumperFixture(tracker, track, 20+.17*float32(i), 3, i*100_000_000)
+	}
+	if estimate := stepBumperFixture(tracker, track, 21.19, 3, 700_000_000); estimate.Supported ||
+		track.bumperMotion.count != 0 {
+		t.Fatalf("velocity inconsistent with the associated state entered the published series: %+v", estimate)
+	}
+}
