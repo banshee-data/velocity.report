@@ -109,18 +109,29 @@ test("Chase labels soften roof jitter by elapsed time and cap their lag", () => 
 });
 
 test("speed marks persist and only the corresponding threshold pulses", () => {
-  const hit = { highAt: 3, extremeAt: 5 };
-  const still = { warning: "‼️", warningScale: 1 };
+  const hit = { nearZeroIntervals: [[10, 18]], highAt: 3, extremeAt: 5 };
+  const still = {
+    nearZero: "✅",
+    warning: "‼️",
+    nearZeroScale: 1,
+    warningScale: 1,
+  };
   assert.deepEqual(speedMilestoneMarks(hit, 0), still);
   assert.deepEqual(speedMilestoneMarks(hit, 3.25), still);
   assert.equal(speedMilestoneMarks(hit, 5.25).warningScale, 1.5);
   assert.deepEqual(speedMilestoneMarks(hit, 6.25), still);
-  assert.deepEqual(speedMilestoneMarks(hit, 5.25, true), still);
+  assert.equal(speedMilestoneMarks(hit, 12).nearZeroScale, 1.6);
+  assert.equal(speedMilestoneMarks(hit, 18).nearZeroScale, 1.6);
+  assert.ok(speedMilestoneMarks(hit, 19).nearZeroScale > 1);
+  assert.deepEqual(speedMilestoneMarks(hit, 21), still);
+  assert.deepEqual(speedMilestoneMarks(hit, 15, true), still);
 
   const high = { highAt: 0 };
   assert.equal(speedMilestoneMarks(high, 0).warning, "❗️");
   assert.equal(speedMilestoneMarks(high, 0.25).warningScale, 1.5);
-  assert.deepEqual(speedMilestoneMarks({}, 0), { warning: "", warningScale: 1 });
+  const briefNearZeroReading = { nearZeroIntervals: [[0, 0]] };
+  assert.ok(speedMilestoneMarks(briefNearZeroReading, 2).nearZeroScale > 1);
+  assert.equal(speedMilestoneMarks(briefNearZeroReading, 3.7).nearZeroScale, 1);
 });
 
 describe("buildTrailHistories", () => {

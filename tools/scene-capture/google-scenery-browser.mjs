@@ -811,9 +811,23 @@ test("home speed popups stay near the object, hold their band colour and fade", 
     .waitFor();
   await seek(minimumTime - 0.5, carStart);
   assert.equal(await minimum.count(), 0);
+  const nearZeroMark = page.locator(
+    '[data-track-speed-milestones="29"][data-near-zero-mark="✅"]',
+  );
+  await nearZeroMark.waitFor();
+  assert.equal(
+    await nearZeroMark.evaluate(
+      (mark) => getComputedStyle(mark, "::before").scale,
+    ),
+    "1",
+  );
   await seek(minimumTime + 0.5, carStart);
   await minimum.waitFor();
-  assert.equal(await page.locator("[data-stop-mark]").count(), 0);
+  assert.ok(
+    (await nearZeroMark.evaluate((mark) =>
+      parseFloat(getComputedStyle(mark, "::before").scale),
+    )) > 1,
+  );
   assert.equal(await minimum.innerText(), "MIN MPH\n0");
   assert.equal(await minimum.getAttribute("aria-label"), "Minimum speed 0 mph");
   const [underTen, overTen] = await minimum.evaluate(async (badge) => {
@@ -875,6 +889,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
   await seek(minimumTime + 5.9, carStart);
   await minimum.waitFor({ state: "detached" });
+  assert.equal(await nearZeroMark.isVisible(), true);
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
   const maximum = page.locator('[data-track-maximum-popup="1e"]');
   await seek(maximumTime - 0.5, start);
@@ -2350,23 +2365,39 @@ test("Marina track review uses mph and trail colours and filters playback by tra
       buttons: 1,
     });
   };
-  const expectWarning = (active) =>
-    page.waitForFunction((active) => {
-      const marks = document.querySelector(
-        '[data-track-speed-milestones="car-a"]',
-      );
-      if (!marks || marks.hidden) return false;
-      const scale = parseFloat(getComputedStyle(marks, "::after").scale);
-      return marks.dataset.speedMark === "‼️" && (scale > 1.01) === active;
-    }, active);
-  await expectWarning(false);
+  const expectMarks = (
+    nearZeroActive,
+    speedActive,
+    minimumNearZeroScale = 1.01,
+  ) =>
+    page.waitForFunction(
+      ([nearZeroActive, speedActive, minimumNearZeroScale]) => {
+        const marks = document.querySelector(
+          '[data-track-speed-milestones="car-a"]',
+        );
+        if (!marks || marks.hidden) return false;
+        const nearZeroScale = parseFloat(
+          getComputedStyle(marks, "::before").scale,
+        );
+        const speedScale = parseFloat(getComputedStyle(marks, "::after").scale);
+        const nearZeroPulses = nearZeroScale > minimumNearZeroScale;
+        const speedPulses = speedScale > 1.01;
+        return (
+          marks.dataset.nearZeroMark === "✅" &&
+          marks.dataset.speedMark === "‼️" &&
+          nearZeroPulses === nearZeroActive &&
+          speedPulses === speedActive
+        );
+      },
+      [nearZeroActive, speedActive, minimumNearZeroScale],
+    );
+  await expectMarks(false, false);
   await seekTrack(0.3);
-  await expectWarning(false);
-  assert.equal(await page.locator("[data-stop-mark]").count(), 0);
+  await expectMarks(true, false);
   await seekTrack(1.3);
-  await expectWarning(false);
+  await expectMarks(true, false, 1.4);
   await seekTrack(1.55);
-  await expectWarning(true);
+  await expectMarks(true, true);
   const anchors = await marks.evaluate((element) => {
     const outline = element.parentElement.querySelector(
       ".scene-review-outline path",
@@ -2382,19 +2413,21 @@ test("Marina track review uses mph and trail colours and filters playback by tra
       top: parseFloat(top) - Math.min(...ys),
       right: parseFloat(left) + parseFloat(width) - Math.max(...xs),
       pointerEvents,
+      nearZero: getComputedStyle(element, "::before").content,
       warning: getComputedStyle(element, "::after").content,
     };
   });
   for (const edge of ["left", "top", "right"])
     assert.ok(Math.abs(anchors[edge]) < 0.1, `${edge}: ${anchors[edge]}`);
   assert.equal(anchors.pointerEvents, "none");
+  assert.equal(anchors.nearZero, '"✅"');
   assert.equal(anchors.warning, '"‼️"');
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expectWarning(false);
+  await expectMarks(false, false);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expectWarning(true);
+  await expectMarks(true, true);
   await seekTrack(0.1);
-  await expectWarning(false);
+  await expectMarks(false, false);
   await page.locator("#scene-timeline").press("Home");
   const viewport = page.locator("#scene-canvas");
   const viewBounds = await viewport.boundingBox();
@@ -3281,7 +3314,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.deepEqual(await bandOrder(histogramLegend), fastestFirst.toReversed());
   assert.deepEqual(
     await legend.locator(".speed-harm-legend__mark").allTextContents(),
-    ["‼️", "❗️"],
+    ["‼️", "❗️", "✅"],
   );
   assert.equal(
     await legend
@@ -3295,7 +3328,15 @@ test("track metrics and looping are shared across desktop, compact and fullscree
       .textContent(),
     "❗️",
   );
-  assert.equal(await legend.getByText(/recorded stop/i).count(), 0);
+  const nearZeroRow = legend.locator(".speed-harm-legend > span").last();
+  assert.equal(
+    await nearZeroRow.getAttribute("title"),
+    "Measured speed below 0.01 mph",
+  );
+  assert.match(
+    await nearZeroRow.textContent(),
+    /✅\s*<0\.01 mph, measured speed/,
+  );
   assert.equal(
     await histogramLegend.locator(".speed-harm-legend__mark").count(),
     0,
@@ -3346,6 +3387,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
   assert.equal(await trackList.isVisible(), false);
   assert.equal(await histogram.isVisible(), false);
+  assert.ok(await nearZeroRow.isVisible());
   await panel.locator("[data-stop-distribution-toggle]").press("Enter");
   assert.ok(await histogram.getByRole("img").isVisible());
   assert.equal(await chart.isVisible(), false);

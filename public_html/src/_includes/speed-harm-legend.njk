@@ -8,4 +8,10 @@
     {% endif %}
   </span>
   {% endfor %}
+  {% if showTrackSpeedMarks %}
+  <span title="Measured speed below {{ surveys.trackNearZeroMph }} mph">
+    <span class="speed-harm-legend__mark" aria-hidden="true">{{ surveys.trackSpeedMarks.nearZero }}</span>
+    &lt;{{ surveys.trackNearZeroMph }}<span class="sr-only"> mph, measured speed</span>
+  </span>
+  {% endif %}
 </div>

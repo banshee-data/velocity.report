@@ -1,5 +1,5 @@
 - Tightened the minimum-speed replay badge, placed a pixel-font MIN MPH label above the number, and scaled the caption to the width of the displayed value.
 - Ordered the survey replay legend from the fastest band down to zero and removed the repeated metric line beneath the track timeline.
 - Anchored the survey imagery divider beside the playback button and kept its 45° angle as the viewport resized.
-- Added object-box corner icons that stay visible for the whole track and pulse at recorded speeds of at least 30 mph or at least 40 mph.
-- Added both high-speed warning icons to the survey speed legend.
+- Added object-box corner icons that stay visible for the whole track and pulse at speeds below 0.01 mph, at least 30 mph, or at least 40 mph.
+- Added the three track icons to the survey speed legend, with a separate entry for measured speeds below 0.01 mph.

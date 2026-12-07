@@ -393,6 +393,7 @@ async function loadSurveys({
   const {
     TRACK_SPEED_BANDS,
     TRACK_SPEED_MARKS,
+    TRACK_NEAR_ZERO_MPH,
     trackSpeedCounts,
   } = trackSpeed;
   const model = {
@@ -521,6 +522,7 @@ async function loadSurveys({
     speedBands: model.SURVEY_SPEED_BANDS,
     trackSpeedBands: TRACK_SPEED_BANDS,
     trackSpeedMarks: TRACK_SPEED_MARKS,
+    trackNearZeroMph: TRACK_NEAR_ZERO_MPH,
     trackReviewMetrics: trackReview.TRACK_REVIEW_METRICS.map(
       ({ key, label, shortLabel }) => ({ key, label, shortLabel }),
     ),

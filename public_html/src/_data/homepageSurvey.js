@@ -127,7 +127,7 @@ module.exports = async () => {
     reviewedEncounter: encounter
       ? { id: encounterCar.id, data: encounter }
       : null,
-    speedMilestones: [...trackSpeedMilestones(tracks)],
+    speedMilestones: [...trackSpeedMilestones(tracks, true)],
     trackCards: tracks.map((track) => {
       const { id, start, end } = track;
       const minimum = id === granny.id ? null : track.trackMinimum;

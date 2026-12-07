@@ -467,6 +467,7 @@ const TRAIL_STYLES = {
 const SHORT_TRAIL_COLOUR = 0xff425a;
 const ZERO_MINIMUM_OUTLINE = trackSpeedBand(0).css;
 const FOREGROUND_BOX_ORDER = 1000;
+const NEAR_ZERO_MARK_BREATH = { rise: 0.8, fall: 2.8, peak: 1.6 };
 const SPEED_MARK_PULSE = { rise: 0.25, fall: 0.95, peak: 1.5 };
 const labelCorner = new THREE.Vector3();
 
@@ -479,20 +480,33 @@ function milestonePulse(time, start, end, { rise, fall, peak }) {
   return 1 + (peak - 1) * Math.sin((phase * Math.PI) / 2) ** 2;
 }
 
-/** Keep the warning for the full pass and scale it from the replay clock. */
+/** Keep the marks for the full pass and scale them from the replay clock. */
 export function speedMilestoneMarks(hit, time, reducedMotion) {
   const warningAt = hit.extremeAt ?? hit.highAt;
+  const nearZero = hit.nearZeroIntervals?.length
+    ? TRACK_SPEED_MARKS.nearZero
+    : "";
   const warning =
     hit.extremeAt != null
       ? TRACK_SPEED_MARKS.extreme
       : hit.highAt != null
         ? TRACK_SPEED_MARKS.high
         : "";
+  let nearZeroScale = 1;
+  if (!reducedMotion) {
+    for (const [start, end] of hit.nearZeroIntervals ?? []) {
+      if (start > time) break;
+      nearZeroScale = Math.max(
+        nearZeroScale,
+        milestonePulse(time, start, end, NEAR_ZERO_MARK_BREATH),
+      );
+    }
+  }
   const warningScale =
     !reducedMotion && warningAt != null
       ? milestonePulse(time, warningAt, warningAt, SPEED_MARK_PULSE)
       : 1;
-  return { warning, warningScale };
+  return { nearZero, warning, nearZeroScale, warningScale };
 }
 
 /** Anchors a badge to the roof or a projected box edge. */
@@ -2034,13 +2048,12 @@ export async function mountScenePlayer({
         ui.labelLayer.appendChild(label);
         milestoneLabels.set(id, label);
       }
-      const { warning, warningScale } = speedMilestoneMarks(
-        hit,
-        time,
-        reducedMotion.matches,
-      );
+      const { nearZero, warning, nearZeroScale, warningScale } =
+        speedMilestoneMarks(hit, time, reducedMotion.matches);
       label.hidden = false;
+      label.dataset.nearZeroMark = nearZero;
       label.dataset.speedMark = warning;
+      label.style.setProperty("--near-zero-mark-scale", nearZeroScale);
       label.style.setProperty("--speed-mark-scale", warningScale);
       label.style.left = `${((left + 1) * width) / 2}px`;
       label.style.top = `${((1 - top) * height) / 2}px`;
