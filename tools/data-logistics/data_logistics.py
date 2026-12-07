@@ -2376,6 +2376,29 @@ def tracked_attrs(src: str) -> str:
     return ""
 
 
+def check_tracked_links(src: str) -> None:
+    """Reject unchanged tracked symlinks whose target depends on where the checkout is.
+
+    Save Work restores into a fresh clone elsewhere, where such a link (an absolute path
+    into this checkout, or a relative one out of it) would no longer reach its target.
+    """
+    rc, out = run(["git", "ls-files", "-s", "-z"], cwd=src)
+    if rc:
+        raise WorkNotSaveable(
+            "git ls-files failed, so tracked symlinks cannot be checked"
+        )
+    root = os.path.realpath(src)
+    for entry in out.split("\0"):
+        meta, _, path = entry.partition("\t")
+        if not meta.startswith("120000 "):
+            continue
+        p = os.path.join(src, path)
+        if os.path.islink(p) and _link_repair(p, root):
+            raise WorkNotSaveable(
+                f"{path} is a symlink whose target depends on where this checkout is"
+            )
+
+
 def work_paths(src: str) -> List[str]:
     """Files a checkout would lose: modified, added and untracked (not ignored) paths.
 
@@ -2385,6 +2408,7 @@ def work_paths(src: str) -> List[str]:
     attributes, which files.tar does not keep.
     """
     check_staged_links(src)
+    check_tracked_links(src)
     rc, z = run(
         ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=src
     )

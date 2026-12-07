@@ -4698,5 +4698,29 @@ class ModuleInsteadOfAndWorkTreeAliasTests(Base):
         )
 
 
+class UnchangedTrackedLinkTests(Base):
+    def test_unchanged_absolute_tracked_link_into_checkout_blocks_save(self):
+        work = self.repo_with_remote()
+        os.symlink(work / "a.txt", work / "link")
+        git(work, "add", "link")
+        git(work, "commit", "-q", "-m", "link")
+        git(work, "push", "-q", "origin", "HEAD:main")
+        git(work, "fetch", "-q")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.dirty, g.unpushed), (0, 0))
+        make_tree(work, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "save", dl.asdict(g)),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("depends on where this checkout is", why)
+        self.assertTrue(work.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
