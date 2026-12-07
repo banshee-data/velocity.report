@@ -292,10 +292,13 @@ Anything older than 8 quarters (about two years) is dropped.
   the checkout is (absolute inside it, or relative out of it); use `l`. In each copy
   those pointers are rewritten to the destination (the source's are never touched) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,
-  which cannot be repaired.
+  which cannot be repaired. A relative `objects/info/alternates` entry that climbs out of the
+  folder, even one that comes back in by the folder's old pathname, keeps the source.
 - `x` and `w` refuse a standalone clone with annotated tags no remote has
   (`git ls-remote --tags`, asked only when annotated tags exist): a tag object can be local
-  even when the commit it names is pushed. Push the tags or use `l`.
+  even when the commit it names is pushed. The same holds for any ref to a tag object, blob or
+  tree, a remote-tracking one included unless its remote advertises that object. Push the
+  tags or use `l`.
 - `--dry-run` works in the picker as well as with `apply`: the plan is saved and every check
   runs, but nothing is copied or removed.
 - Git state that cannot be read (a failed `git status` or `rev-list`) counts as unknown, and

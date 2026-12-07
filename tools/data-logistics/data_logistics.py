@@ -46,7 +46,7 @@ from collections import deque
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 HOME = Path.home()
 DEFAULT_ROOTS = [
@@ -379,7 +379,9 @@ def unpublished_tags(path: str) -> int:
 
     Commit reachability cannot preserve a tag object, blob or tree, whether its ref is a
     tag or in any other namespace (refs/archive/...). Require the matching ref and object
-    rather than an unrelated ref on the same object. Remote-tracking refs are the remotes'.
+    rather than an unrelated ref on the same object. A remote-tracking ref copies a server
+    ref under a name the refspec chose, so for one the object must be advertised by that
+    remote under any name; one that maps to no remote (refs/remotes/flat) cannot be.
     """
     rc, out = run(
         ["git", "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)"],
@@ -387,15 +389,22 @@ def unpublished_tags(path: str) -> int:
     )
     if rc:
         return -1
-    tags = {
+    rows = [
         (object_id, ref)
         for object_id, object_type, ref in (
             line.split(" ", 2) for line in out.splitlines()
         )
-        if object_type != "commit" and not ref.startswith("refs/remotes/")
-    }
-    if not tags:
+        if object_type != "commit"
+    ]
+    tags = {(o, ref) for o, ref in rows if not ref.startswith("refs/remotes/")}
+    tracked = [
+        (o, ref.split("/", 3)[2] if ref.count("/") >= 3 else "")
+        for o, ref in rows
+        if ref.startswith("refs/remotes/")
+    ]
+    if not tags and not tracked:
         return 0
+    advertised: Dict[str, Set[str]] = {}
     rc, remotes = run(["git", "remote"], cwd=path)
     if rc:
         return -1
@@ -424,10 +433,12 @@ def unpublished_tags(path: str) -> int:
             return -1
         if p.returncode:
             return -1
-        published.update(
-            tuple(ln.split()) for ln in p.stdout.decode().splitlines() if ln
-        )
-    return len(tags - published)
+        lines = [tuple(ln.split()) for ln in p.stdout.decode().splitlines() if ln]
+        published.update(lines)
+        advertised[r] = {ln[0] for ln in lines}
+    return len(tags - published) + sum(
+        o not in advertised.get(r, set()) for o, r in tracked
+    )
 
 
 OPERATION_MARKERS = (
@@ -1776,8 +1787,16 @@ def external_relative_alternate(src: str) -> str:
                 if not entry or os.path.isabs(entry):
                     continue
                 # Git resolves relative entries against the object directory, not info/.
-                supplier = os.path.realpath(os.path.join(os.path.dirname(d), entry))
+                objects = os.path.dirname(d)
+                supplier = os.path.realpath(os.path.join(objects, entry))
                 if not _inside(supplier, src):
+                    return os.path.relpath(alt, src)
+                # ../../../src/x leaves the folder and comes back by its old pathname:
+                # it lands inside src now, but in the copy it still names the original.
+                spelled = os.path.normpath(
+                    os.path.join(os.path.relpath(objects, src), entry)
+                )
+                if spelled == os.pardir or spelled.startswith(os.pardir + os.sep):
                     return os.path.relpath(alt, src)
     return ""
 

@@ -4821,5 +4821,46 @@ class StaleRefScopeTests(Base):
         self.assertEqual(dl.stale_remote_refs(str(work)), "")
 
 
+class RemoteTrackedObjectsAndReturningAlternateTests(Base):
+    def test_blob_under_a_remote_tracking_ref_counts_until_published(self):
+        work = self.repo_with_remote()
+        (work / "blob.txt").write_text("unique")
+        blob = subprocess.run(
+            ["git", "hash-object", "-w", "blob.txt"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        (work / "blob.txt").unlink()
+        git(work, "update-ref", "refs/remotes/origin/private", blob)
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual((g.unpushed, g.unpushed_tags), (0, 1))
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+        git(work, "push", "-q", "origin", f"{blob}:refs/archive/private")
+        self.assertEqual(dl.git_info(str(work), NO_PRS).unpushed_tags, 0)
+
+    def test_relative_alternate_through_the_original_path_keeps_the_source(self):
+        session = self.tmp / "roots/session"
+        supplier = session / "supplier"
+        supplier.mkdir(parents=True)
+        git(supplier, "init", "-q")
+        (supplier / "f.txt").write_text("f")
+        git(supplier, "add", "f.txt")
+        git(supplier, "commit", "-q", "-m", "f")
+        consumer = session / "consumer"
+        git(self.tmp, "clone", "-q", "--shared", str(supplier), str(consumer))
+        objects = consumer / ".git/objects"
+        up = os.path.relpath(self.tmp, objects)  # out of the folder entirely
+        (objects / "info/alternates").write_text(
+            os.path.join(up, "roots/session/supplier/.git/objects") + "\n"
+        )
+        git(consumer, "cat-file", "-e", "HEAD^{tree}")
+        self.assertEqual(
+            dl.external_relative_alternate(str(session)),
+            "consumer/.git/objects/info/alternates",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
