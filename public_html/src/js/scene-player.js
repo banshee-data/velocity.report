@@ -3679,6 +3679,7 @@ export async function mountScenePlayer({
           autoStart: !staged,
           cornerToggle,
           cornerDivider,
+          cornerAnchor: ui.playToggle,
           cutawayToggle,
           cutawayDefaultOn,
           revoke,

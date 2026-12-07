@@ -1471,11 +1471,37 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
   assert.equal(await corner.isChecked(), false);
   await corner.press("Space");
   await divider.waitFor();
-  assert.equal(await divider.locator("path").getAttribute("d"), "M 2 6 L 6 1");
-  assert.deepEqual(
-    await divider.boundingBox(),
-    await page.locator("#scene-canvas").boundingBox(),
-  );
+  const checkDivider = async () => {
+    await page.waitForFunction(() => {
+      const path = document.querySelector("#scene-google-corner-divider path");
+      const coords = path
+        .getAttribute("d")
+        ?.match(/[\d.e+-]+/g)
+        ?.map(Number);
+      if (!coords) return false;
+      const [x0, y0, x1, y1] = coords;
+      const canvas = document
+        .querySelector("#scene-canvas")
+        .getBoundingClientRect();
+      const button = document
+        .querySelector("#scene-play")
+        .getBoundingClientRect();
+      return (
+        Math.abs(canvas.left + x0 - button.right - 6) < 0.5 &&
+        Math.abs(canvas.top + y0 - button.top - button.height / 2) < 0.5 &&
+        x1 > x0 &&
+        Math.abs(x1 - x0 - (y0 - y1)) < 0.5 &&
+        (Math.abs(x1 - canvas.width) < 0.5 || Math.abs(y1) < 0.5)
+      );
+    });
+    assert.deepEqual(
+      await divider.boundingBox(),
+      await page.locator("#scene-canvas").boundingBox(),
+    );
+  };
+  await checkDivider();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await checkDivider();
   assert.match(
     await page.locator("#scene-scenery-credits").textContent(),
     /Mock Aerial Survey/,
@@ -1493,9 +1519,7 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
     const renderer = new THREE.WebGLRenderer();
     renderer.setPixelRatio(2);
     renderer.setSize(120, 90);
-    const viewport = {
-      value: renderer.getDrawingBufferSize(new THREE.Vector2()),
-    };
+    const cornerClip = { value: new THREE.Vector4(32, 12, 0.5, 0.5) };
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("red");
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
@@ -1503,7 +1527,7 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
     const plane = new THREE.PlaneGeometry(2, 2);
     const material = new THREE.MeshBasicMaterial({ color: "lime" });
     material.onBeforeCompile = (shader) =>
-      clipSceneryToCorner(shader, viewport);
+      clipSceneryToCorner(shader, cornerClip);
     scene.add(new THREE.Mesh(plane, material));
     const gl = renderer.getContext();
     const green = (x, y) => {
@@ -1513,22 +1537,23 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
     };
     renderer.render(scene, camera);
     const clipped = [
-      green(82, 4),
-      green(88, 4),
-      green(173, 90),
-      green(180, 90),
-      green(235, 156),
+      green(63, 4),
+      green(65, 4),
+      green(129, 90),
+      green(131, 90),
+      green(195, 156),
+      green(197, 156),
     ];
-    viewport.value.set(0, 0);
+    cornerClip.value.x = -1;
     renderer.render(scene, camera);
-    const restored = green(82, 4) && green(235, 156);
+    const restored = green(63, 4) && green(195, 156);
     plane.dispose();
     material.dispose();
     renderer.dispose();
     return { clipped, restored };
   }, server.url + trace.modules[0]);
   assert.deepEqual(pixels, {
-    clipped: [false, true, false, true, false],
+    clipped: [false, true, false, true, false, true],
     restored: true,
   });
   await corner.press("Space");

@@ -5,7 +5,14 @@ import { GoogleCloudAuthPlugin } from "3d-tiles-renderer/core/plugins";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { EdgesGeometry, Matrix3, Raycaster, Vector2, Vector3 } from "three";
+import {
+  EdgesGeometry,
+  Matrix3,
+  Raycaster,
+  Vector2,
+  Vector3,
+  Vector4,
+} from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -212,31 +219,31 @@ class GoogleTransport extends GoogleCloudAuthPlugin {
   }
 }
 
-export function clipSceneryToCorner(shader, viewport) {
-  shader.uniforms.sceneryCornerViewport = viewport;
+export function clipSceneryToCorner(shader, cornerClip) {
+  shader.uniforms.sceneryCornerClip = cornerClip;
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nuniform vec2 sceneryCornerViewport;",
+      "#include <common>\nuniform vec4 sceneryCornerClip;",
     )
     .replace(
       "#include <clipping_planes_fragment>",
       `#include <clipping_planes_fragment>
-        if (sceneryCornerViewport.x > 0.0) {
-          // The framebuffer origin is bottom-left. Match the divider in scene.njk.
-          vec2 point = gl_FragCoord.xy / sceneryCornerViewport;
-          if (point.x < 1.0 / 3.0 + 0.8 * point.y) discard;
+        if (sceneryCornerClip.x >= 0.0) {
+          // Convert framebuffer pixels to CSS pixels, measured from the bottom left.
+          vec2 offset = gl_FragCoord.xy * sceneryCornerClip.zw - sceneryCornerClip.xy;
+          if (offset.x < max(0.0, offset.y)) discard;
         }`,
     );
 }
 
-function styleSceneryMaterial(material, viewport, dim) {
+function styleSceneryMaterial(material, cornerClip, dim) {
   const compile = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${cacheKey}:scenery-corner:${dim}`;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
-    clipSceneryToCorner(shader, viewport);
+    clipSceneryToCorner(shader, cornerClip);
     if (dim) {
       // Match CSS brightness(.65) saturate(.4) in display colour space.
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -266,14 +273,14 @@ export function createSceneryLayer({
   const tiles = new TilesRenderer(rootURL);
   let foreground;
   const viewport = new Vector2();
-  const cornerViewport = { value: new Vector2() };
+  const cornerClip = { value: new Vector4(-1, 0, 0, 0) };
   const shaded = new WeakSet();
   tiles.addEventListener("load-model", ({ scene: model }) => {
     model.traverse((node) => {
       for (const material of [node.material].flat()) {
         if (!material || shaded.has(material)) continue;
         shaded.add(material);
-        styleSceneryMaterial(material, cornerViewport, true);
+        styleSceneryMaterial(material, cornerClip, true);
       }
     });
     foreground?.apply(model);
@@ -351,7 +358,7 @@ export function createSceneryLayer({
         tiles.forEachLoadedModel((model) => foreground.restore(model));
       foreground?.dispose();
       foreground = undefined;
-      cornerViewport.value.set(0, 0);
+      cornerClip.value.x = -1;
       cutaway = target.cutaway;
       scene = target.scene;
       renderer = target.renderer;
@@ -368,7 +375,7 @@ export function createSceneryLayer({
       foregroundOrigin,
       frame,
       renderTarget = renderer,
-      corner = false,
+      corner = null,
     ) {
       if (lifetime.signal.aborted) return;
       if (foregroundOrigin && foreground === undefined) {
@@ -376,11 +383,7 @@ export function createSceneryLayer({
         if (foreground) {
           tiles.forEachLoadedModel((model) => foreground.apply(model));
           if (foreground.floor) {
-            styleSceneryMaterial(
-              foreground.floor.material,
-              cornerViewport,
-              false,
-            );
+            styleSceneryMaterial(foreground.floor.material, cornerClip, false);
             scene.add(foreground.floor);
           }
         }
@@ -388,8 +391,14 @@ export function createSceneryLayer({
       camera.updateMatrixWorld();
       const pixelRatio = renderTarget.getPixelRatio();
       const size = renderTarget.getDrawingBufferSize(viewport);
-      if (corner) cornerViewport.value.copy(size);
-      else cornerViewport.value.set(0, 0);
+      if (corner)
+        cornerClip.value.set(
+          corner.x,
+          corner.y,
+          corner.width / size.x,
+          corner.height / size.y,
+        );
+      else cornerClip.value.x = -1;
       const windowVisible = foreground?.update(
         size,
         camera,

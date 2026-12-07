@@ -63,8 +63,8 @@ the next survey when both recordings have checked placement. Attribution follows
 tiles during the flight. A full page load needs separate activation.
 
 Under **Layers → Google 3D imagery**, **Corner view** shows imagery in a lower-right triangle
-with the independent scene visible elsewhere. The divider starts two-thirds of the way left
-from the lower-right corner and ends five-sixths of the way up the right edge. Both sides share
+with the independent scene visible elsewhere. The divider starts beside the play/pause button
+and rises to the right at 45° on screen until it meets the top or right edge. Both sides share
 the same camera and replay clock. Corner view starts off on each survey.
 
 Under **Layers → Google 3D imagery**, **Aerial cutaway** starts off at every site, including
