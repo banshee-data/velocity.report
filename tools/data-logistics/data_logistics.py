@@ -1121,6 +1121,16 @@ def _git_hooks_path(checkout: str) -> Optional[str]:
     return None if rc or not out else os.path.realpath(out.removesuffix("\n"))
 
 
+def _retained_module_dirs(root: str) -> List[str]:
+    """Submodule repositories under modules/ of the repositories in root, recursively."""
+    module_dirs = [
+        os.path.dirname(m)
+        for cfg in _git_configs(root)
+        for m in _module_configs(os.path.dirname(cfg))
+    ]
+    return [d for d in dict.fromkeys(module_dirs) if _inside(os.path.realpath(d), root)]
+
+
 def configured_hooks(src: str) -> Tuple[Dict[str, str], str]:
     """Snapshot explicit hooks paths without reading or running any hook scripts."""
     root = os.path.realpath(src)
@@ -1144,14 +1154,7 @@ def configured_hooks(src: str) -> Tuple[Dict[str, str], str]:
         hooks[rel] = hook_dir
     # Submodule repositories retained under modules/ (a deinitialised one has no checkout
     # to find it by) can name their own hooks path too.
-    module_dirs = [
-        os.path.dirname(m)
-        for cfg in _git_configs(root)
-        for m in _module_configs(os.path.dirname(cfg))
-    ]
-    for d in dict.fromkeys(module_dirs):
-        if not _inside(os.path.realpath(d), root):
-            continue
+    for d in _retained_module_dirs(root):
         rel = os.path.relpath(d, root)
         rc, _ = run(["git", "config", "--get", "core.hooksPath"], cwd=d)
         if rc == 1:
@@ -1213,15 +1216,17 @@ def configured_attributes_files(
     """Explicit effective attributes and excludes files, without running Git filters."""
     root = os.path.realpath(src)
     attrs = {}
-    for checkout in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)]):
-        if not (
-            os.path.lexists(os.path.join(checkout, ".git"))
-            or (
-                os.path.isfile(os.path.join(checkout, "HEAD"))
-                and os.path.isdir(os.path.join(checkout, "objects"))
-            )
-        ):
-            continue
+    checkouts = [
+        d
+        for d in dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)])
+        if os.path.lexists(os.path.join(d, ".git"))
+        or (
+            os.path.isfile(os.path.join(d, "HEAD"))
+            and os.path.isdir(os.path.join(d, "objects"))
+        )
+    ]
+    # Retained submodule repositories under modules/ carry their own settings too.
+    for checkout in checkouts + _retained_module_dirs(root):
         rel = os.path.relpath(checkout, root)
         for key in GIT_FILE_SETTINGS:
             rc, path = attributes_file_path(checkout, key)

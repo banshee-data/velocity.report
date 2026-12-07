@@ -4548,5 +4548,47 @@ class FreshPrStateTests(Base):
         self.assertTrue(work.exists())
 
 
+class RetainedModuleGitFileSettingTests(Base):
+    def test_retained_module_excludes_file_into_source_is_snapshotted(self):
+        sub_src = self.tmp / "subsrc"
+        sub_src.mkdir()
+        git(sub_src, "init", "-q")
+        git(sub_src, "commit", "-q", "--allow-empty", "-m", "s")
+        work = self.repo_with_remote()
+        git(
+            work,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(sub_src),
+            "module",
+        )
+        (work / "rules").mkdir()
+        (work / "rules/ignore").write_text("secret.env\n")
+        (work / ".git/info/exclude").write_text("rules/\n")
+        git(work / "module", "config", "core.excludesFile", str(work / "rules/ignore"))
+        git(work, "submodule", "deinit", "-q", "-f", "module")
+        attrs, problem = dl.configured_attributes_files(str(work))
+        self.assertEqual(problem, "")
+        rel = os.path.join(".git", "modules", "module")
+        self.assertIn((rel, "core.excludesFile"), attrs)
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok, why)
+        self.assertIn("core.excludesFile", why)
+        self.assertTrue((work / "rules/ignore").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
