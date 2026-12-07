@@ -204,7 +204,7 @@ def git_info(path: str, prs: Callable[[str], Dict[str, str]]) -> Optional[GitInf
         return None
     g = GitInfo(worktree=dotgit.is_file())
     if g.worktree:
-        g.error = linked_private_refs_problem(path)
+        g.error = linked_private_refs_problem(path) or linked_admin_lfs_problem(path)
     g.branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)[1].strip()
     # Submodules are inspected: an edit inside one shows as " M module" and counts as work.
     # --untracked-files=all overrides a status.showUntrackedFiles=no setting that would
@@ -715,7 +715,12 @@ REMOTE_URL_KEYS = r"^remote\..*\.(url|pushurl)$"
 def _local_remote_path(value: str) -> str:
     """The filesystem path a remote URL names (a plain path or file://), or ""."""
     if value.startswith("file://"):
-        value = value[len("file://") :]
+        from urllib.parse import unquote_to_bytes
+
+        # Git's file transport uses the pathname after the authority and decodes
+        # percent escapes before invoking the local upload/receive process.
+        _, slash, path = value[len("file://") :].partition("/")
+        return os.fsdecode(unquote_to_bytes(slash + path)) if slash else ""
     elif "://" in value or (":" in value.split("/", 1)[0]):
         return ""  # a network URL, or scp-like host:path
     return os.path.expanduser(value)
@@ -799,7 +804,9 @@ def repair_remote_urls(
             else old
         )
         if value.startswith("file://"):
-            new = "file://" + new
+            from urllib.parse import quote_from_bytes
+
+            new = "file://" + quote_from_bytes(os.fsencode(new))
         if os.path.isabs(rel):
             return (
                 f"{key} = {value} is set in {rel}, outside the folder, so the copy "
@@ -1271,6 +1278,26 @@ def _checkout_lfs_store(work: str) -> Optional[str]:
         return None
     name = os.path.expanduser(value.split("\0")[0]) or "lfs"
     return os.path.realpath(os.path.join(common.removesuffix("\n"), name))
+
+
+def linked_admin_lfs_problem(checkout: str) -> str:
+    """A linked worktree removal deletes its private Git admin directory."""
+    rc, admin = run(["git", "rev-parse", "--absolute-git-dir"], cwd=checkout)
+    store = _checkout_lfs_store(checkout)
+    if rc or store is None:
+        return "could not inspect linked worktree Git LFS storage"
+    admin = os.path.realpath(admin.removesuffix("\n"))
+    if not _inside(store, admin):
+        return ""
+    try:
+        with os.scandir(os.path.join(store, "objects")) as entries:
+            if next(entries, None) is not None:
+                return "linked worktree Git LFS payloads would be lost with its admin directory"
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return "could not inspect linked worktree Git LFS payloads"
+    return ""
 
 
 def repair_linked_lfs_storage(src: str, dest: str, pairs: List[Tuple[str, str]]) -> str:
@@ -3196,7 +3223,7 @@ def _apply_step(
                 "checkout has retained submodule history or unreadable modules",
             )
     if git and git.worktree:
-        private_refs = linked_private_refs_problem(src)
+        private_refs = linked_private_refs_problem(src) or linked_admin_lfs_problem(src)
         if private_refs:
             return False, private_refs
     remove(src, asdict(git) if git else None)

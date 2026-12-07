@@ -3750,5 +3750,68 @@ class ModuleRemotesAliasAlternatesFolderModesTests(Base):
         self.assertEqual(stat.S_IMODE(os.lstat(restored / "private").st_mode), 0o700)
 
 
+class FileURLAuthorityAndLinkedLfsTests(Base):
+    def test_authority_and_percent_escaped_local_remote_follow_move(self):
+        from urllib.parse import quote_from_bytes
+
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        server = session / "up stream.git"
+        git(session, "init", "--bare", str(server))
+        work = session / "checkout"
+        git(session, "clone", str(server), str(work))
+        git(work, "commit", "--allow-empty", "-m", "local data")
+        git(work, "push", "origin", "HEAD:main")
+        url = "file://localhost" + quote_from_bytes(os.fsencode(server))
+        git(work, "remote", "set-url", "origin", url)
+        cmd = ["git", "ls-remote", "origin", "refs/heads/main"]
+        expected = subprocess.check_output(cmd, cwd=work)
+        self.assertTrue(expected)
+        make_tree(session, {}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar"),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(session.exists())
+        copied = self.tmp / "lidar/session/checkout"
+        self.assertEqual(subprocess.check_output(cmd, cwd=copied), expected)
+
+    def test_linked_private_admin_lfs_payloads_keep_source_for_all_actions(self):
+        main = self.repo_with_remote()
+        linked = self.tmp / "roots/side"
+        git(main, "worktree", "add", "--detach", str(linked), "HEAD")
+        git(main, "config", "extensions.worktreeConfig", "true")
+        store = main / ".git/worktrees/side/private-lfs"
+        make_tree(store, {"objects/ab/x": b"private administrative payload"})
+        git(linked, "config", "--worktree", "lfs.storage", str(store))
+        make_tree(linked, {}, old=True)
+        g = dl.asdict(dl.git_info(str(linked), NO_PRS))
+        self.assertIn("Git LFS payloads", g["error"])
+        for action in ("save", "delete", "lidar"):
+            with self.subTest(action=action), mock.patch.object(
+                dl, "pr_states", NO_PRS
+            ):
+                ok, why = dl.apply_step(
+                    dl.Step(str(linked), action, g),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                )
+                self.assertFalse(ok, why)
+                self.assertIn("Git LFS payloads", why)
+                self.assertTrue(linked.exists())
+                self.assertEqual(
+                    (store / "objects/ab/x").read_bytes(),
+                    b"private administrative payload",
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
