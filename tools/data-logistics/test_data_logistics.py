@@ -3541,5 +3541,57 @@ class EffectiveLocalRemoteAndPrivateBundleTests(Base):
         self.assertTrue(dl.pack_is_whole(str(side), str(final)))
 
 
+class FortySeventhReviewRegressionTests(Base):
+    def test_pack_never_writes_through_an_existing_part_link(self):
+        src = self.tmp / "src"
+        make_tree(src, {"a.txt": b"a"})
+        victim = self.tmp / "victim.txt"
+        victim.write_text("keep me")
+        out = self.tmp / "out.tar"
+        os.symlink(victim, str(out) + ".part")
+        dl.pack(str(src), str(out), "src")
+        self.assertEqual(victim.read_text(), "keep me")
+        self.assertEqual(stat.S_IMODE(os.lstat(out).st_mode), 0o600)
+        self.assertIn("src/a.txt", dl.tar_manifest(str(out)))
+
+    def test_lfs_storage_with_trailing_space_is_checked_exactly(self):
+        work = self.repo_with_remote()
+        store = work / ".git/custom-lfs "
+        (store / "objects/ab").mkdir(parents=True)
+        (store / "objects/ab/x").write_bytes(b"payload")
+        git(work, "config", "lfs.storage", "custom-lfs ")
+        self.assertTrue(dl.has_lfs_objects(str(work), str((work / ".git").resolve())))
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertTrue(g.lfs_objects)
+        self.assertFalse(dl.can_delete(dl.Candidate(str(work), git=g))[0])
+
+    def test_linked_worktree_conditional_include_lost_keeps_the_source(self):
+        session = self.repo_with_remote("session")
+        linked = session / "linked"
+        git(session, "worktree", "add", "-q", "-b", "side", str(linked))
+        (session / ".git/info/exclude").write_text("linked/\n")
+        extra = self.tmp / "extra.inc"
+        extra.write_text('[remote "extra"]\n\turl = https://example.invalid/e\n')
+        admin = (session / ".git/worktrees/linked").resolve()
+        git(session, "config", f"includeIf.gitdir:{admin}.path", str(extra))
+        snapshot, _, problem = dl.config_include_snapshot(str(session))
+        self.assertEqual(problem, "")
+        self.assertIn(".git/worktrees/linked/config", snapshot)
+        make_tree(session, {}, old=True)
+        g = dl.asdict(dl.git_info(str(session), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(session), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertFalse(ok)
+        self.assertIn("worktrees/linked/config", why)
+        self.assertTrue(session.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

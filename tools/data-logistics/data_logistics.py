@@ -377,12 +377,14 @@ def has_lfs_objects(path: str, git_dir: str) -> bool:
 
     The store is <git dir>/lfs unless lfs.storage moves it; a relative lfs.storage is
     relative to the git directory (git lfs help config)."""
-    rc, storage = run(["git", "config", "--get", "lfs.storage"], cwd=path)
+    # NUL-terminated and unstripped: whitespace at either end is part of the path.
+    rc, storage = run(["git", "config", "--null", "--get", "lfs.storage"], cwd=path)
     if rc not in (0, 1):  # 1 means unset; anything else is a config that cannot be read
         return True
     stores = [os.path.join(git_dir or os.path.join(path, ".git"), "lfs")]
-    if rc == 0 and storage.strip():
-        custom = os.path.expanduser(storage.strip())
+    storage = storage.split("\0")[0]
+    if rc == 0 and storage:
+        custom = os.path.expanduser(storage)
         stores.append(os.path.join(git_dir, custom) if git_dir else custom)
     for store in stores:
         objects = os.path.join(store, "objects")
@@ -986,7 +988,16 @@ def config_include_snapshot(src: str) -> Tuple[Dict[str, List[str]], str, str]:
     root = os.path.realpath(src)
     snapshot = {}
     conditional = ""
-    for cfg in _include_scope_configs(root):
+    contexts = _include_scope_configs(root)
+    # Every linked worktree inside the folder reads the common configuration in its own
+    # git directory: an includeIf.gitdir: there can match it and not the main checkout.
+    # (The path names that git directory; the file itself need not exist.)
+    contexts += [
+        os.path.join(root, admin_rel, "config")
+        for _, admin_rel in inner_worktrees(root)
+        if os.path.basename(os.path.dirname(admin_rel)) == "worktrees"
+    ]
+    for cfg in dict.fromkeys(contexts):
         rel = os.path.relpath(cfg, root)
         entries = _effective_config_records(cfg)
         if entries is None:
@@ -1891,18 +1902,26 @@ class _NoHardLinks(dict):
 def pack(src: str, tar_path: str, arcroot: str) -> None:
     """Write src into one uncompressed tar at tar_path (via .part, then rename)."""
     import tarfile
+    import tempfile
 
-    part = tar_path + ".part"
-    # Owner-only from the first byte: the modes recorded inside the tar do not protect
-    # its contents, and the destination may be readable by others.
-    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(fd, 0o600)  # an existing .part keeps its old mode otherwise
-    with os.fdopen(fd, "wb") as raw, tarfile.open(
-        fileobj=raw, mode="w", format=tarfile.PAX_FORMAT
-    ) as tf:
-        tf.inodes = _NoHardLinks()
-        tf.add(src, arcname=arcroot)
-    os.replace(part, tar_path)
+    # A new, exclusively created, owner-only file: never open (and truncate) whatever
+    # already sits at a fixed .part name, which could be a symlink into other data, and
+    # never expose the contents (the modes inside the tar do not protect them).
+    fd, part = tempfile.mkstemp(
+        prefix=os.path.basename(tar_path) + ".",
+        suffix=".part",
+        dir=os.path.dirname(tar_path) or ".",
+    )
+    try:
+        with os.fdopen(fd, "wb") as raw, tarfile.open(
+            fileobj=raw, mode="w", format=tarfile.PAX_FORMAT
+        ) as tf:
+            tf.inodes = _NoHardLinks()
+            tf.add(src, arcname=arcroot)
+        os.replace(part, tar_path)
+    except BaseException:
+        os.unlink(part)
+        raise
 
 
 def tar_manifest(tar_path: str, arcroot: str = "") -> Dict[str, str]:
