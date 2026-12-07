@@ -2471,6 +2471,12 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     "0",
   );
   const marks = page.locator('[data-track-speed-milestones="car-a"]');
+  const [checkmarkFilter, warningFilter] = await marks.evaluate((mark) => [
+    getComputedStyle(mark, "::before").filter,
+    getComputedStyle(mark, "::after").filter,
+  ]);
+  assert.match(warningFilter, /drop-shadow\(rgb\(255, 255, 255\)/);
+  assert.equal(checkmarkFilter, warningFilter);
   const seekTrack = async (seconds) => {
     const point = await homeTimelinePoint(chart, seconds);
     await chart.dispatchEvent("pointerdown", {
