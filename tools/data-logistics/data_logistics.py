@@ -460,8 +460,8 @@ def hidden_tracked(path: str) -> List[str]:
 
 
 def external_worktrees(path: str, selected_root: Optional[str] = None) -> List[str]:
-    """Existing registered worktrees outside the selected folder (by default the repo).
-    They keep their commits and index in this Git store, so it must not go first.
+    """Registered worktrees outside the selected folder (by default the repo), present
+    or not. They keep their commits and index in this Git store, so it must not go first.
     """
     # -z: a path may itself contain a newline, which would split a line-based record.
     rc, out = run(["git", "worktree", "list", "--porcelain", "-z"], cwd=path)
@@ -476,9 +476,10 @@ def external_worktrees(path: str, selected_root: Optional[str] = None) -> List[s
         wt = os.path.realpath(fields[0][len("worktree ") :])
         locked = any(f == "locked" or f.startswith("locked ") for f in fields[1:])
         available = os.path.exists(wt)
-        # Git's lock specifically represents a worktree that may appear absent
-        # while its drive is offline. Its index and private refs are still live.
-        if (locked and not available) or (not _inside(wt, real) and available):
+        # A registration outside the folder counts whether or not its directory is
+        # there now: an offline volume (locked or not) leaves its index and private
+        # state in this Git store. Run git worktree prune yourself to drop a dead one.
+        if not _inside(wt, real) or (locked and not available):
             found.append(wt)
 
     return found

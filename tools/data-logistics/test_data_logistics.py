@@ -4590,5 +4590,20 @@ class RetainedModuleGitFileSettingTests(Base):
         self.assertTrue((work / "rules/ignore").exists())
 
 
+class UnlockedOfflineWorktreeTests(Base):
+    def test_unlocked_offline_worktree_keeps_its_repository(self):
+        main = self.repo_with_remote()
+        side = self.tmp / "vol/side"
+        side.parent.mkdir()
+        git(main, "worktree", "add", "-q", "--detach", str(side), "HEAD")
+        (side / "a.txt").write_text("staged only")
+        git(side, "add", "a.txt")
+        os.rename(self.tmp / "vol", self.tmp / "vol-offline")
+        g = dl.git_info(str(main), NO_PRS)
+        self.assertEqual(g.linked, [os.path.realpath(side)])
+        self.assertFalse(dl.can_delete(dl.Candidate(str(main), git=g))[0])
+        self.assertTrue((main / ".git/worktrees/side").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
