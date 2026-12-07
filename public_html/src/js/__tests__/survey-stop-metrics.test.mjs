@@ -86,6 +86,32 @@ test("excludes coasts from the minimum and breaks the speed trace at gaps", () =
   );
 });
 
+test("outgoing coasts preserve a clean observed passage while an internal coast breaks it", () => {
+  const analyse = (isCoasted) =>
+    analyseStopFrames(
+      Array.from({ length: 8 }, (_, index) => {
+        const coasted = isCoasted(index);
+        return frame(
+          index,
+          track("car", 3, {
+            x: index * 3,
+            vx: 3,
+            c: "car",
+            coasted,
+            speed_source: coasted ? "coasted" : "bumper",
+          }),
+        );
+      }),
+      { retainedHz: 1 },
+      { scoringArea: null },
+    )[0];
+  const coastedTail = analyse((index) => index >= 6);
+  assert.equal(coastedTail.clean, true);
+  assert.equal(coastedTail.end, 7);
+  assert.equal(coastedTail.samples.at(-1).usable, false);
+  assert.equal(analyse((index) => index === 3 || index >= 6).clean, false);
+});
+
 test("speed milestones record near-zero speed intervals and first speed hits for each box", () => {
   const at = (seconds, id, mph, changes) =>
     frame(

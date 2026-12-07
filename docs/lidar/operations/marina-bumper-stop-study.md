@@ -126,11 +126,69 @@ tracker kept its source identity across the side-on interval.
    held-out sites. Score signed speed error, stationary position jitter, false zero during creep,
    stop-to-departure latency, heading and length error, end-handoff overshoot, valid-measurement
    coverage and track continuity. Include side-on moving vehicles, occlusion, sparse distant
-   stops, reversals and turning vehicles before publishing a speed derived from this estimator.
+   stops, reversals and turning vehicles before enabling the estimator beyond the Marina publication.
 
 The production path is described in the [near-edge tracked-state plan](../../plans/lidar-near-edge-tracked-state-plan.md)
 and the [state-estimation plan](../../plans/lidar-state-estimation-plan.md). This diagnostic does
 not rerun or retune the pipeline. Its estimates are separate reads of the same frozen replay.
+
+## Marina publication replay
+
+The publication uses the opt-in [Marina profile](../../../config/profiles/marina-bumper-motion.json).
+It adds the bumper estimate after association and the box update. The tracker retains its raw
+positions, speed, lifecycle and observation support. The sensor-facing end contributes an observation
+of one body centre, using the signed half-length along a stable axis. The lateral coordinate uses a
+three-sample box-centre median. A box holds the supported stationary position until the measured end
+moves by more than 8 cm along the axis or 12 cm across it. Side-on and lost observations clear
+support. The same tracker ID can then reacquire an end and resume measured speed.
+
+The Web replay uses the highest supported observed bumper speed across native rotations for an
+eligible vehicle. A vehicle with no qualified bumper samples can use its highest observed tracker
+speed. The replay records which estimate supplied the peak and gives coasted samples no vote.
+The player uses the same part-local peak for the first and subsequent boxes. Its speed chart and
+ribbon still use the sampled speeds, including an observed 0 mph during a supported stop.
+The clean passage screen evaluates the observed span. It excludes interior support gaps
+and retains terminal coast rows in the replay.
+
+The replay retained 6,011 Web frames from 12,021 native rotations. It uses the same start,
+duration and coordinate frame as the previous publication. The 308 vehicle peaks all agree with
+the selected source's native-rotation maximum within the Web export's 0.01 m/s resolution.
+Of these, 293 use supported bumper measurements and 15 use observed tracker fallback. As one
+first-box check, track `1b` enters at 20.024 s with a 0 mph raw sample. Its box displays 29.23 mph
+from that first appearance.
+
+| Reviewed stop (new Web ID) | Supported zero / scored rotations | Tracker to bumper speed RMS (mph) | Raw to displayed box-centre span (cm) | Resumed measured motion (capture s) |
+| -------------------------- | --------------------------------: | --------------------------------: | ------------------------------------: | ----------------------------------: |
+| 3p (`3t`)                  |                           10 / 10 |                     0.099 → 0.000 |                            11.5 → 0.0 |                              96.824 |
+| 1cy (`1ds`)                |                           17 / 17 |                     0.122 → 0.000 |                             2.8 → 0.0 |                            1095.624 |
+
+Each stop stayed on one observed source ID through release. Box span is the largest pairwise
+horizontal distance in the scored window. In the southbound passage, the same ID carried
+22 supported observations over 32 rotations. The last supported incoming sample at 17.224 s had
+a −3.68 m/s range rate. Support resumed at 18.324 s at +8.89 m/s, with no bumper velocity
+reported through the side-on gap. The northbound ID had no qualifying bumper speed near its
+28.424 s handoff and resumed support at 30.324 s. It had 14 supported observations over the 47
+compared rotations.
+
+The [existing identity review](marina-broderick-track-continuity-audit.md) follows the same
+physical rows. All 14 source IDs used in its six merges and two exclusions were compared across
+their full retained lifetimes using the capture clock, raw state, dimensions, heading, class and
+coast flag. Three compact IDs needed a new binding, `2r` to `2s`, `3f` to `3g` and `s` to `t`.
+Grandma's track `13` also matched throughout. The survey derives lane-aligned display yaw from
+its own rows. The separately reviewed full-rate homepage recording keeps its original binding.
+
+The captured PCAP SHA-256 is
+`1d7d876b99ca3ea9a9374eb079f16ed63ea4fd57401ca9d55303f927db827d58`.
+The settled production replay recorded run `b3639a51-9d39-4b89-bdc8-1e56dbb69e24` from
+producer `26909640aeba8adfd3c9bdf9a3ebb8b9ec8b4361`. The VRLOG header and index SHA-256 is
+`a08bb7eb8443cf685185f2014bcfeaf49cb5ae25865446df9859222e03fa21e4`. The checked-in profile
+file SHA-256 is `f4aa6e7cee5462af1c7460f0f72b61a3d2269e9a64f7ec604ec7f452561b087f`.
+The native execution tuning hash is
+`sha256:f0ec48390e82b7e05ae3923c59a5578e89ae8922d4a037218aa853cc7734defe`.
+The Web part was exported by `a2f7b2f5bb1f824fb4110d18a1ec7f228cd7d739` at stride two.
+
+The release verifies repeatability on this recording. It contains no independent speed reference.
+Near-end support varies with viewpoint, range and occlusion, so the estimator remains opt-in.
 
 ## Reproduce
 

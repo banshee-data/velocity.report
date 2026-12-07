@@ -95,8 +95,8 @@ export async function mountSurveySite(
     featured?.id === params.get("track")
       ? featured
       : null;
-  const reviewedCards = reviewedRecording
-    ? new Map(config.marinaTrackCards)
+  const reviewedBoxYaws = reviewedRecording
+    ? new Map(config.marinaBoxYaws)
     : null;
   if (anglePreview)
     document.documentElement.classList.add("scene-angle-preview");
@@ -136,8 +136,8 @@ export async function mountSurveySite(
             : null,
         showSourceDiagnostics: replayDebug,
         reviewFrameFor: marinaTrackReview,
-        trackBoxYaw: reviewedCards
-          ? (id) => reviewedCards.get(String(id))?.[6]
+        trackBoxYaw: reviewedBoxYaws
+          ? (id) => reviewedBoxYaws.get(String(id))
           : undefined,
         orbitPreview: anglePreview,
         startPaused,

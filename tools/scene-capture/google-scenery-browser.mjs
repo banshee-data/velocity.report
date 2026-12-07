@@ -2266,6 +2266,15 @@ test("Marina track review uses mph and trail colours and filters playback by tra
       },
     }),
   );
+  await context.route("**/assets/part-000/timeline.json", async (route) => {
+    const summary = await (await route.fetch()).json();
+    await route.fulfill({
+      json: {
+        ...summary,
+        replay_vehicle_peaks_mps: { "car-a": 45 / MPS_TO_MPH },
+      },
+    });
+  });
   await context.route(
     "**/assets/part-000/frames/chunk_0000.ndjson.gz",
     (route) =>
@@ -2318,9 +2327,8 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   );
   await carSpeed.waitFor({ state: "attached" });
   assert.equal(await carSpeed.isVisible(), false);
-  assert.ok(
-    Math.abs(Number.parseFloat(await carSpeed.textContent()) - 12) < 0.011,
-  );
+  assert.equal(await carSpeed.textContent(), "45.00 mph");
+  assert.equal(await carSpeed.getAttribute("data-speed-tone"), "extreme");
   const roof = await carSpeed.evaluate((label) =>
     label.getBoundingClientRect().toJSON(),
   );
@@ -3363,7 +3371,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await filter.press("Enter");
   await sort.selectOption("minimum");
   await sort.press("Escape");
-  const reviewed = panel.locator('[data-stop-candidate="2r"]');
+  const reviewed = panel.locator('[data-stop-candidate="2s"]');
   const more = panel.getByRole("button", { name: "Show more tracks" });
   while (!(await reviewed.count()) && (await more.isVisible()))
     await more.press("Enter");
@@ -3371,7 +3379,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await reviewed.press("Enter");
   assert.match(
     await reviewed.getAttribute("aria-label"),
-    /maximum speed .*track 002r/,
+    /maximum speed .*track 002s/,
   );
   await page.evaluate(() => document.exitFullscreen());
   await page.locator('[data-survey-review-view="desktop"]').waitFor();
@@ -3408,7 +3416,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
 
   const other = panel
-    .locator('[data-stop-candidate]:not([data-stop-candidate="2r"])')
+    .locator('[data-stop-candidate]:not([data-stop-candidate="2s"])')
     .first();
   await other.press("Enter");
   assert.equal(await other.getAttribute("aria-pressed"), "true");

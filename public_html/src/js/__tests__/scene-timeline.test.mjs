@@ -6,7 +6,33 @@ import assert from "node:assert/strict";
 
 import { createTimelineStrip } from "../scene-timeline.js";
 import { MPS_TO_MPH } from "../survey-model.js";
-import { trackSpeedBand, trackSpeedCounts } from "../survey-track-speed.js";
+import {
+  replayVehiclePeak,
+  trackSpeedBand,
+  trackSpeedCounts,
+} from "../survey-track-speed.js";
+
+test("a vehicle's full-rate peak colours its first box without replacing sampled speed", () => {
+  const first = { id: "c", spd: 1.8, speed_source: "tracker_fallback" };
+  const stopped = { id: "c", spd: 0, speed_source: "bumper" };
+  const peaks = { c: 11.62 };
+  assert.equal(replayVehiclePeak(first, peaks), 11.62);
+  assert.equal(replayVehiclePeak(stopped, peaks), 11.62);
+  assert.equal(
+    trackSpeedBand(replayVehiclePeak(first, peaks), MPS_TO_MPH).key,
+    trackSpeedBand(replayVehiclePeak(stopped, peaks), MPS_TO_MPH).key,
+  );
+  assert.equal(stopped.spd, 0);
+});
+
+test("vehicle peaks are local to a part and keep a measured zero", () => {
+  const row = { id: "c", spd: 2 };
+  assert.equal(replayVehiclePeak(row, { c: 0 }), 0);
+  assert.equal(replayVehiclePeak(row, { c: 4 }), 4);
+  assert.equal(replayVehiclePeak(row, { d: 17 }), undefined);
+  assert.equal(replayVehiclePeak(row, { c: null }), undefined);
+  assert.equal(replayVehiclePeak(row, undefined), undefined);
+});
 
 /** A canvas stand-in that lets tests fire events and read attributes. */
 function fakeCanvas({ width = 600 } = {}) {

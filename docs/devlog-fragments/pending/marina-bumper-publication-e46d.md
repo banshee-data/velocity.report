@@ -1,0 +1,1 @@
+- Regenerated the Marina–Broderick survey from 12,021 native rotations. Both reviewed stops held an observed zero through the scored plateaux, and the Web viewer uses each vehicle's verified peak from its first box. The [publication replay](../../lidar/operations/marina-bumper-stop-study.md#marina-publication-replay) records the coverage and verified identity bindings.

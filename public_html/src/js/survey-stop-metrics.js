@@ -123,9 +123,14 @@ function continuity(rows, maxGap, scoringArea) {
 // Screen for discontinuities between retained estimates. These thresholds
 // select examples for the viewer and do not label physical stop outcomes.
 function cleanPass(samples) {
-  if (samples.at(-1).time - samples[0].time < MIN_CLEAN_SECONDS) return false;
+  // A predicted tail is outside the observed passage. Interior gaps still
+  // disqualify the example from the clean passage review.
+  const first = samples.findIndex(({ coasted }) => !coasted);
+  const last = samples.findLastIndex(({ coasted }) => !coasted);
+  if (first < 0 || samples[last].time - samples[first].time < MIN_CLEAN_SECONDS)
+    return false;
   let travelled = 0;
-  for (let i = 1; i < samples.length; i++) {
+  for (let i = first + 1; i <= last; i++) {
     const a = samples[i - 1];
     const b = samples[i];
     if (b.gap) return false;
