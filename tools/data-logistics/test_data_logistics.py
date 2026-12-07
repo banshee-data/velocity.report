@@ -4862,5 +4862,49 @@ class RemoteTrackedObjectsAndReturningAlternateTests(Base):
         )
 
 
+class IncomingWorktreeConfigTests(Base):
+    def test_core_worktree_only_in_config_worktree_keeps_its_tree(self):
+        root = self.tmp / "roots"
+        tree = root / "session/tree"
+        make_tree(tree, {"f.txt": b"f"})
+        admin = root / "admin.git"
+        git(root, "init", "-q", "--bare", str(admin))
+        git(root, "--git-dir", str(admin), "config", "core.bare", "false")
+        git(
+            root, "--git-dir", str(admin), "config", "extensions.worktreeConfig", "true"
+        )
+        git(
+            root,
+            "--git-dir",
+            str(admin),
+            "config",
+            "--worktree",
+            "core.worktree",
+            str(tree),
+        )
+        self.assertFalse(
+            subprocess.run(
+                ["git", "config", "--file", str(admin / "config"), "core.worktree"],
+                capture_output=True,
+            ).stdout
+        )
+        refs = dl.work_tree_reference(str(admin))
+        self.assertIn(str(admin / "config.worktree"), [r for r, _ in refs])
+        session = root / "session"
+        make_tree(session, {}, old=True)
+        result = dl.apply_plan(
+            [dl.Step(str(session), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(root)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(tree.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

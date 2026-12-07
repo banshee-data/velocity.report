@@ -2940,14 +2940,13 @@ def work_tree_reference(git_dir: str) -> List[Tuple[str, str]]:
     cfg = os.path.join(git_dir, "config")
     if not os.path.isfile(cfg):
         return []
-    rc, out = run(
-        ["git", "config", "--file", cfg, "--includes", "--get", "core.worktree"]
-    )
-    value = out.removesuffix("\n")
-    if rc or not value or "\0" in value:
+    # The effective value: with extensions.worktreeConfig, config.worktree overrides it.
+    value, _ = _relocation_config(cfg, "core.worktree")
+    if not value or "\0" in value:
         return []
     path = os.path.join(git_dir, os.path.expanduser(value))
-    return [(cfg, target) for target in link_targets(path)]
+    origin = _setting_file(cfg, "core.worktree")
+    return [(origin, target) for target in link_targets(path)]
 
 
 def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
