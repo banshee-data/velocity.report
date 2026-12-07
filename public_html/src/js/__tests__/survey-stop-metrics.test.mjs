@@ -77,7 +77,7 @@ test("excludes coasts from the minimum and breaks the speed trace at gaps", () =
   );
 });
 
-test("speed milestones use the first qualifying observed sample for each box", () => {
+test("speed milestones record stop intervals and first speed hits for each box", () => {
   const at = (seconds, id, mph, changes) =>
     frame(
       seconds,
@@ -96,16 +96,35 @@ test("speed milestones use the first qualifying observed sample for each box", (
     at(9, "a", 40),
     at(10, "a", 45),
     at(11, "b", 40),
+    at(14, "a", 0),
+    at(16, "a", 0),
+    at(17, "a", 0, { support: "coasted" }),
+    at(18, "a", 0),
   ];
   const candidates = analyseStopFrames(frames, { retainedHz: 1 });
   assert.deepEqual(
     trackSpeedMilestones(candidates, true),
     new Map([
-      ["a", { stoppedAt: 3, highAt: 6, extremeAt: 9 }],
+      [
+        "a",
+        {
+          stops: [
+            [3, 4],
+            [14, 14],
+            [16, 16],
+            [18, 18],
+          ],
+          highAt: 6,
+          extremeAt: 9,
+        },
+      ],
       ["b", { highAt: 11, extremeAt: 11 }],
     ]),
   );
-  assert.equal(trackSpeedMilestones(candidates, false).get("a").stoppedAt, 0);
+  assert.deepEqual(
+    trackSpeedMilestones(candidates, false).get("a").stops[0],
+    [0, 0],
+  );
 });
 
 test("unscored surveys measure extrema across retained observations at their own site", () => {

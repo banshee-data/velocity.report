@@ -466,7 +466,40 @@ const TRAIL_STYLES = {
 const SHORT_TRAIL_COLOUR = 0xff425a;
 const ZERO_MINIMUM_OUTLINE = trackSpeedBand(0).css;
 const FOREGROUND_BOX_ORDER = 1000;
+const STOP_MARK_BREATH = { rise: 0.8, fall: 2.8, peak: 1.6 };
+const SPEED_MARK_PULSE = { rise: 0.25, fall: 0.95, peak: 1.5 };
 const labelCorner = new THREE.Vector3();
+
+function milestonePulse(time, start, end, { rise, fall, peak }) {
+  const releaseAt = Math.max(start + rise, end);
+  const phase = Math.max(
+    0,
+    Math.min((time - start) / rise, 1 - (time - releaseAt) / fall, 1),
+  );
+  return 1 + (peak - 1) * Math.sin((phase * Math.PI) / 2) ** 2;
+}
+
+/** Keep the marks for the full pass and scale them from the replay clock. */
+export function speedMilestoneMarks(hit, time, reducedMotion) {
+  const warningAt = hit.extremeAt ?? hit.highAt;
+  const stop = hit.stops?.length ? "✅" : "";
+  const warning = hit.extremeAt != null ? "‼️" : hit.highAt != null ? "❗️" : "";
+  let stopScale = 1;
+  if (!reducedMotion) {
+    for (const [start, end] of hit.stops ?? []) {
+      if (start > time) break;
+      stopScale = Math.max(
+        stopScale,
+        milestonePulse(time, start, end, STOP_MARK_BREATH),
+      );
+    }
+  }
+  const warningScale =
+    !reducedMotion && warningAt != null
+      ? milestonePulse(time, warningAt, warningAt, SPEED_MARK_PULSE)
+      : 1;
+  return { stop, warning, stopScale, warningScale };
+}
 
 /** Anchors a badge to the roof or a projected box edge. */
 export function projectTrackLabel(projected, box, camera, edge = "roof") {
@@ -1661,6 +1694,7 @@ export async function mountScenePlayer({
   }
   const beamUp = new THREE.Vector3(...surveyBasis.up);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  on(reducedMotion, "change", markDirty);
   const speedBeamPhase = { value: 0 };
   let speedPulse = 1;
   let speedPulseTime = 0;
@@ -1969,15 +2003,12 @@ export async function mountScenePlayer({
     for (const [id, visual] of visuals) {
       const box = visual.edges;
       const hit = currentPart === 0 ? speedMilestones.get(String(id)) : null;
-      const stopped = time >= hit?.stoppedAt;
-      const warning =
-        time >= hit?.extremeAt ? "‼️" : time >= hit?.highAt ? "❗️" : "";
       let label = milestoneLabels.get(id);
       let left = Infinity;
       let right = -Infinity;
       let top = -Infinity;
       const opacity =
-        box.visible && (stopped || warning)
+        box.visible && hit
           ? sceneRangeOpacity(box.position.length()) * visual.opacity
           : 0;
       if (opacity) {
@@ -2009,9 +2040,16 @@ export async function mountScenePlayer({
         ui.labelLayer.appendChild(label);
         milestoneLabels.set(id, label);
       }
+      const { stop, warning, stopScale, warningScale } = speedMilestoneMarks(
+        hit,
+        time,
+        reducedMotion.matches,
+      );
       label.hidden = false;
-      label.dataset.stopMark = stopped ? "✅" : "";
+      label.dataset.stopMark = stop;
       label.dataset.speedMark = warning;
+      label.style.setProperty("--stop-mark-scale", stopScale);
+      label.style.setProperty("--speed-mark-scale", warningScale);
       label.style.left = `${((left + 1) * width) / 2}px`;
       label.style.top = `${((1 - top) * height) / 2}px`;
       label.style.width = `${((right - left) * width) / 2}px`;

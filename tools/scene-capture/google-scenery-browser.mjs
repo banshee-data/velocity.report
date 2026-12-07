@@ -811,12 +811,21 @@ test("home speed popups stay near the object, hold their band colour and fade", 
     .waitFor();
   await seek(minimumTime - 0.5, carStart);
   assert.equal(await minimum.count(), 0);
-  await seek(minimumTime + 0.5, carStart);
-  await minimum.waitFor();
   const stopMark = page.locator(
     '[data-track-speed-milestones="29"][data-stop-mark="✅"]',
   );
   await stopMark.waitFor();
+  assert.equal(
+    await stopMark.evaluate((mark) => getComputedStyle(mark, "::before").scale),
+    "1",
+  );
+  await seek(minimumTime + 0.5, carStart);
+  await minimum.waitFor();
+  assert.ok(
+    (await stopMark.evaluate((mark) =>
+      parseFloat(getComputedStyle(mark, "::before").scale),
+    )) > 1,
+  );
   assert.equal(await minimum.innerText(), "MIN MPH\n0");
   assert.equal(await minimum.getAttribute("aria-label"), "Minimum speed 0 mph");
   const [underTen, overTen] = await minimum.evaluate(async (badge) => {
@@ -2354,28 +2363,33 @@ test("Marina track review uses mph and trail colours and filters playback by tra
       buttons: 1,
     });
   };
-  const expectMarks = (stop, speed) =>
+  const expectMarks = (stopActive, speedActive, minimumStopScale = 1.01) =>
     page.waitForFunction(
-      ([stop, speed]) => {
+      ([stopActive, speedActive, minimumStopScale]) => {
         const marks = document.querySelector(
           '[data-track-speed-milestones="car-a"]',
         );
-        return !stop && !speed
-          ? !marks || marks.hidden
-          : marks &&
-              !marks.hidden &&
-              marks.dataset.stopMark === stop &&
-              marks.dataset.speedMark === speed;
+        if (!marks || marks.hidden) return false;
+        const stopScale = parseFloat(getComputedStyle(marks, "::before").scale);
+        const speedScale = parseFloat(getComputedStyle(marks, "::after").scale);
+        const stopPulses = stopScale > minimumStopScale;
+        const speedPulses = speedScale > 1.01;
+        return (
+          marks.dataset.stopMark === "✅" &&
+          marks.dataset.speedMark === "‼️" &&
+          stopPulses === stopActive &&
+          speedPulses === speedActive
+        );
       },
-      [stop, speed],
+      [stopActive, speedActive, minimumStopScale],
     );
-  await expectMarks("", "");
+  await expectMarks(false, false);
   await seekTrack(0.3);
-  await expectMarks("✅", "");
+  await expectMarks(true, false);
   await seekTrack(1.3);
-  await expectMarks("✅", "❗️");
-  await seekTrack(1.5);
-  await expectMarks("✅", "‼️");
+  await expectMarks(true, false, 1.4);
+  await seekTrack(1.55);
+  await expectMarks(true, true);
   const anchors = await marks.evaluate((element) => {
     const outline = element.parentElement.querySelector(
       ".scene-review-outline path",
@@ -2400,8 +2414,12 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   assert.equal(anchors.pointerEvents, "none");
   assert.equal(anchors.stop, '"✅"');
   assert.equal(anchors.warning, '"‼️"');
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expectMarks(false, false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expectMarks(true, true);
   await seekTrack(0.1);
-  await expectMarks("", "");
+  await expectMarks(false, false);
   await page.locator("#scene-timeline").press("Home");
   const viewport = page.locator("#scene-canvas");
   const viewBounds = await viewport.boundingBox();

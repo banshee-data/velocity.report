@@ -164,11 +164,12 @@ for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderi
 minimum uses the reviewed scoring area. Surveys without a scoring area use the full track
 for the minimum.
 
-The top-left corner shows ✅ once the box has a recorded speed below 0.01 mph. In the
-reviewed Marina–Broderick replay this sample must be inside the scoring box. The top-right
-corner shows ❗️ from the first sample at or above 30 mph and ‼️ from the first at or above
-40 mph. The icons stay with the box for the rest of its pass and clear when you scrub
-back before the qualifying sample.
+Corner icons stay visible for the whole track. The top-left ✅ marks tracks with a recorded
+speed below 0.01 mph. In the reviewed Marina–Broderick replay this sample must be inside the
+scoring box. The check swells as the stop begins, stays enlarged if the stop lasts and
+settles slowly afterwards. The top-right ❗️ marks a track that reached 30 mph, or ‼️ if it
+reached 40 mph. The warning pulses at the first sample that reaches its threshold. Scrubbing
+replays the pulse at the corresponding time, and reduced motion keeps the icons steady.
 
 The full survey starts its track chart at zero so the initial ramp is available for
 inspection. When the export records coasting, both charts end before the final

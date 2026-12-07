@@ -22,6 +22,7 @@ import {
   SPEED_BAND_DIM_OPACITY,
   speedBandOpacity,
   speedBandTracks,
+  speedMilestoneMarks,
 } from "../scene-player.js";
 import { toSceneY } from "../scene-coords.js";
 import { SCENE_COLOURS, surveyTrackColour } from "../scene-colours.js";
@@ -105,6 +106,27 @@ test("Chase labels soften roof jitter by elapsed time and cap their lag", () => 
   assert.ok(roof.y - anchor.y <= 3);
   assert.equal(dampTrackLabel(anchor, roof.x, roof.y, 600), false);
   assert.deepEqual(anchor, { ...roof, time: 600 });
+});
+
+test("speed marks persist and only the corresponding threshold pulses", () => {
+  const hit = { stops: [[10, 18]], highAt: 3, extremeAt: 5 };
+  const still = { stop: "✅", warning: "‼️", stopScale: 1, warningScale: 1 };
+  assert.deepEqual(speedMilestoneMarks(hit, 0), still);
+  assert.deepEqual(speedMilestoneMarks(hit, 3.25), still);
+  assert.equal(speedMilestoneMarks(hit, 5.25).warningScale, 1.5);
+  assert.deepEqual(speedMilestoneMarks(hit, 6.25), still);
+  assert.equal(speedMilestoneMarks(hit, 12).stopScale, 1.6);
+  assert.equal(speedMilestoneMarks(hit, 18).stopScale, 1.6);
+  assert.ok(speedMilestoneMarks(hit, 19).stopScale > 1);
+  assert.deepEqual(speedMilestoneMarks(hit, 21), still);
+  assert.deepEqual(speedMilestoneMarks(hit, 15, true), still);
+
+  const high = { highAt: 0 };
+  assert.equal(speedMilestoneMarks(high, 0).warning, "❗️");
+  assert.equal(speedMilestoneMarks(high, 0.25).warningScale, 1.5);
+  const briefStop = { stops: [[0, 0]] };
+  assert.ok(speedMilestoneMarks(briefStop, 2).stopScale > 1);
+  assert.equal(speedMilestoneMarks(briefStop, 3.7).stopScale, 1);
 });
 
 describe("buildTrailHistories", () => {

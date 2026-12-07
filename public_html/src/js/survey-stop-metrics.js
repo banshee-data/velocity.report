@@ -252,20 +252,40 @@ export function analyseStopFrames(
   });
 }
 
-/** First observed hit per drawn box, in replay time and before speed formatting. */
+/** Observed stop intervals and first speed hits per drawn box, in replay time. */
 export function trackSpeedMilestones(tracks, scoredSite) {
   const hits = new Map();
   const stoppedSpeed = 0.01 / MPS_TO_MPH;
   const highSpeed = SPEED_HARM_BY_KEY.high.from / MPS_TO_MPH;
   const extremeSpeed = SPEED_HARM_BY_KEY.extreme.from / MPS_TO_MPH;
   for (const { samples } of tracks) {
-    for (const { id, time, speed, usable, coasted, inMinimumBox } of samples) {
-      if (!usable || coasted) continue;
-      const stopped = speed < stoppedSpeed && (!scoredSite || inMinimumBox);
-      const high = speed >= highSpeed;
+    let stop;
+    let stopId;
+    for (const {
+      id,
+      time,
+      speed,
+      usable,
+      coasted,
+      inMinimumBox,
+      gap,
+    } of samples) {
+      const observed = usable && !coasted;
+      const stopped =
+        observed && speed < stoppedSpeed && (!scoredSite || inMinimumBox);
+      const high = observed && speed >= highSpeed;
+      if (!stopped || gap || stopId !== id) stop = undefined;
       if (!stopped && !high) continue;
       const hit = hits.get(id) ?? {};
-      if (stopped) hit.stoppedAt ??= time;
+      if (stopped) {
+        if (stop) {
+          stop[1] = time;
+        } else {
+          stop = [time, time];
+          stopId = id;
+          (hit.stops ??= []).push(stop);
+        }
+      }
       if (high) hit.highAt ??= time;
       if (speed >= extremeSpeed) hit.extremeAt ??= time;
       hits.set(id, hit);
