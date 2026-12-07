@@ -147,6 +147,8 @@ eligible vehicle. A vehicle with no qualified bumper samples can use its highest
 speed. The replay records which estimate supplied the peak and gives coasted samples no vote.
 The player uses the same part-local peak for the first and subsequent boxes. Its speed chart and
 ribbon still use the sampled speeds, including an observed 0 mph during a supported stop.
+The clean passage screen evaluates the observed span. It excludes interior support gaps
+and retains terminal coast rows in the replay.
 
 The replay retained 6,011 Web frames from 12,021 native rotations. It uses the same start,
 duration and coordinate frame as the previous publication. The 308 vehicle peaks all agree with
