@@ -4099,5 +4099,65 @@ class LfsStorageThroughSourceAliasTests(Base):
         self.assertTrue(os.path.isfile(os.path.join(got, "objects/ab/x")))
 
 
+class RemoteAliasStashRefsAndRemovalModeTests(Base):
+    def test_remote_through_source_alias_is_pinned(self):
+        work = self.repo_with_remote()
+        os.symlink(self.tmp / "remote.git", work / "alias")
+        (work / ".git/info/exclude").write_text("alias\n")
+        git(work, "remote", "set-url", "origin", str(work / "alias"))
+        self.assertTrue(dl.inner_remote_urls(str(work)))
+        make_tree(work, {}, old=True)
+        g = dl.asdict(dl.git_info(str(work), NO_PRS))
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            ok, why = dl.apply_step(
+                dl.Step(str(work), "lidar", g),
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                links=[],
+            )
+        self.assertTrue(ok, why)
+        self.assertFalse(work.exists())
+        git(self.tmp / "lidar/wt", "ls-remote", "origin")
+
+    def test_save_refuses_and_keeps_an_existing_stash_namespace_ref(self):
+        work = self.repo_with_remote()
+        git(work, "commit", "-q", "--allow-empty", "-m", "only here")
+        git(work, "update-ref", "refs/data-logistics-stash/0", "HEAD")
+        git(work, "reset", "-q", "--hard", "HEAD^")
+        held = dl.run(["git", "rev-parse", "refs/data-logistics-stash/0"], cwd=work)
+        (work / "a.txt").write_text("stashed")
+        git(work, "stash", "-q")
+        out = self.tmp / "out.bundle"
+        refs = dl.unpushed_refs(False, dl.stash_commits(str(work)))
+        _, problem = dl.bundle_unpushed(str(work), refs, str(out))
+        self.assertIn("refs/data-logistics-stash/", problem)
+        self.assertEqual(
+            dl.run(["git", "rev-parse", "refs/data-logistics-stash/0"], cwd=work), held
+        )
+
+    def test_removal_adds_owner_bits_only(self):
+        tree = self.tmp / "gone"
+        (tree / "private").mkdir(parents=True)
+        (tree / "private/secret").write_text("s")
+        (tree / "readonly").mkdir()
+        (tree / "readonly/f").write_text("f")
+        os.chmod(tree / "private", 0o700)
+        os.chmod(tree / "readonly", 0o500)
+        seen = {}
+        real_rmtree = shutil.rmtree
+
+        def rmtree(path, *a, **kw):
+            for name in ("private", "readonly"):
+                seen[name] = stat.S_IMODE(os.lstat(os.path.join(path, name)).st_mode)
+            return real_rmtree(path, *a, **kw)
+
+        with mock.patch.object(dl.shutil, "rmtree", rmtree):
+            dl.remove(str(tree), None)
+        self.assertEqual(seen, {"private": 0o700, "readonly": 0o700})
+        self.assertFalse(tree.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -785,7 +785,10 @@ def inner_remote_urls(src: str) -> List[Tuple[str, str, str, str]]:
                 continue  # no checkout to resolve it from; git would not either
             target = os.path.realpath(os.path.join(base, path))
             inside = _inside(target, root)
-            if not (inside if os.path.isabs(path) else not inside):
+            # An absolute path through a symlink in the folder (alias -> an outside
+            # repository) breaks with the source even though its target is elsewhere.
+            through = os.path.isabs(path) and _path_through(path, root)
+            if not (through or (inside if os.path.isabs(path) else not inside)):
                 continue
             holder = (
                 os.path.realpath(os.path.join(git_dir, origin[len("file:") :]))
@@ -920,6 +923,9 @@ def check_local_remotes(src: str, dest: str, snapshot: Dict[str, dict]) -> str:
         }
         if _effective_local_remotes(os.path.join(real, rel)) != expected:
             return f"effective local Git remote changes after relocation for {rel}; keep the source"
+        spelt = _effective_local_remotes(os.path.join(real, rel), resolve=False) or {}
+        if any(_path_through(p, root) for paths in spelt.values() for p in paths):
+            return f"a copied Git remote still runs through the source for {rel}; keep the source"
     return ""
 
 
@@ -2036,8 +2042,13 @@ def remove(c_path: str, git: Optional[dict]) -> None:
         for name in dirs:
             if os.path.islink(os.path.join(d, name)):
                 continue  # chmod would follow the link to a directory outside the tree
+            p = os.path.join(d, name)
             try:
-                os.chmod(os.path.join(d, name), 0o755)
+                # Owner bits only: widening to 0755 would expose what a private folder
+                # protects for as long as the walk and removal take, or for good on error.
+                mode = stat.S_IMODE(os.lstat(p).st_mode)
+                if mode & stat.S_IRWXU != stat.S_IRWXU:
+                    os.chmod(p, mode | stat.S_IRWXU)
             except OSError:
                 pass
     shutil.rmtree(c_path)
@@ -2844,19 +2855,35 @@ def _create_verified_bundle(src: str, refs: List[str], path: str) -> Tuple[int, 
         if len(r) == 40 and all(c in "0123456789abcdef" for c in r)
     ]
     tips = [r for r in refs[:cut] if r not in shas]
-    for i, sha in enumerate(shas):
-        run(["git", "update-ref", f"{STASH_REF}{i}", sha], cwd=src)
+    created: List[Tuple[str, str]] = []
     if shas:
-        tips.append(f"--glob={STASH_REF}*")
+        # The bundle's stash refs keep fixed names for the documented restore, so refuse
+        # rather than overwrite (and then delete) a ref the checkout already holds there.
+        rc, held = run(
+            ["git", "for-each-ref", "--format=%(refname)", STASH_REF], cwd=src
+        )
+        if rc or held.strip():
+            return count, (
+                f"the checkout already has refs under {STASH_REF}, which saving stash "
+                "entries would overwrite - rename them first"
+            )
     try:
+        for i, sha in enumerate(shas):
+            ref = f"{STASH_REF}{i}"
+            # An empty old value creates the ref only if it does not exist yet.
+            if run(["git", "update-ref", ref, sha, ""], cwd=src)[0]:
+                return count, f"could not create the temporary ref {ref}"
+            created.append((ref, sha))
+        if shas:
+            tips.append(f"--glob={STASH_REF}*")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         rc, _ = run(
             ["git", "bundle", "create", path, *tips, *refs[cut:]], cwd=src, timeout=600
         )
     finally:
-        for i in range(len(shas)):
-            run(["git", "update-ref", "-d", f"{STASH_REF}{i}"], cwd=src)
-        if shas:  # git leaves the emptied ref directory behind
+        for ref, sha in created:  # only refs this call made, and only if unchanged
+            run(["git", "update-ref", "-d", ref, sha], cwd=src)
+        if created:  # git leaves the emptied ref directory behind
             _, d = run(
                 ["git", "rev-parse", "--path-format=absolute", "--git-path", STASH_REF],
                 cwd=src,
