@@ -29,8 +29,11 @@ function replayTrack(track) {
 module.exports = async () => {
   const { analyseStopFrames, captureCadence, trackSpeedMilestones } =
     await import("../js/survey-stop-metrics.js");
-  const { marinaHomepageTrackReview } =
-    await import("../js/marina-track-review.js");
+  const {
+    marinaHomepageTrackReview,
+    marinaSurveyEncounterId,
+    marinaTrackReview,
+  } = await import("../js/marina-track-review.js");
   const { formatSurveyTrackId } = await import("../js/survey-model.js");
   const { marinaCrossingEncounter } =
     await import("../js/marina-crossing-encounter.js");
@@ -70,6 +73,31 @@ module.exports = async () => {
     throw new Error(
       "The Marina–Broderick replay is missing Grandma’s pedestrian track (13).",
     );
+  const publishedPart = path.join(dir, "../../assets/part-000");
+  const publishedHeader = JSON.parse(
+    fs.readFileSync(path.join(publishedPart, "header.json"), "utf8"),
+  );
+  const publishedReview = marinaTrackReview(publishedHeader);
+  function* reviewedPublishedFrames() {
+    const { chunks } = JSON.parse(
+      fs.readFileSync(path.join(publishedPart, "index.json"), "utf8"),
+    );
+    for (const frame of timelineFrames(publishedPart, chunks)) {
+      yield publishedReview(frame);
+    }
+  }
+  // The two exports allocate compact IDs independently, even at the same
+  // capture time. Derive the survey's display yaw from its own observations.
+  const publishedBoxYaws = publishedReview
+    ? analyseStopFrames(
+        reviewedPublishedFrames(),
+        captureCadence(publishedHeader),
+        { joinFragments: false },
+      ).flatMap((track) => {
+        const yaw = marinaStraightBoxYaw(track);
+        return Number.isFinite(yaw) ? [[track.id, yaw]] : [];
+      })
+    : [];
   // The curated cars and reviewed encounter belong to this recording.
   const encounterCar = tracks.find(({ id }) => id === "2r");
   const encounter =
@@ -90,6 +118,7 @@ module.exports = async () => {
       trackMinimum: car.trackMinimum,
     };
   });
+  const publishedEncounterId = marinaSurveyEncounterId(publishedHeader);
   return {
     siteId: site.id,
     surveyPage: site.page,
@@ -123,6 +152,11 @@ module.exports = async () => {
       },
     ],
     featuredTrack: { ...replayTrack(granny), trackMaximum: null },
+    publishedBoxYaws,
+    publishedReviewedEncounter:
+      encounter && publishedEncounterId
+        ? { id: publishedEncounterId, data: encounter }
+        : null,
     openingTracks,
     reviewedEncounter: encounter
       ? { id: encounterCar.id, data: encounter }
