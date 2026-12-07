@@ -96,3 +96,11 @@
   src: url("../vendor/fonts/eb-garamond/eb-garamond-latin-500-normal.woff2")
     format("woff2");
 }
+
+@font-face {
+  font-family: "Tiny5";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../vendor/fonts/tiny5/tiny5-latin-400-normal.woff2") format("woff2");
+}

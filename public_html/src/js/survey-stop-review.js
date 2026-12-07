@@ -23,6 +23,7 @@ import {
   TRACK_METRIC_MIN_PEAK_MPH,
   TRACK_REVIEW_METRICS,
   trackMetricDistribution,
+  trackSpeedMilestones,
 } from "./survey-stop-metrics.js";
 
 const PAGE = 60;
@@ -381,7 +382,6 @@ export function mountStopReview(
   const plot = find("chart");
   const plotPanel = plot.closest(".stop-review__plot");
   const plotTitle = find("chart-title");
-  const plotSummary = find("chart-summary");
   const part = session.parts[0];
   const cadence = captureCadence(part.header);
   let candidates = null;
@@ -483,16 +483,6 @@ export function mountStopReview(
     timeToX = result.x;
     xToTime = result.timeAt;
     playhead = plot.querySelector("[data-stop-playhead]");
-    plotSummary.hidden = !track;
-    const sample = track && metric.sample(track);
-    const lane =
-      sample?.lane && metric.key === "minimum" ? ` · ${sample.lane}` : "";
-    const scope = lane || ` · ${metric.scope(scoredSite).toLowerCase()}`;
-    plotSummary.textContent = sample
-      ? `${metric.label} ${formatTrackSpeed(sample.speed * MPS_TO_MPH)}${scope} · ${n(sample.time - track.start, 1)} s into track`
-      : track
-        ? `No usable samples · ${metric.scope(scoredSite).toLowerCase()}`
-        : "No track selected.";
     updatePlayhead(session.playback.snapshot().seconds);
   }
 
@@ -978,6 +968,9 @@ export function mountStopReview(
       joinFragments: scoredSite,
       scoringArea: scoredSite ? MARINA_SCORING_AREA : null,
     });
+    session.interaction.setSpeedMilestones(
+      trackSpeedMilestones(candidates, scoredSite),
+    );
     session.interaction.setSpeedEvents(
       candidates.flatMap((track) => {
         if (track.ids.includes(featuredTrackId)) return [];

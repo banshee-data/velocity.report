@@ -63,8 +63,8 @@ the next survey when both recordings have checked placement. Attribution follows
 tiles during the flight. A full page load needs separate activation.
 
 Under **Layers → Google 3D imagery**, **Corner view** shows imagery in a lower-right triangle
-with the independent scene visible elsewhere. The divider starts two-thirds of the way left
-from the lower-right corner and ends five-sixths of the way up the right edge. Both sides share
+with the independent scene visible elsewhere. The divider starts beside the play/pause button
+and rises to the right at 45° on screen until it meets the top or right edge. Both sides share
 the same camera and replay clock. Corner view starts off on each survey.
 
 Under **Layers → Google 3D imagery**, **Aerial cutaway** starts off at every site, including
@@ -163,6 +163,15 @@ appear for selected or hovered subjects. Minimum and maximum callouts follow the
 for 5 and 3 seconds respectively, followed by a 600 ms fade. At Marina–Broderick the
 minimum uses the reviewed scoring area. Surveys without a scoring area use the full track
 for the minimum.
+
+Corner icons stay visible for the whole track. The top-left ✅ marks a measured speed
+below 0.01 mph. In the reviewed Marina–Broderick replay, that sample must fall inside the
+minimum-speed area. The icon grows as the recorded speed falls below the threshold,
+stays enlarged during a sustained near-zero reading and settles slowly afterwards.
+The top-right ❗️ marks a track that reached 30 mph, or ‼️ if it reached 40 mph. The warning
+pulses at the first sample that reaches its threshold. Scrubbing replays each pulse at
+the corresponding time, and reduced motion keeps the icons steady. The replay speed
+legend shows all three icons and lists the measured-speed threshold below the green band.
 
 The full survey starts its track chart at zero so the initial ramp is available for
 inspection. When the export records coasting, both charts end before the final

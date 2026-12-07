@@ -27,7 +27,7 @@ function replayTrack(track) {
 }
 
 module.exports = async () => {
-  const { analyseStopFrames, captureCadence } =
+  const { analyseStopFrames, captureCadence, trackSpeedMilestones } =
     await import("../js/survey-stop-metrics.js");
   const { marinaHomepageTrackReview } =
     await import("../js/marina-track-review.js");
@@ -127,6 +127,7 @@ module.exports = async () => {
     reviewedEncounter: encounter
       ? { id: encounterCar.id, data: encounter }
       : null,
+    speedMilestones: [...trackSpeedMilestones(tracks, true)],
     trackCards: tracks.map((track) => {
       const { id, start, end } = track;
       const minimum = id === granny.id ? null : track.trackMinimum;

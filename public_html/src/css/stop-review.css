@@ -58,6 +58,35 @@
 .scene-label[data-track-focused] {
   box-shadow: 0 0 0 2px #fff;
 }
+.scene-speed-milestones {
+  position: absolute;
+  z-index: 1000004;
+  height: 1em;
+  transform: translateY(-100%);
+  pointer-events: none;
+  font:
+    1rem/1 "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+}
+.scene-speed-milestones::before,
+.scene-speed-milestones::after {
+  position: absolute;
+  bottom: 2px;
+}
+.scene-speed-milestones::before {
+  content: attr(data-near-zero-mark);
+  right: 100%;
+  scale: var(--near-zero-mark-scale, 1);
+  transform-origin: bottom right;
+}
+.scene-speed-milestones::after {
+  content: attr(data-speed-mark);
+  left: 100%;
+  scale: var(--speed-mark-scale, 1);
+  transform-origin: bottom left;
+}
 .stop-counted-samples {
   stroke: var(--site-chart-counted, #66d9d0);
   stroke-width: 1.5;
@@ -106,6 +135,26 @@
   transform: translateX(-50%);
   text-align: center;
   z-index: 1000000;
+}
+:is(.home-survey__labels, .scene-page) .scene-label[data-track-minimum-popup] {
+  display: grid;
+  padding: 0.08rem 0.2rem;
+  line-height: 1.08;
+  text-align: center;
+}
+.scene-label__speed-value {
+  min-inline-size: 1.5rem;
+}
+/* The number sizes the grid column; the caption scales within that width. */
+.scene-label__speed-caption {
+  container-type: inline-size;
+}
+.scene-label__speed-caption > span {
+  display: block;
+  font:
+    400 clamp(0.375rem, 27cqi, 0.625rem) / 1 "Tiny5",
+    var(--mono);
+  letter-spacing: 0;
 }
 .scene-page .scene-label--speed-event[data-adjacent-speed-event] {
   transform: translateX(0.35rem);

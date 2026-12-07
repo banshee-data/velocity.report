@@ -52,6 +52,7 @@ import {
 import { MPS_TO_MPH, formatSurveyTrackId } from "./survey-model.js";
 import { SPEED_HARM_HIGH_MPH } from "./speed-harm.js";
 import {
+  TRACK_SPEED_MARKS,
   formatTrackSpeed,
   hasSampledTrackSpeed,
   trackSpeedBand,
@@ -466,7 +467,47 @@ const TRAIL_STYLES = {
 const SHORT_TRAIL_COLOUR = 0xff425a;
 const ZERO_MINIMUM_OUTLINE = trackSpeedBand(0).css;
 const FOREGROUND_BOX_ORDER = 1000;
+const NEAR_ZERO_MARK_BREATH = { rise: 0.8, fall: 2.8, peak: 1.6 };
+const SPEED_MARK_PULSE = { rise: 0.25, fall: 0.95, peak: 1.5 };
 const labelCorner = new THREE.Vector3();
+
+function milestonePulse(time, start, end, { rise, fall, peak }) {
+  const releaseAt = Math.max(start + rise, end);
+  const phase = Math.max(
+    0,
+    Math.min((time - start) / rise, 1 - (time - releaseAt) / fall, 1),
+  );
+  return 1 + (peak - 1) * Math.sin((phase * Math.PI) / 2) ** 2;
+}
+
+/** Keep the marks for the full pass and scale them from the replay clock. */
+export function speedMilestoneMarks(hit, time, reducedMotion) {
+  const warningAt = hit.extremeAt ?? hit.highAt;
+  const nearZero = hit.nearZeroIntervals?.length
+    ? TRACK_SPEED_MARKS.nearZero
+    : "";
+  const warning =
+    hit.extremeAt != null
+      ? TRACK_SPEED_MARKS.extreme
+      : hit.highAt != null
+        ? TRACK_SPEED_MARKS.high
+        : "";
+  let nearZeroScale = 1;
+  if (!reducedMotion) {
+    for (const [start, end] of hit.nearZeroIntervals ?? []) {
+      if (start > time) break;
+      nearZeroScale = Math.max(
+        nearZeroScale,
+        milestonePulse(time, start, end, NEAR_ZERO_MARK_BREATH),
+      );
+    }
+  }
+  const warningScale =
+    !reducedMotion && warningAt != null
+      ? milestonePulse(time, warningAt, warningAt, SPEED_MARK_PULSE)
+      : 1;
+  return { nearZero, warning, nearZeroScale, warningScale };
+}
 
 /** Anchors a badge to the roof or a projected box edge. */
 export function projectTrackLabel(projected, box, camera, edge = "roof") {
@@ -1661,6 +1702,7 @@ export async function mountScenePlayer({
   }
   const beamUp = new THREE.Vector3(...surveyBasis.up);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  on(reducedMotion, "change", markDirty);
   const speedBeamPhase = { value: 0 };
   let speedPulse = 1;
   let speedPulseTime = 0;
@@ -1777,6 +1819,8 @@ export async function mountScenePlayer({
   let labelWidth;
   let labelHeight;
   const speedEvents = new Map();
+  let speedMilestones = new Map(ui.speedMilestones);
+  const milestoneLabels = new Map();
   function setSpeedEvents(events) {
     speedEvents.clear();
     for (const event of events) {
@@ -1917,13 +1961,23 @@ export async function mountScenePlayer({
             const el = trackLabelButton(event.id);
             el.className = "scene-label scene-label--speed-event";
             el.title = `View the speed graph for track ${formatSurveyTrackId(event.id)}`;
-            if (isMinimum) el.dataset.trackMinimumPopup = event.id;
-            else el.dataset.trackMaximumPopup = event.id;
-            el.append(
-              `${event.kind} `,
-              document.createElement("br"),
-              formatTrackSpeed(event.speed * MPS_TO_MPH),
-            );
+            const speed = formatTrackSpeed(event.speed * MPS_TO_MPH);
+            if (isMinimum) {
+              el.dataset.trackMinimumPopup = event.id;
+              const caption = document.createElement("span");
+              caption.className = "scene-label__speed-caption";
+              const unit = document.createElement("span");
+              unit.textContent = "MIN MPH";
+              caption.appendChild(unit);
+              const value = document.createElement("span");
+              value.className = "scene-label__speed-value";
+              value.textContent = speed.replace(/ mph$/, "");
+              el.setAttribute("aria-label", `Minimum speed ${speed}`);
+              el.append(caption, value);
+            } else {
+              el.dataset.trackMaximumPopup = event.id;
+              el.append(`${event.kind} `, document.createElement("br"), speed);
+            }
             const colour = trackSpeedBand(event.speed, MPS_TO_MPH).css;
             el.setAttribute("data-speed-badge", "");
             el.style.borderColor = colour;
@@ -1949,6 +2003,62 @@ export async function mountScenePlayer({
       if (active.has(event)) continue;
       el.remove();
       speedEventLabels.delete(event);
+    }
+  }
+
+  function positionSpeedMilestones(camera, width, height) {
+    const time = state.seconds;
+    for (const [id, visual] of visuals) {
+      const box = visual.edges;
+      const hit = currentPart === 0 ? speedMilestones.get(String(id)) : null;
+      let label = milestoneLabels.get(id);
+      let left = Infinity;
+      let right = -Infinity;
+      let top = -Infinity;
+      const opacity =
+        box.visible && hit
+          ? sceneRangeOpacity(box.position.length()) * visual.opacity
+          : 0;
+      if (opacity) {
+        // Project the corners of the box being drawn, including its interpolated pose.
+        const corners = box.geometry.getAttribute("position");
+        for (let i = 0; i < corners.count; i++) {
+          projected
+            .fromBufferAttribute(corners, i)
+            .applyMatrix4(box.matrixWorld)
+            .project(camera);
+          if (Math.abs(projected.z) > 1) {
+            top = Infinity;
+            break;
+          }
+          left = Math.min(left, projected.x);
+          right = Math.max(right, projected.x);
+          top = Math.max(top, projected.y);
+        }
+      }
+      const visible = Math.abs(top) <= 1 && left <= 1 && right >= -1;
+      if (!visible) {
+        if (label) label.hidden = true;
+        continue;
+      }
+      if (!label) {
+        label = document.createElement("span");
+        label.className = "scene-speed-milestones";
+        label.dataset.trackSpeedMilestones = id;
+        ui.labelLayer.appendChild(label);
+        milestoneLabels.set(id, label);
+      }
+      const { nearZero, warning, nearZeroScale, warningScale } =
+        speedMilestoneMarks(hit, time, reducedMotion.matches);
+      label.hidden = false;
+      label.dataset.nearZeroMark = nearZero;
+      label.dataset.speedMark = warning;
+      label.style.setProperty("--near-zero-mark-scale", nearZeroScale);
+      label.style.setProperty("--speed-mark-scale", warningScale);
+      label.style.left = `${((left + 1) * width) / 2}px`;
+      label.style.top = `${((1 - top) * height) / 2}px`;
+      label.style.width = `${((right - left) * width) / 2}px`;
+      label.style.opacity = String(opacity);
     }
   }
 
@@ -2076,6 +2186,8 @@ export async function mountScenePlayer({
       el.style.top = `${y}px`;
     }
     positionTrackAnnotations(camera, w, h);
+    if (milestoneLabels.size || speedMilestones.size)
+      positionSpeedMilestones(camera, w, h);
   }
 
   /** Drops every box, trail and label. Used at a part change and at a wrap. */
@@ -2091,6 +2203,8 @@ export async function mountScenePlayer({
     labels.clear();
     for (const el of speedEventLabels.values()) el.remove();
     speedEventLabels.clear();
+    for (const el of milestoneLabels.values()) el.remove();
+    milestoneLabels.clear();
     featuredName?.remove();
     featuredName = featuredVisual = undefined;
     for (const path of outlinePaths ?? []) path.removeAttribute("d");
@@ -2349,6 +2463,8 @@ export async function mountScenePlayer({
         visuals.delete(id);
         labels.get(id)?.remove();
         labels.delete(id);
+        milestoneLabels.get(id)?.remove();
+        milestoneLabels.delete(id);
       }
     }
     clearFollowing();
@@ -3439,6 +3555,10 @@ export async function mountScenePlayer({
   session.interaction = {
     trackAt,
     setSpeedEvents,
+    setSpeedMilestones(hits) {
+      speedMilestones = hits;
+      markDirty();
+    },
     setTrackSelection(callback) {
       onTrackSelection = callback;
       markDirty();
@@ -3669,6 +3789,7 @@ export async function mountScenePlayer({
           autoStart: !staged,
           cornerToggle,
           cornerDivider,
+          cornerAnchor: ui.playToggle,
           cutawayToggle,
           cutawayDefaultOn,
           revoke,

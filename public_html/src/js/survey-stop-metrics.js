@@ -1,6 +1,9 @@
 import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
-import { hasSampledTrackSpeed } from "./survey-track-speed.js";
+import {
+  TRACK_NEAR_ZERO_MPH,
+  hasSampledTrackSpeed,
+} from "./survey-track-speed.js";
 import { SPEED_HARM_BY_KEY } from "./speed-harm.js";
 
 export const MARINA_SCORING_AREA = {
@@ -250,6 +253,48 @@ export function analyseStopFrames(
       end: samples.at(-1).time,
     };
   });
+}
+
+/** Near-zero speed intervals and first high-speed hits per box, in replay time. */
+export function trackSpeedMilestones(tracks, scoredSite) {
+  const hits = new Map();
+  const nearZeroSpeed = TRACK_NEAR_ZERO_MPH / MPS_TO_MPH;
+  const highSpeed = SPEED_HARM_BY_KEY.high.from / MPS_TO_MPH;
+  const extremeSpeed = SPEED_HARM_BY_KEY.extreme.from / MPS_TO_MPH;
+  for (const { samples } of tracks) {
+    let interval;
+    let intervalId;
+    for (const {
+      id,
+      time,
+      speed,
+      usable,
+      coasted,
+      inMinimumBox,
+      gap,
+    } of samples) {
+      const observed = usable && !coasted;
+      const nearZero =
+        observed && speed < nearZeroSpeed && (!scoredSite || inMinimumBox);
+      const high = observed && speed >= highSpeed;
+      if (!nearZero || gap || intervalId !== id) interval = undefined;
+      if (!nearZero && !high) continue;
+      const hit = hits.get(id) ?? {};
+      if (nearZero) {
+        if (interval) {
+          interval[1] = time;
+        } else {
+          interval = [time, time];
+          intervalId = id;
+          (hit.nearZeroIntervals ??= []).push(interval);
+        }
+      }
+      if (high) hit.highAt ??= time;
+      if (speed >= extremeSpeed) hit.extremeAt ??= time;
+      hits.set(id, hit);
+    }
+  }
+  return hits;
 }
 
 const minimumSample = (track) => track.reviewMinimum ?? track.minimum;

@@ -214,6 +214,7 @@ export function mountSceneScenery({
   autoStart = true,
   cornerToggle,
   cornerDivider,
+  cornerAnchor,
   cutawayToggle,
   cutawayDefaultOn = false,
   revoke,
@@ -235,6 +236,8 @@ export function mountSceneScenery({
   );
   const stats = diagnosticsPanel?.querySelector("[data-scenery-stats]");
   const credits = creditBar.querySelector("[data-scenery-credits]");
+  const dividerSvg = cornerDivider?.querySelector("svg");
+  const dividerPath = dividerSvg?.querySelector("path");
   const { key } = panel.dataset;
   let request = 0;
   let layer = null;
@@ -297,6 +300,25 @@ export function mountSceneScenery({
   resetLayerControls();
   if (cornerToggle) on(cornerToggle, "change", onChange);
   if (cutawayToggle) on(cutawayToggle, "change", onChange);
+
+  function cornerAtPlaybackButton() {
+    const canvas = renderer.domElement.getBoundingClientRect();
+    const button = cornerAnchor.getBoundingClientRect();
+    const { width, height } = canvas;
+    if (!button.width || !width || !height) return null;
+    const x = Math.max(0, button.right - canvas.left + 6);
+    const top = Math.min(height, button.top + button.height / 2 - canvas.top);
+    const run = Math.min(width - x, top);
+    if (run <= 0) return null;
+
+    const viewBox = `0 0 ${width} ${height}`;
+    const path = `M ${x} ${top} L ${x + run} ${top - run}`;
+    if (dividerSvg?.getAttribute("viewBox") !== viewBox)
+      dividerSvg?.setAttribute("viewBox", viewBox);
+    if (dividerPath?.getAttribute("d") !== path)
+      dividerPath?.setAttribute("d", path);
+    return { x, y: height - top, width, height };
+  }
 
   function stop(message = "Google 3D imagery is off.", showError = false) {
     request++;
@@ -405,7 +427,10 @@ export function mountSceneScenery({
     },
     update(camera, foregroundOrigin, foregroundFrame, renderTarget) {
       if (!layer) return null;
-      const corner = !renderTarget && Boolean(cornerToggle?.checked);
+      const corner =
+        !renderTarget && cornerToggle?.checked && cornerAnchor
+          ? cornerAtPlaybackButton()
+          : null;
       layer.update(
         camera,
         cutawayToggle?.checked ? foregroundOrigin : null,

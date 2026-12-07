@@ -35,7 +35,6 @@
       <section class="stop-review__plot" aria-labelledby="stop-plot-title">
         <h3 id="stop-plot-title" data-stop-chart-title>Track speed</h3>
         <div data-stop-chart></div>
-        <p class="stop-review__note" data-stop-chart-summary hidden>Speed unavailable</p>
       </section>
       <div class="stop-review__list">
         <div class="stop-review__list-head" aria-hidden="true"><span>Type</span><span data-stop-metric-unit>{{ surveys.trackReviewMetrics[0].shortLabel }}</span></div>
@@ -50,6 +49,8 @@
         <p class="stop-review__note" data-stop-distribution-context>Loading tracks…</p>
       </section>
       <div class="stop-review__legend" id="scene-timeline-key">
+        {% set speedLegendBands = surveys.trackSpeedBands | reverse %}
+        {% set showTrackSpeedMarks = true %}
         {% include "speed-harm-legend.njk" %}
       </div>
     </div>

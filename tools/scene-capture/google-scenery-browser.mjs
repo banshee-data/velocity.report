@@ -811,9 +811,54 @@ test("home speed popups stay near the object, hold their band colour and fade", 
     .waitFor();
   await seek(minimumTime - 0.5, carStart);
   assert.equal(await minimum.count(), 0);
+  const nearZeroMark = page.locator(
+    '[data-track-speed-milestones="29"][data-near-zero-mark="✅"]',
+  );
+  await nearZeroMark.waitFor();
+  assert.equal(
+    await nearZeroMark.evaluate(
+      (mark) => getComputedStyle(mark, "::before").scale,
+    ),
+    "1",
+  );
   await seek(minimumTime + 0.5, carStart);
   await minimum.waitFor();
-  assert.equal(await minimum.innerText(), "Min\n0 mph");
+  assert.ok(
+    (await nearZeroMark.evaluate((mark) =>
+      parseFloat(getComputedStyle(mark, "::before").scale),
+    )) > 1,
+  );
+  assert.equal(await minimum.innerText(), "MIN MPH\n0");
+  assert.equal(await minimum.getAttribute("aria-label"), "Minimum speed 0 mph");
+  const [underTen, overTen] = await minimum.evaluate(async (badge) => {
+    const { fonts } = document;
+    const loaded = await fonts.load('8px "Tiny5"', "MIN MPH");
+    if (!loaded.length) throw new Error("The Tiny5 badge font did not load");
+    const caption = badge.querySelector(".scene-label__speed-caption > span");
+    const value = badge.querySelector(".scene-label__speed-value");
+    const original = value.textContent;
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const measures = ["9.99", "10.01"].map((speed) => {
+      value.textContent = speed;
+      const box = badge.getBoundingClientRect();
+      const label = range.getBoundingClientRect();
+      return {
+        width: box.width,
+        caption: parseFloat(getComputedStyle(caption).fontSize),
+        number: getComputedStyle(value).fontSize,
+        font: getComputedStyle(caption).fontFamily,
+        fits: label.left >= box.left && label.right <= box.right,
+      };
+    });
+    value.textContent = original;
+    return measures;
+  });
+  assert.ok(overTen.width > underTen.width);
+  assert.ok(overTen.caption > underTen.caption);
+  assert.equal(overTen.number, underTen.number);
+  assert.match(overTen.font, /Tiny5/);
+  assert.ok(underTen.fits && overTen.fits);
   const style = (locator) =>
     locator.evaluate((node) => {
       const computed = getComputedStyle(node);
@@ -844,6 +889,7 @@ test("home speed popups stay near the object, hold their band colour and fade", 
   assert.ok(faded.opacity > 0 && faded.opacity < 1);
   await seek(minimumTime + 5.9, carStart);
   await minimum.waitFor({ state: "detached" });
+  assert.equal(await nearZeroMark.isVisible(), true);
   await page.getByRole("button", { name: "Grandma", exact: true }).click();
   const maximum = page.locator('[data-track-maximum-popup="1e"]');
   await seek(maximumTime - 0.5, start);
@@ -1441,11 +1487,37 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
   assert.equal(await corner.isChecked(), false);
   await corner.press("Space");
   await divider.waitFor();
-  assert.equal(await divider.locator("path").getAttribute("d"), "M 2 6 L 6 1");
-  assert.deepEqual(
-    await divider.boundingBox(),
-    await page.locator("#scene-canvas").boundingBox(),
-  );
+  const checkDivider = async () => {
+    await page.waitForFunction(() => {
+      const path = document.querySelector("#scene-google-corner-divider path");
+      const coords = path
+        .getAttribute("d")
+        ?.match(/[\d.e+-]+/g)
+        ?.map(Number);
+      if (!coords) return false;
+      const [x0, y0, x1, y1] = coords;
+      const canvas = document
+        .querySelector("#scene-canvas")
+        .getBoundingClientRect();
+      const button = document
+        .querySelector("#scene-play")
+        .getBoundingClientRect();
+      return (
+        Math.abs(canvas.left + x0 - button.right - 6) < 0.5 &&
+        Math.abs(canvas.top + y0 - button.top - button.height / 2) < 0.5 &&
+        x1 > x0 &&
+        Math.abs(x1 - x0 - (y0 - y1)) < 0.5 &&
+        (Math.abs(x1 - canvas.width) < 0.5 || Math.abs(y1) < 0.5)
+      );
+    });
+    assert.deepEqual(
+      await divider.boundingBox(),
+      await page.locator("#scene-canvas").boundingBox(),
+    );
+  };
+  await checkDivider();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await checkDivider();
   assert.match(
     await page.locator("#scene-scenery-credits").textContent(),
     /Mock Aerial Survey/,
@@ -1463,9 +1535,7 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
     const renderer = new THREE.WebGLRenderer();
     renderer.setPixelRatio(2);
     renderer.setSize(120, 90);
-    const viewport = {
-      value: renderer.getDrawingBufferSize(new THREE.Vector2()),
-    };
+    const cornerClip = { value: new THREE.Vector4(32, 12, 0.5, 0.5) };
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("red");
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
@@ -1473,7 +1543,7 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
     const plane = new THREE.PlaneGeometry(2, 2);
     const material = new THREE.MeshBasicMaterial({ color: "lime" });
     material.onBeforeCompile = (shader) =>
-      clipSceneryToCorner(shader, viewport);
+      clipSceneryToCorner(shader, cornerClip);
     scene.add(new THREE.Mesh(plane, material));
     const gl = renderer.getContext();
     const green = (x, y) => {
@@ -1483,22 +1553,23 @@ test("Corner view clips only imagery to the lower right and keeps the active ses
     };
     renderer.render(scene, camera);
     const clipped = [
-      green(82, 4),
-      green(88, 4),
-      green(173, 90),
-      green(180, 90),
-      green(235, 156),
+      green(63, 4),
+      green(65, 4),
+      green(129, 90),
+      green(131, 90),
+      green(195, 156),
+      green(197, 156),
     ];
-    viewport.value.set(0, 0);
+    cornerClip.value.x = -1;
     renderer.render(scene, camera);
-    const restored = green(82, 4) && green(235, 156);
+    const restored = green(63, 4) && green(195, 156);
     plane.dispose();
     material.dispose();
     renderer.dispose();
     return { clipped, restored };
   }, server.url + trace.modules[0]);
   assert.deepEqual(pixels, {
-    clipped: [false, true, false, true, false],
+    clipped: [false, true, false, true, false, true],
     restored: true,
   });
   await corner.press("Space");
@@ -2285,6 +2356,79 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     await page.locator("#scene-timeline").getAttribute("aria-valuenow"),
     "0",
   );
+  const marks = page.locator('[data-track-speed-milestones="car-a"]');
+  const seekTrack = async (seconds) => {
+    const point = await homeTimelinePoint(chart, seconds);
+    await chart.dispatchEvent("pointerdown", {
+      clientX: point.x,
+      clientY: point.y,
+      buttons: 1,
+    });
+  };
+  const expectMarks = (
+    nearZeroActive,
+    speedActive,
+    minimumNearZeroScale = 1.01,
+  ) =>
+    page.waitForFunction(
+      ([nearZeroActive, speedActive, minimumNearZeroScale]) => {
+        const marks = document.querySelector(
+          '[data-track-speed-milestones="car-a"]',
+        );
+        if (!marks || marks.hidden) return false;
+        const nearZeroScale = parseFloat(
+          getComputedStyle(marks, "::before").scale,
+        );
+        const speedScale = parseFloat(getComputedStyle(marks, "::after").scale);
+        const nearZeroPulses = nearZeroScale > minimumNearZeroScale;
+        const speedPulses = speedScale > 1.01;
+        return (
+          marks.dataset.nearZeroMark === "✅" &&
+          marks.dataset.speedMark === "‼️" &&
+          nearZeroPulses === nearZeroActive &&
+          speedPulses === speedActive
+        );
+      },
+      [nearZeroActive, speedActive, minimumNearZeroScale],
+    );
+  await expectMarks(false, false);
+  await seekTrack(0.3);
+  await expectMarks(true, false);
+  await seekTrack(1.3);
+  await expectMarks(true, false, 1.4);
+  await seekTrack(1.55);
+  await expectMarks(true, true);
+  const anchors = await marks.evaluate((element) => {
+    const outline = element.parentElement.querySelector(
+      ".scene-review-outline path",
+    );
+    const points = [
+      ...outline.getAttribute("d").matchAll(/(-?[\d.]+),(-?[\d.]+)/g),
+    ];
+    const xs = points.map(([, x]) => Number(x));
+    const ys = points.map(([, , y]) => Number(y));
+    const { left, top, width, pointerEvents } = getComputedStyle(element);
+    return {
+      left: parseFloat(left) - Math.min(...xs),
+      top: parseFloat(top) - Math.min(...ys),
+      right: parseFloat(left) + parseFloat(width) - Math.max(...xs),
+      pointerEvents,
+      nearZero: getComputedStyle(element, "::before").content,
+      warning: getComputedStyle(element, "::after").content,
+    };
+  });
+  for (const edge of ["left", "top", "right"])
+    assert.ok(Math.abs(anchors[edge]) < 0.1, `${edge}: ${anchors[edge]}`);
+  assert.equal(anchors.pointerEvents, "none");
+  assert.equal(anchors.nearZero, '"✅"');
+  assert.equal(anchors.warning, '"‼️"');
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expectMarks(false, false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expectMarks(true, true);
+  await seekTrack(0.1);
+  await expectMarks(false, false);
+  await page.locator("#scene-timeline").press("Home");
   const viewport = page.locator("#scene-canvas");
   const viewBounds = await viewport.boundingBox();
   const panX = viewBounds.x + viewBounds.width / 2;
@@ -3150,6 +3294,53 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.equal(await trackList.isVisible(), false);
   assert.match(await histogram.textContent(), /Counted junction lanes/);
   assert.match(await histogram.textContent(), /peak ≥5 mph/);
+  const bandOrder = (legend) =>
+    legend
+      .locator("[data-speed-tone]")
+      .evaluateAll((bands) => bands.map((band) => band.dataset.speedTone));
+  const fastestFirst = [
+    "extreme",
+    "high",
+    "over",
+    "neighbourhood",
+    "human",
+    "yield",
+  ];
+  const legend = panel.locator("#scene-timeline-key");
+  const histogramLegend = page
+    .locator("[data-family=speed] .speed-harm-legend")
+    .first();
+  assert.deepEqual(await bandOrder(legend), fastestFirst);
+  assert.deepEqual(await bandOrder(histogramLegend), fastestFirst.toReversed());
+  assert.deepEqual(
+    await legend.locator(".speed-harm-legend__mark").allTextContents(),
+    ["‼️", "❗️", "✅"],
+  );
+  assert.equal(
+    await legend
+      .locator('[data-speed-tone="extreme"] .speed-harm-legend__mark')
+      .textContent(),
+    "‼️",
+  );
+  assert.equal(
+    await legend
+      .locator('[data-speed-tone="high"] .speed-harm-legend__mark')
+      .textContent(),
+    "❗️",
+  );
+  const nearZeroRow = legend.locator(".speed-harm-legend > span").last();
+  assert.equal(
+    await nearZeroRow.getAttribute("title"),
+    "Measured speed below 0.01 mph",
+  );
+  assert.match(
+    await nearZeroRow.textContent(),
+    /✅\s*<0\.01 mph, measured speed/,
+  );
+  assert.equal(
+    await histogramLegend.locator(".speed-harm-legend__mark").count(),
+    0,
+  );
   const below = await page
     .locator("[data-family=speed] .sv-chart--histogram")
     .first()
@@ -3186,6 +3377,8 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await page.locator('[data-survey-review-view="desktop"]').waitFor();
   assert.equal(await chart.locator("[data-stop-crossing-approach]").count(), 0);
   assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
+  await chart.waitFor();
+  assert.equal(await panel.locator("[data-stop-chart-summary]").count(), 0);
   assert.equal(await chart.locator(".stop-harm-threshold-label").count(), 0);
   await loop.press("Enter");
 
@@ -3194,6 +3387,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
   assert.equal(await trackList.isVisible(), false);
   assert.equal(await histogram.isVisible(), false);
+  assert.ok(await nearZeroRow.isVisible());
   await panel.locator("[data-stop-distribution-toggle]").press("Enter");
   assert.ok(await histogram.getByRole("img").isVisible());
   assert.equal(await chart.isVisible(), false);

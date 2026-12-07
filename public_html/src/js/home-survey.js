@@ -38,6 +38,7 @@ async function mountHomeSurvey(root) {
     vantages,
     featuredTrack,
     openingTracks,
+    speedMilestones,
     trackCards: cards,
   } = JSON.parse(find("config").textContent);
   const [start] = vantages;
@@ -73,6 +74,7 @@ async function mountHomeSurvey(root) {
         crosswalkPaint: marinaCrosswalkPaint(),
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
+        speedMilestones,
         trackCards,
         trackBoxYaw: (id) => trackCards.get(String(id))?.[6],
         trackDisplay(id) {

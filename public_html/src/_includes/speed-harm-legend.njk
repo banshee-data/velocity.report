@@ -1,8 +1,17 @@
 <div class="speed-harm-legend" role="group" aria-label="Speed-harm bands in miles per hour">
   <span aria-hidden="true">mph</span>
-  {% for band in surveys.trackSpeedBands %}
+  {% for band in speedLegendBands | default(surveys.trackSpeedBands) %}
   <span data-speed-tone="{{ band.key }}" title="{{ band.name | escape }}">
     <i aria-hidden="true"></i>{{ band.label | escape }}<span class="sr-only"> mph, {{ band.name | escape }}</span>
+    {% if showTrackSpeedMarks and surveys.trackSpeedMarks[band.key] %}
+    <span class="speed-harm-legend__mark" aria-hidden="true">{{ surveys.trackSpeedMarks[band.key] }}</span>
+    {% endif %}
   </span>
   {% endfor %}
+  {% if showTrackSpeedMarks %}
+  <span title="Measured speed below {{ surveys.trackNearZeroMph }} mph">
+    <span class="speed-harm-legend__mark" aria-hidden="true">{{ surveys.trackSpeedMarks.nearZero }}</span>
+    &lt;{{ surveys.trackNearZeroMph }}<span class="sr-only"> mph, measured speed</span>
+  </span>
+  {% endif %}
 </div>

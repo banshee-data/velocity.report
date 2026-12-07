@@ -353,6 +353,12 @@ module.exports = async function (eleventyConfig) {
       "vendor/fonts/eb-garamond/eb-garamond-latin-500-normal.woff2",
   });
 
+  eleventyConfig.addPassthroughCopy({
+    "node_modules/@fontsource/tiny5/files/tiny5-latin-400-normal.woff2":
+      "vendor/fonts/tiny5/tiny5-latin-400-normal.woff2",
+    "node_modules/@fontsource/tiny5/LICENSE": "vendor/fonts/tiny5/LICENSE",
+  });
+
   // Copy video files to output
   eleventyConfig.addPassthroughCopy("src/video");
 
