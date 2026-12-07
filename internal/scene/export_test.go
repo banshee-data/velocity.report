@@ -738,3 +738,71 @@ func TestClipSceneLeavesOutBackgroundPoints(t *testing.T) {
 		t.Fatalf("points %v, want the two foreground ones", out.Points)
 	}
 }
+
+func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
+	root := t.TempDir()
+	src, out := filepath.Join(root, "test.vrlog"), filepath.Join(root, "export")
+	rec, err := recorder.NewRecorder(src, "sensor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bumper := l9endpoints.Track{
+		TrackID: "bumper", State: l9endpoints.TrackStateConfirmed,
+		ObjectClass: "car", SpeedMps: 16, X: 10, Y: 4,
+	}
+	fallback := l9endpoints.Track{
+		TrackID: "fallback", State: l9endpoints.TrackStateConfirmed,
+		ObjectClass: "car", SpeedMps: 10, BumperMotion: &l9endpoints.BumperMotion{},
+	}
+	for i, ns := range evenTimestamps(5) {
+		row, other := bumper, fallback
+		switch i {
+		case 0:
+			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, Stopped: true, BodyX: 12, BodyY: 5}
+		case 1:
+			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 12, RangeRateMps: -7}
+			other.SpeedMps = 11
+		case 2:
+			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 2, RangeRateMps: -1}
+		case 3:
+			row.BumperMotion = &l9endpoints.BumperMotion{Supported: true, SpeedMps: 70}
+			row.Misses, other.Misses = 1, 1
+			other.SpeedMps = 60
+		case 4:
+			row.BumperMotion = &l9endpoints.BumperMotion{}
+		}
+		if err := rec.Record(&l9endpoints.FrameBundle{
+			FrameID: uint64(i), TimestampNanos: ns, SensorID: "sensor",
+			FrameType: l9endpoints.FrameTypeForeground,
+			Tracks:    &l9endpoints.TrackSet{Tracks: []l9endpoints.Track{row, other}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := rec.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Export(Options{VRLOGPath: src, OutDir: out, Stride: 2, KeepTrackIDs: true}); err != nil {
+		t.Fatal(err)
+	}
+	frames := readFrames(t, out)
+	if first := frames[0].Tracks[0]; first.X != 10 || first.BoxX == nil || *first.BoxX != 12 ||
+		first.SpeedSource != "bumper" || first.Speed != 0 || first.RangeRateMps == nil || *first.RangeRateMps != 0 {
+		t.Fatalf("stopped position or speed was not projected separately: %+v", first)
+	}
+	if row := frames[2].Tracks[0]; row.SpeedSource != "tracker_fallback" || row.RangeRateMps != nil {
+		t.Fatalf("fallback advertised unsupported bumper speed: %+v", row)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "timeline.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var timeline TimelineSummary
+	if err := json.Unmarshal(data, &timeline); err != nil {
+		t.Fatal(err)
+	}
+	if timeline.ReplayVehiclePeaksMPS["bumper"] != 12 || timeline.ReplayVehiclePeakSources["bumper"] != "bumper" ||
+		timeline.ReplayVehiclePeaksMPS["fallback"] != 11 || timeline.ReplayVehiclePeakSources["fallback"] != "tracker_fallback" {
+		t.Fatalf("stride or coast changed the peaks: %+v / %+v", timeline.ReplayVehiclePeaksMPS, timeline.ReplayVehiclePeakSources)
+	}
+}

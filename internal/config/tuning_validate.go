@@ -435,6 +435,9 @@ func (c *L4HdbscanAdaptiveV1) Validate() error {
 
 // Validate validates common L5 fields.
 func (c *L5Common) Validate() error {
+	if c.BumperMotion != nil && c.BumperMotion.Enabled && !c.BoxModel.NeedsMembers() {
+		return fmt.Errorf("bumper_motion needs a box_model that keeps cluster members")
+	}
 	if c.Association != nil && c.Association.CardinalityGuard != nil && c.Association.CardinalityGuard.Enabled && !c.Association.ContainmentClaim {
 		return fmt.Errorf("association.cardinality_guard requires containment_claim")
 	}

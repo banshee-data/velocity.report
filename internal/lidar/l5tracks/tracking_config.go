@@ -114,6 +114,8 @@ func (h HeadingSource) String() string {
 
 // TrackerConfig holds configuration parameters for the tracker.
 type TrackerConfig struct {
+	// BumperMotion enables the independent published bumper estimate.
+	BumperMotion          bool
 	MaxTracks             int     // Maximum number of concurrent tracks
 	MaxMisses             int     // Consecutive misses before tentative track deletion
 	MaxMissesConfirmed    int     // Consecutive misses before confirmed track deletion (coasting)
@@ -655,6 +657,7 @@ func TrackerConfigFromTuning(l5cfg *config.L5CvKfV1) TrackerConfig {
 		OverlapEndFrames:                 identity.OverlapEndFrames,
 		OverlapEndOnBody:                 identity.OverlapEndOnBody,
 		OverlapEndKeepOlder:              identity.OverlapEndKeepOlder,
+		BumperMotion:                     l5cfg.BumperMotion != nil && l5cfg.BumperMotion.Enabled,
 		SolidBody:                        SolidBodyOptionsFromTuning(l5cfg.SolidBody),
 		BoxModel:                         BoxModelConfigFromTuning(l5cfg.BoxModel),
 		NearEdgeTracking:                 nearEdge,

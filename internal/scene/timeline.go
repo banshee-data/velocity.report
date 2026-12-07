@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/banshee-data/velocity.report/internal/lidar/l9endpoints"
 	"github.com/banshee-data/velocity.report/internal/lidar/lanes"
 	"github.com/banshee-data/velocity.report/internal/stats"
 )
@@ -58,6 +59,51 @@ type timelineAccumulator struct {
 type replayTrackSpeed struct {
 	peakMPS float64
 	vehicle bool
+	source  string
+}
+
+type bumperPeak struct {
+	attempted, observed, measured bool
+	bumper, fallback              float64
+}
+
+// recordBumperPeaks sees the native frames before stride. A supported bumper
+// and a fallback each have their own maximum, and a coast supplies neither.
+func recordBumperPeaks(peaks map[string]bumperPeak, tracks []l9endpoints.Track) {
+	for _, t := range tracks {
+		if t.State == l9endpoints.TrackStateDeleted {
+			continue
+		}
+		p := peaks[t.TrackID]
+		p.attempted = p.attempted || t.BumperMotion != nil
+		if t.Misses == 0 {
+			p.observed = true
+			p.fallback = max(p.fallback, round2(t.SpeedMps))
+			if m := t.BumperMotion; m != nil && m.Supported {
+				p.measured = true
+				p.bumper = max(p.bumper, round2(m.SpeedMps))
+			}
+		}
+		peaks[t.TrackID] = p
+	}
+}
+
+func (a *timelineAccumulator) applyBumperPeak(id string, p bumperPeak) {
+	old, retained := a.replayTracks[id]
+	if !retained || !p.attempted || !p.observed {
+		return
+	}
+	old.peakMPS, old.source = p.fallback, "tracker_fallback"
+	if p.measured {
+		old.peakMPS, old.source = p.bumper, "bumper"
+	}
+	a.replayTracks[id] = old
+	if a.isCar[id] {
+		a.carTrackMax[id] = old.peakMPS
+	}
+	if c := a.cars[id]; c != nil {
+		c.maxMPS = old.peakMPS
+	}
 }
 
 type bucketTally struct {
@@ -103,7 +149,9 @@ func (a *timelineAccumulator) observeAt(f Frame, absNs int64) {
 		if t.Class == "car" {
 			a.isCar[t.ID] = true
 		}
-		c.maxMPS = math.Max(c.maxMPS, math.Max(t.Speed, t.MaxSpeed))
+		if t.SpeedSource != "coasted" {
+			c.maxMPS = math.Max(c.maxMPS, math.Max(t.Speed, t.MaxSpeed))
+		}
 		if t.Speed >= headingMovingMPS && (t.VX != 0 || t.VY != 0) {
 			h := math.Atan2(t.VY, t.VX)
 			c.sin += math.Sin(h)
@@ -146,7 +194,9 @@ func (a *timelineAccumulator) observe(f Frame) {
 		mode := modeOf(t.Class)
 		if t.ID != "" && t.Speed >= 0 && !math.IsInf(t.Speed, 0) {
 			peak := a.replayTracks[t.ID]
-			peak.peakMPS = max(peak.peakMPS, t.Speed)
+			if t.SpeedSource != "coasted" {
+				peak.peakMPS = max(peak.peakMPS, t.Speed)
+			}
 			peak.vehicle = peak.vehicle || mode == "vehicle"
 			a.replayTracks[t.ID] = peak
 		}
@@ -160,12 +210,15 @@ func (a *timelineAccumulator) observe(f Frame) {
 		default:
 			b.other++
 		}
-		if t.Speed > b.maxSpeed {
+		if t.SpeedSource != "coasted" && t.Speed > b.maxSpeed {
 			b.maxSpeed = t.Speed
 		}
 		// A classification may settle after a track has appeared. MaxSpeed is
 		// the running track maximum, so the first frame labelled car still
 		// carries the whole track's history up to that point.
+		if t.SpeedSource == "coasted" {
+			continue
+		}
 		maxSpeed := math.Max(t.Speed, t.MaxSpeed)
 		if t.Class == "car" {
 			if maxSpeed > a.carTrackMax[t.ID] {
@@ -260,6 +313,12 @@ func (a *timelineAccumulator) summary() TimelineSummary {
 	for id, peak := range a.replayTracks {
 		if peak.vehicle {
 			out.ReplayVehiclePeaksMPS[id] = peak.peakMPS
+			if peak.source != "" {
+				if out.ReplayVehiclePeakSources == nil {
+					out.ReplayVehiclePeakSources = map[string]string{}
+				}
+				out.ReplayVehiclePeakSources[id] = peak.source
+			}
 		}
 	}
 

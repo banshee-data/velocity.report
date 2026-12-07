@@ -256,6 +256,8 @@ type L5Config struct {
 
 // L5Common contains fields shared by all L5 engines.
 type L5Common struct {
+	// BumperMotion enables a separate published estimate from matched cluster returns.
+	BumperMotion *L5BumperMotion `json:"bumper_motion,omitempty"`
 	// Identity holds default-off overlap/reacquisition experiments. An absent
 	// block preserves the production configuration and its fingerprint.
 	Identity *L5Identity `json:"identity,omitempty"`
@@ -319,6 +321,11 @@ type L5Common struct {
 	// SolidBody it is a pointer omitted when nil, so every config written
 	// before it existed keeps its fingerprint and the legacy box.
 	BoxModel *L5BoxModel `json:"box_model,omitempty"`
+}
+
+// L5BumperMotion configures the startup-bound bumper estimate.
+type L5BumperMotion struct {
+	Enabled bool `json:"enabled"`
 }
 
 // L5Identity makes the identity experiments reproducible from a tuning file.

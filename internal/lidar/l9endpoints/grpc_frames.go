@@ -169,6 +169,7 @@ func frameBundleToProto(frame *FrameBundle, req *pb.StreamRequest) *pb.FrameBund
 				BboxCenterX:       t.BBoxCenterX,
 				BboxCenterY:       t.BBoxCenterY,
 				BboxCenterValid:   t.BBoxCenterValid,
+				BumperMotion:      BumperMotionProto(t.BumperMotion),
 				HeightP95Max:      t.HeightP95Max,
 				IntensityMeanAvg:  t.IntensityMeanAvg,
 				AvgSpeedMps:       t.AvgSpeedMps,
@@ -285,5 +286,17 @@ func sourceModeToProto(mode string) pb.SourceMode {
 		return pb.SourceMode_SOURCE_MODE_VRLOG
 	default:
 		return pb.SourceMode_SOURCE_MODE_UNSPECIFIED
+	}
+}
+
+// BumperMotionProto preserves absence for recordings made without the estimator.
+func BumperMotionProto(m *BumperMotion) *pb.BumperMotion {
+	if m == nil {
+		return nil
+	}
+	return &pb.BumperMotion{
+		Supported: m.Supported, Stopped: m.Stopped,
+		SpeedMps: m.SpeedMps, RangeRateMps: m.RangeRateMps,
+		BodyX: m.BodyX, BodyY: m.BodyY,
 	}
 }

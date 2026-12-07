@@ -257,6 +257,14 @@ type TrackSet struct {
 	Trails         []TrackTrail
 }
 
+// BumperMotion holds the support and body kinematics of the optional bumper
+// estimate. A present unsupported estimate leaves the legacy state available.
+type BumperMotion struct {
+	Supported, Stopped     bool
+	SpeedMps, RangeRateMps float32
+	BodyX, BodyY           float32
+}
+
 // Track represents a tracked object.
 type Track struct {
 	TrackID  string
@@ -283,8 +291,9 @@ type Track struct {
 	VZ float32
 
 	// Derived kinematics
-	SpeedMps   float32
-	HeadingRad float32
+	SpeedMps     float32
+	HeadingRad   float32
+	BumperMotion *BumperMotion
 
 	// Uncertainty (optional, row-major 4x4)
 	Covariance4x4 []float32
