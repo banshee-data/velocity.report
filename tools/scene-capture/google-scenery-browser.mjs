@@ -3141,12 +3141,13 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   });
   const metric = panel.getByRole("combobox", { name: "Track metric" });
   const histogram = panel.locator("[data-stop-distribution]");
+  const trackList = panel.locator(".stop-review__list");
   const loop = panel.getByRole("button", { name: "Loop", exact: true });
   const filter = panel.getByText("Types", { exact: true });
   const sort = panel.getByRole("combobox", { name: "Track list order" });
   await histogram.getByRole("img").waitFor();
   assert.equal(await panel.getAttribute("data-survey-review-view"), "desktop");
-  assert.equal(await panel.locator(".stop-review__list").isVisible(), false);
+  assert.equal(await trackList.isVisible(), false);
   assert.match(await histogram.textContent(), /Counted junction lanes/);
   assert.match(await histogram.textContent(), /peak ≥5 mph/);
   const below = await page
@@ -3165,7 +3166,9 @@ test("track metrics and looping are shared across desktop, compact and fullscree
     below,
   );
 
+  await pauseViewer(page);
   await page.getByRole("button", { name: "Full screen" }).press("Enter");
+  await trackList.waitFor({ state: "visible" });
   await filter.press("Enter");
   await sort.selectOption("minimum");
   await sort.press("Escape");
@@ -3173,6 +3176,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   const more = panel.getByRole("button", { name: "Show more tracks" });
   while (!(await reviewed.count()) && (await more.isVisible()))
     await more.press("Enter");
+  assert.equal(await reviewed.count(), 1, "Reviewed car is in the track list");
   await reviewed.press("Enter");
   assert.match(
     await reviewed.getAttribute("aria-label"),
@@ -3188,7 +3192,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await page.setViewportSize({ width: 850, height: 900 });
   await panel.locator("[data-stop-distribution-toggle]").waitFor();
   assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
-  assert.equal(await panel.locator(".stop-review__list").isVisible(), false);
+  assert.equal(await trackList.isVisible(), false);
   assert.equal(await histogram.isVisible(), false);
   await panel.locator("[data-stop-distribution-toggle]").press("Enter");
   assert.ok(await histogram.getByRole("img").isVisible());
@@ -3204,7 +3208,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
     "fullscreen",
   );
   assert.ok(await histogram.isVisible());
-  assert.ok(await panel.locator(".stop-review__list").isVisible());
+  assert.ok(await trackList.isVisible());
   assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 1);
   assert.equal(await reviewed.getAttribute("aria-pressed"), "true");
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
