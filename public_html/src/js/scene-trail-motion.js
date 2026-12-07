@@ -31,12 +31,12 @@ export function trailContinuityKey(track) {
   ]);
 }
 
-export function consecutiveRotations(left, right) {
+export function consecutiveRotations(left, right, stride = 1) {
   return (
     Number.isSafeInteger(left?.f) &&
-    right?.f === left.f + 1 &&
+    right?.f === left.f + stride &&
     right.t > left.t &&
-    right.t - left.t <= MAX_NATIVE_ROTATION_GAP_US
+    right.t - left.t <= MAX_NATIVE_ROTATION_GAP_US * stride
   );
 }
 
@@ -64,8 +64,17 @@ function uniqueTracks(tracks = []) {
 }
 
 /** Positions for display only. The caller keeps the original frame for measurements. */
-export function interpolateTrackPositions(left, right, us, buildingMask) {
-  if (!consecutiveRotations(left, right) || !(left.t < us && us < right.t))
+export function interpolateTrackPositions(
+  left,
+  right,
+  us,
+  buildingMask,
+  stride = 1,
+) {
+  if (
+    !consecutiveRotations(left, right, stride) ||
+    !(left.t < us && us < right.t)
+  )
     return null;
 
   const fraction = (us - left.t) / (right.t - left.t);

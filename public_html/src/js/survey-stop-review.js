@@ -391,6 +391,8 @@ export function mountStopReview(
   let highMinimum = [];
   let ordered = [];
   let active;
+  let chasing = false;
+  let chaseTrack;
   let suggested;
   let hovered;
   let pinned = false;
@@ -407,6 +409,11 @@ export function mountStopReview(
   let showDistribution = false;
   let metric = TRACK_REVIEW_METRICS[0];
   let distributions = new Map();
+
+  const chartTrack = () =>
+    chasing
+      ? (chaseTrack ?? (pinned || mode ? active : undefined))
+      : (hovered ?? active);
 
   function renderDistribution() {
     distributionTitle.textContent = `${metric.label} distribution`;
@@ -449,13 +456,17 @@ export function mountStopReview(
   }
 
   function redraw() {
-    const track = hovered ?? active;
+    const track = chartTrack();
     chartWidth = plot.clientWidth;
-    plotTitle.textContent = track?.ids.includes(initialTrackId)
-      ? "Grandma’s speed"
-      : track
-        ? `${kindLabel(track.classification)} speed`
-        : "Track speed";
+    plotTitle.textContent = chasing
+      ? track
+        ? `Following ${kindLabel(track.classification)} ${formatSurveyTrackId(track.id)}`
+        : "Waiting for a chase target"
+      : track?.ids.includes(initialTrackId)
+        ? "Grandma’s speed"
+        : track
+          ? `${kindLabel(track.classification)} speed`
+          : "Track speed";
     const result = track
       ? timeChart(track, Math.max(112, chartWidth), {
           markExtrema: !track.ids.includes(featuredTrackId),
@@ -507,20 +518,37 @@ export function mountStopReview(
     return highMinimum.find(visible);
   }
 
-  function tick({ seconds, playing }) {
+  function tick({ seconds, playing, cameraMode, chaseSubjectId }) {
+    const nextChasing = cameraMode === "chase";
+    const nextChaseTrack = nextChasing
+      ? byId.get(String(chaseSubjectId))
+      : undefined;
+    const chaseChanged =
+      chasing !== nextChasing || chaseTrack !== nextChaseTrack;
+    const enteringChase = nextChasing && !chasing;
+    if (enteringChase && !mode && active?.ids.includes(initialTrackId))
+      pinned = false;
+    chasing = nextChasing;
+    chaseTrack = nextChaseTrack;
     const leftTrack =
       playing &&
       pinned &&
+      active &&
       !mode &&
       (seconds < active.start - 0.5 || seconds > active.end + 0.2);
     if (leftTrack) pinned = false;
     if (
       candidates &&
-      (leftTrack ||
+      (chaseChanged ||
+        leftTrack ||
         suggested !== suggestionAt(seconds) ||
         (sort.value === "nearby" && Math.floor(seconds / 5) !== positionBin))
     )
       refreshAt(seconds);
+    if (enteringChase && showDistribution) {
+      showDistribution = false;
+      syncLayout();
+    } else if (chaseChanged) redraw();
     updatePlayhead(seconds);
   }
 
@@ -532,7 +560,13 @@ export function mountStopReview(
       ...ordered
         .slice(0, displayed)
         .map((track) =>
-          candidateRow(track, active, hovered, suggested, metric),
+          candidateRow(
+            track,
+            chasing ? chartTrack() : active,
+            hovered,
+            suggested,
+            metric,
+          ),
         ),
     );
     if (focus) rowFor(focus)?.focus({ preventScroll: true });
@@ -542,7 +576,9 @@ export function mountStopReview(
   function syncTrackFocus() {
     session.interaction.setReviewTracks(active?.ids ?? [], {
       focused:
-        pinned || Boolean(mode) || (active != null && active === suggested),
+        pinned ||
+        Boolean(mode) ||
+        (!chasing && active != null && active === suggested),
       hoverIds: hovered?.ids ?? null,
     });
   }
@@ -558,7 +594,10 @@ export function mountStopReview(
     syncTrackFocus();
     const old = rows.querySelector('[aria-pressed="true"]');
     old?.setAttribute("aria-pressed", "false");
-    rowFor(track?.id)?.setAttribute("aria-pressed", "true");
+    rowFor((chasing ? chartTrack() : track)?.id)?.setAttribute(
+      "aria-pressed",
+      "true",
+    );
     if (track && seek)
       session.playback.seek(metric.sample(track)?.time ?? track.start, {
         fromTrackReview: true,
@@ -583,11 +622,15 @@ export function mountStopReview(
         ? active
         : (suggested ??
           (!nearby && ordered.includes(active) ? active : ordered[0]));
+    const listSelection = chasing ? chartTrack() : nextTrack;
     if (
-      filtered.includes(nextTrack) &&
-      !ordered.slice(0, PAGE).includes(nextTrack)
+      filtered.includes(listSelection) &&
+      !ordered.slice(0, PAGE).includes(listSelection)
     ) {
-      ordered = [nextTrack, ...ordered.filter((track) => track !== nextTrack)];
+      ordered = [
+        listSelection,
+        ...ordered.filter((track) => track !== listSelection),
+      ];
     }
     if (nextTrack !== active || !candidates.length) select(nextTrack, false);
     else syncTrackFocus();
@@ -596,16 +639,17 @@ export function mountStopReview(
       scroller.scrollTop = 0;
     }
     renderRows();
-    if (suggested && active === suggested && !pinned && !mode)
+    if (chasing || (suggested && active === suggested && !pinned && !mode))
       revealSelectedRow();
     let message = unavailable ? "Some track data is unavailable." : "";
     if (!candidates.length) message = "No tracks available.";
     else if (!filtered.length && !ordered.length)
       message = "No tracks match the selected types.";
-    else if (!ordered.length) message = "No clean tracks match these types.";
+    else if (!ordered.length && !chaseTrack)
+      message = "No clean tracks match these types.";
     status.textContent = message;
     status.hidden = !message;
-    loop.disabled = !active;
+    loop.disabled = chasing ? !chartTrack() : !active;
     play.disabled = !ordered.length;
   }
 
@@ -857,7 +901,7 @@ export function mountStopReview(
     if (!(event.buttons & 1)) return;
     const time = timeAtChartPointer(plot, event, xToTime);
     if (time == null) return;
-    const track = hovered ?? active;
+    const track = chartTrack();
     if (!track) return;
     clearHover();
     endMode();
@@ -878,10 +922,12 @@ export function mountStopReview(
         session.playback.setPlaying(false);
         return;
       }
+      const track = chasing ? chartTrack() : active;
+      if (!track) return;
       endMode();
       mode = "loop";
       loop.setAttribute("aria-pressed", "true");
-      playTrack(active);
+      playTrack(track);
     },
     { signal },
   );
@@ -948,9 +994,11 @@ export function mountStopReview(
     byId = new Map(
       candidates.flatMap((track) => track.ids.map((id) => [id, track])),
     );
+    tick(session.playback.snapshot());
     const featured = byId.get(initialTrackId);
     const { seconds, seekRevision } = session.playback.snapshot();
     if (
+      !chasing &&
       !seekRevision &&
       featured &&
       seconds >= featured.start &&

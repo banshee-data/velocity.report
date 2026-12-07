@@ -41,6 +41,28 @@ describe("opt-in interpolation on consecutive rotations", () => {
     assert.equal(history(first, second).at(-1).toUs, second.t);
   });
 
+  test("brackets stride-two exports without joining over a skipped sample", () => {
+    const retained = { ...second, f: 102, t: 220_000 };
+    const midpoint = interpolateTrackPositions(
+      first,
+      retained,
+      120_000,
+      null,
+      2,
+    );
+    assert.deepEqual(midpoint.get(track.id), { bx: 4.5, by: 4 });
+    assert.equal(
+      interpolateTrackPositions(
+        first,
+        { ...retained, f: 104 },
+        120_000,
+        null,
+        2,
+      ),
+      null,
+    );
+  });
+
   test("uses position only when both rows use that fallback", () => {
     const fallback = { ...track, bx: undefined, by: undefined };
     const endpoint = { ...fallback, x: 14, y: 5 };

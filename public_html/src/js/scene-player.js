@@ -2128,6 +2128,7 @@ export async function mountScenePlayer({
     if (surveyLanes.length) updateSurveyLanes(partIndex, frame.t);
     updateLaneVisibility();
     updateCrosswalkVisibility();
+    const previousChaseSubject = sceneryCamera?.chaseSubjectId;
     sceneryCamera?.observe(
       frame,
       partIndex,
@@ -2142,7 +2143,9 @@ export async function mountScenePlayer({
             skipUnavailable: true,
           }),
       },
+      motion?.chasePositions,
     );
+    if (sceneryCamera?.chaseSubjectId !== previousChaseSubject) notifyClock();
     if (ui.followingScopeStatus) {
       const text = coverage.scoped
         ? contextAvailable
@@ -2437,7 +2440,10 @@ export async function mountScenePlayer({
       const { frame, partIndex, nextFrame, us } = await session.frameAt(
         seconds,
         {
-          peekNext: interpolate,
+          peekNext:
+            interpolate ||
+            (sceneryCamera?.mode === "chase" &&
+              ui.fullRateTrailMode !== "hold"),
         },
       );
       if (!frame) return false;
@@ -2533,13 +2539,27 @@ export async function mountScenePlayer({
         }
       }
       if (revision !== viewRevision) return;
-      const displayPositions =
+      const chaseBracketing =
+        sceneryCamera?.mode === "chase" && ui.fullRateTrailMode !== "hold";
+      const stride = header?.frame_stride;
+      const interpolatedPositions =
         nextFrame &&
-        !(pointFrame?.p?.length && pointOpacity > 0) &&
+        ((interpolate && stride === 1) ||
+          (chaseBracketing && (stride === 1 || stride === 2))) &&
         followingScopeAt(header, frame.t).available &&
         followingScopeAt(header, nextFrame.t).available
-          ? interpolateTrackPositions(frame, nextFrame, us, buildingMask)
+          ? interpolateTrackPositions(
+              frame,
+              nextFrame,
+              us,
+              buildingMask,
+              stride,
+            )
           : null;
+      const displayPositions =
+        pointFrame?.p?.length && pointOpacity > 0
+          ? null
+          : interpolatedPositions;
       const n = renderFrame(
         frame,
         partIndex,
@@ -2549,7 +2569,12 @@ export async function mountScenePlayer({
         chaseHistory,
         us === undefined
           ? null
-          : { positions: displayPositions, nextFrame, us },
+          : {
+              positions: displayPositions,
+              chasePositions: interpolatedPositions,
+              nextFrame,
+              us,
+            },
       );
       if (ui.stats) {
         const tracks = frame.tr ?? [];
@@ -2603,6 +2628,8 @@ export async function mountScenePlayer({
     rate: state.rate,
     duration: playbackDuration(),
     orbiting: orbiting(),
+    cameraMode: sceneryCamera?.mode ?? "aerial",
+    chaseSubjectId: sceneryCamera?.chaseSubjectId ?? null,
     seekRevision,
     orbitStops,
   });
@@ -2630,10 +2657,13 @@ export async function mountScenePlayer({
         ui.playToggle.textContent = playAction;
       ui.playToggle.setAttribute("aria-label", playAction);
     }
-    if (clockListeners.size) {
-      const snapshot = clockSnapshot();
-      for (const listener of clockListeners) listener(snapshot);
-    }
+    notifyClock();
+  }
+
+  function notifyClock() {
+    if (!clockListeners.size) return;
+    const snapshot = clockSnapshot();
+    for (const listener of clockListeners) listener(snapshot);
   }
 
   const chasePlaythroughLimit = 2;
@@ -2651,6 +2681,7 @@ export async function mountScenePlayer({
     }
     sceneryCamera.setMode(mode);
     syncFlyToggle();
+    notifyClock();
   }
 
   function syncFlyToggle() {
@@ -3599,6 +3630,8 @@ export async function mountScenePlayer({
       panel,
       toggle,
       acceptButton,
+      cornerToggle,
+      cornerDivider,
       cutawayToggle,
       cutawayDefaultOn,
       revoke,
@@ -3634,6 +3667,8 @@ export async function mountScenePlayer({
           acceptButton,
           clickThrough,
           autoStart: !staged,
+          cornerToggle,
+          cornerDivider,
           cutawayToggle,
           cutawayDefaultOn,
           revoke,

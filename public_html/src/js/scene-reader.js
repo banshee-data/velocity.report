@@ -493,7 +493,7 @@ export class SceneSession {
   /** The frame to display at `seconds` of scene time. */
   async frameAt(seconds, { peekNext = false } = {}) {
     const { partIndex, part, us } = this.locate(seconds);
-    if (peekNext && part.header?.frame_stride === 1) {
+    if (peekNext) {
       const offset = Math.round(us);
       const pair = await part.frameAtOffsetWithIndex(offset, { peekNext });
       part.prefetchAfter(offset);

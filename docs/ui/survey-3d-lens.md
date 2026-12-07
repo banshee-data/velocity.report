@@ -8,17 +8,21 @@ checked against it without the design file.
 
 ## Chosen design
 
-| Survey view                               | Layout                                                                                                                                                                             | Review                                                                                                                                                           |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mobile and tablet, viewport below 1024 px | The replay fills the width. The survey controls and track list share the lower panel. The mobile sheet can collapse to the recording timeline.                                     | **Distribution** switches the chart area between the selected track trace and the metric histogram. The track list and Loop stay available in either view.       |
-| Desktop, viewport at least 1024 px        | The replay fills the viewport below the header. The recording overview and camera tools stay at the side.                                                                          | The track trace, track list, metric histogram and colour key sit together above the recording timeline.                                                          |
-| Fullscreen, any viewport width            | The replay uses the whole screen. The lower panel opens on entry and keeps the same metric, track and loop state. Narrow fullscreen puts the histogram and legend on a second row. | The trace and histogram are visible together. The reviewed Marina–Broderick car shows the crossing approach interval and the closest estimated gap on its trace. |
+| Survey view                               | Layout                                                                                                                                                          | Review                                                                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile and tablet, viewport below 1024 px | The replay fills the width. The mobile sheet can collapse to the recording timeline.                                                                            | **Dist.** switches between the track trace and the metric histogram. Tap an object in the scene to select it.                                  |
+| Desktop, viewport at least 1024 px        | The replay fills the viewport below the header. The recording overview and camera tools stay at the side.                                                       | The track trace, metric histogram and colour key sit above the recording timeline. Click an object in the scene to select it.                  |
+| Fullscreen, any viewport width            | The replay uses the whole screen. The lower panel keeps the same metric, track and loop state. Narrow fullscreen puts the histogram and legend on a second row. | Fullscreen adds the track list. The reviewed Marina–Broderick car shows its crossing approach interval and closest estimated gap on the trace. |
 
-Choose **Minimum speed** or **Maximum speed** to change the measurement on the selected track,
+Choose **Min mph** or **Max mph** to change the measurement on the selected track,
 in the track list and in the distribution. The Types filters set the population. The order
 control can sort by the chosen measure or put clean tracks near the playhead first. Select a
 track in the list or on the scene, then activate **Loop** to replay its recorded interval.
 Selecting another track while Loop is active moves the loop to that track.
+
+**Chase** shows the followed track and its ID in the speed chart. The camera interpolates between
+continuous adjacent samples for the same track in the published replay and full-rate recordings.
+Measurements use the recorded samples.
 
 - **Picker.** `/surveys/` becomes one 3D overview of the city with a pin per site and a list
   beside it.
@@ -57,6 +61,11 @@ viewing angles. The new route appears on landing with the next recording already
 When Google scenery is enabled, the flight streams through the active renderer and passes it to
 the next survey when both recordings have checked placement. Attribution follows the visible
 tiles during the flight. A full page load needs separate activation.
+
+Under **Layers → Google 3D imagery**, **Corner view** shows imagery in a lower-right triangle
+with the independent scene visible elsewhere. The divider starts two-thirds of the way left
+from the lower-right corner and ends five-sixths of the way up the right edge. Both sides share
+the same camera and replay clock. Corner view starts off on each survey.
 
 Under **Layers → Google 3D imagery**, **Aerial cutaway** starts off at every site, including
 Ashbury–Downey. Enable it to open a sightline through foreground building faces in the aerial
