@@ -4318,5 +4318,45 @@ class GitFileSettingThroughSourceAliasTests(Base):
         self.check("core.attributesFile", "attributes")
 
 
+class SourceLocalRemoteProofTests(Base):
+    def check(self, setup):
+        work = self.tmp / "roots/wt"
+        work.mkdir(parents=True)
+        git(work, "init", "-q")
+        (work / "a.txt").write_text("a")
+        git(work, "add", "a.txt")
+        git(work, "commit", "-q", "-m", "only here")
+        setup(work)
+        git(work, "fetch", "-q", "origin")
+        g = dl.git_info(str(work), NO_PRS)
+        self.assertEqual(g.unpushed, 0)
+        make_tree(work, {}, old=True)
+        for action in ("delete", "save"):
+            with self.subTest(action=action), mock.patch.object(
+                dl, "pr_states", NO_PRS
+            ):
+                ok, why = dl.apply_step(
+                    dl.Step(str(work), action, dl.asdict(g)),
+                    str(self.tmp / "lidar"),
+                    "",
+                    log=lambda s: None,
+                    snapshot=NOBODY,
+                    links=[],
+                )
+                self.assertFalse(ok, why)
+                self.assertIn("inside the folder", why)
+                self.assertTrue(work.exists())
+
+    def test_origin_dot_does_not_prove_history_survives(self):
+        self.check(lambda w: git(w, "remote", "add", "origin", "."))
+
+    def test_bare_origin_under_git_dir_does_not_prove_history_survives(self):
+        def setup(w):
+            git(w, "clone", "-q", "--bare", ".", ".git/backup.git")
+            git(w, "remote", "add", "origin", str(w / ".git/backup.git"))
+
+        self.check(setup)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -267,6 +267,18 @@ def stale_remote_refs(path: str) -> str:
         parts = ref.split("/", 3)  # refs, remotes, <remote>, <branch>
         if len(parts) == 4:
             local.setdefault(parts[2], {})[parts[3]] = sha
+    # A remote inside the folder itself (origin = ., or a bare backup under .git) goes
+    # with it, so its tracking refs prove nothing about what survives removal.
+    endpoints = _effective_local_remotes(path)
+    if endpoints is None:
+        return "cannot read the remote URLs to check where they lead"
+    root = os.path.realpath(path)
+    for (remote, _push), targets in sorted(endpoints.items()):
+        if remote in local and any(_inside(t, root) for t in targets):
+            return (
+                f"remote {remote} is inside the folder, so its branches do not show "
+                "the commits survive - push them elsewhere or use l"
+            )
     env = dict(
         os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes"
     )
