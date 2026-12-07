@@ -3842,6 +3842,32 @@ class IncomingHooksPathTests(Base):
         self.assertIn("referenced by", why)
         self.assertTrue((hooks / "pre-commit").exists())
 
+    def test_nested_retained_module_hooks_keep_their_supplier(self):
+        root = self.tmp / "roots"
+        consumer = root / "consumer"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q")
+        parent = consumer / ".git/modules/a"
+        nested = parent / "modules/b"
+        git(self.tmp, "init", "-q", "--bare", str(parent))
+        git(self.tmp, "init", "-q", "--bare", str(nested))
+        hooks = root / "supplier/hooks"
+        make_tree(hooks, {"pre-commit": b"#!/bin/sh\nexit 1\n"})
+        # No active working-tree pointer can account for this dependency.
+        git(nested, "config", "core.hooksPath", os.path.relpath(hooks, nested))
+        result = dl.apply_plan(
+            [dl.Step(str(hooks.parent), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(root)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("modules/b/config", why)
+        self.assertTrue(hooks.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

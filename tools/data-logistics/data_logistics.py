@@ -2453,17 +2453,29 @@ def local_remote_references(checkout: str, marker: str) -> List[Tuple[str, str]]
     ]
 
 
-def hooks_references(checkout: str, marker: str) -> List[Tuple[str, str]]:
+def hooks_references(
+    checkout: str, marker: str, base: Optional[str] = None
+) -> List[Tuple[str, str]]:
     """An effective core.hooksPath and the links on its way: moving the folder it names
     would silently disable the checkout's hooks."""
     # The value as spelt (git rev-parse would resolve its links away); a relative one is
     # read from the top of the working tree, or from a bare repository itself.
-    rc, out = run(["git", "config", "--path", "--get", "core.hooksPath"], cwd=checkout)
-    path = out.removesuffix("\n")
-    if rc or not path or "\0" in path:
+    rc, out = run(
+        ["git", "config", "--null", "--path", "--get", "core.hooksPath"], cwd=checkout
+    )
+    path = out.split("\0")[0]
+    if rc or not path:
         return []
-    path = os.path.join(checkout, path)
-    return [(marker, target) for target in link_targets(path)]
+    # Retained modules may still declare a worktree, but receive-side hooks run
+    # from the Git directory. Index both applicable bases for a relative value.
+    bases = [checkout]
+    if base and base != checkout:
+        bases.append(base)
+    return [
+        (marker, target)
+        for cwd in bases
+        for target in link_targets(os.path.join(cwd, path))
+    ]
 
 
 def git_pointer(dotgit: str) -> List[Tuple[str, str]]:
@@ -2542,6 +2554,7 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
                 # Its fetch and push targets: run in the module's git directory, with
                 # relative URLs read from its working tree (core.worktree) when it has one.
                 cfg = os.path.join(d, "config")
+                out += hooks_references(d, cfg, base=_config_dir(cfg, "core.worktree"))
                 remotes = _effective_local_remotes(
                     d, resolve=False, base=_remote_base(cfg) or d
                 )
