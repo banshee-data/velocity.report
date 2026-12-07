@@ -52,6 +52,7 @@ import {
 import { MPS_TO_MPH, formatSurveyTrackId } from "./survey-model.js";
 import { SPEED_HARM_HIGH_MPH } from "./speed-harm.js";
 import {
+  TRACK_SPEED_MARKS,
   formatTrackSpeed,
   hasSampledTrackSpeed,
   trackSpeedBand,
@@ -482,8 +483,13 @@ function milestonePulse(time, start, end, { rise, fall, peak }) {
 /** Keep the marks for the full pass and scale them from the replay clock. */
 export function speedMilestoneMarks(hit, time, reducedMotion) {
   const warningAt = hit.extremeAt ?? hit.highAt;
-  const stop = hit.stops?.length ? "✅" : "";
-  const warning = hit.extremeAt != null ? "‼️" : hit.highAt != null ? "❗️" : "";
+  const stop = hit.stops?.length ? TRACK_SPEED_MARKS.stop : "";
+  const warning =
+    hit.extremeAt != null
+      ? TRACK_SPEED_MARKS.extreme
+      : hit.highAt != null
+        ? TRACK_SPEED_MARKS.high
+        : "";
   let stopScale = 1;
   if (!reducedMotion) {
     for (const [start, end] of hit.stops ?? []) {

@@ -170,6 +170,8 @@ scoring box. The check swells as the stop begins, stays enlarged if the stop las
 settles slowly afterwards. The top-right ❗️ marks a track that reached 30 mph, or ‼️ if it
 reached 40 mph. The warning pulses at the first sample that reaches its threshold. Scrubbing
 replays the pulse at the corresponding time, and reduced motion keeps the icons steady.
+The replay speed legend shows all three icons and lists the stop threshold below the
+green speed band.
 
 The full survey starts its track chart at zero so the initial ramp is available for
 inspection. When the export records coasting, both charts end before the final

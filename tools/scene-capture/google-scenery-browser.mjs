@@ -3298,15 +3298,33 @@ test("track metrics and looping are shared across desktop, compact and fullscree
     "human",
     "yield",
   ];
+  const legend = panel.locator("#scene-timeline-key");
+  const histogramLegend = page
+    .locator("[data-family=speed] .speed-harm-legend")
+    .first();
+  assert.deepEqual(await bandOrder(legend), fastestFirst);
+  assert.deepEqual(await bandOrder(histogramLegend), fastestFirst.toReversed());
   assert.deepEqual(
-    await bandOrder(panel.locator("#scene-timeline-key")),
-    fastestFirst,
+    await legend.locator(".speed-harm-legend__mark").allTextContents(),
+    ["‼️", "❗️", "✅"],
   );
-  assert.deepEqual(
-    await bandOrder(
-      page.locator("[data-family=speed] .speed-harm-legend").first(),
-    ),
-    fastestFirst.toReversed(),
+  assert.equal(
+    await legend
+      .locator('[data-speed-tone="extreme"] .speed-harm-legend__mark')
+      .textContent(),
+    "‼️",
+  );
+  assert.equal(
+    await legend
+      .locator('[data-speed-tone="high"] .speed-harm-legend__mark')
+      .textContent(),
+    "❗️",
+  );
+  const stopRow = legend.locator(".speed-harm-legend > span").last();
+  assert.match(await stopRow.textContent(), /✅\s*<0\.01 mph, recorded stop/);
+  assert.equal(
+    await histogramLegend.locator(".speed-harm-legend__mark").count(),
+    0,
   );
   const below = await page
     .locator("[data-family=speed] .sv-chart--histogram")
@@ -3354,6 +3372,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
   assert.equal(await trackList.isVisible(), false);
   assert.equal(await histogram.isVisible(), false);
+  assert.ok(await stopRow.isVisible());
   await panel.locator("[data-stop-distribution-toggle]").press("Enter");
   assert.ok(await histogram.getByRole("img").isVisible());
   assert.equal(await chart.isVisible(), false);

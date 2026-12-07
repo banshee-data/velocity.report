@@ -1,6 +1,9 @@
 import { inMarinaMinimumArea, marinaLaneAt } from "./marina-stop-lanes.js";
 import { MPS_TO_MPH } from "./survey-model.js";
-import { hasSampledTrackSpeed } from "./survey-track-speed.js";
+import {
+  TRACK_STOP_BELOW_MPH,
+  hasSampledTrackSpeed,
+} from "./survey-track-speed.js";
 import { SPEED_HARM_BY_KEY } from "./speed-harm.js";
 
 export const MARINA_SCORING_AREA = {
@@ -255,7 +258,7 @@ export function analyseStopFrames(
 /** Observed stop intervals and first speed hits per drawn box, in replay time. */
 export function trackSpeedMilestones(tracks, scoredSite) {
   const hits = new Map();
-  const stoppedSpeed = 0.01 / MPS_TO_MPH;
+  const stoppedSpeed = TRACK_STOP_BELOW_MPH / MPS_TO_MPH;
   const highSpeed = SPEED_HARM_BY_KEY.high.from / MPS_TO_MPH;
   const extremeSpeed = SPEED_HARM_BY_KEY.extreme.from / MPS_TO_MPH;
   for (const { samples } of tracks) {

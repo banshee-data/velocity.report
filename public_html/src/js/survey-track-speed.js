@@ -7,6 +7,13 @@ import {
 
 export { TRACK_SPEED_BANDS, trackSpeedBand };
 
+export const TRACK_STOP_BELOW_MPH = 0.01;
+export const TRACK_SPEED_MARKS = Object.freeze({
+  stop: "✅",
+  high: "❗️",
+  extreme: "‼️",
+});
+
 export function lastNonCoastedTime(samples) {
   return samples.findLast(({ coasted }) => !coasted)?.time;
 }
