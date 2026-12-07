@@ -2630,18 +2630,25 @@ body:has(.sv-shell) {
 }
 .stop-review__toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }
+[data-survey-review-view="compact"] .stop-review__toolbar .scene-chip {
+  padding-inline: 0.42rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
 .stop-review__columns {
   display: grid;
-  grid-template-areas: "plot tracks legend";
-  grid-template-columns: minmax(0, 1fr) clamp(112px, 29%, 250px) max-content;
+  grid-template-areas: "plot legend";
+  grid-template-columns: minmax(0, 1fr) max-content;
   gap: 8px;
 }
-:is([data-survey-review-view="desktop"], [data-survey-review-view="fullscreen"])
-  .stop-review__columns {
+[data-survey-review-view="desktop"] .stop-review__columns {
+  grid-template-areas: "plot distribution legend";
+  grid-template-columns: minmax(0, 1fr) minmax(148px, 24%) max-content;
+}
+[data-survey-review-view="fullscreen"] .stop-review__columns {
   grid-template-areas: "plot tracks distribution legend";
   grid-template-columns:
     minmax(0, 1fr) minmax(116px, 19%) minmax(148px, 24%)
@@ -2652,6 +2659,10 @@ body:has(.sv-shell) {
 }
 .stop-review__list {
   grid-area: tracks;
+  display: none;
+}
+[data-survey-review-view="fullscreen"] .stop-review__list {
+  display: grid;
 }
 .stop-review__legend {
   grid-area: legend;
@@ -2884,7 +2895,6 @@ body:has(.sv-shell) {
     max-height: 95px;
   }
   .stop-review__columns {
-    grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 128px) max-content;
     gap: 6px;
   }
   [data-survey-review-view="fullscreen"] .stop-review__columns {

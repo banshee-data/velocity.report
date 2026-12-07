@@ -23,6 +23,9 @@ export function createSceneryCamera(orbit, controls, grounding) {
     get mode() {
       return mode;
     },
+    get chaseSubjectId() {
+      return mode === "chase" ? chase.subjectId : null;
+    },
     get target() {
       if (mode === "aerial") return controls.target;
       if (mode === "chase") return chase.view?.target ?? controls.target;
@@ -31,9 +34,10 @@ export function createSceneryCamera(orbit, controls, grounding) {
     get historySeconds() {
       return mode === "chase" ? CHASE_HISTORY_SECONDS : 0;
     },
-    observe(frame, partIndex, history, mask, playback) {
-      if (mode === "chase")
-        chase.observe(frame, partIndex, history, mask, playback);
+    observe(frame, partIndex, history, mask, playback, positions) {
+      if (mode !== "chase") return;
+      chase.observe(frame, partIndex, history, mask, playback);
+      chase.interpolatePosition(frame, positions);
     },
     advance(seconds) {
       return mode === "chase" && chase.advance(seconds);

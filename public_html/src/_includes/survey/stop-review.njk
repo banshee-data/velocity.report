@@ -3,7 +3,7 @@
     <div class="stop-review__toolbar">
       <select class="scene-chip stop-review__metric" aria-label="Track metric" data-stop-metric>
         {% for metric in surveys.trackReviewMetrics %}
-          <option value="{{ metric.key }}">{{ metric.label }}</option>
+          <option value="{{ metric.key }}">{{ metric.shortLabel }}</option>
         {% endfor %}
       </select>
       <details class="stop-review__filter" data-stop-filter>
@@ -28,10 +28,7 @@
         <button type="button" class="scene-chip" data-stop-loop aria-pressed="false" disabled>Loop</button>
         <button type="button" class="scene-chip" data-stop-play aria-pressed="false" disabled>Playlist</button>
       </div>
-      <button type="button" class="scene-chip stop-review__distribution-toggle" data-stop-distribution-toggle aria-controls="survey-metric-distribution" aria-pressed="false" hidden>Distribution</button>
-      {% for rec in view.recordings %}{% if rec.speed %}
-        <a class="scene-chip" href="#family-speed-{{ rec.id }}" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>Speed histogram ↓</a>
-      {% endif %}{% endfor %}
+      <button type="button" class="scene-chip stop-review__distribution-toggle" data-stop-distribution-toggle aria-label="Distribution" aria-controls="survey-metric-distribution" aria-pressed="false" hidden>Dist.</button>
     </div>
     <p class="stop-review__note" data-stop-status role="status">Loading tracks…</p>
     <div class="stop-review__columns">

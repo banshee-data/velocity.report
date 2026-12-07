@@ -212,6 +212,8 @@ export function mountSceneScenery({
   acceptButton,
   clickThrough = false,
   autoStart = true,
+  cornerToggle,
+  cornerDivider,
   cutawayToggle,
   cutawayDefaultOn = false,
   revoke,
@@ -281,12 +283,19 @@ export function mountSceneScenery({
 
   const on = (target, event, handler) =>
     target.addEventListener(event, handler, { signal });
-  function resetCutaway() {
-    if (!cutawayToggle) return;
-    cutawayToggle.disabled = !layer || !cutaway?.footprints?.length;
-    cutawayToggle.checked = !cutawayToggle.disabled && cutawayDefaultOn;
+  function resetLayerControls() {
+    if (cornerToggle) {
+      cornerToggle.disabled = !layer;
+      cornerToggle.checked = false;
+    }
+    if (cornerDivider) cornerDivider.hidden = true;
+    if (cutawayToggle) {
+      cutawayToggle.disabled = !layer || !cutaway?.footprints?.length;
+      cutawayToggle.checked = !cutawayToggle.disabled && cutawayDefaultOn;
+    }
   }
-  resetCutaway();
+  resetLayerControls();
+  if (cornerToggle) on(cornerToggle, "change", onChange);
   if (cutawayToggle) on(cutawayToggle, "change", onChange);
 
   function stop(message = "Google 3D imagery is off.", showError = false) {
@@ -294,7 +303,7 @@ export function mountSceneScenery({
     layer?.dispose();
     layer = null;
     for (const casing of roadCasings.splice(0)) casing.dispose();
-    resetCutaway();
+    resetLayerControls();
     setImageryToggle(toggle, false);
     creditBar.hidden = true;
     credits.textContent = "";
@@ -337,7 +346,7 @@ export function mountSceneScenery({
       });
       for (const mark of roadMarks)
         roadCasings.push(createRoadMarkingCasing(mark));
-      resetCutaway();
+      resetLayerControls();
       onChange();
     } catch {
       if (current === request)
@@ -379,7 +388,7 @@ export function mountSceneScenery({
       active.layer.moveTo(layerTarget(++request));
       layer?.dispose();
       ({ layer, enabledAt } = active);
-      resetCutaway();
+      resetLayerControls();
       consent.inheritAcknowledgment();
       setImageryToggle(toggle, true);
       onChange();
@@ -396,13 +405,16 @@ export function mountSceneScenery({
     },
     update(camera, foregroundOrigin, foregroundFrame, renderTarget) {
       if (!layer) return null;
+      const corner = !renderTarget && Boolean(cornerToggle?.checked);
       layer.update(
         camera,
         cutawayToggle?.checked ? foregroundOrigin : null,
         foregroundFrame,
         renderTarget,
+        corner,
       );
       const d = layer.diagnostics;
+      if (cornerDivider) cornerDivider.hidden = !corner || !d.visible;
       for (const { line } of roadCasings) line.visible = d.visible > 0;
       if (panel.dataset.roadAlignment !== d.road.state)
         panel.dataset.roadAlignment = d.road.state;

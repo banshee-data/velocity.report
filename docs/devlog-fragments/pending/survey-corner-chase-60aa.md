@@ -1,0 +1,2 @@
+- Added a [survey Corner view](../../ui/survey-3d-lens.md) that displays Google imagery in the lower-right triangle of the shared replay.
+- Made the speed chart follow the chase target and interpolate the chase camera between valid adjacent frames. Shortened the survey review controls and moved the track list to fullscreen.

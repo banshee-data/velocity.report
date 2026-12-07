@@ -1409,6 +1409,109 @@ test("disable aborts a pending root and service failures leave playback availabl
   assert.equal(await page.locator("#scene-loading").isVisible(), false);
 });
 
+test("Corner view clips only imagery to the lower right and keeps the active session", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    serviceWorkers: "block",
+  });
+  const tiles = await mockTiles();
+  const trace = await intercept(context, server, (route, url) => {
+    if (url.pathname.endsWith("root.json"))
+      return route.fulfill({ json: tiles.root });
+    if (url.pathname.endsWith("site.json"))
+      return route.fulfill({ json: tiles.site });
+    return route.fulfill({ body: tiles.glb, contentType: "model/gltf-binary" });
+  });
+  const page = await context.newPage();
+  consoleError(page);
+  await openScene(page, server.url + first);
+  await pauseViewer(page);
+  const corner = page.getByRole("switch", { name: "Corner view" });
+  const divider = page.locator("#scene-google-corner-divider");
+  assert.equal(await corner.isEnabled(), false);
+  assert.equal(await divider.isVisible(), false);
+  assert.equal(trace.requests.length, 0);
+  await page.locator(imagery).press("Space");
+  await page
+    .getByRole("button", { name: "Enable Google 3D imagery" })
+    .press("Enter");
+  await waitStatus(page, /imagery is visible/);
+  assert.equal(await corner.isChecked(), false);
+  await corner.press("Space");
+  await divider.waitFor();
+  assert.equal(await divider.locator("path").getAttribute("d"), "M 2 6 L 6 1");
+  assert.deepEqual(
+    await divider.boundingBox(),
+    await page.locator("#scene-canvas").boundingBox(),
+  );
+  assert.match(
+    await page.locator("#scene-scenery-credits").textContent(),
+    /Mock Aerial Survey/,
+  );
+  assert.equal(
+    trace.requests.filter((url) => url.pathname.endsWith("root.json")).length,
+    1,
+  );
+
+  const pixels = await page.evaluate(async (bundle) => {
+    const { clipSceneryToCorner } = await import(bundle);
+    const THREE = await import(
+      new URL("../vendor/three/three.module.js", bundle).href
+    );
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setPixelRatio(2);
+    renderer.setSize(120, 90);
+    const viewport = {
+      value: renderer.getDrawingBufferSize(new THREE.Vector2()),
+    };
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("red");
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+    camera.position.z = 1;
+    const plane = new THREE.PlaneGeometry(2, 2);
+    const material = new THREE.MeshBasicMaterial({ color: "lime" });
+    material.onBeforeCompile = (shader) =>
+      clipSceneryToCorner(shader, viewport);
+    scene.add(new THREE.Mesh(plane, material));
+    const gl = renderer.getContext();
+    const green = (x, y) => {
+      const value = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, value);
+      return value[1] === 255;
+    };
+    renderer.render(scene, camera);
+    const clipped = [
+      green(82, 4),
+      green(88, 4),
+      green(173, 90),
+      green(180, 90),
+      green(235, 156),
+    ];
+    viewport.value.set(0, 0);
+    renderer.render(scene, camera);
+    const restored = green(82, 4) && green(235, 156);
+    plane.dispose();
+    material.dispose();
+    renderer.dispose();
+    return { clipped, restored };
+  }, server.url + trace.modules[0]);
+  assert.deepEqual(pixels, {
+    clipped: [false, true, false, true, false],
+    restored: true,
+  });
+  await corner.press("Space");
+  await divider.waitFor({ state: "hidden" });
+  assert.equal(await page.locator(imagery).isChecked(), true);
+  await corner.press("Space");
+  await divider.waitFor();
+  await page.locator(imagery).press("Space");
+  await divider.waitFor({ state: "hidden" });
+  assert.equal(await corner.isEnabled(), false);
+  assert.equal(await corner.isChecked(), false);
+});
+
 test("the aerial cutaway tapers to the origin and preserves surrounding geometry", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext();
@@ -2105,6 +2208,9 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   await page.goto(server.url + "/surveys/marina-broderick/", {
     waitUntil: "domcontentloaded",
   });
+  await page
+    .getByRole("button", { name: "Full screen", exact: true })
+    .press("Enter");
   const car = page.getByRole("button", {
     name: "Car, minimum speed 0 mph, track car-a",
   });
@@ -2221,11 +2327,15 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     );
   };
   await page.waitForFunction(selectedCarInCentre);
+  await page.getByRole("heading", { name: "Following Car car-a" }).waitFor();
   const loopTrack = page.getByRole("button", { name: "Loop", exact: true });
   await loopTrack.press("Enter");
   await page.waitForFunction(selectedCarInCentre);
   await loopTrack.press("Enter");
   await camera.selectOption("aerial");
+  assert.match(await car.innerText(), /^car-a Car\s+0$/);
+  await page.evaluate(() => document.exitFullscreen());
+  await page.locator('[data-survey-review-view="desktop"]').waitFor();
   await checkSpeedGrid(50);
   assert.ok(await chart.getByText("mph", { exact: true }).isVisible());
   const panel = page.getByRole("region", { name: "Tracks", exact: true });
@@ -2260,8 +2370,9 @@ test("Marina track review uses mph and trail colours and filters playback by tra
       panel.locator(".stop-review__list").boundingBox(),
       legend.boundingBox(),
     ]);
-    assert.ok(plot.x + plot.width <= list.x && list.x + list.width <= key.x);
-    assert.ok(Math.abs(plot.y - key.y) < 2 && Math.abs(list.y - key.y) < 2);
+    assert.equal(list, null);
+    assert.ok(plot.x + plot.width <= key.x);
+    assert.ok(Math.abs(plot.y - key.y) < 2);
     const bands = await legend
       .locator("[data-speed-tone]")
       .evaluateAll((spans) =>
@@ -2283,7 +2394,7 @@ test("Marina track review uses mph and trail colours and filters playback by tra
       .allTextContents();
     assert.deepEqual(toolbarLabels, ["Types", "Loop", "Playlist"]);
     const buttons = await toolbar
-      .locator("summary, [data-stop-loop], [data-stop-play]")
+      .locator(":is(select, summary, button):visible")
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON()),
       );
@@ -2318,7 +2429,6 @@ test("Marina track review uses mph and trail colours and filters playback by tra
     assert.ok(cameraBounds.width < 85);
   };
   await checkLayout();
-  assert.match(await car.innerText(), /^car-a Car\s+0$/);
   assert.equal(await survey.isVisible(), false);
   assert.equal(await share.isVisible(), false);
   const map = page.locator(".sv-flight-map");
@@ -2433,6 +2543,9 @@ test("Marina playback moves linearly and highlights a higher minimum when its ca
   await page.goto(server.url + "/surveys/marina-broderick/", {
     waitUntil: "domcontentloaded",
   });
+  await page
+    .getByRole("button", { name: "Full screen", exact: true })
+    .press("Enter");
   const rows = page.locator("[data-stop-candidate]");
   await rows.first().waitFor({ state: "visible" });
   await pauseViewer(page);
@@ -2696,7 +2809,7 @@ test(
   },
 );
 
-test("listed surveys share track review and link to their speed histogram", async (t) => {
+test("listed surveys keep the recording histogram below the viewer", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -2712,14 +2825,14 @@ test("listed surveys share track review and link to their speed histogram", asyn
       waitUntil: "domcontentloaded",
     });
     const panel = page.getByRole("region", { name: "Tracks", exact: true });
-    const link = panel.getByRole("link", { name: /Speed histogram/ });
-    await link.waitFor({ state: "visible" });
-    await link.click();
-    const target = await link.getAttribute("href");
-    assert.equal(new URL(page.url()).hash, target);
-    assert.ok(
-      await page.locator(target).locator(".sv-chart--histogram").isVisible(),
+    assert.equal(
+      await panel.getByRole("link", { name: /Speed histogram/ }).count(),
+      0,
     );
+    const histogram = page
+      .locator("[data-family=speed] .sv-chart--histogram")
+      .first();
+    await histogram.waitFor({ state: "visible" });
   }
 });
 
@@ -3028,11 +3141,13 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   });
   const metric = panel.getByRole("combobox", { name: "Track metric" });
   const histogram = panel.locator("[data-stop-distribution]");
+  const trackList = panel.locator(".stop-review__list");
   const loop = panel.getByRole("button", { name: "Loop", exact: true });
   const filter = panel.getByText("Types", { exact: true });
   const sort = panel.getByRole("combobox", { name: "Track list order" });
   await histogram.getByRole("img").waitFor();
   assert.equal(await panel.getAttribute("data-survey-review-view"), "desktop");
+  assert.equal(await trackList.isVisible(), false);
   assert.match(await histogram.textContent(), /Counted junction lanes/);
   assert.match(await histogram.textContent(), /peak ≥5 mph/);
   const below = await page
@@ -3051,6 +3166,9 @@ test("track metrics and looping are shared across desktop, compact and fullscree
     below,
   );
 
+  await pauseViewer(page);
+  await page.getByRole("button", { name: "Full screen" }).press("Enter");
+  await trackList.waitFor({ state: "visible" });
   await filter.press("Enter");
   await sort.selectOption("minimum");
   await sort.press("Escape");
@@ -3058,11 +3176,14 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   const more = panel.getByRole("button", { name: "Show more tracks" });
   while (!(await reviewed.count()) && (await more.isVisible()))
     await more.press("Enter");
+  assert.equal(await reviewed.count(), 1, "Reviewed car is in the track list");
   await reviewed.press("Enter");
   assert.match(
     await reviewed.getAttribute("aria-label"),
     /maximum speed .*track 002r/,
   );
+  await page.evaluate(() => document.exitFullscreen());
+  await page.locator('[data-survey-review-view="desktop"]').waitFor();
   assert.equal(await chart.locator("[data-stop-crossing-approach]").count(), 0);
   assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 0);
   assert.equal(await chart.locator(".stop-harm-threshold-label").count(), 0);
@@ -3071,6 +3192,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
   await page.setViewportSize({ width: 850, height: 900 });
   await panel.locator("[data-stop-distribution-toggle]").waitFor();
   assert.equal(await panel.getAttribute("data-survey-review-view"), "compact");
+  assert.equal(await trackList.isVisible(), false);
   assert.equal(await histogram.isVisible(), false);
   await panel.locator("[data-stop-distribution-toggle]").press("Enter");
   assert.ok(await histogram.getByRole("img").isVisible());
@@ -3086,6 +3208,7 @@ test("track metrics and looping are shared across desktop, compact and fullscree
     "fullscreen",
   );
   assert.ok(await histogram.isVisible());
+  assert.ok(await trackList.isVisible());
   assert.equal(await chart.locator("[data-stop-closest-approach]").count(), 1);
   assert.equal(await reviewed.getAttribute("aria-pressed"), "true");
   assert.equal(await loop.getAttribute("aria-pressed"), "true");

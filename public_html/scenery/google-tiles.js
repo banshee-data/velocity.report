@@ -212,6 +212,45 @@ class GoogleTransport extends GoogleCloudAuthPlugin {
   }
 }
 
+export function clipSceneryToCorner(shader, viewport) {
+  shader.uniforms.sceneryCornerViewport = viewport;
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      "#include <common>\nuniform vec2 sceneryCornerViewport;",
+    )
+    .replace(
+      "#include <clipping_planes_fragment>",
+      `#include <clipping_planes_fragment>
+        if (sceneryCornerViewport.x > 0.0) {
+          // The framebuffer origin is bottom-left. Match the divider in scene.njk.
+          vec2 point = gl_FragCoord.xy / sceneryCornerViewport;
+          if (point.x < 1.0 / 3.0 + 0.8 * point.y) discard;
+        }`,
+    );
+}
+
+function styleSceneryMaterial(material, viewport, dim) {
+  const compile = material.onBeforeCompile;
+  const cacheKey = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${cacheKey}:scenery-corner:${dim}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    clipSceneryToCorner(shader, viewport);
+    if (dim) {
+      // Match CSS brightness(.65) saturate(.4) in display colour space.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <colorspace_fragment>",
+        `#include <colorspace_fragment>
+          vec3 imagery = gl_FragColor.rgb;
+          float grey = dot(imagery, vec3(0.213, 0.715, 0.072));
+          gl_FragColor.rgb = 0.65 * mix(vec3(grey), imagery, 0.4);`,
+      );
+    }
+  };
+  material.needsUpdate = true;
+}
+
 /** Display-only layer interface used by the survey player. */
 export function createSceneryLayer({
   key,
@@ -227,27 +266,14 @@ export function createSceneryLayer({
   const tiles = new TilesRenderer(rootURL);
   let foreground;
   const viewport = new Vector2();
+  const cornerViewport = { value: new Vector2() };
   const shaded = new WeakSet();
   tiles.addEventListener("load-model", ({ scene: model }) => {
     model.traverse((node) => {
       for (const material of [node.material].flat()) {
         if (!material || shaded.has(material)) continue;
         shaded.add(material);
-        const compile = material.onBeforeCompile;
-        const cacheKey = material.customProgramCacheKey();
-        material.customProgramCacheKey = () => `${cacheKey}:scenery-contrast`;
-        material.onBeforeCompile = (shader, renderer) => {
-          compile.call(material, shader, renderer);
-          // Match CSS brightness(.65) saturate(.4) in display colour space.
-          shader.fragmentShader = shader.fragmentShader.replace(
-            "#include <colorspace_fragment>",
-            `#include <colorspace_fragment>
-              vec3 imagery = gl_FragColor.rgb;
-              float grey = dot(imagery, vec3(0.213, 0.715, 0.072));
-              gl_FragColor.rgb = 0.65 * mix(vec3(grey), imagery, 0.4);`,
-          );
-        };
-        material.needsUpdate = true;
+        styleSceneryMaterial(material, cornerViewport, true);
       }
     });
     foreground?.apply(model);
@@ -325,6 +351,7 @@ export function createSceneryLayer({
         tiles.forEachLoadedModel((model) => foreground.restore(model));
       foreground?.dispose();
       foreground = undefined;
+      cornerViewport.value.set(0, 0);
       cutaway = target.cutaway;
       scene = target.scene;
       renderer = target.renderer;
@@ -336,19 +363,35 @@ export function createSceneryLayer({
       );
       scene.add(tiles.group);
     },
-    update(camera, foregroundOrigin, frame, renderTarget = renderer) {
+    update(
+      camera,
+      foregroundOrigin,
+      frame,
+      renderTarget = renderer,
+      corner = false,
+    ) {
       if (lifetime.signal.aborted) return;
       if (foregroundOrigin && foreground === undefined) {
         foreground = createForegroundWindow(cutaway);
         if (foreground) {
           tiles.forEachLoadedModel((model) => foreground.apply(model));
-          if (foreground.floor) scene.add(foreground.floor);
+          if (foreground.floor) {
+            styleSceneryMaterial(
+              foreground.floor.material,
+              cornerViewport,
+              false,
+            );
+            scene.add(foreground.floor);
+          }
         }
       }
       camera.updateMatrixWorld();
       const pixelRatio = renderTarget.getPixelRatio();
+      const size = renderTarget.getDrawingBufferSize(viewport);
+      if (corner) cornerViewport.value.copy(size);
+      else cornerViewport.value.set(0, 0);
       const windowVisible = foreground?.update(
-        renderTarget.getDrawingBufferSize(viewport),
+        size,
         camera,
         foregroundOrigin,
         frame.inset * pixelRatio,

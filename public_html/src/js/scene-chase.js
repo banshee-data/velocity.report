@@ -44,6 +44,7 @@ export function createChaseRig(upSensor, grounding) {
   const focus = new THREE.Vector3();
   const displayedFocus = new THREE.Vector3();
   const goal = new THREE.Vector3();
+  const followGoal = new THREE.Vector3();
   const velocity = new THREE.Vector3();
   const error = new THREE.Vector3();
   const swing = new THREE.Vector3();
@@ -234,6 +235,9 @@ export function createChaseRig(upSensor, grounding) {
     get view() {
       return visible ? view : null;
     },
+    get subjectId() {
+      return stagedStart === null ? id : null;
+    },
     reset,
     observe(
       frame,
@@ -270,6 +274,7 @@ export function createChaseRig(upSensor, grounding) {
           (gap > MAX_PATH_GAP_US && displacement > FOLLOW_SLACK_M));
       trackTime = frame.t;
       goal.copy(base);
+      followGoal.copy(base);
       const behind =
         stagedStart === null ? pathBehind(next, history, frame.t, mask) : null;
       if (behind) {
@@ -314,11 +319,20 @@ export function createChaseRig(upSensor, grounding) {
         drawPose();
       }
     },
+    interpolatePosition(frame, positions) {
+      // Keep subject selection, continuity checks and path history on the
+      // recorded samples. Only the presentation target moves between them.
+      followGoal.copy(goal);
+      const position = positions?.get(this.subjectId);
+      if (!position) return;
+      const sample = frame.tr?.find((track) => track.id === id);
+      if (sample) followGoal.copy(baseOf({ ...sample, ...position }));
+    },
     advance(seconds) {
       if (!tracking || !(seconds > 0)) return false;
       if (
         !handoff &&
-        focus.distanceToSquared(goal) < 1e-8 &&
+        focus.distanceToSquared(followGoal) < 1e-8 &&
         Math.abs(difference(goalYaw, yaw.value)) < 1e-4 &&
         Math.abs(goalHeight - height.value) < 1e-4 &&
         velocity.lengthSq() < 1e-8 &&
@@ -329,11 +343,11 @@ export function createChaseRig(upSensor, grounding) {
       const dt = Math.min(seconds, 0.08);
       const response = 18;
       const decay = Math.exp(-response * dt);
-      error.copy(focus).sub(goal);
+      error.copy(focus).sub(followGoal);
       swing.copy(velocity).addScaledVector(error, response).multiplyScalar(dt);
       velocity.addScaledVector(swing, -response).multiplyScalar(decay);
       focus
-        .copy(goal)
+        .copy(followGoal)
         .add(
           error.add(swing).multiplyScalar(decay).clampLength(0, FOLLOW_SLACK_M),
         );

@@ -207,6 +207,8 @@ export async function mountSurveySite(
                 panel: byId("scene-scenery"),
                 cameraSelect: byId("scene-scenery-camera"),
                 toggle: byId("scene-google-imagery"),
+                cornerToggle: byId("scene-google-corner"),
+                cornerDivider: byId("scene-google-corner-divider"),
                 cutawayToggle: byId("scene-google-cutaway"),
                 cutawayDefaultOn: config.cutawayDefaultOn === true,
                 revoke: byId("scene-scenery-revoke"),

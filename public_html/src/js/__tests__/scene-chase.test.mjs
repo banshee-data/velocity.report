@@ -166,6 +166,21 @@ test("settling follows elapsed time rather than the number of draw calls", () =>
   assert.equal(coarse.advance(1 / 60), false);
 });
 
+test("Chase follows interpolated positions between recorded samples", () => {
+  const rig = createChaseRig(upSensor);
+  const sample = track("car", 4, 0);
+  const recorded = frame(100_000, sample);
+  rig.observe(recorded, 0);
+  rig.interpolatePosition(recorded, new Map([["car", { x: 4.8, y: 0 }]]));
+  settle(rig);
+  assert.equal(rig.subjectId, "car");
+  near(rig.view.target.x, 6.8);
+  near(sample.x, 4);
+  rig.interpolatePosition(recorded, null);
+  settle(rig);
+  near(rig.view.target.x, 6);
+});
+
 test("fast replay keeps the vehicle within the chase distance band", () => {
   const rig = createChaseRig(upSensor);
   const frames = [];
