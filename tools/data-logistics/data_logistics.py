@@ -2980,6 +2980,41 @@ def work_tree_reference(git_dir: str) -> List[Tuple[str, str]]:
     return [(origin, target) for target in link_targets(path)]
 
 
+def registered_worktree_settings(git_dir: str) -> List[Tuple[str, str]]:
+    """Hooks, attributes and excludes files each registered linked worktree uses, read in
+    its own Git context (with its config.worktree) from its admin directory. The walk
+    only reaches a worktree's checkout while it is present; an offline (or outside) one
+    still runs those settings once it is back."""
+    admins = os.path.join(git_dir, "worktrees")
+    try:
+        names = sorted(os.listdir(admins))
+    except OSError:
+        return []
+    out: List[Tuple[str, str]] = []
+    for name in names:
+        admin = os.path.join(admins, name)
+        try:
+            with open(os.path.join(admin, "gitdir"), encoding="utf-8") as f:
+                pointer = f.read().strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if not pointer:
+            continue
+        # gitdir names the worktree's .git file; a relative setting is read from there.
+        tree = os.path.dirname(os.path.join(admin, pointer))
+        wt_cfg = os.path.join(admin, "config.worktree")
+        marker = wt_cfg if os.path.isfile(wt_cfg) else admin
+        for key in ("core.hooksPath", *GIT_FILE_SETTINGS):
+            rc, value = run(
+                ["git", "--git-dir", admin, "config", "--null", "--path", "--get", key]
+            )
+            path = value.split("\0")[0]
+            if rc or not path:
+                continue
+            out += [(marker, t) for t in link_targets(os.path.join(tree, path))]
+    return out
+
+
 def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
     """Everything a git directory depends on outside itself: borrowed objects, a configured
     LFS store, and storage symlinks inside it (.git/lfs -> elsewhere), which the walk never
@@ -3001,6 +3036,7 @@ def git_dir_references(git_dir: str) -> List[Tuple[str, str]]:
             p = os.path.join(base, name)
             if os.path.islink(p):
                 out.extend((p, target) for target in link_targets(p))
+    out += registered_worktree_settings(git_dir)
     # Submodule repositories kept in modules/ (initialised or not; names may contain
     # slashes) have their own alternates, LFS store and nested modules.
     modules = os.path.join(git_dir, "modules")

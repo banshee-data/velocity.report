@@ -4970,5 +4970,34 @@ class ReturningRelativeSettingTests(Base):
         )
 
 
+class OfflineWorktreeSettingsTests(Base):
+    def test_offline_worktree_hooks_path_keeps_the_hooks_folder(self):
+        root = self.tmp / "roots"
+        work = self.repo_with_remote("main-repo")
+        hooks = root / "hooks"
+        make_tree(hooks, {"pre-commit": b"#!/bin/sh\nexit 1\n"}, old=True)
+        away = self.tmp / "away/wt"
+        away.parent.mkdir()
+        git(work, "worktree", "add", "-q", "--detach", str(away), "HEAD")
+        git(work, "config", "extensions.worktreeConfig", "true")
+        git(away, "config", "--worktree", "core.hooksPath", str(hooks))
+        offline = self.tmp / "away/wt-offline"
+        away.rename(offline)  # unavailable: its checkout is not where git expects
+        links = dl.link_index([str(root)])
+        self.assertTrue(any(t == str(hooks.resolve()) for _, t in links), links)
+        result = dl.apply_plan(
+            [dl.Step(str(hooks), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(root)],
+        )
+        _, ok, why = result[0]
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(hooks.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
