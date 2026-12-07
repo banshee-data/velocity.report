@@ -1439,11 +1439,24 @@ def _path_through(path: str, src: str) -> bool:
     return any(_inside(p, r) for r in roots for p in {spelt} | set(link_targets(path)))
 
 
+def _climbs_out(cfg: str, value: str, root: str) -> bool:
+    """True if relative value, read against the git directory holding cfg, climbs out of
+    root (../../original/session/x). It may come back in by root's old pathname and so
+    resolve inside root now, but in the copy it still names the original location."""
+    if not value or os.path.isabs(value) or value.startswith("~"):
+        return False
+    spelled = os.path.normpath(
+        os.path.join(os.path.relpath(os.path.dirname(cfg), root), value)
+    )
+    return spelled == os.pardir or spelled.startswith(os.pardir + os.sep)
+
+
 def inner_lfs_storage(src: str) -> List[str]:
     """Repository config files inside src whose lfs.storage a copy would misread: an
     absolute path inside src (the copy would keep using the source) or a relative path
-    leading out of src (the copy would look beside the destination instead). A relative
-    path inside src follows the copy."""
+    leading out of src (the copy would look beside the destination instead), even one that
+    comes back in by src's old pathname. A relative path kept inside src follows the copy.
+    """
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
@@ -1456,7 +1469,13 @@ def inner_lfs_storage(src: str) -> List[str]:
         through = os.path.isabs(v) and _path_through(_lfs_storage_path(cfg), root)
         # A conditional include might disappear at the new location even if
         # the setting itself is an otherwise portable relative path.
-        if included or through or (inside if os.path.isabs(v) else not inside):
+        climbs = _climbs_out(cfg, v, root)
+        if (
+            included
+            or through
+            or climbs
+            or (inside if os.path.isabs(v) else not inside)
+        ):
             found.append(os.path.relpath(cfg, root))
     return found
 
@@ -1586,7 +1605,7 @@ def _config_dir(cfg: str, key: str) -> str:
 
 def inner_core_worktree(src: str) -> List[str]:
     """Repository config files inside src whose core.worktree a copy would misread: an
-    absolute path inside src, or a relative path leading out of it."""
+    absolute path inside src, or a relative path leading out of it (even back in)."""
     root = os.path.realpath(src)
     found = []
     for cfg in _git_configs(root):
@@ -1597,7 +1616,13 @@ def inner_core_worktree(src: str) -> List[str]:
         # An absolute path through a symlink in src (alias -> an outside tree) breaks
         # with src although it resolves elsewhere: pin it to the resolved tree.
         through = os.path.isabs(v) and _path_through(v, root)
-        if included or through or (inside if os.path.isabs(v) else not inside):
+        climbs = _climbs_out(cfg, v, root)
+        if (
+            included
+            or through
+            or climbs
+            or (inside if os.path.isabs(v) else not inside)
+        ):
             found.append(os.path.relpath(cfg, root))
     return found
 

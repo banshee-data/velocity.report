@@ -4906,5 +4906,45 @@ class IncomingWorktreeConfigTests(Base):
         self.assertTrue(tree.exists())
 
 
+class ReturningRelativeSettingTests(Base):
+    def returning(self, session, rest):
+        """A relative path from session/.git that climbs out of roots and comes back."""
+        up = os.path.relpath(self.tmp, session / ".git")
+        return os.path.join(up, "roots/session", rest)
+
+    def test_returning_relative_lfs_storage_is_repaired_in_the_copy(self):
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        git(session, "init", "-q")
+        git(session, "config", "lfs.storage", self.returning(session, ".git/lfs"))
+        self.assertEqual(dl.inner_lfs_storage(str(session)), [".git/config"])
+        dest = self.tmp / "lidar/session"
+        shutil.copytree(session, dest, symlinks=True)
+        self.assertEqual(
+            dl.repair_lfs_storage(str(session), str(dest), [".git/config"]), ""
+        )
+        self.assertEqual(
+            dl._lfs_storage(str(dest / ".git/config")),
+            os.path.realpath(dest / ".git/lfs"),
+        )
+
+    def test_returning_relative_core_worktree_is_repaired_in_the_copy(self):
+        session = self.tmp / "roots/session"
+        tree = session / "tree"
+        tree.mkdir(parents=True)
+        git(session, "init", "-q")
+        git(session, "config", "core.worktree", self.returning(session, "tree"))
+        self.assertEqual(dl.inner_core_worktree(str(session)), [".git/config"])
+        dest = self.tmp / "lidar/session"
+        shutil.copytree(session, dest, symlinks=True)
+        self.assertEqual(
+            dl.repair_core_worktree(str(session), str(dest), [".git/config"]), ""
+        )
+        self.assertEqual(
+            dl._config_dir(str(dest / ".git/config"), "core.worktree"),
+            os.path.realpath(dest / "tree"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
