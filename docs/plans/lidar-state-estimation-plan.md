@@ -32,6 +32,11 @@ The [Marina bumper speed study](../lidar/operations/marina-bumper-stop-study.md)
 stationary position jitter and the front-to-rear observation handoff on native rotations. It
 proposes using each supported end as an observation of a common body state.
 
+The [Marina shared-detection case](../lidar/operations/marina-broderick-track-continuity-audit.md#confirmed-shared-detection-on-homepage-track-001b)
+shows one cluster containing returns from two neighbouring tracks and proposes screening it
+before the motion update. The [tracker update index](../lidar/operations/tracker-update-index.md) connects this work
+to baseline changes, opt-in experiments and the exact configuration used in each replay.
+
 ## Delivery priorities, September 2026
 
 The September 26 [sprint plan](lidar-052-mvp-sprint-plan.md) gives the remaining implementation

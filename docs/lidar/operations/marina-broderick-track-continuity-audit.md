@@ -124,6 +124,85 @@ playback now highlights the four eligible cars with sampled minima of at least
 5 mph as they pass. A future replay comparison should preserve the complete
 unscreened output for diagnosing the tracker.
 
+### Confirmed shared detection on homepage track `001b`
+
+The homepage's 29.19 mph peak and 1.65 mph minimum identify `001b` in the
+[full-rate export](marina-broderick-full-rate-trails.md#frozen-inputs). That track starts
+20.024342 s into the recording. The capture clock and native rotation bind the case across
+replays. `1b` and its neighbour `1k` are compact IDs in this particular export.
+
+| Native rotation and capture offset  | Detection and assignment                                                                 | Published geometry and speed                                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 12298 · 27.624455 s                 | Separate clusters of 52 and 238 returns, assigned to `1k` and `1b`.                      | `1b` is 2.61 m wide and 4.60 m long. Its speed is 2.77 mph.                                                    |
+| 12299–12304 · 27.724411–28.224295 s | One cluster is assigned to `1b` for six rotations. `1k` coasts.                          | The first box is 5.24 m wide and 7.47 m long. Its centre moves 1.33 m sideways along sensor X in one rotation. |
+| 12301 · 27.924351 s                 | The joined cluster has 300 returns. Its mean matches `1b`'s recorded filter observation. | The chart takes its 1.65 mph minimum here, 7.900 s into the track.                                             |
+| 12305 · 28.324180 s                 | Two clusters return. Both tracks reacquire on their original IDs.                        | `1b` returns to 2.60 m wide and 4.39 m long.                                                                   |
+| 12311 · 28.923871 s                 | The two groups join again for one rotation. `1k` coasts and reacquires on the next.      | `1b`'s box widens to 5.06 m and its centre moves 1.90 m along sensor X.                                        |
+
+Reapplying the recorded height band (−2.8 to 1.5 m) and XY DBSCAN (1 m radius and eight
+points) to the foreground returns reproduced the cluster means in the VRLOG filter record.
+The first joined cluster contains
+292 returns and spans both groups counted separately in the previous rotation. Chromium on
+the homepage confirmed that the ground ribbon joins successive box centres and stays about
+1.2 m wide through the jump. The large shape is the published box covering the joined returns.
+The [newer bumper replay](marina-bumper-stop-study.md) reproduces the same clusters in the
+inspected window. All 123 shared rotations of `1b` have the same exported planar motion state,
+box centre, yaw, dimensions and coast flag. The 1.65 mph sample is an update using the joined
+cluster's mean. The vehicle's physical minimum is unresolved. Its displayed peak occurs
+later at 38.324045 s capture time, outside both joined intervals.
+
+The original replay is run `6f00dc2d-2eb4-4ff3-a06c-ee4c82d73128`, producer
+`4ea7b0af661852cf66b4166e8bd82e10a82f8d7f`, with source VRLOG header and seek-index SHA-256
+`e89dfd2ba0f8c3135cd122c5124cee35c8d04698707e9fa902590cf63f1573ef` and filter record SHA-256
+`fb2b522e9e3ba884d1220cf44c81dc768677ea34f13532378f239a07cafcbbbd`. The bumper run is
+`b3639a51-9d39-4b89-bdc8-1e56dbb69e24`, producer `26909640aeba8adfd3c9bdf9a3ebb8b9ec8b4361`,
+with source digest `a08bb7eb8443cf685185f2014bcfeaf49cb5ae25865446df9859222e03fa21e4`.
+Both reports record the shared capture digest and the effective tuning fingerprint of their run.
+
+### Proposed shared-detection guard
+
+Start in L5 after prediction and candidate gating. Resolve shared-detection candidates before
+assignment is finalised and before `updateMatched` can write state. Compare the cluster's
+return support against the prior footprints of two established tracks in the same frame,
+each with recent independent observations. Require material support in distinct portions of
+both predicted footprints and an extent inconsistent with an isolated track's recent shape.
+Treat a large box, overlapping uncertainty or a lane crossing alone as insufficient evidence.
+Read both priors before updating either track. Keep eligibility and tie handling deterministic.
+
+1. In a shadow arm, record which accepted assignments the guard would withhold, why, and what
+   separate observations remained available. Confirm the signature on the two `001b` intervals
+   and inspect false flags on single wide vehicles, close passes, turns and partial occlusions.
+2. In an opt-in enforcement arm, remove the ambiguous cluster from the assignment and birth
+   pools for that rotation. Run normal assignment on the remaining detections. If a track has
+   no independent detection, advance it through the capture-time coast path with its last
+   supported extents. Reacquire on newly separated detections under the existing gates. Keep the
+   ordinary birth and expiry rules, and ensure an optional overlap-end policy has an independent
+   live observation before terminating either track.
+3. Record a specific reason such as `shared_detection` alongside the existing unobserved
+   support. The influenced samples contribute no observational hit, geometry, velocity, bumper
+   estimate, or classifier feature. Verify that speed extrema, survey charts and following
+   analysis skip those frames as measurements. The short replay caption hold can still display
+   a prior observation. [Filter evidence](../../../internal/lidar/l5tracks/filter_steps.go)
+4. Consider a later L4 split only when labelled returns support a reproducible partition.
+   Compare it separately from the guard so recovered observations and guarded misses are
+   distinguishable.
+
+Today `MergeCandidate` compares cluster area after `updateMatched`, and the box can still
+expand to hold the frame's full associated returns. A box-only cap would leave the filter and
+the public minimum exposed to the joined mean. Inspect existing candidate and containment
+logic before choosing thresholds. [Tracker update order](../../../internal/lidar/l5tracks/tracking.go)
+
+Treat `001b` as development evidence. Before running any arm, pin baseline, shadow and
+enforcement parameter sets and freeze separate held-out windows. Pin the synthetic cases for
+two-to-one-to-two recovery, a large isolated vehicle, an ambiguous observation with a nearby
+valid detection, stale and tentative peers, and simultaneous competing assignments. The
+`001b` regression should retain both identities through the split, avoid the merged box and
+speed update, and leave independent observations eligible. Across held-out windows score false
+withholds, supported observation recall, HOTA association and detection components, ID
+switches, reacquisition time, lateral jumps, width spikes, extrema drawn from uncertain
+samples, and L5 p99 on the target hardware. Use independently labelled speed where available.
+Report raw and held-out denominators and thresholds before adoption. [Tracker change index](tracker-update-index.md)
+
 ## Reviewed splits and false detections for future tracker runs
 
 These development cases refer to the later Marina–Broderick web export. Use the
