@@ -321,6 +321,18 @@ type L5Common struct {
 	// SolidBody it is a pointer omitted when nil, so every config written
 	// before it existed keeps its fingerprint and the legacy box.
 	BoxModel *L5BoxModel `json:"box_model,omitempty"`
+	// SharedDetectionShadow records possible shared detections during replay.
+	SharedDetectionShadow *L5SharedDetectionShadow `json:"shared_detection_shadow,omitempty"`
+}
+
+// L5SharedDetectionShadow selects the diagnostic and its evidence thresholds.
+// An absent block leaves the diagnostic off.
+type L5SharedDetectionShadow struct {
+	MaxPriorAgeSeconds    float64 `json:"max_prior_age_seconds"`
+	FootprintMarginMetres float64 `json:"footprint_margin_metres"`
+	MinSpanGrowthMetres   float64 `json:"min_span_growth_metres"`
+	MinExclusiveReturns   int     `json:"min_exclusive_returns"`
+	MinExclusiveFraction  float64 `json:"min_exclusive_fraction"`
 }
 
 // L5BumperMotion configures the startup-bound bumper estimate.

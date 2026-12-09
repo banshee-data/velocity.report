@@ -589,6 +589,7 @@ func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap 
 	if preGate != nil {
 		t.resolvePreGate(preGate, associations)
 	}
+	sharedDetections := t.observeSharedDetections(clusters, associations, nowNanos)
 
 	// Step 3: Update matched tracks
 	matchedTracks := make(map[string]bool)
@@ -851,7 +852,8 @@ func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap 
 	}
 
 	// Step 6: Cleanup deleted tracks (keep for grace period, then remove)
-	t.filterSteps.endFrame(t.Tracks, nowNanos)
+	t.refreshSharedDetectionPriors(matchedTracks, sharedDetections, nowNanos)
+	t.filterSteps.endFrame(t.Tracks, nowNanos, sharedDetections)
 	t.cleanupDeletedTracks(nowNanos)
 
 	if traceLogger != nil {

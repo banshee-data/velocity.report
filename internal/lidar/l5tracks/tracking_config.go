@@ -238,6 +238,8 @@ type TrackerConfig struct {
 	// RobustLikelihoodAssociationCost. Zero, or any value that is not finite
 	// and positive, means likelihood.DefaultStudentTNu (4), the IMM's.
 	RobustLikelihoodNu float64
+	// SharedDetectionShadow is read only by the replay filter-step observer.
+	SharedDetectionShadow config.L5SharedDetectionShadow
 
 	// CascadedAssociation matches confirmed tracks to clusters first and
 	// offers only the clusters they leave to tentative tracks (gap analysis
@@ -645,10 +647,15 @@ func TrackerConfigFromTuning(l5cfg *config.L5CvKfV1) TrackerConfig {
 	if l5cfg.Association != nil {
 		association = *l5cfg.Association
 	}
+	var sharedDetectionShadow config.L5SharedDetectionShadow
+	if l5cfg.SharedDetectionShadow != nil {
+		sharedDetectionShadow = *l5cfg.SharedDetectionShadow
+	}
 	if sb := l5cfg.SolidBody; sb != nil && sb.Enabled {
 		nearEdge, medoidGate = sb.NearEdgeTracking, sb.NearEdgeMedoidGate
 	}
 	return TrackerConfig{
+		SharedDetectionShadow:            sharedDetectionShadow,
 		LikelihoodAssociationCost:        association.LikelihoodCost,
 		RobustLikelihoodAssociationCost:  association.StudentT != nil && association.StudentT.Enabled,
 		ContainmentClaim:                 association.ContainmentClaim,

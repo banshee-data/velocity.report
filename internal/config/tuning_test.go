@@ -133,6 +133,38 @@ func TestLoadDefaultsFile(t *testing.T) {
 	}
 }
 
+func TestSharedDetectionShadowConfig(t *testing.T) {
+	cfg := sampleValidConfig().L5.CvKfV1
+	valid := L5SharedDetectionShadow{
+		MaxPriorAgeSeconds: .8, FootprintMarginMetres: .35, MinSpanGrowthMetres: .65,
+		MinExclusiveReturns: 8, MinExclusiveFraction: .08,
+	}
+	cfg.BoxModel, cfg.SolidBody = nil, nil
+	cfg.SharedDetectionShadow = &valid
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "full cluster membership") {
+		t.Fatalf("bad membership error: %v", err)
+	}
+	cfg.BoxModel = &L5BoxModel{Enabled: true, AxisSource: "rectangle_fit", YawAccelSigma: .4}
+	for _, invalidate := range []func(*L5SharedDetectionShadow){
+		func(c *L5SharedDetectionShadow) { c.MaxPriorAgeSeconds = 0 },
+		func(c *L5SharedDetectionShadow) { c.FootprintMarginMetres = -1 },
+		func(c *L5SharedDetectionShadow) { c.MinSpanGrowthMetres = 0 },
+		func(c *L5SharedDetectionShadow) { c.MinExclusiveReturns = 0 },
+		func(c *L5SharedDetectionShadow) { c.MinExclusiveFraction = .51 },
+	} {
+		invalid := valid
+		invalidate(&invalid)
+		cfg.SharedDetectionShadow = &invalid
+		if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "shared_detection_shadow requires finite") {
+			t.Fatalf("invalid thresholds %+v yielded error %v", invalid, err)
+		}
+	}
+	cfg.SharedDetectionShadow = &valid
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("valid shadow config: %v", err)
+	}
+}
+
 func TestLoadTuningConfigRoundTrip(t *testing.T) {
 	path := writeConfigFile(t, mustMarshalJSON(t, sampleValidConfig()))
 

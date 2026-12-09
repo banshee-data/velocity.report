@@ -25,6 +25,32 @@ func (r *recordedFrames) ObserveFilterFrame(frame l5tracks.FilterFrame) {
 	r.frames = append(r.frames, frame)
 }
 
+func TestFilterRecordSharedDetectionEvidence(t *testing.T) {
+	dir := t.TempDir()
+	w, err := NewFilterRecordWriter(dir, FilterRecordHeader{EstimatorID: "cv_kf_v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	alternative := int64(4)
+	want := l5tracks.FilterFrame{FrameUnixNanos: 111, SharedDetections: []l5tracks.SharedDetectionEvent{{
+		ClusterID: 3, AssignedTrackID: "a", PeerTrackID: "b", PeerClusterID: &alternative,
+		ReturnCount: 25, AssignedOnlyReturns: 15, PeerOnlyReturns: 8,
+		LengthMetres: 4, WidthMetres: 5, PriorLengthMetres: 4, PriorWidthMetres: 2,
+	}}}
+	w.ObserveFilterFrame(want)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var got []l5tracks.FilterFrame
+	_, err = ReadFilterRecord(dir, func(frame l5tracks.FilterFrame) error {
+		got = append(got, frame)
+		return nil
+	})
+	if err != nil || !reflect.DeepEqual(got, []l5tracks.FilterFrame{want}) {
+		t.Fatalf("read shared-detection evidence: frames %+v, error %v", got, err)
+	}
+}
+
 func runRecordedScene(t *testing.T, observer l5tracks.FilterStepObserver) {
 	t.Helper()
 	tk := l5tracks.NewTracker(l5tracks.DefaultTrackerConfig())

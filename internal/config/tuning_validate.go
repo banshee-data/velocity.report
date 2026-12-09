@@ -435,6 +435,18 @@ func (c *L4HdbscanAdaptiveV1) Validate() error {
 
 // Validate validates common L5 fields.
 func (c *L5Common) Validate() error {
+	if shadow := c.SharedDetectionShadow; shadow != nil {
+		fullSolidBody := c.SolidBody != nil && c.SolidBody.Enabled && c.SolidBody.FullMembers
+		if !c.BoxModel.NeedsMembers() && !fullSolidBody {
+			return fmt.Errorf("shared_detection_shadow requires existing full cluster membership from box_model or solid_body")
+		}
+		if !(shadow.MaxPriorAgeSeconds > 0) || math.IsInf(shadow.MaxPriorAgeSeconds, 0) ||
+			!(shadow.FootprintMarginMetres >= 0) || math.IsInf(shadow.FootprintMarginMetres, 0) ||
+			!(shadow.MinSpanGrowthMetres > 0) || math.IsInf(shadow.MinSpanGrowthMetres, 0) ||
+			shadow.MinExclusiveReturns < 1 || !(shadow.MinExclusiveFraction > 0 && shadow.MinExclusiveFraction <= 0.5) {
+			return fmt.Errorf("shared_detection_shadow requires finite positive prior age and span growth, a finite non-negative margin, at least one exclusive return and an exclusive fraction in (0, 0.5]")
+		}
+	}
 	if c.BumperMotion != nil && c.BumperMotion.Enabled && !c.BoxModel.NeedsMembers() {
 		return fmt.Errorf("bumper_motion needs a box_model that keeps cluster members")
 	}

@@ -194,9 +194,10 @@ func ReadFilterRecord(basePath string, visit func(l5tracks.FilterFrame) error) (
 // bit the record the tracker made.
 
 type filterFrameRecord struct {
-	FrameUnixNanos int64                  `json:"t"`
-	Steps          []filterStepRecord     `json:"s,omitempty"`
-	Ended          []filterChainEndRecord `json:"e,omitempty"`
+	FrameUnixNanos   int64                           `json:"t"`
+	Steps            []filterStepRecord              `json:"s,omitempty"`
+	Ended            []filterChainEndRecord          `json:"e,omitempty"`
+	SharedDetections []l5tracks.SharedDetectionEvent `json:"shared_detections,omitempty"`
 }
 
 // filterMomentsRecord is x, y, vx, vy followed by the row-major 4×4 P.
@@ -257,7 +258,7 @@ func decodeMoments(r filterMomentsRecord) l5tracks.FilterMoments {
 }
 
 func encodeFilterFrame(frame l5tracks.FilterFrame) filterFrameRecord {
-	out := filterFrameRecord{FrameUnixNanos: frame.FrameUnixNanos}
+	out := filterFrameRecord{FrameUnixNanos: frame.FrameUnixNanos, SharedDetections: frame.SharedDetections}
 	for _, step := range frame.Steps {
 		rec := filterStepRecord{
 			TrackID: step.TrackID, CreationSequence: step.CreationSequence,
@@ -293,7 +294,7 @@ func encodeFilterFrame(frame l5tracks.FilterFrame) filterFrameRecord {
 }
 
 func decodeFilterFrame(rec filterFrameRecord) l5tracks.FilterFrame {
-	frame := l5tracks.FilterFrame{FrameUnixNanos: rec.FrameUnixNanos}
+	frame := l5tracks.FilterFrame{FrameUnixNanos: rec.FrameUnixNanos, SharedDetections: rec.SharedDetections}
 	for _, s := range rec.Steps {
 		step := l5tracks.FilterStep{
 			TrackID: s.TrackID, CreationSequence: s.CreationSequence,

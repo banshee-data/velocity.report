@@ -783,6 +783,16 @@ frame count refuses. These are experimental settings, not a promoted default
 or new runtime-parameter API. Use the registered `identity-body-older.json`
 and `identity-body-older-tentative.json` sets for [l5id0013](../data/experiments/l5id/l5id0013.md).
 
+## Shared-detection shadow diagnostics
+
+The optional `l5.cv_kf_v1.shared_detection_shadow` block configures the read-only guard used
+by the replay filter recorder. Start the server with the named tuning file before applying
+that same file to the capture. The tracker configuration must already retain full cluster
+membership through its box or solid-body estimator so shadow logging leaves the detector's
+inputs intact. The `shared_detections` field records baseline assignments, nearby prior
+footprints and counts of exclusive returns. The configured guard has no enforcement mode.
+[Marina shadow parameter set](experiments/marina-shared-detection-shadow.json)
+
 ## Student-t association and containment claim
 
 The optional nested `cardinality_guard` block requires its `enabled` key. When enabled with
