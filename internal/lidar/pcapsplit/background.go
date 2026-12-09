@@ -33,7 +33,7 @@ func SettledBackground(ctx context.Context, cfg SplitConfig) (*Background, error
 
 	out := &Background{SettledThreshold: threshold}
 	var mu sync.Mutex
-	fb := l2frames.NewFrameBuilder(l2frames.FrameBuilderConfig{
+	fb := l2frames.NewFrameBuilderDI(l2frames.FrameBuilderConfig{
 		SensorID: cfg.SensorID,
 		FrameCallback: func(frame *l2frames.LiDARFrame) {
 			if frame == nil || len(frame.PolarPoints) == 0 {

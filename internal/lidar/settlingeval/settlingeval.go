@@ -137,7 +137,7 @@ func Run(cfg Config) (*l3grid.SettlingReport, error) {
 	}
 
 	// --- Create FrameBuilder ---
-	fb := l2frames.NewFrameBuilder(l2frames.FrameBuilderConfig{
+	fb := l2frames.NewFrameBuilderDI(l2frames.FrameBuilderConfig{
 		SensorID:        cfg.SensorID,
 		FrameCallback:   frameCallback,
 		FrameChCapacity: 32,
