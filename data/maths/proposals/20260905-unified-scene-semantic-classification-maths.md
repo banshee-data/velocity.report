@@ -2,7 +2,7 @@
 
 - **Status:** Research proposal; not active in the runtime
 - **Layers:** L3 Grid, L4 Perception, L5 Tracks, L6 Objects, L7 Scene
-- **Related:** [Classification maths](../classification-maths.md), [background settling](../background-grid-settling-maths.md), [L7 scene plan](../../../docs/plans/lidar-l7-scene-plan.md), [vector scene map](../../../docs/lidar/architecture/vector-scene-map.md), [shared settling](20260219-unify-l3-l4-settling.md), [velocity-coherent extraction](20260220-velocity-coherent-foreground-extraction.md), [pose anchors](20260310-reflective-sign-pose-anchor-maths.md)
+- **Related:** [Classification maths](../classification-maths.md), [background settling](../background-grid-settling-maths.md), [L7 scene plan](../../../docs/plans/lidar-l7-scene-plan.md), [vector scene map](../../../docs/lidar/architecture/vector-scene-map.md), [shared settling](20260219-unify-l3-l4-settling.md), [velocity-coherent extraction](20260220-velocity-coherent-foreground-extraction.md), [pose anchors](20260310-reflective-sign-pose-anchor-maths.md), [scene motion and clutter oracle brief](../../../docs/research/lidar-scene-motion-clutter-oracle-brief.md)
 
 ## 1. Decision and research question
 
