@@ -20,6 +20,8 @@ The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-va
 
 The [tracker update index](operations/tracker-update-index.md) links changes to the L5 tracker,
 its defaults, and the experiment and replay records that explain them.
+The [Marina shadow replay](operations/marina-shared-detection-shadow.md) evaluates ambiguous
+detections that span two track footprints.
 
 The [full-rate trail playback report](operations/higher-rate-trails-spike.md) compares export stride and interpolation on Columbus–Broadway.
 The [Marina–Broderick comparison](operations/marina-broderick-full-rate-trails.md) extends that work to a full survey with paired scene exports.

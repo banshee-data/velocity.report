@@ -161,6 +161,9 @@ Both reports record the shared capture digest and the effective tuning fingerpri
 
 ### Proposed shared-detection guard
 
+The [shadow replay](marina-shared-detection-shadow.md) records the implemented diagnostic,
+its thresholds and the development comparison.
+
 Start in L5 after prediction and candidate gating. Resolve shared-detection candidates before
 assignment is finalised and before `updateMatched` can write state. Compare the cluster's
 return support against the prior footprints of two established tracks in the same frame,

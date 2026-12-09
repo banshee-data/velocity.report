@@ -1,0 +1,1 @@
+- Added a replay-only [shared-detection shadow guard](../../lidar/operations/marina-shared-detection-shadow.md) that logs when the assigned cluster spans two independently observed track footprints. Recorded the Marina parameter set and kept association, motion updates and published geometry on the baseline path.

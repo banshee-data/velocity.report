@@ -150,13 +150,14 @@ type FilterChainEnd struct {
 	Reason           ChainEndReason
 }
 
-// FilterFrame is everything one Update call recorded: a step for every live
-// track and an end for every chain that closed. Both are sorted by creation
-// sequence, so the stream an observer sees does not depend on map order.
+// FilterFrame has this update's live steps, chain ends and shadow flags.
+// Steps and ends are sorted by creation sequence. Shadow flags follow cluster
+// order and then peer creation order.
 type FilterFrame struct {
-	FrameUnixNanos int64
-	Steps          []FilterStep
-	Ended          []FilterChainEnd
+	FrameUnixNanos   int64
+	Steps            []FilterStep
+	Ended            []FilterChainEnd
+	SharedDetections []SharedDetectionEvent
 }
 
 // FilterStepObserver receives each frame's filter record. It is called
@@ -192,7 +193,8 @@ type filterStepRecorder struct {
 	// chains maps each open chain's track ID to its creation sequence.
 	chains map[string]int64
 	// pending holds this frame's prediction interval and prior per track.
-	pending map[string]*pendingFilterStep
+	pending      map[string]*pendingFilterStep
+	sharedPriors map[string]sharedDetectionPrior
 	// lastFrameNanos stamps chain ends that no Update call carries (Reset).
 	lastFrameNanos int64
 }
@@ -235,12 +237,12 @@ func (r *filterStepRecorder) notePrior(track *TrackedObject) {
 // endFrame turns the frame's pending records into steps, closes the chains of
 // tracks that were deleted or have gone, and hands the frame to the observer.
 // Called once at the end of Update, before deleted tracks are cleaned up.
-func (r *filterStepRecorder) endFrame(tracks map[string]*TrackedObject, nowNanos int64) {
+func (r *filterStepRecorder) endFrame(tracks map[string]*TrackedObject, nowNanos int64, sharedDetections []SharedDetectionEvent) {
 	if r == nil {
 		return
 	}
 	r.lastFrameNanos = nowNanos
-	frame := FilterFrame{FrameUnixNanos: nowNanos}
+	frame := FilterFrame{FrameUnixNanos: nowNanos, SharedDetections: sharedDetections}
 	for id, track := range tracks {
 		sequence, open := r.chains[id]
 		if track.TrackState == TrackDeleted {
@@ -320,6 +322,7 @@ func (r *filterStepRecorder) endAll(reason ChainEndReason) {
 	}
 	clear(r.chains)
 	clear(r.pending)
+	clear(r.sharedPriors)
 	sortFilterFrame(&frame)
 	r.observer.ObserveFilterFrame(frame)
 }
