@@ -8,7 +8,7 @@
 - **Layers:** L3 Grid, pipeline coordination, L5 lifecycle, L9 recording, public survey export
 - **Canonical:** [Foreground and tracking](../lidar/architecture/foreground-tracking.md)
 - **Experiment:** [Lombard–Laguna scene-change recovery](../../data/experiments/try/lombard-laguna-scene-change-recovery.md)
-- **Related:** [Static-sensor nudge tolerance](static-sensor-nudge-tolerance-plan.md), [motion/static tuning](motion-static-parameter-tuning-plan.md)
+- **Related:** [Static-sensor nudge tolerance](static-sensor-nudge-tolerance-plan.md), [motion/static tuning](motion-static-parameter-tuning-plan.md), [scene motion and clutter oracle brief](../research/lidar-scene-motion-clutter-oracle-brief.md) (the Scott at Clay knock, and S3 interrogated with scene clutter and the moving sensor) and its [plan](lidar-sensor-motion-scene-clutter-plan.md), which narrows S3 to a hold and a protected rebuild first
 
 The scene here is the sensor's measured background and the tracks drawn over it. A published survey
 (one deployment's measurement over a period) is spatial data about a street at its capture time,
