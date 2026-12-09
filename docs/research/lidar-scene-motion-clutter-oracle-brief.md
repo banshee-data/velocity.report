@@ -8,7 +8,7 @@ SLAM tracking looks for people, bikes and cars in a scene that moves for other r
 answers set the order of work, the experiments that gate it, and the rules each experiment is read
 against before its results exist.
 
-- **Status:** Answered by one oracle run, [B (Opus)](lidar-scene-motion-clutter-oracle-response-opus.md); run A (Fable) could not start and the owner dropped it. The response's Evidence section corrects E1's onset (departure began at −1.5 s, over five rotations, not one), the step's size (the clean pair gives 0.54° with a yaw of 0.37°), the precursor, how the grid recovers, and the l6cls0002 gate (it failed). The [plan](../plans/lidar-sensor-motion-scene-clutter-plan.md) carries what was adopted; nothing here changes a default or a gate.
+- **Status:** Answered by one oracle run, [B (Opus)](lidar-scene-motion-clutter-oracle-response-opus.md); run A (Fable) could not start and the owner dropped it. The response's Evidence section corrects E1's onset (departure began at −1.5 s, over five rotations, not one), the step's size (the clean pair gives 0.54° with a yaw of 0.37°), the precursor, how the grid recovers, and the l6cls0002 gate (it failed). An unblinded [Astera cross-check](lidar-scene-motion-clutter-oracle-response-astera.md) followed. The [plan](../plans/lidar-sensor-motion-scene-clutter-plan.md) carries what was adopted from both; nothing here changes a default or a gate.
 - **Scope:** Static-site pose steps (knock, creep, pickup, set-down) and the response to them;
   non-road-user scene motion at a static site; the disposition record and operator review; what
   of each transfers to the route and quasi-static regimes.
