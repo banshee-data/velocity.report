@@ -267,6 +267,9 @@ and rule-based classification across eight object types (car, truck, bus, pedest
 motorcyclist, bird, and general dynamic). Radar provides independent Doppler-accurate speed.
 Today, both run in parallel.
 
+The [LiDAR tracker update index](docs/lidar/operations/tracker-update-index.md) links the
+tracker's implementation history to default changes, experiments and replay evidence.
+
 The [October near-edge campaign report](docs/lidar/operations/near-edge-campaign-2026-10.md)
 records the completed geometry, duration, timing, and diagnostic comparisons. It recommends
 retaining the production medoid tracker: the candidate breaches update cost at all 29 cases and
