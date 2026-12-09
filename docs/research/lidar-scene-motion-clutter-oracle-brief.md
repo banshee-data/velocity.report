@@ -522,6 +522,9 @@ Open questions sections, then compare them question by question before any spec 
 | A   | Euler persona, Fable | `3d3692eff`     | 2026-12-09 | not run                                                        | Refused before starting: the account had no Fable usage credits. The owner dropped run A |
 | B   | Euler persona, Opus  | `3d3692eff`     | 2026-12-09 | [response](lidar-scene-motion-clutter-oracle-response-opus.md) | Read-only; nothing executed. No sight of any other answer                                |
 
+The [Astera review](lidar-scene-motion-clutter-oracle-response-astera.md) examines the amended
+brief and accompanying plan. It is a post-review cross-check with access to run B's conclusions.
+
 ## Open questions
 
 - Did someone touch the Scott tripod 33 s before the pickup? Nothing records it; the operator may
