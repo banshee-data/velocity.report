@@ -8,7 +8,7 @@ SLAM tracking looks for people, bikes and cars in a scene that moves for other r
 answers set the order of work, the experiments that gate it, and the rules each experiment is read
 against before its results exist.
 
-- **Status:** Brief written 2026-12-09; not yet run. Nothing here changes a default or a gate.
+- **Status:** Answered by one oracle run, [B (Opus)](lidar-scene-motion-clutter-oracle-response-opus.md); run A (Fable) could not start and the owner dropped it. The response's Evidence section corrects E1's onset (departure began at −1.5 s, over five rotations, not one), the step's size (the clean pair gives 0.54° with a yaw of 0.37°), the precursor, how the grid recovers, and the l6cls0002 gate (it failed). The [plan](../plans/lidar-sensor-motion-scene-clutter-plan.md) carries what was adopted; nothing here changes a default or a gate.
 - **Scope:** Static-site pose steps (knock, creep, pickup, set-down) and the response to them;
   non-road-user scene motion at a static site; the disposition record and operator review; what
   of each transfers to the route and quasi-static regimes.
@@ -515,12 +515,12 @@ Run the brief on at least two independent oracles before any answer changes a ga
 the Euler persona (`.claude/agents/euler.md`) on Fable; the cross-check is a second model with the
 same persona and no sight of the first answer. Write each response to
 `docs/research/lidar-scene-motion-clutter-oracle-response-<oracle>.md` with Status, Evidence and
-Open questions sections, then compare them question by question before any spec is written.
+Open questions sections, then compare them question by question before any spec is written. With run A dropped, the [plan](../plans/lidar-sensor-motion-scene-clutter-plan.md) records which of run B's corrections were checked against the data and code before adoption.
 
-| Run | Oracle               | Brief at commit | Started | Response | Notes |
-| --- | -------------------- | --------------- | ------- | -------- | ----- |
-| A   | Euler persona, Fable | —               | —       | —        | —     |
-| B   | Euler persona, Opus  | —               | —       | —        | —     |
+| Run | Oracle               | Brief at commit | Started    | Response                                                       | Notes                                                                                    |
+| --- | -------------------- | --------------- | ---------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A   | Euler persona, Fable | `3d3692eff`     | 2026-12-09 | not run                                                        | Refused before starting: the account had no Fable usage credits. The owner dropped run A |
+| B   | Euler persona, Opus  | `3d3692eff`     | 2026-12-09 | [response](lidar-scene-motion-clutter-oracle-response-opus.md) | Read-only; nothing executed. No sight of any other answer                                |
 
 ## Open questions
 
