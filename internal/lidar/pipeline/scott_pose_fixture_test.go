@@ -165,3 +165,13 @@ func TestStationaryPosePreservesOccludedRoadUser(t *testing.T) {
 		reference = samples
 	}
 }
+
+func TestScottWindowStartingDuringBumpCannotQualifyRebuild(t *testing.T) {
+	anchor := time.Unix(0, scottAnchorNS)
+	cfg := TrackingPipelineConfig{BackgroundManager: makeTestBgManager(t, t.Name())}
+	var fixture scottPoseReplay
+	fixture.beforeFrame(makeStableFrame("late-start", anchor.Add(2*time.Second), 20), &cfg)
+	if reason := fixture.beforeFrame(makeStableFrame("stable", anchor.Add(11*time.Second), 20), &cfg); reason != "pose_unavailable:missing_history" || fixture.rebuilt {
+		t.Fatalf("late window committed a rebuild: %+v, %q", fixture, reason)
+	}
+}

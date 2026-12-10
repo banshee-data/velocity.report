@@ -537,11 +537,11 @@ On Hydra, set `SCOTT_CUT` to the original evidence cut and `OUT` to a fresh dire
 directly attached storage. From the checkout of the tested revision run:
 
 ```sh
-go build -tags pcap -o /tmp/velocity-scott ./cmd/velocity
-/tmp/velocity-scott lidar pcap-replay --pcap "$SCOTT_CUT" --config config/tuning.defaults.json \
+make build-velocity TYPST_EMBED=0
+./velocity lidar pcap-replay --pcap "$SCOTT_CUT" --config config/tuning.defaults.json \
   --clip-id 808580ced --include-points --include-debug --output "$OUT/control" \
   --observations "$OUT/control-observations"
-/tmp/velocity-scott lidar pcap-replay --pcap "$SCOTT_CUT" --config config/tuning.defaults.json \
+./velocity lidar pcap-replay --pcap "$SCOTT_CUT" --config config/tuning.defaults.json \
   --clip-id 808580ced --include-points --include-debug --output "$OUT/fixture" \
   --observations "$OUT/fixture-observations" --experiment scott_pose_fixture
 ```

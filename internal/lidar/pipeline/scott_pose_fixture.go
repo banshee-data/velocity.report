@@ -12,8 +12,8 @@ import (
 const scottAnchorNS int64 = 1796695069226558330
 
 type scottPoseReplay struct {
-	held, rebuilt, pickup bool
-	footprints            []l3grid.GuardBox
+	referenceSeen, held, rebuilt, pickup bool
+	footprints                           []l3grid.GuardBox
 }
 
 func (s *scottPoseReplay) beforeFrame(f *l2frames.LiDARFrame, cfg *TrackingPipelineConfig) string {
@@ -22,11 +22,12 @@ func (s *scottPoseReplay) beforeFrame(f *l2frames.LiDARFrame, cfg *TrackingPipel
 	if f.EndTimestamp.After(f.StartTimestamp) {
 		end += f.EndTimestamp.Sub(f.StartTimestamp)
 	}
-	// Bound this capture-specific fixture to the evidence cut.
+	// Pickup has no supported recovery in the evidence cut.
 	if s.pickup {
 		return "pose_unavailable:pickup"
 	}
 	if end < -1500*time.Millisecond {
+		s.referenceSeen = s.referenceSeen || len(f.PolarPoints) > 0
 		return ""
 	}
 	if end >= 32*time.Second {
@@ -45,7 +46,7 @@ func (s *scottPoseReplay) beforeFrame(f *l2frames.LiDARFrame, cfg *TrackingPipel
 	// declared stable in this fixture. A run starting here lacks the old
 	// occupancy and cannot perform a protected rebuild.
 	if !s.rebuilt {
-		if !s.held || cfg.BackgroundManager == nil {
+		if !s.referenceSeen || !s.held || cfg.BackgroundManager == nil {
 			return "pose_unavailable:missing_history"
 		}
 		// Never associate against a state in the old sensor frame. Use ordinary
