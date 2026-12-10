@@ -154,6 +154,7 @@ type FilterChainEnd struct {
 // Steps and ends are sorted by creation sequence. Shadow flags follow cluster
 // order and then peer creation order.
 type FilterFrame struct {
+	PoseReason       string
 	FrameUnixNanos   int64
 	Steps            []FilterStep
 	Ended            []FilterChainEnd
@@ -237,12 +238,12 @@ func (r *filterStepRecorder) notePrior(track *TrackedObject) {
 // endFrame turns the frame's pending records into steps, closes the chains of
 // tracks that were deleted or have gone, and hands the frame to the observer.
 // Called once at the end of Update, before deleted tracks are cleaned up.
-func (r *filterStepRecorder) endFrame(tracks map[string]*TrackedObject, nowNanos int64, sharedDetections []SharedDetectionEvent) {
+func (r *filterStepRecorder) endFrame(tracks map[string]*TrackedObject, nowNanos int64, sharedDetections []SharedDetectionEvent, reason string) {
 	if r == nil {
 		return
 	}
 	r.lastFrameNanos = nowNanos
-	frame := FilterFrame{FrameUnixNanos: nowNanos, SharedDetections: sharedDetections}
+	frame := FilterFrame{FrameUnixNanos: nowNanos, SharedDetections: sharedDetections, PoseReason: reason}
 	for id, track := range tracks {
 		sequence, open := r.chains[id]
 		if track.TrackState == TrackDeleted {

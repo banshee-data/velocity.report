@@ -218,6 +218,9 @@ type PublishSink interface {
 
 // TrackingPipelineConfig holds dependencies for the tracking pipeline callback.
 type TrackingPipelineConfig struct {
+	// ScottPoseFixture applies declared capture-time intervals in offline replay.
+	ScottPoseFixture    bool
+	PoseSnapshotStore   l3grid.BgStore
 	BackgroundManager   *l3grid.BackgroundManager
 	FgForwarder         ForegroundForwarder       // Use interface to avoid import cycle
 	Tracker             l5tracks.TrackerInterface // Use interface for dependency injection and testing
@@ -495,6 +498,11 @@ func DBSCANInputCap(configured int) int {
 // from input: an invalid dwell policy (DwellPolicy.Validate) is refused with
 // an error before anything is applied, where NewFrameCallback panics.
 func (cfg *TrackingPipelineConfig) BuildFrameCallback() (func(*l2frames.LiDARFrame), error) {
+	if cfg.ScottPoseFixture && !isNilInterface(cfg.Tracker) {
+		if _, ok := cfg.Tracker.(interface{ UpdatePoseGap(time.Time, string) }); !ok {
+			return nil, fmt.Errorf("Scott pose fixture requires a tracker supporting explicit pose gaps")
+		}
+	}
 	if cfg.Dwell != nil {
 		if err := cfg.Dwell.Validate(); err != nil {
 			return nil, err
@@ -730,12 +738,15 @@ func (cfg *TrackingPipelineConfig) NewFrameCallback() func(*l2frames.LiDARFrame)
 		}
 		return out
 	}
+	var poseReason string
 	publishEmptyFrame := func(frame *l2frames.LiDARFrame, mask []bool, draft *l4bobserve.FrameDraft, gap bool) {
 		if profile.RunsLayer(5) && !isNilInterface(cfg.Tracker) {
 			// Evidence precedes the state it advances, including on early exits.
 			// The deferred finish is idempotent.
 			tap.finish(draft)
-			if gapTracker, ok := cfg.Tracker.(interface{ UpdateGap(time.Time) }); gap && ok {
+			if poseReason != "" {
+				cfg.Tracker.(interface{ UpdatePoseGap(time.Time, string) }).UpdatePoseGap(frame.StartTimestamp, poseReason)
+			} else if gapTracker, ok := cfg.Tracker.(interface{ UpdateGap(time.Time) }); gap && ok {
 				gapTracker.UpdateGap(frame.StartTimestamp)
 			} else {
 				cfg.Tracker.Update(nil, frame.StartTimestamp)
@@ -769,6 +780,7 @@ func (cfg *TrackingPipelineConfig) NewFrameCallback() func(*l2frames.LiDARFrame)
 		cfg.VisualiserPublisher.Publish(emptyBundle)
 	}
 
+	var pose scottPoseReplay
 	return func(frame *l2frames.LiDARFrame) {
 		if frame == nil {
 			return
@@ -789,6 +801,14 @@ func (cfg *TrackingPipelineConfig) NewFrameCallback() func(*l2frames.LiDARFrame)
 			runManager.RecordFrame(frame.StartTimestamp.UnixNano())
 		}
 
+		if cfg.ScottPoseFixture {
+			poseReason = pose.beforeFrame(frame, cfg)
+			if poseReason != "" {
+				draft.Suppress(l4bobserve.StageL3Foreground, poseReason)
+				publishEmptyFrame(frame, nil, draft, true)
+				return
+			}
+		}
 		if len(frame.Points) == 0 {
 			refreshSurface(frame.StartTimestamp)
 			publishEmptyFrame(frame, nil, draft, true)
@@ -842,11 +862,17 @@ func (cfg *TrackingPipelineConfig) NewFrameCallback() func(*l2frames.LiDARFrame)
 		if cfg.HeldToL4 {
 			extractMask = cfg.BackgroundManager.MaskWithHeld(mask, nil)
 		}
+		var withheld bool
+		if pose.rebuilt {
+			extractMask, withheld = cfg.BackgroundManager.LockedForeground(polar, extractMask)
+		}
 		if cfg.BorderClasses {
 			extractMask, _ = l3grid.WithholdVeil(polar, extractMask, l3grid.DefaultBorderParams())
 		}
 		foregroundPoints := l3grid.ExtractForegroundPoints(polar, extractMask)
-		tap.foreground(draft, cfg.BackgroundManager, mask, len(foregroundPoints))
+		// The retained evidence ordinals index the actual L4 input. The
+		// published mask still describes the raw L3 classification.
+		tap.foreground(draft, cfg.BackgroundManager, extractMask, len(foregroundPoints))
 		totalPoints := len(polar)
 
 		// Build downsampled background subset for debug overlay.
@@ -880,6 +906,12 @@ func (cfg *TrackingPipelineConfig) NewFrameCallback() func(*l2frames.LiDARFrame)
 		l3grid.StoreForegroundSnapshot(sensorID, frame.StartTimestamp, foregroundPoints, backgroundPolar, totalPoints, len(foregroundPoints))
 
 		if len(foregroundPoints) == 0 {
+			if withheld {
+				poseReason = "pose_unavailable:unlocked_cells"
+				draft.Suppress(l4bobserve.StageL4Transform, poseReason)
+				publishEmptyFrame(frame, mask, draft, true)
+				return
+			}
 			// An observed empty detection set still advances prediction,
 			// support and expiry, and produces one recorded frame.
 			publishEmptyFrame(frame, mask, draft, false)

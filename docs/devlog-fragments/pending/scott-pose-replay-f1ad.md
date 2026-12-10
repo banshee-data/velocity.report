@@ -1,0 +1,1 @@
+- Added a default-off [Scott pose fixture](../../plans/lidar-sensor-motion-scene-clutter-plan.md#scott-declared-event-replay) for testing a two-stage bump and a separate pickup, with prediction-only support, a protected background rebuild and regression coverage for lifetime speed contamination. Field qualification remains open.

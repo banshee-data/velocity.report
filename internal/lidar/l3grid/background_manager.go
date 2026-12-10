@@ -68,12 +68,13 @@ type BackgroundManager struct {
 	// they stood at trackHoldsAt; holdSet is the frame's prepared copy;
 	// heldMask the frame's held returns, heldAny whether there were any; and
 	// heldUntil, per cell, the end of the cell's cool-down.
-	trackHolds   []GuardBox
-	trackHoldsAt int64
-	holdSet      boxSet
-	heldMask     []bool
-	heldAny      bool
-	heldUntil    []int64
+	poseProtection boxSet
+	trackHolds     []GuardBox
+	trackHoldsAt   int64
+	holdSet        boxSet
+	heldMask       []bool
+	heldAny        bool
+	heldUntil      []int64
 
 	// SourcePath stores the current data source path (e.g., PCAP filename).
 	// Used for region restoration: matching by source path is faster and more
@@ -584,6 +585,7 @@ func (bm *BackgroundManager) ResetGrid() error {
 	bm.StartTime = time.Time{} // Reset to zero value
 	bm.HasSettled = false
 	// A reset grid has held nothing: no cell is cooling down.
+	bm.poseProtection = boxSet{}
 	clear(bm.heldUntil)
 	// Nor has a reset grid an envelope or a run of far returns: left set, a
 	// replay would depend on the source before it.

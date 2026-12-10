@@ -38,6 +38,8 @@ const (
 	// DecisionForegroundGrown is a weak return that foreground refinement
 	// brought in: connected to foreground, or in a novel patch.
 	DecisionForegroundGrown
+	// DecisionPoseProtected is a return in a pre-step occupancy footprint.
+	DecisionPoseProtected
 )
 
 // DecisionRecord is one return's trace: the rule, and the cell state and

@@ -485,6 +485,8 @@ const (
 	// track guard holds this frame (l3bg0027; l3grid.BackgroundManager.MaskWithHeld).
 	// The background model and the published mask are untouched.
 	ExperimentHeldToL4 = "held_to_l4"
+	// ExperimentScottPoseFixture applies the reviewed Scott event intervals in replay only.
+	ExperimentScottPoseFixture = "scott_pose_fixture"
 	// ExperimentFragmentJoinTrackMembership: pipeline FragmentJoinTrackMembership, each motion
 	// footprint of the fragment join widened by two standard deviations of its projected position
 	// along and across the body (l4clus0010's fix (c)). It qualifies the join, so the tuning file
@@ -502,6 +504,7 @@ var knownExperiments = map[string]bool{
 	ExperimentHeldToL4:             true,
 	ExperimentRadiusGraphXY:        true,
 
+	ExperimentScottPoseFixture:            true,
 	ExperimentFragmentJoinTrackMembership: true,
 
 	ExperimentRadiusGraphXYOverlap: true,

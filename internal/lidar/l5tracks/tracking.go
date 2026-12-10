@@ -515,7 +515,7 @@ func NewTracker(config TrackerConfig) *Tracker {
 // timestamp is the frame's capture time, never the host's wall clock: it is
 // the only source of elapsed time the estimator has. See time_domain.go.
 func (t *Tracker) Update(clusters []WorldCluster, timestamp time.Time) {
-	t.updateFrame(clusters, timestamp, false)
+	t.updateFrame(clusters, timestamp, false, "")
 }
 
 // UpdateGap advances the estimator over an explicit unavailable frame. Unlike
@@ -523,10 +523,15 @@ func (t *Tracker) Update(clusters []WorldCluster, timestamp time.Time) {
 // or occlusion. Predictions, support, coast age and expiry still advance in
 // capture time, without adding an observation.
 func (t *Tracker) UpdateGap(timestamp time.Time) {
-	t.updateFrame(nil, timestamp, true)
+	t.updateFrame(nil, timestamp, true, "")
 }
 
-func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap bool) {
+// UpdatePoseGap records why this rotation supplied prediction only.
+func (t *Tracker) UpdatePoseGap(timestamp time.Time, reason string) {
+	t.updateFrame(nil, timestamp, true, reason)
+}
+
+func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap bool, reason string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.frameClusters = clusters
@@ -853,7 +858,7 @@ func (t *Tracker) updateFrame(clusters []WorldCluster, timestamp time.Time, gap 
 
 	// Step 6: Cleanup deleted tracks (keep for grace period, then remove)
 	t.refreshSharedDetectionPriors(matchedTracks, sharedDetections, nowNanos)
-	t.filterSteps.endFrame(t.Tracks, nowNanos, sharedDetections)
+	t.filterSteps.endFrame(t.Tracks, nowNanos, sharedDetections, reason)
 	t.cleanupDeletedTracks(nowNanos)
 
 	if traceLogger != nil {

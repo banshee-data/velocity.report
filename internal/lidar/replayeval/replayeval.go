@@ -325,6 +325,11 @@ func (t *tapTracker) UpdateGap(at time.Time) {
 	t.tap(TrackerTapFrame{At: at, Scored: at.UnixNano() >= t.start, Tracks: t.GetActiveTracks()})
 }
 
+func (t *tapTracker) UpdatePoseGap(at time.Time, reason string) {
+	t.TrackerInterface.(interface{ UpdatePoseGap(time.Time, string) }).UpdatePoseGap(at, reason)
+	t.tap(TrackerTapFrame{At: at, Scored: at.UnixNano() >= t.start, Tracks: t.GetActiveTracks()})
+}
+
 func (t *tapTracker) AdvanceMisses(at time.Time) {
 	t.TrackerInterface.AdvanceMisses(at)
 	t.tap(TrackerTapFrame{At: at, Scored: at.UnixNano() >= t.start, Tracks: t.GetActiveTracks()})
@@ -700,6 +705,19 @@ func rawSHA256(digest string) (string, error) {
 	return strings.TrimPrefix(digest, prefix), nil
 }
 
+// poseSnapshotStore preserves the pre-step L3 snapshot beside the replay.
+type poseSnapshotStore struct {
+	path string
+	err  error
+}
+
+func (s *poseSnapshotStore) InsertBgSnapshot(snapshot *l3grid.BgSnapshot) (int64, error) {
+	if s.err == nil {
+		s.err = writeJSONFile(s.path, snapshot)
+	}
+	return 0, s.err
+}
+
 func captureSHA256s(cfg Config, runtime replayRuntime, files []string) ([]string, []string, error) {
 	if len(cfg.PCAPSHA256s) != 0 && len(cfg.PCAPSHA256s) != len(files) {
 		return nil, nil, fmt.Errorf("PCAPSHA256s has %d digests for %d capture files", len(cfg.PCAPSHA256s), len(files))
@@ -826,6 +844,10 @@ func run(cfg Config, runtime replayRuntime) (*Result, error) {
 		return nil, err
 	}
 
+	scottFixture := hasExperiment(experiments, ExperimentScottPoseFixture)
+	if scottFixture && (len(rawHashes) != 1 || !strings.HasPrefix(rawHashes[0], "dd5eb90c12f41828")) {
+		return nil, fmt.Errorf("%s requires the Scott evidence cut with SHA-256 prefix dd5eb90c12f41828", ExperimentScottPoseFixture)
+	}
 	if err := os.MkdirAll(cfg.OutDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create out dir %s: %w", cfg.OutDir, err)
 	}
@@ -973,6 +995,7 @@ func run(cfg Config, runtime replayRuntime) (*Result, error) {
 	useSurfaceGround := surfaceSettings != nil && surfaceSettings.Enabled
 
 	pipeCfg := &pipeline.TrackingPipelineConfig{
+		ScottPoseFixture:          scottFixture,
 		BackgroundManager:         bgMgr,
 		Tracker:                   tracker,
 		Classifier:                classifier,
@@ -1100,7 +1123,7 @@ func run(cfg Config, runtime replayRuntime) (*Result, error) {
 	// smoothed trail; the refinement harness, when on, watches the same
 	// frames. Attached before the first frame so every chain is seen whole.
 	filterRecord, err := recorder.NewFilterRecordWriter(cfg.OutDir, recorder.FilterRecordHeader{
-		SensorID: cfg.SensorID, EstimatorID: pipeCfg.StateEstimatorID,
+		SensorID: cfg.SensorID, EstimatorID: pipeCfg.StateEstimatorID, ScottPoseFixture: pipeCfg.ScottPoseFixture,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("record filter steps: %w", err)
@@ -1153,6 +1176,11 @@ func run(cfg Config, runtime replayRuntime) (*Result, error) {
 		}
 		pipeCfg.VisualiserAdapter = tap
 		pipeCfg.L3MaskObserver = tap.observeL3
+	}
+	var preStepSnapshot poseSnapshotStore
+	if scottFixture {
+		preStepSnapshot.path = filepath.Join(cfg.OutDir, "pre_bump_grid.json")
+		pipeCfg.PoseSnapshotStore = &preStepSnapshot
 	}
 	pipelineCallback, err := pipeCfg.BuildFrameCallback()
 	if err != nil {
@@ -1231,6 +1259,9 @@ func run(cfg Config, runtime replayRuntime) (*Result, error) {
 
 	// Drain before closing the recorder, or the tail of the capture is lost.
 	fb.Close()
+	if replayErr == nil {
+		replayErr = preStepSnapshot.err
+	}
 
 	var refinementReport *RefinementReport
 	if refinement != nil {
