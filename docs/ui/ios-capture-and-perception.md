@@ -4,7 +4,7 @@ The field operator has two jobs. During a survey they need to get sensor packets
 
 ## Product decision
 
-Keep **velocity.report p-Capture** as the standalone iPhone and iPad recorder. Add **VelocityPerception** as a sibling iOS app target in this repository, with its own bundle identifier and release decision. Perception starts with file replay. The first build opens and inspects captures. The proposed engine integration depends on the [physical iPhone comparison](../plans/lidar-ios-perception-replay-plan.md). A successful comparison permits a design review of extraction. It does not commit the project to extracting anything.
+Keep **p-Capture** as the standalone iPhone and iPad recorder. Add **VelocityPerception** as a sibling iOS app target in this repository, with its own bundle identifier and release decision. Perception starts with file replay. The first build opens and inspects captures. The proposed engine integration depends on the [physical iPhone comparison](../plans/lidar-ios-perception-replay-plan.md). A successful comparison permits a design review of extraction. It does not commit the project to extracting anything.
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ A and B stack directly. C changes file delivery but can supply the same staged-i
 | Product                    | iOS bundle ID              | App Store Connect                                                                   |
 | -------------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
 | velocity.report Perception | `report.velocity`          | Flagship for the full pipeline. The current build is the replay inspection shell.   |
-| velocity.report p-Capture  | `report.velocity.pcapture` | Standalone recorder. Apple ID `6842736039` identifies its App Store Connect record. |
+| p-Capture                  | `report.velocity.pcapture` | Standalone recorder. Apple ID `6842736039` identifies its App Store Connect record. |
 
 The Xcode targets and p-Capture release script have cut over to these bundle IDs.
 Earlier capture archives used `report.velocity`. The earlier unsigned Perception

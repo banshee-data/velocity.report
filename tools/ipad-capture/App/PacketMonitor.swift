@@ -151,3 +151,34 @@ struct PacketMonitor {
         Date(timeIntervalSince1970: Double(bucket) / 10)
     }
 }
+
+
+struct PacketRateScale {
+    private static let minimum = 10.0
+    private static let halfLife: TimeInterval = 8
+    private(set) var ceiling = minimum
+    private var updatedAt: Date?
+
+    static func target(for peak: Double) -> Double {
+        max(minimum, peak * 1.08)
+    }
+
+    mutating func update(peak: Double, at sample: Date) {
+        let target = Self.target(for: peak)
+        if let updatedAt, sample >= updatedAt {
+            let decay = pow(0.5, sample.timeIntervalSince(updatedAt) / Self.halfLife)
+            ceiling = target + max(0, ceiling - target) * decay
+        } else {
+            ceiling = target
+        }
+        updatedAt = sample
+    }
+
+    static func compactRate(_ rate: Double, locale: Locale = .current) -> String {
+        let number = FloatingPointFormatStyle<Double>.number.locale(locale)
+        if rate < 999.5 { return rate.formatted(number.precision(.fractionLength(0))) }
+        let precision = number.precision(.significantDigits(1...3))
+        if rate < 999_500 { return "\((rate / 1_000).formatted(precision))k" }
+        return "\((rate / 1_000_000).formatted(precision))M"
+    }
+}

@@ -1,0 +1,2 @@
+- Renamed the iPhone and iPad recorder to [p-Capture](../../../tools/ipad-capture/README.md), kept live chart headroom close to the measured rate, and shortened the gauge reading to fit.
+- Saved new p-Capture runs in separate local-date folders for Finder transfer, with in-app deletion of a single file or all captures for one day. Runs spanning midnight kept all parts under their start date.

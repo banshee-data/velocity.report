@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 @main
-struct VelocityReportApp: App {
+struct PCaptureApp: App {
     var body: some Scene {
         WindowGroup { CaptureScreen() }
     }
@@ -24,6 +24,8 @@ struct CaptureScreen: View {
     @AppStorage("splitCaptureFiles") private var splitCaptureFiles = true
     @StateObject private var model = CaptureModel()
     @State private var filePicker = false
+    @State private var pendingDayDeletion: CaptureLibraryDay?
+    @State private var dayDeletionError: String?
     @State private var showingSettings = false
     @State private var showingPorts = false
     @State private var showingRecordingStream = false
@@ -35,33 +37,7 @@ struct CaptureScreen: View {
 
     var body: some View {
         NavigationStack(path: $model.path) {
-            dashboardLayout
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("velocity.report")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingSettings = true } label: { Label("Capture settings", systemImage: "gearshape") }
-                        .disabled(model.busy)
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { editingAddress = false }
-                }
-            }
-            .navigationDestination(for: CaptureDestination.self) { target in
-                switch target {
-                case .file(let file):
-                    CaptureDetail(file: file, onRecovery: model.refreshLibrary)
-                case .run(let id, let notice):
-                    if let capture = model.captures.first(where: { $0.id == id }) {
-                        CaptureParts(capture: capture, notice: notice)
-                    } else if #available(iOS 17.0, *) {
-                        ContentUnavailableView("Capture unavailable", systemImage: "doc")
-                    } else {
-                        Label("Capture unavailable", systemImage: "doc").foregroundStyle(.secondary)
-                    }
-                }
-            }
+            dashboardNavigation
             .sheet(isPresented: $showingSettings) {
                 NavigationStack {
                     Form {
@@ -131,6 +107,43 @@ struct CaptureScreen: View {
         }
         .onCaptureChange(of: model.stats.monitor.filters) { filters in
             if !filters.contains(sizeFilter) { sizeFilter = .all }
+        }
+    }
+
+    private var dashboardNavigation: some View {
+        dashboardLayout
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(BuildIdentity.appName)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingSettings = true } label: { Label("Capture settings", systemImage: "gearshape") }
+                        .disabled(model.busy)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { editingAddress = false }
+                }
+            }
+            .navigationDestination(for: CaptureDestination.self, destination: captureDestination)
+    }
+
+    @ViewBuilder
+    private func captureDestination(_ target: CaptureDestination) -> some View {
+        switch target {
+        case .file(let file):
+            CaptureDetail(file: file, onRecovery: model.refreshLibrary) { url in
+                model.deleteFile(url)
+            }
+        case .day(let id):
+            dayDetails(id)
+        case .run(let id, let notice):
+            if let capture = model.captures.first(where: { $0.id == id }) {
+                CaptureParts(capture: capture, notice: notice)
+            } else if #available(iOS 17.0, *) {
+                ContentUnavailableView("Capture unavailable", systemImage: "doc")
+            } else {
+                Label("Capture unavailable", systemImage: "doc").foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -287,11 +300,42 @@ struct CaptureScreen: View {
     private var librarySection: some View {
         Section("Captures") {
             Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
-            ForEach(model.captures) { capture in
-                NavigationLink(value: destination(for: capture)) { CaptureLibraryRow(capture: capture) }
+            ForEach(model.days) { day in
+                NavigationLink(value: CaptureDestination.day(day.id)) {
+                    LabeledContent(day.id, value: day.files.count.formatted())
+                }
+                .accessibilityIdentifier("capture-day-\(day.id)")
             }
         }
         .disabled(model.busy)
+    }
+
+    private func dayDetails(_ id: String) -> some View {
+        List {
+            if let day = model.days.first(where: { $0.id == id }) {
+                Section("Captures") {
+                    ForEach(day.captures) { capture in
+                        NavigationLink(value: destination(for: capture)) { CaptureLibraryRow(capture: capture) }
+                    }
+                }
+                Section {
+                    Button("Delete Day…", role: .destructive) { pendingDayDeletion = day }
+                    if let dayDeletionError { Text(dayDeletionError).foregroundStyle(.red) }
+                }
+            } else {
+                Text("No captures available for this day.").foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(id)
+        .onAppear { dayDeletionError = nil }
+        .alert(item: $pendingDayDeletion) { day in
+            Alert(
+                title: Text("Delete all captures for this day?"),
+                message: Text("This permanently removes the recordings for \(day.id) from this device."),
+                primaryButton: .destructive(Text("Delete Day")) { dayDeletionError = model.deleteDay(day.id) },
+                secondaryButton: .cancel()
+            )
+        }
     }
 
     private var buildSection: some View {
@@ -438,6 +482,7 @@ struct CaptureScreen: View {
                 LabeledContent("Latest UDP payload", value: "\(bytes.formatted()) B")
             }
             LiveCaptureGraph(feed: model.trafficFeed, filter: sizeFilter)
+                .id(sizeFilter)
                 .accessibilityIdentifier("live-arrival-rate")
         } header: {
             Text("Packet arrival rate")
@@ -634,6 +679,7 @@ private struct RecordingStreamEditor: View {
 
 enum CaptureDestination: Hashable {
     case file(CaptureFile)
+    case day(String)
     case run(String, notice: String? = nil)
 }
 
@@ -647,7 +693,8 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var runMode: CapturePayloadMode?
     @Published private(set) var stats = CaptureStats()
     @Published private(set) var message: String?
-    @Published private(set) var captures: [CaptureLibraryEntry] = []
+    @Published private(set) var days: [CaptureLibraryDay] = []
+    var captures: [CaptureLibraryEntry] { days.flatMap(\.captures) }
     @Published private(set) var interfaces: [CaptureInterface] = []
     @Published private(set) var wiredInterfaces: Set<String> = []
     @Published private(set) var activity: CaptureActivity?
@@ -669,7 +716,7 @@ final class CaptureModel: ObservableObject {
         return queue
     }()
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-    private let directory = URL.documentsDirectory.appendingPathComponent("Captures", isDirectory: true)
+    private let documents = URL.documentsDirectory
     private let ethernet = NWPathMonitor(requiredInterfaceType: .wiredEthernet)
     private let activityKey = "lastCaptureActivity"
 
@@ -697,14 +744,37 @@ final class CaptureModel: ObservableObject {
     func refreshLibrary() {
         guard !busy else { return }
         do {
-            try CaptureStorage.prepare(directory)
-            let files = try FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
-            )
-                .filter { ["pcap", "pcapng"].contains($0.pathExtension.lowercased()) || CaptureFile(url: $0).isPartial }
-            captures = CaptureLibraryEntry.group(files)
-            stats.updateStorage(try? CaptureStorage.capacity(at: directory))
+            days = try CaptureStorage.days(in: documents)
+            stats.updateStorage(try? CaptureStorage.capacity(at: documents))
         } catch { message = "Could not read Captures: \(error.localizedDescription)" }
+    }
+
+    func deleteFile(_ url: URL) -> String? {
+        let error = delete([url])
+        if error == nil {
+            if case .file = path.last { path.removeLast() }
+            if case .run(let id, _) = path.last, !captures.contains(where: { $0.id == id }) { path.removeLast() }
+            if case .day(let id) = path.last, !days.contains(where: { $0.id == id }) { path.removeLast() }
+        }
+        return error
+    }
+
+    func deleteDay(_ id: String) -> String? {
+        guard let day = days.first(where: { $0.id == id }) else { return "This day is no longer available." }
+        let error = delete(day.files)
+        if !days.contains(where: { $0.id == id }), path.last == .day(id) { path.removeLast() }
+        return error
+    }
+
+    private func delete(_ files: [URL]) -> String? {
+        guard !busy else { return "Stop recording before deleting captures." }
+        defer { refreshLibrary() }
+        do {
+            try CaptureStorage.delete(files, in: documents)
+            return nil
+        } catch {
+            return "Could not delete captures: \(error.localizedDescription)"
+        }
     }
 
     func openFile(_ result: Result<URL, Error>) {
@@ -833,7 +903,7 @@ final class CaptureModel: ObservableObject {
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish capture file") { [weak self] in
             self?.endBackgroundTask()
         }
-        recorder.startRecording(in: directory, splitFiles: splitFiles, filter: filter, mode: mode)
+        recorder.startRecording(in: documents, splitFiles: splitFiles, filter: filter, mode: mode)
     }
 
     private func verifyPart(_ part: SealedCapturePart) {
@@ -939,7 +1009,7 @@ final class CaptureModel: ObservableObject {
 }
 
 enum BuildIdentity {
-    static var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "velocity.report" }
+    static var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "p-Capture" }
 
     static var label: String {
         let info = Bundle.main.infoDictionary ?? [:]

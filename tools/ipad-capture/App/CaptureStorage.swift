@@ -28,12 +28,94 @@ enum CaptureStorage {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try syncDirectory(directory.deletingLastPathComponent())
         }
+        let location = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard location.isDirectory == true, location.isSymbolicLink != true else {
+            throw CaptureError("The capture location is not a local directory.")
+        }
         #if os(iOS)
             var directory = directory
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try directory.setResourceValues(values)
         #endif
+    }
+
+    static func dayName(for date: Date, timeZone: TimeZone = .current) -> String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day().dateSeparator(.dash))
+    }
+
+    static func dayDirectory(for start: Date, in documents: URL, timeZone: TimeZone = .current) -> URL {
+        documents.appendingPathComponent(dayName(for: start, timeZone: timeZone), isDirectory: true).standardizedFileURL
+    }
+
+    private static let dayPattern = #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#
+
+    static func days(in documents: URL, timeZone: TimeZone = .current) throws -> [CaptureLibraryDay] {
+        let items = try FileManager.default.contentsOfDirectory(
+            at: documents, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles
+        )
+        var byDay: [String: [CaptureLibraryEntry]] = [:]
+        for capture in CaptureLibraryEntry.group(try captureFiles(in: documents)) {
+            byDay[dayName(for: capture.sortDate, timeZone: timeZone), default: []].append(capture)
+        }
+        for folder in items {
+            let name = folder.lastPathComponent
+            let isDay = name.range(of: dayPattern, options: .regularExpression) != nil
+            guard isDay || name == "Captures",
+                let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                values.isDirectory == true, values.isSymbolicLink != true
+            else { continue }
+            for capture in CaptureLibraryEntry.group(try captureFiles(in: folder)) {
+                let day = isDay ? name : dayName(for: capture.sortDate, timeZone: timeZone)
+                byDay[day, default: []].append(capture)
+            }
+        }
+        return byDay.map { name, captures in
+            CaptureLibraryDay(id: name, captures: captures.sorted { ($0.sortDate, $0.id) > ($1.sortDate, $1.id) })
+        }.sorted { $0.id > $1.id }
+    }
+
+    static func delete(_ captures: [URL], in documents: URL) throws {
+        let captures = captures.map(\.standardizedFileURL)
+        let available = Set(try days(in: documents).flatMap(\.files))
+        guard captures.allSatisfy(available.contains) else {
+            throw CaptureError("A selected capture is no longer in p-Capture.")
+        }
+        let byFolder = Dictionary(grouping: captures) { $0.deletingLastPathComponent() }
+        for (folder, files) in byFolder {
+            for file in files { try FileManager.default.removeItem(at: file) }
+            let touchedRuns = Set(files.compactMap { CapturePartName(url: $0)?.run.id })
+            let remainingRuns = Set(try captureFiles(in: folder).compactMap { CapturePartName(url: $0)?.run.id })
+            for id in touchedRuns.subtracting(remainingRuns) {
+                try CaptureRunName(id: id)?.removeSummary(in: folder)
+            }
+            try syncDirectory(folder)
+            if folder.path != documents.standardizedFileURL.path && folder.lastPathComponent != "Captures" {
+                try removeEmptyDay(folder)
+            }
+        }
+    }
+
+    static func removeEmptyDay(_ folder: URL) throws {
+        // rmdir only removes an empty directory, including when Finder is editing it.
+        if rmdir(folder.path) != 0 {
+            if [ENOENT, ENOTEMPTY, EEXIST].contains(errno) { return }
+            throw CaptureError.system("Remove empty capture folder")
+        }
+        try syncDirectory(folder.deletingLastPathComponent())
+    }
+
+    private static func captureFiles(in folder: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey],
+            options: .skipsHiddenFiles
+        ).filter { file in
+            let ext = file.pathExtension.lowercased()
+            guard ["pcap", "pcapng"].contains(ext) || (ext == "partial" && CaptureRunName.isRecorderName(file.lastPathComponent)),
+                let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            else { return false }
+            return values.isRegularFile == true && values.isSymbolicLink != true
+        }.map(\.standardizedFileURL)
     }
 
     static func capacity(at directory: URL) throws -> CaptureCapacity {
@@ -183,6 +265,13 @@ struct CaptureRunName {
         return (seconds, parts)
     }
 
+    func removeSummary(in directory: URL) throws {
+        let url = summaryURL(in: directory)
+        if FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
     private func summaryURL(in directory: URL) -> URL {
         directory.appendingPathComponent(".\(id).capture-summary")
     }
@@ -203,6 +292,12 @@ struct CapturePartName {
         self.run = run
         self.number = number
     }
+}
+
+struct CaptureLibraryDay: Identifiable {
+    let id: String
+    let captures: [CaptureLibraryEntry]
+    var files: [URL] { captures.flatMap(\.files) }
 }
 
 struct CaptureLibraryEntry: Identifiable {
@@ -232,7 +327,8 @@ struct CaptureLibraryEntry: Identifiable {
             let duration = summary?.elapsed ?? urls.compactMap(modifiedAt).max().map { max(0, $0.timeIntervalSince(run.startedAt)) }
             let partNumbers = Set(parts.map { $0.1.number })
             return Self(
-                id: run.id, runStart: run.startedAt, files: urls, duration: duration, estimatedDuration: summary == nil,
+                id: firstURL.deletingLastPathComponent().appendingPathComponent(run.id).path,
+                runStart: run.startedAt, files: urls, duration: duration, estimatedDuration: summary == nil,
                 missingParts: partNumbers.count != max(lastPart, summary?.parts ?? 0),
                 sortDate: run.startedAt
             )
