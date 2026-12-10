@@ -789,7 +789,8 @@ enum RecorderSmoke {
         let later = CaptureRunName(startedAt: after).part(1, in: nextDay)
         let old = CaptureRunName(startedAt: before).part(1, in: legacy)
         let unrelated = legacy.appendingPathComponent("notes.txt")
-        for file in [first, second, later, old, unrelated] { try PCAP.header.write(to: file) }
+        let exportedCopy = documents.appendingPathComponent(first.lastPathComponent)
+        for file in [first, second, later, old, unrelated, exportedCopy] { try PCAP.header.write(to: file) }
         try run.saveSummary(elapsed: 60, parts: 2, in: firstDay)
 
         var days = try CaptureStorage.days(in: documents, timeZone: timeZone)
@@ -808,6 +809,7 @@ enum RecorderSmoke {
         precondition(days.map(\.id) == ["2026-12-10"] && days[0].files == [later])
         precondition(!FileManager.default.fileExists(atPath: firstDay.path))
         precondition(FileManager.default.fileExists(atPath: unrelated.path))
+        precondition(FileManager.default.fileExists(atPath: exportedCopy.path))
 
         // Finder exposes the dated directories independently at the shared root.
         let localCopy = root.appendingPathComponent("copied-day", isDirectory: true)

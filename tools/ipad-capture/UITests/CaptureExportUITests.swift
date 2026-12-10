@@ -33,7 +33,7 @@ final class CaptureExportUITests: XCTestCase {
         stop.tap()
         let alert = app.alerts["Stop this capture?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Keep recording"].tap()
+        alert.buttons["Keep recording"].firstMatch.tap()
         XCTAssertTrue(stop.isEnabled)
         confirmStop(in: app)
         saveAndReopenCapture(in: app)
@@ -44,9 +44,11 @@ final class CaptureExportUITests: XCTestCase {
         let app = try recordOnePacket()
         XCTAssertTrue(
             app.staticTexts["Packet arrival rate"].firstMatch.exists, app.debugDescription)
-        XCTAssertTrue(
-            app.descendants(matching: .any)["live-rate-gauge"].firstMatch.exists,
-            app.debugDescription)
+        let gauge = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Live arrival rate")
+        ).firstMatch
+        XCTAssertTrue(gauge.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue((gauge.value as? String)?.contains("packets per second") == true)
         XCTAssertTrue(app.staticTexts["Recording"].firstMatch.exists)
 
         if !app.staticTexts.containing(
@@ -121,7 +123,8 @@ final class CaptureExportUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-captureAddressSelection", "manual", "-wiredIPv4", "127.0.0.1", "-pointPort",
-            String(port),
+            String(port), "-listenerLastPort", "0", "-captureDestinationPort", "0", "-captureSourceIPv4", "",
+            "-capturePayloadMode", "pandar40P",
         ]
         app.launch()
 
@@ -142,7 +145,7 @@ final class CaptureExportUITests: XCTestCase {
 
     @MainActor private func confirmStop(in app: XCUIApplication) {
         app.buttons["capture-stop"].tap()
-        let action = app.alerts["Stop this capture?"].buttons["Stop and save"]
+        let action = app.alerts["Stop this capture?"].buttons["Stop and save"].firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: 10), app.debugDescription)
         action.tap()
     }
@@ -218,10 +221,10 @@ final class CaptureExportUITests: XCTestCase {
         deleteFile.tap()
         let fileAlert = app.alerts["Delete this capture file?"]
         XCTAssertTrue(fileAlert.waitForExistence(timeout: 10))
-        fileAlert.buttons["Cancel"].tap()
+        fileAlert.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(file.exists)
         deleteFile.tap()
-        fileAlert.buttons["Delete File"].tap()
+        fileAlert.buttons["Delete File"].firstMatch.tap()
 
         let day = openLatestDay(in: app)
         XCTAssertTrue(app.staticTexts[firstName].exists)
@@ -231,7 +234,7 @@ final class CaptureExportUITests: XCTestCase {
         deleteDay.tap()
         let dayAlert = app.alerts["Delete all captures for this day?"]
         XCTAssertTrue(dayAlert.waitForExistence(timeout: 10))
-        dayAlert.buttons["Delete Day"].tap()
+        dayAlert.buttons["Delete Day"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["p-Capture"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["capture-day-\(day)"].exists)
     }

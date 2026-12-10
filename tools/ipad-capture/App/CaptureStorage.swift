@@ -55,9 +55,6 @@ enum CaptureStorage {
             at: documents, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles
         )
         var byDay: [String: [CaptureLibraryEntry]] = [:]
-        for capture in CaptureLibraryEntry.group(try captureFiles(in: documents)) {
-            byDay[dayName(for: capture.sortDate, timeZone: timeZone), default: []].append(capture)
-        }
         for folder in items {
             let name = folder.lastPathComponent
             let isDay = name.range(of: dayPattern, options: .regularExpression) != nil
@@ -90,7 +87,7 @@ enum CaptureStorage {
                 try CaptureRunName(id: id)?.removeSummary(in: folder)
             }
             try syncDirectory(folder)
-            if folder.path != documents.standardizedFileURL.path && folder.lastPathComponent != "Captures" {
+            if folder.lastPathComponent != "Captures" {
                 try removeEmptyDay(folder)
             }
         }
