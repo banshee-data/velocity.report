@@ -89,6 +89,12 @@ func (c *campaignTracker) Update(clusters []l5tracks.WorldCluster, at time.Time)
 	c.costs = append(c.costs, elapsed)
 	c.observe(c.GetConfirmedTracks(), at.UnixNano())
 }
+func (c *campaignTracker) UpdatePoseGap(at time.Time, reason string) {
+	c.TrackerInterface.(interface{ UpdatePoseGap(time.Time, string) }).UpdatePoseGap(at, reason)
+	if at.UnixNano() >= c.start {
+		c.observe(c.GetConfirmedTracks(), at.UnixNano())
+	}
+}
 func (c *campaignTracker) AdvanceMisses(at time.Time) {
 	c.TrackerInterface.AdvanceMisses(at)
 	if at.UnixNano() >= c.start {

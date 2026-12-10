@@ -340,3 +340,21 @@ func TestFilterRecordWriterReportsAFailedFlush(t *testing.T) {
 		t.Fatal("Close succeeded with its file already closed")
 	}
 }
+
+func TestFilterRecordPoseGapWithoutTracks(t *testing.T) {
+	dir := t.TempDir()
+	w, err := NewFilterRecordWriter(dir, FilterRecordHeader{EstimatorID: "cv_kf_v1", ScottPoseFixture: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := l5tracks.FilterFrame{FrameUnixNanos: 123, PoseReason: "pose_unavailable:pickup"}
+	w.ObserveFilterFrame(want)
+	if err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var frames []l5tracks.FilterFrame
+	header, err := ReadFilterRecord(dir, func(f l5tracks.FilterFrame) error { frames = append(frames, f); return nil })
+	if err != nil || !header.ScottPoseFixture || !reflect.DeepEqual(frames, []l5tracks.FilterFrame{want}) {
+		t.Fatalf("header=%+v frames=%+v err=%v", header, frames, err)
+	}
+}

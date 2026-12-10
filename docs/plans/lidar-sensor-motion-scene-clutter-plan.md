@@ -514,3 +514,46 @@ checking against the data and code:
 - [ ] Item 12: staged knocks at the next capture
 - [ ] Item 13: shared interfaces in the route regime
 - [ ] Tracker update index lines for each behaviour change as it lands
+
+## Scott declared-event replay
+
+The replay experiment `scott_pose_fixture` uses the capture-time anchor of frame 12430,
+1796695069226558330 ns. Its input is the evidence cut of parts 5–7, SHA-256 prefix
+`dd5eb90c12f41828`, from the [original measurement](../research/lidar-scene-motion-clutter-oracle-brief.md#provenance).
+It withholds any rotation overlapping the declared onset at −1.5 s. One hold spans the
+2.6 s plateau, the second movement and five seconds of declared stable pose ending at +10 s.
+The later pickup begins at +32 s and stays unavailable through the end of the cut.
+
+During the hold the filter record carries the pose reason, prediction and ordinary expiry.
+After old identities expire, the replay saves the frozen grid in `pre_bump_grid.json`,
+resets L3 and protects pre-event confirmed boxes, including stopped actors. It expands
+these boxes by the displacement implied by the measured rotation and translation. During
+the rest of this short epoch it admits foreground measurements only from cells with locked
+background. An actor at a previously unobservable cell can therefore remain unavailable.
+A post-rebuild birth starts a separate identity. The earlier and later identities require
+field review for a continuation across the change of sensor coordinates.
+
+On Hydra, set `SCOTT_CUT` to the original evidence cut and `OUT` to a fresh directory on
+directly attached storage. From the checkout of the tested revision run:
+
+```sh
+go build -tags pcap -o /tmp/velocity-scott ./cmd/velocity
+/tmp/velocity-scott lidar pcap-replay --pcap "$SCOTT_CUT" --config config/tuning.defaults.json \
+  --clip-id 808580ced --include-points --include-debug --output "$OUT/control" \
+  --observations "$OUT/control-observations"
+/tmp/velocity-scott lidar pcap-replay --pcap "$SCOTT_CUT" --config config/tuning.defaults.json \
+  --clip-id 808580ced --include-points --include-debug --output "$OUT/fixture" \
+  --observations "$OUT/fixture-observations" --experiment scott_pose_fixture
+```
+
+Use the exact production tuning file in both commands if run provenance identifies a
+different one. Verify both manifests' input digest, build and scoring bounds. Keep the
+bump, stable recovery and pickup windows separate, and restrict clip-level counts to
+the original clip bounds. Compare false births and trails against raw points in each
+window. Use `filter_record.ndjson.gz` to distinguish applied observations from coasting,
+report onset-to-usable and settlement-to-usable times, and review every lost identity,
+occluded road user and stopped actor. Check speed, stored lifetime maximum, class
+evidence and trail length on the first supported row and subsequent clean rows.
+The synthetic 1/9/1 m/s case compares those fields to a replay with the bad displacement
+removed before tracker update. A clean row inheriting a 9 m/s (20.13 mph) peak fails.
+Report field counts and continuity breaks before making any claim about the real scene.

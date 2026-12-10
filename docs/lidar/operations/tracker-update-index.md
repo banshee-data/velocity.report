@@ -44,6 +44,8 @@ experiment and replay records.
   [#1442](https://github.com/banshee-data/velocity.report/pull/1442) changed speed captions and
   accents. The [full-rate report](marina-broderick-full-rate-trails.md) identifies the scene sources.
 
+The default-off [Scott declared-event replay](../../plans/lidar-sensor-motion-scene-clutter-plan.md#scott-declared-event-replay) holds unsupported rotations before L3 and L5 and qualifies new births after a protected rebuild. Field qualification is pending.
+
 ## Logging proposal
 
 ### One line in the index, linked to the evidence

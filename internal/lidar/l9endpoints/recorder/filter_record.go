@@ -44,8 +44,9 @@ const filterRecordVersion = 1
 
 // FilterRecordHeader is the sidecar's first line.
 type FilterRecordHeader struct {
-	Version  int    `json:"version"`
-	SensorID string `json:"sensor_id,omitempty"`
+	ScottPoseFixture bool   `json:"scott_pose_fixture,omitempty"`
+	Version          int    `json:"version"`
+	SensorID         string `json:"sensor_id,omitempty"`
 	// EstimatorID names the online estimator whose record this is, as the
 	// persisted estimates name it (cv_kf_v1), so a refined trail can say
 	// which filter it refines.
@@ -194,6 +195,7 @@ func ReadFilterRecord(basePath string, visit func(l5tracks.FilterFrame) error) (
 // bit the record the tracker made.
 
 type filterFrameRecord struct {
+	PoseReason       string                          `json:"pose_reason,omitempty"`
 	FrameUnixNanos   int64                           `json:"t"`
 	Steps            []filterStepRecord              `json:"s,omitempty"`
 	Ended            []filterChainEndRecord          `json:"e,omitempty"`
@@ -258,7 +260,7 @@ func decodeMoments(r filterMomentsRecord) l5tracks.FilterMoments {
 }
 
 func encodeFilterFrame(frame l5tracks.FilterFrame) filterFrameRecord {
-	out := filterFrameRecord{FrameUnixNanos: frame.FrameUnixNanos, SharedDetections: frame.SharedDetections}
+	out := filterFrameRecord{FrameUnixNanos: frame.FrameUnixNanos, SharedDetections: frame.SharedDetections, PoseReason: frame.PoseReason}
 	for _, step := range frame.Steps {
 		rec := filterStepRecord{
 			TrackID: step.TrackID, CreationSequence: step.CreationSequence,
@@ -294,7 +296,7 @@ func encodeFilterFrame(frame l5tracks.FilterFrame) filterFrameRecord {
 }
 
 func decodeFilterFrame(rec filterFrameRecord) l5tracks.FilterFrame {
-	frame := l5tracks.FilterFrame{FrameUnixNanos: rec.FrameUnixNanos, SharedDetections: rec.SharedDetections}
+	frame := l5tracks.FilterFrame{FrameUnixNanos: rec.FrameUnixNanos, SharedDetections: rec.SharedDetections, PoseReason: rec.PoseReason}
 	for _, s := range rec.Steps {
 		step := l5tracks.FilterStep{
 			TrackID: s.TrackID, CreationSequence: s.CreationSequence,

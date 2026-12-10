@@ -250,6 +250,15 @@ func (bm *BackgroundManager) ProcessFramePolarWithMaskAt(points []PointPolar, no
 
 		cellIdx := g.Idx(ring, azBin)
 		cell := &g.Cells[cellIdx]
+		if bm.poseProtection.holds(p, azBin) {
+			// Abstain before any cell, envelope or far-return update.
+			if trace != nil {
+				trace[i] = DecisionRecord{Code: DecisionPoseProtected, Held: true}
+			}
+			foregroundMask[i] = true
+			foregroundCount++
+			continue
+		}
 		if refine != nil {
 			bm.refine.cell[i] = int32(cellIdx)
 		}
