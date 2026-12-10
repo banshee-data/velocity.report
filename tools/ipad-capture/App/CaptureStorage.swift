@@ -48,20 +48,61 @@ enum CaptureStorage {
         documents.appendingPathComponent(dayName(for: start, timeZone: timeZone), isDirectory: true).standardizedFileURL
     }
 
+    private static let legacyFolderName = "Captures"
     private static let dayPattern = #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#
 
+    static func migrateLegacy(in documents: URL, timeZone: TimeZone = .current) throws {
+        let folders = try libraryFolders(in: documents)
+        guard let legacy = folders.first(where: { $0.lastPathComponent == legacyFolderName }) else { return }
+        let captures = CaptureLibraryEntry.group(try captureFiles(in: legacy))
+        var existingRunFolders: [String: URL] = [:]
+        if captures.contains(where: { $0.files.first.flatMap(CapturePartName.init(url:)) != nil }) {
+            for folder in folders where folder != legacy {
+                for file in try captureFiles(in: folder) {
+                    if let run = CapturePartName(url: file)?.run { existingRunFolders[run.id] = folder }
+                }
+            }
+        }
+        var firstFailure: Error?
+        for capture in captures {
+            let run = capture.files.first.flatMap(CapturePartName.init(url:))?.run
+            // An interrupted migration can leave earlier parts in a dated folder.
+            let destination = run.flatMap { existingRunFolders[$0.id] }
+                ?? dayDirectory(for: capture.sortDate, in: documents, timeZone: timeZone)
+            do {
+                try moveLegacy(capture.files, run: run, from: legacy, to: destination)
+            } catch {
+                firstFailure = firstFailure ?? error
+            }
+        }
+        if let firstFailure { throw firstFailure }
+        try removeEmptyDay(legacy)
+    }
+
+    private static func moveLegacy(_ files: [URL], run: CaptureRunName?, from legacy: URL, to destination: URL) throws {
+        try prepare(destination)
+        let manager = FileManager.default
+        let destinations = files.map { destination.appendingPathComponent($0.lastPathComponent) }
+        if let conflict = destinations.first(where: { manager.fileExists(atPath: $0.path) }) {
+            throw CaptureError("A capture named \(conflict.lastPathComponent) already exists in \(destination.lastPathComponent). The older recording is still in Captures.")
+        }
+        let summaryCopied = try run?.copySummary(from: legacy, to: destination) ?? false
+        for (file, target) in zip(files, destinations) {
+            try manager.moveItem(at: file, to: target)
+            try syncDirectory(destination)
+            try syncDirectory(legacy)
+        }
+        if summaryCopied {
+            try run?.removeSummary(in: legacy)
+            try syncDirectory(legacy)
+        }
+    }
+
     static func days(in documents: URL, timeZone: TimeZone = .current) throws -> [CaptureLibraryDay] {
-        let items = try FileManager.default.contentsOfDirectory(
-            at: documents, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles
-        )
         var byDay: [String: [CaptureLibraryEntry]] = [:]
-        for folder in items {
+        for folder in try libraryFolders(in: documents) {
             let name = folder.lastPathComponent
-            let isDay = name.range(of: dayPattern, options: .regularExpression) != nil
-            guard isDay || name == "Captures",
-                let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                values.isDirectory == true, values.isSymbolicLink != true
-            else { continue }
+            let isDay = name != legacyFolderName
             for capture in CaptureLibraryEntry.group(try captureFiles(in: folder)) {
                 let day = isDay ? name : dayName(for: capture.sortDate, timeZone: timeZone)
                 byDay[day, default: []].append(capture)
@@ -87,7 +128,7 @@ enum CaptureStorage {
                 try CaptureRunName(id: id)?.removeSummary(in: folder)
             }
             try syncDirectory(folder)
-            if folder.lastPathComponent != "Captures" {
+            if folder.lastPathComponent != legacyFolderName {
                 try removeEmptyDay(folder)
             }
         }
@@ -100,6 +141,18 @@ enum CaptureStorage {
             throw CaptureError.system("Remove empty capture folder")
         }
         try syncDirectory(folder.deletingLastPathComponent())
+    }
+
+    private static func libraryFolders(in documents: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(
+            at: documents, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles
+        ).filter { folder in
+            let name = folder.lastPathComponent
+            guard name == legacyFolderName || name.range(of: dayPattern, options: .regularExpression) != nil,
+                let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            else { return false }
+            return values.isDirectory == true && values.isSymbolicLink != true
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     private static func captureFiles(in folder: URL) throws -> [URL] {
@@ -229,8 +282,10 @@ struct CaptureRunName {
     init?(id: String) {
         guard let prefix = Self.prefixes.first(where: { id.hasPrefix($0) }) else { return nil }
         let tail = id.dropFirst(prefix.count)
-        guard tail.count == 55, tail.dropFirst(18).first == "-",
-            UUID(uuidString: String(tail.dropFirst(19))) != nil,
+        let nonce = String(tail.dropFirst(19))
+        // Early releases used the first eight hex digits of a UUID for single files.
+        let legacyNonce = nonce.range(of: #"^[0-9a-fA-F]{8}$"#, options: .regularExpression) != nil
+        guard tail.dropFirst(18).first == "-", legacyNonce || UUID(uuidString: nonce) != nil,
             let startedAt = try? Self.stamp.parse(String(tail.prefix(18)))
         else { return nil }
         self.id = id
@@ -260,6 +315,18 @@ struct CaptureRunName {
             let parts = Int(fields[1]), parts > 0
         else { return nil }
         return (seconds, parts)
+    }
+
+    func copySummary(from source: URL, to destination: URL) throws -> Bool {
+        guard let original = summary(in: source) else { return false }
+        if FileManager.default.fileExists(atPath: summaryURL(in: destination).path) {
+            guard let existing = summary(in: destination),
+                existing.elapsed == original.elapsed, existing.parts == original.parts
+            else { throw CaptureError("A different run summary already exists for \(id). The older parts are still in Captures.") }
+        } else {
+            try saveSummary(elapsed: original.elapsed, parts: original.parts, in: destination)
+        }
+        return true
     }
 
     func removeSummary(in directory: URL) throws {
@@ -331,9 +398,12 @@ struct CaptureLibraryEntry: Identifiable {
             )
         }
         for url in files where !groupedFiles.contains(url) {
+            var stem = url.deletingPathExtension()
+            if stem.pathExtension == "recovered" { stem = stem.deletingPathExtension() }
+            let recordedStart = CaptureRunName(id: stem.lastPathComponent)?.startedAt
             groups.append(Self(
                 id: url.path, runStart: nil, files: [url], duration: nil, estimatedDuration: false,
-                missingParts: false, sortDate: modifiedAt(url) ?? .distantPast
+                missingParts: false, sortDate: recordedStart ?? modifiedAt(url) ?? .distantPast
             ))
         }
         return groups.sorted { ($0.sortDate, $0.id) > ($1.sortDate, $1.id) }

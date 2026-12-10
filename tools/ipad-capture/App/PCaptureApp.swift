@@ -102,8 +102,11 @@ struct CaptureScreen: View {
             if phase == .active {
                 model.setForeground(true)
                 model.refreshNetwork()
-                model.refreshLibrary()
+                model.refreshLibraryOnActivation()
             }
+        }
+        .onCaptureChange(of: model.path.isEmpty) { isAtLibrary in
+            if isAtLibrary { model.refreshLibraryOnActivation() }
         }
         .onCaptureChange(of: model.stats.monitor.filters) { filters in
             if !filters.contains(sizeFilter) { sizeFilter = .all }
@@ -298,7 +301,7 @@ struct CaptureScreen: View {
     }
 
     private var librarySection: some View {
-        Section("Captures") {
+        Section {
             Button { filePicker = true } label: { Label("Open Capture from Files…", systemImage: "folder") }
             ForEach(model.days) { day in
                 NavigationLink(value: CaptureDestination.day(day.id)) {
@@ -306,6 +309,10 @@ struct CaptureScreen: View {
                 }
                 .accessibilityIdentifier("capture-day-\(day.id)")
             }
+        } header: {
+            Text("Captures")
+        } footer: {
+            if let error = model.migrationError { Text(error).foregroundStyle(.secondary) }
         }
         .disabled(model.busy)
     }
@@ -694,6 +701,7 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var stats = CaptureStats()
     @Published private(set) var message: String?
     @Published private(set) var days: [CaptureLibraryDay] = []
+    @Published private(set) var migrationError: String?
     var captures: [CaptureLibraryEntry] { days.flatMap(\.captures) }
     @Published private(set) var interfaces: [CaptureInterface] = []
     @Published private(set) var wiredInterfaces: Set<String> = []
@@ -740,6 +748,19 @@ final class CaptureModel: ObservableObject {
     }
 
     func refreshNetwork() { interfaces = CaptureInterface.localIPv4() }
+
+    func refreshLibraryOnActivation() {
+        guard !busy else { return }
+        if path.isEmpty {
+            do {
+                try CaptureStorage.migrateLegacy(in: documents)
+                migrationError = nil
+            } catch {
+                migrationError = "Could not organise all older recordings. \(error.localizedDescription)"
+            }
+        }
+        refreshLibrary()
+    }
 
     func refreshLibrary() {
         guard !busy else { return }

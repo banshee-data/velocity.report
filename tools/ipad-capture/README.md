@@ -103,8 +103,20 @@ or deleting the current day. [Finder File Sharing](https://support.apple.com/en-
 
 In p-Capture, open a day under **Captures**, then open a file (or a part of a split run) and tap
 **Delete File…**. Tap **Delete Day…** from the day view to delete all its capture files.
-Earlier recordings in the **Captures** folder are still listed by date in the app and remain
-accessible in that folder through Files.
+
+## Update recordings from older versions
+
+Open p-Capture after updating. It moves recordings from its earlier **Captures** folder into
+the new date folders. It uses the capture start time in the recorder’s filename, including for
+interrupted and recovered files. The recorded time is converted to the device’s current time
+zone. Files with no recognised recorder timestamp use their file modification date. Split
+captures keep their part order and saved run duration.
+
+The first p-Capture builds used the separate **velocity.report** app container. Stop any older
+recording, then copy its **Captures** folder into the top level of **p-Capture** through Files or
+Finder File Sharing. Reopen p-Capture to organise the copy. Keep the older app or an exported
+copy until you have checked the dated folders. If a filename already exists in its date folder,
+p-Capture leaves the conflicting original in **Captures** and still moves other recordings.
 
 ## Discover and record another UDP stream
 
