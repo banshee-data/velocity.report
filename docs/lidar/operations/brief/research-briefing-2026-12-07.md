@@ -179,10 +179,10 @@ The stated totals reproduce. Hand and automatic boxes, 400,563 + 3,273,636 = 3,6
 Two figures need care. First, three ground sensors at 54,724 frames would give 164,172 sweeps
 against the 163,053 reported, 1,119 fewer (0.7%), so some frames lack one ground agent; the paper
 does not say which, and the hand-labelled subset is defined by all three being present. Second,
-54,724 frames at 10 Hz is 5,472 s, about 91 minutes of the three-hour collection, so roughly half
-the session survived curation; the escort drone's 29,328 frames are about 49 minutes. Neither
-changes a result, but a user who assumes three continuous hours will overcount exposure by about
-two.
+54,724 frames correspond to about 91 minutes at a nominal 10 Hz, compared with a three-hour
+collection window. The escort drone's 29,328 frames correspond to about 49 minutes at that
+rate. These frame-count equivalents establish neither contiguous coverage nor exposure time; use
+released timestamps and valid observation intervals before computing either.
 
 The dominant uncertainty for the project's purpose is the reference itself. The paper reports the
 automatic labeller's agreement with hand labels (BEV AP 95.8% at IoU 0.5, 71.4% at 0.7) but no
@@ -212,9 +212,10 @@ independently annotated references". AGI-Coop's references are not independent o
 refined against it) and are not on a Pandar40P, so they cannot be that run. The
 [campaign protocol](../../../plans/lidar-external-reference-campaign-protocol.md)
 plans the independent version: an RTK probe vehicle driven past a surveyed sensor. AGI-Coop's two
-instrumented vehicles carry GNSS/IMU and pass a fixed LiDAR thirty times by script, which is the
-same shape of experiment at lower positional accuracy. Whether the release includes their
-GNSS/IMU trajectories and their body dimensions is **Confirm**. That is Q1.
+instrumented vehicles carry GNSS/IMU and repeatedly pass a fixed LiDAR in 30 distinct scripted
+interactions. That is an interaction count, not a count of passes. Whether the release includes
+their GNSS/IMU trajectories and body dimensions, and what positional accuracy those trajectories
+support, is **Confirm**. That is Q1.
 
 Earlier briefings recorded DAIR-V2X, V2X-Seq and TUMTraf as camera-and-LiDAR cooperative sets;
 AGI-Coop is the first with a drone-initialised reference at an intersection a roadside LiDAR also
@@ -283,8 +284,9 @@ each waits on a document this session could not read.
 
 **Q1. AGI-Coop as a rehearsal set for the external-reference scorer.** The external-reference
 campaign protocol predeclares how an RTK probe vehicle's passes past a surveyed sensor qualify,
-tune and score; no field work has started. AGI-Coop, once released, may hold thirty scripted
-passes of two GNSS/IMU vehicles past a fixed roadside LiDAR, with drone-initialised hand labels.
+tune and score; no field work has started. AGI-Coop, once released, may provide usable trajectories
+from scripted interactions between two GNSS/IMU vehicles at a fixed roadside LiDAR, with
+drone-initialised hand labels.
 Should the protocol name it as a rehearsal set for the scorer and the qualification rules (never
 as a Pandar40P reference, and never counted toward the campaign's feasibility result)? If yes,
 the protocol gains one paragraph and the data's licence is recorded first; if no, nothing
