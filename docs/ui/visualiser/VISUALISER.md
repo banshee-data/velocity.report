@@ -15,6 +15,9 @@ VelocityVisualiser, the macOS 3D point cloud viewer for LiDAR data.
 | [mesh-and-following-readiness-2026-11.md](mesh-and-following-readiness-2026-11.md) | Mesh failures, annotation fixes and five-site source-matched preparation |
 | [workspace-ux-audit.md](workspace-ux-audit.md)                                     | UI flow audit, building-layer checks and redesign questions              |
 
+The [run comparison plan](../../plans/lidar-visualiser-run-comparison-plan.md) proposes linked
+trail, input and output diffs in the main visualiser with a separate evidence browser.
+
 ## Feature specifications
 
 | Document                                                                   | Content                             |

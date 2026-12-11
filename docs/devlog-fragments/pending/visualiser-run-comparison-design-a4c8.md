@@ -1,0 +1,1 @@
+- Proposed a read-only [LiDAR run comparison workspace](../../plans/lidar-visualiser-run-comparison-plan.md) and mocked up linked 3D and timeline views. Kept run, config and evidence browsing beside the scene and made shared-capture alignment, positional jitter, lateral motion, and cluster and fragmentation evidence part of the design review.

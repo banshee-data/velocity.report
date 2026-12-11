@@ -1,0 +1,2209 @@
+<section
+  id="run-comparison"
+  aria-label="VelocityVisualiser run comparison mock-up"
+>
+  <header class="window-bar">
+    <div class="window-title">
+      <i data-lucide="scan-line" aria-hidden="true"></i>
+      <strong>VelocityVisualiser</strong>
+      <span>/</span>
+      <span>Compare runs</span>
+    </div>
+    <button
+      type="button"
+      data-action="browser"
+      aria-expanded="true"
+      aria-controls="run-compare-browser"
+    >
+      <i data-lucide="panel-right" aria-hidden="true"></i> Browser
+    </button>
+  </header>
+  <div class="workspace">
+    <section class="main-view" aria-label="Comparison workspace">
+      <header class="compare-bar">
+        <div>
+          <h2>Marina–Broderick</h2>
+          <div class="subtitle">
+            Same capture · native rotations · schematic data
+          </div>
+        </div>
+        <div class="segments" role="group" aria-label="Comparison mode">
+          <button type="button" data-mode="overlap" aria-pressed="true">
+            Overlap
+          </button>
+          <button type="button" data-mode="diff" aria-pressed="false">
+            Diff
+          </button>
+          <button type="button" data-mode="delta" aria-pressed="false">
+            Δ Delta
+          </button>
+        </div>
+      </header>
+      <div class="viewport">
+        <canvas
+          class="scene"
+          role="img"
+          aria-label="Schematic 3D point cloud with A and B trails"
+        ></canvas>
+        <div class="scene-tools">
+          <div class="segments" role="group" aria-label="Geometry viewpoint">
+            <button type="button" data-view="orbit" aria-pressed="true">
+              Orbit
+            </button>
+            <button type="button" data-view="top" aria-pressed="false">
+              Top
+            </button>
+          </div>
+          <div
+            class="segments layers"
+            role="group"
+            aria-label="Evidence layers"
+          >
+            <button type="button" data-layer="returns" aria-pressed="true">
+              Returns
+            </button>
+            <button type="button" data-layer="detection" aria-pressed="true">
+              L4
+            </button>
+            <button type="button" data-layer="output" aria-pressed="true">
+              L5
+            </button>
+          </div>
+        </div>
+        <div class="legend" aria-label="Scene legend">
+          <span><b class="swatch a"></b>A baseline</span>
+          <span
+            ><b class="swatch b"></b>B
+            <span data-active-arm>trail candidate</span></span
+          >
+          <span><b class="swatch raw"></b>LiDAR returns</span>
+        </div>
+        <div class="scene-readout">
+          <span data-focus-label>Cluster merge · 001b ↔ 001k</span>
+          <strong data-scene-value></strong>
+        </div>
+      </div>
+      <section class="timeline" aria-label="Shared replay timeline">
+        <div class="time-tools">
+          <div class="transport">
+            <button
+              type="button"
+              data-action="prev"
+              aria-label="Previous native rotation"
+            >
+              ‹
+            </button>
+            <button type="button" data-action="play" aria-label="Play">
+              Play
+            </button>
+            <button
+              type="button"
+              data-action="next"
+              aria-label="Next native rotation"
+            >
+              ›
+            </button>
+            <div class="clock">
+              <strong data-clock></strong><span data-rotation></span>
+            </div>
+          </div>
+          <label class="variable"
+            >Variable
+            <select data-variable aria-label="Timeline variable"></select>
+          </label>
+        </div>
+        <canvas
+          class="chart"
+          role="img"
+          aria-label="Capture-time comparison chart. Use the capture cursor to seek."
+        ></canvas>
+        <label class="cursor"
+          ><span>Capture cursor</span
+          ><input data-cursor type="range" min="0" max="18" step="1" value="5"
+        /></label>
+        <div class="events" role="group" aria-label="Jump to review case">
+          <button type="button" data-case="merge" aria-pressed="true">
+            <i data-lucide="diamond" aria-hidden="true"></i> Cluster merge
+          </button>
+          <button type="button" data-case="vehicle" aria-pressed="false">
+            <i data-lucide="square" aria-hidden="true"></i> Long vehicle
+          </button>
+          <button type="button" data-case="join" aria-pressed="false">
+            <i data-lucide="git-merge" aria-hidden="true"></i> Track join
+          </button>
+          <button type="button" data-case="split" aria-pressed="false">
+            <i data-lucide="git-branch" aria-hidden="true"></i> Track split
+          </button>
+        </div>
+        <div class="time-note" data-coverage></div>
+      </section>
+    </section>
+    <aside
+      id="run-compare-browser"
+      class="browser"
+      aria-label="Runs and evidence browser"
+    >
+      <div class="browser-head">
+        <h2>Browser</h2>
+        <div class="subtitle">A / B comparison</div>
+      </div>
+      <div class="tabs segments" role="group" aria-label="Browser section">
+        <button
+          type="button"
+          data-tab="runs"
+          aria-pressed="true"
+          aria-controls="run-compare-runs"
+        >
+          Runs
+        </button>
+        <button
+          type="button"
+          data-tab="config"
+          aria-pressed="false"
+          aria-controls="run-compare-config"
+        >
+          Config
+        </button>
+        <button
+          type="button"
+          data-tab="variables"
+          aria-pressed="false"
+          aria-controls="run-compare-variables"
+        >
+          Variables
+        </button>
+        <button
+          type="button"
+          data-tab="stats"
+          aria-pressed="false"
+          aria-controls="run-compare-stats"
+        >
+          Stats
+        </button>
+      </div>
+      <section
+        id="run-compare-runs"
+        class="browser-content"
+        data-panel="runs"
+        aria-label="Run versions"
+      >
+        <p class="group-label">Marina–Broderick · 1d7d876b…</p>
+        <div class="run pin">
+          <span class="arm a">A</span>
+          <div>
+            <strong>Recorded baseline</strong
+            ><small>VRLOG · 4ea7b0a · full rate</small>
+          </div>
+        </div>
+        <p class="group-label">
+          <label for="run-compare-candidate">Browse versions for B</label>
+        </p>
+        <select id="run-compare-candidate" data-candidate>
+          <option value="candidate">Trail candidate</option>
+          <option value="shadow">Recorded shadow</option>
+          <option value="sparse">Sparse export</option>
+        </select>
+        <div class="run chosen">
+          <span class="arm b">B</span>
+          <div>
+            <strong data-staged-name></strong><small data-staged-meta></small>
+          </div>
+        </div>
+        <button type="button" data-action="apply" disabled>
+          Apply to comparison
+        </button>
+        <div class="compatibility">
+          <i data-lucide="link" aria-hidden="true"></i
+          ><span data-compatibility></span>
+        </div>
+      </section>
+      <section
+        id="run-compare-config"
+        class="browser-content"
+        data-panel="config"
+        aria-label="Effective configuration"
+        hidden
+      >
+        <h3>Effective config</h3>
+        <div class="subtitle" data-config-hashes></div>
+        <dl class="definition-list" data-config></dl>
+      </section>
+      <section
+        id="run-compare-variables"
+        class="browser-content"
+        data-panel="variables"
+        aria-label="Comparison variables"
+        hidden
+      >
+        <div data-metric-options></div>
+        <p class="stats-note" data-metric-definition></p>
+      </section>
+      <section
+        id="run-compare-stats"
+        class="browser-content"
+        data-panel="stats"
+        aria-label="Comparison statistics"
+        hidden
+      >
+        <div class="stats-head">
+          <h3 data-stats-title>Cursor values</h3>
+          <label
+            ><span class="sr">Stats scope</span
+            ><select data-scope>
+              <option value="frame">Cursor</option>
+              <option value="range">Range</option>
+            </select></label
+          >
+        </div>
+        <div data-stats></div>
+      </section>
+      <section class="case-detail" aria-label="Selected evidence">
+        <div class="detail-heading">
+          <h3 data-event></h3>
+          <span data-verdict></span>
+        </div>
+        <p data-explanation></p>
+      </section>
+    </aside>
+  </div>
+</section>
+<style>
+  #run-comparison {
+    color-scheme: light dark;
+    --chrome: light-dark(#f8f9fb, #191d25);
+    --panel: light-dark(#eef1f5, #20252f);
+    --ink: light-dark(#172631, #edf1f5);
+    --muted: light-dark(#566371, #9eaaba);
+    --rule: light-dark(#d4dce5, #363f4c);
+    --active: light-dark(#dce6ef, #3a465a);
+    --a: light-dark(#096789, #81cefa);
+    --b: light-dark(#a84c17, #ffb074);
+    --delta: light-dark(#6d35a7, #c797ff);
+    --browser-wide: 275px;
+    background: var(--chrome);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 11px;
+    overflow: hidden;
+    font:
+      13px/1.45 -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+  }
+  #run-comparison *,
+  #run-comparison *::before,
+  #run-comparison *::after {
+    box-sizing: border-box;
+  }
+  #run-comparison [hidden] {
+    display: none !important;
+  }
+  #run-comparison h2,
+  #run-comparison h3,
+  #run-comparison p,
+  #run-comparison dl {
+    margin: 0;
+  }
+  #run-comparison h2 {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  #run-comparison h3 {
+    font-size: 13px;
+    font-weight: 650;
+  }
+  #run-comparison button,
+  #run-comparison select {
+    font: inherit;
+    color: inherit;
+    min-height: 28px;
+    border: 1px solid var(--rule);
+    background: var(--chrome);
+    border-radius: 6px;
+    padding: 3px 8px;
+  }
+  #run-comparison button {
+    cursor: pointer;
+  }
+  #run-comparison button:hover,
+  #run-comparison button[aria-pressed="true"] {
+    background: var(--active);
+  }
+  #run-comparison button:disabled {
+    opacity: 0.48;
+    cursor: default;
+  }
+  #run-comparison button svg,
+  #run-comparison .window-title svg,
+  #run-comparison .compatibility svg {
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+  }
+  #run-comparison .window-bar,
+  #run-comparison .compare-bar,
+  #run-comparison .time-tools {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+  #run-comparison .window-bar {
+    padding: 9px 13px;
+    border-bottom: 1px solid var(--rule);
+  }
+  #run-comparison .window-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #run-comparison .window-title span,
+  #run-comparison .subtitle,
+  #run-comparison small {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  #run-comparison .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--browser-wide);
+  }
+  #run-comparison .workspace.is-full {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #run-comparison .main-view {
+    min-width: 0;
+  }
+  #run-comparison .compare-bar {
+    padding: 10px 13px;
+  }
+  #run-comparison .segments {
+    display: inline-flex;
+    max-width: 100%;
+  }
+  #run-comparison .segments button {
+    border-radius: 0;
+    white-space: nowrap;
+  }
+  #run-comparison .segments button + button {
+    margin-left: -1px;
+  }
+  #run-comparison .segments button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  #run-comparison .segments button:last-child {
+    border-radius: 0 6px 6px 0;
+  }
+  #run-comparison .segments button:focus-visible {
+    position: relative;
+    z-index: 2;
+  }
+  #run-comparison .viewport {
+    position: relative;
+    background: #101922;
+    color: #e5f0fa;
+    height: clamp(300px, 43vw, 414px);
+    --chrome: #1b2937;
+    --rule: #415468;
+    --active: #344a5e;
+    --a: #81cefa;
+    --b: #ffb074;
+  }
+  #run-comparison .scene,
+  #run-comparison .chart {
+    display: block;
+    width: 100%;
+  }
+  #run-comparison .scene {
+    height: 100%;
+    touch-action: pan-y;
+  }
+  #run-comparison .scene-tools {
+    position: absolute;
+    top: 11px;
+    left: 11px;
+    right: 11px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #run-comparison .legend,
+  #run-comparison .scene-readout {
+    position: absolute;
+    bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    border-radius: 6px;
+    background: #14212deb;
+    padding: 5px 8px;
+    font-size: 11px;
+    color: #cfdae6;
+    pointer-events: none;
+  }
+  #run-comparison .legend {
+    left: 11px;
+  }
+  #run-comparison .scene-readout {
+    right: 11px;
+    flex-direction: column;
+    gap: 0;
+    align-items: end;
+  }
+  #run-comparison .scene-readout strong {
+    color: #edf5fc;
+  }
+  #run-comparison .swatch {
+    display: inline-block;
+    width: 16px;
+    vertical-align: 3px;
+    margin-right: 4px;
+    border-top: 2px solid var(--a);
+  }
+  #run-comparison .swatch.b {
+    border-top: 2px dashed var(--b);
+  }
+  #run-comparison .swatch.raw {
+    width: 5px;
+    height: 5px;
+    vertical-align: 1px;
+    border: 0;
+    border-radius: 50%;
+    background: #dde4ee;
+  }
+  #run-comparison .timeline {
+    padding: 9px 13px 10px;
+  }
+  #run-comparison .transport,
+  #run-comparison .variable {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #run-comparison .clock {
+    margin-left: 5px;
+    display: grid;
+    gap: 0;
+  }
+  #run-comparison .clock strong,
+  #run-comparison td {
+    font-variant-numeric: tabular-nums;
+  }
+  #run-comparison .clock span,
+  #run-comparison .variable,
+  #run-comparison .time-note {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  #run-comparison .chart {
+    height: 118px;
+    touch-action: pan-y;
+    cursor: crosshair;
+  }
+  #run-comparison .cursor {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  #run-comparison input[type="range"] {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--a);
+  }
+  #run-comparison .events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  #run-comparison .events button {
+    font-size: 11px;
+  }
+  #run-comparison .time-note {
+    margin-top: 5px;
+  }
+  #run-comparison .browser {
+    min-width: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--rule);
+  }
+  #run-comparison .browser-head,
+  #run-comparison .browser-content,
+  #run-comparison .case-detail {
+    padding: 11px 13px;
+  }
+  #run-comparison .browser-head {
+    padding-bottom: 6px;
+  }
+  #run-comparison .tabs {
+    margin: 0 13px 4px;
+  }
+  #run-comparison .browser-content {
+    display: grid;
+    gap: 7px;
+  }
+  #run-comparison .group-label,
+  #run-comparison .case-detail p {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  #run-comparison .run {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+  }
+  #run-comparison .run small {
+    display: block;
+  }
+  #run-comparison .run.pin {
+    border-bottom: 1px solid var(--rule);
+  }
+  #run-comparison .arm {
+    display: inline-grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    border-radius: 5px;
+    font-weight: 700;
+    color: var(--a);
+    background: color-mix(in srgb, var(--a) 12%, transparent);
+  }
+  #run-comparison .arm.b {
+    color: var(--b);
+    background: color-mix(in srgb, var(--b) 12%, transparent);
+  }
+  #run-comparison .compatibility {
+    display: flex;
+    align-items: start;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  #run-comparison .compatibility svg {
+    flex: 0 0 14px;
+  }
+  #run-comparison .case-detail {
+    border-top: 1px solid var(--rule);
+  }
+  #run-comparison .detail-heading,
+  #run-comparison .stats-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  #run-comparison .detail-heading span {
+    font-size: 11px;
+    color: var(--delta);
+  }
+  #run-comparison .definition-list > div {
+    border-top: 1px solid var(--rule);
+    padding: 6px 0;
+  }
+  #run-comparison .definition-list dd {
+    margin: 2px 0 0;
+    color: var(--muted);
+  }
+  #run-comparison .variable-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 5px 0 9px;
+  }
+  #run-comparison .variable-options button {
+    font-size: 11px;
+  }
+  #run-comparison .variable select {
+    max-width: 195px;
+    min-width: 0;
+  }
+  #run-comparison table {
+    color: var(--ink);
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  #run-comparison td,
+  #run-comparison th {
+    padding: 4px 1px;
+    text-align: right;
+  }
+  #run-comparison td:first-child,
+  #run-comparison th:first-child {
+    text-align: left;
+  }
+  #run-comparison thead {
+    color: var(--muted);
+  }
+  #run-comparison tbody tr {
+    border-top: 1px solid var(--rule);
+  }
+  #run-comparison tbody .current-metric {
+    background: var(--active);
+  }
+  #run-comparison .stats-note {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  #run-comparison .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @media (max-width: 770px) {
+    #run-comparison {
+      --browser-wide: 226px;
+    }
+    #run-comparison .legend {
+      bottom: 41px;
+    }
+    #run-comparison .scene-readout {
+      left: 11px;
+      right: auto;
+      align-items: start;
+      flex-direction: row;
+      gap: 2px 7px;
+    }
+  }
+  @media (max-width: 615px) {
+    #run-comparison .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #run-comparison .browser {
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+    }
+    #run-comparison .scene-tools button {
+      min-height: 30px;
+    }
+    #run-comparison .time-tools {
+      gap: 5px;
+    }
+  }
+  @media (pointer: coarse) {
+    #run-comparison button,
+    #run-comparison select {
+      min-height: 44px;
+      min-width: 42px;
+    }
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById("run-comparison");
+    const get = (selector) => root.querySelector(selector);
+    const all = (selector) => [...root.querySelectorAll(selector)];
+    const setText = (selector, value) => {
+      get(selector).textContent = value;
+    };
+    const scene = get(".scene");
+    const chart = get(".chart");
+    const candidate = get("[data-candidate]");
+    const cursor = get("[data-cursor]");
+    const colourProbe = document.createElement("span");
+    colourProbe.hidden = true;
+    root.append(colourProbe);
+    const size = 19;
+    const arms = {
+      candidate: {
+        name: "Trail candidate",
+        meta: "VRLOG concept · synthetic · full rate",
+        hash: "fixture",
+        stride: 1,
+        guard: "Illustrative variant",
+      },
+      shadow: {
+        name: "Recorded shadow",
+        meta: "VRLOG · 4c30dc9 · full rate",
+        hash: "24e738be…",
+        stride: 1,
+        guard: "Shadow · on",
+      },
+      sparse: {
+        name: "Sparse export",
+        meta: "Scene export concept · stride 2",
+        hash: "Unavailable",
+        stride: 2,
+        guard: "Unavailable in export",
+      },
+    };
+    const cases = {
+      merge: {
+        title: "Cluster merge",
+        sceneLabel: "Cluster merge · 001b ↔ 001k",
+        verdict: "Confirmed",
+        start: 12296,
+        time: 27.424,
+        focus: 5,
+        windows: [
+          [3, 8],
+          [15, 15],
+        ],
+        note: "Two road users contributed to one L4 detection. Compare the previous and next independent returns with the output box.",
+      },
+      vehicle: {
+        title: "Long vehicle",
+        sceneLabel: "Single vehicle · seq. 953",
+        verdict: "Single body",
+        start: 17379,
+        time: 535.724,
+        focus: 10,
+        windows: [[1, 16]],
+        note: "Two tracked footprints followed fragments of one long vehicle. A shadow flag can coexist with a valid single-vehicle detection.",
+      },
+      join: {
+        title: "Track join",
+        sceneLabel: "Track join · two segments",
+        verdict: "Unreviewed",
+        start: 44100,
+        time: 77.3,
+        focus: 9,
+        windows: [[7, 10]],
+        note: "Illustrative identity link across two track segments. The unreviewed pair can be inspected in Overlap and Diff. Paired deltas are unavailable here.",
+      },
+      split: {
+        title: "Track split",
+        sceneLabel: "Track split · parent → 2 fragments",
+        verdict: "Unreviewed",
+        start: 45000,
+        time: 81.4,
+        focus: 10,
+        windows: [[8, 15]],
+        note: "Illustrative split. B carries two track fragments after one parent. Inspect the common return footprint and fragment count before deciding whether two bodies were present.",
+      },
+    };
+    const metrics = {
+      offset: {
+        label: "Lateral position",
+        short: "Lateral pos.",
+        unit: "m",
+        tolerance: 0.15,
+        precision: 2,
+        note: "Signed cross-track position in the common path frame.",
+      },
+      along: {
+        label: "Along-path position",
+        short: "Along pos.",
+        unit: "m",
+        tolerance: 0.15,
+        precision: 2,
+        note: "Position projected onto the common path, increasing along travel.",
+      },
+      height: {
+        label: "Vertical position",
+        short: "Vertical pos.",
+        unit: "m",
+        tolerance: 0.05,
+        precision: 2,
+        note: "Height of the same track anchor in the shared coordinate frame.",
+      },
+      width: {
+        label: "L5 box width",
+        short: "Box width",
+        unit: "m",
+        tolerance: 0.15,
+        precision: 2,
+        note: "Width of the published track box, with geometry definition checked across files.",
+      },
+      jitter: {
+        label: "Along-path jitter",
+        short: "Along jitter",
+        unit: "m",
+        tolerance: 0.05,
+        precision: 2,
+        note: "Signed along-path residual from a local straight-line trend, using the adjacent exact rotations.",
+      },
+      crossJitter: {
+        label: "Cross-path jitter",
+        short: "Cross jitter",
+        unit: "m",
+        tolerance: 0.05,
+        precision: 2,
+        note: "Signed lateral residual from the same local trend.",
+      },
+      lateralRate: {
+        label: "Lateral rate",
+        short: "Lateral rate",
+        unit: "m/s",
+        tolerance: 0.2,
+        precision: 2,
+        note: "Signed change in cross-track position per second on the common path axis.",
+      },
+      speed: {
+        label: "L5 state speed",
+        short: "Speed",
+        unit: "mph",
+        tolerance: 0.5,
+        precision: 2,
+        note: "Tracker state speed, with the speed reference declared for each file.",
+      },
+      heading: {
+        label: "Heading step",
+        short: "Heading step",
+        unit: "°",
+        tolerance: 3,
+        precision: 1,
+        note: "Magnitude of the shortest heading change since the previous observed rotation.",
+      },
+      returns: {
+        label: "L4 members",
+        short: "Members",
+        unit: "returns",
+        tolerance: 8,
+        precision: 0,
+        note: "Number of returns assigned to the selected L4 cluster.",
+      },
+      span: {
+        label: "L4 lateral span",
+        short: "Cluster span",
+        unit: "m",
+        tolerance: 0.15,
+        precision: 2,
+        note: "Extent of the input cluster across the common path, independent of the output box.",
+      },
+      clusterCount: {
+        label: "Nearby L4 clusters",
+        short: "Cluster count",
+        unit: "clusters",
+        tolerance: 1,
+        precision: 0,
+        note: "Count of L4 clusters intersecting the same local region around the selected passage.",
+      },
+      support: {
+        label: "Exclusive peer support",
+        short: "Peer support",
+        unit: "%",
+        deltaUnit: "pp",
+        tolerance: 5,
+        precision: 1,
+        note: "Share of members inside only the competing prior footprint, as measured by the shadow diagnostic.",
+      },
+      fragments: {
+        label: "Track fragments",
+        short: "Fragments",
+        unit: "tracks",
+        tolerance: 1,
+        precision: 0,
+        note: "Number of active track IDs in the same local passage region.",
+      },
+      gap: {
+        label: "Observation gap",
+        short: "Gap",
+        unit: "rot",
+        tolerance: 1,
+        precision: 0,
+        note: "Consecutive rotations without a supported association for the selected track.",
+      },
+      innovation: {
+        label: "Association residual",
+        short: "Residual",
+        unit: "m",
+        tolerance: 0.25,
+        precision: 2,
+        note: "Distance between the assigned detection centroid and predicted track anchor in the same frame.",
+      },
+      supportLoss: {
+        label: "Member-count drop",
+        short: "Support drop",
+        unit: "returns",
+        tolerance: 12,
+        precision: 0,
+        note: "Positive decrease in cluster members since the previous native rotation.",
+      },
+    };
+    const groups = {
+      Position: ["offset", "along", "height", "width"],
+      Motion: ["jitter", "crossJitter", "lateralRate", "speed", "heading"],
+      Clusters: ["returns", "span", "clusterCount", "support"],
+      Continuity: ["fragments", "gap", "innovation", "supportLoss"],
+    };
+    get("[data-variable]").innerHTML = Object.entries(groups)
+      .map(
+        ([group, keys]) =>
+          '<optgroup label="' +
+          group +
+          '">' +
+          keys
+            .map((key) => {
+              const metric = metrics[key];
+              return (
+                '<option value="' +
+                key +
+                '">' +
+                metric.label +
+                " · " +
+                metric.unit +
+                "</option>"
+              );
+            })
+            .join("") +
+          "</optgroup>",
+      )
+      .join("");
+    get("[data-metric-options]").innerHTML = Object.entries(groups)
+      .map(
+        ([group, keys]) =>
+          "<h3>" +
+          group +
+          '</h3><div class="variable-options" role="group" aria-label="' +
+          group +
+          '">' +
+          keys
+            .map(
+              (key) =>
+                '<button type="button" data-metric="' +
+                key +
+                '" aria-pressed="false">' +
+                metrics[key].short +
+                "</button>",
+            )
+            .join("") +
+          "</div>",
+      )
+      .join("");
+
+    const state = {
+      arm: "candidate",
+      staged: "candidate",
+      case: "merge",
+      tick: 5,
+      mode: "overlap",
+      metric: "offset",
+      view: "orbit",
+      yaw: -0.53,
+      tab: "variables",
+      scope: "frame",
+      browser: true,
+      range: [0, size - 1],
+      layers: { returns: true, detection: true, output: true },
+    };
+    let timer = null;
+    let drag = null;
+    let chartDrag = null;
+
+    function noise(seed) {
+      const value = Math.sin(seed * 12.9898 + 91.17) * 43758.5453;
+      return value - Math.floor(value);
+    }
+    function selectedCase() {
+      return cases[state.case];
+    }
+    function eventAt(tick) {
+      return selectedCase().windows.some(
+        ([first, last]) => tick >= first && tick <= last,
+      );
+    }
+    function pairedAt(tick) {
+      return state.arm !== "sparse" || tick % 2 === 0;
+    }
+    function timeAt(tick) {
+      return (selectedCase().time + tick / 10).toFixed(3);
+    }
+    function comparable() {
+      return state.case !== "join" && state.case !== "split";
+    }
+
+    function trackGapAt(tick) {
+      return state.case === "join" && (tick === 8 || tick === 9);
+    }
+
+    function sample(tick, side, includeGap = false) {
+      if (tick < 0 || tick >= size) return null;
+      if (
+        side === "b" &&
+        (!pairedAt(tick) || (!includeGap && trackGapAt(tick)))
+      )
+        return null;
+      const active = eventAt(tick);
+      const response = active
+        ? Math.min(
+            1,
+            0.48 + (1 + Math.cos((tick - selectedCase().focus) * 0.66)) * 0.23,
+          )
+        : 0;
+      const changed = side === "b" && state.arm === "candidate";
+      const bend =
+        state.case === "merge"
+          ? response * (changed ? 0.2 : -0.94)
+          : response * (changed ? 0.45 : 0.1);
+      const speed =
+        (state.case === "merge"
+          ? 11.8 - response * (changed ? 4.7 : 8.1)
+          : 13.2 - response * (changed ? 0.9 : 1.8)) +
+        Math.sin(tick * 0.43) * 0.7;
+      const width =
+        (state.case === "vehicle" ? 2.72 : 2.3) +
+        response * (changed ? 0.35 : state.case === "merge" ? 2.8 : 0.6);
+      const splitting = state.case === "split" && tick >= 8;
+      const sparse = side === "b" && state.arm === "sparse";
+      const supportVisible =
+        side === "b" && state.arm === "shadow" && active && comparable();
+      const memberCount =
+        state.case === "vehicle"
+          ? 348
+          : state.case === "merge"
+            ? active
+              ? 278
+              : 220
+            : splitting && changed
+              ? 91
+              : 168;
+      const bounce = active
+        ? (noise(tick + 139) - 0.5) * (changed ? 0.1 : 0.52)
+        : 0;
+      const y = 6.9 - tick * 0.89 + (changed ? response * 0.85 : 0) + bounce;
+      const returns = memberCount + Math.round(noise(tick + 20) * 27);
+      const peerOnly = supportVisible
+        ? 50 + Math.round(noise(tick + 83) * 17)
+        : null;
+      return {
+        offset: 1.35 + bend + 0.17 * Math.sin(tick / 3.4),
+        y,
+        along: -y,
+        height: changed ? response * 0.08 : 0,
+        speed,
+        width,
+        returns: sparse ? null : returns,
+        span: sparse
+          ? null
+          : state.case === "merge" && active
+            ? 5.5
+            : state.case === "vehicle"
+              ? 2.82
+              : splitting && changed
+                ? 1.24
+                : 2.24,
+        clusterCount: sparse
+          ? null
+          : state.case === "merge"
+            ? active
+              ? 1
+              : 2
+            : splitting && changed
+              ? 2
+              : 1,
+        support: peerOnly === null ? null : (100 * peerOnly) / returns,
+        peerOnly,
+        fragments: 1 + Number(splitting && changed),
+        gap: side === "b" && trackGapAt(tick) ? tick - 7 : 0,
+        heading: Math.sin(tick / 3.2) * 2 + response * (changed ? 2.8 : 11),
+        innovation: sparse ? null : response * (changed ? 0.31 : 0.93),
+        length: state.case === "vehicle" ? 8.2 : 4.55,
+      };
+    }
+
+    function metricValue(tick, side, key) {
+      const observationMetric = key === "gap" || key === "fragments";
+      const current = sample(tick, side, observationMetric);
+      if (!current) return null;
+      if (key === "fragments" && side === "b" && trackGapAt(tick)) return 0;
+      if (
+        key === "jitter" ||
+        key === "crossJitter" ||
+        key === "lateralRate" ||
+        key === "heading" ||
+        key === "supportLoss"
+      ) {
+        const previous = sample(tick - 1, side);
+        if (!previous) return null;
+        if (key === "lateralRate")
+          return (current.offset - previous.offset) * 10;
+        if (key === "heading")
+          return Math.abs(
+            ((current.heading - previous.heading + 540) % 360) - 180,
+          );
+        if (key === "supportLoss")
+          return current.returns === null || previous.returns === null
+            ? null
+            : Math.max(0, previous.returns - current.returns);
+        const next = sample(tick + 1, side);
+        if (!next) return null;
+        const axis = key === "jitter" ? "along" : "offset";
+        return current[axis] - (previous[axis] + next[axis]) / 2;
+      }
+      return current[key];
+    }
+    function metricPair(tick, key) {
+      const a = metricValue(tick, "a", key);
+      const b = metricValue(tick, "b", key);
+      const regional = key === "fragments" || key === "clusterCount";
+      return [
+        a,
+        b,
+        a === null || b === null || (!regional && !comparable()) ? null : b - a,
+      ];
+    }
+    function selectedMetricGroup() {
+      return Object.entries(groups).find(([, keys]) =>
+        keys.includes(state.metric),
+      );
+    }
+    function fmt(value, precision, signed = false) {
+      if (value === null) return "—";
+      const number =
+        Math.abs(value) < 0.5 * Math.pow(10, -precision) ? 0 : value;
+      return (
+        (signed && number > 0 ? "+" : "") +
+        number.toFixed(precision).replace("-", "−")
+      );
+    }
+
+    function prepare(canvas) {
+      const { width, height } = canvas.getBoundingClientRect();
+      const scale = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+      return { ctx, width, height };
+    }
+    function stroke(ctx, points, colour, weight = 1, dash = []) {
+      if (points.length < 2) return;
+      ctx.beginPath();
+      points.forEach(([x, y], i) =>
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y),
+      );
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = weight;
+      ctx.setLineDash(dash);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    function dot(ctx, [x, y], radius, fill) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, 2 * Math.PI);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    function graphBox(ctx, project, position, colour, dash = [], weight = 1.2) {
+      const x = position.offset,
+        y = position.y;
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([a, b]) => [
+        x + (a * position.width) / 2,
+        y + (b * position.length) / 2,
+      ]);
+      const elevation = position.height ?? 0;
+      const bottom = corners.map(([x, y]) => project(x, y, elevation + 0.03));
+      const top = corners.map(([x, y]) => project(x, y, elevation + 1.47));
+      stroke(ctx, [...bottom, bottom[0]], colour, weight, dash);
+      stroke(ctx, [...top, top[0]], colour, weight, dash);
+      for (let i = 0; i < corners.length; i++)
+        stroke(ctx, [bottom[i], top[i]], colour, weight, dash);
+    }
+    function labelOnScene(ctx, point, text, colour, width, vertical = -8) {
+      ctx.font = "600 11px -apple-system, sans-serif";
+      const textWidth = ctx.measureText(text).width + 12;
+      const x = Math.min(width - textWidth - 7, Math.max(7, point[0] + 7));
+      const y = point[1] + vertical;
+      ctx.fillStyle = "#101a25eb";
+      ctx.fillRect(x, y - 12, textWidth, 18);
+      ctx.fillStyle = colour;
+      ctx.fillText(text, x + 6, y + 1);
+    }
+    function projectedTrail(tick, side, project, ctx, colour, dashed) {
+      const a = sample(tick, side);
+      const b = sample(tick + 1, side);
+      if (!a || !b) {
+        if (a) dot(ctx, project(a.offset, a.y, 0.1), 3, colour);
+        return;
+      }
+      stroke(
+        ctx,
+        [project(a.offset, a.y, 0.07), project(b.offset, b.y, 0.07)],
+        colour,
+        2.5,
+        dashed ? [4, 3] : [],
+      );
+    }
+    function bodyReturns(ctx, project, x, y, width, length, n, tint, seed) {
+      for (let i = 0; i < n; i++) {
+        const r = noise(i * 4 + seed);
+        const e = noise(i * 4 + seed + 1);
+        const z = noise(i * 4 + seed + 2) * 1.45;
+        const edge = i % 4;
+        const dx =
+          edge < 2 ? (edge === 0 ? -width / 2 : width / 2) : (r - 0.5) * width;
+        const dy =
+          edge >= 2
+            ? edge === 2
+              ? -length / 2
+              : length / 2
+            : (r - 0.5) * length;
+        dot(
+          ctx,
+          project(x + dx + (e - 0.5) * 0.14, y + dy, z),
+          i % 13 === 0 ? 1.9 : 1.05,
+          tint,
+        );
+      }
+    }
+    function drawScene() {
+      const { ctx, width, height } = prepare(scene);
+      const top = state.view === "top";
+      const angle = top ? 0 : state.yaw;
+      const zoom = Math.min(width / (top ? 26 : 35), height / (top ? 33 : 21));
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
+      const project = (x, y, z = 0) => {
+        const horizontal = x * c - y * s;
+        const depth = x * s + y * c;
+        const perspective = top ? 1 : 1 / (1 + depth / 85);
+        return [
+          width * 0.5 + horizontal * zoom * perspective,
+          height * 0.52 +
+            (depth * (top ? 0.88 : 0.52) - z * (top ? 0.12 : 0.94)) *
+              zoom *
+              perspective,
+        ];
+      };
+      const fill = (points, colour) => {
+        ctx.beginPath();
+        points.forEach(([x, y], i) =>
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y),
+        );
+        ctx.closePath();
+        ctx.fillStyle = colour;
+        ctx.fill();
+      };
+      const ground = ctx.createLinearGradient(0, 0, 0, height);
+      ground.addColorStop(0, "#14232e");
+      ground.addColorStop(1, "#0c141e");
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, 0, width, height);
+
+      for (let i = -24; i <= 24; i += 2) {
+        stroke(ctx, [project(-32, i), project(32, i)], "#34475870");
+        stroke(ctx, [project(i, -25), project(i, 28)], "#34475870");
+      }
+      fill(
+        [
+          project(-5, -23),
+          project(5.5, -23),
+          project(5.5, 24),
+          project(-5, 24),
+        ],
+        "#253646db",
+      );
+      fill(
+        [
+          project(-24, -5),
+          project(23, -5),
+          project(23, 4.8),
+          project(-24, 4.8),
+        ],
+        "#263846d6",
+      );
+      for (const x of [-5, 5.5]) {
+        stroke(ctx, [project(x, -23), project(x, -5)], "#687d8799");
+        stroke(ctx, [project(x, 4.8), project(x, 24)], "#687d8799");
+      }
+      for (const y of [-5, 4.8]) {
+        stroke(ctx, [project(-23, y), project(-5, y)], "#687d8799");
+        stroke(ctx, [project(5.5, y), project(24, y)], "#687d8799");
+      }
+      for (let i = -22; i < 22; i += 3) {
+        if (Math.abs(i) < 6) continue;
+        stroke(ctx, [project(0, i), project(0, i + 1.55)], "#b3a26888");
+        stroke(ctx, [project(i, 0), project(i + 1.55, 0)], "#b3a26888");
+      }
+      for (let x = -4.4; x < 5; x += 0.82) {
+        for (const y of [-5.05, 5.05]) {
+          fill(
+            [
+              project(x, y - 0.5),
+              project(x + 0.33, y - 0.5),
+              project(x + 0.33, y + 0.5),
+              project(x, y + 0.5),
+            ],
+            "#a2b4bd52",
+          );
+        }
+      }
+      if (state.layers.returns) {
+        for (let i = 0; i < 2050; i++) {
+          const x = (noise(i * 4) - 0.5) * 43;
+          const y = (noise(i * 4 + 1) - 0.5) * 48;
+          const open = Math.abs(x) < 6 || Math.abs(y) < 5.6;
+          const band =
+            Math.abs(x - 8.5) < 0.7 ||
+            Math.abs(x + 9) < 0.7 ||
+            Math.abs(y + 8) < 0.65;
+          if (open && i % 8 !== 0) continue;
+          const z = band ? noise(i * 4 + 2) * 3.7 : noise(i * 4 + 2) * 0.18;
+          const point = project(x, y, z);
+          dot(
+            ctx,
+            point,
+            i % 11 === 0 ? 1.25 : 0.68,
+            band ? "#9ab9c38a" : "#8ba4b550",
+          );
+        }
+      }
+      const a = sample(state.tick, "a");
+      const b = sample(state.tick, "b");
+      const inputX =
+        state.case === "merge" && eventAt(state.tick) ? 0.1 : a.offset - 0.25;
+      const input = {
+        offset: inputX,
+        y: a.y + 0.15,
+        width: a.span,
+        length: a.length,
+      };
+      if (state.layers.returns) {
+        bodyReturns(
+          ctx,
+          project,
+          1.37,
+          a.y,
+          1.83,
+          a.length,
+          state.case === "vehicle" ? 100 : 86,
+          "#e6edf4c4",
+          100,
+        );
+        if (state.case === "merge")
+          bodyReturns(
+            ctx,
+            project,
+            -2.35,
+            a.y + 0.85,
+            1.75,
+            4.05,
+            73,
+            "#c2d4e6bb",
+            231,
+          );
+      }
+      if (state.layers.detection) {
+        const flaggedInB =
+          state.arm === "shadow" && comparable() && eventAt(state.tick);
+        graphBox(
+          ctx,
+          project,
+          input,
+          flaggedInB ? "#dfb5ff" : "#c9b3e4bb",
+          [2, 4],
+          flaggedInB ? 2 : 1.2,
+        );
+        dot(ctx, project(input.offset, input.y, 0.16), 3.1, "#dfc5ff");
+        labelOnScene(
+          ctx,
+          project(input.offset - 0.85, input.y, 0.2),
+          flaggedInB && state.mode === "diff"
+            ? "B-only flag · L4"
+            : "L4 centroid",
+          "#dfc5ff",
+          width,
+          state.case === "split" ? 48 : 30,
+        );
+        if (
+          state.metric === "support" &&
+          b?.peerOnly !== null &&
+          b?.peerOnly !== undefined
+        ) {
+          const peerX = state.case === "merge" ? -2.35 : -0.35;
+          const peerY = a.y + (state.case === "merge" ? 0.85 : 2.6);
+          const peer = { offset: peerX, y: peerY, width: 1.85, length: 3.85 };
+          graphBox(ctx, project, peer, "#dfb5ff", [5, 4], 1.7);
+          labelOnScene(
+            ctx,
+            project(peerX, peerY, 1.47),
+            "Peer prior",
+            "#dfb5ff",
+            width,
+            -13,
+          );
+        }
+      }
+      if (state.layers.output) {
+        const aHue = "#81cefa",
+          bHue = "#ffb074";
+        for (let i = 0; i < size; i++) {
+          const aa = sample(i, "a"),
+            bb = sample(i, "b");
+          const changed =
+            !bb ||
+            Math.abs(aa.offset - bb.offset) > 0.15 ||
+            Math.abs(aa.width - bb.width) > 0.15;
+          const past = i < state.tick;
+          const aColour =
+            state.mode === "diff" && !changed
+              ? "#81cefa30"
+              : past
+                ? aHue
+                : "#81cefa70";
+          const bColour =
+            state.mode === "diff" && !changed
+              ? "#ffb07430"
+              : past
+                ? bHue
+                : "#ffb07478";
+          projectedTrail(i, "a", project, ctx, aColour, false);
+          projectedTrail(i, "b", project, ctx, bColour, true);
+          if (
+            state.case === "split" &&
+            state.arm === "candidate" &&
+            i >= 8 &&
+            bb
+          ) {
+            const next = sample(i + 1, "b");
+            const fragment = (point, n) =>
+              project(point.offset + (n - 7) * 0.19, point.y + 0.7, 0.08);
+            if (next)
+              stroke(
+                ctx,
+                [fragment(bb, i), fragment(next, i + 1)],
+                bColour,
+                2,
+                [4, 3],
+              );
+          }
+        }
+        if (state.case === "join" && state.mode !== "delta") {
+          const earlier = sample(state.arm === "sparse" ? 6 : 7, "b");
+          const later = sample(state.arm === "sparse" ? 12 : 11, "b");
+          const from = project(earlier.offset, earlier.y, 0.2);
+          const to = project(later.offset, later.y, 0.2);
+          stroke(ctx, [from, to], "#dfb5ff", 2.4, [3, 5]);
+          dot(ctx, from, 3, "#dfb5ff");
+          dot(ctx, to, 3, "#dfb5ff");
+          labelOnScene(ctx, to, "Proposed join", "#dfb5ff", width, -13);
+        }
+        if (
+          state.case === "split" &&
+          state.arm === "candidate" &&
+          b &&
+          state.tick >= 8
+        ) {
+          const fragment = {
+            ...b,
+            offset: b.offset + (state.tick - 7) * 0.19,
+            y: b.y + 2.05,
+            width: b.width * 0.55,
+            length: b.length * 0.58,
+          };
+          graphBox(ctx, project, fragment, bHue, [3, 4], 1.5);
+          labelOnScene(
+            ctx,
+            project(fragment.offset, fragment.y, 1.47),
+            "B · fragment 2",
+            bHue,
+            width,
+            -7,
+          );
+        }
+        const same =
+          b &&
+          Math.abs(a.offset - b.offset) < 0.02 &&
+          Math.abs(a.y - b.y) < 0.02 &&
+          Math.abs(a.height - b.height) < 0.02 &&
+          Math.abs(a.width - b.width) < 0.02;
+        const showOutput = state.mode !== "diff" || !same;
+        if (showOutput) {
+          if (b) graphBox(ctx, project, b, bHue, [5, 4], 1.5);
+          graphBox(ctx, project, a, aHue, [], 1.6);
+          if (b)
+            labelOnScene(
+              ctx,
+              project(b.offset + b.width / 2, b.y - b.length / 2, 1.47),
+              same ? "A + B" : "B",
+              same ? "#edf5fc" : bHue,
+              width,
+              -12,
+            );
+          if (!same)
+            labelOnScene(
+              ctx,
+              project(a.offset - a.width / 2, a.y + a.length / 2, 1.47),
+              "A",
+              aHue,
+              width,
+              12,
+            );
+        }
+        if (
+          state.metric === "jitter" ||
+          state.metric === "crossJitter" ||
+          state.metric === "lateralRate"
+        ) {
+          for (const [side, colour, point] of [
+            ["a", aHue, a],
+            ["b", bHue, b],
+          ]) {
+            const value = metricValue(state.tick, side, state.metric);
+            if (!point || value === null) continue;
+            const x = point.offset + (side === "a" ? -0.64 : 0.64);
+            const reference =
+              state.metric === "jitter"
+                ? project(x, point.y + value, 0.4)
+                : project(
+                    x - value / (state.metric === "lateralRate" ? 10 : 1),
+                    point.y,
+                    0.4,
+                  );
+            const observed = project(x, point.y, 0.4);
+            stroke(ctx, [reference, observed], colour, 2);
+            dot(ctx, reference, 2.5, "#b9a8d4");
+            dot(ctx, observed, 2.6, colour);
+            labelOnScene(
+              ctx,
+              observed,
+              side.toUpperCase() +
+                " " +
+                fmt(value, 2, true) +
+                " " +
+                metrics[state.metric].unit,
+              colour,
+              width,
+              side === "a" ? 22 : -22,
+            );
+          }
+        }
+        if (
+          state.mode === "delta" &&
+          b &&
+          comparable() &&
+          state.metric !== "jitter" &&
+          state.metric !== "crossJitter" &&
+          state.metric !== "lateralRate"
+        ) {
+          const from = project(a.offset, a.y, a.height + 0.57),
+            to = project(b.offset, b.y, b.height + 0.57);
+          const phi = Math.atan2(to[1] - from[1], to[0] - from[0]);
+          if (Math.hypot(to[0] - from[0], to[1] - from[1]) > 5) {
+            stroke(ctx, [from, to], "#dfb5ff", 2.8);
+            for (const d of [-0.52, 0.52]) {
+              stroke(
+                ctx,
+                [
+                  to,
+                  [
+                    to[0] - 9 * Math.cos(phi + d),
+                    to[1] - 9 * Math.sin(phi + d),
+                  ],
+                ],
+                "#dfb5ff",
+                2,
+              );
+            }
+          }
+          dot(ctx, from, 3, aHue);
+          dot(ctx, to, 3, bHue);
+          labelOnScene(
+            ctx,
+            to,
+            fmt(
+              Math.hypot(a.offset - b.offset, a.y - b.y, a.height - b.height),
+              2,
+            ) + " m",
+            "#dfb5ff",
+            width,
+            -13,
+          );
+        }
+      }
+      const origin = [width - 58, 62];
+      stroke(ctx, [origin, [origin[0] + 25, origin[1] + 9]], "#92bacd");
+      stroke(ctx, [origin, [origin[0] - 14, origin[1] + 12]], "#b9a0ca");
+      if (!top) stroke(ctx, [origin, [origin[0], origin[1] - 20]], "#a5c0a4");
+      ctx.font = "10px -apple-system,sans-serif";
+      ctx.fillStyle = "#adc4d3";
+      ctx.fillText("X", origin[0] + 27, origin[1] + 12);
+      ctx.fillText("Y", origin[0] - 22, origin[1] + 16);
+      if (!top) ctx.fillText("Z", origin[0] - 3, origin[1] - 23);
+    }
+
+    function plotInset() {
+      return 36;
+    }
+    function drawChart() {
+      const { ctx, width, height } = prepare(chart);
+      const palette = [
+        "--a",
+        "--b",
+        "--delta",
+        "--muted",
+        "--rule",
+        "--ink",
+      ].map((name) => {
+        colourProbe.style.color = "var(" + name + ")";
+        return getComputedStyle(colourProbe).color;
+      });
+      const [aColour, bColour, deltaColour, textColour, lineColour, ink] =
+        palette;
+      const left = plotInset(),
+        right = width - 12,
+        low = 69,
+        high = 18;
+      const x = (i) => left + (i * (right - left)) / (size - 1);
+      const data = Array.from({ length: size }, (_, tick) =>
+        metricPair(tick, state.metric),
+      );
+      const delta = state.mode === "delta";
+      const values = data
+        .flatMap(([a, b, d]) => (delta ? [d] : [a, b]))
+        .filter((v) => v !== null);
+      const meta = metrics[state.metric];
+      const limit = Math.max(
+        meta.precision === 0 ? 1 : 0.4,
+        ...values.map(Math.abs),
+      );
+      const min = delta ? -limit : values.length ? Math.min(...values) : 0;
+      const max = delta
+        ? limit
+        : Math.max(min + (meta.precision === 0 ? 1 : 0.1), ...values);
+      const y = (v) => low - ((low - high) * (v - min)) / (max - min);
+      ctx.font = "10px -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      for (const v of [min, max]) {
+        stroke(
+          ctx,
+          [
+            [left, y(v)],
+            [right, y(v)],
+          ],
+          lineColour,
+        );
+        ctx.fillStyle = textColour;
+        ctx.fillText(fmt(v, Math.min(meta.precision, 2)), left - 6, y(v) + 4);
+      }
+      if (delta) {
+        stroke(
+          ctx,
+          [
+            [left, y(0)],
+            [right, y(0)],
+          ],
+          textColour,
+          1,
+          [4, 3],
+        );
+        ctx.fillStyle = textColour;
+        ctx.fillText("0", left - 6, y(0) + 4);
+      }
+      const cell = (right - left) / (size - 1);
+      ctx.fillStyle = deltaColour;
+      ctx.globalAlpha = 0.16;
+      if (state.range[0] !== 0 || state.range[1] !== size - 1)
+        ctx.fillRect(
+          x(state.range[0]),
+          high - 2,
+          x(state.range[1]) - x(state.range[0]),
+          low - high + 4,
+        );
+      if (state.mode === "diff") {
+        data.forEach(([a, b, d], i) => {
+          if (
+            (a === null) !== (b === null) ||
+            (d !== null && Math.abs(d) >= metrics[state.metric].tolerance)
+          )
+            ctx.fillRect(
+              x(i) - cell * 0.35,
+              high - 2,
+              cell * 0.7,
+              low - high + 4,
+            );
+        });
+      }
+      ctx.globalAlpha = 1;
+      for (const [start, end] of selectedCase().windows) {
+        ctx.fillRect(x(start) - 2, 7, Math.max(4, x(end) - x(start) + 4), 3);
+      }
+      for (const [index, colour, dash] of delta
+        ? [[2, deltaColour, []]]
+        : [
+            [0, aColour, []],
+            [1, bColour, [4, 2]],
+          ]) {
+        data.forEach((row, i) => {
+          const v = row[index];
+          if (v === null) return;
+          const next = data[i + 1]?.[index] ?? null;
+          if (next === null && (data[i - 1]?.[index] ?? null) === null)
+            dot(ctx, [x(i), y(v)], 2.1, colour);
+          if (next !== null)
+            stroke(
+              ctx,
+              [
+                [x(i), y(v)],
+                [x(i + 1), y(next)],
+              ],
+              colour,
+              1.8,
+              dash,
+            );
+        });
+        if (data[state.tick][index] !== null)
+          dot(ctx, [x(state.tick), y(data[state.tick][index])], 3.1, colour);
+      }
+      if (!values.length) {
+        ctx.fillStyle = textColour;
+        ctx.textAlign = "center";
+        ctx.fillText(
+          delta ? "No verified paired delta" : "No recorded samples",
+          (left + right) / 2,
+          46,
+        );
+        ctx.textAlign = "right";
+      }
+      for (const [line, colour, label] of [
+        [83, aColour, "A"],
+        [94, bColour, "B"],
+      ]) {
+        ctx.fillStyle = textColour;
+        ctx.fillText(label, left - 8, line + 3);
+        data.forEach((_, i) => {
+          ctx.fillStyle = label === "A" || pairedAt(i) ? colour : lineColour;
+          ctx.fillRect(
+            x(i) - Math.min(cell * 0.44, 9),
+            line - 3,
+            Math.min(cell * 0.88, 18),
+            4,
+          );
+        });
+      }
+      stroke(
+        ctx,
+        [
+          [x(state.tick), 4],
+          [x(state.tick), 99],
+        ],
+        ink,
+        1,
+      );
+      ctx.fillStyle = textColour;
+      ctx.textAlign = "left";
+      ctx.fillText(timeAt(0) + " s", left, 113);
+      ctx.textAlign = "right";
+      ctx.fillText(timeAt(size - 1) + " s", right, 113);
+    }
+
+    function renderStats() {
+      const container = get("[data-stats]");
+      const meta = metrics[state.metric];
+      const [group, keys] = selectedMetricGroup();
+      const [first, last] = state.range;
+      setText(
+        "[data-stats-title]",
+        state.scope === "range" ? "Range statistics" : group + " at cursor",
+      );
+      if (state.scope === "range") {
+        const pairs = Array.from({ length: last - first + 1 }, (_, n) =>
+          metricPair(first + n, state.metric),
+        );
+        const deltas = pairs.map(([, , d]) => d).filter((d) => d !== null);
+        const mean = deltas.length
+          ? deltas.reduce((a, b) => a + b, 0) / deltas.length
+          : null;
+        const max = deltas.length ? Math.max(...deltas.map(Math.abs)) : null;
+        const matched = pairs.filter(([, , d]) => d !== null);
+        const rms = (column) =>
+          matched.length
+            ? Math.sqrt(
+                matched.reduce((sum, row) => sum + row[column] ** 2, 0) /
+                  matched.length,
+              )
+            : null;
+        const jitter =
+          state.metric === "jitter" || state.metric === "crossJitter";
+        const comparisonUnit = meta.deltaUnit ?? meta.unit;
+        container.innerHTML =
+          '<p class="subtitle">' +
+          timeAt(first) +
+          "–" +
+          timeAt(last) +
+          " s · " +
+          meta.label +
+          "</p>" +
+          '<dl class="definition-list"><div><dt>Comparable samples</dt><dd>' +
+          deltas.length +
+          " / " +
+          pairs.length +
+          "</dd></div>" +
+          "<div><dt>Mean B − A</dt><dd>" +
+          fmt(mean, meta.precision, true) +
+          " " +
+          comparisonUnit +
+          "</dd></div>" +
+          "<div><dt>Largest |Δ|</dt><dd>" +
+          fmt(max, meta.precision) +
+          " " +
+          comparisonUnit +
+          "</dd></div>" +
+          (jitter
+            ? "<div><dt>Jitter RMS, paired samples</dt><dd>A " +
+              fmt(rms(0), 2) +
+              " · B " +
+              fmt(rms(1), 2) +
+              " m</dd></div>"
+            : "") +
+          "</dl>";
+        return;
+      }
+      const rows = keys.map((key) => {
+        const item = metrics[key];
+        const [a, b, delta] = metricPair(state.tick, key);
+        return (
+          (key === state.metric
+            ? '<tr class="current-metric"><td>'
+            : "<tr><td>") +
+          item.short +
+          (item.precision === 0 ? "" : " · " + item.unit) +
+          "</td><td>" +
+          fmt(a, item.precision) +
+          "</td><td>" +
+          fmt(b, item.precision) +
+          "</td><td>" +
+          fmt(delta, item.precision, true) +
+          (delta !== null && item.deltaUnit ? " " + item.deltaUnit : "") +
+          "</td></tr>"
+        );
+      });
+      const support =
+        state.metric === "support" ? sample(state.tick, "b") : null;
+      const supportNote = support?.peerOnly
+        ? " B: " + support.peerOnly + " / " + support.returns + " members."
+        : "";
+      container.innerHTML =
+        '<table aria-label="Sample values at the capture cursor"><thead><tr><th scope="col">Variable</th><th scope="col">A</th><th scope="col">B</th><th scope="col">Δ</th></tr></thead><tbody>' +
+        rows.join("") +
+        "</tbody></table>" +
+        '<p class="stats-note">' +
+        (!comparable()
+          ? "Pairing: proposed · review required"
+          : state.arm === "candidate"
+            ? "Pairing: verified in fixture"
+            : "Pairing: exact capture sample") +
+        "</p>" +
+        '<p class="stats-note">' +
+        meta.note +
+        supportNote +
+        "</p>";
+    }
+    function renderBrowser() {
+      const arm = arms[state.arm];
+      const staged = arms[state.staged];
+      setText("[data-active-arm]", arm.name.toLowerCase());
+      setText("[data-staged-name]", staged.name);
+      setText("[data-staged-meta]", staged.meta);
+      get('[data-action="apply"]').disabled = state.staged === state.arm;
+      setText(
+        "[data-compatibility]",
+        "Same capture · exact time match" +
+          (state.arm === "sparse" ? " · sparse B" : ""),
+      );
+      setText("[data-config-hashes]", "B effective hash · " + arm.hash);
+      get("[data-config]").innerHTML =
+        "<div><dt>Shared-detection diagnostic</dt><dd>A off → B " +
+        arm.guard +
+        "</dd></div>" +
+        "<div><dt>Recorded output stride</dt><dd>A 1 → B " +
+        arm.stride +
+        "</dd></div>" +
+        (state.arm === "shadow"
+          ? "<div><dt>Max prior age</dt><dd>A unavailable → B 0.8 s</dd></div>"
+          : "");
+      const mode = selectedCase().verdict;
+      const detail = selectedCase().title;
+      setText("[data-metric-definition]", metrics[state.metric].note);
+      setText("[data-event]", detail);
+      setText("[data-verdict]", mode);
+      setText("[data-explanation]", selectedCase().note);
+      if (state.tab === "stats") renderStats();
+    }
+    function render() {
+      const data = selectedCase();
+      const meta = metrics[state.metric];
+      const [a, b, d] = metricPair(state.tick, state.metric);
+      cursor.value = state.tick;
+      cursor.setAttribute(
+        "aria-valuetext",
+        timeAt(state.tick) + " seconds, rotation " + (data.start + state.tick),
+      );
+      candidate.value = state.staged;
+      get("[data-variable]").value = state.metric;
+      get("[data-scope]").value = state.scope;
+      setText("[data-clock]", timeAt(state.tick) + " s");
+      setText("[data-rotation]", "Rotation " + (data.start + state.tick));
+      setText("[data-focus-label]", data.sceneLabel);
+      const deltaUnit =
+        Math.abs(d) === 1 && meta.unit === "tracks"
+          ? "track"
+          : (meta.deltaUnit ?? meta.unit);
+      const value =
+        state.mode === "delta"
+          ? d === null
+            ? "Paired delta unavailable"
+            : "Δ " + fmt(d, meta.precision, true) + " " + deltaUnit
+          : "A " +
+            fmt(a, meta.precision) +
+            "  ·  B " +
+            fmt(b, meta.precision) +
+            " " +
+            meta.unit;
+      setText("[data-scene-value]", value);
+      const coverage = !pairedAt(state.tick)
+        ? "B rotation missing"
+        : trackGapAt(state.tick)
+          ? "B track gap · both rotations present"
+          : b === null
+            ? "B variable unavailable"
+            : a === null
+              ? "A variable unavailable"
+              : !comparable()
+                ? "Track correspondence unresolved"
+                : "A and B have this rotation";
+      const changedRange = state.range[0] !== 0 || state.range[1] !== size - 1;
+      const range = changedRange
+        ? " · range " +
+          timeAt(state.range[0]) +
+          "–" +
+          timeAt(state.range[1]) +
+          " s"
+        : "";
+      const difference =
+        state.mode === "diff"
+          ? " · diff ≥ " + meta.tolerance + " " + (meta.deltaUnit ?? meta.unit)
+          : "";
+      setText("[data-coverage]", coverage + range + difference);
+      chart.setAttribute(
+        "aria-label",
+        meta.label + " by capture time. " + value + ". " + coverage + ".",
+      );
+      get(".browser").hidden = !state.browser;
+      get(".workspace").classList.toggle("is-full", !state.browser);
+      get('[data-action="browser"]').setAttribute(
+        "aria-expanded",
+        state.browser,
+      );
+      const modes = {
+        mode: "mode",
+        view: "view",
+        case: "case",
+        tab: "tab",
+        metric: "metric",
+      };
+      for (const [key, attr] of Object.entries(modes)) {
+        all("[data-" + attr + "]").forEach((button) =>
+          button.setAttribute(
+            "aria-pressed",
+            button.dataset[attr] === state[key],
+          ),
+        );
+      }
+      all("[data-layer]").forEach((button) =>
+        button.setAttribute("aria-pressed", state.layers[button.dataset.layer]),
+      );
+      all("[data-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== state.tab;
+      });
+      const play = get('[data-action="play"]');
+      play.textContent = timer ? "Pause" : "Play";
+      play.setAttribute("aria-label", play.textContent);
+      renderBrowser();
+      drawScene();
+      drawChart();
+    }
+    function pause() {
+      if (timer) window.clearInterval(timer);
+      timer = null;
+    }
+    function seek(tick) {
+      state.tick = Math.max(0, Math.min(size - 1, tick));
+      render();
+    }
+    function tickAt(event) {
+      const box = chart.getBoundingClientRect();
+      return Math.max(
+        0,
+        Math.min(
+          size - 1,
+          Math.round(
+            ((event.clientX - box.left - plotInset()) /
+              (box.width - plotInset() - 12)) *
+              (size - 1),
+          ),
+        ),
+      );
+    }
+    function save() {
+      window.openai
+        ?.setWidgetState?.({
+          modelContent: {
+            arm: state.arm,
+            case: state.case,
+            mode: state.mode,
+            rotation: selectedCase().start + state.tick,
+          },
+          privateContent: {
+            mode: state.mode,
+            case: state.case,
+            arm: state.arm,
+            tick: state.tick,
+            tab: state.tab,
+            metric: state.metric,
+            browser: state.browser,
+          },
+        })
+        ?.catch(() => {});
+    }
+    function restore(saved) {
+      const values = saved?.privateContent;
+      if (!values) return;
+      for (const [key, allowed] of [
+        ["arm", Object.keys(arms)],
+        ["case", Object.keys(cases)],
+        ["mode", ["overlap", "diff", "delta"]],
+        ["tab", ["runs", "config", "variables", "stats"]],
+        ["metric", Object.keys(metrics)],
+      ]) {
+        if (allowed.includes(values[key])) state[key] = values[key];
+      }
+      if (
+        Number.isInteger(values.tick) &&
+        values.tick >= 0 &&
+        values.tick < size
+      )
+        state.tick = values.tick;
+      if (typeof values.browser === "boolean") state.browser = values.browser;
+      state.staged = state.arm;
+    }
+    root.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const { mode, view, layer, tab, metric, action } = button.dataset;
+      if (mode) state.mode = mode;
+      if (view) state.view = view;
+      if (layer) state.layers[layer] = !state.layers[layer];
+      if (tab) state.tab = tab;
+      if (metric) state.metric = metric;
+      if (button.dataset.case && button.dataset.case !== state.case) {
+        pause();
+        state.case = button.dataset.case;
+        state.tick = selectedCase().focus;
+        state.range = [0, size - 1];
+      }
+      if (action === "browser") state.browser = !state.browser;
+      if (action === "apply") state.arm = state.staged;
+      if (action === "prev") {
+        pause();
+        state.tick = Math.max(0, state.tick - 1);
+      }
+      if (action === "next") {
+        pause();
+        state.tick = Math.min(size - 1, state.tick + 1);
+      }
+      if (action === "play") {
+        if (timer) pause();
+        else {
+          if (state.tick === size - 1) state.tick = 0;
+          timer = window.setInterval(() => {
+            if (state.tick >= size - 2) pause();
+            seek(state.tick + 1);
+          }, 170);
+        }
+      }
+      render();
+      save();
+    });
+    candidate.addEventListener("change", () => {
+      state.staged = candidate.value;
+      render();
+    });
+    cursor.addEventListener("input", () => {
+      pause();
+      seek(Number(cursor.value));
+    });
+    cursor.addEventListener("change", save);
+    get("[data-variable]").addEventListener("change", (event) => {
+      state.metric = event.target.value;
+      render();
+      save();
+    });
+    get("[data-scope]").addEventListener("change", (event) => {
+      state.scope = event.target.value;
+      render();
+    });
+    chart.addEventListener("pointerdown", (event) => {
+      chartDrag = tickAt(event);
+      chart.setPointerCapture(event.pointerId);
+    });
+    chart.addEventListener("pointerup", (event) => {
+      if (chartDrag === null) return;
+      const tick = tickAt(event);
+      if (chartDrag !== tick) {
+        state.range = [Math.min(chartDrag, tick), Math.max(chartDrag, tick)];
+        state.scope = "range";
+      }
+      chartDrag = null;
+      pause();
+      seek(tick);
+      save();
+    });
+    chart.addEventListener("pointercancel", () => {
+      chartDrag = null;
+    });
+    scene.addEventListener("pointerdown", (event) => {
+      if (state.view !== "orbit") return;
+      drag = event.clientX;
+      scene.setPointerCapture(event.pointerId);
+    });
+    scene.addEventListener("pointermove", (event) => {
+      if (drag === null) return;
+      state.yaw += (event.clientX - drag) / 180;
+      drag = event.clientX;
+      drawScene();
+    });
+    const release = () => {
+      drag = null;
+    };
+    scene.addEventListener("pointerup", release);
+    scene.addEventListener("pointercancel", release);
+    const observer = new ResizeObserver(() => {
+      drawChart();
+      drawScene();
+    });
+    observer.observe(scene);
+    observer.observe(chart);
+    window
+      .matchMedia("(prefers-color-scheme: dark)")
+      .addEventListener("change", drawChart);
+    window.addEventListener("openai:set_globals", (event) => {
+      restore(event.detail?.globals?.widgetState);
+      render();
+    });
+    restore(window.openai?.widgetState);
+    render();
+    if (globalThis.Tweak) {
+      const layout = { browserWidth: 275 };
+      const tweak = new Tweak({
+        container: get(".browser"),
+        onChange: () =>
+          root.style.setProperty("--browser-wide", layout.browserWidth + "px"),
+      });
+      tweak.addSlider(layout, "browserWidth", {
+        label: "Browser width",
+        min: 220,
+        max: 350,
+        unit: "px",
+        reference: "--browser-wide",
+      });
+    }
+  })();
+</script>
