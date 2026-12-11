@@ -1,0 +1,1 @@
+- Added the [first native recording comparison slice](../../plans/lidar-visualiser-run-comparison-plan.md#first-native-slice). A local indexed B recording follows the active replay's timeline and contributes an amber dashed box and trail overlay when the native rotation, capture packet keys and coordinate frame agree.

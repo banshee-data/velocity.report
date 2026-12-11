@@ -461,6 +461,9 @@ private let logger = DevLogger(category: "AppState")
         }
         streets.sink = renderer
         camera.sink = renderer
+        runComparison.publishGeometry = { [weak renderer] geometry, baseline in
+            renderer?.setComparisonGeometry(geometry, for: baseline)
+        }
         logger.info("Renderer registered")
     }
 
@@ -519,6 +522,13 @@ private let logger = DevLogger(category: "AppState")
         }
     }
     @Published var showRunBrowser: Bool = false  // Show run browser sheet
+    @Published private(set) var showComparisonBrowser = false
+    let runComparison = RunComparison()
+
+    func toggleComparisonBrowser() {
+        showComparisonBrowser.toggle()
+        runComparison.setVisible(showComparisonBrowser)
+    }
     @Published var reviewContextMessage: String?
     @Published private(set) var isResolvingReviewRun = false
 
@@ -1043,6 +1053,7 @@ private let logger = DevLogger(category: "AppState")
 
     fileprivate func resetPlaybackState(mode: PlaybackMode) {
         bumpPlaybackGeneration()
+        runComparison.resetBaseline()
         setPlaybackMode(mode)
         hasPlaybackMetadata = false
         isPaused = false
@@ -2079,8 +2090,11 @@ private let logger = DevLogger(category: "AppState")
         // rendering and gRPC frame delivery.  The renderer.updateFrame()
         // call above is unaffected — 3D visuals stay at full speed.
         let uiNow = ContinuousClock.now
-        // Matches the view's condition: the panel is open iff showSidePanel.
-        let panelOpen = showSidePanel
+        // The comparison browser takes the inspector's slot without its track list.
+        let panelOpen = showSidePanel && !showComparisonBrowser
+        let updateComparisonCursor =
+            showComparisonBrowser && frame.frameType != .background
+            && frame.playbackInfo?.sourceMode == .vrlog
         let minUIInterval: ContinuousClock.Duration =
             panelOpen
             ? .milliseconds(100)  // ~10 fps UI when panel visible
@@ -2089,7 +2103,9 @@ private let logger = DevLogger(category: "AppState")
             applyFrameStateUpdate(
                 frame: frame, instantFPS: instantFPS, newCacheStatus: newCacheStatus,
                 newLabels: newLabels, generation: eventGeneration)
-        } else if frameCount == 0 || uiNow - lastUIUpdateClock >= minUIInterval {
+        } else if updateComparisonCursor || frameCount == 0
+            || uiNow - lastUIUpdateClock >= minUIInterval
+        {
             lastUIUpdateClock = uiNow
             Task { [weak self] in
                 guard let self else { return }
@@ -2158,8 +2174,13 @@ private let logger = DevLogger(category: "AppState")
             if totalFrames != playbackInfo.totalFrames { totalFrames = playbackInfo.totalFrames }
             // A link's frame, once its run is seekable.
             applyPendingLinkFrame()
-            // Note: isPaused is NOT updated from frame to allow optimistic UI updates.
-            // The server confirms pause state via the RPC response.
+            // The comparison clock also follows a replay advanced by another
+            // client. Leave local commands to their acknowledgements.
+            if showComparisonBrowser, playbackInfo.sourceMode == .vrlog,
+                inFlightPlaybackCommand == nil, isPaused != playbackInfo.paused
+            {
+                isPaused = playbackInfo.paused
+            }
 
             // Detect replay source change (e.g. VRLOG→PCAP transition).
             // When the epoch advances, clear accumulated track state so stale
@@ -2284,6 +2305,10 @@ private let logger = DevLogger(category: "AppState")
                 replayProgress = max(0, min(1, progress))
             }
         }
+
+        // Use the very frame that updated the primary cursor. A comparison
+        // result must never advance past the time shown on the shared timeline.
+        runComparison.receive(frame)
 
         // Detect replay completion from frame metadata.  This is more reliable
         // than waiting for gRPC stream termination, which may never propagate

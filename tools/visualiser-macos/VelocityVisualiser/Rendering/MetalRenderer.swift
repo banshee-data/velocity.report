@@ -323,6 +323,13 @@ class MetalRenderer: NSObject, MTKViewDelegate {
     private(set) var overlayBoxes: [OverlayBox] = []
     private var overlayBoxInstances: MTLBuffer?
 
+    private var comparisonPrimary: ComparisonSourceFrame?
+    private var comparisonMatched: ComparisonSourceFrame?
+    private var comparisonBoxes: MTLBuffer?
+    private var comparisonTrail: MTLBuffer?
+    private var comparisonBoxVertexCount = 0
+    private var comparisonTrailVertexCount = 0
+
     // M4: Cluster rendering
     var clusterInstances: MTLBuffer?
     var clusterInstanceCount: Int = 0
@@ -1168,8 +1175,46 @@ class MetalRenderer: NSObject, MTKViewDelegate {
 
     // MARK: - Frame Update
 
+    func setComparisonGeometry(_ geometry: ComparisonGeometry?, for matched: ComparisonSourceFrame?)
+    {
+        comparisonMatched = matched
+        func buffer(_ vertices: [Float]) -> MTLBuffer? {
+            guard !vertices.isEmpty else { return nil }
+            return device.makeBuffer(
+                bytes: vertices, length: vertices.count * MemoryLayout<Float>.stride,
+                options: .storageModeShared)
+        }
+        comparisonBoxes = geometry.flatMap { buffer($0.boxLines) }
+        comparisonTrail = geometry.flatMap { buffer($0.trailLines) }
+        comparisonBoxVertexCount = (geometry?.boxLines.count ?? 0) / 7
+        comparisonTrailVertexCount = (geometry?.trailLines.count ?? 0) / 7
+        view?.needsDisplay = true
+    }
+
+    private func drawComparison(encoder: MTLRenderCommandEncoder) {
+        guard let matched = comparisonMatched, comparisonPrimary == matched,
+            let pipeline = linePipeline, let depth = residualDepthState
+        else { return }
+        let layers = [
+            (showBoxes, comparisonBoxes, comparisonBoxVertexCount),
+            (showTrails, comparisonTrail, comparisonTrailVertexCount),
+        ]
+        // Equal depth lets a coincident B dash be seen on top of A.
+        encoder.setDepthStencilState(depth)
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+        for (visible, buffer, count) in layers where visible && count > 0 {
+            if let buffer {
+                encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+                encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: count)
+            }
+        }
+        encoder.setDepthStencilState(depthStencilState)
+    }
+
     /// Update the renderer with a new frame of data.
     func updateFrame(_ frame: FrameBundle) {
+        if frame.frameType != .background { comparisonPrimary = ComparisonSourceFrame(frame) }
         let trace = PerformanceTrace.begin(
             "RendererUpdateFrame",
             "frame=\(frame.frameID) type=\(frame.frameType.rawValue) points=\(frame.pointCloud?.pointCount ?? 0)"
@@ -1876,6 +1921,8 @@ class MetalRenderer: NSObject, MTKViewDelegate {
             }
         }
 
+        drawComparison(encoder: encoder)
+
         // M5: Draw heading arrows
         if showVelocity || showClusters, let pipeline = linePipeline,
             let vertices = headingArrowVertices, headingArrowVertexCount > 0
@@ -2034,6 +2081,8 @@ class MetalRenderer: NSObject, MTKViewDelegate {
 
     /// Clear all transient data (clusters, tracks, boxes, trails, points) while preserving the grid.
     func clearTransientData() {
+        comparisonPrimary = nil
+        setComparisonGeometry(nil, for: nil)
         // Point cloud
         compositeRenderer?.clearCache()
         pointBuffer = nil
