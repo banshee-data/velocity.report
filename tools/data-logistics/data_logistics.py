@@ -2974,7 +2974,8 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
 
 
 def submodule_url_references(checkout: str, marker: str) -> List[Tuple[str, str]]:
-    """Incoming dependencies from a checkout's absolute submodule URLs: its effective
+    """Incoming dependencies from a checkout's local submodule URLs (absolute, or relative
+    to a local default remote): its effective
     submodule.<name>.url settings and, for a submodule not yet initialised, .gitmodules.
     git submodule update --init would fetch from the supplier those name."""
     sources = [["--file", os.path.join(checkout, ".gitmodules")], []]
@@ -2997,12 +2998,43 @@ def submodule_url_references(checkout: str, marker: str) -> List[Tuple[str, str]
             continue
         for record in text.split("\0"):
             _, _, url = record.partition("\n")
+            if url.startswith(("./", "../")):
+                base = _submodule_base(checkout)
+                if not base:
+                    continue
+                url = os.path.normpath(os.path.join(base, url))
             if url.startswith("file://"):
                 url = url[len("file://") :]
             url = os.path.expanduser(url)
             if os.path.isabs(url):
                 out += [(marker, target) for target in link_targets(url)]
     return out
+
+
+def _submodule_base(checkout: str) -> str:
+    """What git submodule resolves a relative URL (../supplier.git) against: the
+    superproject's default remote URL (its branch's remote, else origin) when that is a
+    local path, else the superproject itself when it has no such remote. "" if the remote
+    is not local."""
+    rc, branch = run(["git", "symbolic-ref", "-q", "--short", "HEAD"], cwd=checkout)
+    remote = ""
+    if not rc and branch.strip():
+        remote = run(
+            ["git", "config", "--get", f"branch.{branch.strip()}.remote"], cwd=checkout
+        )[1].strip()
+    remote = remote or "origin"
+    rc, url = run(["git", "config", "--get", f"remote.{remote}.url"], cwd=checkout)
+    url = url.strip()
+    if rc or not url:
+        return checkout
+    if url.startswith("file://"):
+        url = url[len("file://") :]
+    url = os.path.expanduser(url)
+    if os.path.isabs(url):
+        return url
+    if url.startswith(("./", "../")):
+        return os.path.normpath(os.path.join(checkout, url))
+    return ""
 
 
 def local_remote_references(checkout: str, marker: str) -> List[Tuple[str, str]]:

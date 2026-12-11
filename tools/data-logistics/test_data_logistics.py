@@ -5100,6 +5100,29 @@ class IncomingSubmoduleUrlTests(Base):
         self.assertIn("referenced by", why)
         self.assertTrue(supplier.exists())
 
+    def test_relative_url_against_local_origin_keeps_its_supplier(self):
+        roots = self.tmp / "roots"
+        supplier = roots / "supplier.git"
+        origin = roots / "consumer.git"
+        origin.mkdir(parents=True)
+        git(origin, "init", "-q", "--bare")
+        consumer = roots / "consumer"
+        consumer.mkdir()
+        git(consumer, "init", "-q")
+        git(consumer, "remote", "add", "origin", str(origin))
+        git(
+            consumer,
+            "config",
+            "--file",
+            ".gitmodules",
+            "submodule.lib.url",
+            "../supplier.git",
+        )
+        ok, why = self.remove_supplier(supplier, roots)
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(supplier.exists())
+
     def test_effective_file_url_keeps_its_supplier(self):
         roots = self.tmp / "roots"
         supplier = roots / "supplier"
