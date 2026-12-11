@@ -177,6 +177,8 @@ The [full PDF is available at banshee-data.com](https://banshee-data.com/velocit
 
 The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
 Gerardus trajectories, handovers and mapped wall coverage by height.
+The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed
+poses to produce world-frame tracks for review.
 
 ## Quick start
 

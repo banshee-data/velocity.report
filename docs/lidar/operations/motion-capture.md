@@ -35,6 +35,9 @@ The v0.6.0 spike narrows it to the archive's car drives between registered sites
 seam defect in the export's azimuth clock. After the fix the median clock residual was 176–188 µs,
 and a re-export under the tightened gate is pending.
 
+The [offline motion replay](offline-motion-tracking.md) consumes the azimuth-clock export and its
+Gerardus poses. It records world-frame centre tracks and the rotations that lacked time or pose support.
+
 The [portable timing design](../architecture/portable-capture-timing.md) specifies a costed
 GNSS PPS/MCU/IMU prototype, measured fallbacks, and acquisition-time quality gates. Current point
 timestamps and replay precedence need work before deskew; an IMU does not make correction exact.

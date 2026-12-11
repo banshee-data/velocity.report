@@ -46,6 +46,8 @@ experiment and replay records.
 
 The default-off [Scott declared-event replay](../../plans/lidar-sensor-motion-scene-clutter-plan.md#scott-declared-event-replay) holds unsupported rotations before L3 and L5 and qualifies new births after a protected rebuild. Field qualification is pending.
 
+[Offline motion tracking](offline-motion-tracking.md) transforms returns into a fixed frame before foreground selection and centre tracking. A labelled control kept both IDs through a simulated bump. Scott's real-capture clock gaps prevent a claim of continuity.
+
 ## Logging proposal
 
 ### One line in the index, linked to the evidence
