@@ -1,7 +1,7 @@
 // Historical geometry and support, independent of Metal and the app host.
 import Foundation
 
-struct TrackPoint {
+struct TrackPoint: Sendable {
     var x: Float = 0
     var y: Float = 0
     var timestampNanos: Int64 = 0
@@ -18,7 +18,7 @@ struct TrackPoint {
     }
 }
 
-struct TrackTrail {
+struct TrackTrail: Sendable {
     var trackID: String = ""
     var points: [TrackPoint] = []
 }

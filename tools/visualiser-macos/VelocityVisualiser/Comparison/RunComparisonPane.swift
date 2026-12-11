@@ -3,7 +3,9 @@ import UniformTypeIdentifiers
 
 struct RunComparisonPane: View {
     @ObservedObject var comparison: RunComparison
+    private enum ImportTarget { case a, b }
     @State private var showImporter = false
+    @State private var importTarget: ImportTarget = .b
     let close: () -> Void
 
     var body: some View {
@@ -19,10 +21,22 @@ struct RunComparisonPane: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    Picker(
+                        "Comparison tool",
+                        selection: Binding(get: { comparison.mode }, set: comparison.setMode)
+                    ) { ForEach(ComparisonMode.allCases) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden()
+
                     VStack(alignment: .leading, spacing: 4) {
                         Text("A · Active replay").font(.subheadline.weight(.semibold))
                         Text(comparison.baselineName ?? "Open a recording in Runs").font(.caption)
                             .foregroundStyle(.secondary).textSelection(.enabled)
+                        if let state = comparison.evidence[.a] {
+                            Text(state.label).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if comparison.baselineRotation != nil {
+                            Button("Open A Evidence…") { choose(.a) }
+                        }
                     }
 
                     Divider()
@@ -53,11 +67,14 @@ struct RunComparisonPane: View {
                         }
                         HStack {
                             Button(comparison.recording == nil ? "Open B Recording…" : "Replace B…")
-                            { showImporter = true }.disabled(comparison.isOpening)
+                            { choose(.b) }.disabled(comparison.isOpening)
                             if comparison.recording != nil {
                                 Button("Remove", action: comparison.removeRecording)
                             }
                             if comparison.isOpening { ProgressView().controlSize(.small) }
+                        }
+                        if let state = comparison.evidence[.b] {
+                            Text(state.label).font(.caption).foregroundStyle(.secondary)
                         }
                         if let error = comparison.loadError {
                             Text(error).font(.caption).foregroundStyle(.secondary)
@@ -75,11 +92,18 @@ struct RunComparisonPane: View {
         }.background(Color(nsColor: .controlBackgroundColor)).accessibilityIdentifier(
             "run-comparison-browser"
         ).fileImporter(isPresented: $showImporter, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url): comparison.open(url)
-            case .failure(let error): comparison.reportOpeningError(error)
+            switch (importTarget, result) {
+            case (.a, .success(let url)): comparison.openBaselineEvidence(url)
+            case (.a, .failure(let error)): comparison.reportBaselineEvidenceError(error)
+            case (.b, .success(let url)): comparison.open(url)
+            case (.b, .failure(let error)): comparison.reportOpeningError(error)
             }
         }
+    }
+
+    private func choose(_ target: ImportTarget) {
+        importTarget = target
+        showImporter = true
     }
 
     @ViewBuilder private var frameStatus: some View {
@@ -89,7 +113,14 @@ struct RunComparisonPane: View {
             if let result = comparison.result, result.rotation == rotation {
                 Text(result.status).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("comparison-match-status")
-                if let tracks = result.trackCount, let trails = result.trailCount {
+                if let change = result.change {
+                    if change.onlyA == 0, change.onlyB == 0 {
+                        Text("Identical box and trail geometry").font(.caption.weight(.semibold))
+                    }
+                    Text(
+                        "\(change.onlyA) A-only · \(change.onlyB) B-only · \(change.shared) shared segments"
+                    ).font(.caption).monospacedDigit()
+                } else if let tracks = result.trackCount, let trails = result.trailCount {
                     Text("\(tracks) B tracks · \(trails) trails").font(.caption)
                 }
             } else if comparison.recording != nil {
@@ -98,6 +129,15 @@ struct RunComparisonPane: View {
             } else {
                 Text("Choose the local VRLOG folder for B.").font(.caption).foregroundStyle(
                     .secondary)
+            }
+            if let result = comparison.result, result.rotation == rotation, result.exactRotation,
+                let event = comparison.events.first(where: { $0.time == rotation.timestampNanos })
+            {
+                Label(event.label, systemImage: "flag").font(.caption.weight(.semibold))
+                Text(
+                    "Reported instances · A \(event.aReports.map(String.init) ?? "unknown") · B \(event.bReports.map(String.init) ?? "unknown")"
+                ).font(.caption).foregroundStyle(.secondary)
+                Text("Shared-detection diagnostic").font(.caption).foregroundStyle(.secondary)
             }
         } else {
             Text("Waiting for a rotation from A.").font(.caption).foregroundStyle(.secondary)

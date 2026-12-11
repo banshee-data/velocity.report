@@ -5,9 +5,38 @@ import Foundation
     struct Result {
         let rotation: ComparisonRotation
         let status: String
+        let exactRotation: Bool
         let trackCount: Int?
         let trailCount: Int?
+        let change: ComparisonChange?
     }
+
+    enum Run: Sendable { case a, b }
+
+    enum EvidenceState {
+        case loading
+        case ready(ComparisonEvidence)
+        case unavailable(String)
+
+        var label: String {
+            switch self {
+            case .loading: return "Reading filter sidecar…"
+            case .ready(let file):
+                return
+                    "\(file.flaggedReports.formatted()) reports · \(file.flaggedTimes.count.formatted()) flagged timestamps"
+            case .unavailable(let reason): return reason
+            }
+        }
+
+        var file: ComparisonEvidence? {
+            if case .ready(let file) = self { return file }
+            return nil
+        }
+    }
+
+    @Published private(set) var mode: ComparisonMode = .overlap
+    @Published private(set) var evidence: [Run: EvidenceState] = [:]
+    @Published private(set) var events: [ComparisonEvent] = []
 
     @Published private(set) var baselineName: String?
     @Published private(set) var baselineRotation: ComparisonRotation?
@@ -16,12 +45,15 @@ import Foundation
     @Published private(set) var loadError: String?
     @Published private(set) var isOpening = false
 
-    var publishGeometry: ((ComparisonGeometry?, ComparisonSourceFrame?) -> Void)? {
+    var publishGeometry: ((ComparisonOverlay?, ComparisonSourceFrame?) -> Void)? {
         didSet { if publishGeometry != nil { fetchLatest() } }
     }
 
     private var isVisible = false
     private var baseline: ComparisonSourceFrame?
+    private var baselineTracks: TrackSet?
+    private var baselinePath = ""
+    private var evidenceTasks: [Run: Task<Void, Never>] = [:]
     private var reader: ComparisonRecording?
     private var worker: Task<Void, Never>?
     private var opening: Task<Void, Never>?
@@ -34,6 +66,7 @@ import Foundation
         invalidateSample()
         if visible {
             baselineRotation = baseline?.rotation
+            loadActiveEvidenceIfNeeded()
             fetchLatest()
         }
     }
@@ -53,6 +86,7 @@ import Foundation
             return
         }
         guard baseline != target else { return }
+        if baseline?.recordingHeaderSHA != target.recordingHeaderSHA { clearEvidence(.a) }
         if let baseline,
             target.recordingHeaderSHA != baseline.recordingHeaderSHA
                 || target.rotation == baseline.rotation
@@ -60,16 +94,22 @@ import Foundation
             invalidateSample()
         }
         baseline = target
+        baselineTracks = frame.tracks
         let path = frame.playbackInfo?.recordingPath ?? ""
+        baselinePath = path
         let name = path.isEmpty ? "Active replay" : URL(fileURLWithPath: path).lastPathComponent
         if baselineName != name { baselineName = name }
         guard isVisible else { return }
         baselineRotation = target.rotation
+        loadActiveEvidenceIfNeeded()
         fetchLatest()
     }
 
     func resetBaseline() {
         baseline = nil
+        baselineTracks = nil
+        baselinePath = ""
+        clearEvidence(.a)
         baselineName = nil
         baselineRotation = nil
         invalidateSample()
@@ -99,6 +139,7 @@ import Foundation
             case .success(let source):
                 self.reader = source
                 self.recording = source.info
+                self.loadEvidence(.b, directory: directory, matching: source.headerSHA)
                 self.invalidateSample()
                 self.fetchLatest()
             case .failure(let error): self.loadError = error.localizedDescription
@@ -116,7 +157,63 @@ import Foundation
         loadError = nil
         reader = nil
         recording = nil
+        clearEvidence(.b)
         invalidateSample()
+    }
+
+    func setMode(_ mode: ComparisonMode) {
+        guard self.mode != mode else { return }
+        self.mode = mode
+        invalidateSample()
+        fetchLatest()
+    }
+
+    func openBaselineEvidence(_ directory: URL) {
+        guard let baseline else { return }
+        loadEvidence(.a, directory: directory, matching: baseline.recordingHeaderSHA)
+    }
+
+    func reportBaselineEvidenceError(_ error: Error) {
+        clearEvidence(.a)
+        evidence[.a] = .unavailable(error.localizedDescription)
+    }
+
+    private func loadActiveEvidenceIfNeeded() {
+        guard evidence[.a] == nil, !baselinePath.isEmpty, let baseline else { return }
+        loadEvidence(
+            .a, directory: URL(fileURLWithPath: baselinePath, isDirectory: true),
+            matching: baseline.recordingHeaderSHA)
+    }
+
+    private func clearEvidence(_ run: Run) {
+        evidenceTasks.removeValue(forKey: run)?.cancel()
+        if evidence.removeValue(forKey: run) != nil { refreshEvents() }
+    }
+
+    private func loadEvidence(_ run: Run, directory: URL, matching headerSHA: String) {
+        clearEvidence(run)
+        evidence[run] = .loading
+        evidenceTasks[run] = Task { [weak self] in
+            let load = Task.detached(priority: .utility) {
+                try ComparisonEvidence.read(directory: directory, matching: headerSHA)
+            }
+            let result = await withTaskCancellationHandler {
+                await load.result
+            } onCancel: {
+                load.cancel()
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.evidenceTasks[run] = nil
+            switch result {
+            case .success(let evidence): self.evidence[run] = .ready(evidence)
+            case .failure(let error): self.evidence[run] = .unavailable(error.localizedDescription)
+            }
+            self.refreshEvents()
+        }
+    }
+
+    private func refreshEvents() {
+        events = ComparisonEvent.timeline(a: evidence[.a]?.file, b: evidence[.b]?.file)
     }
 
     private func invalidateSample() {
@@ -130,12 +227,16 @@ import Foundation
     private func fetchLatest() {
         guard isVisible, worker == nil, let reader, let target = baseline else { return }
         let version = revision
-        // Only one read runs at a time. During fast playback or a scrub,
-        // skip superseded frames instead of queueing their work.
+        let mode = mode
+        let tracks = mode == .diff ? baselineTracks : nil
+        // Coalesce superseded seeks before reading another frame from disk.
         worker = Task { [weak self] in
-            let data: Swift.Result<ComparisonSample, Error>
-            do { data = .success(try await reader.sample(for: target)) } catch {
-                data = .failure(error)
+            let presentation: ComparisonRecording.Presentation
+            do {
+                presentation = try await reader.presentation(
+                    for: target, baselineTracks: tracks, mode: mode)
+            } catch {
+                presentation = ComparisonRecording.Presentation(status: error.localizedDescription)
             }
             guard let self, !Task.isCancelled, self.revision == version else { return }
             self.worker = nil
@@ -143,28 +244,11 @@ import Foundation
                 self.fetchLatest()
                 return
             }
-            self.apply(data, to: target)
-        }
-    }
-
-    private func apply(
-        _ data: Swift.Result<ComparisonSample, Error>, to target: ComparisonSourceFrame
-    ) {
-        switch data {
-        case .success(.matched(let geometry)):
-            publishGeometry?(geometry, target)
-            result = Result(
-                rotation: target.rotation, status: ComparisonSample.matched(geometry).label,
-                trackCount: geometry.trackCount, trailCount: geometry.trailCount)
-        case .success(let sample):
-            publishGeometry?(nil, nil)
-            result = Result(
-                rotation: target.rotation, status: sample.label, trackCount: nil, trailCount: nil)
-        case .failure(let error):
-            publishGeometry?(nil, nil)
-            result = Result(
-                rotation: target.rotation, status: error.localizedDescription, trackCount: nil,
-                trailCount: nil)
+            self.publishGeometry?(presentation.overlay, presentation.overlay == nil ? nil : target)
+            self.result = Result(
+                rotation: target.rotation, status: presentation.status,
+                exactRotation: presentation.exactRotation, trackCount: presentation.trackCount,
+                trailCount: presentation.trailCount, change: presentation.change)
         }
     }
 }

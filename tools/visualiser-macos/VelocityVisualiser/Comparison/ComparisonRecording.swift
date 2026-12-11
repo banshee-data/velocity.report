@@ -125,6 +125,7 @@ actor ComparisonRecording {
     }
 
     nonisolated let info: ComparisonRecordingInfo
+    nonisolated let headerSHA: String
     private let directory: URL
     private let hasSecurityScope: Bool
     private let index: [ComparisonRotation: [Entry]]
@@ -138,7 +139,9 @@ actor ComparisonRecording {
         _ = try Self.regularFileSize(headerURL, maxBytes: 64 << 10)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let header = try decoder.decode(Header.self, from: Data(contentsOf: headerURL))
+        let headerBytes = try Data(contentsOf: headerURL)
+        let header = try decoder.decode(Header.self, from: headerBytes)
+        headerSHA = ComparisonEvidence.headerIdentity(headerBytes)
         guard header.version == "0.5" else { throw ReadError.unsupportedFormat }
         let indexURL = directory.appendingPathComponent("index.bin")
         let bytes = try Self.regularFileSize(indexURL, maxBytes: 64 << 20)
@@ -210,6 +213,47 @@ actor ComparisonRecording {
         else { return .missingPackets }
         guard frame.pointCloud.packetKeys == baseline.packetKeys else { return .differentPackets }
         return .matched(ComparisonGeometry(frame: frame))
+    }
+
+    struct Presentation: Sendable {
+        let status: String
+        var exactRotation = false
+        var overlay: ComparisonOverlay? = nil
+        var trackCount: Int? = nil
+        var trailCount: Int? = nil
+        var change: ComparisonChange? = nil
+    }
+
+    func presentation(
+        for target: ComparisonSourceFrame, baselineTracks: TrackSet?, mode: ComparisonMode
+    ) throws -> Presentation {
+        let sample = try sample(for: target)
+        guard case .matched(let geometry) = sample else {
+            return Presentation(status: sample.label)
+        }
+        guard geometry.hasTracks else {
+            return Presentation(
+                status: "Exact rotation · B track output unavailable", exactRotation: true)
+        }
+        var presentation = Presentation(
+            status: sample.label, exactRotation: true, trackCount: geometry.trackCount,
+            trailCount: geometry.trailCount)
+        switch mode {
+        case .overlap: presentation.overlay = geometry.overlap()
+        case .diff:
+            if let baselineTracks,
+                let (overlay, change) = geometry.diff(
+                    from: ComparisonGeometry(
+                        tracks: baselineTracks, time: target.rotation.timestampNanos))
+            {
+                presentation.overlay = overlay
+                presentation.change = change
+            } else {
+                return Presentation(
+                    status: "Exact rotation · A track output unavailable", exactRotation: true)
+            }
+        }
+        return presentation
     }
 
     private func readFrame(_ entry: Entry) throws -> Velocity_Visualiser_V1_FrameBundle {

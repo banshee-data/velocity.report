@@ -216,7 +216,7 @@ struct ClusterSet {
 
 // MARK: - Tracks
 
-enum TrackState: Int {
+enum TrackState: Int, Sendable {
     case unknown = 0
     case tentative = 1
     case confirmed = 2
@@ -232,13 +232,13 @@ enum TrackState: Int {
     }
 }
 
-enum OcclusionState: Int {
+enum OcclusionState: Int, Sendable {
     case none = 0
     case partial = 1
     case full = 2
 }
 
-enum MotionModel: Int {
+enum MotionModel: Int, Sendable {
     case cv = 0  // constant velocity
     case ca = 1  // constant acceleration
 }
@@ -246,7 +246,7 @@ enum MotionModel: Int {
 /// Source of the current heading estimate (for debug rendering).
 /// When debug heading-source colouring is enabled, confirmed-track boxes
 /// are tinted by heading origin instead of the default state colour.
-enum HeadingSource: Int {
+enum HeadingSource: Int, Sendable {
     case pca = 0  // raw PCA heading (no disambiguation)
     case velocity = 1  // disambiguated using Kalman velocity
     case displacement = 2  // disambiguated using position displacement
@@ -263,7 +263,7 @@ enum HeadingSource: Int {
     }
 }
 
-struct Track {
+struct Track: Sendable {
     var trackID: String = ""
     var sensorID: String = ""
 
@@ -324,7 +324,7 @@ struct Track {
     var boxCentreY: Float { bboxCenterValid ? bboxCenterY : y }
 }
 
-struct TrackSet {
+struct TrackSet: Sendable {
     var frameID: UInt64 = 0
     var timestampNanos: Int64 = 0
     var tracks: [Track] = []

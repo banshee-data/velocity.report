@@ -1,0 +1,1 @@
+- Added exact box and trail Diff to the native visualiser, with recording spans and shared-detection flags linked to the same replay cursor. Kept diagnostic evidence separate from geometric changes and identified missing sidecar coverage. See the [run comparison plan](../../plans/lidar-visualiser-run-comparison-plan.md#linked-overlap-and-diff).
