@@ -18,6 +18,7 @@ extension TrackTrail {
 enum ComparisonMode: String, CaseIterable, Identifiable, Sendable {
     case overlap = "Overlap"
     case diff = "Diff"
+    case delta = "Delta"
 
     var id: Self { self }
 }
@@ -29,6 +30,7 @@ struct ComparisonOverlay: Sendable {
 
     var boxLines: [Float] = []
     var trailLines: [Float] = []
+    var deltaLines: [Float] = []
     var replacesPrimary = false
 }
 

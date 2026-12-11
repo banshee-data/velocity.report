@@ -1,0 +1,1 @@
+- Added signed position and along-path jitter to the native visualiser's Delta workspace. Kept pairing explicit at ambiguous rotations and linked the Variables browser, chart and 3D evidence to the existing replay cursor. See the [run comparison plan](../../plans/lidar-visualiser-run-comparison-plan.md#native-delta-and-variables).
