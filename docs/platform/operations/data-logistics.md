@@ -283,7 +283,8 @@ Anything older than 8 quarters (about two years) is dropped.
   way, trace and update those references first, as the
   [storage policy](local-evidence-storage.md#cleanup-and-moves) describes.
 - A repository that owns linked worktrees outside the selected folder is kept, whatever
-  the action: those worktrees keep their commits and index in its `.git`. Remove or move
+  the action: those worktrees keep their commits and index in its `.git`. The same holds for a
+  submodule repository kept in its `.git/modules`, even after `git submodule deinit`. Remove or move
   them first.
 - The same holds for git checkouts nested anywhere inside the selected folder: one whose
   git directory lies outside it (a linked worktree or submodule of another repository), or a
@@ -305,7 +306,8 @@ Anything older than 8 quarters (about two years) is dropped.
   which cannot be repaired. A relative `objects/info/alternates` entry that climbs out of the
   folder, even one that comes back in by the folder's old pathname, keeps the source. So does
   a submodule URL in `.gitmodules` or a superproject's config naming a supplier inside the
-  folder by absolute path (`git submodule sync` would restore it), and a `commit.template`,
+  folder by absolute path, also once an `insteadOf` alias is expanded (`git submodule sync`
+  would restore it), and a `commit.template`,
   attributes or excludes file that no longer resolves to the same file from the copy.
 - `x` and `w` refuse a standalone clone with annotated tags no remote has
   (`git ls-remote --tags`, asked only when annotated tags exist): a tag object can be local

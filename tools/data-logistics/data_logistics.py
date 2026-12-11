@@ -568,6 +568,12 @@ def nested_checkouts(src: str) -> List[Tuple[str, str]]:
             dirs.remove(".git")  # never descend into a git directory
             if d != root:
                 found.append((d, _outside_worktree(os.path.join(d, ".git"), root)))
+            else:
+                # git_info() checks only the top repository's worktrees, not those of
+                # the submodule repositories kept in its .git/modules.
+                why = _module_outside_worktrees(os.path.join(d, ".git"), root)
+                if why:
+                    found.append((d, why))
         elif ".git" in files and d != root:
             found.append((d, _outside_gitdir(d, root)))
         elif "HEAD" in files and "objects" in dirs:
@@ -1501,7 +1507,8 @@ def _climbs_out(cfg: str, value: str, root: str) -> bool:
 
 def source_submodule_url(src: str) -> str:
     """A submodule URL (in .gitmodules or a superproject's config) that names a supplier
-    inside src by absolute path: git submodule sync would restore it in the copy and point
+    inside src by absolute path, after relative URLs are joined to the remote and
+    url.<base>.insteadOf rewrites are applied: git submodule sync would restore it in the copy and point
     the submodule back at the deleted source. "" if none."""
     root = os.path.realpath(src)
     checkouts = dict.fromkeys([root] + [d for d, _ in nested_checkouts(root)])
@@ -1527,6 +1534,19 @@ def source_submodule_url(src: str) -> str:
                 return f"could not read submodule URLs in {os.path.relpath(d, root)}"
             for record in out.split("\0"):
                 key, _, url = record.partition("\n")
+                if not url:
+                    continue
+                if url.startswith(("./", "../")):
+                    base = _submodule_base(d)
+                    if os.path.isabs(base) or base.startswith("file://"):
+                        # Read from the superproject or its local remote, whose URL the
+                        # copy's remote repair already points at the copy.
+                        continue
+                    url = _relative_url(base, url)
+                # url.<base>.insteadOf can turn an alias into a path inside src.
+                rc, expanded = run(["git", "ls-remote", "--get-url", url], cwd=d)
+                if not rc and expanded.strip():
+                    url = expanded.strip()
                 if url.startswith("file://"):
                     url = url[len("file://") :]
                 url = os.path.expanduser(url)
@@ -1991,12 +2011,35 @@ def _outside_gitdir(checkout: str, root: str) -> str:
 
 
 def _outside_worktree(dotgit: str, root: str) -> str:
-    """Protect registered worktrees of nested repositories, including offline locks."""
-    if not os.path.lexists(os.path.join(dotgit, "worktrees")):
-        return ""
+    """Protect registered worktrees of nested repositories (and of the submodule
+    repositories they keep), including offline locks."""
     checkout = os.path.dirname(dotgit)
-    linked = external_worktrees(checkout, root)
-    return f"{checkout} has worktree {linked[0]}" if linked else ""
+    linked = (
+        external_worktrees(checkout, root)
+        if os.path.lexists(os.path.join(dotgit, "worktrees"))
+        else []
+    )
+    if linked:
+        return f"{checkout} has worktree {linked[0]}"
+    return _module_outside_worktrees(dotgit, root)
+
+
+def _module_outside_worktrees(git_dir: str, root: str) -> str:
+    """A submodule repository kept in git_dir/modules (at any depth, initialised or
+    deinitialised) that registers a worktree outside root: that worktree's .git file and
+    index live in the module's admin directory, which goes with the folder."""
+    modules = os.path.join(git_dir, "modules")
+    for d, dirs, files in os.walk(modules):
+        if "HEAD" in files and "objects" in dirs:
+            if "worktrees" in dirs:
+                linked = external_worktrees(d, root)
+                if linked:
+                    return (
+                        f"retained module {os.path.relpath(d, root)} has worktree "
+                        f"{linked[0]}"
+                    )
+            dirs[:] = [n for n in dirs if n == "modules"]
+    return ""
 
 
 def stash_commits(path: str) -> List[str]:

@@ -5200,6 +5200,62 @@ class AliasPointerSubmoduleUrlAndTemplateTests(Base):
         ).stdout.strip()
         self.assertEqual(os.path.realpath(top), os.path.realpath(dest / "admin.git"))
 
+    def test_rewritten_submodule_alias_inside_the_folder_keeps_the_source(self):
+        session = self.tmp / "roots/session"
+        supplier = session / "supplier"
+        supplier.mkdir(parents=True)
+        git(supplier, "init", "-q")
+        sup = session / "super"
+        sup.mkdir()
+        git(sup, "init", "-q")
+        git(sup, "config", f"url.{session}/.insteadOf", "local:")
+        git(
+            sup,
+            "config",
+            "--file",
+            ".gitmodules",
+            "submodule.lib.url",
+            "local:supplier",
+        )
+        why = dl.source_submodule_url(str(session))
+        self.assertIn("submodule.lib.url", why)
+
+    def test_relative_submodule_url_from_the_superproject_follows_the_copy(self):
+        session = self.tmp / "roots/session"
+        sup = session / "super"
+        sup.mkdir(parents=True)
+        git(sup, "init", "-q")
+        git(sup, "config", "--file", ".gitmodules", "submodule.lib.url", "../supplier")
+        self.assertEqual(dl.source_submodule_url(str(session)), "")
+
+    def test_retained_module_with_outside_worktree_keeps_the_source(self):
+        lender = self.tmp / "lender"
+        lender.mkdir()
+        git(lender, "init", "-q")
+        (lender / "s.txt").write_text("s")
+        git(lender, "add", "s.txt")
+        git(lender, "commit", "-q", "-m", "s")
+        session = self.tmp / "roots/session"
+        session.mkdir(parents=True)
+        git(session, "init", "-q")
+        git(
+            session,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            str(lender),
+            "sub",
+        )
+        sibling = self.tmp / "sibling"
+        git(session / "sub", "worktree", "add", "-q", "--detach", str(sibling))
+        git(session, "submodule", "deinit", "-q", "-f", "sub")
+        sibling.rename(self.tmp / "sibling-offline")
+        stranded = [why for _, why in dl.nested_checkouts(str(session)) if why]
+        self.assertTrue(stranded)
+        self.assertIn("retained module", stranded[0])
+
     def test_submodule_url_inside_the_folder_keeps_the_source(self):
         session = self.tmp / "roots/session"
         supplier = session / "supplier"
