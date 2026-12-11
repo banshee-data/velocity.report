@@ -4,7 +4,7 @@ This proposal adds a read-only comparison mode to the macOS VelocityVisualiser. 
 the same traffic in two files, trace an output back to its recorded inputs and inspect changes in
 the existing 3D view and replay timeline.
 
-- **Status:** Proposed. Review the mock-up before scheduling implementation.
+- **Status:** First native slice implemented. The linked Diff, Delta and variable views remain design proposals.
 - **Prototype:** [Run comparison mock-up source](../ui/design/lidar-run-comparison.html)
 - **Related:** [Visualiser workflow audit](../ui/visualiser/workspace-ux-audit.md), [immutable run configs](../lidar/operations/immutable-run-config.md) and [tracker update index](../lidar/operations/tracker-update-index.md)
 
@@ -27,6 +27,40 @@ explicit way to reopen it. Keep the timeline under the scene column so marks lin
 horizontal extent. Preserve native transport keys, mouse picking, orbit and top views. Make
 timeline events keyboard accessible and expose the selected track, event and numerical values to
 VoiceOver.
+
+## First native slice
+
+Open A as a normal replay and choose **Compare** in the main toolbar. Select **Open B
+Recording…** in the trailing browser and choose a local FrameBundle VRLOG folder. The browser
+shows B's build, effective parameter fingerprint and per-rotation status. The existing
+playback slider remains the common cursor. Amber dashed boxes and trails show B in the
+main view and follow the existing Boxes and Trails toggles. The browser status follows the
+same published rotation as the primary cursor, including while paused. Closing the comparison
+browser restores the previous pane layout. Browsing or replacing B uses no playback command.
+
+The current implementation uses a local read-only index and an independent chunk file for B.
+It requires an exact capture timestamp and native rotation ID, compatible sensor and
+coordinate frame, and a non-empty, matching ordered list of recorded packet keys. These
+content keys verify the inputs at the displayed rotation even when the older VRLOG header
+carries no whole-capture digest. Missing or ambiguous B rotations, absent keys and different
+inputs withhold the overlay and show the reason.
+
+The Marina control uses baseline VRLOG `6f00dc2d-2eb4-4ff3-a06c-ee4c82d73128` and shadow VRLOG
+`f639f543-8326-4a15-8fb2-794a0efd66fa`. The reader matched the packet keys and reproduced the
+same A and B box and trail vertices on 14 rotations. These cover both known merge intervals,
+their neighbouring rotations and three controls elsewhere in the capture. At rotation
+12301 the active gRPC replay supplied 181 packet keys and 16 tracks, matching the local file.
+The full indexes agreed on all 12,062 entry keys, including 41 background snapshots.
+With the Metal renderer attached, seeking to 12301 and stepping to 12302 and back kept the
+playhead and browser on the same rotation and preserved A's replay epoch. The same steps in
+the application window showed 0:27, 0:28 and 0:27 on its single replay timeline.
+The [shadow replay report](../lidar/operations/marina-shared-detection-shadow.md) gives the
+capture and producer provenance. Run the optional real-recording checks in `RunComparisonTests`
+with `TEST_RUNNER_VELOCITY_MARINA_BASELINE_VRLOG` and
+`TEST_RUNNER_VELOCITY_MARINA_SHADOW_VRLOG` set to the local directories. For the
+seek-and-step test, set `TEST_RUNNER_VELOCITY_MARINA_PLAYBACK_API` and
+`TEST_RUNNER_VELOCITY_MARINA_PLAYBACK_GRPC_PORT` to an isolated server with the
+baseline registered. The test opens A there and follows it with the Metal renderer attached.
 
 ## Three linked comparison tools
 

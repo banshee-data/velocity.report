@@ -59,6 +59,19 @@ struct ContentView: View {
                             clock: CityOverlayLayout.clock(
                                 timestampNanos: appState.currentTimestamp))
 
+                        if appState.showComparisonBrowser {
+                            VStack {
+                                Spacer()
+                                HStack {
+                                    Spacer()
+                                    Label("B · dashed amber", systemImage: "line.diagonal").font(
+                                        .caption
+                                    ).padding(5).background(
+                                        .regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                                }
+                            }.padding(8).allowsHitTesting(false)
+                        }
+
                         // Track label overlay (SwiftUI text positioned over 3D tracks)
                         if appState.showTrackLabels {
                             TrackLabelOverlay(labels: appState.trackLabels).allowsHitTesting(false)
@@ -93,39 +106,34 @@ struct ContentView: View {
                             }
                         }.allowsHitTesting(false)
                     }.frame(minWidth: 400, minHeight: 300)
+                    if appState.showComparisonBrowser { PlaybackControlsView() }
                 }.frame(minWidth: 600)
 
-                // Camera pane: orbit, fly and viewpoints for the 3D view.
-                if appState.showCameraPane {
-                    CameraPane(session: appState.camera, painter: appState.streets).frame(
-                        width: CameraPane.width)
+                if appState.showComparisonBrowser {
+                    RunComparisonPane(
+                        comparison: appState.runComparison, close: appState.toggleComparisonBrowser
+                    ).frame(minWidth: 285, idealWidth: 320, maxWidth: 460)
+                } else {
+                    if appState.showCameraPane {
+                        CameraPane(session: appState.camera, painter: appState.streets).frame(
+                            width: CameraPane.width)
+                    }
+                    // Visibility belongs to showSidePanel. Quiet track selection
+                    // can keep the inspector closed.
+                    if appState.showSidePanel { SidePanelView().frame(width: 520) }
+                    if appState.showRoadPane {
+                        RoadReviewPane(session: appState.road, drive: appState.drive).frame(
+                            width: RoadReviewPane.width)
+                    }
+                    if appState.showAlignmentPane {
+                        AlignmentColumns(session: appState.alignment, painter: appState.streets)
+                    }
                 }
-
-                // Side panel. Visibility is showSidePanel alone: selecting a
-                // track opens the panel by setting it (see selectTrack), so
-                // also keying off the selection here made the state
-                // unclosable — the Inspector button toggled the flag off and
-                // the selection held the panel open regardless. It also
-                // defeated selectTrackQuietly, whose whole purpose is to
-                // select without popping the panel open.
-                if appState.showSidePanel { SidePanelView().frame(width: 520) }
-
-                if appState.showRoadPane {
-                    RoadReviewPane(session: appState.road, drive: appState.drive).frame(
-                        width: RoadReviewPane.width)
-                }
-
-                // Alignment pane: only while a Gerardus server answers. The
-                // refinement column opens to its left.
-                if appState.showAlignmentPane {
-                    AlignmentColumns(session: appState.alignment, painter: appState.streets)
-                }
-
             }
 
-            // Playback controls span full width below the split view
-            PlaybackControlsView()
-        }.frame(minWidth: 800, minHeight: 600)  // Keyboard shortcuts for playback
+            if !appState.showComparisonBrowser { PlaybackControlsView() }
+        }.frame(minWidth: appState.showComparisonBrowser ? 900 : 800, minHeight: 600)
+            // Keyboard shortcuts for playback
             .onKeyPress(.space) { handleKeyPress(.space, appState: appState) }.onKeyPress(",") {
                 handleKeyPress(.comma, appState: appState)
             }.onKeyPress(".") { handleKeyPress(.period, appState: appState) }.onKeyPress("[") {
@@ -686,9 +694,17 @@ struct ToolbarView: View {
                     Label("Runs", systemImage: "doc.text.magnifyingglass")
                 }.help("Browse analysis runs")
 
+                Button(action: appState.toggleComparisonBrowser) {
+                    Label("Compare", systemImage: "square.on.square")
+                }.help("Compare a local recording on the active replay timeline")
+                    .accessibilityIdentifier("compare-runs")
+
                 Divider().frame(height: 20)
                 Button(action: {
-                    if appState.showSidePanel {
+                    if appState.showComparisonBrowser {
+                        appState.toggleComparisonBrowser()
+                        appState.openTrackReview()
+                    } else if appState.showSidePanel {
                         appState.showSidePanel = false
                     } else {
                         appState.openTrackReview()
@@ -1049,7 +1065,9 @@ struct PlaybackControlsView: View {
                             appState.seek(to: appState.replayProgress)
                         }
                     }.frame(minWidth: 200).inert(
-                        ui.seekSliderDisabled, hint: "This source cannot be scrubbed")
+                        ui.seekSliderDisabled, hint: "This source cannot be scrubbed"
+                    ).accessibilityLabel("Replay timeline").accessibilityIdentifier(
+                        "replay-timeline")
                 } else if ui.showReadOnlyProgress {
                     // Read-only progress bar for PCAP replay
                     Slider(value: .constant(appState.displayReplayProgress), in: 0...1).frame(
