@@ -8,11 +8,19 @@ checked against it without the design file.
 
 ## Chosen design
 
-| Survey view                               | Layout                                                                                                                                                          | Review                                                                                                                                         |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mobile and tablet, viewport below 1024 px | The replay fills the width. The mobile sheet can collapse to the recording timeline.                                                                            | **Dist.** switches between the track trace and the metric histogram. Tap an object in the scene to select it.                                  |
-| Desktop, viewport at least 1024 px        | The replay fills the viewport below the header. The recording overview and camera tools stay at the side.                                                       | The track trace, metric histogram and colour key sit above the recording timeline. Click an object in the scene to select it.                  |
-| Fullscreen, any viewport width            | The replay uses the whole screen. The lower panel keeps the same metric, track and loop state. Narrow fullscreen puts the histogram and legend on a second row. | Fullscreen adds the track list. The reviewed Marina–Broderick car shows its crossing approach interval and closest estimated gap on the trace. |
+| Survey view                               | Layout                                                                                                    | Review                                                                                                                                                                                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile and tablet, viewport below 1024 px | The replay fills the width. The mobile sheet can collapse to the recording timeline.                      | **Dist.** switches between the track trace and the metric histogram. Tap an object in the scene to select it.                                                                                                                                |
+| Desktop, viewport at least 1024 px        | The replay fills the viewport below the header. The recording overview and camera tools stay at the side. | The trace and its controls sit on the left. Dist. swaps the trace for the metric histogram. The overall distribution and vertical speed key share the upper right. Attribution sits above the trace and the compass sits on the lower right. |
+| Fullscreen, any viewport width            | The replay uses the whole screen. The lower panel keeps the same metric, track and loop state.            | Wide fullscreen uses the desktop cards. Narrow fullscreen has one review panel with a picker for Trace, Tracks or Dist. Choosing a track returns to its trace.                                                                               |
+
+The review panels are opaque so chart labels stay legible over the street. Desktop keeps a
+low-profile, translucent recording timeline centred below the two cards. The scrim provides
+contrast over bright scenery and leaves the middle of the scene available for orbit and selection.
+At any width, the chevron folds the review away while leaving the recording timeline in view.
+The recorded vehicle peaks card groups the median, percentiles and speed distribution. At 4K desktop sizes, the controls scale up to match their proportions at 1080p.
+The reviewed Marina–Broderick car shows its crossing approach interval and closest estimated gap
+on the fullscreen trace.
 
 Choose **Min mph** or **Max mph** to change the measurement on the selected track,
 in the track list and in the distribution. The Types filters set the population. The order
@@ -78,7 +86,7 @@ orbiting after landing. With reduced motion, an active aerial orbit still carrie
 flight, while a stationary or non-aerial view uses a direct handoff. Sites without a mapped tangent
 also use a direct handoff.
 
-Wide desktop and fullscreen place a fixed north-up survey map below the recording metadata. The
+Wide desktop places a fixed north-up survey map above the viewport controls, with both at the same width. The
 height bars show median speed and the current site's coin pulses every five seconds. Next site
 shows the departure countdown while the destination loads. Choose a pin or activate Go on the
 countdown to skip the wait. The camera eases onto the destination's orbit before the handoff.

@@ -525,7 +525,10 @@ export async function mountSurveyPlaylist(
 
   const controller = new AbortController();
   const syncViewport = () => {
-    const slot = current.node.querySelector("[data-flight-map-slot]");
+    const slot =
+      (wideDesktop.matches &&
+        current.node.querySelector("[data-flight-map-controls]")) ||
+      current.node.querySelector("[data-flight-map-slot]");
     if (
       !showMap() ||
       !slot ||

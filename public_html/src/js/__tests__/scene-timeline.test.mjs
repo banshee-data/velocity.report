@@ -319,6 +319,17 @@ test("traffic timelines draw counts and the playhead without a maximum-speed lin
   assert.ok(canvas.paint.fills.length > 0);
 });
 
+test("seeking and the hover marker use the displayed width at 2× zoom", () => {
+  const { canvas, seeks } = setup();
+  canvas.getBoundingClientRect = () => ({ left: 80, width: 1200 });
+  canvas.fire("pointermove", { clientX: 380, buttons: 1 });
+  assert.equal(seeks.at(-1), 150);
+  assert.deepEqual(canvas.paint.strokes.at(-1).path, [
+    [150, 0],
+    [150, 76],
+  ]);
+});
+
 test("the timeline stacks vehicle counts white, crimson, orange, amber and uses grey for missing data", () => {
   const canvas = fakeCanvas({ width: 150 });
   const strip = createTimelineStrip({

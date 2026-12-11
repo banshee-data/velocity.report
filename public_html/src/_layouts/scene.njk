@@ -414,29 +414,26 @@ layout: survey.njk
           </button>
         </div>
         <div class="sv-lens__panel" id="lens-panel" data-lens-panel>
-          {% if not compactLens %}
-          <div class="sv-lens__summary" id="lens-summary">
-          {% for rec in view.recordings %}{% if rec.speed %}
-          <div class="sv-lens__headline" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %}>
-            <div class="sv-lens__lead">
-              <p class="sv-lens__eyebrow sv-mono"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">Median · P50</span></p>
-              {% if rec.speed.p50 !== null %}
-              <p class="sv-lens__big"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">{{ rec.medianParts[0] }}.{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
-              {% endif %}
-            </div>
-            <dl class="sv-lens__stats">
-              <div class="sv-lens__over"><dt class="sv-mono">&gt; {{ view.speedThresholdMph }} mph</dt><dd>{{ rec.aboveThresholdText }}</dd></div>
-              <div class="sv-lens__p85" data-speed-tone="{{ rec.speedTones.p85 }}"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 | fixed1 }}</dd></div>
-              <div class="sv-lens__p98" data-speed-tone="{{ rec.speedTones.p98 }}"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 | fixed1 }}</dd></div>
-            </dl>
-          </div>
-          {% endif %}{% endfor %}
+          <div class="sv-lens__summary{% if compactLens %} sv-lens__summary--wide{% endif %}" id="lens-summary">
           <div class="sv-lens__side">
             {% for rec in view.recordings %}{% if rec.speed %}
             <section class="sv-lens__card" data-recording-only="{{ rec.id }}"{% if not rec.isLatest %} hidden{% endif %} aria-labelledby="lens-speed-{{ rec.id }}">
               <div class="sv-lens__card-head">
                 <h2 id="lens-speed-{{ rec.id }}">Recorded vehicle peaks</h2>
                 {{ sv.status("measured") }}
+              </div>
+              <div class="sv-lens__headline">
+                <div class="sv-lens__lead">
+                  <p class="sv-lens__eyebrow sv-mono"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">Median · P50</span></p>
+                  {% if rec.speed.p50 !== null %}
+                  <p class="sv-lens__big"><span class="sv-speed-ink" data-speed-tone="{{ rec.medianTone }}">{{ rec.medianParts[0] }}.{{ rec.medianParts[1] }}</span><span class="sv-lens__unit"> mph</span></p>
+                  {% endif %}
+                </div>
+                <dl class="sv-lens__stats">
+                  <div class="sv-lens__p85" data-speed-tone="{{ rec.speedTones.p85 }}"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 | fixed1 }}</dd></div>
+                  <div class="sv-lens__p98" data-speed-tone="{{ rec.speedTones.p98 }}"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 | fixed1 }}</dd></div>
+                  <div data-speed-tone="high"><dt class="sv-mono">&gt; {{ surveys.highSpeedThresholdMph }} mph</dt><dd>{{ rec.above30Text }}</dd></div>
+                </dl>
               </div>
               <figure class="sv-lens__chart" data-speed-bands-for="{{ rec.id }}">
                 <div class="sv-lens__chart-wide">{{ rec.charts.lens | safe }}</div>
@@ -450,10 +447,9 @@ layout: survey.njk
               </div>
             </section>
             {% endif %}{% endfor %}
-
+            <div class="sv-lens__wide-legend" data-stop-wide-legend></div>
           </div>
           </div>
-          {% endif %}
           <div class="sv-lens__timeline">
           <div class="sv-lens__transport">
           {% include "survey/stop-review.njk" %}
@@ -502,7 +498,7 @@ layout: survey.njk
 
     </section>
       <div class="scene-stage__tools" role="group" aria-label="Viewport controls" data-scene-tools data-single-only{% if not latest.hasPlayback %} hidden{% endif %}>
-        {% if compactLens %}<div class="sv-flight-map-slot" data-flight-map-slot></div>{% endif %}
+        <div class="sv-flight-map-slot" data-flight-map-slot data-flight-map-controls></div>
         <div class="scene-stage__tool-row">
         <details class="scene-stage__controls sv-lens__layers">
           <summary><span aria-hidden="true">◫</span> Layers</summary>

@@ -117,16 +117,14 @@
   gap: 6px;
   padding: 7px 12px;
   border-radius: 6px;
-  background: transparent;
+  background: #000;
   color: var(--toolbar-ink);
   font-size: 13px;
   font-weight: 600;
   border: 1px solid var(--toolbar-line);
 }
 .site-header .nav-code:hover {
-  background: var(--toolbar-hover);
-  border-color: var(--toolbar-line);
-  color: var(--toolbar-ink);
+  border-color: var(--toolbar-ink);
 }
 .site-header .nav-code svg {
   display: block;

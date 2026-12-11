@@ -449,9 +449,12 @@ export function createVectorGroup(
       geo,
       sceneFade(
         new THREE.MeshBasicMaterial({
-          color: colour,
+          color:
+            publicSurvey && !wireframe
+              ? new THREE.Color(colour).lerp(new THREE.Color(0xe4ebee), 0.24)
+              : colour,
           transparent: true,
-          opacity: 0.9,
+          opacity: publicSurvey && !wireframe ? 1 : 0.9,
           side: THREE.DoubleSide,
           depthWrite: false,
         }),
