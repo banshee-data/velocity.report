@@ -1,0 +1,1 @@
+- Added [offline motion tracking](../../lidar/operations/offline-motion-tracking.md) with source-bound timed returns, world-frame foreground and continuous identities in a labelled control. The Scott field check exposed timing gaps that prevent a continuity claim.

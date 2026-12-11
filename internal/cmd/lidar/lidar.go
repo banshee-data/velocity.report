@@ -25,6 +25,8 @@ Commands:
   pcap-replay     Replay a PCAP through the full perception pipeline and record
                   a VRLOG, with no server, database, or listening port. Use this
                   to measure a change to clustering, tracking, or classification
+  motion-track    Replay time-qualified motion exports with Gerardus poses and
+                  a reviewed static reference to produce local world-frame tracks
   annotation-export
                   Cut a frozen excerpt of a VRLOG into an annotation pack: an
                   immutable point domain that reviewed masks reference, so a
@@ -68,6 +70,8 @@ func Main(args []string) int {
 		return SettlingEvalMain(args[1:])
 	case "pcap-replay":
 		return ReplayEvalMain(args[1:])
+	case "motion-track":
+		return MotionTrackMain(args[1:])
 	case "annotation-export":
 		return AnnotationExportMain(args[1:])
 	case "annotation-reference":
