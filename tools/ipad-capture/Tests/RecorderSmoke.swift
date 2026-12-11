@@ -805,7 +805,22 @@ enum RecorderSmoke {
         precondition(days[1].captures.contains { $0.duration == 60 && $0.missingParts })
         precondition(days[0].files == [later])
 
-        try CaptureStorage.delete(days[1].files, in: documents)
+        do {
+            try CaptureStorage.deleteDay(days[1], in: documents, timeZone: timeZone)
+            preconditionFailure("Bulk deletion accepted a day split between dated and legacy folders")
+        } catch is CaptureError {}
+        precondition(FileManager.default.fileExists(atPath: second.path))
+        precondition(FileManager.default.fileExists(atPath: old.path))
+
+        let beforeFilesChanged = days[1]
+        try CaptureStorage.delete([old], in: documents)
+        days = try CaptureStorage.days(in: documents, timeZone: timeZone)
+        do {
+            try CaptureStorage.deleteDay(beforeFilesChanged, in: documents, timeZone: timeZone)
+            preconditionFailure("Bulk deletion accepted an out-of-date confirmation")
+        } catch is CaptureError {}
+        precondition(FileManager.default.fileExists(atPath: second.path))
+        try CaptureStorage.deleteDay(days[1], in: documents, timeZone: timeZone)
         days = try CaptureStorage.days(in: documents, timeZone: timeZone)
         precondition(days.map(\.id) == ["2026-12-10"] && days[0].files == [later])
         precondition(!FileManager.default.fileExists(atPath: firstDay.path))

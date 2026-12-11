@@ -339,7 +339,7 @@ struct CaptureScreen: View {
             Alert(
                 title: Text("Delete all captures for this day?"),
                 message: Text("This permanently removes the recordings for \(day.id) from this device."),
-                primaryButton: .destructive(Text("Delete Day")) { dayDeletionError = model.deleteDay(day.id) },
+                primaryButton: .destructive(Text("Delete Day")) { dayDeletionError = model.deleteDay(day) },
                 secondaryButton: .cancel()
             )
         }
@@ -780,11 +780,18 @@ final class CaptureModel: ObservableObject {
         return error
     }
 
-    func deleteDay(_ id: String) -> String? {
-        guard let day = days.first(where: { $0.id == id }) else { return "This day is no longer available." }
-        let error = delete(day.files)
-        if !days.contains(where: { $0.id == id }), path.last == .day(id) { path.removeLast() }
-        return error
+    func deleteDay(_ day: CaptureLibraryDay) -> String? {
+        guard !busy else { return "Stop recording before deleting captures." }
+        defer {
+            refreshLibrary()
+            if !days.contains(where: { $0.id == day.id }), path.last == .day(day.id) { path.removeLast() }
+        }
+        do {
+            try CaptureStorage.deleteDay(day, in: documents)
+            return nil
+        } catch {
+            return "Could not delete the day: \(error.localizedDescription)"
+        }
     }
 
     private func delete(_ files: [URL]) -> String? {

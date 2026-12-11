@@ -113,6 +113,17 @@ enum CaptureStorage {
         }.sorted { $0.id > $1.id }
     }
 
+    static func deleteDay(_ day: CaptureLibraryDay, in documents: URL, timeZone: TimeZone = .current) throws {
+        guard let current = try days(in: documents, timeZone: timeZone).first(where: { $0.id == day.id }),
+            Set(current.files) == Set(day.files)
+        else { throw CaptureError("The files for this day changed. Review the day before deleting.") }
+        let folder = documents.appendingPathComponent(day.id, isDirectory: true).standardizedFileURL
+        guard current.files.allSatisfy({ $0.deletingLastPathComponent().path == folder.path }) else {
+            throw CaptureError("This day includes older files outside the dated folder. Verify both folders, then delete files individually.")
+        }
+        try delete(current.files, in: documents)
+    }
+
     static func delete(_ captures: [URL], in documents: URL) throws {
         let captures = captures.map(\.standardizedFileURL)
         let available = Set(try days(in: documents).flatMap(\.files))

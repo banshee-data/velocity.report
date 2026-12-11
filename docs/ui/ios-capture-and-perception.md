@@ -60,6 +60,25 @@ Use the numeric Apple ID from the App Store Connect record when linking to the A
 3. Archive and upload the apps separately after their records and signing are ready. `make testflight-ios` uploads the new p-Capture ID by default. The [Perception build](../../tools/ios-perception/README.md) currently produces an unsigned app. TestFlight distributes one build per app. An eligible public App Store bundle could offer one-tap installation, subject to Apple's pricing and subscription rules. [TestFlight](https://developer.apple.com/testflight/) and [App Store bundle rules](https://developer.apple.com/help/app-store-connect/create-an-app-record/create-and-submit-app-bundles/)
 4. Keep Files as the initial handoff. When direct sharing is implemented, register `group.report.velocity.capture` on that team, assign it to both App IDs, add the entitlement to both targets and refresh both provisioning profiles. Publish only closed captures for in-place inspection. Existing private recordings need explicit export or migration. [Apple App Groups](https://developer.apple.com/documentation/xcode/configuring-app-groups) and [capability and profile setup](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/)
 
+## Direct on-device handoff (follow-up)
+
+Use Files first. The old `report.velocity` recorder and `report.velocity.pcapture` have
+different private containers. Adding an App Group does not make existing files in either
+private container accessible to the other app. An automatic bridge requires an update
+under the original bundle ID, signed by the same team with the same App Group entitlement
+as p-Capture. That build can export its own closed recordings before the app ID is
+repurposed for Perception. Keep the old recorder installed until the export is verified.
+
+If direct sharing is worth the extra signing and storage work, use the group for immutable
+closed captures, not for live writes. Stage each complete run and its summary, check disk
+space and file digests, then publish a manifest atomically. Retries must keep both copies
+when contents differ. The reader opens files read-only, and cleanup stays recorder-owned.
+Keep Files available for transfer to other devices and when one of the two apps is absent.
+
+Validate on a physical device with both signed builds and recordings in the original app:
+copy a closed split run, interrupt and retry, then compare bytes, parts and the saved summary
+in the sibling app. A same-app simulator upgrade does not establish cross-app access.
+
 ## Operational consequences
 
 - End capture before handing a file to Perception. A second foreground app is a poor basis for a continuous sensor pipeline on iOS. Extra background time can help finish a checkpoint. [Apple background execution guidance](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time)
