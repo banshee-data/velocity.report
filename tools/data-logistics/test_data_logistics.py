@@ -2896,8 +2896,11 @@ class RetainedModuleReferenceRegressionTests(Base):
                 links=links,
             )
         self.assertFalse(ok)
-        self.assertIn("modules/module", why)
+        # The consumer's submodule URL names the lender too, and may be listed first.
+        self.assertIn("referenced by", why)
         self.assertTrue(lender.exists())
+        no_url = [(p, t) for p, t in links if not p.endswith("consumer/.git")]
+        self.assertIn(str(alt), [p for p, _ in no_url])
 
     def test_deinitialised_submodule_lfs_storage_follows_the_copy(self):
         sub_src = self.tmp / "subsrc"
@@ -5021,6 +5024,94 @@ class OfflineWorktreeSettingsTests(Base):
         self.assertTrue(hooks.exists())
 
 
+class OfflineWorktreeLfsAndGitDirHooksTests(Base):
+    def remove(self, folder, root):
+        result = dl.apply_plan(
+            [dl.Step(str(folder), "lidar")],
+            str(self.tmp / "lidar"),
+            "",
+            log=lambda s: None,
+            snapshot=NOBODY,
+            ref_roots=[str(root)],
+        )
+        return result[0][1], result[0][2]
+
+    def test_offline_worktree_lfs_storage_keeps_the_store(self):
+        root = self.tmp / "roots"
+        work = self.repo_with_remote("main-repo")
+        store = root / "store"
+        make_tree(store, {"objects/x": b"x"}, old=True)
+        away = self.tmp / "away/wt"
+        away.parent.mkdir()
+        git(work, "worktree", "add", "-q", "--detach", str(away), "HEAD")
+        git(work, "config", "extensions.worktreeConfig", "true")
+        git(away, "config", "--worktree", "lfs.storage", str(store))
+        away.rename(self.tmp / "away/wt-offline")
+        ok, why = self.remove(store, root)
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(store.exists())
+
+    def test_hooks_path_relative_to_the_git_dir_keeps_the_hooks(self):
+        root = self.tmp / "roots"
+        consumer = root / "repo"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q")
+        hooks = root / "hooks"
+        make_tree(hooks, {"pre-receive": b"#!/bin/sh\nexit 1\n"}, old=True)
+        # From .git, ../../hooks is roots/hooks; from the working tree it is elsewhere.
+        git(consumer, "config", "core.hooksPath", "../../hooks")
+        ok, why = self.remove(hooks, root)
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(hooks.exists())
+
+
+class IncomingSubmoduleUrlTests(Base):
+    def remove_supplier(self, supplier, roots):
+        make_tree(supplier, {"f": b"x"}, old=True)
+        with mock.patch.object(dl, "pr_states", NO_PRS):
+            result = dl.apply_plan(
+                [dl.Step(str(supplier), "lidar")],
+                str(self.tmp / "lidar"),
+                "",
+                log=lambda s: None,
+                snapshot=NOBODY,
+                ref_roots=[str(roots)],
+            )
+        return result[0][1], result[0][2]
+
+    def test_uninitialised_gitmodules_url_keeps_its_supplier(self):
+        roots = self.tmp / "roots"
+        supplier = roots / "supplier"
+        consumer = roots / "consumer"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q")
+        git(
+            consumer,
+            "config",
+            "--file",
+            ".gitmodules",
+            "submodule.lib.url",
+            str(supplier),
+        )
+        ok, why = self.remove_supplier(supplier, roots)
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(supplier.exists())
+
+    def test_effective_file_url_keeps_its_supplier(self):
+        roots = self.tmp / "roots"
+        supplier = roots / "supplier"
+        consumer = roots / "consumer"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q")
+        git(consumer, "config", "submodule.lib.url", f"file://{supplier}")
+        ok, why = self.remove_supplier(supplier, roots)
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+
+
 class AliasPointerSubmoduleUrlAndTemplateTests(Base):
     def move(self, folder, ref_roots=()):
         make_tree(folder, {}, old=True)
@@ -5116,6 +5207,22 @@ class SymlinkXattrTests(Base):
         man = dl.manifest(str(self.src))
         self.assertIn("link" + dl.XATTR_KEY + "user.keep", man)
         self.assertNotIn("a.txt" + dl.XATTR_KEY + "user.keep", man)
+
+    def test_repaired_symlink_keeps_its_attribute(self):
+        outside = self.tmp / "evidence"
+        outside.mkdir()
+        os.unlink(self.src / "link")
+        os.symlink("../../evidence", self.src / "link")
+        subprocess.run(
+            ["xattr", "-s", "-w", "user.keep", "on-the-link", str(self.src / "link")],
+            check=True,
+        )
+        dst = self.tmp / "copy"
+        rc, err = dl.copy_tree(str(self.src) + "/", str(dst))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(dl.repair_links(str(self.src), str(dst), ["link"]), "")
+        self.assertEqual(os.readlink(dst / "link"), str(outside.resolve()))
+        self.assertEqual(dl.xattrs(str(dst / "link")), {"user.keep": b"on-the-link"})
 
     def test_copy_keeps_the_symlink_attribute(self):
         dst = self.tmp / "copy"

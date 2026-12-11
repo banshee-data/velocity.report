@@ -723,8 +723,17 @@ def repair_links(src: str, dest: str, links: List[str]) -> str:
             else target
         )
         p = os.path.join(real, rel)
+        # The link's own extended attributes were verified on the copy; recreating it
+        # would drop them, so carry them over and check they arrived.
+        attrs = xattrs(p)
         os.unlink(p)
         os.symlink(new, p)
+        for name, value in attrs.items():
+            set_link_xattr(p, name, value)
+        if xattrs(p) != attrs:
+            return (
+                f"could not keep the extended attributes of the repaired symlink {rel}"
+            )
         if os.path.exists(source_link) and (
             not os.path.exists(p) or os.path.realpath(p) != new
         ):
@@ -2246,6 +2255,28 @@ def xattrs(path: str) -> Dict[str, bytes]:
     return {n: v for n, v in vals.items() if n not in DISPOSABLE_XATTRS}
 
 
+def set_link_xattr(path: str, name: str, value: bytes) -> None:
+    """Set an extended attribute on path itself, not following a final symlink. Failure is
+    left for the caller's read-back to catch."""
+    try:
+        if hasattr(os, "setxattr"):  # Linux
+            os.setxattr(path, name, value, follow_symlinks=False)
+            return
+        import ctypes
+
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.setxattr(
+            os.fsencode(path),
+            name.encode("utf-8", "surrogateescape"),
+            value,
+            len(value),
+            0,
+            1,  # XATTR_NOFOLLOW
+        )
+    except OSError:
+        pass
+
+
 class UnsupportedFile(RuntimeError):
     """A named pipe, socket or device: reading it could block forever, and no copy holds it."""
 
@@ -2905,7 +2936,10 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
             if ".git" in dirs:  # before .git is pruned from the walk below
                 out += git_dir_references(os.path.join(d, ".git"))
                 out += local_remote_references(d, os.path.join(d, ".git"))
-                out += hooks_references(d, os.path.join(d, ".git"))
+                out += hooks_references(
+                    d, os.path.join(d, ".git"), base=os.path.join(d, ".git")
+                )
+                out += submodule_url_references(d, os.path.join(d, ".git"))
                 out += attributes_file_references(d, os.path.join(d, ".git"))
             elif "HEAD" in files and "objects" in dirs:  # a bare repository
                 out += git_dir_references(d)
@@ -2915,7 +2949,13 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
             if ".git" in files:  # a pointer to a git directory kept elsewhere
                 out += git_pointer(os.path.join(d, ".git"))
                 out += local_remote_references(d, os.path.join(d, ".git"))
-                out += hooks_references(d, os.path.join(d, ".git"))
+                # Receive hooks run in the git directory: a relative hooksPath is
+                # read from there too.
+                gds = pointed_git_dirs(os.path.join(d, ".git"))
+                out += hooks_references(
+                    d, os.path.join(d, ".git"), base=gds[0] if gds else None
+                )
+                out += submodule_url_references(d, os.path.join(d, ".git"))
                 out += attributes_file_references(d, os.path.join(d, ".git"))
                 # That directory (and a linked worktree's common one) can borrow objects
                 # or name an LFS store too, wherever it is kept: --separate-git-dir.
@@ -2930,6 +2970,38 @@ def link_index(roots: Iterable[str], log=lambda s: None) -> List[Tuple[str, str]
                 p = os.path.join(d, name)
                 if os.path.islink(p):
                     out.extend((p, target) for target in link_targets(p))
+    return out
+
+
+def submodule_url_references(checkout: str, marker: str) -> List[Tuple[str, str]]:
+    """Incoming dependencies from a checkout's absolute submodule URLs: its effective
+    submodule.<name>.url settings and, for a submodule not yet initialised, .gitmodules.
+    git submodule update --init would fetch from the supplier those name."""
+    sources = [["--file", os.path.join(checkout, ".gitmodules")], []]
+    out = []
+    for source in sources:
+        if source and not os.path.isfile(source[1]):
+            continue
+        rc, text = run(
+            [
+                "git",
+                "config",
+                *source,
+                "--null",
+                "--get-regexp",
+                r"^submodule\..*\.url$",
+            ],
+            cwd=checkout,
+        )
+        if rc:
+            continue
+        for record in text.split("\0"):
+            _, _, url = record.partition("\n")
+            if url.startswith("file://"):
+                url = url[len("file://") :]
+            url = os.path.expanduser(url)
+            if os.path.isabs(url):
+                out += [(marker, target) for target in link_targets(url)]
     return out
 
 
@@ -3053,7 +3125,8 @@ def work_tree_reference(git_dir: str) -> List[Tuple[str, str]]:
 
 
 def registered_worktree_settings(git_dir: str) -> List[Tuple[str, str]]:
-    """Hooks, attributes and excludes files each registered linked worktree uses, read in
+    """Hooks, attributes and excludes files and the LFS store each registered linked
+    worktree uses, read in
     its own Git context (with its config.worktree) from its admin directory. The walk
     only reaches a worktree's checkout while it is present; an offline (or outside) one
     still runs those settings once it is back."""
@@ -3084,6 +3157,22 @@ def registered_worktree_settings(git_dir: str) -> List[Tuple[str, str]]:
             if rc or not path:
                 continue
             out += [(marker, t) for t in link_targets(os.path.join(tree, path))]
+        # Git LFS reads a relative lfs.storage against the common git directory.
+        rc, value = run(
+            [
+                "git",
+                "--git-dir",
+                admin,
+                "config",
+                "--null",
+                "--path",
+                "--get",
+                "lfs.storage",
+            ]
+        )
+        store = value.split("\0")[0]
+        if not rc and store:
+            out += [(marker, t) for t in link_targets(os.path.join(git_dir, store))]
     return out
 
 

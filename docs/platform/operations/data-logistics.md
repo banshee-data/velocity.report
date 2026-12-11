@@ -267,7 +267,13 @@ Anything older than 8 quarters (about two years) is dropped.
   `--shared` clone made with `--separate-git-dir` counts as a borrower too.
   A repository elsewhere whose `lfs.storage` names a store inside the folder counts as well,
   as does a storage symlink inside its git directory (such as `.git/lfs` or
-  `.git/objects/pack`) that leads into the folder.
+  `.git/objects/pack`) that leads into the folder. So does a checkout elsewhere whose
+  submodule URL (its config, or `.gitmodules` for a submodule not yet initialised) names the
+  folder by absolute path: `git submodule update --init` would fetch from it. A relative
+  `core.hooksPath` is read from both the working tree and the git directory, where receive
+  hooks run. A linked worktree that is offline still counts through its admin directory:
+  its hooks, attributes, excludes and template files, and its `lfs.storage` (a relative
+  one read from the common git directory).
   The index is
   taken again just before each folder is removed, so a link made during a long copy also
   keeps it. It does not
