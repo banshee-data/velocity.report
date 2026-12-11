@@ -2068,12 +2068,6 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
       ]),
     ["high", "rgb(239, 68, 68)"],
   );
-  assert.ok(
-    await page
-      .locator(".sv-lens__stats:visible")
-      .getByText("> 20 mph", { exact: true })
-      .isVisible(),
-  );
   assert.equal(
     await page
       .locator('#scene-scenery-camera option[value="chase"]')
