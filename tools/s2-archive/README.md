@@ -268,6 +268,9 @@ part match. The `reviewed_lane_windows` array uses half-open Unix nanosecond int
 decimal strings. Each interval includes the part's start and recording SHA-256. An empty array
 indicates supplied lane review metadata with no verified window for the exported recording.
 
+See the [December survey scene review](../../docs/ui/december-survey-scene-review.md)
+for the accepted poses, lane evidence and preparation of the Scott pre-bump export.
+
 The public survey overlay reads the saved `street_use` travel lanes used by the
 VelocityVisualiser painter. Generate lane evidence from the complete recording with
 `velocity lidar lane-field --recording ABSOLUTE_VRLOG --run SITE --out EVIDENCE_DIR`.

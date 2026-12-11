@@ -157,11 +157,10 @@ test("every published survey site resolves to a recording with a speed summary",
     assert.match(site.latest.summaryUrl, /part-000\/timeline\.json$/);
   }
   for (const site of surveys.sites) {
-    // The limit is set on the site's mark; a site with no mark keeps the
-    // San Francisco default.
+    // The posted limit comes from the field mark. Unmarked surveys leave it unknown.
     assert.equal(
       site.speedLimitMph,
-      markLimit.get(site.id) ?? 25,
+      markLimit.get(site.id) ?? null,
       `${site.id} limit`,
     );
     // The viewer angles reach the page from the mark, not a copy in the page.
@@ -172,7 +171,7 @@ test("every published survey site resolves to a recording with a speed summary",
       mark?.north_azimuth_deg ?? null,
       site.id,
     );
-    if (site.id !== "soma1") {
+    if (mark) {
       assert.match(
         site.capture.raw_path,
         /^raw\/lidar\/\d{8}T\d{4}_80858-[0-9a-f]{3}_[a-z0-9-]+\.pcapng$/,
@@ -180,6 +179,9 @@ test("every published survey site resolves to a recording with a speed summary",
       );
       assert.ok(site.capture.raw_path.endsWith(`_${site.id}.pcapng`), site.id);
       assert.equal(site.latest.raw.path, site.capture.raw_path);
+    } else {
+      assert.equal(site.capture, null, site.id);
+      assert.equal(site.latest.raw, null, site.id);
     }
   }
   assert.equal(
@@ -200,6 +202,100 @@ test("every published survey site resolves to a recording with a speed summary",
   assert.equal(columbus.latest.hasPointCloud, true);
   assert.ok(surveys.pipeline.build);
   assert.deepEqual(surveys.sensorKinds, ["lidar"]);
+});
+
+test("Scott's pre-bump replay and summaries use the same observed frames", () => {
+  const assets = new URL("../../scenes/scott-clay/assets/", import.meta.url);
+  const readJSON = (file) => JSON.parse(fs.readFileSync(new URL(file, assets)));
+  const readGzip = (file) => gunzipSync(fs.readFileSync(new URL(file, assets)));
+  const header = readJSON("part-000/header.json");
+  const timeline = readJSON("part-000/timeline.json");
+  const { chunks } = readJSON("part-000/index.json");
+  const background = JSON.parse(readGzip("background/background.json.gz"));
+  const vectors = JSON.parse(readGzip("vectors/vectors.geojson.gz"));
+  const start = BigInt(header.start_ns);
+  const end = 1796695064226558330n;
+  assert.deepEqual(readJSON("manifest.json").parts, [
+    { url: "./part-000/", start_seconds: 0 },
+  ]);
+  assert.equal(background.source_vrlog_sha256, header.source_vrlog_sha256);
+  assert.equal(BigInt(background.acquired_interval.start_ns), start);
+  assert.ok(BigInt(background.acquired_interval.end_ns) < end);
+  assert.equal(vectors.placement.registration_state, "manually_placed");
+  for (const lane of vectors.features.filter(isSavedTravelLane)) {
+    assert.deepEqual(lane.properties.reviewed_lane_windows, [
+      {
+        source_vrlog_sha256: header.source_vrlog_sha256,
+        part_start_ns: header.start_ns,
+        start_ns: header.start_ns,
+        end_ns: String(end),
+      },
+    ]);
+  }
+
+  const round2 = (value) => Math.round(value * 100) / 100;
+  const counts = timeline.buckets.map(() => ({
+    n: 0,
+    veh: 0,
+    cyc: 0,
+    ped: 0,
+    oth: 0,
+  }));
+  const classes = new Map([
+    ["car", "veh"],
+    ["bus", "veh"],
+    ["truck", "veh"],
+    ["pedestrian", "ped"],
+    ["cyclist", "cyc"],
+    ["motorcyclist", "cyc"],
+  ]);
+  const peaks = new Map();
+  const vehicles = new Set();
+  const cars = new Set();
+  let frameCount = 0;
+  let previous = -1;
+  for (const chunk of chunks) {
+    const file = `part-000/frames/chunk_${String(chunk.c).padStart(4, "0")}.ndjson.gz`;
+    const frames = readGzip(file).toString().trim().split("\n").map(JSON.parse);
+    assert.equal(frames.length, chunk.n);
+    assert.equal(frames[0].t, chunk.t0);
+    assert.equal(frames.at(-1).t, chunk.t1);
+    for (const frame of frames) {
+      assert.ok(frame.t > previous);
+      assert.ok(start + 1000n * BigInt(frame.t) < end);
+      previous = frame.t;
+      frameCount++;
+      const bucket =
+        counts[Math.floor(frame.t / 1e6 / timeline.bucket_seconds)];
+      bucket.n++;
+      for (const track of frame.tr ?? []) {
+        assert.ok(!track.coasted);
+        const group = classes.get(track.c) ?? "oth";
+        bucket[group]++;
+        if (group === "veh") vehicles.add(track.id);
+        if (track.c === "car") cars.add(track.id);
+        const peak = Math.max(peaks.get(track.id) ?? 0, track.spd);
+        assert.equal(track.mspd ?? 0, peak);
+        peaks.set(track.id, peak);
+      }
+    }
+  }
+  assert.equal(frameCount, header.frame_count);
+  assert.equal(previous / 1e6, timeline.duration_sec);
+  assert.deepEqual(
+    timeline.replay_vehicle_peaks_mps,
+    Object.fromEntries([...vehicles].map((id) => [id, peaks.get(id)])),
+  );
+  const mphPeaks = [...cars]
+    .map((id) => peaks.get(id) * MPS_TO_MPH)
+    .filter((mph) => mph > 5);
+  assert.equal(timeline.vehicle_speed.track_count, mphPeaks.length);
+  assert.equal(timeline.vehicle_speed.max, round2(Math.max(...mphPeaks)));
+  for (const [i, bucket] of counts.entries()) {
+    assert.equal(timeline.buckets[i].n, bucket.n);
+    for (const mode of ["veh", "cyc", "ped", "oth"])
+      assert.equal(timeline.buckets[i][mode], round2(bucket[mode] / bucket.n));
+  }
 });
 
 // A scratch scenes tree exercising the paths no published site takes yet.

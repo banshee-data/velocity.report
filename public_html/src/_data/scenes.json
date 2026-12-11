@@ -24,7 +24,7 @@
     "neighbourhood": 13,
     "site": 16
   },
-  "located_count": 24,
+  "located_count": 27,
   "unlocated_count": 1,
   "areas": [
     {
@@ -3103,6 +3103,384 @@
               ]
             }
           }
+        },
+        {
+          "id": "polk-jackson",
+          "title": "Polk at Jackson",
+          "page": "/surveys/polk-jackson/",
+          "summary": "24 minutes of a static roadside recording.",
+          "archive_site": null,
+          "grid_azimuth_deg": null,
+          "north_azimuth_deg": null,
+          "speed_limit_mph": null,
+          "capture": null,
+          "position": {
+            "lat": 37.794289,
+            "lon": -122.421389,
+            "source": "operator"
+          },
+          "position_note": "Field-marked location. Replay placement uses the reviewed Gerardus registration.",
+          "position_source": "override",
+          "published": true,
+          "located": true,
+          "cells": {
+            "area": {
+              "token": "808581",
+              "display": "80858-1",
+              "level": 10
+            },
+            "neighbourhood": {
+              "token": "808580ec",
+              "display": "80858-0ec",
+              "level": 13
+            },
+            "site": {
+              "token": "808580ea3",
+              "display": "80858-0ea3",
+              "level": 16
+            }
+          },
+          "geometry": {
+            "area": {
+              "token": "808581",
+              "displayToken": "80858-1",
+              "cellId": "9260950045757276160",
+              "level": 10,
+              "orientation": 2,
+              "centre": {
+                "lat": 37.81574491744131,
+                "lng": -122.40141926154602
+              },
+              "vertices": [
+                {
+                  "lat": 37.83989307823828,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.7637007140889,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.791550516508984,
+                  "lng": -122.35609518371197
+                },
+                {
+                  "lat": 37.86776186404841,
+                  "lng": -122.35609518371197
+                }
+              ]
+            },
+            "neighbourhood": {
+              "token": "808580ec",
+              "displayToken": "80858-0ec",
+              "cellId": "9260949959857930240",
+              "level": 13,
+              "orientation": 1,
+              "centre": {
+                "lat": 37.79623152485433,
+                "lng": -122.41841076132413
+              },
+              "vertices": [
+                {
+                  "lat": 37.79925273784067,
+                  "lng": -122.42407398392055
+                },
+                {
+                  "lat": 37.78972621066264,
+                  "lng": -122.42407398392055
+                },
+                {
+                  "lat": 37.79320958952867,
+                  "lng": -122.41274723330986
+                },
+                {
+                  "lat": 37.80273641430219,
+                  "lng": -122.41274723330986
+                }
+              ]
+            },
+            "site": {
+              "token": "808580ea3",
+              "displayToken": "80858-0ea3",
+              "cellId": "9260949952073302016",
+              "level": 16,
+              "orientation": 0,
+              "centre": {
+                "lat": 37.79454745790142,
+                "lng": -122.42195031124628
+              },
+              "vertices": [
+                {
+                  "lat": 37.794925129029856,
+                  "lng": -122.42265820691146
+                },
+                {
+                  "lat": 37.79373429865968,
+                  "lng": -122.42265820691146
+                },
+                {
+                  "lat": 37.794169775487056,
+                  "lng": -122.42124241080766
+                },
+                {
+                  "lat": 37.79536061050871,
+                  "lng": -122.42124241080766
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "scott-clay",
+          "title": "Scott at Clay (pre-bump)",
+          "page": "/surveys/scott-clay/",
+          "summary": "This replay ends before the sensor moved. Manual review accepted the sensor pose after the automated seed-agreement check failed. Tracks crossing either end of the retained window are excluded.",
+          "archive_site": null,
+          "grid_azimuth_deg": null,
+          "north_azimuth_deg": null,
+          "speed_limit_mph": null,
+          "capture": null,
+          "position": {
+            "lat": 37.79021,
+            "lon": -122.43925,
+            "source": "operator"
+          },
+          "position_note": "Field-marked location. Replay placement uses the manually reviewed Gerardus pose for the pre-movement recording.",
+          "position_source": "override",
+          "published": true,
+          "located": true,
+          "cells": {
+            "area": {
+              "token": "808581",
+              "display": "80858-1",
+              "level": 10
+            },
+            "neighbourhood": {
+              "token": "808580cc",
+              "display": "80858-0cc",
+              "level": 13
+            },
+            "site": {
+              "token": "808580ced",
+              "display": "80858-0ced",
+              "level": 16
+            }
+          },
+          "geometry": {
+            "area": {
+              "token": "808581",
+              "displayToken": "80858-1",
+              "cellId": "9260950045757276160",
+              "level": 10,
+              "orientation": 2,
+              "centre": {
+                "lat": 37.81574491744131,
+                "lng": -122.40141926154602
+              },
+              "vertices": [
+                {
+                  "lat": 37.83989307823828,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.7637007140889,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.791550516508984,
+                  "lng": -122.35609518371197
+                },
+                {
+                  "lat": 37.86776186404841,
+                  "lng": -122.35609518371197
+                }
+              ]
+            },
+            "neighbourhood": {
+              "token": "808580cc",
+              "displayToken": "80858-0cc",
+              "cellId": "9260949822418976768",
+              "level": 13,
+              "orientation": 2,
+              "centre": {
+                "lat": 37.78926239579323,
+                "lng": -122.44106181790796
+              },
+              "vertices": [
+                {
+                  "lat": 37.792282274497715,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.78275634319929,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.78624179502458,
+                  "lng": -122.43539951234195
+                },
+                {
+                  "lat": 37.79576802437759,
+                  "lng": -122.43539951234195
+                }
+              ]
+            },
+            "site": {
+              "token": "808580ced",
+              "displayToken": "80858-0ced",
+              "cellId": "9260949834498572288",
+              "level": 16,
+              "orientation": 1,
+              "centre": {
+                "lat": 37.79051130881833,
+                "lng": -122.43893848916558
+              },
+              "vertices": [
+                {
+                  "lat": 37.79088884270512,
+                  "lng": -122.43964627019287
+                },
+                {
+                  "lat": 37.78969808781546,
+                  "lng": -122.43964627019287
+                },
+                {
+                  "lat": 37.79013376364892,
+                  "lng": -122.4382307033588
+                },
+                {
+                  "lat": 37.79132452319458,
+                  "lng": -122.4382307033588
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "california-steiner",
+          "title": "California at Steiner",
+          "page": "/surveys/california-steiner/",
+          "summary": "21 minutes of a static roadside recording.",
+          "archive_site": null,
+          "grid_azimuth_deg": null,
+          "north_azimuth_deg": null,
+          "speed_limit_mph": null,
+          "capture": null,
+          "position": {
+            "lat": 37.78861,
+            "lon": -122.43563,
+            "source": "operator"
+          },
+          "position_note": "Field-marked location. Replay placement uses the reviewed Gerardus registration.",
+          "position_source": "override",
+          "published": true,
+          "located": true,
+          "cells": {
+            "area": {
+              "token": "808581",
+              "display": "80858-1",
+              "level": 10
+            },
+            "neighbourhood": {
+              "token": "808580cc",
+              "display": "80858-0cc",
+              "level": 13
+            },
+            "site": {
+              "token": "808580c89",
+              "display": "80858-0c89",
+              "level": 16
+            }
+          },
+          "geometry": {
+            "area": {
+              "token": "808581",
+              "displayToken": "80858-1",
+              "cellId": "9260950045757276160",
+              "level": 10,
+              "orientation": 2,
+              "centre": {
+                "lat": 37.81574491744131,
+                "lng": -122.40141926154602
+              },
+              "vertices": [
+                {
+                  "lat": 37.83989307823828,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.7637007140889,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.791550516508984,
+                  "lng": -122.35609518371197
+                },
+                {
+                  "lat": 37.86776186404841,
+                  "lng": -122.35609518371197
+                }
+              ]
+            },
+            "neighbourhood": {
+              "token": "808580cc",
+              "displayToken": "80858-0cc",
+              "cellId": "9260949822418976768",
+              "level": 13,
+              "orientation": 2,
+              "centre": {
+                "lat": 37.78926239579323,
+                "lng": -122.44106181790796
+              },
+              "vertices": [
+                {
+                  "lat": 37.792282274497715,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.78275634319929,
+                  "lng": -122.44672381753844
+                },
+                {
+                  "lat": 37.78624179502458,
+                  "lng": -122.43539951234195
+                },
+                {
+                  "lat": 37.79576802437759,
+                  "lng": -122.43539951234195
+                }
+              ]
+            },
+            "site": {
+              "token": "808580c89",
+              "displayToken": "80858-0c89",
+              "cellId": "9260949807655026688",
+              "level": 16,
+              "orientation": 2,
+              "centre": {
+                "lat": 37.78900106044327,
+                "lng": -122.4361073172641
+              },
+              "vertices": [
+                {
+                  "lat": 37.789378639461546,
+                  "lng": -122.43681511740783
+                },
+                {
+                  "lat": 37.78818783600202,
+                  "lng": -122.43681511740783
+                },
+                {
+                  "lat": 37.788623470141715,
+                  "lng": -122.43539951234195
+                },
+                {
+                  "lat": 37.789814278258035,
+                  "lng": -122.43539951234195
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -3131,8 +3509,8 @@
       ]
     }
   ],
-  "published_count": 25,
-  "recorded_count": 25,
+  "published_count": 28,
+  "recorded_count": 28,
   "dataset": {
     "repo": "banshee-data/sf-street-speeds",
     "url": "https://huggingface.co/datasets/banshee-data/sf-street-speeds"
@@ -4975,6 +5353,228 @@
           {
             "lat": 37.78716355152709,
             "lng": -122.40141926154602
+          }
+        ]
+      }
+    },
+    {
+      "id": "polk-jackson",
+      "title": "Polk at Jackson",
+      "page": "/surveys/polk-jackson/",
+      "published": true,
+      "archive_site": null,
+      "summary": "24 minutes of a static roadside recording.",
+      "located": true,
+      "position": {
+        "lat": 37.794289,
+        "lon": -122.421389,
+        "source": "operator"
+      },
+      "position_note": "Field-marked location. Replay placement uses the reviewed Gerardus registration.",
+      "grid_azimuth_deg": null,
+      "north_azimuth_deg": null,
+      "speed_limit_mph": null,
+      "capture": null,
+      "cells": {
+        "area": {
+          "token": "808581",
+          "display": "80858-1",
+          "level": 10
+        },
+        "neighbourhood": {
+          "token": "808580ec",
+          "display": "80858-0ec",
+          "level": 13
+        },
+        "site": {
+          "token": "808580ea3",
+          "display": "80858-0ea3",
+          "level": 16
+        }
+      },
+      "cell_geometry": {
+        "area": [
+          {
+            "lat": 37.83989307823828,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.7637007140889,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.791550516508984,
+            "lng": -122.35609518371197
+          },
+          {
+            "lat": 37.86776186404841,
+            "lng": -122.35609518371197
+          }
+        ],
+        "neighbourhood": [
+          {
+            "lat": 37.79925273784067,
+            "lng": -122.42407398392055
+          },
+          {
+            "lat": 37.78972621066264,
+            "lng": -122.42407398392055
+          },
+          {
+            "lat": 37.79320958952867,
+            "lng": -122.41274723330986
+          },
+          {
+            "lat": 37.80273641430219,
+            "lng": -122.41274723330986
+          }
+        ]
+      }
+    },
+    {
+      "id": "scott-clay",
+      "title": "Scott at Clay (pre-bump)",
+      "page": "/surveys/scott-clay/",
+      "published": true,
+      "archive_site": null,
+      "summary": "This replay ends before the sensor moved. Manual review accepted the sensor pose after the automated seed-agreement check failed. Tracks crossing either end of the retained window are excluded.",
+      "located": true,
+      "position": {
+        "lat": 37.79021,
+        "lon": -122.43925,
+        "source": "operator"
+      },
+      "position_note": "Field-marked location. Replay placement uses the manually reviewed Gerardus pose for the pre-movement recording.",
+      "grid_azimuth_deg": null,
+      "north_azimuth_deg": null,
+      "speed_limit_mph": null,
+      "capture": null,
+      "cells": {
+        "area": {
+          "token": "808581",
+          "display": "80858-1",
+          "level": 10
+        },
+        "neighbourhood": {
+          "token": "808580cc",
+          "display": "80858-0cc",
+          "level": 13
+        },
+        "site": {
+          "token": "808580ced",
+          "display": "80858-0ced",
+          "level": 16
+        }
+      },
+      "cell_geometry": {
+        "area": [
+          {
+            "lat": 37.83989307823828,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.7637007140889,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.791550516508984,
+            "lng": -122.35609518371197
+          },
+          {
+            "lat": 37.86776186404841,
+            "lng": -122.35609518371197
+          }
+        ],
+        "neighbourhood": [
+          {
+            "lat": 37.792282274497715,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.78275634319929,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.78624179502458,
+            "lng": -122.43539951234195
+          },
+          {
+            "lat": 37.79576802437759,
+            "lng": -122.43539951234195
+          }
+        ]
+      }
+    },
+    {
+      "id": "california-steiner",
+      "title": "California at Steiner",
+      "page": "/surveys/california-steiner/",
+      "published": true,
+      "archive_site": null,
+      "summary": "21 minutes of a static roadside recording.",
+      "located": true,
+      "position": {
+        "lat": 37.78861,
+        "lon": -122.43563,
+        "source": "operator"
+      },
+      "position_note": "Field-marked location. Replay placement uses the reviewed Gerardus registration.",
+      "grid_azimuth_deg": null,
+      "north_azimuth_deg": null,
+      "speed_limit_mph": null,
+      "capture": null,
+      "cells": {
+        "area": {
+          "token": "808581",
+          "display": "80858-1",
+          "level": 10
+        },
+        "neighbourhood": {
+          "token": "808580cc",
+          "display": "80858-0cc",
+          "level": 13
+        },
+        "site": {
+          "token": "808580c89",
+          "display": "80858-0c89",
+          "level": 16
+        }
+      },
+      "cell_geometry": {
+        "area": [
+          {
+            "lat": 37.83989307823828,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.7637007140889,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.791550516508984,
+            "lng": -122.35609518371197
+          },
+          {
+            "lat": 37.86776186404841,
+            "lng": -122.35609518371197
+          }
+        ],
+        "neighbourhood": [
+          {
+            "lat": 37.792282274497715,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.78275634319929,
+            "lng": -122.44672381753844
+          },
+          {
+            "lat": 37.78624179502458,
+            "lng": -122.43539951234195
+          },
+          {
+            "lat": 37.79576802437759,
+            "lng": -122.43539951234195
           }
         ]
       }

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "export": "tracks",
+  "site": "scott-clay",
+  "title": "Scott at Clay (pre-bump)",
+  "sensor_id": "hesai-pandar40p",
+  "frame_count": 11939,
+  "start_ns": "1796693870120191330",
+  "duration_sec": 1194.105665,
+  "frame_stride": 1,
+  "chunk_encoding": "gzip",
+  "chunk_seconds": 60,
+  "coordinate_frame": {
+    "frame_id": "site/hesai-pandar40p",
+    "reference_frame": "ENU"
+  },
+  "source_vrlog_sha256": "fe0bcf10c938727ca055a09efcadb910e3c2a91e1150649b0e1fb6b007cd5f02",
+  "tuning_hash": "sha256:c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d",
+  "build_version": "0.5.1-pre53",
+  "build_git_sha": "45b4390bf2a20c8e0802803e5beba6d3a43efaca",
+  "generated_at": "2026-12-11T02:08:12Z",
+  "units": {
+    "length": "m",
+    "speed": "m/s",
+    "angle": "rad"
+  },
+  "coordinate_rounding_m": 0.01,
+  "evidence": {
+    "tracks": "inferred"
+  },
+  "trail_estimator": "cv_kf_v1/online"
+}

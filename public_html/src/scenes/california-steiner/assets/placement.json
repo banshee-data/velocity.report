@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "export": "placement",
+  "site": "california-steiner",
+  "state": "placed",
+  "purpose": "Where this scene's sensor frame sits in its site frame and in the city frame of Gerardus's city tiles, from the pose an operator accepted for the site's scan. Placement and provenance only; the scene's own files stay in the sensor frame.",
+  "record": {
+    "record_id": "gms:01M9HB92B5DASFQ3HY2WND0QR5",
+    "registration_state": "registered",
+    "pose_source": "icp",
+    "model_id": "sha256:d52e5336477a8994b6d9c0e20d15554dfb7a2b7af2667e09f501fd6ddd059370",
+    "bundle_id": "sha256:5d21da2bd9c994e6a1f7ea5914002f16d24137af97ed79e48c306b5258200e37",
+    "reviewed_at": "2026-12-11T01:25:28.549525Z",
+    "sigma_horizontal_m": 0.004,
+    "sigma_heading_deg": 0.004,
+    "check": {
+      "method": "share of wall and kerb edge samples with a settled-background point in the same or a neighbouring 0.25 m voxel, at the pose and at the pose moved 2 m or turned 5 degrees; the pose passes when it scores highest, on 50 samples or more",
+      "samples": 8000,
+      "at_pose": 0.038,
+      "moved": {
+        "+2m_e+0m_n+0deg": 0.026,
+        "-2m_e+0m_n+0deg": 0.023,
+        "+0m_e+2m_n+0deg": 0.016,
+        "+0m_e-2m_n+0deg": 0.021,
+        "+0m_e+0m_n+5deg": 0.011,
+        "+0m_e+0m_n-5deg": 0.011
+      },
+      "passed": true
+    }
+  },
+  "frames": {
+    "sensor": {
+      "frame_id": "sensor/hesai-pandar40p",
+      "axes": "the scene's own frame: origin at the sensor, Z up"
+    },
+    "site": {
+      "frame_id": "site/808580c89",
+      "l16": "808580c89",
+      "origin": {
+        "lat_deg": 37.7890010604,
+        "lon_deg": -122.4361073173,
+        "navd88_m": 0.0
+      },
+      "horizontal_datum": "NAD83(2011)",
+      "vertical_datum": "NAVD88",
+      "axes": "east-north-up at the centre of the S2 L16 cell, metres, Z up"
+    },
+    "city": {
+      "format": "gerardus-city-tiles-1",
+      "origin": {
+        "lat_deg": 37.76,
+        "lon_deg": -122.44,
+        "navd88_m": 0.0
+      },
+      "horizontal_datum": "NAD83(2011)",
+      "vertical_datum": "NAVD88",
+      "navd88_zero_ellipsoidal_m": -32.2,
+      "axes": "east-north-up at the origin, metres, Z up; NAVD88 heights taken as ellipsoidal, so z falls away by the earth's curvature from the origin"
+    }
+  },
+  "matrix_layout": "4x4, row-major, metres: p_out = M[0:3][0:3] * p_in + M[0:3][3]; the last row is [0, 0, 0, 1]",
+  "sensor_to_site": {
+    "rotation_wxyz": [
+      0.678054910404,
+      0.015150751694,
+      -0.029283182063,
+      0.734271399721
+    ],
+    "translation_m": [
+      41.2132,
+      -43.3703,
+      53.3072
+    ],
+    "matrix": [
+      [
+        -0.0800239864,
+        -0.996639980741,
+        -0.017461683474,
+        41.2132
+      ],
+      [
+        0.99486533186,
+        -0.078768067451,
+        -0.063549689328,
+        -43.3703
+      ],
+      [
+        0.061960738086,
+        -0.022457522999,
+        0.997825899943,
+        53.3072
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "site_to_city": {
+    "matrix": [
+      [
+        0.999999997692,
+        -4.1630679e-05,
+        5.3691227e-05,
+        342.8812
+      ],
+      [
+        4.1603497e-05,
+        0.999999871033,
+        0.000506165087,
+        3218.8989
+      ],
+      [
+        -5.3712292e-05,
+        -0.000506162852,
+        0.999999870457,
+        -0.8239
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "sensor_to_city": {
+    "matrix": [
+      [
+        -0.080062076387,
+        -0.996637905044,
+        -0.01740546332,
+        384.099
+      ],
+      [
+        0.99489323664,
+        -0.078820888215,
+        -0.063045342966,
+        3175.5573
+      ],
+      [
+        0.061461464458,
+        -0.022364118802,
+        0.997858875081,
+        52.5031
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "heading_deg": 265.48,
+  "up_sensor": [
+    0.0619607381,
+    -0.022457523,
+    0.9978258999
+  ],
+  "marker": {
+    "source": "accepted_pose",
+    "city_enu_m": [
+      384.099,
+      3175.557,
+      52.503
+    ]
+  },
+  "generated_by": "tools/s2-archive/scene-vectors.py"
+}
