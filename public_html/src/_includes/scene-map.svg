@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 460" width="100%" role="img" aria-labelledby="scene-map-title scene-map-desc" class="scene-map">
   <title id="scene-map-title">Published LiDAR surveys</title>
-  <desc id="scene-map-desc">Each published survey shown inside the S2 level 13 cell that indexes it, with its level 10 area cell for context: Ashbury at Downey in S2 cell 80858-0ac; Haight at Divisadero in S2 cell 80858-0ac; Pierce at Haight in S2 cell 80858-0a4; Fulton at Divisadero in S2 cell 80858-0b4; California between Leon and Baker in S2 cell 80858-0cc; Broadway at Franklin in S2 cell 80858-0c4; Laguna at Eddy in S2 cell 80858-0bc; Lombard at Broderick in S2 cell 80858-0d4; Marina at Broderick in S2 cell 80858-12c; Marina between Webster and Beach in S2 cell 80858-124; Lombard at Laguna in S2 cell 80858-0dc; Columbus at North Point in S2 cell 80858-0e4; Embarcadero at Bay in S2 cell 80858-0fc; Columbus at Broadway in S2 cell 80858-0f4; van Ness at Sacramento in S2 cell 80858-0ec; Embarcadero at Broadway in S2 cell 80858-05c; Franklin at McAllister in S2 cell 80858-09c; Hyde at O'Farrell in S2 cell 80858-094; Bush at Powell in S2 cell 80858-08c; Embarcadero at Folsom in S2 cell 80858-06c; 1st at Mission in S2 cell 80858-064; Embarcadero at Bryant in S2 cell 80858-074; 3rd at Folsom in S2 cell 80858-07c; Howard at 6th in S2 cell 80858-084.</desc>
+  <desc id="scene-map-desc">Each published survey shown inside the S2 level 13 cell that indexes it, with its level 10 area cell for context: Ashbury at Downey in S2 cell 80858-0ac; Haight at Divisadero in S2 cell 80858-0ac; Pierce at Haight in S2 cell 80858-0a4; Fulton at Divisadero in S2 cell 80858-0b4; California between Leon and Baker in S2 cell 80858-0cc; Broadway at Franklin in S2 cell 80858-0c4; Laguna at Eddy in S2 cell 80858-0bc; Lombard at Broderick in S2 cell 80858-0d4; Marina at Broderick in S2 cell 80858-12c; Marina between Webster and Beach in S2 cell 80858-124; Lombard at Laguna in S2 cell 80858-0dc; Columbus at North Point in S2 cell 80858-0e4; Embarcadero at Bay in S2 cell 80858-0fc; Columbus at Broadway in S2 cell 80858-0f4; van Ness at Sacramento in S2 cell 80858-0ec; Embarcadero at Broadway in S2 cell 80858-05c; Franklin at McAllister in S2 cell 80858-09c; Hyde at O'Farrell in S2 cell 80858-094; Bush at Powell in S2 cell 80858-08c; Embarcadero at Folsom in S2 cell 80858-06c; 1st at Mission in S2 cell 80858-064; Embarcadero at Bryant in S2 cell 80858-074; 3rd at Folsom in S2 cell 80858-07c; Howard at 6th in S2 cell 80858-084; Polk at Jackson in S2 cell 80858-0ec; Scott at Clay (pre-bump) in S2 cell 80858-0cc; California at Steiner in S2 cell 80858-0cc.</desc>
   <style>
   .scene-map__frame { fill: none; stroke: currentColor; stroke-opacity: 0.18; }
   .scene-map__area { fill: currentColor; fill-opacity: 0.04; stroke: currentColor; stroke-opacity: 0.35; stroke-dasharray: 6 5; }
@@ -163,6 +163,21 @@
       <circle class="scene-map__marker" cx="473.67" cy="287.46" r="6"/>
       <text class="scene-map__title" x="473.67" y="257.46" text-anchor="middle">Howard at 6th</text>
       <text class="scene-map__token" x="473.67" y="272.46" text-anchor="middle">80858-084</text>
+    </g>
+    <g class="scene-map__site">
+      <circle class="scene-map__marker" cx="414.96" cy="213.17" r="6"/>
+      <text class="scene-map__title" x="414.96" y="183.17" text-anchor="middle">Polk at Jackson</text>
+      <text class="scene-map__token" x="414.96" y="198.17" text-anchor="middle">80858-0ec</text>
+    </g>
+    <g class="scene-map__site">
+      <circle class="scene-map__marker" cx="342.58" cy="234.08" r="6"/>
+      <text class="scene-map__title" x="342.58" y="204.08" text-anchor="middle">Scott at Clay (pre-bump)</text>
+      <text class="scene-map__token" x="342.58" y="219.08" text-anchor="middle">80858-0cc</text>
+    </g>
+    <g class="scene-map__site">
+      <circle class="scene-map__marker" cx="357.25" cy="242.29" r="6"/>
+      <text class="scene-map__title" x="357.25" y="212.29" text-anchor="middle">California at Steiner</text>
+      <text class="scene-map__token" x="357.25" y="227.29" text-anchor="middle">80858-0cc</text>
     </g>
   </g>
   <g>

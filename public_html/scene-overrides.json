@@ -18,6 +18,20 @@
       "title": "SoMa 1",
       "summary": "Eleven minutes of pedestrian-heavy traffic on Howard Street.",
       "speed_limit_mph": 25
+    },
+    "polk-jackson": {
+      "position": { "lat": 37.794289, "lon": -122.421389 },
+      "position_note": "Field-marked location. Replay placement uses the reviewed Gerardus registration."
+    },
+    "california-steiner": {
+      "position": { "lat": 37.78861, "lon": -122.43563 },
+      "position_note": "Field-marked location. Replay placement uses the reviewed Gerardus registration."
+    },
+    "scott-clay": {
+      "title": "Scott at Clay (pre-bump)",
+      "summary": "This replay ends before the sensor moved. Manual review accepted the sensor pose after the automated seed-agreement check failed. Tracks crossing either end of the retained window are excluded.",
+      "position": { "lat": 37.79021, "lon": -122.43925 },
+      "position_note": "Field-marked location. Replay placement uses the manually reviewed Gerardus pose for the pre-movement recording."
     }
   }
 }

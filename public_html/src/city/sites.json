@@ -20,8 +20,8 @@
     "navd88_zero_ellipsoidal_m": -32.2
   },
   "matrix_layout": "4x4, row-major, metres: p_out = M[0:3][0:3] * p_in + M[0:3][3]; the last row is [0, 0, 0, 1]",
-  "site_count": 25,
-  "placed_count": 24,
+  "site_count": 28,
+  "placed_count": 27,
   "sites": [
     {
       "id": "soma1",
@@ -1456,6 +1456,177 @@
             2922.478,
             2209.967,
             7.66
+          ]
+        }
+      }
+    },
+    {
+      "id": "polk-jackson",
+      "title": "Polk at Jackson",
+      "published": true,
+      "cells": {
+        "l10": "808581",
+        "l13": "808580ec",
+        "l16": "808580ea3"
+      },
+      "scene": {
+        "page": "/surveys/polk-jackson/",
+        "assets": "/surveys/polk-jackson/assets/",
+        "placement": "/surveys/polk-jackson/assets/placement.json"
+      },
+      "captures": [],
+      "recorded_on": "2026-12-07",
+      "placement": {
+        "state": "placed",
+        "record_id": "gms:01M9HB2GCTYN2MW2FRFJ2DTG9P",
+        "registration_state": "registered",
+        "heading_deg": 176.77,
+        "sensor_to_city": [
+          [
+            -0.997071162828,
+            0.056488094213,
+            0.051557651889,
+            1640.8569
+          ],
+          [
+            -0.053517884623,
+            -0.996922787944,
+            0.057278188729,
+            3804.4298
+          ],
+          [
+            0.054634533782,
+            0.054351173776,
+            0.997026086734,
+            58.1471
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ],
+        "marker": {
+          "source": "accepted_pose",
+          "city_enu_m": [
+            1640.857,
+            3804.43,
+            58.147
+          ]
+        }
+      }
+    },
+    {
+      "id": "scott-clay",
+      "title": "Scott at Clay (pre-bump)",
+      "published": true,
+      "cells": {
+        "l10": "808581",
+        "l13": "808580cc",
+        "l16": "808580ced"
+      },
+      "scene": {
+        "page": "/surveys/scott-clay/",
+        "assets": "/surveys/scott-clay/assets/",
+        "placement": "/surveys/scott-clay/assets/placement.json"
+      },
+      "captures": [],
+      "recorded_on": "2026-12-07",
+      "placement": {
+        "state": "placed",
+        "record_id": "gms:01M9HBR7PTWF80WHKJEA93T6Y9",
+        "registration_state": "manually_placed",
+        "heading_deg": 355.87,
+        "sensor_to_city": [
+          [
+            0.995893208791,
+            -0.071370483481,
+            -0.055704315552,
+            68.6238
+          ],
+          [
+            0.063342264131,
+            0.988880801975,
+            -0.134545594729,
+            3353.0608
+          ],
+          [
+            0.064687512383,
+            0.130464606595,
+            0.989340443006,
+            69.565
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ],
+        "marker": {
+          "source": "accepted_pose",
+          "city_enu_m": [
+            68.624,
+            3353.061,
+            69.565
+          ]
+        }
+      }
+    },
+    {
+      "id": "california-steiner",
+      "title": "California at Steiner",
+      "published": true,
+      "cells": {
+        "l10": "808581",
+        "l13": "808580cc",
+        "l16": "808580c89"
+      },
+      "scene": {
+        "page": "/surveys/california-steiner/",
+        "assets": "/surveys/california-steiner/assets/",
+        "placement": "/surveys/california-steiner/assets/placement.json"
+      },
+      "captures": [],
+      "recorded_on": "2026-12-07",
+      "placement": {
+        "state": "placed",
+        "record_id": "gms:01M9HB92B5DASFQ3HY2WND0QR5",
+        "registration_state": "registered",
+        "heading_deg": 265.48,
+        "sensor_to_city": [
+          [
+            -0.080062076387,
+            -0.996637905044,
+            -0.01740546332,
+            384.099
+          ],
+          [
+            0.99489323664,
+            -0.078820888215,
+            -0.063045342966,
+            3175.5573
+          ],
+          [
+            0.061461464458,
+            -0.022364118802,
+            0.997858875081,
+            52.5031
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ],
+        "marker": {
+          "source": "accepted_pose",
+          "city_enu_m": [
+            384.099,
+            3175.557,
+            52.503
           ]
         }
       }

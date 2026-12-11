@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "site": {
+    "id": "california-steiner",
+    "title": "California at Steiner"
+  },
+  "parts": [
+    {
+      "url": "./part-000/",
+      "start_seconds": 0
+    }
+  ]
+}

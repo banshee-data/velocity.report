@@ -1,0 +1,1 @@
+- Reviewed and staged [three December survey scenes](../../ui/december-survey-scene-review.md) from completed local replays, including the manually accepted Scott placement and the stable replay window used for its tracks and summaries.

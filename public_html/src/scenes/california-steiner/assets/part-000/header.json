@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "export": "tracks",
+  "site": "california-steiner",
+  "title": "California at Steiner",
+  "sensor_id": "hesai-pandar40p",
+  "frame_count": 12711,
+  "start_ns": "1796695353425163330",
+  "duration_sec": 1271.109245,
+  "frame_stride": 1,
+  "chunk_encoding": "gzip",
+  "chunk_seconds": 60,
+  "coordinate_frame": {
+    "frame_id": "site/hesai-pandar40p",
+    "reference_frame": "ENU"
+  },
+  "source_vrlog_sha256": "134af2e0d6f2e2c1e16ee55bba72c1477db3a42b24b1a4a3db7fa5c134953337",
+  "tuning_hash": "sha256:c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d",
+  "build_version": "0.5.1-pre53",
+  "build_git_sha": "45b4390bf2a20c8e0802803e5beba6d3a43efaca",
+  "generated_at": "2026-12-11T01:43:00Z",
+  "units": {
+    "length": "m",
+    "speed": "m/s",
+    "angle": "rad"
+  },
+  "coordinate_rounding_m": 0.01,
+  "evidence": {
+    "tracks": "inferred"
+  },
+  "trail_estimator": "cv_kf_v1/online"
+}
