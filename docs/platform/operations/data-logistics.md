@@ -270,7 +270,8 @@ Anything older than 8 quarters (about two years) is dropped.
   `.git/objects/pack`) that leads into the folder. So does a checkout elsewhere whose
   submodule URL (its config, or `.gitmodules` for a submodule not yet initialised) names the
   folder by absolute path, or relative to a local default remote (`url = ../supplier.git`):
-  `git submodule update --init` would fetch from it. A relative
+  `git submodule update --init` would fetch from it. Such URLs are read after Git's
+  `url.<base>.insteadOf` rewrites. A relative
   `core.hooksPath` is read from both the working tree and the git directory, where receive
   hooks run. A linked worktree that is offline still counts through its admin directory:
   its hooks, attributes, excludes and template files, and its `lfs.storage` (a relative
@@ -298,7 +299,8 @@ Anything older than 8 quarters (about two years) is dropped.
   that climbs out and comes back in by the folder's old pathname is pointed at the copy. The same
   applies to `core.worktree` in a checkout's or bare store's config. `w` refuses a changed symlink whose target depends on where
   the checkout is (absolute inside it, or relative out of it); use `l`. In each copy
-  those pointers are rewritten to the destination (the source's are never touched) and
+  those pointers are rewritten to the destination (the source's are never touched, and
+  extended attributes a rewrite drops are put back and read back) and
   checked to resolve there before the source goes; such a folder is not packed into a tar,
   which cannot be repaired. A relative `objects/info/alternates` entry that climbs out of the
   folder, even one that comes back in by the folder's old pathname, keeps the source. So does

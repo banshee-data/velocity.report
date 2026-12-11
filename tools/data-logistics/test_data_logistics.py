@@ -5123,6 +5123,32 @@ class IncomingSubmoduleUrlTests(Base):
         self.assertIn("referenced by", why)
         self.assertTrue(supplier.exists())
 
+    def test_rewritten_relative_url_keeps_its_supplier(self):
+        roots = self.tmp / "roots"
+        supplier = roots / "supplier.git"
+        consumer = roots / "consumer"
+        consumer.mkdir(parents=True)
+        git(consumer, "init", "-q")
+        git(consumer, "remote", "add", "origin", "alias:super.git")
+        git(consumer, "config", f"url.{roots}/.insteadOf", "alias:")
+        git(
+            consumer,
+            "config",
+            "--file",
+            ".gitmodules",
+            "submodule.lib.url",
+            "../supplier.git",
+        )
+        ok, why = self.remove_supplier(supplier, roots)
+        self.assertFalse(ok, why)
+        self.assertIn("referenced by", why)
+        self.assertTrue(supplier.exists())
+
+    def test_relative_url_joins_like_git_submodule(self):
+        self.assertEqual(dl._relative_url("/a/b.git", "../c.git"), "/a/c.git")
+        self.assertEqual(dl._relative_url("alias:b.git", "../c.git"), "alias:c.git")
+        self.assertEqual(dl._relative_url("/a/b", "./c"), "/a/b/c")
+
     def test_effective_file_url_keeps_its_supplier(self):
         roots = self.tmp / "roots"
         supplier = roots / "supplier"
@@ -5246,6 +5272,18 @@ class SymlinkXattrTests(Base):
         self.assertEqual(dl.repair_links(str(self.src), str(dst), ["link"]), "")
         self.assertEqual(os.readlink(dst / "link"), str(outside.resolve()))
         self.assertEqual(dl.xattrs(str(dst / "link")), {"user.keep": b"on-the-link"})
+
+    def test_restore_puts_back_an_attribute_a_repair_dropped(self):
+        dst = self.tmp / "copy"
+        rc, err = dl.copy_tree(str(self.src) + "/", str(dst))
+        self.assertEqual(rc, 0, err)
+        man = dl.manifest(str(self.src))
+        subprocess.run(
+            ["xattr", "-s", "-d", "user.keep", str(dst / "link")], check=True
+        )
+        self.assertNotIn("user.keep", dl.xattrs(str(dst / "link")))
+        self.assertEqual(dl.restore_xattrs(str(self.src), str(dst), man), "")
+        self.assertEqual(dl.compare(man, dl.manifest(str(dst))), [])
 
     def test_copy_keeps_the_symlink_attribute(self):
         dst = self.tmp / "copy"

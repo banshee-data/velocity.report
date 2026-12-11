@@ -741,6 +741,28 @@ def repair_links(src: str, dest: str, links: List[str]) -> str:
     return ""
 
 
+def restore_xattrs(src: str, dest: str, man: Dict[str, str]) -> str:
+    """Give each repaired file in dest back the extended attributes man recorded for it
+    in src, and check they read back. Returns a problem, or ""."""
+    for key, digest in man.items():
+        if XATTR_KEY not in key:
+            continue
+        rel, name = key.split(XATTR_KEY, 1)
+        p = os.path.join(dest, rel)
+        if hashlib.sha256(xattrs(p).get(name, b"\0missing")).hexdigest() == digest:
+            continue
+        value = xattrs(os.path.join(src, rel)).get(name)
+        if value is not None:
+            set_link_xattr(p, name, value)
+        got = xattrs(p).get(name)
+        if got is None or hashlib.sha256(got).hexdigest() != digest:
+            return (
+                f"a repair dropped the extended attribute {name} of {rel} in the copy "
+                "- keep the source"
+            )
+    return ""
+
+
 def _git_configs(root: str) -> List[str]:
     """config files of the repositories in root: its own and each nested checkout's
     .git/config, and each bare store's config (kept at the store's top level)."""
@@ -2998,11 +3020,14 @@ def submodule_url_references(checkout: str, marker: str) -> List[Tuple[str, str]
             continue
         for record in text.split("\0"):
             _, _, url = record.partition("\n")
+            if not url:
+                continue
             if url.startswith(("./", "../")):
-                base = _submodule_base(checkout)
-                if not base:
-                    continue
-                url = os.path.normpath(os.path.join(base, url))
+                url = _relative_url(_submodule_base(checkout), url)
+            # Apply url.<base>.insteadOf rewrites as a fetch would.
+            rc, expanded = run(["git", "ls-remote", "--get-url", url], cwd=checkout)
+            if not rc and expanded.strip():
+                url = expanded.strip()
             if url.startswith("file://"):
                 url = url[len("file://") :]
             url = os.path.expanduser(url)
@@ -3013,9 +3038,9 @@ def submodule_url_references(checkout: str, marker: str) -> List[Tuple[str, str]
 
 def _submodule_base(checkout: str) -> str:
     """What git submodule resolves a relative URL (../supplier.git) against: the
-    superproject's default remote URL (its branch's remote, else origin) when that is a
-    local path, else the superproject itself when it has no such remote. "" if the remote
-    is not local."""
+    superproject's default remote URL as configured (its branch's remote, else origin),
+    a relative local one read from the superproject, or the superproject itself when it
+    has no such remote."""
     rc, branch = run(["git", "symbolic-ref", "-q", "--short", "HEAD"], cwd=checkout)
     remote = ""
     if not rc and branch.strip():
@@ -3027,14 +3052,29 @@ def _submodule_base(checkout: str) -> str:
     url = url.strip()
     if rc or not url:
         return checkout
-    if url.startswith("file://"):
-        url = url[len("file://") :]
-    url = os.path.expanduser(url)
-    if os.path.isabs(url):
-        return url
     if url.startswith(("./", "../")):
         return os.path.normpath(os.path.join(checkout, url))
-    return ""
+    return url
+
+
+def _relative_url(base: str, rel: str) -> str:
+    """base joined with a ./ or ../ submodule URL as git submodule does: each ../ drops
+    one component of base, whether it ends at a / or at the : of a host:path URL."""
+    base = base.rstrip("/")
+    sep = "/"
+    while True:
+        if rel.startswith("./"):
+            rel = rel[2:]
+        elif rel.startswith("../"):
+            rel = rel[3:]
+            i = max(base.rfind("/"), base.rfind(":"))
+            if i < 0:
+                base, sep = ".", "/"
+            else:
+                base, sep = base[:i], base[i]
+        else:
+            break
+    return base + sep + rel
 
 
 def local_remote_references(checkout: str, marker: str) -> List[Tuple[str, str]]:
@@ -3879,6 +3919,11 @@ def _apply_step(
                     return False, problem
                 receipt["repaired_remote_urls"] = [r[0] for r in remotes]
             problem = check_local_remotes(src, t, remote_snapshot)
+            if problem:
+                return False, problem
+            # Repairs rewrite files (git config, alternates, links) after the copy
+            # was verified; put back any extended attribute a rewrite dropped.
+            problem = restore_xattrs(src, t, src_man)
             if problem:
                 return False, problem
         if git and git.worktree:
