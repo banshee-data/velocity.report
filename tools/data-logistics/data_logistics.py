@@ -2355,17 +2355,29 @@ def changed_since(root: str, start: float) -> List[str]:
     return out
 
 
+class WorktreeRemovalRefused(RuntimeError):
+    """Git did not authorise removal of the selected linked worktree."""
+
+
 def remove(c_path: str, git: Optional[dict]) -> None:
     """Remove a folder; a linked worktree goes through git so its admin entry goes too."""
-    if git and git.get("worktree") and git.get("repo"):
+    if git and git.get("worktree"):
+        repo = git.get("repo")
+        if not repo:
+            raise WorktreeRemovalRefused(
+                "cannot identify the linked worktree repository; no filesystem fallback"
+            )
         rc, _ = run(
-            ["git", "-C", git["repo"], "worktree", "remove", "--force", c_path],
+            ["git", "-C", repo, "worktree", "remove", "--force", c_path],
             timeout=600,
         )
         # No repository-wide prune: it would also drop the registration and index of any
         # other, unlocked worktree that is offline for now. remove already unregistered it.
-        if rc == 0 and not os.path.exists(c_path):
-            return
+        if rc or os.path.lexists(c_path):
+            raise WorktreeRemovalRefused(
+                "Git refused to remove the linked worktree; check its lock and status"
+            )
+        return
     for d, dirs, _ in os.walk(
         c_path
     ):  # read-only trees (Go module cache) need write bits
@@ -3848,7 +3860,10 @@ def _apply_step(
         stranded = [reason for _, reason in nested_checkouts(src) if reason]
         if stranded:
             return False, stranded[0]
-    remove(src, asdict(git) if git else None)
+    try:
+        remove(src, asdict(git) if git else None)
+    except WorktreeRemovalRefused as e:
+        return False, str(e)
     receipt["removed"] = dt.datetime.now().isoformat(timespec="seconds")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     with open(STATE_DIR / "receipts.jsonl", "a") as f:

@@ -298,6 +298,28 @@ class MoveTests(Base):
         )
         self.assertNotIn("linked", out.stdout)
 
+    def test_locked_linked_worktree_cannot_be_removed_by_filesystem_fallback(self):
+        work = self.repo_with_remote("main-repo")
+        wt = self.tmp / "roots/locked"
+        git(work, "worktree", "add", "-q", "--detach", str(wt), "HEAD")
+        git(work, "worktree", "lock", "--reason", "keep for later", str(wt))
+        g = dl.git_info(str(wt), NO_PRS)
+        ok, why = dl.apply_step(
+            dl.Step(str(wt), "delete", dl.asdict(g)), "", "", snapshot=NOBODY
+        )
+        self.assertFalse(ok, why)
+        self.assertIn("Git refused to remove", why)
+        self.assertTrue(wt.is_dir())
+        entries = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.assertIn(f"worktree {wt}\n", entries)
+        self.assertIn("locked keep for later", entries)
+
     def test_delete_refuses_a_plain_folder_the_plan_called_git(self):
         g = dl.asdict(dl.GitInfo(branch="b"))
         ok, why = dl.apply_step(
