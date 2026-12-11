@@ -186,7 +186,9 @@ actor ComparisonRecording {
         if hasSecurityScope { directory.stopAccessingSecurityScopedResource() }
     }
 
-    func sample(for baseline: ComparisonSourceFrame) throws -> ComparisonSample {
+    func sample(
+        for baseline: ComparisonSourceFrame, dashSupport: Bool = false
+    ) throws -> ComparisonSample {
         guard let entries = index[baseline.rotation] else { return .noRotation }
         // A background snapshot can share an index instant. Never pick an
         // arbitrary foreground frame when a recording has duplicate rotations.
@@ -212,7 +214,7 @@ actor ComparisonRecording {
             !baseline.packetKeys.isEmpty
         else { return .missingPackets }
         guard frame.pointCloud.packetKeys == baseline.packetKeys else { return .differentPackets }
-        return .matched(ComparisonGeometry(frame: frame))
+        return .matched(ComparisonGeometry(frame: frame, dashSupport: dashSupport))
     }
 
     struct Presentation: Sendable {
@@ -225,9 +227,10 @@ actor ComparisonRecording {
     }
 
     func presentation(
-        for target: ComparisonSourceFrame, baselineTracks: TrackSet?, mode: ComparisonMode
+        for target: ComparisonSourceFrame, baselineTracks: TrackSet?, mode: ComparisonMode,
+        hiddenTrackIDs: Set<String> = []
     ) throws -> Presentation {
-        let sample = try sample(for: target)
+        let sample = try sample(for: target, dashSupport: mode == .overlap)
         guard case .matched(let geometry) = sample else {
             return Presentation(status: sample.label)
         }
@@ -244,7 +247,8 @@ actor ComparisonRecording {
             if let baselineTracks,
                 let (overlay, change) = geometry.diff(
                     from: ComparisonGeometry(
-                        tracks: baselineTracks, time: target.rotation.timestampNanos))
+                        tracks: baselineTracks, time: target.rotation.timestampNanos,
+                        hiddenTrackIDs: hiddenTrackIDs))
             {
                 presentation.overlay = overlay
                 presentation.change = change

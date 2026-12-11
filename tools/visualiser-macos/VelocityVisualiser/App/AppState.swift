@@ -1698,7 +1698,7 @@ private let logger = DevLogger(category: "AppState")
     /// Computes progress for the UI and passes the raw timestamp through
     /// to the gRPC seek RPC — avoiding the lossy nanos→progress→nanos
     /// round-trip that `seek(to: progress)` would perform.
-    func seekToTimestamp(_ timestampNanos: Int64) {
+    func seekToTimestamp(_ timestampNanos: Int64, onSeekAccepted: ((UInt64) -> Void)? = nil) {
         guard hasValidTimelineRange, logEndTimestamp > logStartTimestamp else { return }
         let clamped = max(logStartTimestamp, min(logEndTimestamp, timestampNanos))
         let progress =
@@ -1706,10 +1706,12 @@ private let logger = DevLogger(category: "AppState")
         logger.info(
             "seekToTimestamp(\(timestampNanos)) — clamped=\(clamped) progress=\(String(format: "%.4f", progress)) logRange=[\(self.logStartTimestamp)…\(self.logEndTimestamp)]"
         )
-        seek(to: progress, rawTimestamp: clamped)
+        seek(to: progress, rawTimestamp: clamped, onSeekAccepted: onSeekAccepted)
     }
 
-    func seek(to progress: Double, rawTimestamp: Int64? = nil) {
+    func seek(
+        to progress: Double, rawTimestamp: Int64? = nil, onSeekAccepted: ((UInt64) -> Void)? = nil
+    ) {
         logger.debug(
             "seek(to: \(progress)) called — mode=\(self.displayPlaybackMode.rawValue) seekable=\(self.isSeekable) hasValidRange=\(self.hasValidTimelineRange) hasFrameProgress=\(self.hasFrameIndexProgress) busy=\(self.playbackControlsBusy) inFlight=\(String(describing: self.inFlightPlaybackCommand))"
         )
@@ -1782,6 +1784,7 @@ private let logger = DevLogger(category: "AppState")
                     seekAck = try await client.seek(toFrame: targetFrame)
                 }
                 self.applyPlaybackAck(seekAck)
+                onSeekAccepted?(seekAck.currentFrameID)
 
                 if wasFinished {
                     // The server pauses at EOF and stays alive, so a seek +
@@ -2030,13 +2033,14 @@ private let logger = DevLogger(category: "AppState")
         updateAdmittedTracks()
 
         // Compute hidden track IDs before forwarding to renderer
+        let hiddenTrackIDs: Set<String>
         if hasActiveFilters {
-            let visibleIDs = filteredTrackIDs
             let allIDs = Set(frame.tracks?.tracks.map { $0.trackID } ?? [])
-            renderer?.hiddenTrackIDs = allIDs.subtracting(visibleIDs)
+            hiddenTrackIDs = allIDs.subtracting(filteredTrackIDs)
         } else {
-            renderer?.hiddenTrackIDs = []
+            hiddenTrackIDs = []
         }
+        renderer?.hiddenTrackIDs = hiddenTrackIDs
 
         // Set renderer flags before updateFrame so filtering is applied during rendering
         renderer?.showClusters = showClusters  // M4: Update cluster toggle
@@ -2102,7 +2106,7 @@ private let logger = DevLogger(category: "AppState")
         if renderer == nil {
             applyFrameStateUpdate(
                 frame: frame, instantFPS: instantFPS, newCacheStatus: newCacheStatus,
-                newLabels: newLabels, generation: eventGeneration)
+                newLabels: newLabels, hiddenTrackIDs: hiddenTrackIDs, generation: eventGeneration)
         } else if updateComparisonCursor || frameCount == 0
             || uiNow - lastUIUpdateClock >= minUIInterval
         {
@@ -2111,7 +2115,8 @@ private let logger = DevLogger(category: "AppState")
                 guard let self else { return }
                 self.applyFrameStateUpdate(
                     frame: frame, instantFPS: instantFPS, newCacheStatus: newCacheStatus,
-                    newLabels: newLabels, generation: eventGeneration)
+                    newLabels: newLabels, hiddenTrackIDs: hiddenTrackIDs,
+                    generation: eventGeneration)
             }
         }
 
@@ -2124,7 +2129,7 @@ private let logger = DevLogger(category: "AppState")
     /// Called from a deferred Task to avoid AttributeGraph cycles.
     private func applyFrameStateUpdate(
         frame: FrameBundle, instantFPS: Double, newCacheStatus: String,
-        newLabels: [MetalRenderer.TrackScreenLabel], generation: UInt64
+        newLabels: [MetalRenderer.TrackScreenLabel], hiddenTrackIDs: Set<String>, generation: UInt64
     ) {
         guard generation == playbackStateGeneration else {
             logger.debug("Skipping stale deferred frame update for generation \(generation)")
@@ -2308,7 +2313,7 @@ private let logger = DevLogger(category: "AppState")
 
         // Use the very frame that updated the primary cursor. A comparison
         // result must never advance past the time shown on the shared timeline.
-        runComparison.receive(frame)
+        runComparison.receive(frame, hiddenTrackIDs: hiddenTrackIDs)
 
         // Detect replay completion from frame metadata.  This is more reliable
         // than waiting for gRPC stream termination, which may never propagate

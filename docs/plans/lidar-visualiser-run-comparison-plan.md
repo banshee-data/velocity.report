@@ -68,7 +68,8 @@ In the right-hand browser, **Overlap** keeps A's ordinary rendering with dashed 
 boxes and trails. **Diff** draws A-only segments in solid cyan, B-only segments in dashed
 amber and shared segments in muted grey. The browser shows exact segment counts. Diff
 compares finite box edges and recorded trail segments, including their multiplicity, after
-exact input matching. Track IDs are local to each run. Segment equality establishes
+exact input matching. Support-dependent dashes are applied in Overlap. Diff keeps the
+recorded counts and honours A's track filters in the scene. Track IDs are local to each run. Segment equality establishes
 geometric overlap at one instant. Track correspondence, support differences, tolerances
 and numerical deltas still require separate tools. If either side lacks a track payload,
 the current A scene remains visible and the browser names the missing output.
@@ -76,7 +77,8 @@ the current A scene remains visible and the browser names the missing output.
 The strip under the existing transport shows the two recording spans and marks
 shared-detection reports by capture time. Spans show the header bounds. The current
 rotation status identifies exact coverage and gaps. Click a flag or use the previous and
-next buttons to seek the existing playhead. The app reads the local VRLOG filter sidecars
+next buttons to seek the existing playhead. If A has a gap at a flag timestamp, navigation
+continues from the selected flag while playback shows the next A rotation. The app reads the local VRLOG filter sidecars
 off the main thread. B uses the selected folder. For A, the app tries the active replay
 path and offers **Open A Evidence…** if the original folder is elsewhere. The selected
 folder's header digest must match the active replay. A missing row is unknown. A

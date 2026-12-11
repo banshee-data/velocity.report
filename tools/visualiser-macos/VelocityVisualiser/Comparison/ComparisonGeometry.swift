@@ -73,14 +73,19 @@ struct ComparisonGeometry: Sendable {
         }
     }
 
+    private struct DrawSegment: Sendable {
+        let edge: Segment
+        var visible = true
+    }
+
     let hasTracks: Bool
     let trackCount: Int
     let trailCount: Int
-    private let boxes: [Segment]
-    private let trails: [Segment]
+    private let boxes: [DrawSegment]
+    private let trails: [DrawSegment]
     private let trailOpacity: [Float]
 
-    init(frame: Velocity_Visualiser_V1_FrameBundle) {
+    init(frame: Velocity_Visualiser_V1_FrameBundle, dashSupport: Bool = false) {
         let tracks = frame.tracks.tracks.filter { !$0.trackID.isEmpty && $0.state != .deleted }
         self.init(
             hasTracks: frame.hasTracks, ids: tracks.map(\.trackID),
@@ -90,11 +95,13 @@ struct ComparisonGeometry: Sendable {
                         track.bboxCenterValid ? track.bboxCenterX : track.x,
                         track.bboxCenterValid ? track.bboxCenterY : track.y, track.z),
                     dimensions: SIMD3(track.bboxLength, track.bboxWidth, track.bboxHeight),
-                    heading: track.bboxHeadingRad != 0 ? track.bboxHeadingRad : track.headingRad)
-            }, trails: frame.tracks.trails.map(TrackTrail.init(recorded:)), time: frame.timestampNs)
+                    heading: track.bboxHeadingRad != 0 ? track.bboxHeadingRad : track.headingRad
+                ).map { DrawSegment(edge: $0) }
+            }, trails: frame.tracks.trails.map(TrackTrail.init(recorded:)), time: frame.timestampNs,
+            dashSupport: dashSupport)
     }
 
-    init(tracks set: TrackSet, time: Int64) {
+    init(tracks set: TrackSet, time: Int64, hiddenTrackIDs: Set<String> = []) {
         let tracks = set.tracks.filter { !$0.trackID.isEmpty && $0.state != .deleted }
         self.init(
             hasTracks: true, ids: tracks.map(\.trackID),
@@ -102,12 +109,14 @@ struct ComparisonGeometry: Sendable {
                 Self.box(
                     at: SIMD3(track.boxCentreX, track.boxCentreY, track.z),
                     dimensions: SIMD3(track.bboxLength, track.bboxWidth, track.bboxHeight),
-                    heading: track.bboxHeadingRad != 0 ? track.bboxHeadingRad : track.headingRad)
-            }, trails: set.trails, time: time)
+                    heading: track.bboxHeadingRad != 0 ? track.bboxHeadingRad : track.headingRad
+                ).map { DrawSegment(edge: $0, visible: !hiddenTrackIDs.contains(track.trackID)) }
+            }, trails: set.trails, time: time, dashSupport: false, hiddenTrackIDs: hiddenTrackIDs)
     }
 
     private init(
-        hasTracks: Bool, ids: [String], boxes: [Segment], trails: [TrackTrail], time: Int64
+        hasTracks: Bool, ids: [String], boxes: [DrawSegment], trails: [TrackTrail], time: Int64,
+        dashSupport: Bool, hiddenTrackIDs: Set<String> = []
     ) {
         self.hasTracks = hasTracks
         trackCount = ids.count
@@ -115,20 +124,23 @@ struct ComparisonGeometry: Sendable {
         let visibleIDs = Set(ids)
         trailCount = trails.count { visibleIDs.contains($0.trackID) }
         let edges = TrailGeometry.edges(
-            trails: trails, visibleIDs: visibleIDs, timestampNanos: time)
-        self.trails = edges.map { Segment($0.start, $0.end) }
+            trails: trails, visibleIDs: visibleIDs, timestampNanos: time, dashSupport: dashSupport)
+        self.trails = edges.map {
+            DrawSegment(
+                edge: Segment($0.start, $0.end), visible: !hiddenTrackIDs.contains($0.trackID))
+        }
         trailOpacity = edges.map { min(1, 0.35 + $0.alpha) }
     }
 
     func overlap() -> ComparisonOverlay {
         var overlay = ComparisonOverlay()
-        for edge in boxes {
-            edge.draw(
+        for segment in boxes {
+            segment.edge.draw(
                 asBox: true, dashed: true, colour: ComparisonOverlay.candidateColour, opacity: 0.95,
                 into: &overlay.boxLines)
         }
-        for (edge, opacity) in zip(trails, trailOpacity) {
-            edge.draw(
+        for (segment, opacity) in zip(trails, trailOpacity) {
+            segment.edge.draw(
                 asBox: false, dashed: true, colour: ComparisonOverlay.candidateColour,
                 opacity: opacity, into: &overlay.trailLines)
         }
@@ -145,25 +157,31 @@ struct ComparisonGeometry: Sendable {
     }
 
     private static func diff(
-        _ a: [Segment], _ b: [Segment], asBox: Bool, into output: inout [Float],
+        _ a: [DrawSegment], _ b: [DrawSegment], asBox: Bool, into output: inout [Float],
         change: inout ComparisonChange
     ) {
-        var remaining = Dictionary(b.map { ($0, 1) }, uniquingKeysWith: +)
-        for edge in a {
+        var remaining = Dictionary(b.map { ($0.edge, 1) }, uniquingKeysWith: +)
+        // A visible copy claims coincident B geometry first. A hidden copy
+        // still contributes to the recorded counts and consumes its match.
+        for segment in a.filter(\.visible) + a.filter({ !$0.visible }) {
+            let edge = segment.edge
             if let copies = remaining[edge], copies > 0 {
                 remaining[edge] = copies - 1
                 change.shared += 1
+                guard segment.visible else { continue }
                 edge.draw(
                     asBox: asBox, dashed: false, colour: ComparisonOverlay.sharedColour,
                     opacity: 0.27, into: &output)
             } else {
                 change.onlyA += 1
+                guard segment.visible else { continue }
                 edge.draw(
                     asBox: asBox, dashed: false, colour: ComparisonOverlay.baselineColour,
                     opacity: 1, into: &output)
             }
         }
-        for edge in b {
+        for segment in b {
+            let edge = segment.edge
             guard let copies = remaining[edge], copies > 0 else { continue }
             remaining[edge] = copies - 1
             change.onlyB += 1

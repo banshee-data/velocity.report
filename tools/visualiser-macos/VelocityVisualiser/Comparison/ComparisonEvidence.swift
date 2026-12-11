@@ -142,3 +142,18 @@ struct ComparisonEvent: Identifiable, Sendable {
         }
     }
 }
+
+/// A timestamp seek can land on the next A rotation when a diagnostic falls
+/// in a gap. Advance from the selected diagnostic while the cursor is there.
+struct ComparisonFlagSelection {
+    let requested: Int64
+    let landedFrameIndex: UInt64
+
+    func anchor(at cursor: Int64, frameIndex: UInt64) -> Int64 {
+        frameIndex == landedFrameIndex ? requested : cursor
+    }
+
+    func isInGap(at cursor: Int64, frameIndex: UInt64) -> Bool {
+        frameIndex == landedFrameIndex && requested < cursor
+    }
+}

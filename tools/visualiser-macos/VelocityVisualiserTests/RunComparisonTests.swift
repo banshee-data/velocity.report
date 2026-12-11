@@ -227,8 +227,18 @@ final class RunComparisonTests: XCTestCase {
         XCTAssertEqual(app.currentFrame?.playbackInfo?.recordingPath, activePath)
         XCTAssertEqual(app.currentFrame?.playbackInfo?.replayEpoch, activeEpoch)
         XCTAssertTrue(app.showComparisonBrowser)
-        app.seekToTimestamp(timestamp)
-        try await waitFor("return to rotation 12301") { settled(at: 12301) }
+        var gapSelection: ComparisonFlagSelection?
+        app.seekToTimestamp(timestamp - 1) { index in
+            gapSelection = ComparisonFlagSelection(
+                requested: timestamp - 1, landedFrameIndex: index)
+        }
+        try await waitFor("seek just before rotation 12301 and receive its index") {
+            settled(at: 12301) && gapSelection != nil
+        }
+        XCTAssertTrue(
+            try XCTUnwrap(gapSelection).isInGap(
+                at: app.currentTimestamp, frameIndex: app.currentFrameIndex))
+
     }
 
     @MainActor private func waitFor(

@@ -48,6 +48,7 @@ struct TrailEdge: Equatable {
     var end: SIMD3<Float>
     var style: TrailStyle
     var alpha: Float
+    var trackID: String = ""
 }
 
 enum TrailGeometry {
@@ -58,7 +59,8 @@ enum TrailGeometry {
     /// Fresh reconstruction makes seeks and normal playback identical. No
     /// extrapolation, cross-identity joins or unrecorded support is invented.
     static func edges(
-        trails: [TrackTrail], visibleIDs: Set<String>, timestampNanos: Int64
+        trails: [TrackTrail], visibleIDs: Set<String>, timestampNanos: Int64,
+        dashSupport: Bool = true
     ) -> [TrailEdge] {
         var result: [TrailEdge] = []
         let counts = Dictionary(trails.map { ($0.trackID, 1) }, uniquingKeysWith: +)
@@ -95,7 +97,8 @@ enum TrailGeometry {
                 let progress = elapsedOverflows ? 1 : min(1, max(0, Float(elapsed) / Float(span)))
                 append(
                     start: position(prior), end: position(point), style: style(prior, point),
-                    alpha: 0.1 + 0.7 * progress, to: &local, limit: maxEdges - result.count)
+                    alpha: 0.1 + 0.7 * progress, trackID: trail.trackID, dashSupport: dashSupport,
+                    to: &local, limit: maxEdges - result.count)
             }
             result.append(contentsOf: local)
             if result.count >= maxEdges { break }
@@ -131,15 +134,16 @@ enum TrailGeometry {
     }
 
     private static func append(
-        start: SIMD3<Float>, end: SIMD3<Float>, style: TrailStyle, alpha: Float,
-        to edges: inout [TrailEdge], limit: Int
+        start: SIMD3<Float>, end: SIMD3<Float>, style: TrailStyle, alpha: Float, trackID: String,
+        dashSupport: Bool, to edges: inout [TrailEdge], limit: Int
     ) {
         guard edges.count < limit else { return }
         let delta = end - start
         let distance = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).squareRoot()
         guard distance.isFinite, distance > 0 else { return }
-        if !style.dashed {
-            edges.append(TrailEdge(start: start, end: end, style: style, alpha: alpha))
+        if !dashSupport || !style.dashed {
+            edges.append(
+                TrailEdge(start: start, end: end, style: style, alpha: alpha, trackID: trackID))
             return
         }
         // Disconnected world-distance dash geometry works with the ordinary
@@ -150,7 +154,8 @@ enum TrailGeometry {
             edges.append(
                 TrailEdge(
                     start: start + delta * (offset / distance),
-                    end: start + delta * (stop / distance), style: style, alpha: alpha))
+                    end: start + delta * (stop / distance), style: style, alpha: alpha,
+                    trackID: trackID))
             offset += 0.55
         }
     }

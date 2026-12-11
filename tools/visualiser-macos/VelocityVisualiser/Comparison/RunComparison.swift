@@ -52,6 +52,7 @@ import Foundation
     private var isVisible = false
     private var baseline: ComparisonSourceFrame?
     private var baselineTracks: TrackSet?
+    private var baselineHiddenTrackIDs: Set<String> = []
     private var baselinePath = ""
     private var evidenceTasks: [Run: Task<Void, Never>] = [:]
     private var reader: ComparisonRecording?
@@ -71,7 +72,7 @@ import Foundation
         }
     }
 
-    func receive(_ frame: FrameBundle) {
+    func receive(_ frame: FrameBundle, hiddenTrackIDs: Set<String> = []) {
         if frame.frameType == .background {
             if let baseline, let playback = frame.playbackInfo,
                 playback.sourceMode != .vrlog
@@ -85,7 +86,7 @@ import Foundation
             if baseline != nil { resetBaseline() }
             return
         }
-        guard baseline != target else { return }
+        guard baseline != target || baselineHiddenTrackIDs != hiddenTrackIDs else { return }
         if baseline?.recordingHeaderSHA != target.recordingHeaderSHA { clearEvidence(.a) }
         if let baseline,
             target.recordingHeaderSHA != baseline.recordingHeaderSHA
@@ -95,6 +96,7 @@ import Foundation
         }
         baseline = target
         baselineTracks = frame.tracks
+        baselineHiddenTrackIDs = hiddenTrackIDs
         let path = frame.playbackInfo?.recordingPath ?? ""
         baselinePath = path
         let name = path.isEmpty ? "Active replay" : URL(fileURLWithPath: path).lastPathComponent
@@ -108,6 +110,7 @@ import Foundation
     func resetBaseline() {
         baseline = nil
         baselineTracks = nil
+        baselineHiddenTrackIDs = []
         baselinePath = ""
         clearEvidence(.a)
         baselineName = nil
@@ -229,12 +232,13 @@ import Foundation
         let version = revision
         let mode = mode
         let tracks = mode == .diff ? baselineTracks : nil
+        let hiddenTrackIDs = baselineHiddenTrackIDs
         // Coalesce superseded seeks before reading another frame from disk.
         worker = Task { [weak self] in
             let presentation: ComparisonRecording.Presentation
             do {
                 presentation = try await reader.presentation(
-                    for: target, baselineTracks: tracks, mode: mode)
+                    for: target, baselineTracks: tracks, mode: mode, hiddenTrackIDs: hiddenTrackIDs)
             } catch {
                 presentation = ComparisonRecording.Presentation(status: error.localizedDescription)
             }

@@ -48,6 +48,34 @@ final class ComparisonDiffTests: XCTestCase {
         XCTAssertNil(ComparisonGeometry(frame: .init()).diff(from: a))
     }
 
+    func testDiffCountsUndashedSupportAndKeepsHiddenGeometryOutOfTheOverlay() throws {
+        let a = TrackSet(tracks: [track("a")], trails: [trail("a")])
+        var bTrail = trail("b")
+        bTrail.points[1].support = "coasted"
+        let b = TrackSet(tracks: [track("b")], trails: [bTrail])
+        let candidate = ComparisonGeometry(tracks: b, time: 200)
+        let baseline = ComparisonGeometry(tracks: a, time: 200, hiddenTrackIDs: ["a"])
+        let (sharedOverlay, changed) = try XCTUnwrap(candidate.diff(from: baseline))
+        XCTAssertEqual(changed, ComparisonChange(onlyA: 0, onlyB: 0, shared: 13))
+        XCTAssertTrue(sharedOverlay.boxLines.isEmpty)
+        XCTAssertTrue(sharedOverlay.trailLines.isEmpty)
+
+        let empty = ComparisonGeometry(tracks: TrackSet(), time: 200)
+        let (removedOverlay, removed) = try XCTUnwrap(empty.diff(from: baseline))
+        XCTAssertEqual(removed.onlyA, 13)
+        XCTAssertTrue(removedOverlay.boxLines.isEmpty)
+        XCTAssertTrue(removedOverlay.trailLines.isEmpty)
+    }
+
+    func testFlagNavigationAnchorsAtSelectedGapAndFollowsLaterTransport() {
+        let selection = ComparisonFlagSelection(requested: 200, landedFrameIndex: 1)
+        XCTAssertTrue(selection.isInGap(at: 300, frameIndex: 1))
+        let flags: [Int64] = [100, 200, 400]
+        XCTAssertEqual(flags.last { $0 < selection.anchor(at: 300, frameIndex: 1) }, 100)
+        XCTAssertEqual(flags.first { $0 > selection.anchor(at: 300, frameIndex: 1) }, 400)
+        XCTAssertEqual(selection.anchor(at: 450, frameIndex: 2), 450)
+    }
+
     @MainActor func testMetalKeepsPrimaryWhenDiffBelongsToAnEarlierFrame() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let view = MTKView(frame: CGRect(x: 0, y: 0, width: 640, height: 480), device: device)

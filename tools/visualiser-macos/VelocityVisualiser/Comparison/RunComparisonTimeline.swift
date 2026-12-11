@@ -29,13 +29,21 @@ struct RunComparisonLegend: View {
 struct RunComparisonTimeline: View {
     @EnvironmentObject var appState: AppState
     @ObservedObject var comparison: RunComparison
+    @State private var flagSelection: ComparisonFlagSelection?
 
     var body: some View {
         let start = appState.logStartTimestamp
         let end = appState.logEndTimestamp
-        if comparison.baselineRotation != nil, end > start, let recording = comparison.recording {
+        if let rotation = comparison.baselineRotation, end > start,
+            let recording = comparison.recording
+        {
             let events = comparison.events.filter { $0.time >= start && $0.time <= end }
-            let now = appState.currentTimestamp
+            let now = rotation.timestampNanos
+            let frameIndex = appState.currentFrameIndex
+            let selection = flagSelection.flatMap { flag in
+                events.contains { $0.time == flag.requested } ? flag : nil
+            }
+            let eventCursor = selection?.anchor(at: now, frameIndex: frameIndex) ?? now
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("A span")
@@ -104,33 +112,46 @@ struct RunComparisonTimeline: View {
                                 to: location.x, width: geometry.size.width - 2, start: start,
                                 end: end, events: events)
                         else { return }
-                        appState.seekToTimestamp(time)
+                        seekFlag(time)
                     }
                 }.frame(height: 38).accessibilityHidden(true).help(
                     "Capture time · A and B recording spans and shared-detection reports")
 
+                if let selection, selection.isInGap(at: now, frameIndex: frameIndex) {
+                    Label("Flag in A gap", systemImage: "flag").font(.caption2).help(
+                        "A has no frame at the selected event. Playback moved to its next frame.")
+                }
+
                 Button {
-                    if let event = events.last(where: { $0.time < now }) {
-                        appState.seekToTimestamp(event.time)
+                    if let event = events.last(where: { $0.time < eventCursor }) {
+                        seekFlag(event.time)
                     }
                 } label: {
                     Image(systemName: "chevron.left")
                 }.accessibilityLabel("Previous shared-detection flag").help(
                     "Previous shared-detection flag"
-                ).disabled(!canSeek || (events.first.map { $0.time >= now } ?? true))
+                ).disabled(!canSeek || (events.first.map { $0.time >= eventCursor } ?? true))
 
                 Button {
-                    if let event = events.first(where: { $0.time > now }) {
-                        appState.seekToTimestamp(event.time)
+                    if let event = events.first(where: { $0.time > eventCursor }) {
+                        seekFlag(event.time)
                     }
                 } label: {
                     Image(systemName: "chevron.right")
                 }.accessibilityLabel("Next shared-detection flag").help(
                     "Next shared-detection flag"
-                ).disabled(!canSeek || (events.last.map { $0.time <= now } ?? true))
+                ).disabled(!canSeek || (events.last.map { $0.time <= eventCursor } ?? true))
             }.controlSize(.small).padding(.horizontal).padding(.bottom, 6).background(
                 Color(nsColor: .controlBackgroundColor)
-            ).accessibilityIdentifier("comparison-timeline-lanes")
+            ).accessibilityIdentifier("comparison-timeline-lanes").onChange(of: frameIndex) {
+                _, index in if index != flagSelection?.landedFrameIndex { flagSelection = nil }
+            }
+        }
+    }
+
+    private func seekFlag(_ time: Int64) {
+        appState.seekToTimestamp(time) { index in
+            flagSelection = ComparisonFlagSelection(requested: time, landedFrameIndex: index)
         }
     }
 
