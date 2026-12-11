@@ -1,0 +1,6 @@
+- Made survey lane markings easier to read and shortened the opaque replay controls. Narrow fullscreen now switches between the speed trace, track list and distribution within one panel.
+- Moved wide survey telemetry into two edge cards and shortened the playback strip to leave more of the street visible on desktop and television-sized displays.
+- Kept track outlines and speed labels aligned with the WebGL canvas when fullscreen changes the scene size.
+- Scaled the survey controls for 4K, restored Marina’s overall distribution on desktop, and gave the vertical speed key its own card beneath the overall distribution.
+- Aligned the desktop survey map with its controls and moved attribution above the track chart, leaving the compass at the lower right.
+- Gave the GitHub button a black background and placed the share above 30 mph after P98 in the recording card.

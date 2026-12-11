@@ -264,13 +264,14 @@ export function createTimelineStrip({
     ctx.stroke();
 
     if (hover != null) {
+      const hoverX = (hover / span) * w;
       ctx.strokeStyle = isDarkMode
         ? "rgba(255,255,255,0.35)"
         : "rgba(17, 24, 39, 0.35)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(hover, 0);
-      ctx.lineTo(hover, h);
+      ctx.moveTo(hoverX, 0);
+      ctx.lineTo(hoverX, h);
       ctx.stroke();
     }
   }
@@ -350,8 +351,8 @@ export function createTimelineStrip({
   canvas.addEventListener(
     "pointermove",
     (e) => {
-      hover = e.clientX - canvas.getBoundingClientRect().left;
       const seconds = secondsAt(e.clientX);
+      hover = seconds;
       if (trackTimelineBands) {
         const index = Math.min(
           Math.floor(seconds / bucketSeconds),

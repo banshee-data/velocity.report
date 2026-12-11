@@ -394,9 +394,13 @@ export function mountStopReview(
   const controller = new AbortController();
   const { signal } = controller;
   const find = (selector) => review.querySelector(`[data-stop-${selector}]`);
+  const legend = review.querySelector(".stop-review__legend");
+  const wideLegendSlot = root.querySelector("[data-stop-wide-legend]");
   const doc = review.ownerDocument;
   const touchLayout = doc.defaultView.matchMedia("(max-width: 1023px)");
   const distributionToggle = find("distribution-toggle");
+  const panelPicker = find("panel");
+  const trackList = find("list");
   const distributionPanel = find("distribution");
   const distributionChart = find("histogram");
   const distributionTitle = find("distribution-title");
@@ -454,12 +458,12 @@ export function mountStopReview(
     const allMetrics = [...distributions.values()];
     const scope = metric.scope(scoredSite);
     distributionContext.textContent =
-      `${scope} · ${series.count} of ${filtered.length} tracks · peak ≥${TRACK_METRIC_MIN_PEAK_MPH} mph · share by ${TRACK_METRIC_BIN_MPH} mph bin` +
+      `${scope} · ${series.count.toLocaleString("en-US")}/${filtered.length.toLocaleString("en-US")} tracks · peak ≥${TRACK_METRIC_MIN_PEAK_MPH} mph · ${TRACK_METRIC_BIN_MPH} mph bins` +
       (unavailable ? " · partial recording" : "");
     distributionChart.innerHTML = series.count
       ? histogramSvg(series, {
           width: 250,
-          height: 100,
+          height: 80,
           compact: true,
           showMph: true,
           trackNoun: "tracks with samples",
@@ -471,19 +475,32 @@ export function mountStopReview(
   }
 
   function syncLayout() {
+    const legendHost = touchLayout.matches
+      ? review
+      : (wideLegendSlot ?? review);
+    if (legend && legend.parentElement !== legendHost)
+      legendHost.append(legend);
     layout = doc.fullscreenElement?.contains(review)
       ? "fullscreen"
       : touchLayout.matches
         ? "compact"
         : "desktop";
     review.dataset.surveyReviewView = layout;
-    distributionToggle.hidden = layout !== "compact";
+    const narrowFullscreen = layout === "fullscreen" && touchLayout.matches;
+    review.toggleAttribute("data-narrow-fullscreen", narrowFullscreen);
+    panelPicker.hidden = !narrowFullscreen;
+    trackList.hidden = !narrowFullscreen || panelPicker.value !== "tracks";
+    distributionToggle.hidden = narrowFullscreen;
     distributionToggle.setAttribute(
       "aria-pressed",
-      String(layout === "compact" && showDistribution),
+      String(!narrowFullscreen && showDistribution),
     );
-    distributionPanel.hidden = layout === "compact" && !showDistribution;
-    plotPanel.hidden = layout === "compact" && showDistribution;
+    distributionPanel.hidden = narrowFullscreen
+      ? panelPicker.value !== "distribution"
+      : !showDistribution;
+    plotPanel.hidden = narrowFullscreen
+      ? panelPicker.value !== "trace"
+      : showDistribution;
     redraw();
   }
 
@@ -866,6 +883,7 @@ export function mountStopReview(
     },
     { signal },
   );
+  panelPicker.addEventListener("change", syncLayout, { signal });
   touchLayout.addEventListener("change", syncLayout, { signal });
   doc.addEventListener("fullscreenchange", syncLayout, { signal });
   syncLayout();
@@ -875,7 +893,13 @@ export function mountStopReview(
     (event) => {
       const id = event.target.closest("[data-stop-candidate]")?.dataset
         .stopCandidate;
-      selectManually(byId.get(id), true);
+      const track = byId.get(id);
+      selectManually(track, true);
+      if (track && !panelPicker.hidden) {
+        panelPicker.value = "trace";
+        syncLayout();
+        panelPicker.focus({ preventScroll: true });
+      }
     },
     { signal },
   );

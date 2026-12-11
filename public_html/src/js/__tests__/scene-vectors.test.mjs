@@ -49,7 +49,7 @@ test("crosswalk strokes keep their width and follow the ground between endpoints
 });
 
 test("lane lines, arrows and crossing paint can draw over imagery at their surveyed positions", () => {
-  const vectors = createVectorGroup({
+  const collection = {
     placement: { heading_deg: 0 },
     features: [
       feature(
@@ -69,7 +69,27 @@ test("lane lines, arrows and crossing paint can draw over imagery at their surve
         },
       ),
     ],
+  };
+  const vectors = createVectorGroup(collection, { publicSurvey: true });
+  const wireframe = createVectorGroup(collection, {
+    publicSurvey: true,
+    wireframe: true,
   });
+  for (const mark of vectors.children) {
+    const original = wireframe.getObjectByName(mark.name);
+    assert.equal(mark.material.opacity, 1);
+    assert.equal(original.material.opacity, 0.9);
+    assert.notEqual(
+      mark.material.color.getHex(),
+      original.material.color.getHex(),
+    );
+    assert.deepEqual(
+      mark.geometry.attributes.position.array,
+      original.geometry.attributes.position.array,
+    );
+    original.geometry.dispose();
+    original.material.dispose();
+  }
   const paint = createCrosswalkPaint([[0, 0, 3, 0, 1]], () => 0);
   const marks = [...vectors.children, paint];
   assert.ok(marks.some(({ name }) => name === "street_use:chevrons"));

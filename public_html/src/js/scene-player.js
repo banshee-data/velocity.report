@@ -1381,6 +1381,7 @@ export async function mountScenePlayer({
   const markDirty = () => {
     viewDirty = true;
   };
+  const rendererSize = new THREE.Vector2();
 
   function resize() {
     const w = canvas.clientWidth || 960;
@@ -1393,13 +1394,23 @@ export async function mountScenePlayer({
       : insetValue;
     sceneryFrame.radius =
       Number.parseFloat(style.getPropertyValue("--lens-card-radius")) || 0;
-    if (canvas.width !== w || canvas.height !== h) {
+    renderer.getSize(rendererSize);
+    const aspect = w / h;
+    if (
+      rendererSize.x !== w ||
+      rendererSize.y !== h ||
+      camera.aspect !== aspect
+    ) {
       renderer.setSize(w, h, false);
-      camera.aspect = w / h;
+      camera.aspect = aspect;
       camera.updateProjectionMatrix();
       markDirty();
     }
   }
+  // Fullscreen can change the canvas layout without resizing the window.
+  const canvasResize = new ResizeObserver(resize);
+  canvasResize.observe(canvas);
+  teardown.onDispose(() => canvasResize.disconnect());
   on(window, "resize", resize);
   resize();
 

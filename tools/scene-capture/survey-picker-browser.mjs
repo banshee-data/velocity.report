@@ -347,8 +347,8 @@ test("the playlist warms the incoming recording before routing inside full scree
     await map.evaluate((node) =>
       Boolean(
         node
-          .closest("[data-flight-map-slot]")
-          ?.previousElementSibling.matches(".sv-loc-controls"),
+          .closest("[data-flight-map-controls]")
+          ?.nextElementSibling.matches(".scene-stage__tool-row"),
       ),
     ),
     true,
