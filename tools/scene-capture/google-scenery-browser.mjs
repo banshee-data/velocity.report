@@ -2033,10 +2033,11 @@ test("phone controls and attribution stay in place when Vehicle chase pauses", a
       .locator('.sv-finding__text [data-speed-tone="high"]:visible')
       .isVisible(),
   );
-  assert.ok(
-    await page
-      .locator(".sv-lens__stats .sv-lens__over:visible")
-      .evaluate((node) => getComputedStyle(node).color === "rgb(249, 115, 22)"),
+  const above30 = page.locator(".sv-lens__stats .sv-lens__over:visible");
+  assert.equal(await above30.locator("dt").textContent(), "> 30 mph");
+  assert.equal(
+    await above30.evaluate((node) => getComputedStyle(node).color),
+    "rgb(239, 68, 68)",
   );
   assert.equal(
     await page.locator(".sv-lens__eyebrow:visible").textContent(),
@@ -2822,9 +2823,10 @@ test("Marina track review uses mph and trail colours and filters playback by tra
   assert.equal(await legend.locator("[data-speed-tone]").count(), 6);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-survey-review-view="compact"]').waitFor();
   await chart.waitFor({ state: "visible" });
   await checkSpeedGrid(50);
-  assert.ok(await legend.locator('[data-speed-tone="human"]').isVisible());
+  await legend.locator('[data-speed-tone="human"]').waitFor();
   await checkLayout();
   assert.ok(await survey.getByText("SURVEY", { exact: true }).isVisible());
   assert.ok(await share.isVisible());

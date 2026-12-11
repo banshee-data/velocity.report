@@ -432,7 +432,7 @@ layout: survey.njk
                 <dl class="sv-lens__stats">
                   <div class="sv-lens__p85" data-speed-tone="{{ rec.speedTones.p85 }}"><dt class="sv-mono">P85</dt><dd>{{ rec.speed.p85 | fixed1 }}</dd></div>
                   <div class="sv-lens__p98" data-speed-tone="{{ rec.speedTones.p98 }}"><dt class="sv-mono">P98</dt><dd>{{ rec.speed.p98 | fixed1 }}</dd></div>
-                  <div data-speed-tone="high"><dt class="sv-mono">&gt; {{ surveys.highSpeedThresholdMph }} mph</dt><dd>{{ rec.above30Text }}</dd></div>
+                  <div class="sv-lens__over" data-speed-tone="high"><dt class="sv-mono">&gt; {{ surveys.highSpeedThresholdMph }} mph</dt><dd>{{ rec.above30Text }}</dd></div>
                 </dl>
               </div>
               <figure class="sv-lens__chart" data-speed-bands-for="{{ rec.id }}">
