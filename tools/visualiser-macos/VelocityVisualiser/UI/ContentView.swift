@@ -60,16 +60,7 @@ struct ContentView: View {
                                 timestampNanos: appState.currentTimestamp))
 
                         if appState.showComparisonBrowser {
-                            VStack {
-                                Spacer()
-                                HStack {
-                                    Spacer()
-                                    Label("B · dashed amber", systemImage: "line.diagonal").font(
-                                        .caption
-                                    ).padding(5).background(
-                                        .regularMaterial, in: RoundedRectangle(cornerRadius: 5))
-                                }
-                            }.padding(8).allowsHitTesting(false)
+                            RunComparisonLegend(comparison: appState.runComparison)
                         }
 
                         // Track label overlay (SwiftUI text positioned over 3D tracks)
@@ -106,7 +97,10 @@ struct ContentView: View {
                             }
                         }.allowsHitTesting(false)
                     }.frame(minWidth: 400, minHeight: 300)
-                    if appState.showComparisonBrowser { PlaybackControlsView() }
+                    if appState.showComparisonBrowser {
+                        PlaybackControlsView()
+                        RunComparisonTimeline(comparison: appState.runComparison)
+                    }
                 }.frame(minWidth: 600)
 
                 if appState.showComparisonBrowser {

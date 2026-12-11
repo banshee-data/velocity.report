@@ -4,7 +4,7 @@ This proposal adds a read-only comparison mode to the macOS VelocityVisualiser. 
 the same traffic in two files, trace an output back to its recorded inputs and inspect changes in
 the existing 3D view and replay timeline.
 
-- **Status:** First native slice implemented. The linked Diff, Delta and variable views remain design proposals.
+- **Status:** Native Overlap and exact geometry Diff implemented. Delta and the variable and config browser remain next.
 - **Prototype:** [Run comparison mock-up source](../ui/design/lidar-run-comparison.html)
 - **Related:** [Visualiser workflow audit](../ui/visualiser/workspace-ux-audit.md), [immutable run configs](../lidar/operations/immutable-run-config.md) and [tracker update index](../lidar/operations/tracker-update-index.md)
 
@@ -62,9 +62,46 @@ seek-and-step test, set `TEST_RUNNER_VELOCITY_MARINA_PLAYBACK_API` and
 `TEST_RUNNER_VELOCITY_MARINA_PLAYBACK_GRPC_PORT` to an isolated server with the
 baseline registered. The test opens A there and follows it with the Metal renderer attached.
 
+## Linked Overlap and Diff
+
+In the right-hand browser, **Overlap** keeps A's ordinary rendering with dashed amber B
+boxes and trails. **Diff** draws A-only segments in solid cyan, B-only segments in dashed
+amber and shared segments in muted grey. The browser shows exact segment counts. Diff
+compares finite box edges and recorded trail segments, including their multiplicity, after
+exact input matching. Support-dependent dashes are applied in Overlap. Diff keeps the
+recorded counts and honours A's track filters in the scene. Track IDs are local to each run. Segment equality establishes
+geometric overlap at one instant. Track correspondence, support differences, tolerances
+and numerical deltas still require separate tools. If either side lacks a track payload,
+the current A scene remains visible and the browser names the missing output.
+
+The strip under the existing transport shows the two recording spans and marks
+shared-detection reports by capture time. Spans show the header bounds. The current
+rotation status identifies exact coverage and gaps. Click a flag or use the previous and
+next buttons to seek the existing playhead. If A has a gap at a flag timestamp, navigation
+continues from the selected flag while playback shows the next A rotation. The app reads the local VRLOG filter sidecars
+off the main thread. B uses the selected folder. For A, the app tries the active replay
+path and offers **Open A Evidence…** if the original folder is elsewhere. The selected
+folder's header digest must match the active replay. A missing row is unknown. A
+one-sided report label requires coverage in both sidecars and exact capture alignment
+at the current rotation.
+
+The native tests indexed 12,021 timestamped sidecar rows per run. A recorded zero
+reports and B recorded 255 reports across 248 timestamps. Diff found zero A-only
+and zero B-only box and trail segments at all 14 checked rotations. The live baseline
+replay and attached Metal renderer showed one B-only report at 12301 in the 001b
+merge interval and two at 17389 in the long-vehicle false-flag case. Seeking between these
+rotations and stepping forward and back preserved the active replay and shared cursor.
+This comparison measures the recorded outputs at the tested instants. The
+[shadow replay report](../lidar/operations/marina-shared-detection-shadow.md) explains
+the return review and distinguishes the merge from the long-vehicle false flag.
+
+Run `ComparisonDiffTests` alongside `RunComparisonTests` using the same local
+environment variables. The fixtures cover changed and coincident segments, duplicated
+geometry, missing track payloads, stale render state, and absent or truncated sidecars.
+
 ## Three linked comparison tools
 
-A single mode choice controls the scene and the timeline. Start with **Overlap** and lateral position. Selecting a
+The next slice extends the linked modes to selected variables. Start with lateral position. Selecting a
 variable changes the chart and inspector while keeping the same capture-time selection. Choosing a
 different geometry anchor changes its location readout and delta arrows together.
 
@@ -203,9 +240,9 @@ Try these interactions before choosing a build slice:
 
 After design approval:
 
-| Slice                                | Exit evidence                                                                                                                                                                                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Same-capture alignment and read path | Reopen exact frames from two local files without restarting A. Verify time and camera continuity with stride changes, missing coverage, invalid provenance and reversed A/B. Measure seek latency and memory on a representative recording before setting a budget. |
-| Linked Overlap and Diff              | Add A/B trails and boxes to the main renderer and a compact availability and event lane beneath it. Reproduce the Marina cluster merge and long-vehicle false flag at their recorded rotations. Include a no-change pair and an ambiguous correspondence.           |
-| Delta and evidence browser           | Show comparable position, jitter, lateral rate, width, speed and support deltas. Validate sign reversal, zero, units, missing data and known joins and splits on fixtures. Verify that changing browser tabs preserves the cursor, selection and range.             |
-| Wider workflow                       | Add candidate matching, enriched sidecars or more file adapters once the comparison contract holds. Trial a capture beyond Marina and measure time to a defensible return-level finding with and without comparison.                                                |
+| Slice                                | Exit evidence                                                                                                                                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Same-capture alignment and read path | Reopen exact frames from two local files without restarting A. Verify time and camera continuity with stride changes, missing coverage, invalid provenance and reversed A/B. Measure seek latency and memory on a representative recording before setting a budget.                         |
+| Linked Overlap and Diff              | Compare exact A/B box edges and trail segments in the main renderer and show recording spans and diagnostic flags under the transport. Reproduce the Marina cluster-merge and long-vehicle flags at their recorded rotations. Exercise one-sided geometry, duplicates and missing evidence. |
+| Delta and evidence browser           | Show comparable position, jitter, lateral rate, width, speed and support deltas. Validate sign reversal, zero, units, missing data and known joins and splits on fixtures. Verify that changing browser tabs preserves the cursor, selection and range.                                     |
+| Wider workflow                       | Add candidate matching, enriched sidecars or more file adapters once the comparison contract holds. Trial a capture beyond Marina and measure time to a defensible return-level finding with and without comparison.                                                                        |

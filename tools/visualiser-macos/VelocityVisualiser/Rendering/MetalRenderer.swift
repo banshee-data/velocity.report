@@ -325,6 +325,11 @@ class MetalRenderer: NSObject, MTKViewDelegate {
 
     private var comparisonPrimary: ComparisonSourceFrame?
     private var comparisonMatched: ComparisonSourceFrame?
+    private var comparisonReplacesPrimary = false
+    var comparisonDiffIsCurrent: Bool {
+        comparisonReplacesPrimary && comparisonMatched != nil
+            && comparisonPrimary == comparisonMatched
+    }
     private var comparisonBoxes: MTLBuffer?
     private var comparisonTrail: MTLBuffer?
     private var comparisonBoxVertexCount = 0
@@ -1175,9 +1180,10 @@ class MetalRenderer: NSObject, MTKViewDelegate {
 
     // MARK: - Frame Update
 
-    func setComparisonGeometry(_ geometry: ComparisonGeometry?, for matched: ComparisonSourceFrame?)
+    func setComparisonGeometry(_ geometry: ComparisonOverlay?, for matched: ComparisonSourceFrame?)
     {
         comparisonMatched = matched
+        comparisonReplacesPrimary = geometry?.replacesPrimary == true
         func buffer(_ vertices: [Float]) -> MTLBuffer? {
             guard !vertices.isEmpty else { return nil }
             return device.makeBuffer(
@@ -1879,8 +1885,8 @@ class MetalRenderer: NSObject, MTKViewDelegate {
         }
 
         // Draw track boxes (on top of clusters)
-        if showBoxes, let pipeline = boxPipeline, let boxVerts = boxVertices,
-            let instances = boxInstances, boxInstanceCount > 0
+        if showBoxes, !comparisonDiffIsCurrent, let pipeline = boxPipeline,
+            let boxVerts = boxVertices, let instances = boxInstances, boxInstanceCount > 0
         {
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(boxVerts, offset: 0, index: 0)
@@ -1907,8 +1913,8 @@ class MetalRenderer: NSObject, MTKViewDelegate {
         drawNearbySites(encoder: encoder)
 
         // Draw disconnected trail edges with support/stage colours.
-        if showTrails, let pipeline = trailPipeline, let vertices = trailVertices,
-            !trailSegments.isEmpty
+        if showTrails, !comparisonDiffIsCurrent, let pipeline = trailPipeline,
+            let vertices = trailVertices, !trailSegments.isEmpty
         {
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)

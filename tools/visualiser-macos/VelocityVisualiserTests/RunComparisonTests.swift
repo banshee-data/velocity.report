@@ -19,8 +19,8 @@ final class RunComparisonTests: XCTestCase {
         guard case .matched(let geometry) = result else { return XCTFail(result.label) }
         XCTAssertEqual(geometry.trackCount, 1)
         XCTAssertEqual(geometry.trailCount, 1)
-        XCTAssertGreaterThan(geometry.boxLines.count, 0)
-        XCTAssertGreaterThan(geometry.trailLines.count, 0)
+        XCTAssertGreaterThan(geometry.overlap().boxLines.count, 0)
+        XCTAssertGreaterThan(geometry.overlap().trailLines.count, 0)
 
         var wrong = asBaseline(frame)
         wrong.timestampNanos += 1
@@ -131,9 +131,15 @@ final class RunComparisonTests: XCTestCase {
             XCTAssertEqual(actual.trackCount, expected.trackCount, "rotation \(id)")
             XCTAssertEqual(actual.trailCount, expected.trailCount, "rotation \(id)")
             XCTAssertEqual(
-                linePairs(actual.boxLines), linePairs(expected.boxLines), "rotation \(id)")
+                linePairs(actual.overlap().boxLines), linePairs(expected.overlap().boxLines),
+                "rotation \(id)")
             XCTAssertEqual(
-                linePairs(actual.trailLines), linePairs(expected.trailLines), "rotation \(id)")
+                linePairs(actual.overlap().trailLines), linePairs(expected.overlap().trailLines),
+                "rotation \(id)")
+            let difference = try XCTUnwrap(actual.diff(from: expected)?.1)
+            XCTAssertEqual(difference.onlyA, 0, "rotation \(id)")
+            XCTAssertEqual(difference.onlyB, 0, "rotation \(id)")
+            XCTAssertGreaterThan(difference.shared, 0, "rotation \(id)")
         }
     }
 
@@ -185,6 +191,16 @@ final class RunComparisonTests: XCTestCase {
         let timestamp: Int64 = 1_788_368_632_526_881_330
         app.seekToTimestamp(timestamp)
         try await waitFor("seek to rotation 12301") { settled(at: 12301) }
+        app.runComparison.setMode(.diff)
+        try await waitFor("the exact Diff and shadow event at rotation 12301") {
+            app.runComparison.result?.change != nil && renderer.comparisonDiffIsCurrent
+                && app.runComparison.events.first { $0.time == timestamp }?.aReports == 0
+        }
+        XCTAssertEqual(app.runComparison.result?.change?.onlyA, 0)
+        XCTAssertEqual(app.runComparison.result?.change?.onlyB, 0)
+        XCTAssertEqual(
+            app.runComparison.events.first { $0.time == timestamp }?.label, "B-only flag")
+        XCTAssertEqual(app.runComparison.events.first { $0.time == timestamp }?.bReports, 1)
         XCTAssertEqual(app.currentTimestamp, timestamp)
         XCTAssertEqual(app.runComparison.result?.rotation.timestampNanos, timestamp)
         XCTAssertEqual(
@@ -195,10 +211,34 @@ final class RunComparisonTests: XCTestCase {
         try await waitFor("forward step to rotation 12302") { settled(at: 12302) }
         app.stepBackward()
         try await waitFor("backward step to rotation 12301") { settled(at: 12301) }
+        XCTAssertTrue(renderer.comparisonDiffIsCurrent)
+        XCTAssertEqual(app.runComparison.result?.change?.onlyA, 0)
+        XCTAssertEqual(app.runComparison.result?.change?.onlyB, 0)
+
+        let longVehicle: Int64 = 1_788_369_141_326_905_330
+        let flag = try XCTUnwrap(app.runComparison.events.first { $0.time == longVehicle })
+        app.seekToTimestamp(flag.time)
+        try await waitFor("seek from the diagnostic index to rotation 17389") { settled(at: 17389) }
+        XCTAssertEqual(flag.aReports, 0)
+        XCTAssertEqual(flag.bReports, 2)
+        XCTAssertEqual(app.runComparison.result?.change?.onlyA, 0)
+        XCTAssertEqual(app.runComparison.result?.change?.onlyB, 0)
         XCTAssertEqual(app.totalFrames, timelineBefore)
         XCTAssertEqual(app.currentFrame?.playbackInfo?.recordingPath, activePath)
         XCTAssertEqual(app.currentFrame?.playbackInfo?.replayEpoch, activeEpoch)
         XCTAssertTrue(app.showComparisonBrowser)
+        var gapSelection: ComparisonFlagSelection?
+        app.seekToTimestamp(timestamp - 1) { index in
+            gapSelection = ComparisonFlagSelection(
+                requested: timestamp - 1, landedFrameIndex: index)
+        }
+        try await waitFor("seek just before rotation 12301 and receive its index") {
+            settled(at: 12301) && gapSelection != nil
+        }
+        XCTAssertTrue(
+            try XCTUnwrap(gapSelection).isInGap(
+                at: app.currentTimestamp, frameIndex: app.currentFrameIndex))
+
     }
 
     @MainActor private func waitFor(
