@@ -149,6 +149,10 @@ module.exports = async function (eleventyConfig) {
   const threeVersion = JSON.parse(
     fs.readFileSync("node_modules/three/package.json", "utf8"),
   ).version;
+  const leaflet = "node_modules/leaflet";
+  const leafletVersion = JSON.parse(
+    fs.readFileSync(`${leaflet}/package.json`, "utf8"),
+  ).version;
   const { outputFiles: viewerBundles } = await require("esbuild").build({
     entryPoints: [
       "scenery/track-outline.js",
@@ -172,12 +176,22 @@ module.exports = async function (eleventyConfig) {
       },
     ],
   });
-  const digest = createHash("sha256").update(threeVersion);
+  const digest = createHash("sha256")
+    .update(threeVersion)
+    .update(leafletVersion);
   for (const bundle of viewerBundles) digest.update(bundle.contents);
   const versionInput = digest.digest("hex");
   const modulesDir = `modules/${moduleVersion("src/js", versionInput)}`;
   eleventyConfig.addGlobalData("modulesBase", `/${modulesDir}`);
   eleventyConfig.addPassthroughCopy({ "src/js": `${modulesDir}/js` });
+  for (const file of ["leaflet.js", "leaflet.css", "images"]) {
+    eleventyConfig.addPassthroughCopy({
+      [`${leaflet}/dist/${file}`]: `${modulesDir}/vendor/leaflet/${file}`,
+    });
+  }
+  eleventyConfig.addPassthroughCopy({
+    [`${leaflet}/LICENSE`]: `${modulesDir}/vendor/leaflet/LICENSE`,
+  });
   eleventyConfig.addGlobalData("googleSceneryEnabled", googleSceneryEnabled);
   eleventyConfig.addGlobalData(
     "mapsBrowserKey",

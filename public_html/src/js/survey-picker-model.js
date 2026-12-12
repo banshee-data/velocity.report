@@ -115,6 +115,8 @@ export function pickerSites(sites, origin = CITY_ORIGIN) {
         title: s.title,
         page: s.page ?? null,
         cell: s.cell ?? null,
+        lat: s.position.lat,
+        lon: s.position.lon,
         x: Math.round(x),
         y: Math.round(y),
         p50,
@@ -136,70 +138,6 @@ export function siteIdFromPath(pathname, prefix = "/") {
   if (!pathname.startsWith(base)) return null;
   const rest = pathname.slice(base.length).replace(/\/(index\.html)?$/, "");
   return /^[a-z0-9-]+$/.test(rest) ? rest : null;
-}
-
-/** Ease in and out, for the camera flight. */
-export function easeInOut(t) {
-  const c = Math.min(1, Math.max(0, t));
-  return c < 0.5 ? 4 * c * c * c : 1 - (-2 * c + 2) ** 3 / 2;
-}
-
-/** A camera pose part way between two: target, distance, azimuth, tilt. */
-export function lerpPose(a, b, t) {
-  const k = easeInOut(t);
-  const mix = (p, q) => p + (q - p) * k;
-  return {
-    x: mix(a.x, b.x),
-    y: mix(a.y, b.y),
-    distance: Math.exp(mix(Math.log(a.distance), Math.log(b.distance))),
-    azimuthDeg: mix(a.azimuthDeg, b.azimuthDeg),
-    tiltDeg: mix(a.tiltDeg, b.tiltDeg),
-    shift: mix(a.shift ?? 0, b.shift ?? 0),
-  };
-}
-
-/**
- * The overview pose that frames every pin, looking north-west. `shift` is how
- * far to move the view centre right, as a share of half the list width.
- */
-export function overviewPose(sites) {
-  if (!sites.length)
-    return {
-      x: 0,
-      y: 0,
-      distance: 9000,
-      azimuthDeg: -16,
-      tiltDeg: 50,
-      shift: 1,
-    };
-  const xs = sites.map((s) => s.x);
-  const ys = sites.map((s) => s.y);
-  const span = Math.max(
-    Math.max(...xs) - Math.min(...xs),
-    Math.max(...ys) - Math.min(...ys),
-    1000,
-  );
-  return {
-    x: (Math.max(...xs) + Math.min(...xs)) / 2,
-    y: (Math.max(...ys) + Math.min(...ys)) / 2,
-    distance: span * 1.15,
-    azimuthDeg: -16,
-    tiltDeg: 50,
-    // Centre the view right of the list panel, which covers the left edge.
-    shift: 1,
-  };
-}
-
-/** The close pose over one site, as the site page takes over. */
-export function sitePose(site) {
-  return {
-    x: site.x,
-    y: site.y,
-    distance: 420,
-    azimuthDeg: -38,
-    tiltDeg: 66,
-    shift: 0,
-  };
 }
 
 /** A site page's address under the site prefix (`/public_html/` in images). */

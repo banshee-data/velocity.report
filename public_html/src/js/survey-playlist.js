@@ -351,9 +351,15 @@ export async function mountSurveyPlaylist(
     const loadingRoute = surveyTransitRoute(from, to, radius, radius);
     const orbit = Boolean(
       outgoing.playback?.allowsSurveyFlight() &&
-      (!autoplay || startingClock.orbiting),
+      (!autoplay || startingClock.cameraMode === "aerial"),
     );
-    let loadingCountdown = !immediate && loadingRoute && orbit;
+    // With Fly off by default, an automatic handoff starts from the
+    // framed view. An active orbit can align early, but must not wait
+    // another lap once the recording ends.
+    const leaveStillView = autoplay && !startingClock?.orbiting;
+    const departNow = () =>
+      request.immediate || leaveStillView || (autoplay && outgoing.passedEnd);
+    let loadingCountdown = !departNow() && loadingRoute && orbit;
     let lastAlignment;
     const isCurrentRequest = () =>
       !disposed && !request.cancelled && location.href === address;
@@ -377,7 +383,7 @@ export async function mountSurveyPlaylist(
       discardWarmup();
     };
     function showAlignment(seconds) {
-      if (seconds === null || request.immediate || !canDepart()) {
+      if (seconds === null || departNow() || !canDepart()) {
         outgoing.setCountdown?.(null);
         return;
       }
@@ -396,7 +402,11 @@ export async function mountSurveyPlaylist(
       outgoing.setCountdown?.(seconds);
     }
     function forecastDeparture() {
-      if (!loadingCountdown || request.immediate || !canDepart()) return;
+      if (!loadingCountdown || !canDepart()) return;
+      if (departNow()) {
+        outgoing.setCountdown?.(null);
+        return;
+      }
       showAlignment(
         outgoing.playback.surveyDepartureDelay(loadingRoute.radialBearing),
       );
@@ -465,7 +475,7 @@ export async function mountSurveyPlaylist(
               citySites,
               coastlineURL: config.coastlineURL,
               alive: () => (current === incoming ? !disposed : canDepart()),
-              departNow: () => request.immediate,
+              departNow,
               showCountdown: showAlignment,
               onAlignmentReady() {
                 loadingCountdown = false;

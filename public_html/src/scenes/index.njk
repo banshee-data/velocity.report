@@ -22,33 +22,24 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
     {% if surveys.pipeline.build %}<p class="sv-mono sv-list__pipeline">pipeline <span class="sv-em">{{ surveys.pipeline.build }}</span></p>{% endif %}
   </header>
 
-  {% if surveys.featuredSite %}
-    <section class="sv-list__featured" aria-labelledby="featured-survey-title">
-      <div class="sv-stack">
-        <h2 id="featured-survey-title">{{ surveys.featuredSite.title }}</h2>
-        <p>Follow LiDAR vehicle trails across the junction, with lane overlays on Marina Boulevard and Broderick Street.</p>
-      </div>
-      <a class="sv-btn sv-btn--accent" href="{{ surveys.featuredSite.page | url }}">Open featured survey <span aria-hidden="true">→</span></a>
-    </section>
-  {% endif %}
-
   <figure class="sv-list__map">
-    <div class="sv-picker3d" data-survey-picker role="group" aria-label="San Francisco survey map">
-      <svg class="sv-picker3d__fallback" data-picker-fallback viewBox="{{ surveys.pickerMap.viewBox }}" role="img" aria-label="North-up map of San Francisco survey sites">
-        <path class="sv-picker3d__roads" d="{{ surveys.pickerMap.arterials }}" />
-        <path class="sv-picker3d__coast" d="{{ surveys.pickerMap.coastline }}" />
+    <div class="sv-survey-map" data-survey-picker role="group" aria-label="San Francisco survey map, north up">
+      <svg class="sv-survey-map__fallback" data-picker-fallback viewBox="{{ surveys.pickerMap.viewBox }}" role="img" aria-label="North-up map of San Francisco survey sites">
+        <path class="sv-survey-map__roads" d="{{ surveys.pickerMap.arterials }}" />
+        <path class="sv-survey-map__coast" d="{{ surveys.pickerMap.coastline }}" />
         {% for p in surveys.picker %}
           <circle data-speed-tone="{{ p.tone }}" cx="{{ p.x }}" cy="{{ -p.y }}" r="49"><title>{{ p.title }}</title></circle>
         {% endfor %}
       </svg>
-      <div class="sv-picker3d__label" data-picker-labels hidden aria-hidden="true">
-        <b data-label-title></b>
-        <span class="sv-mono" data-label-meta></span>
+      <div data-survey-map-viewport class="sv-survey-map__viewport" hidden></div>
+      <div data-survey-map-tools class="sv-survey-map__tools" hidden>
+        <button type="button" class="sv-chip" data-map-reset>All sites</button>
+        <button type="button" class="sv-chip" data-map-osm aria-pressed="false">OpenStreetMap</button>
       </div>
     </div>
     <figcaption class="sv-list__legend">
       {% include "speed-harm-legend.njk" %}
-      <span class="sv-mono">Pins show P50 bands. Crimson also flags a P98 above {{ surveys.highSpeedThresholdMph }} mph. <span data-picker-instructions>Stem height shows P50. Drag to turn.</span></span>
+      <span class="sv-mono">Pins show P50 bands. Crimson also flags a P98 above {{ surveys.highSpeedThresholdMph }} mph.</span>
     </figcaption>
   </figure>
 
@@ -120,11 +111,13 @@ description: Measured road-user behaviour at fixed street sites in San Francisco
   <p class="sv-note">Speeds are in mph. Percentages use each vehicle track's recorded peak. A dash marks unavailable data. Street centrelines from <a href="https://data.sf.gov/d/3psu-pn9h">San Francisco Public Works via DataSF</a>.</p>
 </div>
 
+<link rel="stylesheet" href="{{ (modulesBase + '/vendor/leaflet/leaflet.css') | url }}">
+<script defer src="{{ (modulesBase + '/vendor/leaflet/leaflet.js') | url }}"></script>
 <script type="application/json" id="survey-picker-data">{{ surveys.picker | dump | replace("<", "\\u003c") | safe }}</script>
 <script type="module">
-  import { mountSurveyPicker, pickerSupported } from "{{ (modulesBase + '/js/survey-overview.js') | url }}";
+  import { mountSurveyPicker } from "{{ (modulesBase + '/js/survey-overview.js') | url }}";
   const root = document.querySelector("[data-survey-picker]");
-  if (root && pickerSupported()) {
+  if (root && window.L) {
     mountSurveyPicker(root, {
       sites: JSON.parse(document.getElementById("survey-picker-data").textContent),
       prefix: "{{ '/' | url }}",

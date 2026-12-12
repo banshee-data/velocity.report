@@ -146,6 +146,7 @@ export async function mountSurveySite(
             ? Number(params.get("replay-time"))
             : granny?.start,
         featuredTrackId: granny?.id,
+        orbitCircuitSeconds: config.orbitCircuitSeconds,
         orbitDistanceM: captureView ? null : config.orbitDistanceM,
         compass: byId("scene-compass"),
         cameraDebug: cameraDebug ? byId("scene-camera-debug") : null,

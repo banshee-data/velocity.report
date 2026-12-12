@@ -68,7 +68,7 @@ async function homeTimelinePoint(chart, elapsed) {
   }, elapsed);
 }
 
-test("the homepage scrolls a fixed-camera replay and opts into Google on click", async (t) => {
+test("the homepage scrolls a fixed-camera replay and loads Google by default", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1000, height: 800 },
@@ -139,7 +139,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       .count(),
     0,
   );
-  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
   assert.equal(
     await page.getByRole("switch", { name: "Fly", exact: true }).count(),
     0,
@@ -163,8 +163,6 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
       .evaluate((node) => node.classList.contains("home-survey--scroll")),
     true,
   );
-  assert.equal(trace.requests.length, 0);
-  assert.equal(trace.modules.length, 0);
   assert.equal(seenVideo.length, 0);
   assert.equal(await tracks.locator(homeStatRows).count(), 0);
   const stage = page.locator("[data-home-sticky]");
@@ -211,73 +209,29 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(playBox.width, playBox.height);
   assert.equal(playBox.x, timelineBox.x);
   assert.ok(playBox.y + playBox.height <= timelineBox.y);
-  const consent = scene.locator("[data-home-google-card]");
-  const disclosure = consent.locator("#home-google-disclosure");
-  await consent.waitFor();
+  const creditBar = scene.locator("[data-home-credits]");
+  await creditBar.waitFor();
   assert.equal(await toggle.isVisible(), true);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-  assert.equal(
-    await disclosure.getByRole("link", { name: "Terms" }).isVisible(),
-    true,
-  );
-  assert.equal(
-    await disclosure.getByRole("link", { name: "Privacy" }).isVisible(),
-    true,
-  );
-  const offer = await consent.boundingBox();
-  const consentStage = await scene.boundingBox();
-  const surveyLink = await explore.boundingBox();
-  assert.ok(offer.x - consentStage.x < 24);
-  assert.ok(
-    consentStage.y + consentStage.height - (offer.y + offer.height) < 24,
-  );
-  assert.ok(offer.x + offer.width <= surveyLink.x);
-  assert.equal(trace.requests.length, 0);
-  const dismiss = consent.getByRole("button", {
-    name: "Dismiss Google imagery consent",
-  });
-  const close = await dismiss.boundingBox();
-  assert.ok(offer.x + offer.width - (close.x + close.width) < 16);
-  assert.ok(close.y - offer.y < 16);
-  await dismiss.click();
-  await consent.waitFor({ state: "hidden" });
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert.equal(
-    await toggle.evaluate((node) => node === document.activeElement),
-    true,
-  );
-  assert.equal(
-    await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    null,
-  );
-  await toggle.click();
-  await consent.waitFor();
-  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-  assert.equal(trace.requests.length, 0);
-  assert.equal(trace.modules.length, 0);
-  await consent.getByRole("button", { name: "Add Google 3D imagery" }).click();
-  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-  assert.equal(await toggle.isVisible(), true);
-  assert.equal(
-    await page.locator("#home-google-disclosure").isVisible(),
-    false,
-  );
   assert.equal(await page.getByRole("dialog").count(), 0);
-  await page.locator("[data-home-credits]").waitFor();
+  assert.equal(await page.getByText("Add Google 3D imagery").count(), 0);
+  assert.equal(
+    await creditBar.getByRole("link", { name: "Terms" }).isVisible(),
+    true,
+  );
+  assert.equal(
+    await creditBar.getByRole("link", { name: "Privacy" }).isVisible(),
+    true,
+  );
   assert.deepEqual(await anchor(), originalAnchor);
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
       .length,
     1,
   );
-  assert.match(
-    await page.locator("[data-home-credits]").textContent(),
-    /Mock Aerial Survey/,
-  );
-  assert.equal(await page.locator("[data-home-google]").isVisible(), true);
+  assert.match(await creditBar.textContent(), /Mock Aerial Survey/);
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    GOOGLE_ACK_VERSION,
+    null,
   );
   const loop = tracks.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.getAttribute("aria-pressed"), "true");
@@ -312,11 +266,9 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   await toggle.press("Space");
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await page.locator("[data-home-credits]").isVisible(), false);
-  assert.equal(await disclosure.isVisible(), false);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), GOOGLE_ACK_KEY),
-    GOOGLE_ACK_VERSION,
+    null,
   );
   const offRequestCount = trace.requests.length;
   await loop.click();
@@ -380,7 +332,16 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
     .evaluate((node) => JSON.parse(node.textContent).featuredTrack.end);
   await explore.click();
   await page.waitForURL("**/surveys/marina-broderick/?track=13");
-  await waitStatus(page, /imagery is visible/, 60_000);
+  await page
+    .locator("#scene-google-imagery:enabled")
+    .waitFor({ state: "attached" });
+  assert.equal(await page.locator("#scene-google-imagery").isChecked(), false);
+  assert.equal(
+    trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
+      .length,
+    2,
+    "automatic homepage imagery grants no permission to survey pages",
+  );
   await page
     .locator("[data-stop-review]")
     .getByRole("heading", { name: "Grandma’s speed", exact: true })
@@ -469,7 +430,7 @@ test("the homepage scrolls a fixed-camera replay and opts into Google on click",
   assert.equal(
     trace.requests.filter(({ pathname }) => pathname.endsWith("root.json"))
       .length,
-    4,
+    3,
   );
   assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   assert.equal(await toggle.isVisible(), true);
@@ -1133,7 +1094,15 @@ test("touch seeks the home timeline and debug controls compare trail cutoffs", a
     await page.getByRole("button", { name: "Play", exact: true }).isVisible(),
     true,
   );
-  assert.equal(trace.requests.length, 0);
+  assert.ok(
+    trace.requests.every(({ pathname }) => pathname.endsWith("root.json")),
+  );
+  assert.equal(
+    await page
+      .locator("[data-home-google-toggle]")
+      .getAttribute("aria-pressed"),
+    "false",
+  );
 });
 
 test("the survey flight keeps the active imagery and one Google root", async (t) => {
@@ -3247,8 +3216,6 @@ test("system themes and the responsive replay controls work at phone and desktop
   assert.equal(dark.codeButton, "rgb(0, 0, 0)");
   assert.equal(dark.fill, 0.78);
 
-  // Keep Google traffic mocked and confirm consent using the visible offer.
-  await page.locator("[data-home-google-accept]").click();
   const tiles = row.getByRole("button", { name: "Google 3D tiles" });
   await tiles.waitFor();
   await page.locator("[data-home-credits]").waitFor();
