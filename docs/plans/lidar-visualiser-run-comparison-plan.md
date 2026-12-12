@@ -4,7 +4,7 @@ This proposal adds a read-only comparison mode to the macOS VelocityVisualiser. 
 the same traffic in two files, trace an output back to its recorded inputs and inspect changes in
 the existing 3D view and replay timeline.
 
-- **Status:** Native Overlap and exact geometry Diff implemented. Delta and the variable and config browser remain next.
+- **Status:** Native Overlap, exact geometry Diff and the first Delta variables implemented. The wider evidence browser remains planned.
 - **Prototype:** [Run comparison mock-up source](../ui/design/lidar-run-comparison.html)
 - **Related:** [Visualiser workflow audit](../ui/visualiser/workspace-ux-audit.md), [immutable run configs](../lidar/operations/immutable-run-config.md) and [tracker update index](../lidar/operations/tracker-update-index.md)
 
@@ -99,9 +99,68 @@ Run `ComparisonDiffTests` alongside `RunComparisonTests` using the same local
 environment variables. The fixtures cover changed and coincident segments, duplicated
 geometry, missing track payloads, stale render state, and absent or truncated sidecars.
 
+## Native Delta and Variables
+
+Choose **Delta** in Compare, then choose an A track in the scene or the right-hand
+Variables browser. B lists exact anchors within 5 m as pairing suggestions. A
+reviewer chooses the B track even if there is only one suggestion. Multiple
+suggestions stay unresolved until that choice. Track IDs remain scoped to their
+recordings, and the link lives in the current comparison session.
+
+The chart and Variables browser use the same metric selection and the existing
+replay cursor. The first variables are along-path, cross-path and vertical
+position, and along-path jitter. The selected values appear in metres and the
+chart plots signed B − A with a zero line. **Swap A/B** reverses the calculation
+and the scene vector while retaining the active replay clock. Clicking the chart seeks
+that same clock. The read-only window covers the selected rotation
+and up to eight native rotations on either side. **Centre window here** freezes
+a new window for the same accepted pair. If A is remote, choose the corresponding
+local VRLOG through **Open A Evidence…**. The local header and centre frame must
+agree with the active replay.
+
+Every sample uses the recorded 3D online trail anchor, matching capture packets
+and the same anchor definition in both files. The path basis is the chord
+between the first and last paired observed midpoints. Positive along-path points
+in the travel direction, and positive cross-path points to its left. The axis
+requires at least 0.25 m of horizontal travel. Vertical offsets use the recorded
+anchor height. Jitter is the signed along-path residual from time-weighted linear
+interpolation between the previous and next native rotations. It requires both
+arms to have observed samples in all three rotations, with each interval at most
+500 ms. Solid traces end at gaps and resume on the next valid group. RMS uses
+the same valid jitter timestamps for both arms. The scene shows the A-to-B
+position vector or the two along-path residuals for the selected variable.
+
+### Marina validation cases
+
+The tests use the original Marina recordings identified above. The 001b owner
+window is centred on rotation 12301 and the long-vehicle window on rotation 17389.
+Both windows use 17 observed anchor pairs for position and 15 valid pairs for
+jitter. The two recorded arms have identical position and jitter values in those
+windows. RMS along-path jitter is 0.444 m per arm for 001b and 0.799 m per arm
+for the long vehicle.
+
+At 12301, the two B candidates include the coasting peer 2.508 m from 001b.
+The native replay requires the reviewer to choose a candidate before publishing
+deltas. A second window paired to the coasting peer keeps rotations 12299–12304
+unavailable, leaving seven valid jitter pairs. The owner track is absent from
+both recordings at rotation 12221, immediately before its first observation.
+Additional cases omit one B sample or a complete rotation from decoded test
+inputs to verify both edges of a gap.
+
+Reversing the actual file roles preserves the common path basis and zero
+differences. A test offsets the decoded B anchors in memory to check nonzero
+values. At the centre rotation it makes along-path, cross-path and vertical
+position differences of +1.000, +0.300 and +0.200 m, and an along-path jitter
+difference of +0.400 m. Reversing the roles flips all four signs. The native
+gRPC test confirms that choosing a pair, reversing the display order and
+stepping preserve the same replay clock and epoch.
+
+Run `ComparisonDeltaTests` together with `RunComparisonTests` with the local
+Marina environment variables above.
+
 ## Three linked comparison tools
 
-The next slice extends the linked modes to selected variables. Start with lateral position. Selecting a
+The linked modes share the selected variable and capture time. Start with lateral position. Selecting a
 variable changes the chart and inspector while keeping the same capture-time selection. Choosing a
 different geometry anchor changes its location readout and delta arrows together.
 
@@ -244,5 +303,5 @@ After design approval:
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Same-capture alignment and read path | Reopen exact frames from two local files without restarting A. Verify time and camera continuity with stride changes, missing coverage, invalid provenance and reversed A/B. Measure seek latency and memory on a representative recording before setting a budget.                         |
 | Linked Overlap and Diff              | Compare exact A/B box edges and trail segments in the main renderer and show recording spans and diagnostic flags under the transport. Reproduce the Marina cluster-merge and long-vehicle flags at their recorded rotations. Exercise one-sided geometry, duplicates and missing evidence. |
-| Delta and evidence browser           | Show comparable position, jitter, lateral rate, width, speed and support deltas. Validate sign reversal, zero, units, missing data and known joins and splits on fixtures. Verify that changing browser tabs preserves the cursor, selection and range.                                     |
+| Delta and evidence browser           | Validate position and jitter in the native viewer. Extend Variables to lateral rate, width, speed and support, and add join and split evidence once the corresponding definitions are available.                                                                                            |
 | Wider workflow                       | Add candidate matching, enriched sidecars or more file adapters once the comparison contract holds. Trial a capture beyond Marina and measure time to a defensible return-level finding with and without comparison.                                                                        |

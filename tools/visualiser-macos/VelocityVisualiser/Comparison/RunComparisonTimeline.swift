@@ -9,6 +9,12 @@ struct RunComparisonLegend: View {
                 label("A-only", colour: .cyan)
                 label("Shared", colour: .gray)
                 label("B-only", colour: .orange, dashed: true)
+            } else if comparison.mode == .delta {
+                if comparison.variable == .jitter {
+                    label("Along-path residuals", colour: .orange)
+                } else {
+                    label(comparison.deltaReversed ? "B → A" : "A → B", colour: .orange)
+                }
             } else {
                 label("B", colour: .orange, dashed: true)
             }

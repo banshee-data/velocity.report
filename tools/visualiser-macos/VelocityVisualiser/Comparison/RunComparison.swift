@@ -35,6 +35,14 @@ import Foundation
     }
 
     @Published private(set) var mode: ComparisonMode = .overlap
+    @Published private(set) var variable: ComparisonVariable = .cross
+    @Published private(set) var deltaPrimaryID: String?
+    @Published private(set) var deltaPair: ComparisonDeltaPair?
+    @Published private(set) var deltaWindow: ComparisonDeltaWindow?
+    @Published private(set) var deltaReversed = false
+    @Published private(set) var isLoadingDelta = false
+    @Published private(set) var deltaError: String?
+
     @Published private(set) var evidence: [Run: EvidenceState] = [:]
     @Published private(set) var events: [ComparisonEvent] = []
 
@@ -54,6 +62,9 @@ import Foundation
     private var baselineTracks: TrackSet?
     private var baselineHiddenTrackIDs: Set<String> = []
     private var baselinePath = ""
+    private var deltaCandidateAnchors: ComparisonAnchorSet?
+    private var deltaLoad: Task<Void, Never>?
+    private var baselineFolder: URL?
     private var evidenceTasks: [Run: Task<Void, Never>] = [:]
     private var reader: ComparisonRecording?
     private var worker: Task<Void, Never>?
@@ -87,7 +98,11 @@ import Foundation
             return
         }
         guard baseline != target || baselineHiddenTrackIDs != hiddenTrackIDs else { return }
-        if baseline?.recordingHeaderSHA != target.recordingHeaderSHA { clearEvidence(.a) }
+        if baseline?.recordingHeaderSHA != target.recordingHeaderSHA {
+            clearEvidence(.a)
+            baselineFolder = nil
+            selectDeltaTrack(nil)
+        }
         if let baseline,
             target.recordingHeaderSHA != baseline.recordingHeaderSHA
                 || target.rotation == baseline.rotation
@@ -113,6 +128,8 @@ import Foundation
         baselineHiddenTrackIDs = []
         baselinePath = ""
         clearEvidence(.a)
+        baselineFolder = nil
+        selectDeltaTrack(nil)
         baselineName = nil
         baselineRotation = nil
         invalidateSample()
@@ -140,6 +157,7 @@ import Foundation
             self.isOpening = false
             switch opened {
             case .success(let source):
+                self.clearDeltaPair()
                 self.reader = source
                 self.recording = source.info
                 self.loadEvidence(.b, directory: directory, matching: source.headerSHA)
@@ -160,6 +178,7 @@ import Foundation
         loadError = nil
         reader = nil
         recording = nil
+        clearDeltaPair()
         clearEvidence(.b)
         invalidateSample()
     }
@@ -173,7 +192,9 @@ import Foundation
 
     func openBaselineEvidence(_ directory: URL) {
         guard let baseline else { return }
+        baselineFolder = directory
         loadEvidence(.a, directory: directory, matching: baseline.recordingHeaderSHA)
+        if deltaPair != nil && deltaWindow == nil { centreDeltaWindow() }
     }
 
     func reportBaselineEvidenceError(_ error: Error) {
@@ -224,6 +245,7 @@ import Foundation
         worker?.cancel()
         worker = nil
         result = nil
+        deltaCandidateAnchors = nil
         publishGeometry?(nil, nil)
     }
 
@@ -248,11 +270,123 @@ import Foundation
                 self.fetchLatest()
                 return
             }
-            self.publishGeometry?(presentation.overlay, presentation.overlay == nil ? nil : target)
+            self.deltaCandidateAnchors = presentation.anchors
             self.result = Result(
                 rotation: target.rotation, status: presentation.status,
                 exactRotation: presentation.exactRotation, trackCount: presentation.trackCount,
                 trailCount: presentation.trailCount, change: presentation.change)
+            if mode == .delta {
+                self.renderDelta()
+            } else {
+                self.publishGeometry?(
+                    presentation.overlay, presentation.overlay == nil ? nil : target)
+            }
         }
+    }
+
+    var deltaPrimaryOptions: [String] {
+        guard let baselineRotation else { return [] }
+        let anchors = ComparisonAnchorSet(baselineTracks, at: baselineRotation.timestampNanos)
+        return anchors.points.keys.filter { !baselineHiddenTrackIDs.contains($0) }.sorted()
+    }
+
+    var deltaCandidates: [ComparisonAnchorSet.Candidate] {
+        guard let id = deltaPrimaryID, let rotation = baselineRotation, let result,
+            result.exactRotation, result.rotation == rotation, !baselineHiddenTrackIDs.contains(id),
+            let a = ComparisonAnchorSet(baselineTracks, at: rotation.timestampNanos).points[id]
+        else { return [] }
+        return deltaCandidateAnchors?.candidates(near: a) ?? []
+    }
+
+    var deltaCursor: ComparisonDeltaRow? { deltaWindow?.row(at: baselineRotation) }
+
+    func selectDeltaTrack(_ id: String?) {
+        guard deltaPrimaryID != id else { return }
+        deltaPrimaryID = id
+        clearDeltaPair()
+    }
+
+    func acceptDeltaCandidate(_ id: String) {
+        guard let a = deltaPrimaryID, deltaCandidates.contains(where: { $0.id == id }) else {
+            return
+        }
+        deltaPair = ComparisonDeltaPair(a: a, b: id)
+        centreDeltaWindow()
+    }
+
+    func clearDeltaPair() {
+        deltaLoad?.cancel()
+        deltaLoad = nil
+        deltaPair = nil
+        deltaWindow = nil
+        isLoadingDelta = false
+        deltaError = nil
+        if mode == .delta { renderDelta() }
+    }
+
+    func setVariable(_ variable: ComparisonVariable) {
+        guard self.variable != variable else { return }
+        self.variable = variable
+        renderDelta()
+    }
+
+    func reverseDelta() {
+        deltaReversed.toggle()
+        renderDelta()
+    }
+
+    func centreDeltaWindow() {
+        guard let deltaPair, let baseline, let reader else { return }
+        deltaLoad?.cancel()
+        deltaLoad = nil
+        deltaWindow = nil
+        isLoadingDelta = false
+        deltaError = nil
+        renderDelta()
+        guard
+            let directory = baselineFolder
+                ?? (baselinePath.isEmpty
+                    ? nil : URL(fileURLWithPath: baselinePath, isDirectory: true))
+        else {
+            deltaError = "Open the local A VRLOG folder to read exact neighbouring samples."
+            return
+        }
+
+        isLoadingDelta = true
+        deltaLoad = Task { [weak self] in
+            let load = Task.detached(priority: .userInitiated) {
+                let local = try ComparisonRecording(directory: directory)
+                let inputs = try await local.deltaInputs(
+                    around: baseline, pair: deltaPair, comparedTo: reader)
+                return ComparisonDeltaWindow(centre: baseline.rotation, inputs: inputs)
+            }
+            let value = await withTaskCancellationHandler {
+                await load.result
+            } onCancel: {
+                load.cancel()
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.deltaLoad = nil
+            self.isLoadingDelta = false
+            switch value {
+            case .success(let window): self.deltaWindow = window
+            case .failure(let error): self.deltaError = error.localizedDescription
+            }
+            self.renderDelta()
+        }
+    }
+
+    private func renderDelta() {
+        guard isVisible, mode == .delta, let baseline else { return }
+        let overlay: ComparisonOverlay?
+        if let result, result.exactRotation, result.rotation == baseline.rotation, let deltaWindow,
+            let row = deltaWindow.row(at: baseline.rotation), let deltaPair,
+            !baselineHiddenTrackIDs.contains(deltaPair.a)
+        {
+            overlay = deltaWindow.overlay(for: row, variable: variable, reversed: deltaReversed)
+        } else {
+            overlay = nil
+        }
+        publishGeometry?(overlay, overlay == nil ? nil : baseline)
     }
 }
