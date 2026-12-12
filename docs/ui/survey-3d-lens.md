@@ -174,10 +174,12 @@ fade over 600 ms. Track charts label both extrema. At Marina–Broderick the rev
 uses the scoring area. A chart uses the extrema of its displayed measurements where a
 reviewed sample is outside the plot or unavailable.
 
-Corner icons stay visible for the whole track. The top-left ✅ marks a measured speed
-below 0.01 mph. In the reviewed Marina–Broderick replay, that sample must fall inside the
-minimum-speed area. The icon grows as the recorded speed falls below the threshold,
-stays enlarged during a sustained near-zero reading and settles slowly afterwards.
+Corner cues stay visible for the whole track. The homepage uses a neutral ≈0 cue for a
+recorded speed below 0.01 mph in the minimum-speed area. This is a near-zero speed
+observation, not confirmation of a stop at a verified line. The dedicated survey replay
+uses a checkmark for the existing measured-speed cue. Its cue grows as the recorded
+speed falls below the threshold, stays enlarged during a sustained near-zero reading
+and settles slowly afterwards.
 The top-right ⚠️ marks a track that reached 30 mph or more. It pulses at the first sample
 that reaches the track's highest warning tier. Scrubbing replays each pulse at
 the corresponding time, and reduced motion keeps the icons steady. The replay speed

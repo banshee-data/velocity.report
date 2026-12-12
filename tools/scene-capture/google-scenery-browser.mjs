@@ -944,9 +944,22 @@ test("home minimum popups follow their box while maximum labels stay on the char
   await seek(minimumTime - 0.5, carStart);
   assert.equal(await minimum.count(), 0);
   const nearZeroMark = page.locator(
-    '[data-track-speed-milestones="3e"][data-near-zero-mark="✅"]',
+    '[data-track-speed-milestones="3e"][data-near-zero-mark="≈0"]',
   );
   await nearZeroMark.waitFor();
+  assert.match(
+    await nearZeroMark.getAttribute("aria-label"),
+    /^Measured near-zero speed, not a verified stop/,
+  );
+  assert.equal(await nearZeroMark.getAttribute("role"), "img");
+  assert.deepEqual(
+    await nearZeroMark.evaluate((mark) => {
+      const cue = getComputedStyle(mark, "::before");
+      return [cue.content, cue.color, cue.backgroundColor];
+    }),
+    ['"≈0"', "rgb(245, 247, 250)", "rgb(39, 45, 54)"],
+  );
+  assert.equal(await page.locator('[data-near-zero-mark="✅"]').count(), 0);
   assert.equal(
     await nearZeroMark.evaluate(
       (mark) => getComputedStyle(mark, "::before").scale,
