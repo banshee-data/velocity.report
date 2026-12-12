@@ -1782,6 +1782,11 @@ document, that is stated at the point of use.
   simulation, which Section 8.3's temporal extent rule already answers, and a spinning LiDAR
   codec whose 2 cm bound the capture export plan's rule 6 excludes from the raw tier. Nothing
   adopted. Open: Q1 (a degraded-sensor replay input, plan not yet chosen).
+- [December 7, 2026 research briefing](../lidar/operations/brief/research-briefing-2026-12-07.md):
+  AGI-Coop, a Purdue intersection dataset with a roadside LiDAR unit, whose labels fix each
+  vehicle's dimensions from temporally aggregated points before per-frame refinement, as Section
+  8.3 requires. Nothing adopted. Open: Q1 (its scripted GNSS/IMU passes as a rehearsal set for the
+  external-reference scorer) and Q2 (ESRA3 as the attitudes source for a km/h edge).
 
 **Roadside LiDAR perception**
 
