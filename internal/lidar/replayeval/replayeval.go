@@ -1223,7 +1223,7 @@ func run(cfg Config, runtime replayRuntime) (*Result, error) {
 		}
 	}
 
-	fb := l2frames.NewFrameBuilder(offlineFrameBuilderConfig(cfg.SensorID, frameCallback))
+	fb := l2frames.NewFrameBuilderDI(offlineFrameBuilderConfig(cfg.SensorID, frameCallback))
 
 	// Back-pressure instead of frame dropping. In the default mode the
 	// FrameBuilder discards a frame when the callback channel is full, which
