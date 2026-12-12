@@ -1,1 +1,1 @@
-- Defined the staged native Street Painter rollout: reviewed line overrides preserve their measured references, and public exports read one pinned site geometry revision.
+- Added a native Street Painter workflow for a versioned kerb correction linked to an open DataSF kerb and accepted pose, without changing the source or published scoring.

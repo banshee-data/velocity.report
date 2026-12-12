@@ -492,6 +492,9 @@ enum FeatureKind {
   // a street edge, from the roof up to its top), top ("roofline"; "flat"
   // for a part without roof faces, whose wall stops at height).
   FEATURE_KIND_WALL_SURFACE = 22;
+  // An operator-authored alternate for a pinned open reference kerb.
+  // Kept in STREET_USE; never changes or suppresses the measured KERBS layer.
+  FEATURE_KIND_KERB_OVERRIDE = 23;
 }
 
 message LineFeature {

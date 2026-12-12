@@ -45,6 +45,7 @@ protocol StreetPaintSink: AnyObject {
 /// alignment session streamed.
 struct StreetReference: Sendable {
     var kerbs: [StreetGeometry.SnapTarget] = []
+    var editableKerbs: [Gerardus_Align_V1alpha1_LineFeature] = []
     /// The City's centrelines; absent city data provides no road snap targets.
     var centrelines: [StreetGeometry.SnapTarget] = []
     /// Box walls' feet and footprint outlines.
@@ -65,6 +66,11 @@ struct StreetReference: Sendable {
 
     init(geometry: ReferenceGeometry) {
         kerbs = geometry.kerbs.enumerated().map { Self.target($1, layer: .kerb, index: $0) }
+        editableKerbs = geometry.kerbs.filter {
+            $0.kind == .kerb && !$0.closed && !$0.featureID.isEmpty && !$0.sourceVersion.isEmpty
+                && $0.tags["source"] == "datasf" && $0.xyz.count >= 6
+                && $0.xyz.count.isMultiple(of: 3) && $0.xyz.allSatisfy(\.isFinite)
+        }
         let streets = geometry.cityStreets
         centrelines = streets.enumerated().map { Self.target($1, layer: .centreline, index: $0) }
         walls = (geometry.boxes + geometry.footprints).enumerated().map {
@@ -475,6 +481,19 @@ struct StreetReference: Sendable {
         }) {
             reasons.append("Enter a measurement source for the painted stop line.")
         }
+        let overrides = edit.pendingEdits.map(\.upsert).filter { $0.kind == .kerbOverride }
+        if !overrides.isEmpty {
+            let record = alignment.acceptedRecord
+            if !supportsKerbOverrides || record == nil
+                || alignment.pose != record.map({ SitePose($0.pose) })
+                || overrides.contains(where: {
+                    $0.tags["reference_bundle"] != alignment.preparedSite?.bundleID
+                        || $0.tags["placement_record"] != record?.recordID
+                })
+            {
+                reasons.append("Reopen this kerb's accepted placement and reference before saving.")
+            }
+        }
         if !drawing.isEmpty { reasons.append("Finish or cancel the mark being drawn first.") }
         if author.trimmingCharacters(in: .whitespaces).isEmpty {
             reasons.append(
@@ -639,6 +658,60 @@ struct StreetReference: Sendable {
 
     var selected: StreetMark? { edit.mark(selectedKey) }
 
+    var supportsKerbOverrides: Bool { (alignment.serverInfo?.streetUseRulesVersion ?? 0) >= 3 }
+
+    private func overrideKerb(at p: CGPoint) {
+        guard supportsKerbOverrides, let plan, let pose = alignment.acceptedRecord,
+            let bundle = alignment.preparedSite?.bundleID, !bundle.isEmpty,
+            loadedToken == alignment.site?.l16Token, loadedToken != nil,
+            let currentPose = alignment.pose, currentPose == SitePose(pose.pose)
+        else {
+            errorMessage = "Place the recording at its accepted pose on a kerb-enabled service."
+            return
+        }
+        let evidence = fields.sourceRef.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !evidence.isEmpty else {
+            errorMessage = "Enter independent measurement evidence before choosing a kerb."
+            return
+        }
+        let xy = plan.sitePoint(atView: p, size: viewSize)
+        let reach = Self.markHitPoints * metresPerPoint
+        let near = reference.editableKerbs.enumerated().compactMap {
+            pair -> (Gerardus_Align_V1alpha1_LineFeature, Double)? in
+            let feature = pair.element
+            let line = StreetReference.target(feature, layer: .kerb, index: pair.offset)
+            let d = StreetGeometry.distance(from: xy, toPolyline: line.points, closed: false)
+            return d <= reach ? (feature, d) : nil
+        }.sorted { $0.1 < $1.1 }
+        guard let (source, distance) = near.first,
+            near.dropFirst().allSatisfy({ $0.1 - distance > reach / 4 })
+        else {
+            errorMessage = "Click one unambiguous open reference kerb; zoom in if lines overlap."
+            return
+        }
+        if let mark = edit.marks.first(where: {
+            $0.kind == .kerbOverride && $0.tags["reference_feature"] == source.featureID
+        }) {
+            selectedKey = mark.key
+            tool = .select
+            return
+        }
+        let points = stride(from: 0, to: source.xyz.count, by: 3).map {
+            SIMD3(Double(source.xyz[$0]), Double(source.xyz[$0 + 1]), Double(source.xyz[$0 + 2]))
+        }
+        let mark = StreetMark(
+            key: newKey(), featureID: "", kind: .kerbOverride, points: points,
+            tags: [
+                "reference_feature": source.featureID, "reference_version": source.sourceVersion,
+                "reference_bundle": bundle, "placement_record": pose.recordID,
+                "source_ref": evidence,
+            ])
+        edit.add(mark)
+        errorMessage = nil
+        selectedKey = mark.key
+        tool = .select
+    }
+
     private func newKey() -> String {
         keyCounter += 1
         return "new-\(keyCounter)"
@@ -724,7 +797,9 @@ struct StreetReference: Sendable {
     @Published var mergeKey: String? { didSet { refresh() } }
 
     var mergePreview: StreetMark? {
-        guard !edit.isDirty, let a = selected, let b = edit.mark(mergeKey) else { return nil }
+        guard !edit.isDirty, let a = selected, a.kind.canMerge, let b = edit.mark(mergeKey) else {
+            return nil
+        }
         return StreetUseEditing.merged(a, b)
     }
 
@@ -1005,7 +1080,9 @@ struct StreetReference: Sendable {
         excluding key: String?, lane: Bool = false
     ) -> [StreetGeometry.SnapTarget] {
         reference.targets + (lane ? [] : reference.markings)
-            + edit.marks.filter { $0.key != key && $0.kind != .stopZone }.map {
+            + edit.marks.filter {
+                $0.key != key && $0.kind != .stopZone && $0.kind != .kerbOverride
+            }.map {
                 StreetGeometry.SnapTarget(
                     id: $0.key, layer: .mark, points: $0.plan, closed: $0.kind.closed)
             }
@@ -1026,6 +1103,9 @@ struct StreetReference: Sendable {
     ) -> (point: SIMD3<Double>, snapped: Bool)? {
         guard let plan else { return nil }
         let site = plan.sitePoint(atView: p, size: viewSize)
+        if let key, let mark = edit.mark(key), mark.kind.preservesHeight {
+            return (SIMD3(site, StreetUseEditing.height(on: mark.points, nearest: site)), false)
+        }
         if key.flatMap({ edit.mark($0)?.kind }) == .stopZone
             || key.flatMap({ edit.mark($0)?.kind }) == .stopLine
             || (key == nil && tool == .stopLine)
@@ -1147,6 +1227,10 @@ struct StreetReference: Sendable {
     }
 
     private func click(at p: CGPoint, clickCount: Int) {
+        if tool == .kerbOverride {
+            overrideKerb(at: p)
+            return
+        }
         if tool == .select {
             if let action = lineAction, let mark = selected, !mark.kind.closed,
                 let target = point(atView: p, excluding: mark.key)?.point,
@@ -1160,10 +1244,11 @@ struct StreetReference: Sendable {
                         let dy = target.y - first.y
                         next.points = original.points.map {
                             let xy = PlanPoint($0.x + dx, $0.y + dy)
-                            return SIMD3(xy, reference.groundZ(at: xy))
+                            return SIMD3(
+                                xy, mark.kind.preservesHeight ? $0.z : reference.groundZ(at: xy))
                         }
                     case .extendStart, .extendEnd:
-                        guard mark.kind == .travelLane, !mark.points.contains(target) else {
+                        guard mark.kind.canExtend, !mark.points.contains(target) else {
                             return original
                         }
                         if action == .extendStart {

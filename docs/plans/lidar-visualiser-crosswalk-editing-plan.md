@@ -83,14 +83,14 @@ Gerardus remains the source of the approved site-frame geometry; the recording a
 viewer read a pinned export. The browser's existing edge, curve and stripe tools are useful
 for comparing workflows, but their drafts are not a second approved geometry store.
 
-| Geometry                                       | Initial edit policy                                                                                                                                                         |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stop line                                      | Measured two-point line; never union or infer it from a crosswalk edge.                                                                                                     |
-| Approach stop zone                             | Directed polygon linked to specific lane, stop-line and crossing revisions; adjustable depth starts at 4.5 m. Resizing must keep the stop-line edge constrained.            |
-| Travel lane                                    | Open, directed line; extend, move, split and join only where order, role and provenance remain valid.                                                                       |
-| Crosswalk                                      | Closed outline; keep painted stripe endpoints and widths separate from the outline.                                                                                         |
-| Kerb and street centreline                     | Read-only references until reviewed overrides can be stored and exported without replacing source geometry. Preserve street identity, direction and road level where known. |
-| Buildings, walls, terrain and derived previews | Read-only by default. Add editing only when the geometry type, authority and validation rules are defined.                                                                  |
+| Geometry                                       | Initial edit policy                                                                                                                                              |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stop line                                      | Measured two-point line; never union or infer it from a crosswalk edge.                                                                                          |
+| Approach stop zone                             | Directed polygon linked to specific lane, stop-line and crossing revisions; adjustable depth starts at 4.5 m. Resizing must keep the stop-line edge constrained. |
+| Travel lane                                    | Open, directed line; extend, move, split and join only where order, role and provenance remain valid.                                                            |
+| Crosswalk                                      | Closed outline; keep painted stripe endpoints and widths separate from the outline.                                                                              |
+| Kerb and street centreline                     | A capability-gated override can be saved for one open DataSF reference kerb. Street centrelines remain read-only. Original geometry stays available.             |
+| Buildings, walls, terrain and derived previews | Read-only by default. Add editing only when the geometry type, authority and validation rules are defined.                                                       |
 
 Start with one approved kerb or street-centreline correction on an isolated fixture. Select the
 measured reference in the native plan, draft an override against its stable source ID and revision,

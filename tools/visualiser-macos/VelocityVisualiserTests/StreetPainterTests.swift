@@ -1016,6 +1016,59 @@ struct StreetStyleTests {
         #expect(adjusted.tags["stop_line_row"] == line.rowID)
     }
 
+    @Test func nativeKerbOverrideUsesTheSharedVertexToolsAndReopens() async throws {
+        let (painter, session, service, _) = await placedPainter {
+            $0.streetUseRulesVersion = 3
+            var reference = Gerardus_Align_V1alpha1_LineFeature()
+            reference.featureID = "datasf:emxt-b6yg/fixture"
+            reference.kind = .kerb
+            reference.xyz = [-20, -9, 22, 20, -9, 24]
+            reference.sourceVersion = "pinned-test-kerb"
+            reference.tags["source"] = "datasf"
+            $0.extraFeatures[.kerbs] = [reference]
+            var record = Gerardus_Align_V1alpha1_RegistrationRecord()
+            record.recordID = "accepted-kerb-fixture"
+            record.scanID = "fixture-scan"
+            record.captureRef = columbus.clipID
+            record.state = .manuallyPlaced
+            record.pose = SitePose(
+                translation: SIMD3(0, 0, 22), rotation: simd_quatd(angle: 0, axis: SIMD3(0, 0, 1))
+            ).proto(siteFrameID: "fixture-site", sensorFrameID: "fixture-sensor", source: .manual)
+            $0.records = [record]
+        }
+        #expect(painter.supportsKerbOverrides)
+        try #require(session.acceptedRecord?.recordID == "accepted-kerb-fixture")
+        painter.setPainting(true)
+        painter.tool = .kerbOverride
+        click(painter, plan(0, -9))
+        #expect(painter.edit.marks.isEmpty)
+        painter.fields.sourceRef = "Fixture intensity evidence"
+        click(painter, plan(0, -9))
+        let draft = try #require(painter.selected)
+        #expect(draft.kind == .kerbOverride)
+        #expect(draft.tags["reference_version"] == "pinned-test-kerb")
+        #expect(draft.tags["placement_record"] == "accepted-kerb-fixture")
+        #expect(draft.points.map(\.z) == [22, 24])
+        #expect(painter.tool == .select)
+        painter.lineAction = .moveStart
+        click(painter, plan(-20, -10))
+        #expect(painter.selected?.points.map(\.z) == [22, 24])
+        painter.undo()
+        #expect(painter.selected?.points == draft.points)
+        painter.redo()
+        painter.lineAction = .extendEnd
+        click(painter, plan(22, -10))
+        drag(painter, from: plan(-20, -10), to: plan(-20, -11))
+        await painter.save(author: "Fixture")
+        let saved = try #require(painter.edit.marks.first)
+        #expect(!saved.rowID.isEmpty)
+        #expect(saved.points.map(\.z) == [22, 24, 24])
+        await painter.load()
+        #expect(painter.edit.marks.first == saved)
+        #expect(painter.reference.editableKerbs.first?.xyz == [-20, -9, 22, 20, -9, 24])
+        #expect(service.streetUseEdits.last?.edits.first?.upsert.kind == .kerbOverride)
+    }
+
     @Test func nativeMergePreviewUndoAndLineExtension() async throws {
         let (painter, _, _, _) = await placedPainter()
         painter.setPainting(true)
@@ -1082,8 +1135,7 @@ struct StreetStyleTests {
         let b = mark("b", [SIMD3(5, 0, 0.5), SIMD3(10, 0, 1.1), SIMD3(15, 0, 0.5)])
         let merged = try #require(StreetUseEditing.merged(a, b))
         let expected: [SIMD3<Double>] = [
-            SIMD3(0, 0, 0), SIMD3(5, 0, 0.5), SIMD3(10, 0, 1), SIMD3(15, 0, 0.5),
-            SIMD3(20, 0, 0),
+            SIMD3(0, 0, 0), SIMD3(5, 0, 0.5), SIMD3(10, 0, 1), SIMD3(15, 0, 0.5), SIMD3(20, 0, 0),
         ]
         #expect(merged.points == expected)
     }
