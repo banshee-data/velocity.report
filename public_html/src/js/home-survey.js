@@ -75,6 +75,7 @@ async function mountHomeSurvey(root) {
         reviewOutline: true,
         featuredTrackId: featuredTrack.id,
         speedMilestones,
+        neutralNearZeroCue: true,
         trackCards,
         trackBoxYaw: (id) => trackCards.get(String(id))?.[4],
         trackDisplay(id) {

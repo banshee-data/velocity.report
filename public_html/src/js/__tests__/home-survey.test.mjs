@@ -51,7 +51,7 @@ test("the homepage opens with all four reviewed Marina cars in recording order",
   } = await homepageSurvey();
   assert.equal(
     replayAssets,
-    "/surveys/marina-broderick/replay-source/stride-1",
+    "/surveys/marina-broderick/replay-source/bumper-stride-1",
   );
   assert.equal(featuredTrack.id, "13");
   assert.deepEqual(
@@ -69,15 +69,19 @@ test("the homepage opens with all four reviewed Marina cars in recording order",
       },
     ),
     [
-      ["000v", "10.3", "8.36 mph", "30.46 mph"],
-      ["001b", "22.0", "1.65 mph", "29.19 mph"],
-      ["002r", "23.7", "1.27 mph", "20.98 mph"],
-      ["003a", "15.6", "5.95 mph", "30.82 mph"],
+      ["000v", "10.3", "8.36 mph", "31.60 mph"],
+      ["001b", "22.0", "1.81 mph", "29.23 mph"],
+      ["002r", "23.7", "0.87 mph", "21.09 mph"],
+      ["003a", "15.6", "4.60 mph", "31.20 mph"],
     ],
   );
   assert.equal(reviewedEncounter.id, "2r");
   assert.equal(publishedReviewedEncounter.id, "2s");
   assert.deepEqual(publishedReviewedEncounter.data, reviewedEncounter.data);
+  assert.deepEqual(reviewedEncounter.data.approach, {
+    start: { time: 51.024265, speed: 0.57 },
+    end: { time: 56.12385, speed: 4.94 },
+  });
 });
 
 test("the continuous opening holds the outgoing chart through overlaps and gaps", () => {
@@ -682,11 +686,17 @@ test("the homepage review follows the same observed subjects through the new exp
   }
 
   const published = readOpening("assets");
-  const homepage = readOpening("replay-source/stride-1");
+  const homepage = readOpening("replay-source/bumper-stride-1");
   const review = marinaHomepageTrackReview(homepage.header);
   assert.equal(typeof review, "function");
   assert.equal(marinaHomepageTrackReview(published.header), undefined);
   assert.equal(marinaTrackReview(homepage.header), undefined);
+  assert.equal(homepage.header.frame_stride, 1);
+  assert.equal(homepage.header.frame_count, 12021);
+  assert.equal(
+    homepage.header.source_vrlog_sha256,
+    published.header.source_vrlog_sha256,
+  );
 
   const matches = new Map([
     ["v", "v"],
@@ -702,7 +712,7 @@ test("the homepage review follows the same observed subjects through the new exp
     ["1o", "1o"],
     ["1z", "1z"],
     ["2v", "2v"],
-    ["2a", "29"],
+    ["2a", "2a"],
     ["33", "33"],
     ["32", "32"],
     ["t", "t"],

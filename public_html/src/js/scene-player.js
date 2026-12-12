@@ -2052,8 +2052,22 @@ export async function mountScenePlayer({
       const { nearZero, warning, nearZeroScale, warningScale } =
         speedMilestoneMarks(hit, time, reducedMotion.matches);
       label.hidden = false;
-      label.dataset.nearZeroMark = nearZero;
+      const neutralNearZero = ui.neutralNearZeroCue && Boolean(nearZero);
+      label.toggleAttribute("data-neutral-near-zero", neutralNearZero);
+      label.dataset.nearZeroMark = neutralNearZero ? "≈0" : nearZero;
       label.dataset.speedMark = warning;
+      if (neutralNearZero) {
+        const description =
+          "Measured near-zero speed, not a verified stop" +
+          (warning ? "; this track also reached at least 30 mph" : "");
+        if (label.getAttribute("aria-label") !== description) {
+          label.setAttribute("role", "img");
+          label.setAttribute("aria-label", description);
+        }
+      } else if (ui.neutralNearZeroCue && label.hasAttribute("aria-label")) {
+        label.removeAttribute("role");
+        label.removeAttribute("aria-label");
+      }
       label.style.setProperty("--near-zero-mark-scale", nearZeroScale);
       label.style.setProperty("--speed-mark-scale", warningScale);
       const { left, right } = corners;

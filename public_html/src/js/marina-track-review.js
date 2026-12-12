@@ -40,6 +40,11 @@ const HOMEPAGE_REVIEW = {
   removed: ["t", "1j"],
 };
 
+const HOMEPAGE_BUMPER_REVIEW = {
+  ...HOMEPAGE_REVIEW,
+  digest: BUMPER_REVIEW.digest,
+};
+
 function matchesReview(header, { stride, digest }) {
   return (
     header?.site === SITE &&
@@ -97,5 +102,8 @@ export function marinaSurveyEncounterId(header) {
 }
 
 export function marinaHomepageTrackReview(header) {
-  return reviewFor(header, HOMEPAGE_REVIEW);
+  return (
+    reviewFor(header, HOMEPAGE_BUMPER_REVIEW) ??
+    reviewFor(header, HOMEPAGE_REVIEW)
+  );
 }
