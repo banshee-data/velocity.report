@@ -1,0 +1,1 @@
+- Defined the staged native Street Painter rollout: reviewed line overrides preserve their measured references, and public exports read one pinned site geometry revision.

@@ -76,6 +76,47 @@ For all three, reuse `ListStreetUse` and `EditStreetUse`, append-only versions, 
 
 Use the existing Select tool to re-open a mark by ID. Distinguish cancelling a draft, removing a vertex and clearing the selected feature. A saved clear appends a removal. Restore creates a compensating revision. Validate finite vertices, distinct endpoints and simple, nonzero-area rings after snapping. Let the operator trace narrow paint or a scoring boundary without the existing 0.5 m street snap moving it onto a kerb. Exclude analysis boundaries from snap targets for physical features.
 
+## Canonical Street Painter rollout
+
+Use one operator entry point, **Paint streets**, rather than a separate editor for each layer.
+Gerardus remains the source of the approved site-frame geometry; the recording and public
+viewer read a pinned export. The browser's existing edge, curve and stripe tools are useful
+for comparing workflows, but their drafts are not a second approved geometry store.
+
+| Geometry                                       | Initial edit policy                                                                                                                                                         |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stop line                                      | Measured two-point line; never union or infer it from a crosswalk edge.                                                                                                     |
+| Approach stop zone                             | Directed polygon linked to specific lane, stop-line and crossing revisions; adjustable depth starts at 4.5 m. Resizing must keep the stop-line edge constrained.            |
+| Travel lane                                    | Open, directed line; extend, move, split and join only where order, role and provenance remain valid.                                                                       |
+| Crosswalk                                      | Closed outline; keep painted stripe endpoints and widths separate from the outline.                                                                                         |
+| Kerb and street centreline                     | Read-only references until reviewed overrides can be stored and exported without replacing source geometry. Preserve street identity, direction and road level where known. |
+| Buildings, walls, terrain and derived previews | Read-only by default. Add editing only when the geometry type, authority and validation rules are defined.                                                                  |
+
+Start with one approved kerb or street-centreline correction on an isolated fixture. Select the
+measured reference in the native plan, draft an override against its stable source ID and revision,
+then move or extend the line using the same tools as a lane. Save the override, not the reference.
+Reopen the recording to verify both the unchanged reference and the edited revision. If the
+upstream source, accepted placement, or an edited row changed since selection, retain the draft
+and request review rather than silently reusing the old attachment. Do not allow an override on
+one road level to be snapped to another.
+
+Keep selections, preview and draft undo local. Save related edits in one changeset with an
+expected row for each write and a stable request ID for an exact retry. After save, undo writes a
+compensating revision; it does not remove history. Permit polygon union only for compatible
+roles and a valid single outline, until multiple contours and holes have explicit support.
+Permit line joining only for compatible, directed, unambiguous endpoints or collinear overlap.
+Use validated per-layer snap tolerances. Record the independent measurement source and date,
+reference and feature revisions, placement, author and review state. Capabilities must be
+explicit; an older client must not erase an unknown kind when saving the kinds it understands.
+
+Pin the reviewed row IDs, reference bundle and accepted placement in the export. Verify that the
+native reopened mark and exported geometry match after applying the published transform and
+precision rules. Test an exact retry, stale collaborator write, rejected join or union, explicit
+revert, sparse or missing ground, and adjacent roads on different levels. Then repeat the native
+edit and export check for an existing stop zone. Leave the published Marina geometry and scores
+unchanged: a broad review outline, an inferred paint edge and a measured upstream stop line
+are distinct inputs. No new public stop result follows from this rollout.
+
 ## First spike at Marina
 
 | Work                                                   | Engineer-days | Acceptance                                                                                                                                                                                                                                 |
