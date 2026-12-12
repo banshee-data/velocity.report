@@ -341,6 +341,9 @@ const (
 	// a street edge, from the roof up to its top), top ("roofline"; "flat"
 	// for a part without roof faces, whose wall stops at height).
 	FeatureKind_FEATURE_KIND_WALL_SURFACE FeatureKind = 22
+	// An operator-authored alternate for a pinned open reference kerb.
+	// Kept in STREET_USE; never changes or suppresses the measured KERBS layer.
+	FeatureKind_FEATURE_KIND_KERB_OVERRIDE FeatureKind = 23
 )
 
 // Enum value maps for FeatureKind.
@@ -369,6 +372,7 @@ var (
 		20: "FEATURE_KIND_SIGN",
 		21: "FEATURE_KIND_TREE",
 		22: "FEATURE_KIND_WALL_SURFACE",
+		23: "FEATURE_KIND_KERB_OVERRIDE",
 	}
 	FeatureKind_value = map[string]int32{
 		"FEATURE_KIND_UNSPECIFIED":   0,
@@ -394,6 +398,7 @@ var (
 		"FEATURE_KIND_SIGN":          20,
 		"FEATURE_KIND_TREE":          21,
 		"FEATURE_KIND_WALL_SURFACE":  22,
+		"FEATURE_KIND_KERB_OVERRIDE": 23,
 	}
 )
 
@@ -9851,7 +9856,7 @@ const file_align_proto_rawDesc = "" +
 	"\x1dREFERENCE_LAYER_LANE_MARKINGS\x10\x0e\x12$\n" +
 	" REFERENCE_LAYER_STREET_FURNITURE\x10\x0f\x12\x19\n" +
 	"\x15REFERENCE_LAYER_TREES\x10\x10\x12 \n" +
-	"\x1cREFERENCE_LAYER_ROAD_SURFACE\x10\x11\"\x04\b\x02\x10\x02\"\x04\b\x04\x10\x04*\x13REFERENCE_LAYER_OSM*\x1dREFERENCE_LAYER_INTERSECTIONS*\xf2\x04\n" +
+	"\x1cREFERENCE_LAYER_ROAD_SURFACE\x10\x11\"\x04\b\x02\x10\x02\"\x04\b\x04\x10\x04*\x13REFERENCE_LAYER_OSM*\x1dREFERENCE_LAYER_INTERSECTIONS*\x92\x05\n" +
 	"\vFeatureKind\x12\x1c\n" +
 	"\x18FEATURE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11FEATURE_KIND_ROAD\x10\x01\x12\x15\n" +
@@ -9876,7 +9881,8 @@ const file_align_proto_rawDesc = "" +
 	"\x19FEATURE_KIND_LANE_MARKING\x10\x13\x12\x15\n" +
 	"\x11FEATURE_KIND_SIGN\x10\x14\x12\x15\n" +
 	"\x11FEATURE_KIND_TREE\x10\x15\x12\x1d\n" +
-	"\x19FEATURE_KIND_WALL_SURFACE\x10\x16*m\n" +
+	"\x19FEATURE_KIND_WALL_SURFACE\x10\x16\x12\x1e\n" +
+	"\x1aFEATURE_KIND_KERB_OVERRIDE\x10\x17*m\n" +
 	"\bScanKind\x12\x19\n" +
 	"\x15SCAN_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SCAN_KIND_BACKGROUND\x10\x01\x12\x19\n" +

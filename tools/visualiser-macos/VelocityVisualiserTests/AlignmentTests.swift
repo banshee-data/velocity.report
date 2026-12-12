@@ -1258,6 +1258,7 @@ final class FakeAlignmentService: AlignmentServiceClient, @unchecked Sendable {
         await onProgress(progress)
         var site = Gerardus_Align_V1alpha1_Site()
         site.l16Token = l16Token
+        site.bundleID = "sha256:fixture-reference"
         let layers = refresh ? layersAfterRefresh : (layersAfterPlainPrepare ?? layersAfterRefresh)
         site.layers = layers.map {
             var summary = Gerardus_Align_V1alpha1_LayerSummary()
@@ -1808,7 +1809,7 @@ final class FakeAlignmentService: AlignmentServiceClient, @unchecked Sendable {
                     let y: Float = (feature.xyz[i + 1] * 10).rounded() / 10
                     snapped.append(contentsOf: [x, y, 21])
                 }
-                feature.xyz = snapped
+                if feature.kind != .kerbOverride { feature.xyz = snapped }
                 feature.author = request.author
                 feature.rowID = "row-\(feature.featureID)-\(streetUseEdits.count)"
                 if let i = features.firstIndex(where: { $0.featureID == feature.featureID }) {
