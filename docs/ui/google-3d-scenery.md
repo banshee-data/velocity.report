@@ -12,18 +12,15 @@ vehicle chase views. Absolute field accuracy and live performance measurements r
   also has a Three.js Gerardus view (`SiteScene3D.svelte`) and Leaflet map tools. This spike uses
   the public player, where the published captures, registration sidecars and vectors already
   travel together. The SF driving game and the operator app keep their existing renderer paths.
-- The homepage, survey viewer and angle review share a stable localStorage key,
+- With the browser key and feature flag configured, the homepage streams Google imagery when
+  the Marina replay opens. **3D tiles** switches between imagery and the local vectors. The
+  Google Maps logo, provider credits, terms and privacy links sit at the bottom of the scene.
+- The survey viewer and angle review share a stable localStorage key,
   `velocity.scene.google-3d-tiles.acknowledgment`. An affirmative click stores the current
   acknowledgment version and enables imagery by default in those viewers on subsequent visits.
-  Version 2 discloses automatic loading, so earlier acknowledgments prompt again. Turning
-  imagery off applies to the current view. **Reset imagery permission** clears the saved choice
-  and stops imagery, including in other tabs. The public survey listing serves its arterial map from local
-  [San Francisco Public Works centrelines](https://data.sf.gov/d/3psu-pn9h), using the same active
-  street classes 1–3 as Gerardus. The checked-in PDDL-1.0 vector is built with
-  [the arterial export tool](../../tools/s2-archive/survey-arterials.py).
-- On the homepage, dismiss the consent card with its close button. **3D tiles** reopens
-  the card until you select **Add Google 3D imagery**. After consent, **3D tiles** turns
-  imagery on and off and the card stays closed.
+  Version 2 discloses automatic loading, so earlier acknowledgments prompt again. **Reset
+  imagery permission** clears the saved choice and stops opt-in imagery across tabs.
+  The homepage default does not write an acknowledgment for either viewer.
 - NASA-AMMOS 3DTilesRendererJS v0.5.4 is Apache-2.0 and accepts Three.js ≥0.167. The public
   player already uses Three.js 0.186.1. Tile traversal uses the current Three camera and screen
   resolution, with a 20-pixel screen-space error target and a 96 MiB in-memory tile cache target.
@@ -274,10 +271,10 @@ make dev-public-html
 
 Clean output before building a package with the flag unset. The flag defaults off and the
 standard build does not emit the provider bundle or decoder files. The browser requests the root
-from `tile.googleapis.com` after a deliberate activation, then forwards the provider's session
-parameter with content requests. The active renderer carries one root across camera changes.
+from `tile.googleapis.com` when the layer starts, then forwards the provider's session parameter
+with content requests. A configured homepage starts the layer on each page load. The active renderer carries one root across camera changes.
 In-page playlist flights between recordings with checked placement keep the active renderer and
-root session. A full page load needs its own activation and starts a new root. Disabling or revoking
+root session. A full page load starts a new root when the layer is enabled. Disabling or revoking
 aborts pending requests, removes the imagery group and disposes of the tile and decoder resources.
 Quota and authorisation errors stop the layer and leave native playback available. Expiry or other
 failures can be retried explicitly. Requests omit credentials such as cookies and send an origin-only

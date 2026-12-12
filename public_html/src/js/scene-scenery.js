@@ -36,37 +36,20 @@ function setImageryToggle(toggle, enabled) {
 export function mountGoogleConsent({
   panel,
   toggle,
-  acceptButton,
   revoke = panel.querySelector("[data-scenery-revoke]"),
-  clickThrough = false,
   autoStart = true,
   available,
   setEnabled,
   signal,
 }) {
-  const dialog = clickThrough ? null : panel.querySelector("dialog");
-  const disclosure = clickThrough
-    ? panel.querySelector("[data-scenery-disclosure]")
-    : null;
+  const dialog = panel.querySelector("dialog");
   let acknowledged = storedAcknowledgment();
   let activeView = autoStart;
   toggle.disabled = !available;
-  if (acceptButton) acceptButton.disabled = !available;
   setImageryToggle(toggle, false);
   if (revoke) revoke.disabled = !acknowledged;
   const on = (target, event, handler) =>
     target?.addEventListener(event, handler, { signal });
-  function setDisclosureOpen(open) {
-    if (!disclosure) return;
-    disclosure.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-  }
-  setDisclosureOpen(available && !acknowledged);
-
-  function dismissDisclosure() {
-    setDisclosureOpen(false);
-    toggle.focus({ preventScroll: true });
-  }
 
   function onImagery() {
     setImageryToggle(toggle, true);
@@ -75,7 +58,6 @@ export function mountGoogleConsent({
 
   function accept() {
     acknowledged = true;
-    setDisclosureOpen(false);
     writeAcknowledgment(true);
     if (revoke) revoke.disabled = false;
     onImagery();
@@ -85,7 +67,6 @@ export function mountGoogleConsent({
     activeView = true;
     if (!storedAcknowledgment()) return;
     acknowledged = true;
-    setDisclosureOpen(false);
     if (revoke) revoke.disabled = false;
     const enabled =
       toggle.checked || toggle.getAttribute?.("aria-pressed") === "true";
@@ -99,55 +80,24 @@ export function mountGoogleConsent({
 
   function forget(message) {
     acknowledged = false;
-    setDisclosureOpen(false);
     if (revoke) revoke.disabled = true;
     off(message);
   }
 
-  if (clickThrough) {
-    on(acceptButton, "click", () => {
-      if (
-        acceptButton.disabled ||
-        toggle.getAttribute("aria-pressed") === "true"
-      )
-        return;
-      if (acknowledged) onImagery();
-      else accept();
-      toggle.focus({ preventScroll: true });
-    });
-    on(
-      disclosure?.querySelector("[data-scenery-dismiss]"),
-      "click",
-      dismissDisclosure,
-    );
-    on(disclosure, "keydown", (event) => {
-      if (event.key === "Escape") dismissDisclosure();
-    });
-    on(toggle, "click", () => {
-      if (toggle.disabled) return;
-      if (toggle.getAttribute("aria-pressed") === "true") off();
-      else if (acknowledged) onImagery();
-      else if (disclosure) {
-        setDisclosureOpen(true);
-        acceptButton?.focus({ preventScroll: true });
-      } else if (!acceptButton) accept();
-    });
-  } else {
-    const allow = dialog.querySelector("[data-scenery-allow]");
-    on(toggle, "change", () => {
-      if (!toggle.checked) off();
-      else if (acknowledged) onImagery();
-      else {
-        toggle.checked = false;
-        dialog.showModal();
-      }
-    });
-    on(allow, "click", () => {
-      dialog.close();
-      accept();
-    });
-    on(dialog, "close", () => toggle.focus());
-  }
+  const allow = dialog.querySelector("[data-scenery-allow]");
+  on(toggle, "change", () => {
+    if (!toggle.checked) off();
+    else if (acknowledged) onImagery();
+    else {
+      toggle.checked = false;
+      dialog.showModal();
+    }
+  });
+  on(allow, "click", () => {
+    dialog.close();
+    accept();
+  });
+  on(dialog, "close", () => toggle.focus());
   on(revoke, "click", () => {
     writeAcknowledgment(false);
     // The storage event reaches other tabs. Staged viewers share this window.
@@ -173,7 +123,6 @@ export function mountGoogleConsent({
     enableRemembered,
     inheritAcknowledgment() {
       acknowledged = true;
-      setDisclosureOpen(false);
       if (revoke) revoke.disabled = false;
     },
   };
@@ -209,9 +158,8 @@ export function createScenerySession() {
 export function mountSceneScenery({
   panel,
   toggle,
-  acceptButton,
-  clickThrough = false,
   autoStart = true,
+  defaultVisible = false,
   cornerToggle,
   cornerDivider,
   cornerAnchor,
@@ -259,7 +207,7 @@ export function mountSceneScenery({
       : !geography
         ? "This recording has no checked geographic placement."
         : "Google 3D imagery is off.",
-    clickThrough && toggle.disabled,
+    defaultVisible && toggle.disabled,
   );
   if (geography && registration) {
     const { sensor, cityOrigin, epoch, record, sceneToCity } = geography;
@@ -378,12 +326,26 @@ export function mountSceneScenery({
 
   let consent;
   if (embedded) on(window, "pagehide", () => stop());
-  else {
+  else if (defaultVisible) {
+    // The homepage's default is independent of explicit survey acknowledgment.
+    let visibleBeforeHide = false;
+    const isVisible = () => toggle.getAttribute("aria-pressed") === "true";
+    on(toggle, "click", () => {
+      if (isVisible()) stop();
+      else void start();
+    });
+    on(window, "pagehide", () => {
+      visibleBeforeHide = isVisible();
+      stop();
+    });
+    on(window, "pageshow", (event) => {
+      if (event.persisted && visibleBeforeHide) void start();
+    });
+    if (autoStart) void start();
+  } else {
     consent = mountGoogleConsent({
       panel,
       toggle,
-      acceptButton,
-      clickThrough,
       autoStart,
       revoke,
       signal,

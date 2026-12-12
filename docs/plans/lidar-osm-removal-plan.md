@@ -66,9 +66,10 @@ and retain manual placement. It must not substitute another external geometry so
 
 ### Browser map exception
 
-Keep `public_html/src/js/scene-map-mode.js`, its CyclOSM tiles and attribution. Keep the ordinary
-web map/tile controls, map links and their explicit external-request consent. Browser-only
-Overpass requests used to draw a map can remain.
+Browser basemaps are outside this removal. The survey listing uses an OpenStreetMap toggle
+and shows the contributor attribution when the basemap is active. The alignment tools keep
+their map links and external-request consent. Browser-only Overpass requests used to draw
+a map can remain.
 
 The locator's Overpass outlines currently feed LiDAR Snap and Check fit, so this plan removes
 that alignment use even though it runs in a browser. Split the map/address functions from the

@@ -1694,9 +1694,15 @@ export async function mountScenePlayer({
   // describe a circuit anybody asked for.
   const hasReviewedElevation = isOrbitElevation(ui.orbitElevationDeg);
   const useLevelOrbit = hasReviewedElevation || ui.orbitPreview;
-  flight = createSceneFlight({ vantages });
+  flight = createSceneFlight({
+    vantages,
+    circuitSeconds: ui.orbitCircuitSeconds,
+  });
   if (useLevelOrbit && !flight.path.length)
-    flight = createSceneFlight({ vantages: [{ ...vantages[0], fly: true }] });
+    flight = createSceneFlight({
+      vantages: [{ ...vantages[0], fly: true }],
+      circuitSeconds: ui.orbitCircuitSeconds,
+    });
   const canFly = !ui.fixedCamera && (flight.path.length > 1 || useLevelOrbit);
   let orbitElevationDeg = hasReviewedElevation
     ? ui.orbitElevationDeg
@@ -3802,7 +3808,6 @@ export async function mountScenePlayer({
     const {
       panel,
       toggle,
-      acceptButton,
       cornerToggle,
       cornerDivider,
       cutawayToggle,
@@ -3813,7 +3818,7 @@ export async function mountScenePlayer({
       placementURL,
       controlPointsToggle,
       cameraSelect: selector,
-      clickThrough,
+      defaultVisible,
     } = ui.scenery;
     const placement = vectorsPlacement
       ? fetch(placementURL, { signal })
@@ -3837,8 +3842,7 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
-          acceptButton,
-          clickThrough,
+          defaultVisible,
           autoStart: !staged,
           cornerToggle,
           cornerDivider,

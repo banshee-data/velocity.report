@@ -224,32 +224,16 @@ population. Track measures are defined in
   ordinary header flow through CSS. No published site has a second recording or a radar-only
   recording, so neither path has been seen in a browser.
 
-## Picker as built
+## Survey listing map
 
-- **Overview.** `/surveys/` opens on a three.js overview of the city (`src/js/survey-overview.js`).
-  - Positions are metres from the city frame origin (37.76° N, 122.44° W). The projection is
-    local equirectangular, which is ample for neighbourhood-level field-map positions.
-  - The overview draws the coastline and one pin per located site. Pin height and speed colour
-    follow the latest recording's P50.
-  - Drag turns the view. The camera is offset so the pins sit clear of the list panel.
-- **List.** Each row is an ordinary link to the site page. Rows and pins highlight each other.
-  Search filters the rows.
-- **Choosing a site.**
-  1. The camera flies to the pin and the address changes with `pushState`.
-  2. The site page is fetched. Its markup, styles and data are swapped in without a reload.
-  3. `src/js/survey-site.js` mounts the player. The site page itself uses the same module, in
-     place of its former inline script.
-- **Back.** `← Surveys`, Back and Forward reverse the flight and dispose of the player. A move
-  made mid-flight waits for the flight to end.
-- **Fallbacks.**
-  - Without WebGL, or when the reader prefers reduced motion, the picker stays hidden and the
-    2D map and table remain.
-  - A failed fetch loads the site page normally.
-  - Sites without a published 3D recording keep a neutral pin and do not fly.
-- **Tested.** `tools/scene-capture/survey-picker-browser.mjs` runs in the public-site CI
-  browser job.
-- **Not built.**
-  - The camera does not carry over from the city overview into the site's own scene. The two
-    use separate renderers, and the overview fades out as the camera lands.
-  - City-scale Google imagery in the overview is not built. Per-site imagery still needs live
-    validation first.
+`/surveys/` uses one north-up Leaflet viewport at every width. The default basemap
+uses local coastline data and [DataSF street centrelines](https://data.sf.gov/d/3psu-pn9h).
+**OpenStreetMap** switches on the raster basemap directly, with contributor attribution.
+The site pins and zoom controls belong to the same map in both modes.
+
+Each pin's tap region extends towards its neighbours up to the nearest-site boundary.
+Selecting a site zooms in overhead while its page loads. The page opens in place, and
+the browser address and history follow it. **All sites** restores the city overview.
+Reduced motion jumps straight to the zoomed view. The static overview and table remain
+available when JavaScript is disabled. If a site cannot load in place, its ordinary URL
+opens instead.

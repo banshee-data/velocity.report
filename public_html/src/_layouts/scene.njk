@@ -887,6 +887,7 @@ layout: survey.njk
   arterialsURL: '/img/maps/sf-survey-arterials.geojson' | url,
   orbitElevationDeg: sceneOrbitElevations[sceneId] if sceneOrbitElevations[sceneId] is number else surveyViewerDefaults.elevationDeg,
   orbitDistanceM: surveyViewerDefaults.distanceM,
+  orbitCircuitSeconds: cameraSiteDefaults.orbitCircuitSeconds,
   cutawayDefaultOn: true if cameraSiteDefaults.cutaway else false,
   gridAzimuthDeg: gridAzimuthDeg if gridAzimuthDeg is number else null,
   northAzimuthDeg: northAzimuthDeg if northAzimuthDeg is number else null,

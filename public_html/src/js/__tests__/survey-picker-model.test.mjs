@@ -4,15 +4,12 @@ import assert from "node:assert/strict";
 import {
   CITY_ORIGIN,
   cityXY,
-  lerpPose,
   nextSurvey,
   orderedSurveyPlaylist,
-  overviewPose,
   pageURL,
   pickerSites,
   pinHeight,
   pinTone,
-  sitePose,
   siteIdFromPath,
 } from "../survey-picker-model.js";
 
@@ -73,6 +70,7 @@ test("picker sites need a position; only published playback opens", () => {
       latest: rec(19, false),
     },
   ]);
+  assert.deepEqual([sites[0].lat, sites[0].lon], [37.79, -122.4]);
   assert.deepEqual(
     sites.map((s) => [s.id, s.opens, s.tone, s.date]),
     [
@@ -96,23 +94,6 @@ test("an address names a site only under /surveys/", () => {
     siteIdFromPath("/public_html/surveys/bush-powell/", "/public_html/"),
     "bush-powell",
   );
-});
-
-test("the flight starts and ends on its poses and frames every pin", () => {
-  const sites = [
-    { x: -2000, y: 500 },
-    { x: 3000, y: -1500 },
-  ];
-  const a = overviewPose(sites);
-  assert.deepEqual([a.x, a.y], [500, -500]);
-  assert.ok(a.distance > 5000);
-  const b = sitePose({ x: 10, y: 20 });
-  const start = lerpPose(a, b, 0);
-  for (const k of Object.keys(a)) assert.ok(Math.abs(start[k] - a[k]) < 1e-9);
-  const end = lerpPose(a, b, 1);
-  for (const k of Object.keys(b)) assert.ok(Math.abs(end[k] - b[k]) < 1e-9);
-  const mid = lerpPose(a, b, 0.5);
-  assert.ok(mid.distance < a.distance && mid.distance > b.distance);
 });
 
 test("site page addresses take the site prefix once", () => {
