@@ -54,7 +54,7 @@ if [[ -n "${ASC_KEY_PATH:-}${ASC_KEY_ID:-}${ASC_ISSUER_ID:-}" ]]; then
         -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 fi
 output="$(mktemp -d "${TMPDIR:-/tmp}/velocity-ios.XXXXXXXX")"
-archive="$output/VelocityReport.xcarchive"
+archive="$output/p-Capture.xcarchive"
 cat > "$output/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -67,22 +67,23 @@ cat > "$output/ExportOptions.plist" <<PLIST
     <key>testFlightInternalTestingOnly</key><true/>
 </dict></plist>
 PLIST
-echo "velocity.report ${version}+${sha}+${utc} (Apple ${marketing} build ${build})"
+echo "p-Capture ${version}+${sha}+${utc} (Apple ${marketing} build ${build})"
 echo "Archive: $archive"
 # macOS still ships Bash 3.2: with nounset, use the conditional array expansion for no credentials.
-xcodebuild -project "$project/VelocityReport.xcodeproj" -scheme VelocityReport \
+xcodebuild -project "$project/p-Capture.xcodeproj" -scheme p-Capture \
     -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" \
     -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
     "PRODUCT_BUNDLE_IDENTIFIER=$IOS_BUNDLE_ID" "DEVELOPMENT_TEAM=$APPLE_TEAM_ID" \
     "MARKETING_VERSION=$marketing" "CURRENT_PROJECT_VERSION=$build" \
     "VELOCITY_REPO_VERSION=$version" "VELOCITY_GIT_SHA=$sha" "VELOCITY_BUILD_UTC=$utc" archive
 
-info="$archive/Products/Applications/VelocityReport.app/Info.plist"
+info="$archive/Products/Applications/p-Capture.app/Info.plist"
 assert_stamp() {
     local key="$1" expected="$2" actual
     actual="$(/usr/libexec/PlistBuddy -c "Print :$key" "$info")"
     [[ "$actual" == "$expected" ]] || { echo "Archive stamp mismatch: $key" >&2; exit 1; }
 }
+assert_stamp CFBundleDisplayName p-Capture
 assert_stamp CFBundleIdentifier "$IOS_BUNDLE_ID"
 assert_stamp CFBundleShortVersionString "$marketing"
 assert_stamp CFBundleVersion "$build"

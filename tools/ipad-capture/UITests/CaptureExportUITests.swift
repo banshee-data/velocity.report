@@ -33,7 +33,7 @@ final class CaptureExportUITests: XCTestCase {
         stop.tap()
         let alert = app.alerts["Stop this capture?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Keep recording"].tap()
+        alert.buttons["Keep recording"].firstMatch.tap()
         XCTAssertTrue(stop.isEnabled)
         confirmStop(in: app)
         saveAndReopenCapture(in: app)
@@ -44,9 +44,11 @@ final class CaptureExportUITests: XCTestCase {
         let app = try recordOnePacket()
         XCTAssertTrue(
             app.staticTexts["Packet arrival rate"].firstMatch.exists, app.debugDescription)
-        XCTAssertTrue(
-            app.descendants(matching: .any)["live-rate-gauge"].firstMatch.exists,
-            app.debugDescription)
+        let gauge = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Live arrival rate")
+        ).firstMatch
+        XCTAssertTrue(gauge.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue((gauge.value as? String)?.contains("packets per second") == true)
         XCTAssertTrue(app.staticTexts["Recording"].firstMatch.exists)
 
         if !app.staticTexts.containing(
@@ -121,7 +123,8 @@ final class CaptureExportUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-captureAddressSelection", "manual", "-wiredIPv4", "127.0.0.1", "-pointPort",
-            String(port),
+            String(port), "-listenerLastPort", "0", "-captureDestinationPort", "0", "-captureSourceIPv4", "",
+            "-capturePayloadMode", "pandar40P",
         ]
         app.launch()
 
@@ -142,7 +145,7 @@ final class CaptureExportUITests: XCTestCase {
 
     @MainActor private func confirmStop(in app: XCUIApplication) {
         app.buttons["capture-stop"].tap()
-        let action = app.alerts["Stop this capture?"].buttons["Stop and save"]
+        let action = app.alerts["Stop this capture?"].buttons["Stop and save"].firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: 10), app.debugDescription)
         action.tap()
     }
@@ -178,7 +181,7 @@ final class CaptureExportUITests: XCTestCase {
         XCTAssertTrue(local.waitForExistence(timeout: 10))
         local.tap()
         let appFolder = app.staticTexts.containing(
-            NSPredicate(format: "label BEGINSWITH %@", "velocity.report")
+            NSPredicate(format: "label BEGINSWITH %@", "p-Capture")
         ).firstMatch
         XCTAssertTrue(appFolder.waitForExistence(timeout: 10))
         appFolder.tap()
@@ -190,15 +193,68 @@ final class CaptureExportUITests: XCTestCase {
             app.staticTexts["Copy saved. The original is in Captures."].waitForExistence(
                 timeout: 15))
         app.navigationBars["Capture details"].buttons.firstMatch.tap()
+        let day = openLatestDay(in: app)
+        XCTAssertTrue(app.navigationBars[day].exists)
         let originalInLibrary = app.staticTexts[original].firstMatch
-        for _ in 0..<4 where !originalInLibrary.isHittable {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.84))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.43))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
         XCTAssertTrue(originalInLibrary.isHittable)
         originalInLibrary.tap()
         XCTAssertTrue(saveCopy.waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testDeleteOneFileThenDeleteDay() throws {
+        continueAfterFailure = false
+        let app = try recordOnePacket()
+        confirmStop(in: app)
+        let file = app.staticTexts.containing(
+            NSPredicate(format: "label MATCHES %@", "hesai-.*\\.pcap")
+        ).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 15))
+        let firstName = file.label
+
+        _ = try recordOnePacket()
+        confirmStop(in: app)
+        XCTAssertTrue(file.waitForExistence(timeout: 15))
+        let secondName = file.label
+        XCTAssertNotEqual(firstName, secondName)
+        let deleteFile = app.buttons["Delete File…"]
+        scrollTo(deleteFile, in: app, x: 0.6)
+        deleteFile.tap()
+        let fileAlert = app.alerts["Delete this capture file?"]
+        XCTAssertTrue(fileAlert.waitForExistence(timeout: 10))
+        fileAlert.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(file.exists)
+        deleteFile.tap()
+        fileAlert.buttons["Delete File"].firstMatch.tap()
+
+        let day = openLatestDay(in: app)
+        XCTAssertTrue(app.staticTexts[firstName].exists)
+        XCTAssertFalse(app.staticTexts[secondName].exists)
+        let deleteDay = app.buttons["Delete Day…"]
+        scrollTo(deleteDay, in: app, x: 0.5)
+        deleteDay.tap()
+        let dayAlert = app.alerts["Delete all captures for this day?"]
+        XCTAssertTrue(dayAlert.waitForExistence(timeout: 10))
+        dayAlert.buttons["Delete Day"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["p-Capture"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["capture-day-\(day)"].exists)
+    }
+
+    @MainActor private func openLatestDay(in app: XCUIApplication) -> String {
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "capture-day-")).firstMatch
+        scrollTo(row, in: app)
+        let id = String(row.identifier.dropFirst("capture-day-".count))
+        XCTAssertNotNil(id.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression))
+        row.tap()
+        return id
+    }
+
+    @MainActor private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, x: CGFloat = 0.25) {
+        for _ in 0..<6 where !element.isHittable {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.84))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.43))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(element.isHittable, app.debugDescription)
     }
 
     private func availableLoopbackRange() throws -> ClosedRange<UInt16> {

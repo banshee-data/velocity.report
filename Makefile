@@ -852,7 +852,7 @@ IOS_TEST_DESTINATION ?= platform=iOS Simulator,name=iPad (A16)
 
 .PHONY: build-ios test-ios test-ios-ui archive-ios testflight-ios
 build-ios:
-	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+	xcodebuild -project $(IOS_DIR)/p-Capture.xcodeproj -scheme p-Capture \
 		-configuration Release -destination 'generic/platform=iOS Simulator' \
 		-derivedDataPath "$(IOS_BUILD_DIR)" CODE_SIGNING_ALLOWED=NO \
 		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" \
@@ -882,7 +882,7 @@ test-ios:
 			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
 
 test-ios-ui:
-	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+	xcodebuild -project $(IOS_DIR)/p-Capture.xcodeproj -scheme p-Capture \
 		-destination "$(IOS_TEST_DESTINATION)" -derivedDataPath "$(IOS_BUILD_DIR)" \
 		-parallel-testing-enabled NO ONLY_ACTIVE_ARCH=YES test
 

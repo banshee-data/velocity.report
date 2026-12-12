@@ -99,9 +99,12 @@ struct CaptureDetail: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State var file: CaptureFile
     let onRecovery: () -> Void
+    let onDelete: (URL) -> String?
     @State private var summary: PCAPSummary?
     @State private var error: String?
     @State private var confirmRecovery = false
+    @State private var confirmDeletion = false
+    @State private var deletionError: String?
     @State private var recovering = false
     @State private var exporting = false
     @State private var exportResult: CaptureExportResult?
@@ -134,7 +137,7 @@ struct CaptureDetail: View {
                         }
                         .accessibilityIdentifier("capture-export")
                         if let exportResult { Text(exportResult.message).foregroundStyle(.secondary) }
-                        Text("You can also copy the original from Files → \(filesLocation) → \(BuildIdentity.appName) → Captures.")
+                        Text("Find the original in Files under \(filesLocation) → \(BuildIdentity.appName).")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if file.isPartial && summary.packetCount > 0 {
@@ -155,6 +158,13 @@ struct CaptureDetail: View {
                     Text("Timestamped packets per second, averaged over \(summary.timeline.width) s intervals.")
                 }
             }
+            if !file.external {
+                Section {
+                    Button("Delete File…", role: .destructive) { confirmDeletion = true }
+                        .disabled(recovering)
+                    if let deletionError { Text(deletionError).foregroundStyle(.red) }
+                }
+            }
         }
         .navigationTitle("Capture details")
         .task { await validate() }
@@ -167,6 +177,12 @@ struct CaptureDetail: View {
             }
             .ignoresSafeArea()
             .interactiveDismissDisabled()
+        }
+        .alert("Delete this capture file?", isPresented: $confirmDeletion) {
+            Button("Delete File", role: .destructive) { deletionError = onDelete(file.url) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(file.url.lastPathComponent)
         }
         .confirmationDialog("Recover this recording?", isPresented: $confirmRecovery, titleVisibility: .visible) {
             Button("Recover complete packets") { Task { await recover() } }
@@ -236,6 +252,7 @@ struct PacketRateChart: View {
                 y: .value("Packets per second", bin.rate)
             )
         }
+        .chartYScale(domain: 0...PacketRateScale.target(for: timeline.bins.map(\.rate).max() ?? 0))
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: horizontalSizeClass == .compact ? 3 : 6)) }
         .chartXAxisLabel("Packet arrival time (UTC)")
         .chartYAxisLabel("Packets/s")
