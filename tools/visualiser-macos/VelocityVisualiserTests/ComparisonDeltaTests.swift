@@ -104,6 +104,32 @@ final class ComparisonDeltaTests: XCTestCase {
                 .deltaLines.isEmpty)
     }
 
+    func testMarinaGrandmaBoxExcursionIsVisibleInBothRecordedArms() async throws {
+        let (a, b) = try recordings()
+        let centre = ComparisonRotation(frameID: 12593, timestampNanos: 1_788_368_661_726_991_330)
+        let grandma = ComparisonDeltaPair(
+            a: "trk_e3c61765-10b0-484f-93f6-e41335cf5f09",
+            b: "trk_8d554771-ed46-4d6c-a5f4-41eeb22f6232")
+        let loaded = try await a.source(at: centre)
+        let inputs = try await a.deltaInputs(
+            around: XCTUnwrap(loaded), pair: grandma, comparedTo: b)
+        let window = ComparisonDeltaWindow(centre: centre, inputs: inputs)
+        let row = try XCTUnwrap(window.row(at: centre))
+        let before = try XCTUnwrap(window.rows.first { $0.rotation.frameID == 12592 })
+        let after = try XCTUnwrap(window.rows.first { $0.rotation.frameID == 12594 })
+        let a0 = try XCTUnwrap(before.a)
+        let a1 = try XCTUnwrap(row.a)
+        let a2 = try XCTUnwrap(after.a)
+        let fraction =
+            Double(centre.timestampNanos - before.rotation.timestampNanos)
+            / Double(after.rotation.timestampNanos - before.rotation.timestampNanos)
+        let offset = a1 - (a0 + (a2 - a0) * fraction)
+        XCTAssertEqual(hypot(offset.x, offset.y), 0.54155772, accuracy: 1e-6)
+        for variable in ComparisonVariable.allCases {
+            XCTAssertEqual(try XCTUnwrap(row.value(variable)).delta, 0)
+        }
+    }
+
     func testMarinaMissingSamplesStayMissingAndCutJitterOnBothSides() async throws {
         let (a, b) = try recordings()
         let source = try await a.source(at: merge)
