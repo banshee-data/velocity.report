@@ -175,7 +175,7 @@ physical rows. All 14 source IDs used in its six merges and two exclusions were 
 their full retained lifetimes using the capture clock, raw state, dimensions, heading, class and
 coast flag. Three compact IDs needed a new binding, `2r` to `2s`, `3f` to `3g` and `s` to `t`.
 Grandma's track `13` also matched throughout. The survey derives lane-aligned display yaw from
-its own rows. The separately reviewed full-rate homepage recording keeps its original binding.
+its own rows.
 
 The captured PCAP SHA-256 is
 `1d7d876b99ca3ea9a9374eb079f16ed63ea4fd57401ca9d55303f927db827d58`.
@@ -189,6 +189,21 @@ The Web part was exported by `a2f7b2f5bb1f824fb4110d18a1ec7f228cd7d739` at strid
 
 The release verifies repeatability on this recording. It contains no independent speed reference.
 Near-end support varies with viewpoint, range and occlusion, so the estimator remains opt-in.
+
+### Full-rate homepage replay
+
+The homepage uses the same bumper recording at stride one. All 12,021 capture timestamps
+matched the earlier homepage replay. The four opening cars, Grandma and every source used
+in the reviewed joins and exclusions matched across their complete retained lifetimes by
+timestamp, position, velocity, box dimensions, heading, class and coast flag. Their compact
+IDs carried over. The separate track used in the homepage chart interaction fixture matched
+the earlier `29` and is now `2a`.
+
+The homepage charts use the observed samples from that full-rate replay. For the four opening
+cars in order, the chart maxima are 31.60, 29.23, 21.09 and 31.20 mph. The full-rate timeline
+supplies 293 supported bumper peaks and 15 observed tracker fallbacks. The original
+`replay-source/stride-1` asset remains the frozen cadence comparison and the reference for
+the survey's previously reviewed crossing callout.
 
 ## Reproduce
 

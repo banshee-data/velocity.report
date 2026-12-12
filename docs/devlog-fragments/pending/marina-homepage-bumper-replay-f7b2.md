@@ -1,0 +1,1 @@
+- Switched the Marina–Broderick homepage to the verified full-rate bumper replay and matched the featured tracks to their previous recorded states. The [bumper speed study](../../lidar/operations/marina-bumper-stop-study.md#full-rate-homepage-replay) records the source and observed speed coverage.

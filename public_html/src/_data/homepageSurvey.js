@@ -2,8 +2,21 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { sites } = require("./scenes.json");
 const { timelineFrames } = require("./surveys.js");
-const replayPath = "replay-source/stride-1";
+const replayPath = "replay-source/bumper-stride-1";
+const encounterReplayPath = "replay-source/stride-1";
 const openingCarIds = ["v", "1b", "2r", "3a"];
+
+function scenePart(part) {
+  const read = (name) =>
+    JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
+  return {
+    header: read("header.json"),
+    *frames(review) {
+      for (const frame of timelineFrames(part, read("index.json").chunks))
+        yield review(frame);
+    },
+  };
+}
 
 function replayTrack(track) {
   const { id, classification, start, end, samples, trackMaximum } = track;
@@ -43,29 +56,18 @@ module.exports = async () => {
     throw new Error(
       "The homepage requires the Marina–Broderick survey in scenes.json.",
     );
-  const dir = path.join(__dirname, "../scenes", site.id, replayPath);
-  const part = path.join(dir, "part-000");
-  const readPart = (name) =>
-    JSON.parse(fs.readFileSync(path.join(part, name), "utf8"));
-  const header = readPart("header.json");
-  const reviewFrame = marinaHomepageTrackReview(header);
+  const sceneDir = path.join(__dirname, "../scenes", site.id);
+  const homepage = scenePart(path.join(sceneDir, replayPath, "part-000"));
+  const reviewFrame = marinaHomepageTrackReview(homepage.header);
   if (!reviewFrame)
     throw new Error(
       "The Marina–Broderick homepage needs a reviewed stride-1 export.",
     );
-  const frames = timelineFrames(part, readPart("index.json").chunks);
-  const encounterFrames = [];
-  function* reviewedFrames() {
-    for (const frame of frames) {
-      const reviewed = reviewFrame(frame);
-      if (reviewed.tr?.some(({ id }) => id === "2r"))
-        encounterFrames.push(reviewed);
-      yield reviewed;
-    }
-  }
-  const tracks = analyseStopFrames(reviewedFrames(), captureCadence(header), {
-    joinFragments: false,
-  });
+  const tracks = analyseStopFrames(
+    homepage.frames(reviewFrame),
+    captureCadence(homepage.header),
+    { joinFragments: false },
+  );
   const granny = tracks.find(
     ({ id, classification }) => id === "13" && classification === "pedestrian",
   );
@@ -73,33 +75,37 @@ module.exports = async () => {
     throw new Error(
       "The Marina–Broderick replay is missing Grandma’s pedestrian track (13).",
     );
-  const publishedPart = path.join(dir, "../../assets/part-000");
-  const publishedHeader = JSON.parse(
-    fs.readFileSync(path.join(publishedPart, "header.json"), "utf8"),
-  );
-  const publishedReview = marinaTrackReview(publishedHeader);
-  function* reviewedPublishedFrames() {
-    const { chunks } = JSON.parse(
-      fs.readFileSync(path.join(publishedPart, "index.json"), "utf8"),
-    );
-    for (const frame of timelineFrames(publishedPart, chunks)) {
-      yield publishedReview(frame);
-    }
-  }
+  const published = scenePart(path.join(sceneDir, "assets/part-000"));
+  const publishedReview = marinaTrackReview(published.header);
   // The two exports allocate compact IDs independently, even at the same
   // capture time. Derive the survey's display yaw from its own observations.
   const publishedBoxYaws = publishedReview
     ? analyseStopFrames(
-        reviewedPublishedFrames(),
-        captureCadence(publishedHeader),
+        published.frames(publishedReview),
+        captureCadence(published.header),
         { joinFragments: false },
       ).flatMap((track) => {
         const yaw = marinaStraightBoxYaw(track);
         return Number.isFinite(yaw) ? [[track.id, yaw]] : [];
       })
     : [];
-  // The curated cars and reviewed encounter belong to this recording.
-  const encounterCar = tracks.find(({ id }) => id === "2r");
+
+  // The full survey's reviewed crossing callout uses the frozen review replay.
+  const reference = scenePart(
+    path.join(sceneDir, encounterReplayPath, "part-000"),
+  );
+  const referenceReview = marinaHomepageTrackReview(reference.header);
+  if (!referenceReview)
+    throw new Error("The Marina crossing needs its reviewed reference replay.");
+  const encounterFrames = [];
+  for (const frame of reference.frames(referenceReview)) {
+    if (frame.tr?.some(({ id }) => id === "2r")) encounterFrames.push(frame);
+  }
+  const encounterCar = analyseStopFrames(
+    encounterFrames,
+    captureCadence(reference.header),
+    { joinFragments: false },
+  ).find(({ id }) => id === "2r");
   const encounter =
     encounterCar &&
     marinaCrossingEncounter(encounterFrames, encounterCar, granny);
@@ -118,7 +124,7 @@ module.exports = async () => {
       trackMinimum: car.trackMinimum,
     };
   });
-  const publishedEncounterId = marinaSurveyEncounterId(publishedHeader);
+  const publishedEncounterId = marinaSurveyEncounterId(published.header);
   return {
     siteId: site.id,
     surveyPage: site.page,
