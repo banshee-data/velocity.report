@@ -70,7 +70,9 @@ for profile in $PROFILES; do
 	mkdir -p "$OUT/runs/$profile"
 	# One unrecorded run each warms the page cache and the CPU governor, so the
 	# first measured round is not the one that paid for them.
-	run base "$profile" 99 && run head "$profile" 99
+	# Admit this capture with head before replaying it on an older base.
+	run head "$profile" 99
+	run base "$profile" 99
 	rm -f "$OUT/runs/$profile/99-"*.json
 	for ((i = 0; i < ROUNDS; i++)); do
 		# ABBA: alternate which side goes first, so neither always runs on a
