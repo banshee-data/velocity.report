@@ -74,6 +74,14 @@ be able to explain tests, refactors and bookkeeping in one line. Keep the index 
 maintain detailed methods and numbers in the reports. Git remains the historical record of
 commits, and the experiment ledger remains the record of specs and their status.
 
+### Defect prevalence after a tuning change
+
+Scan the same native rotations from the baseline and tuned VRLOG. Keep each screen's
+eligible sample count alongside its positives. Carry the capture identity, effective
+parameter hash and label head into the experiment report. Use stable capture rotations
+and packet identities when reviewing the ranked results. Treat proposed masks and
+box-overlap counts as review prompts. [Marina track defect audit](marina-grandma-track-defect-audit.md)
+
 ### Runtime evidence for a disputed association
 
 The existing [filter record](../../../internal/lidar/l9endpoints/recorder/filter_record.go)

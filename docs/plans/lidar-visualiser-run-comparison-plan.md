@@ -158,6 +158,10 @@ stepping preserve the same replay clock and epoch.
 Run `ComparisonDeltaTests` together with `RunComparisonTests` with the local
 Marina environment variables above.
 
+The [Marina track defect audit](../lidar/operations/marina-grandma-track-defect-audit.md)
+uses the native Delta reader and a whole-window scanner to distinguish unchanged A/B
+output from absolute jitter supported by recorded point evidence.
+
 ## Three linked comparison tools
 
 The linked modes share the selected variable and capture time. Start with lateral position. Selecting a
