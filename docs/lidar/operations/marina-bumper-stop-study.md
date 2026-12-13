@@ -209,6 +209,18 @@ kinematics matched on every rotation. The only requested setting change was
 | Off | [marina-pass-by-bumper-off.json](../../../config/experiments/marina-pass-by-bumper-off.json) | `4d1908656b71bb3ac37e8c6a98fd4b6c8e442f1ff80697c374540636bf0da6d6` | `8bc1ef9d-83e0-482d-bde5-27f1fe41b4e6` |
 | On  | [marina-pass-by-bumper-on.json](../../../config/experiments/marina-pass-by-bumper-on.json)   | `f4aa6e7cee5462af1c7460f0f72b61a3d2269e9a64f7ec604ec7f452561b087f` | `309c64d0-7681-4801-8173-5aeb30532f96` |
 
+A second pair extended the scored prefix to 56 seconds on the same stamped binary,
+capture and parameter files. All 560 native rotations matched by packet keys, capture
+time and coordinates. The scanner found zero changes in tracker geometry and motion.
+At native rotation 1030 of both extended runs, capture timestamp `1788368651526667330`,
+cluster 7 updated the same physical car with zero misses and a tracker speed of
+0.002480939 m/s. The enabled arm recorded no supported bumper speed on that scan.
+
+| Extended arm | Native run                             | VRLOG header and index SHA-256                                     |
+| ------------ | -------------------------------------- | ------------------------------------------------------------------ |
+| Off          | `2bcb8652-cd68-4a41-aa4f-64a882af29fb` | `3e0af990b551af2d310ae19785f4ae93f78a4e818abfafb4308f8843e05d3021` |
+| On           | `77e1c0a7-6b14-4d5d-9e3a-bf270ba5fa1e` | `aa20b2a383483a9bc0f832d708cff2ad567698ba483825d32cb1ddabed505e99` |
+
 The published Web replay uses the separately packaged PCAPNG named above. The server's
 experiment gate did not recognise that file's digest as registered. The retained earlier
 off and published on recordings provide the comparison on that exact PCAPNG. Join cases
@@ -238,9 +250,13 @@ Web reader already uses current tracker fallback through moving face handoffs. T
 adds no range-rate value and changes no estimator settings or capture timestamps. Existing
 scene files need a fresh export to carry this marker.
 
-The round-trip regression exercises a moving handoff, a sampled zero, a gap with a coast,
-and an uninitialised estimate. Local evidence is under `marina-pass-by-gap.sSrH6g` on the
-attached LiDAR volume. These are replay and display availability checks. They provide no
+The regressions exercise a moving handoff, a sampled zero, a gap with a coast and an
+uninitialised estimate. The local stride-one re-export matched all 12,021 frames and
+128,979 rows in the previous export after excluding the new marker. All 65 markers
+belong to observed tracker fallbacks that round to zero. The homepage in Chrome loaded
+the regenerated first chunk. Track `2a` went from two line segments to one with 11
+samples. The moving pass and three-rotation coast control kept their original coverage.
+Local evidence is under `marina-pass-by-gap.sSrH6g` on the attached LiDAR volume. These are replay and display availability checks. They provide no
 new physical speed reference.
 
 ## Reproduce
