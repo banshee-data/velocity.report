@@ -142,7 +142,7 @@ export function timeChart(
   const end = lastNonCoastedTime(track.samples);
   const inChart = (time) => time >= chartStart && time <= end;
   const samples = track.samples.filter(
-    (row) => row.usable && inChart(row.time),
+    (row) => (row.chartUsable ?? row.usable) && inChart(row.time),
   );
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const duration = Math.max(0.2, end - chartStart);
@@ -164,7 +164,7 @@ export function timeChart(
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
   const runs = [];
   for (const row of samples) {
-    if (!runs.length || row.gap) runs.push([]);
+    if (!runs.length || (row.chartGap ?? row.gap)) runs.push([]);
     runs.at(-1).push(row);
   }
   const gradient = `stop-speed-scale-${++chartNumber}`;
@@ -226,16 +226,16 @@ export function timeChart(
     }
     marks += `<path class="stop-series" stroke="url(#${gradient})" d="M${run.map(point).join("L")}"/>`;
   }
-  const counted = samples.filter((row) =>
-    markBox ? row.inMinimumBox : row.lane,
+  const counted = samples.filter(
+    (row) => row.usable && (markBox ? row.inMinimumBox : row.lane),
   );
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},${bottom + 2}v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
   if ((!metric || metric.key === "minimum") && inChart(minimum?.time))
     marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   // Prefer the reviewed extrema when they are visible. Trimmed charts and
-  // tracks without a scoped metric still show the extrema of the measured trace.
-  const observed = samples.filter((sample) => !sample.coasted);
+  // tracks without a scoped metric still show the extrema of the scored samples.
+  const observed = samples.filter((sample) => sample.usable && !sample.coasted);
   const [visibleMin, visibleMax] = observed.reduce(
     ([min, max], sample) => [
       !min || sample.speed < min.speed ? sample : min,

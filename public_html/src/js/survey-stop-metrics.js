@@ -104,15 +104,23 @@ function continuity(rows, maxGap, scoringArea) {
   return rows.map((row, i) => {
     const inMinimumBox = scoringArea?.contains(row) ?? false;
     const lane = inMinimumBox ? scoringArea.laneAt(row) : null;
+    const previous = rows[i - 1];
+    const breakInTrack =
+      previous &&
+      (row.gap ||
+        row.replayFragmentId !== previous.replayFragmentId ||
+        row.time - previous.time > maxGap);
+    const gap = Boolean(
+      previous && (breakInTrack || !row.usable || !previous.usable),
+    );
+    const chartGap = Boolean(
+      previous && (breakInTrack || !row.chartUsable || !previous.chartUsable),
+    );
     return {
       ...row,
-      gap:
-        i > 0 &&
-        (row.gap ||
-          row.replayFragmentId !== rows[i - 1].replayFragmentId ||
-          !row.usable ||
-          !rows[i - 1].usable ||
-          row.time - rows[i - 1].time > maxGap),
+      gap,
+      chartUsable: row.chartUsable === row.usable ? undefined : row.chartUsable,
+      chartGap: chartGap === gap ? undefined : chartGap,
       lane,
       inMinimumBox,
       inZone: Boolean(lane),
@@ -175,6 +183,17 @@ export function analyseStopFrames(
       if (!trails.has(id)) trails.set(id, { id, rows: [] });
       const rows = trails.get(id).rows;
       if (rows.at(-1)?.time === time) continue;
+      const coasted = track.coasted === true || track.support === "coasted";
+      const usable = hasSampledTrackSpeed(track);
+      // A rounded fallback zero has enough evidence to plot, but the export
+      // has no precision for a near-zero threshold or a scored minimum.
+      const chartUsable =
+        !coasted &&
+        (usable ||
+          (track.support == null &&
+            track.speed_source === "tracker_fallback" &&
+            track.spd === 0 &&
+            track.speed_sampled === true));
       rows.push({
         id,
         time,
@@ -186,9 +205,9 @@ export function analyseStopFrames(
         by: track.by,
         speed: track.spd,
         replayFragmentId: track.replayFragmentId,
-        coasted: track.coasted === true || track.support === "coasted",
-        // Legacy exports omit support and supply tracker estimates only.
-        usable: hasSampledTrackSpeed(track),
+        coasted,
+        usable,
+        chartUsable,
         classification: track.c === "dynamic" ? null : track.c || null,
       });
     }

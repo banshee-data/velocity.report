@@ -256,8 +256,27 @@ uninitialised estimate. The local stride-one re-export matched all 12,021 frames
 belong to observed tracker fallbacks that round to zero. The homepage in Chrome loaded
 the regenerated first chunk. Track `2a` went from two line segments to one with 11
 samples. The moving pass and three-rotation coast control kept their original coverage.
-Local evidence is under `marina-pass-by-gap.sSrH6g` on the attached LiDAR volume. These are replay and display availability checks. They provide no
-new physical speed reference.
+
+The speed graph now treats the fallback marker as plot eligibility only. The export's
+0.01 m/s resolution places the 0.01 mph badge threshold inside its zero bin. For
+example, 0.0049 m/s rounds to 0.00 m/s in the scene and is approximately 0.01096 mph.
+The rounded value supplies neither a near-zero interval nor a scored minimum, and it
+leaves scoring coverage as it stood before the scene carried the marker. The chart's
+line can still pass through that recorded sample. It breaks for a missed observation,
+a capture-time gap or a reviewed track handoff.
+
+| Surface                            | Newly plottable samples | Added near-zero intervals if the chart samples were scored | Lane / box minima changed if scored | Badge and minimum changes with the fix |
+| ---------------------------------- | ----------------------: | ---------------------------------------------------------: | ----------------------------------: | -------------------------------------: |
+| Stride-one bumper homepage preview |                      65 |                                                          9 |                               7 / 9 |                                      0 |
+| Stride-two Marina survey           |                      34 |                                                          5 |                               4 / 5 |                                      0 |
+
+Each comparison uses the same capture rotations and track rows as its preceding Web
+export. The normal track review was applied on each surface. All badge intervals,
+minima and coverage allowances agree with the preceding export after the fix. In
+Chrome, the homepage restored the chart point for `2a` and kept its 0.02 mph minimum.
+The survey drew the restored first sample of `kj` and kept its 0.46 mph lane minimum. Local
+evidence is under `marina-pass-by-gap.sSrH6g` on the attached LiDAR volume. These are
+replay and display availability checks. They provide no new physical speed reference.
 
 ## Reproduce
 

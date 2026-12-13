@@ -33,22 +33,13 @@ export function formatTrackSpeed(mph) {
 }
 
 /** Legacy exports start at zero before the tracker estimates a velocity. */
-export function hasSampledTrackSpeed({
-  spd,
-  mspd,
-  support,
-  speed_source,
-  speed_sampled,
-}) {
+export function hasSampledTrackSpeed({ spd, mspd, support, speed_source }) {
   return (
     Number.isFinite(spd) &&
     spd >= 0 &&
     speed_source !== "coasted" &&
     (support == null
-      ? speed_source === "bumper" ||
-        (speed_source === "tracker_fallback" && speed_sampled === true) ||
-        spd > 0 ||
-        mspd > 0
+      ? speed_source === "bumper" || spd > 0 || mspd > 0
       : support === "observed")
   );
 }
