@@ -1,3 +1,4 @@
+import { timeChart } from "../survey-stop-review.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -62,6 +63,39 @@ test("recognises a supported bumper zero without a running maximum", () => {
   const [candidate] = analyseStopFrames(frames, { retainedHz: 5 });
   assert.equal(candidate.minimum.speed, 0);
   assert.ok(candidate.samples.every(({ usable }) => usable));
+});
+
+test("charts sampled tracker fallback across a pass-by but leaves a coast blank", () => {
+  const bumper = { speed_source: "bumper" };
+  const fallback = { speed_source: "tracker_fallback" };
+  const sampled = { ...fallback, speed_sampled: true };
+  const coast = { speed_source: "coasted", coasted: true };
+  const frames = [
+    frame(0, track("car", 0, fallback)),
+    frame(0.1, track("car", 7.84, bumper)),
+    frame(0.2, track("car", 7.68, fallback)),
+    frame(0.3, track("car", 0, sampled)),
+    frame(0.4, track("car", 0.01, fallback)),
+    frame(0.5, track("car", 0.01, coast)),
+    frame(0.6, track("car", 0.02, fallback)),
+    frame(0.7, track("car", 1.71, bumper)),
+  ];
+  const [car] = analyseStopFrames(frames, { retainedHz: 10 });
+  assert.deepEqual(
+    car.samples.filter(({ usable }) => usable).map(({ time }) => time),
+    [0.1, 0.2, 0.3, 0.4, 0.6, 0.7],
+  );
+  assert.equal(car.minimum.time, 0.3);
+  assert.equal(car.samples[6].gap, true);
+  const lines = [
+    ...timeChart(car, 500).html.matchAll(
+      /class="stop-series"[^>]* d="([^"]+)"/g,
+    ),
+  ];
+  assert.deepEqual(
+    lines.map(([, path]) => path.split("L").length),
+    [4, 2],
+  );
 });
 
 test("excludes coasts from the minimum and breaks the speed trace at gaps", () => {

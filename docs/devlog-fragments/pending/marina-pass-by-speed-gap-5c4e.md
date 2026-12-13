@@ -1,0 +1,1 @@
+- Preserved sampled tracker speeds that round to zero during bumper fallback, kept coasts out of the speed trace, and [traced both cases in the Marina replay](../../lidar/operations/marina-bumper-stop-study.md#speed-graph-coverage-through-a-pass-by).

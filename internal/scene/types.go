@@ -228,7 +228,10 @@ type TrackJSON struct {
 	VY    float64 `json:"vy"`
 	Speed float64 `json:"spd"`
 	// SpeedSource is present when the bumper estimator attempted this track.
-	SpeedSource  string   `json:"speed_source,omitempty"`
+	SpeedSource string `json:"speed_source,omitempty"`
+	// SpeedSampled distinguishes a sampled tracker fallback rounded to zero
+	// from an uninitialised velocity when the running peak has been removed.
+	SpeedSampled bool     `json:"speed_sampled,omitempty"`
 	RangeRateMps *float64 `json:"range_rate_mps,omitempty"`
 	// MaxSpeed is the track's peak so far, not this frame's. The pipeline
 	// carries it as a running maximum, so a label built from it shows what the
