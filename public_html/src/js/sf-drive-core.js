@@ -231,7 +231,14 @@ function axleSlope(surfaceAt, { x, y, heading }, height, halfAxle) {
  * A drop beyond wheel travel or downward support acceleration greater than
  * gravity can launch the car. Missing terrain holds the last supported state.
  */
-export function contactStep(car, input, dt, surfaceAt, halfAxle = 0.1) {
+export function contactStep(
+  car,
+  input,
+  dt,
+  surfaceAt,
+  halfAxle = 0.1,
+  step = carStep,
+) {
   if (!(dt > 0) || dt > 0.05)
     throw new RangeError("contact step must be in (0, .05]");
   const here = surfaceAt(car.x, car.y);
@@ -243,7 +250,7 @@ export function contactStep(car, input, dt, surfaceAt, halfAxle = 0.1) {
   const ballisticZ = z + previousVz * dt - 0.5 * gravity * dt * dt;
   if (car.grounded !== false) {
     const slope = axleSlope(surfaceAt, car, here.height, halfAxle);
-    const next = carStep(car, input, dt, {
+    const next = step(car, input, dt, {
       slope,
       offroad: here.drivable === false,
     });

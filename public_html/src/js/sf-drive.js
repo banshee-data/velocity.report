@@ -94,7 +94,13 @@ import {
   SOMA_SURVEY_STOPS,
   somaSurveyDrive,
 } from "./sf-soma-drive.js";
-import { fetchJsonGz, readBundledDrive } from "./sf-drive-assets.js";
+import { mountCircuit } from "./sf-circuit-game.js";
+import { circuitVehicleStep } from "./sf-circuit-vehicles.js";
+import {
+  fetchJsonGz,
+  readBundledDrive,
+  readGameManifest,
+} from "./sf-drive-assets.js";
 import {
   BAY_BRIDGE_APPROACH,
   BAY_BRIDGE_CITY_DRIVE,
@@ -553,25 +559,36 @@ export async function startDrive({
   surveySites = [],
 }) {
   const params = new URLSearchParams(location.search);
+  const circuit = mountCircuit();
+  const circuitStep =
+    circuit && circuit.vehicle !== "h"
+      ? circuitVehicleStep.bind(null, circuit.vehicle)
+      : undefined;
   const at = params.get("at");
   const tileBase = base;
   const [manifest, route, coverage] = await Promise.all([
-    fetchJsonGz(`${base}manifest.json`),
+    circuit
+      ? readGameManifest(
+          new URL(`${base}manifest.json`, location.href),
+          circuit.manifest,
+        )
+      : fetchJsonGz(`${base}manifest.json`),
     fetchJsonGz(`${base}../quest-route.json`),
     fetchJsonGz(`${base}../coverage.json`),
   ]);
   const bridgeApproaches = manifest.roadBake?.driveApproaches || [];
-  const cityMode =
-    params.get("city") ||
-    (params.get("mode") !== "free" &&
-    bridgeApproaches.some(({ id }) => id === at)
-      ? "bay-bridge"
-      : !at &&
-          !params.has("district") &&
-          !params.has("region") &&
-          params.get("mode") !== "solo"
-        ? "survey"
-        : null);
+  const cityMode = circuit
+    ? null
+    : params.get("city") ||
+      (params.get("mode") !== "free" &&
+      bridgeApproaches.some(({ id }) => id === at)
+        ? "bay-bridge"
+        : !at &&
+            !params.has("district") &&
+            !params.has("region") &&
+            params.get("mode") !== "solo"
+          ? "survey"
+          : null);
   let bakedDrive;
   if (cityMode === "bay-bridge" || cityMode === "survey") {
     const bridge = await readBundledDrive(
@@ -942,6 +959,7 @@ export async function startDrive({
   ];
 
   const start =
+    circuit?.start ||
     (at && at === gameDrive?.exitStart?.id ? gameDrive.exitStart : null) ||
     gameDrive?.start ||
     activeDistrict?.start ||
@@ -1036,7 +1054,7 @@ export async function startDrive({
         ? SOMA_SURVEY_STOPS
         : [],
     );
-    if (params.get("mode") === "free") run.mode = "manual";
+    if (circuit || params.get("mode") === "free") run.mode = "manual";
     return run;
   };
   let insurance = insuranceFor(start);
@@ -1079,7 +1097,13 @@ export async function startDrive({
     return restored;
   }
   function saveTrialProgress() {
-    if (isRoadReview(selectedStart) || solo || trial.status === "ready") return;
+    if (
+      circuit ||
+      isRoadReview(selectedStart) ||
+      solo ||
+      trial.status === "ready"
+    )
+      return;
     writeProgress(progressKey(), {
       collected: [...trial.collected],
       elapsed: trial.elapsed,
@@ -1112,7 +1136,8 @@ export async function startDrive({
     messageUntil = performance.now() + seconds * 1000;
   }
   const isRoadReview = (point) => !!(point.surfaceId || point.rampApproach);
-  if (!isRoadReview(selectedStart)) checkpoint = loadTrialProgress();
+  if (!circuit && !isRoadReview(selectedStart))
+    checkpoint = loadTrialProgress();
   window.addEventListener("pagehide", saveTrialProgress);
   function updateBridgeMode() {
     const active = isRoadReview(selectedStart);
@@ -1543,6 +1568,10 @@ export async function startDrive({
       return;
     }
     if (crash && !afterCrash) return;
+    if (circuit) {
+      location.reload();
+      return;
+    }
     const kind = crash?.kind;
     if (isRoadReview(selectedStart)) {
       if (afterCrash && resumeRecovery) {
@@ -2814,7 +2843,7 @@ export async function startDrive({
         checkpoint = null;
         z0 = null;
       }
-      if (settled && !roadDrive && (!checkpoint || z0 === null)) {
+      if (settled && !circuit && !roadDrive && (!checkpoint || z0 === null)) {
         const nearest = safeIntersections().sort(
           (a, b) =>
             Math.hypot(a.x - car.x, a.y - car.y) -
@@ -2929,6 +2958,7 @@ export async function startDrive({
               drivable: !!road && road.distance <= road.width,
             }),
             1.35,
+            circuitStep,
           );
         } else if (!candidate && bakedRoads.has(surface.id)) {
           candidate =
@@ -3093,6 +3123,7 @@ export async function startDrive({
           return;
         }
         car = hit ? scrapeObstacle(candidate, hit) : candidate;
+        circuit?.update(car);
         if (
           portalStep &&
           surface &&
@@ -3146,15 +3177,16 @@ export async function startDrive({
           }
     }
     const before = trial.status;
-    const found = roadDrive
-      ? []
-      : advanceTrial(
-          trial,
-          wallDt,
-          car,
-          grounded && !crash && now >= crashUntil && input.throttle !== 0,
-          grounded && car.grounded && !crash && !blocked && now >= crashUntil,
-        );
+    const found =
+      circuit || roadDrive
+        ? []
+        : advanceTrial(
+            trial,
+            wallDt,
+            car,
+            grounded && !crash && now >= crashUntil && input.throttle !== 0,
+            grounded && car.grounded && !crash && !blocked && now >= crashUntil,
+          );
     for (const t of found)
       announce(
         `${t.emoji} Collected! ${trial.collected.size} / ${trial.targets.length}`,
@@ -3180,11 +3212,11 @@ export async function startDrive({
       );
     }
     if (!roadDrive) {
-      hud.timer.textContent = formatTime(trial.elapsed);
-      drawSeeker();
+      hud.timer.textContent = circuit?.status || formatTime(trial.elapsed);
+      if (!circuit) drawSeeker();
     }
     const nearest =
-      roadDrive || crash || !grounded || surface?.kind === "tunnel"
+      circuit || roadDrive || crash || !grounded || surface?.kind === "tunnel"
         ? null
         : nearestQuestTarget(trial, car);
     const nextEmoji = nearest && loaded.get(nearest.t)?.marker ? nearest : null;

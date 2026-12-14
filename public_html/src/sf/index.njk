@@ -317,6 +317,23 @@ eleventyExcludeFromCollections: true
     </div>
   </div>
 
+  <details id="circuitEditor">
+    <summary>Race This Circuit</summary>
+    <p>Choose up to six connected intersections in riding order. The last leg returns to the first.</p>
+    <label>Intersection <select id="circuitStop"></select></label>
+    <button type="button" id="circuitAdd">Add stop</button>
+    <button type="button" id="circuitUndo">Undo stop</button>
+    <label>Car <select id="circuitCar"><option value="h">Hot Hatch</option><option value="e">AWD Electric</option><option value="f">Hybrid Formula</option></select></label>
+    <ol id="circuitLegs"></ol>
+    <button type="button" id="circuitStart">Drive circuit</button>
+    <output id="circuitError" aria-live="polite"></output>
+  </details>
+  <section id="circuitResult" hidden>
+    <h2>Race This Circuit</h2><p id="circuitTime"></p><p id="circuitRoute"></p>
+    <label>Course link <input readonly id="circuitLink"></label>
+    <button type="button" id="circuitCopy">Copy link</button>
+    <canvas id="circuitQR" style="display:block;margin:1rem 0 0 auto"></canvas>
+  </section>
   <section id="soloDetails" aria-labelledby="soloTitle">
     <h2 id="soloTitle">Solo safety practice</h2>
     <p>Drive east over the crest to the white finish line, 300 m from the start. Close this menu and accelerate to begin. Stay on the road; there is no reward for faster time.</p>
