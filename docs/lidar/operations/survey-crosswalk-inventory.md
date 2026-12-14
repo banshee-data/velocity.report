@@ -24,9 +24,9 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **ten saved crossing spans with 89 uniform stripes across seven sites**.
-Each revision matched fresh native and GeoJSON readback. The other **22 surveys** have
-no saved crossing. The seven with saved spans still have approaches in review.
+Arrow serves **eleven saved crossing spans with 98 uniform stripes across eight sites**.
+Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
+no saved crossing. The eight with saved spans still have approaches in review.
 
 | Survey               | Saved spans | Stripes | Remaining scope                                                                                        |
 | -------------------- | ----------: | ------: | ------------------------------------------------------------------------------------------------------ |
@@ -37,6 +37,7 @@ no saved crossing. The seven with saved spans still have approaches in review.
 | Embarcadero–Bryant   |           1 |       4 | Verify the inland, southeast bay-side and Bryant spans and the waterfront access.                      |
 | Lombard–Broderick    |           1 |       8 | Resolve the south approach placement and the partially obscured east and west approaches.              |
 | Embarcadero–Broadway |           1 |       9 | Verify the inland and northwest bay-side spans, the rest of Broadway and the rail and path boundaries. |
+| Hyde–O’Farrell       |           1 |       9 | Verify the north, east and south crossing extents.                                                     |
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly
@@ -129,7 +130,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                               |
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
 | Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Verify corners and manual placement.                                                                                                                                              |
-| Hyde–O’Farrell · 25145000       | N, E and S visible. W partial in shadow.                                                                                                      | Verify widths and the manual placement.                                                                                                                                           |
+| Hyde–O’Farrell · 25145000       | **West O’Farrell verified and saved.** N, E and S show paint.                                                                                 | Confirm the remaining approach widths, ends and local placement independently.                                                                                                    |
 | Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
 | Lombard–Laguna · 26722000       | **N and E verified and saved.** S partly obstructed. W contains shadowed or obstructed groups.                                                | Verify S and W ends independently.                                                                                                                                                |
@@ -411,19 +412,62 @@ The current bundle is
 `sha256:831f2cac6a8bac7f879d9525540efb30fce15edbb67aaafc0fc1ee05f345c96c`.
 Native and GeoJSON readback matched. The standard browser rendered one nine-stripe mesh.
 
+## Hyde–O’Farrell west crossing
+
+The April 2023 3DEP reflectivity image and the August 2022 and February 2025 NOAA
+imagery show eight full markings and a shorter northern terminal. Four five-second
+samples of the original 3 September 2026 capture, starting at 25, 60, 160 and
+260 seconds, independently show the terminal in the same place. Each has 17–18
+on-ground returns on the terminal, with median reflectivity 0.388–0.396 compared
+with 0.184 on the adjacent road. The accepted scan has 432 returns in the complete
+footprint and a ground p95 discrepancy of 0.056 m. The clearest full sample, at
+260 seconds, gives 0.077 m. The other windows include above-road returns.
+
+VelocityVisualiser **0.5.1-pre53**, built directly from upstream
+`caa4b62dc2e64b50ee936a5b78a371aaca729594`, opened run
+`d40c419e-b5cc-4c0b-844a-f9b02bd9249f` at the accepted Arrow pose
+`gms:01M680DBY7PV1RD7FVESY922EM` for cell `808580911` and node **25145000**.
+The served bundle was
+`sha256:1e9ffbb09dd53e90b86e2b4ff9889ca4a982acf463fcbf8db37ec52565ab4b89`.
+The native edit created the crossing surface. After correcting a 1.18 m offset
+through Street Painter, its corners were within 0.37 m of the measured outline.
+A guarded revision pinned those measured corners and saved the Marina display
+recipe. Its nine stripes span 4.50 m each with 0.71 m width and 1.50 m pitch.
+The observed shorter terminal is also kept in the measured paint tag.
+
+The canonical feature is `gms:01M9VAGTJZXFF0CJFT3679CFPK` and its verified row
+is `gms:01M9VAKXGAK27RERGQZHXRPQMT`. Request
+`6904ad8b-3d00-5ff2-b424-9ffa4fb9ac6c` matched the independent StreetUse and
+GeoJSON readbacks. Drape changed Z by at most 0.036 m and XY by less than
+0.001 m. The unchanged scan and bundle stayed pinned. Native Street Painter
+reopened the same feature. The standard local viewer displayed nine uniform
+stripes in one mesh, against zero in the baseline. The scope is historical
+display at this west approach.
+
 ## Further checks
 
-| Approach                                        | Observation                                                                                                                                                                                                                                                           | To clear                                                                                                                 |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Embarcadero–Bryant, west Bryant                 | The three dated sources show the ladder footprint. Its eleven bars can be fitted. The placed scan's whole-footprint p95 is 3.586 m with 31 returns.                                                                                                                   | Check clear recording windows and measured endpoints.                                                                    |
-| Embarcadero–Bryant, southeast inland            | The placed scan's p95 is 0.189 m from 169 returns. The sources do not independently resolve all stripe ends.                                                                                                                                                          | Confirm the rail-side boundary and stripe count from a clearer view.                                                     |
-| Embarcadero–Folsom, northwest inland            | Source imagery supports four bars. At 60 s and 160 s, five seconds each, the original capture's complete span gives p95s of 3.064 m and 2.520 m.                                                                                                                      | Find a clear window that covers both carriageway limits.                                                                 |
-| Columbus–North Point, east                      | Two further five-second samples gave 2.091 m at 260 s and 0.102 m at 360 s. Another clear sample at 160 s gave 0.101 m. The gap appears in all three aerial sources. The clear 360 s window contributes three on-band returns there.                                  | Confirm the original marking through the gap from a fuller view. Nine visible bars alone cannot justify filling the gap. |
-| Laguna–Eddy, north and south                    | Both NOAA dates show some yellow stripes. April 2023 intensity mainly shows the transverse limits. The clear 160 s north window is at 0.076 m p95. Its bright bands fall between the assumed stripe centres. The south windows exceed 1 m.                            | Register independent optical controls for the northern stripe phase and find a clear south window.                       |
-| California at Baker and Lyon                    | Three of Baker's four proposal footprints had zero placed returns and the fourth had seven. Lyon's best covered geometrically plausible candidate had 19 returns at 0.147 m p95.                                                                                      | Confirm capture visibility and fit with an independent scan.                                                             |
-| Lombard–Broderick, south                        | The named placed scan gives 0.461 m ground p95. The original capture gave 0.458–0.470 m over three windows with returns.                                                                                                                                              | Verify local height and placement independently.                                                                         |
-| Hyde–O’Farrell, west                            | Eight bright bands agree between 3DEP and February imagery after an approximately 0.50 m along-span correction. The current proposal says seven and may omit a ninth terminal stripe. The placed scan gives 0.056 m p95 across 391 returns in the proposal footprint. | Resolve the north terminal and full count.                                                                               |
-| Bush–Powell, Howard–6th and Franklin–McAllister | Several short proposals meet a placement or optical check. The surrounding images show longer continuous groups or earlier paint changes.                                                                                                                             | Measure each full approach and its ends before saving.                                                                   |
+| Approach                             | Observation                                                                                                                                                                                                                                | To clear                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Embarcadero–Bryant, west Bryant      | The three dated sources show the ladder footprint. Its eleven bars can be fitted. The placed scan's whole-footprint p95 is 3.586 m with 31 returns.                                                                                        | Check clear recording windows and measured endpoints.                                                                    |
+| Embarcadero–Bryant, southeast inland | The placed scan's p95 is 0.189 m from 169 returns. The sources do not independently resolve all stripe ends.                                                                                                                               | Confirm the rail-side boundary and stripe count from a clearer view.                                                     |
+| Embarcadero–Folsom, northwest inland | Source imagery supports four bars. At 60 s and 160 s, five seconds each, the original capture's complete span gives p95s of 3.064 m and 2.520 m.                                                                                           | Find a clear window that covers both carriageway limits.                                                                 |
+| Columbus–North Point, east           | Two further five-second samples gave 2.091 m at 260 s and 0.102 m at 360 s. Another clear sample at 160 s gave 0.101 m. The gap appears in all three aerial sources. The clear 360 s window contributes three on-band returns there.       | Confirm the original marking through the gap from a fuller view. Nine visible bars alone cannot justify filling the gap. |
+| Laguna–Eddy, north and south         | Both NOAA dates show some yellow stripes. April 2023 intensity mainly shows the transverse limits. The clear 160 s north window is at 0.076 m p95. Its bright bands fall between the assumed stripe centres. The south windows exceed 1 m. | Register independent optical controls for the northern stripe phase and find a clear south window.                       |
+| California at Baker and Lyon         | Three of Baker's four proposal footprints had zero placed returns and the fourth had seven. Lyon's best covered geometrically plausible candidate had 19 returns at 0.147 m p95.                                                           | Confirm capture visibility and fit with an independent scan.                                                             |
+| Lombard–Broderick, south             | The named placed scan gives 0.461 m ground p95. The original capture gave 0.458–0.470 m over three windows with returns.                                                                                                                   | Verify local height and placement independently.                                                                         |
+| Bush–Powell and Franklin–McAllister  | Several short proposals meet a placement or optical check. The surrounding images show longer continuous groups or earlier paint changes.                                                                                                  | Measure each full approach and its ends before saving.                                                                   |
+
+At **Howard–6th**, the short northwest proposal has acceptable local ground fit,
+but both dated NOAA images show markings beyond the proposal. Three samples from the
+original capture at 60, 160 and 260 seconds gave whole-patch ground p95 discrepancies
+of 1.427 m, 1.605 m and 1.452 m. None supplied ground returns at the outer optical
+terminal. A dated ground-level view or a marking survey should show both ends.
+
+At **Columbus–Broadway**, the accepted site fit is 0.108 m ground p95 and 0.178 m
+façade p75. The original capture gives 3.231 m, 1.554 m and 3.027 m ground p95 in the
+northwest candidate patch at the same three sample starts. The terminal beside the
+island lacks consistent on-road stripe contrast across the crossing. A dated
+kerb-to-kerb view or marking survey must resolve that terminal and its limits.
 
 The first two pending bundles now serve from Arrow under **808580cf9** for Broadway–Steiner
 and **808580dab** for Union–Webster. The Dec 9 capture files are available locally. Each site still
@@ -435,8 +479,9 @@ for its registration.
 
 The pinned source indices, native inspection records, 31 NOAA crops, the alternate Marina imagery, the NAIP crops, capture-era paint checks, and
 readback and browser receipts live under **work/crosswalk-inventory-20261214** on the
-directly attached LiDAR volume. Keep those with the exact bundle and capture receipts. The
-published site, sensor placements, scoring and annotation journals remain unchanged.
+directly attached LiDAR volume. The west Hyde save and the Howard and Columbus replay checks
+are under **work/vv-crosswalk-review-20261214/evidence** on the same volume. Keep those with the
+exact bundle and capture receipts. This review made StreetUse display edits in Arrow.
 
 Prioritise the surveyed approaches with complete optical evidence, then bind the December
 captures and review the public versus Arrow pose revisions. Marina’s disputed physical

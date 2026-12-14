@@ -1,0 +1,1 @@
+- Saved the west Hyde–O’Farrell crossing through VelocityVisualiser on main and verified the nine-stripe display from Arrow. The [survey crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md#hydeofarrell-west-crossing) records the native and guarded revisions and the original capture evidence.
