@@ -23,13 +23,13 @@ Its motor envelope includes the effect of reduction. Formula has 803 kg, a
 traction limit approximates rear drive. Grip, drag, gearing, downforce and energy
 management are estimated, with no axle-specific load transfer or tyre temperature model.
 
-| Level-pavement test at 120 Hz | Hatch | Electric | Formula |
-| --- | ---: | ---: | ---: |
-| Standing 0–60 mph, no rollout (s) | 4.342 | 2.500 | 1.950 |
-| Standing quarter-mile (s) | 12.308 | 9.625 | 7.942 |
-| Full braking from 60 mph (m) | 29.34 | 31.33 | 18.15 |
-| Lateral acceleration after 1 s full steer from 20 m/s (m/s²) | 7.50 | 10.30 | 17.91 |
-| Fixed-input replay on the same level four-stop course (ticks) | 7138 | 7001 | 6934 |
+| Level-pavement test at 120 Hz                                 |  Hatch | Electric | Formula |
+| ------------------------------------------------------------- | -----: | -------: | ------: |
+| Standing 0–60 mph, no rollout (s)                             |  4.342 |    2.500 |   1.950 |
+| Standing quarter-mile (s)                                     | 12.308 |    9.625 |   7.942 |
+| Full braking from 60 mph (m)                                  |  29.34 |    31.33 |   18.15 |
+| Lateral acceleration after 1 s full steer from 20 m/s (m/s²)  |   7.50 |    10.30 |   17.91 |
+| Fixed-input replay on the same level four-stop course (ticks) |   7138 |     7001 |    6934 |
 
 The lap test records a bounded-speed steering controller's inputs and replays them
 through each physics model. The reported ticks apply to the level fixture. City

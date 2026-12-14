@@ -1,0 +1,1 @@
+- Added shareable six-stop circuits to the SF driving game and verified the three car profiles, a timed city lap and the finish-card QR round trip in the [circuit report](../../ui/sf-race-this-circuit.md).
