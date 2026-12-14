@@ -1,0 +1,1 @@
+- Added a standalone controller check at `/sf/tech-demo/` for inspecting analogue trigger travel and steering on paired controllers. Physical controller verification is pending.
