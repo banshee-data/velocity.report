@@ -1,0 +1,171 @@
+{
+  "survey_id": "synthetic-crossings",
+  "placement_evidence": "Authored crossings at one surveyed gate",
+  "radar_source": {
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "clock": "synthetic radar uptime",
+    "unit": "m/s",
+    "positive_direction": "approaching",
+    "correction": "radial",
+    "settings_evidence": "Synthetic signed speed before cosine correction"
+  },
+  "lidar_source": {
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "clock": "synthetic LiDAR acquisition",
+    "observation_source": "synthetic-l4b-source",
+    "pose_calibration": "synthetic-sensor-pose"
+  },
+  "lidar_estimator": "synthetic-speed-reference-v1",
+  "clock_model": {
+    "evidence": "Synthetic independent cross-clock pulse anchors",
+    "segments": [
+      {
+        "start_ns": 1000000000,
+        "end_ns": 8000000000,
+        "aligned_start_ns": 1200000000,
+        "drift_ppm": 100,
+        "uncertainty_ns": 20000,
+        "clock_epoch": "synthetic-boot-1"
+      },
+      {
+        "start_ns": 10000000000,
+        "end_ns": 12000000000,
+        "aligned_start_ns": 10200000000,
+        "drift_ppm": 0,
+        "uncertainty_ns": 20000,
+        "clock_epoch": "synthetic-boot-1"
+      }
+    ]
+  },
+  "geometry": {
+    "evidence": "Synthetic 60 degree inbound beam and surveyed crossing membership",
+    "approach_deg": 60,
+    "targets": [
+      {
+        "frame_ns": 2200000000,
+        "cluster_id": 1,
+        "membership": "inside",
+        "direction": "approaching",
+        "lane": "synthetic-1"
+      },
+      {
+        "frame_ns": 4200000000,
+        "cluster_id": 4,
+        "membership": "inside",
+        "direction": "approaching",
+        "lane": "synthetic-1"
+      },
+      {
+        "frame_ns": 4200000000,
+        "cluster_id": 5,
+        "membership": "inside",
+        "direction": "approaching",
+        "lane": "synthetic-2"
+      },
+      {
+        "frame_ns": 7200000000,
+        "cluster_id": 8,
+        "membership": "outside",
+        "direction": "receding"
+      },
+      {
+        "frame_ns": 11200000000,
+        "cluster_id": 9,
+        "membership": "inside",
+        "direction": "approaching"
+      }
+    ]
+  },
+  "lidar_coverage": [
+    {
+      "start_ns": 1200000000,
+      "end_ns": 8000000000
+    },
+    {
+      "start_ns": 11200000000,
+      "end_ns": 11500000000
+    }
+  ],
+  "pair_tolerance_ns": 500000,
+  "radar": [
+    {
+      "key": "near",
+      "native_ns": 2000000000,
+      "raw_event": {
+        "uptime": 2,
+        "speed": 5
+      },
+      "clock_epoch": "synthetic-boot-1",
+      "sensor_uptime_ns": 2000000000,
+      "host_write_ns": 2200300000
+    },
+    {
+      "key": "two-lanes",
+      "native_ns": 4000000000,
+      "raw_event": {
+        "uptime": 4,
+        "speed": "6"
+      },
+      "clock_epoch": "synthetic-boot-1"
+    },
+    {
+      "key": "alone",
+      "native_ns": 7000000000,
+      "raw_event": {
+        "uptime": 7,
+        "speed": 8
+      },
+      "clock_epoch": "synthetic-boot-1"
+    },
+    {
+      "key": "clock-gap",
+      "native_ns": 9000000000,
+      "raw_event": {
+        "uptime": 9,
+        "speed": 7
+      },
+      "clock_epoch": "synthetic-boot-1"
+    },
+    {
+      "key": "coverage-edge",
+      "native_ns": 11000000000,
+      "raw_event": {
+        "uptime": 11,
+        "speed": 7
+      },
+      "clock_epoch": "synthetic-boot-1"
+    }
+  ],
+  "lidar": [
+    {
+      "frame_ns": 2200000000,
+      "cluster_id": 1,
+      "native_ns": 2200110000,
+      "speed_mps": 9
+    },
+    {
+      "frame_ns": 4200000000,
+      "cluster_id": 4,
+      "native_ns": 4200300000,
+      "speed_mps": 12
+    },
+    {
+      "frame_ns": 4200000000,
+      "cluster_id": 5,
+      "native_ns": 4200310000,
+      "speed_mps": 15
+    },
+    {
+      "frame_ns": 7200000000,
+      "cluster_id": 8,
+      "native_ns": 7200600000,
+      "speed_mps": 12
+    },
+    {
+      "frame_ns": 11200000000,
+      "cluster_id": 9,
+      "native_ns": 11200000000,
+      "speed_mps": 13
+    }
+  ]
+}
