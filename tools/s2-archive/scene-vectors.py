@@ -430,6 +430,49 @@ def tree_centre(props, coordinates, apply):
     return map_coordinates([x, y, base[2] + (bottom + top) / 2], apply)
 
 
+def scene_crosswalks(collection, apply):
+    """Current Street Painter crossing rows, in the accepted sensor frame."""
+    crossings = []
+    for feature in collection["features"]:
+        props = feature.get("properties", {})
+        if (props.get("layer"), props.get("surface")) != ("street_use", "crossing"):
+            continue
+        geometry = feature["geometry"]
+        if geometry["type"] != "Polygon":
+            raise ValueError("Street Painter crossing requires a polygon")
+        (ring,) = geometry["coordinates"]
+        if len(ring) < 4 or ring[0] != ring[-1]:
+            raise ValueError("Street Painter crossing requires a closed ring")
+        crossing = {
+            "id": feature["id"],
+            "source_row": props["row_id"],
+            "label": props.get("name") or feature["id"],
+            "points": [apply(point)[:2] for point in ring[:-1]],
+        }
+        if "crosswalk_paint_enu_v1" in props:
+            strokes = json.loads(props["crosswalk_paint_enu_v1"])
+            paint = []
+            if not isinstance(strokes, list):
+                raise ValueError("Invalid Street Painter paint")
+            for stroke in strokes:
+                if (
+                    not isinstance(stroke, list)
+                    or len(stroke) != 7
+                    or not all(
+                        type(v) in (int, float) and math.isfinite(v) for v in stroke
+                    )
+                    or stroke[:3] == stroke[3:6]
+                    or stroke[-1] <= 0
+                ):
+                    raise ValueError("Invalid Street Painter stripe")
+                paint.append(
+                    [*apply(stroke[:3])[:2], *apply(stroke[3:6])[:2], stroke[6]]
+                )
+            crossing["paint"] = paint
+        crossings.append(crossing)
+    return crossings
+
+
 def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=False):
     """Place whole saved lanes and radius-limited street context in the sensor frame."""
     kept = []
@@ -890,6 +933,7 @@ def build_collection(
         "ground": ground,
         "features": features,
     }
+    result["crosswalks"] = scene_crosswalks(collection, into_sensor(pose))
     previous_path = os.path.join(assets, OUT_DIR, OUT_FILE)
     if os.path.isfile(previous_path):
         retain_reviewed_lane_windows(result, read_background(previous_path), assets)

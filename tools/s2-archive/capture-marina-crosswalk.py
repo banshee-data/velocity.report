@@ -189,6 +189,13 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         and feature["properties"].get("surface") == "crossing"
         and feature["geometry"]["type"] == "Polygon"
     ]
+    if not matches and not any(f["id"] == feature_id for f in collection["features"]):
+        return {
+            **geometry,
+            "crosswalks": [
+                row for row in geometry["crosswalks"] if row["id"] != feature_id
+            ],
+        }
     if len(matches) != 1:
         raise ValueError(f"{feature_id} is not a current crossing polygon")
     feature = matches[0]
@@ -207,6 +214,7 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         "label": label,
         "points": points,
     }
+    crossing.pop("paint", None)
     paint = export_paint(matrix, feature["properties"])
     if paint is not None:
         crossing["paint"] = paint
@@ -311,6 +319,7 @@ def apply_review(geometry, placement, server, author, *, scoring_only=False):
         crossing["points"] = [
             to_sensor(matrix, xyz[i : i + 3])[:2] for i in range(0, len(xyz), 3)
         ]
+        crossing.pop("paint", None)
         paint = export_paint(matrix, feature["tags"])
         if paint is not None:
             crossing["paint"] = paint

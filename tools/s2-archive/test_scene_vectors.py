@@ -29,6 +29,35 @@ sys.modules["scene_vectors"] = scene_vectors
 spec.loader.exec_module(scene_vectors)
 
 
+class CrosswalkDisplayTest(unittest.TestCase):
+    def test_snapshot_replaces_present_empty_absent_and_deleted_paint(self):
+        feature = {
+            "id": "crossing",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[1, 2, 0], [3, 2, 0], [1, 4, 0], [1, 2, 0]]],
+            },
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "row2",
+            },
+        }
+        for tags, expected in [
+            ({"crosswalk_paint_enu_v1": "[[1,2,0,3,2,0,0.6]]"}, [[0, 0, 2, 0, 0.6]]),
+            ({"crosswalk_paint_enu_v1": "[]"}, []),
+            ({}, None),
+        ]:
+            current = {**feature, "properties": {**feature["properties"], **tags}}
+            rows = scene_vectors.scene_crosswalks(
+                {"features": [current]}, lambda p: [p[0] - 1, p[1] - 2, p[2]]
+            )
+            self.assertEqual(rows[0]["source_row"], "row2")
+            self.assertEqual(rows[0]["points"], [[0, 0], [2, 0], [0, 2]])
+            self.assertEqual(rows[0].get("paint"), expected)
+        self.assertEqual(scene_vectors.scene_crosswalks({"features": []}, list), [])
+
+
 class ReviewedLaneWindowsTest(unittest.TestCase):
     def test_windows_follow_recorded_capture_and_exact_lane_geometry(self):
         site = "lombard-laguna"

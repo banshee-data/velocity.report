@@ -1535,6 +1535,7 @@ export async function mountScenePlayer({
   // streets, walls, and ground, already in the sensor's frame. A
   // scene without the file, or with one that cannot be read, plays as it did,
   // and its switch stays hidden.
+  let authoritativeCrosswalks;
   let vectorGroup = null;
   let vectorsPlacement = null;
   let roadAlignment = null;
@@ -1551,6 +1552,7 @@ export async function mountScenePlayer({
       return null;
     });
     if (collection) {
+      authoritativeCrosswalks = collection.crosswalks;
       vectorsPlacement = collection.placement;
       sceneCamera.setGeometry(collection);
       buildingMask = createBuildingMask(collection);
@@ -1743,7 +1745,10 @@ export async function mountScenePlayer({
     scene.add(mesh);
     return mesh;
   }
-  let crosswalkPaint = buildCrosswalks(ui.crosswalkPaint);
+  let crosswalkPaint = buildCrosswalks(
+    authoritativeCrosswalks?.flatMap(({ paint = [] }) => paint) ??
+      ui.crosswalkPaint,
+  );
   const crosswalkLabel = ui.crosswalkToggle?.closest("label");
   if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
   function updateCrosswalkVisibility() {
@@ -3612,6 +3617,7 @@ export async function mountScenePlayer({
   }
 
   session.interaction = {
+    authoritativeCrosswalks,
     trackAt,
     setSpeedMinima,
     setSpeedMilestones(hits) {

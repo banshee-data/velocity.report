@@ -1,4 +1,4 @@
-import published from "./marina-review-geometry.js";
+import legacyGeometry from "./marina-review-geometry.js";
 import { MARINA_MINIMUM_BOUNDARY_COLOUR } from "./marina-stop-lanes.js";
 
 // Sensor metres. The top-left pixel of the independent 3DEP intensity view
@@ -7,12 +7,12 @@ const bounds = [-50, -58, 82, 90];
 const crossingColour = "#ffc45c";
 const ns = "http://www.w3.org/2000/svg";
 
-export function marinaCrosswalkPaint(geometry = published) {
+export function marinaCrosswalkPaint(geometry = legacyGeometry) {
   return geometry.crosswalks.flatMap(({ paint = [] }) => paint);
 }
 
 export function marinaReviewRegions(
-  geometry = published,
+  geometry = legacyGeometry,
   { showCrosswalks = true } = {},
 ) {
   return [
@@ -188,6 +188,11 @@ export function mountMarinaReviewEditor(panel, intensityURL, interaction) {
   const span = find("span");
   const json = find("json");
   const apply = find("apply");
+  const published = {
+    ...legacyGeometry,
+    crosswalks:
+      interaction.authoritativeCrosswalks ?? legacyGeometry.crosswalks,
+  };
   let draft = structuredClone(published);
   let selected = "scoring";
   let vertex = null;

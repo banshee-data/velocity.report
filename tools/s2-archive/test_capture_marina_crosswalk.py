@@ -87,6 +87,49 @@ class ScoringOutlineTest(unittest.TestCase):
                 {**self.draft, "placement": "other"}, tags, "crossing"
             )
 
+    def test_authoritative_revisions_replace_paint_and_deleted_crossing(self):
+        prior = [[0, 0, 1, 1, 0.5]]
+        self.draft["crosswalks"][0]["paint"] = prior
+        ring = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 0]]
+        for tags, expected in [
+            ({}, None),
+            ({capture.PAINT_TAG: "[]"}, []),
+            ({capture.PAINT_TAG: "[[0,0,0,1,0,0,0.4]]"}, [[0, 0, 1, 0, 0.4]]),
+        ]:
+            feature = {
+                "id": "crossing",
+                "geometry": {"type": "Polygon", "coordinates": [ring]},
+                "properties": {"row_id": "new", "surface": "crossing", **tags},
+            }
+            current = capture.capture_crosswalk(
+                self.draft,
+                self.placement,
+                {"features": [feature], "frame": "site", "l16_token": "site"},
+                "crossing",
+                "Broderick",
+            )
+            self.assertEqual(current["crosswalks"][0].get("paint"), expected)
+        deleted = capture.capture_crosswalk(
+            self.draft,
+            self.placement,
+            {"features": [], "frame": "site", "l16_token": "site"},
+            "crossing",
+            "Broderick",
+        )
+        self.assertEqual(deleted["crosswalks"], [])
+
+    def test_omitted_draft_paint_preserves_saved_tag(self):
+        feature = {
+            **self.feature,
+            "tags": {"surface": "crossing", capture.PAINT_TAG: "[[0,0,0,1,0,0,0.4]]"},
+        }
+        upsert = capture.save_paint(
+            self.placement["sensor_to_site"]["matrix"], self.crossing, feature
+        )
+        self.assertEqual(
+            upsert["tags"][capture.PAINT_TAG], feature["tags"][capture.PAINT_TAG]
+        )
+
     def test_rejects_self_intersection(self):
         with self.assertRaisesRegex(ValueError, "simple polygon"):
             capture.scoring_payload(
