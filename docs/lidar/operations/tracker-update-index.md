@@ -270,10 +270,10 @@ The backfill contains 125 commits.
 - 2026-01-30 · [7a5258042](https://github.com/banshee-data/velocity.report/commit/7a5258042299e4139ae2b867ccdc496c7f7e1e66) · improve test coverage (#213)
 - 2026-01-17 · [a2f54d00c](https://github.com/banshee-data/velocity.report/commit/a2f54d00cd9b097661046a893dde1ad5586544f9) · adaptive LiDAR background grid + dash (#190)
 - 2026-01-13 · [a9808a591](https://github.com/banshee-data/velocity.report/commit/a9808a591b75534770874c39855fa753e494f583) · lidar trails investigation (#188)
-- 2026-01-11 · [fb50d00f3](https://github.com/banshee-data/velocity.report/commit/fb50d00f3dc551ca8da2711aca013a0dbbd5afc1) · extend pcap-analyze, add benchmarking (#187)
+- 2026-01-11 · [fb50d00f3](https://github.com/banshee-data/velocity.report/commit/fb50d00f3dc551ca8da2711aca013a0dbbd5afc1) · extend `pcap-analyze`, add benchmarking (#187)
 - 2026-01-06 · [17ce439cc](https://github.com/banshee-data/velocity.report/commit/17ce439cc64fffa382df85b4f5aa68072561dbca) · foreground forwarding + debugging (#176)
 
 ### December 2025
 
-- 2025-12-10 · [1f11236bd](https://github.com/banshee-data/velocity.report/commit/1f11236bd26ab9306c6c7f89bb220342784f1ce3) · LiDAR Track Visualization UI (#158)
+- 2025-12-10 · [1f11236bd](https://github.com/banshee-data/velocity.report/commit/1f11236bd26ab9306c6c7f89bb220342784f1ce3) · LiDAR track visualisation UI (#158)
 - 2025-12-02 · [958186e9a](https://github.com/banshee-data/velocity.report/commit/958186e9a49bf380e330570860ee5eccbbb55e66) · LIDAR foreground tracking API (#144)
