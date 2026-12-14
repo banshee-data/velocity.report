@@ -1,0 +1,1 @@
+- Saved the north and south Hyde–O’Farrell crossings through VelocityVisualiser, verified their regular patterns from Arrow and compared the approaches in the browser. The [survey crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md#first-registration-batch) records the first native registration gates for Broadway–Steiner and Union–Webster.

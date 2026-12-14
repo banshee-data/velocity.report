@@ -24,20 +24,20 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **eleven saved crossing spans with 98 uniform stripes across eight sites**.
+Arrow serves **thirteen saved crossing spans with 115 uniform stripes across eight sites**.
 Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
 no saved crossing. The eight with saved spans still have approaches in review.
 
-| Survey               | Saved spans | Stripes | Remaining scope                                                                                        |
-| -------------------- | ----------: | ------: | ------------------------------------------------------------------------------------------------------ |
-| Marina–Broderick     |           2 |  7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.                 |
-| Lombard–Laguna       |           2 |  6 + 14 | Confirm the two southern and western approach ends.                                                    |
-| Embarcadero–Folsom   |           2 |   7 + 9 | Resolve road-height and terminal evidence for the inland and South Folsom spans.                       |
-| Columbus–North Point |           1 |      13 | Verify the east arm's gap and terminals and finish the other approaches.                               |
-| Embarcadero–Bryant   |           1 |       4 | Verify the inland, southeast bay-side and Bryant spans and the waterfront access.                      |
-| Lombard–Broderick    |           1 |       8 | Resolve the south approach placement and the partially obscured east and west approaches.              |
-| Embarcadero–Broadway |           1 |       9 | Verify the inland and northwest bay-side spans, the rest of Broadway and the rail and path boundaries. |
-| Hyde–O’Farrell       |           1 |       9 | Verify the north, east and south crossing extents.                                                     |
+| Survey               | Saved spans |   Stripes | Remaining scope                                                                                        |
+| -------------------- | ----------: | --------: | ------------------------------------------------------------------------------------------------------ |
+| Marina–Broderick     |           2 |    7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.                 |
+| Lombard–Laguna       |           2 |    6 + 14 | Confirm the two southern and western approach ends.                                                    |
+| Embarcadero–Folsom   |           2 |     7 + 9 | Resolve road-height and terminal evidence for the inland and South Folsom spans.                       |
+| Columbus–North Point |           1 |        13 | Verify the east arm's gap and terminals and finish the other approaches.                               |
+| Embarcadero–Bryant   |           1 |         4 | Verify the inland, southeast bay-side and Bryant spans and the waterfront access.                      |
+| Lombard–Broderick    |           1 |         8 | Resolve the south approach placement and the partially obscured east and west approaches.              |
+| Embarcadero–Broadway |           1 |         9 | Verify the inland and northwest bay-side spans, the rest of Broadway and the rail and path boundaries. |
+| Hyde–O’Farrell       |           3 | 8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                                   |
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly
@@ -130,7 +130,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                               |
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
 | Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Verify corners and manual placement.                                                                                                                                              |
-| Hyde–O’Farrell · 25145000       | **West O’Farrell verified and saved.** N, E and S show paint.                                                                                 | Confirm the remaining approach widths, ends and local placement independently.                                                                                                    |
+| Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                  |
 | Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
 | Lombard–Laguna · 26722000       | **N and E verified and saved.** S partly obstructed. W contains shadowed or obstructed groups.                                                | Verify S and W ends independently.                                                                                                                                                |
@@ -443,6 +443,67 @@ GeoJSON readbacks. Drape changed Z by at most 0.036 m and XY by less than
 reopened the same feature. The standard local viewer displayed nine uniform
 stripes in one mesh, against zero in the baseline. The scope is historical
 display at this west approach.
+
+### North and south Hyde approaches
+
+Street Painter on the same replay and accepted pose saved both outlines in one
+transaction. The north outline needed a corner correction after snapping to the
+displayed reference. A second guarded transaction saved the regular Marina-style
+recipes against the two exact Visualiser revisions. The west feature and accepted
+pose matched their previous readbacks.
+
+| Approach   | Stripes | Width (m) | Pitch (m) | Full historical footprint ground p95 in clear windows  | Feature                          | Final revision                   |
+| ---------- | ------: | --------: | --------: | ------------------------------------------------------ | -------------------------------- | -------------------------------- |
+| North Hyde |       8 |      0.71 |     1.483 | 0.094 m at 160 and 260 s, 833 and 836 returns          | `gms:01M9VDGJCH6N0D7BW63GPJ9QR5` | `gms:01M9VDMW01RJ4SXFWSBHPR6FYW` |
+| South Hyde |       9 |      0.70 |     1.485 | 0.082 and 0.086 m at 25 and 260 s, 472 and 492 returns | `gms:01M9VDGJD2NMEQBAC44SW7QMBG` | `gms:01M9VDMW0BJZESJRV75ZE9KMQ7` |
+
+April 2023 3DEP and original September 2026 capture returns support the north's
+eighth stripe at the western terminal. The south's first stripe has two measured
+fragments. Both sets of measured strokes are preserved alongside the uniform
+display recipes. Arrow's drape matched the pinned snapped XY within 0.001 m.
+Maximum vertical change was 0.053 m north and 0.050 m south. Request
+`85e6178a-dc4b-50b5-a9ca-16748bc7a75a` matched fresh StreetUse and GeoJSON.
+The standard exporter and the local browser drew the three crossings with 26
+stripes combined. Visualiser reopened all three under the accepted pose.
+
+The browser also showed the corresponding Hyde approaches in Google's live
+imagery. The live survey and local Arrow preview were viewed separately.
+Occlusion and the camera crop limit what can be seen at the ends. The Google
+view is visual context. The measured 3DEP, NOAA and original replay carry the
+fit check. At Marina, toggling the published overlay in the live overhead view
+showed the two saved patterns in the expected crossing corridors. That check
+leaves Marina's disputed physical endpoints open.
+
+The east Hyde recording supports a short southern terminal in addition to the
+main group. It has wider spacing from the adjacent stripe and the existing
+regular fitter rejected the initial common footprint. That approach remains open.
+
+## First registration batch
+
+The original 9 December Broadway–Steiner and Union–Webster capture hashes matched
+their recorded receipts. Both have prepared Arrow bundles and still need an
+accepted registration. Exact copies of both bundles were placed on the attached
+LiDAR volume and their model and bundle fingerprints matched Arrow. The standard
+Gerardus solver ran offline against those copies with the first fitting window
+at 90 seconds. The 480 s and 960 s windows remain held out. All candidate
+registrations stayed in the disposable store.
+
+| Site             | Offline registration             | Ground p95 (m) |              Façade p75 (m) | Separation | Seed agreement | Main-built replay run                  |
+| ---------------- | -------------------------------- | -------------: | --------------------------: | ---------: | -------------: | -------------------------------------- |
+| Broadway–Steiner | `gms:01M9VEP1CKRF656DPE7XAY666Z` |          0.287 | Insufficient façade support |      1.005 |           0.50 | `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a` |
+| Union–Webster    | `gms:01M9VEP1Y5CXM4P76T5F2DJ0WV` |          0.278 |                       0.506 |      1.004 |           0.00 | `4626e162-12f6-4999-9f85-26e6399ff387` |
+
+The project gates call for ground p95 at or below 0.20 m, façade p75 at or
+below 0.20 m when supported, at least 1.25 separation, and at least 0.80 seed
+agreement. Both fits failed. A second fit uses overlap between the 90 s and
+190 s fitting windows to suppress transient returns. The complete original-capture
+replays are running in separate local databases. Field accuracy requires
+independently surveyed control coordinates and a checkpoint uncertainty budget.
+[ASPRS positional accuracy standards](https://www.asprs.org/ItemDetail?Category=PUB&WebsiteKey=e8e7bedc-f8a0-4a72-9989-95fd785baf8a&iProductCode=PAS2024)
+
+The two sites remain out of the release batch until their registration and
+observed-vehicle building checks clear. Their local evidence and replay receipts
+are under **work/survey-registration-review-20261214** on the LiDAR volume.
 
 ## Further checks
 
