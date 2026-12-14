@@ -310,10 +310,10 @@ export function timeChart(
   marks += `<line class="stop-current" data-stop-playhead y1="20" y2="${bottom}" visibility="hidden"/>`;
   return {
     html: chart(
-      marks,
       centreTrace
-        ? "Selected track centre speed over time"
-        : "Selected track speed over time",
+        ? `<desc>Trace uses recorded centre speed.</desc>${marks}`
+        : marks,
+      "Selected track speed over time",
       width,
       height,
     ),

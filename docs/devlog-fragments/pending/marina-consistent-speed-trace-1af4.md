@@ -1,0 +1,1 @@
+- Restored a consistent centre-speed trace on the Marina–Broderick replay through bumper-estimate dropout and recovery, preserving observed gaps and leaving stop scoring unchanged. The [handoff comparison](../../lidar/operations/marina-bumper-stop-study.md#speed-reference-handoff-in-the-public-trace) matched the same rotations before and after the publication change.

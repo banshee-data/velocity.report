@@ -436,6 +436,7 @@ test("restores the centre-speed trace through the Marina d bumper handoff", () =
   assert.equal(car.trackMaximum.speed, 10.53);
   assert.equal(car.samples[3].gap, true);
   const { html } = timeChart(car, 500);
-  assert.match(html, /Selected track centre speed over time/);
+  assert.match(html, /aria-label="Selected track speed over time"/);
+  assert.match(html, /<desc>Trace uses recorded centre speed\.<\/desc>/);
   assert.match(html, /Max 19\.43 mph/);
 });
