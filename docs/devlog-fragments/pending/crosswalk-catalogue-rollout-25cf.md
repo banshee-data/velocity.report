@@ -1,0 +1,1 @@
+- Audited all 29 survey sites, prepared the Broadway–Steiner and Union–Webster reference bundles on Arrow, and verified regular crossing paint at three additional sites. The [survey crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md) records the Arrow revisions and the remaining approach checks.

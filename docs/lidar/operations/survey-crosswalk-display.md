@@ -74,5 +74,8 @@ Local playback rendered each site's overlay once at the expected stripe count.
 | Embarcadero–Folsom, southeast bay-side span |       9 |    0.6875 |                   1.688 | `gms:01M9TKR308BQ8WDXFRB3CCNFD9` |
 | Columbus–North Point, northwest             |      13 |      1.00 |                   1.316 | `gms:01M9TKR1EAN33C7F4M81KDTDXH` |
 
+The [survey inventory](survey-crosswalk-inventory.md) carries the live catalogue count,
+subsequent saved spans and their open approaches.
+
 The native row and GeoJSON readbacks, rebuilt overlays and browser evidence are on the
 attached LiDAR volume under `work/crosswalk-inventory-20261214/proof/regular-patterns`.
