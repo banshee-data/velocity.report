@@ -1,0 +1,1 @@
+- Screened 29 survey sites and 31 named nodes for historical crossing paint in NOAA and USDA imagery. Verified and saved the first Arrow crossing at Lombard–Laguna with a fresh readback and local browser check. The [crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md) records the remaining placement and approach evidence.
