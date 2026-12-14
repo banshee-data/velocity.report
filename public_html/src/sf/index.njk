@@ -152,6 +152,7 @@ eleventyExcludeFromCollections: true
   body[data-solo="true"] .sources { display: none; }
   body:not([data-solo="true"]) #soloDetails { display: none; }
   #soloTrace { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+  body[data-circuit="true"] .seeker, body[data-circuit="true"] .details,
   body[data-bridge="true"] .seeker, body[data-bridge="true"] .details { display: none; }
   #replayPanel { position: fixed; z-index: 3; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); left: 50%; transform: translateX(-50%); align-items: center; gap: 12px; padding: 6px 10px; width: max-content; max-width: calc(100vw - 24px); }
   #replayPanel:not([hidden]) { display: flex; }
@@ -319,7 +320,7 @@ eleventyExcludeFromCollections: true
 
   <details id="circuitEditor">
     <summary>Race This Circuit</summary>
-    <p>Choose up to six connected intersections in riding order. The last leg returns to the first.</p>
+    <p>Choose up to six connected intersections in driving order. The last leg returns to the first.</p>
     <label>Intersection <select id="circuitStop"></select></label>
     <button type="button" id="circuitAdd">Add stop</button>
     <button type="button" id="circuitUndo">Undo stop</button>
@@ -520,6 +521,13 @@ eleventyExcludeFromCollections: true
       },
     },
   })).catch((e) => {
+    if (location.hash.startsWith("#c=")) {
+      $("street").textContent = "Circuit unavailable";
+      $("next").textContent = e.message;
+      $("circuitError").textContent = e.message;
+      $("circuitStart").disabled = true;
+      return;
+    }
     $("street").textContent = "The city tiles could not be loaded.";
     $("next").textContent = "Reconnect and reload, or choose another start in Map & game.";
     $("recoveryStart").hidden = false;

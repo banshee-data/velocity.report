@@ -560,6 +560,7 @@ export async function startDrive({
 }) {
   const params = new URLSearchParams(location.search);
   const circuit = mountCircuit();
+  document.body.dataset.circuit = String(Boolean(circuit));
   const circuitStep =
     circuit && circuit.vehicle !== "h"
       ? circuitVehicleStep.bind(null, circuit.vehicle)
@@ -2889,7 +2890,7 @@ export async function startDrive({
         recoverCityDrive();
         return;
       }
-      accumulator += dt;
+      if (!circuit || (!hud.menu.open && !document.hidden)) accumulator += dt;
       while (accumulator >= 1 / 120) {
         accumulator -= 1 / 120;
         const assisted =
@@ -3450,7 +3451,7 @@ export async function startDrive({
         Math.floor(now / 5000) !== Math.floor((now - wallDt * 1000) / 5000)
       )
         saveTrialProgress();
-      if (!roadDrive) updateTrialHud();
+      if (!roadDrive && !circuit) updateTrialHud();
       drawMinimap(hud.menu.open ? hud.minimap : hud.desktopMap);
       canvas.dataset.contact = !grounded
         ? "loading"

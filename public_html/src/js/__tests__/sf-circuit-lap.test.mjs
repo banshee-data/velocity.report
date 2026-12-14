@@ -49,3 +49,26 @@ for (const vehicle of ["h", "e", "f"])
     assert.equal(second.inputs.length, first.inputs.length);
     console.log(vehicle, first.inputs.length, "ticks");
   });
+
+test("rolling acceleration and Formula energy remain reproducible at high speed", () => {
+  for (const [id, expectedTicks] of [
+    ["h", 466],
+    ["e", 250],
+    ["f", 153],
+  ]) {
+    const step = id === "h" ? carStep : circuitVehicleStep.bind(null, id);
+    let car = { x: 0, y: 0, v: 20, heading: 0 },
+      crossing = null;
+    for (let tick = 1; tick <= 10800; tick++) {
+      car = { ...car, ...step(car, { throttle: 1 }, dt, {}) };
+      if (crossing === null && car.v >= 40) crossing = tick;
+    }
+    assert.equal(crossing, expectedTicks);
+    if (id === "f") {
+      assert.equal(car.energy, 0);
+      for (let tick = 0; tick < 120; tick++)
+        car = { ...car, ...step(car, { brake: 1 }, dt, {}) };
+      assert.equal(car.energy, 90000);
+    }
+  }
+});
