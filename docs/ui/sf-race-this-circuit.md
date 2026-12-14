@@ -46,6 +46,28 @@ JPEG quality 55. jsQR recovered the exact URL from the 190 × 230 image. The tes
 advanced synthetic gate positions to exercise the result path. Real iPhone 13 and
 iPad camera scanning, analog controls and a complete manual browser lap remain unverified.
 
+## Browser and rolling tests
+
+Opening the built SF page, choosing the editor from Modes and starting the
+default course produced `/sf/#c=11h.abef.0000`. Chromium reported grounded
+city contact, heading −3.0883 radians along the first leg, and keyboard input
+moved the Hatch at 4.077 m/s. A separate controller completed the four-stop
+city course in 99.383 simulation seconds through keyboard events. For that
+run Chromium suppressed WebGL draw calls. The game loaded the actual tiles,
+ran its normal contact and collision logic, and opened the finish card.
+This verifies the full timing path with automated input. It does not provide
+a visual review of a human-driven lap.
+
+The maximum-URL JPEG decoded to the original six-stop Electric link. Opening
+the decoded URL in Chromium with the production origin mapped to the local
+build restored the Electric, all six legs, grounded contact and the return
+along 10th Avenue. No public deployment was used.
+
+Rolling 20–40 m/s took 466 Hatch, 250 Electric and 153 Formula ticks at 120 Hz.
+A 90-second full-throttle Formula run exhausted the simulated boost energy.
+One subsequent second of full braking recovered 90 kJ. The comparison uses
+fixed simulation steps on level pavement.
+
 ## Later desktop Formula setup
 
 Keep the versioned default and waypoint link unchanged. Add a separate labelled
