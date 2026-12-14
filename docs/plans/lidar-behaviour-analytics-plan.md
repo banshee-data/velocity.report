@@ -1787,6 +1787,13 @@ document, that is stated at the point of use.
   vehicle's dimensions from temporally aggregated points before per-frame refinement, as Section
   8.3 requires. Nothing adopted. Open: Q1 (its scripted GNSS/IMU passes as a rehearsal set for the
   external-reference scorer) and Q2 (ESRA3 as the attitudes source for a km/h edge).
+- [December 14, 2026 research briefing](../lidar/operations/brief/research-briefing-2026-12-14.md):
+  a radar clustering front end whose reciprocal per-return radius the `range_adaptive_eps` option
+  already uses, a review of collision-avoidance reference models, and an AAA Foundation
+  questionnaire on alcohol-impaired driving countermeasures kept apart from the sober cohort.
+  Nothing adopted. Open: Q1 (a single-return ceiling beside clustering results), Q2 (reference
+  models in the crash-data plan) and Q3 (Vias motorway following times as an external
+  distribution).
 
 **Roadside LiDAR perception**
 
