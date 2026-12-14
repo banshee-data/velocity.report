@@ -118,7 +118,8 @@ import SwiftUI
             Picker("Tool", selection: $painter.tool) {
                 ForEach(
                     StreetPaintTool.allCases.filter {
-                        $0 != .stopLine || (session.serverInfo?.streetUseRulesVersion ?? 0) >= 2
+                        ($0 != .stopLine || (session.serverInfo?.streetUseRulesVersion ?? 0) >= 2)
+                            && ($0 != .kerbOverride || painter.supportsKerbOverrides)
                     }
                 ) { tool in Image(systemName: tool.symbol).help(tool.label).tag(tool) }
             }.pickerStyle(.segmented).labelsHidden()
@@ -187,7 +188,8 @@ import SwiftUI
                     "The row is drawn on the side of the kerb towards the nearest centreline; tick to draw it on the other side"
                 )
             }
-        case .stopLine: TextField("Measurement source", text: $painter.fields.sourceRef)
+        case .stopLine, .kerbOverride:
+            TextField("Measurement source", text: $painter.fields.sourceRef)
         case .driveway: EmptyView()
         }
     }
@@ -215,7 +217,7 @@ import SwiftUI
                 if !mark.kind.closed && painter.tool == .select {
                     HStack {
                         Button("Move line") { painter.lineAction = .moveStart }
-                        if mark.kind == .travelLane {
+                        if mark.kind.canExtend {
                             Button("Extend start") { painter.lineAction = .extendStart }
                             Button("Extend end") { painter.lineAction = .extendEnd }
                         }
@@ -225,7 +227,7 @@ import SwiftUI
                         Button("Cancel") { painter.lineAction = nil }
                     }
                 }
-                if mark.kind == .stopZone || mark.kind == .travelLane {
+                if mark.kind.canMerge {
                     Picker("Add to selection", selection: $painter.mergeKey) {
                         Text("None").tag(nil as String?)
                         ForEach(
@@ -309,6 +311,10 @@ import SwiftUI
             Text(
                 "Seed depth " + (mark.tags["length_m"] ?? "?")
                     + " m · Edit upstream vertices to adjust the zone.")
+        case .kerbOverride:
+            TextField("Measurement source", text: tag("source_ref"))
+            Text("Reference: " + (mark.tags["reference_feature"] ?? "Unknown")).font(.caption2)
+                .foregroundStyle(.secondary)
         case .stopLine:
             TextField("Measurement source", text: tag("source_ref"))
             Picker("Approach lane", selection: $zoneLane) {

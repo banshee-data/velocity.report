@@ -27,6 +27,7 @@ enum StreetUseKind: String, CaseIterable, Sendable {
     case driveway
     case stopLine
     case stopZone
+    case kerbOverride
 
     init?(_ kind: Gerardus_Align_V1alpha1_FeatureKind) {
         switch kind {
@@ -35,6 +36,7 @@ enum StreetUseKind: String, CaseIterable, Sendable {
         case .parkingSpace: self = .parkingSpace
         case .other: self = .stopZone
         case .laneMarking: self = .stopLine
+        case .kerbOverride: self = .kerbOverride
         case .driveway: self = .driveway
         default: return nil
         }
@@ -47,6 +49,7 @@ enum StreetUseKind: String, CaseIterable, Sendable {
         case .parkingSpace: return .parkingSpace
         case .stopZone: return .other
         case .stopLine: return .laneMarking
+        case .kerbOverride: return .kerbOverride
         case .driveway: return .driveway
         }
     }
@@ -58,6 +61,9 @@ enum StreetUseKind: String, CaseIterable, Sendable {
     /// The fewest vertices the kind needs, and the most (a driveway is one
     /// span of kerb).
     var minVertices: Int { closed ? 3 : 2 }
+    var canExtend: Bool { self == .travelLane || self == .kerbOverride }
+    var canMerge: Bool { self == .travelLane || self == .stopZone }
+    var preservesHeight: Bool { self == .kerbOverride }
     var maxVertices: Int { self == .driveway || self == .stopLine ? 2 : .max }
 
     var label: String {
@@ -67,6 +73,7 @@ enum StreetUseKind: String, CaseIterable, Sendable {
         case .parkingSpace: return "Parking space"
         case .stopZone: return "Approach stop zone"
         case .stopLine: return "Painted stop line"
+        case .kerbOverride: return "Kerb override"
         case .driveway: return "Driveway"
         }
     }
@@ -113,6 +120,7 @@ enum StreetUseTags {
             return tags
         case .stopZone: return [:]
         case .stopLine: return ["marking": "stop_line", "source_ref": fields.sourceRef]
+        case .kerbOverride: return ["source_ref": fields.sourceRef]
         case .driveway: return [:]
         }
     }
@@ -171,6 +179,7 @@ struct StreetMark: Equatable, Identifiable, Sendable {
             ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         case .stopZone: return "Approach to " + (tags["stop_line"] ?? "")
         case .stopLine: return tags["source_ref"] ?? ""
+        case .kerbOverride: return tags["reference_feature"] ?? ""
         case .driveway: return ""
         }
     }
@@ -178,6 +187,22 @@ struct StreetMark: Equatable, Identifiable, Sendable {
 
 enum StreetUseEditing {
     /// Merge saved compatible inputs. The retained feature records both source revisions.
+    /// Stays on this line's measured contour without cross-layer snapping.
+    static func height(on points: [SIMD3<Double>], nearest xy: PlanPoint) -> Double {
+        var best = (distance: Double.infinity, height: points.first?.z ?? 0)
+        for (a, b) in zip(points, points.dropFirst()) {
+            let start = PlanPoint(a.x, a.y)
+            let end = PlanPoint(b.x, b.y)
+            let v = end - start
+            let size = simd_dot(v, v)
+            guard size > 0 else { continue }
+            let t = max(0, min(1, simd_dot(xy - start, v) / size))
+            let distance = simd_distance(xy, start + t * v)
+            if distance < best.distance { best = (distance, a.z + t * (b.z - a.z)) }
+        }
+        return best.height
+    }
+
     static func merged(_ a: StreetMark, _ b: StreetMark) -> StreetMark? {
         guard a.key != b.key, !a.rowID.isEmpty, !b.rowID.isEmpty, a.kind == b.kind, a.tags == b.tags
         else { return nil }
@@ -285,7 +310,8 @@ enum StreetUseEditing {
                 // Retain the input heights. Where both paths sampled the same
                 // station, prefer the selected path rather than doubling a vertex.
                 let primary = Set(first)
-                let samples = Array(zip(first, a.points))
+                let samples =
+                    Array(zip(first, a.points))
                     + zip(second, b.points).filter { !primary.contains($0.0) }
                 return samples.sorted { $0.0 < $1.0 }.map { $0.1 }
             }
@@ -358,7 +384,7 @@ enum StreetUseEditing {
     /// vertices across the ground, and the same tags. Heights are left out:
     /// Gerardus drapes every vertex again.
     static func same(_ a: StreetMark, _ b: StreetMark) -> Bool {
-        a.kind == b.kind && a.plan == b.plan
+        a.kind == b.kind && (a.kind.preservesHeight ? a.points == b.points : a.plan == b.plan)
             && StreetUseTags.cleaned(a.tags) == StreetUseTags.cleaned(b.tags)
     }
 
