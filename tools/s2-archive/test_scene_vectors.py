@@ -35,7 +35,9 @@ class CrosswalkDisplayTest(unittest.TestCase):
             "id": "crossing",
             "geometry": {
                 "type": "Polygon",
-                "coordinates": [[[1, 2, 0], [3, 2, 0], [1, 4, 0], [1, 2, 0]]],
+                "coordinates": [
+                    [[1, 2, 0], [3, 2, 0], [3, 4, 0], [1, 4, 0], [1, 2, 0]]
+                ],
             },
             "properties": {
                 "layer": "street_use",
@@ -44,7 +46,10 @@ class CrosswalkDisplayTest(unittest.TestCase):
             },
         }
         for tags, expected in [
-            ({"crosswalk_paint_enu_v1": "[[1,2,0,3,2,0,0.6]]"}, [[0, 0, 2, 0, 0.6]]),
+            (
+                {"crosswalk_paint_enu_v1": "[[1.2,3,0,2.8,3,0,0.6]]"},
+                [[0.2, 1, 1.8, 1, 0.6]],
+            ),
             ({"crosswalk_paint_enu_v1": "[]"}, []),
             ({}, None),
         ]:
@@ -53,9 +58,114 @@ class CrosswalkDisplayTest(unittest.TestCase):
                 {"features": [current]}, lambda p: [p[0] - 1, p[1] - 2, p[2]]
             )
             self.assertEqual(rows[0]["source_row"], "row2")
-            self.assertEqual(rows[0]["points"], [[0, 0], [2, 0], [0, 2]])
+            self.assertEqual(rows[0]["points"], [[0, 0], [2, 0], [2, 2], [0, 2]])
             self.assertEqual(rows[0].get("paint"), expected)
         self.assertEqual(scene_vectors.scene_crosswalks({"features": []}, list), [])
+
+    def test_pattern_is_authoritative_and_rejects_overlap_or_spill(self):
+        source = scene_vectors.crosswalk_pattern
+        ring = [[0, 0, 0], [4, 0, 0], [4, 5, 0], [0, 5, 0]]
+        pattern = {
+            "first": [0.5, 1, 0],
+            "span": [3, 0, 0],
+            "step": [0, 1.5, 0],
+            "width_m": 0.6,
+            "count": 3,
+        }
+        feature = {
+            "id": "crossing",
+            "geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]},
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "row",
+                source.PAINT_TAG: "[]",
+            },
+        }
+        for step, reason in (([0, 0.5, 0], "clear gap"), ([0.5, 1.5, 0], "outside")):
+            feature["properties"][source.PATTERN_TAG] = json.dumps(
+                {**pattern, "step": step}
+            )
+            with self.assertRaisesRegex(ValueError, reason):
+                scene_vectors.scene_crosswalks({"features": [feature]}, list)
+        feature["properties"][source.PATTERN_TAG] = json.dumps(pattern)
+        (rendered,) = scene_vectors.scene_crosswalks({"features": [feature]}, list)
+        self.assertEqual(
+            rendered["paint"],
+            [[0.5, 1, 3.5, 1, 0.6], [0.5, 2.5, 3.5, 2.5, 0.6], [0.5, 4, 3.5, 4, 0.6]],
+        )
+
+    def test_split_paint_fits_one_stripe_and_shares_width_span_and_pitch(self):
+        source = scene_vectors.crosswalk_pattern
+        ring = [[0, 0, 0], [4, 0, 0], [5, 6, 0], [1, 6, 0]]
+        evidence = [
+            [0.5, 1, 0, 3.7, 1, 0, 0.6],
+            [0.8, 3, 0, 2, 3, 0, 0.7],
+            [2.3, 3.04, 0, 4.2, 3.04, 0, 0.65],
+            [1.2, 5, 0, 4.6, 5, 0, 0.7],
+        ]
+        pattern = source.fit_pattern(evidence, ring)
+        strokes = source.pattern_strokes(pattern)
+        self.assertEqual(len(strokes), 3)
+        self.assertEqual({line[-1] for line in strokes}, {0.675})
+        for i, line in enumerate(strokes):
+            self.assertLess(
+                math.dist(source.delta(line[3:6], line[:3]), pattern["span"]), 1e-12
+            )
+            self.assertEqual(line[1], 1 + 2 * i)
+
+    def test_published_marina_golden_round_trip_is_capture_bound(self):
+        source = scene_vectors.crosswalk_pattern
+        module = Path(HERE).parents[1] / "public_html/src/js/marina-review-geometry.js"
+        legacy = json.loads(module.read_text().split(chr(96))[1])
+        scan = {
+            "captureRef": "capture",
+            "scanId": "scan",
+            "pose": {"sensorFrameId": "sensor"},
+        }
+        rotation = {"w": 0.7, "z": 0.7}
+        shift = [11, -14, 4]
+        matrix = scene_vectors.rotation(rotation)
+
+        def to_site(x, y):
+            return [
+                source.dot(row, [x, y, x / 20]) + t for row, t in zip(matrix, shift)
+            ]
+
+        self.assertEqual([len(c["paint"]) for c in legacy["crosswalks"]], [7, 12])
+        for crossing in legacy["crosswalks"]:
+            points = [to_site(*point) for point in crossing["points"]]
+            saved = source.fit_published_pattern(crossing["paint"], to_site)
+            saved["historical_replay"] = {
+                "capture_ref": "capture",
+                "scan_id": "scan",
+                "sensor_frame_id": "sensor",
+                "record_id": legacy["placement"],
+                "rotation_wxyz": [0.7, 0, 0, 0.7],
+                "translation_m": shift,
+                "outline_enu": points,
+            }
+            feature = {
+                "id": "arrow-feature",
+                "geometry": {"type": "Polygon", "coordinates": [[*points, points[0]]]},
+                "properties": {
+                    "layer": "street_use",
+                    "surface": "crossing",
+                    "row_id": "arrow-row",
+                    source.PATTERN_TAG: json.dumps(saved),
+                },
+            }
+            collection = {"features": [feature]}
+            (same,) = scene_vectors.scene_crosswalks(collection, list, scan)
+            self.assertEqual(same["paint"], crossing["paint"])
+            self.assertEqual(same["source_row"], "arrow-row")
+            for a, b in zip(same["points"], crossing["points"]):
+                self.assertLess(math.dist(a, b), 1e-10)
+            (other,) = scene_vectors.scene_crosswalks(
+                collection, list, {**scan, "captureRef": "another capture"}
+            )
+            self.assertNotEqual(other["paint"], crossing["paint"])
+            self.assertEqual(other["points"], [point[:2] for point in points])
 
 
 class ReviewedLaneWindowsTest(unittest.TestCase):
