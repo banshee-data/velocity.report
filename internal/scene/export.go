@@ -603,6 +603,8 @@ func projectFrame(fb *l9endpoints.FrameBundle, opts Options, keys *trackKeyer, t
 							bx, by := round2(motion.BodyX), round2(motion.BodyY)
 							projected.BoxX, projected.BoxY = &bx, &by
 						}
+					} else if projected.Speed == 0 && t.SpeedMps >= 0 {
+						projected.SpeedSampled = t.SpeedMps > 0 || projected.MaxSpeed > 0
 					}
 					// This frame's source is explicit. The timeline records
 					// the life-cycle maximum for the chosen source.
