@@ -288,6 +288,47 @@ available evidence of the vehicle's extent. The visual overlap remains in
 playback and stays in the release review. The exact preview reopened with the
 three saved paint spans.
 
+### Release comparison with the published replay
+
+The release candidate preserves the published playback, placement, reference
+features and seven lane features. It adds these three saved Arrow rows and
+their uniform recipes.
+
+| Span                           | Stripes | Width (m) | Pitch (m) | Arrow row                        |
+| ------------------------------ | ------: | --------: | --------: | -------------------------------- |
+| Northwest Embarcadero bay-side |       7 |    0.6875 |     1.634 | `gms:01M9TKR307N3PG1MVCZ1DT0AD5` |
+| Southeast Embarcadero bay-side |       9 |    0.6875 |     1.688 | `gms:01M9TKR308BQ8WDXFRB3CCNFD9` |
+| Northwest Embarcadero inland   |       4 |      0.60 |     1.607 | `gms:01M9VT5WZMQFVF20QXDGA99M3V` |
+
+The widest spacing variation within each projected array is 0.001 m.
+Every stripe corner is inside its crossing's footprint. The two-stage
+readback verified the exact candidate vectors
+`e4219b4be9168f6b37d44c90615254b51ab6da65fabc38273cf5d268abe5c211`.
+The original scene vectors have SHA-256
+`fe90317511f1f50cf0ac8e57f95b6c0505ef950781d69e8299a1b11ae2be0942`.
+
+All 21 flagged boxes in the published stride-two scene match native stride-one
+samples at the same time and frame, with the same posterior, dimensions,
+orientation and box position. Fifteen match coasted predictions, including
+the peak at 52.186 s after 23 missed associations. The six observed matches
+have assigned centres 1.183–1.985 m outside the outline. None of their retained
+foreground returns falls inside the deeper overlap. The same footprint appeared
+in both geometry exports. The check attributes the observed overlap to the
+box extent in these samples. The playback still displays the flagged boxes.
+
+The screen ran again against the exact candidate and reproduced the two
+`1t` cases, one for each support type. The candidate serves the same
+three crossing geometries checked side by side with the published Google view.
+The results and the native timestamps are under
+**work/survey-registration-review-20261214/embarcadero-folsom/release-review-1t**
+on the LiDAR volume.
+
+The replay was `fe14a1d7-4487-4a2d-ac08-e473da7308d9`, with exported source
+digest `05af1b62da2a93e41c05192bd2e46adb30ce829986ff9ae8df95120ed66524b3`
+and vectors digest `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
+The numerical screen and per-file replay manifest are on the LiDAR volume
+under `work/survey-registration-review-20261214/embarcadero-folsom`.
+
 The replay was `fe14a1d7-4487-4a2d-ac08-e473da7308d9`, with exported source
 digest `05af1b62da2a93e41c05192bd2e46adb30ce829986ff9ae8df95120ed66524b3`
 and vectors digest `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
