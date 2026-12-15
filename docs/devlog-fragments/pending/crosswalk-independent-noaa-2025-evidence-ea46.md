@@ -1,0 +1,1 @@
+- Checked the 2025 NOAA LiDAR against the survey catalogue, validated the Lombard–Laguna stripe centres with NOAA’s epoch correction and updated the remaining Marina and Lombard release checks in the [survey crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md#september-2025-airborne-reference-check).

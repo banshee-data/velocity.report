@@ -1539,6 +1539,82 @@ The exact public/native box match, original frame joins and sightline check
 are under **work/survey-registration-review-20261214/lombard-broderick**
 on the LiDAR volume.
 
+## September 2025 airborne reference check
+
+The [2025 Bay–Delta Estuary LiDAR survey](https://www.fisheries.noaa.gov/inport/item/80225)
+provides CC0 point clouds with measured ground heights and return intensity. The tile index
+intersects the 50 m review area at 16 of the 31 named nodes across 15 surveys. A bounded
+query found points at 15 nodes across 14 surveys. The Bush–Powell tile returned zero points.
+At Union–Webster the closest measured point was 42.923 m from the intersection centre.
+The crop cannot test the junction controls or its crossing terminals. Broadway–Steiner and
+Scott–Clay have no covering tile in this survey. The District 2 safety study photo by the
+Alta Plaza staircase shows Clay at Pierce, a different intersection from Scott–Clay.
+[SFCTA safety study, Figure 3-18](https://www.sfcta.org/sites/default/files/2026-04/R26-42%20Distrct%202%20Safety%20Study%20Final%20Report%20NTP.pdf#page=22),
+[SF Recreation and Park staircase location](https://recpark.sf.gov/Facilities/Facility/Details/Alta-Plaza-Park-147)
+
+The Bay–Delta survey control report places its NAD83(2011) coordinates at epoch 2025.00.
+The first comparison used the UTM coordinates directly, giving an apparent stripe shift
+of up to 0.625 m along the west Lombard–Laguna crossing. NOAA's HTDP predicts motion of
+0.438 m north and 0.285 m west at this intersection between 2010.00 and 2025.00.
+The independent coordinate correction subtracts that motion before measuring the
+stripe profiles. The closest matching west centres then agree within 0.125 m at all
+14 stations. The test keeps the supplied NAVD88 elevations and both survey poses fixed.
+[Bay–Delta control survey report](https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/14673/supplemental/San_Francisco_Baylands_LiDAR_Control_Survey_Report.pdf),
+[NOAA HTDP](https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml)
+
+### Lombard–Laguna south and west candidates
+
+The same profile routine used for the 2023 source sampled the corrected 2025 intensity
+through the middle of the paint and at each end. Both sources support six south centres
+and fourteen west centres. The south's largest centre difference is 0.250 m. The west
+shows bright paint across its span, with the median normalised contrast falling from
+0.929 at 0.3 m inside the proposal to 0.056 at 0.1 m beyond that edge. On its opposite
+edge the contrast falls from 0.935 at 3.5 m to 0.089 at 4.1 m. The 2025 south crop gives
+sparser endpoint evidence.
+
+The established uniform stripe fitter kept each pattern inside its measured proposal.
+The south has a 0.79 m width, 1.508 m perpendicular pitch and 3.172 m common span. West
+has a 0.75 m width, 1.515 m pitch and 3.903 m span. The largest shift from a 2023 centre
+in the fitted display is 0.142 m south and 0.137 m west.
+
+The original capture was checked in two separated five-second windows at the same
+accepted site pose. In the clear west window at 60 s, 837 returns give a ground p95
+of 0.090 m, including 0.096 m p95 and 0.084 m p95 at its two stripe ends. The clear
+south window at 360 s gives 0.050 m p95 across 344 returns. Its two stripe ends give
+0.052 m and 0.049 m p95. The occupied windows have whole-footprint p95s of 1.925 m
+for the south at 60 s and 1.735 m for the west at 360 s. Both cases remain in the
+evidence. The two new patterns are pending native review and readback. The full original
+replay is also required for the separate web release check.
+
+### Marina–Broderick and Lombard–Broderick
+
+The 2025 Marina crop contains 40,927 classified ground returns. Reusing the fixed
+rail and frontage patches with the epoch correction gives a mixed result. The two
+published-pose frontage medians range from 0.064 to 0.100 m against 0.625 to 1.662 m
+for Arrow. The east seaward rail favours Arrow at 0.135 m median against 0.473 to
+0.476 m on the published pose. The nonparallel Broderick edge has 25 reference
+returns over 6.00 m and zero recurring roadside returns in the two held-out
+windows. The two saved historical patterns remain in place. The registration
+and the physical paint ends still require corroboration.
+
+At south Lombard–Broderick, the 2025 point cloud provides 520 ground returns in the
+candidate crossing. The median is 0.114 m below the existing surface at this approach
+and 0.121 m below it on the north. The published roadside returns at the south remain
+about 0.3 m below the new independent surface. The additional airborne survey narrows
+the discrepancy and leaves the accepted pose and the southern crossing decision open.
+
+At 2525 Lombard St, the narrow 2025 crop supplied 1,774 returns within 4 m of replay
+track `8`'s median footprint centre. In the 0.50–3.00 m band inside the mapped footprint,
+there were zero classified ground returns at road height and one building-class return
+0.38–1.50 m above the ground surface. The comparable outside band had 209 classified
+ground returns. This supports the frontage as a solid boundary near this case, with
+limited low-wall sampling. The tracker assignment still needs a reviewed disposition
+before the public Lombard–Broderick export can pass.
+
+The NOAA tile index, bounded point crops and transform receipts are under
+**work/survey-registration-review-20261214/city-survey-controls** on the LiDAR volume.
+The width and centres checks carry the original capture, profile and source fingerprints.
+
 ## Evidence and next checks
 
 The pinned source indices, native inspection records, 31 NOAA crops, the alternate Marina imagery, the NAIP crops, capture-era paint checks, and
