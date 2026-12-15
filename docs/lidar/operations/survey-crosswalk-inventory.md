@@ -1329,6 +1329,74 @@ needs an accepted, independently checked scan and confirmation of the faint tran
 markings. Scott–Clay already had a bundle. Use the stable interval before the sensor bump
 for its registration.
 
+### Laguna–Eddy marking dates and ends
+
+Arrow's accepted pose `gms:01M65714J5XHHJPWBYM3WPZ3D1` and bundle
+`sha256:0afe920a0dca4e48c378c49399e668891525cb71361ccdc0ef3008456fb72084`
+place the September 1 capture at SFGIS node **25964000**. The placed scan's
+ground p95 is 0.080 m and façade p75 is 0.158 m. VelocityVisualiser reopened that
+registration and reported zero saved street marks. The published Google view
+shows markings on all four approaches. The February 2025 NOAA imagery and
+the recorded returns supply the geometry evidence.
+
+The two NOAA dates show yellow paint. April 2023 3DEP intensity resolves the kerb
+returns and transverse lines. The optical record dates the visible paint before
+the latest road work. Public Works lists Eddy from Scott to Laguna as complete
+and scheduled the Laguna to Webster block for grinding and repaving on May 22, 2025. The western footprint therefore requires capture-era evidence for the
+stripe ends. [Public Works project and schedule](https://sfpublicworks.org/VL60)
+
+Six five-second original-capture windows started at 60, 160, 260, 500, 760 and
+1,000 s. The capture SHA-256 is
+`9d98d8873d40a56b1aaac13ac23a07b29727453de4de5b202aa8dee958e3d4ba`.
+In each window, the seven-position north and west grids each had paired ground
+returns on the candidate stripes and adjacent pavement. The median reflectivity
+contrast across the seven positions was 0.137–0.160 north and 0.102–0.143 west
+after shifting the optical progression by 0.38 m and 0.25 m respectively in the
+direction opposite the stripe progression. The shifts selected from the first
+four windows retained comparable contrast at 760 and 1,000 s. The result
+supports the spacing and phase. Individual end profiles leave the outer west
+stripes and the early part of the north span incompletely observed.
+
+West ground p95 was 0.063 and 0.073 m in the clear 60 and 760 s windows.
+East showed paint contrast at six or seven positions and had ground p95 of
+0.061 and 0.058 m at 60 and 1,000 s. Tree cover obscures some east ends in the
+newer photo. The south window at 500 s gave 0.082 m ground p95, with only two
+candidate positions having usable stripe and adjacent-road pairs at the optical
+phase. All four approaches remain open. The north and west need evidence that
+covers both ends of the full marking array. East needs independent coverage of
+the shaded ends. South needs paint correspondence across the whole approach.
+
+The image comparisons, window hashes, stripe contrast and endpoint returns live
+under **work/survey-registration-review-20261214/laguna-eddy** on the LiDAR volume.
+
+### Lombard–Broderick south approach height
+
+Eight five-second windows at 60, 160, 260, 360, 520, 680, 850 and 1,020 s used the
+original capture with SHA-256
+`1eb08d9e6ced4e20bf07db2140434fbff314b779beb909d602929d44b4c34643` and the
+accepted north-crossing placement above. To check whether occlusion explained
+the south offset, the screen found the lowest height group that repeated in
+at least three windows in each 0.34 m cell. It compared that group with the
+ground mesh and with the nearest classified ground in the pinned April 2023
+3DEP source.
+
+| Approach | Recurring cells | Median to the ground mesh (m) | Absolute p95 to the ground mesh (m) | Median to nearby 3DEP ground (m) |
+| -------- | --------------: | ----------------------------: | ----------------------------------: | -------------------------------: |
+| South    |              52 |                        −0.420 |                               0.464 |                           −0.423 |
+| North    |              70 |                         0.011 |                               0.067 |                            0.020 |
+
+The 2,335 airborne ground returns inside the south outline agree with the mesh
+at 0.037 m p95. The low roadside surface remains below both references at both
+stripe ends. A vertical plane fitted outside the paint footprints improved
+the temporal holdout from 0.573 to 0.244 m p95 across 2,004 recurring cells.
+On the independent spatial holdout of 1,220 cells, p95 increased from 0.624 to
+0.815 m. A single tilt does not explain the complete residual field. The south
+approach needs independent heights at fixed kerbs or other fixed controls
+before changing the accepted site placement or draping another crossing.
+The north row reopened in Visualiser. The four window receipts, raw airborne
+comparison and held-out ground fit live under
+**work/survey-registration-review-20261214/lombard-broderick** on the LiDAR volume.
+
 ## Evidence and next checks
 
 The pinned source indices, native inspection records, 31 NOAA crops, the alternate Marina imagery, the NAIP crops, capture-era paint checks, and
