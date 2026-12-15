@@ -1,0 +1,1 @@
+- Proposed an iPad flight-play plan that builds on verified SF map upgrades and the circuit work, with physical controller, offline restart and result export checks before selecting a native wrapper. [iPad and flight play plan](../../plans/ui-sf-ipad-offline-plan.md)
