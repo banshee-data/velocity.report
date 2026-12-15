@@ -33,6 +33,9 @@ authored course; its contact model and evidence remain separate from the city ti
 
 ## Driving and time trials
 
+The [Race this circuit plan](../plans/ui-sf-race-this-circuit-plan.md) specifies versioned routes,
+three vehicle profiles, controller input and local timing for the proposed default mode.
+
 **UI:** the normal driving screen has a 48 px status strip (street, speed, clock,
 collection count and menu), a narrow portrait direction seeker, and two thumb clusters.
 The speed numeral is 26 px with a smaller mph unit. Below the strip, the compass stays
