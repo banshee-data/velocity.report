@@ -1,0 +1,1 @@
+- Documented [vehicle parameters and six calibration tests](../../research/sf-vehicle-calibration.md) for the electric sedan and grand prix alongside the existing hot-hatch, distinguishing instrumented comparisons, regulatory limits and game tuning assumptions.

@@ -187,8 +187,17 @@ export function analyseStopFrames(
       const usable = hasSampledTrackSpeed(track);
       // A rounded fallback zero has enough evidence to plot, but the export
       // has no precision for a near-zero threshold or a scored minimum.
+      // Keep a single velocity reference through end-face loss and recovery.
+      // Bumper exports replace spd but retain the centre velocity components.
+      const bumper = track.speed_source === "bumper";
+      const chartSpeed = bumper
+        ? Number.isFinite(track.vx) && Number.isFinite(track.vy)
+          ? Math.hypot(track.vx, track.vy)
+          : null
+        : undefined;
       const chartUsable =
         !coasted &&
+        chartSpeed !== null &&
         (usable ||
           (track.support == null &&
             track.speed_source === "tracker_fallback" &&
@@ -204,6 +213,7 @@ export function analyseStopFrames(
         bx: track.bx,
         by: track.by,
         speed: track.spd,
+        ...(chartSpeed != null ? { chartSpeed } : {}),
         replayFragmentId: track.replayFragmentId,
         coasted,
         usable,

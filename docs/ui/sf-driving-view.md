@@ -10,6 +10,7 @@
   steps), with the [size study](sf-city-map-size-study.md) and
   [review brief](sf-city-map-review-brief.md).
 - **Road tests:** [rebaked road route audit](sf-road-route-audit.md).
+- **Vehicle tuning:** [vehicle parameters and calibration tests](../research/sf-vehicle-calibration.md).
 
 The page drives a car anywhere in San Francisco over measured geometry, so a reader can move between
 survey sites with the city around them. The camera starts zoomed out behind and above the car;

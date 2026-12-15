@@ -92,13 +92,13 @@ for (const [surface, joinFragments, chartOptions] of [
     const sampled = { ...fallback, speed_sampled: true };
     const frames = [
       frame(0, track("car", 0, fallback)),
-      frame(1.6, track("car", 7.84, bumper)),
+      frame(1.6, track("car", 7.84, { ...bumper, vx: 7.84 })),
       frame(1.7, track("car", 7.68, fallback)),
       frame(1.8, track("car", roundedSpeed, sampled)),
       frame(1.9, track("car", 0.01, fallback)),
       frame(2, track("car", 0, { ...sampled, coasted: true })),
       frame(2.1, track("car", 0.02, fallback)),
-      frame(2.2, track("car", 1.71, bumper)),
+      frame(2.2, track("car", 1.71, { ...bumper, vx: 1.71 })),
     ];
     const [car] = analyseStopFrames(
       frames,
@@ -413,4 +413,30 @@ test("a 5 mph observed sample qualifies a track without removing slow samples or
   assert.equal(slow.samples.at(-1).x, 9);
   assert.equal(exact.trackMaximum.speed, peak);
   assert.equal(exact.trackMinimum.speed, 0);
+});
+
+test("restores the centre-speed trace through the Marina d bumper handoff", () => {
+  const rows = [
+    [17.224, 9.19, 7.26, "bumper"],
+    [17.424, 7.61, 7.61, "tracker_fallback"],
+    [17.624, 7.92, 7.92, "tracker_fallback"],
+    [18.424, 10.53, 8.69, "bumper"],
+  ];
+  const [car] = analyseStopFrames(
+    rows.map(([time, spd, vx, speed_source]) =>
+      frame(time, track("d", spd, { vx, speed_source })),
+    ),
+    { retainedHz: 5 },
+    { scoringArea: null },
+  );
+  assert.deepEqual(
+    car.samples.map((row) => row.chartSpeed ?? row.speed),
+    [7.26, 7.61, 7.92, 8.69],
+  );
+  assert.equal(car.trackMaximum.speed, 10.53);
+  assert.equal(car.samples[3].gap, true);
+  const { html } = timeChart(car, 500);
+  assert.match(html, /aria-label="Selected track speed over time"/);
+  assert.match(html, /<desc>Trace uses recorded centre speed\.<\/desc>/);
+  assert.match(html, /Max 19\.43 mph/);
 });
