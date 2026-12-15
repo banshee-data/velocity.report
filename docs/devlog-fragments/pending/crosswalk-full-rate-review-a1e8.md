@@ -1,0 +1,1 @@
+- Audited two Ashbury–Downey footprint overlaps against the original VRLOG and recorded the frontage findings and remaining Broadway crossing evidence in the [survey crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#ashburydowney-full-rate-footprint-review).
