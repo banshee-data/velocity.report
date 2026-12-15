@@ -490,6 +490,18 @@ The preview keeps the previously published street-vector bundle and rebuilds
 the crossing component from the current Arrow bundle. Both use the same
 accepted registration and sensor transform.
 
+A second preview rebuilt the complete current Arrow street vectors through the
+standard exporter. It passed the settled-background placement check and
+contained 3,415 features with the same two stripe groups. Its vectors SHA-256 is
+`fe31bcfe774c7d9d635f7f867d864d309007cd8d9d8189d12f5f040f778c75df`.
+The browser reopened the complete reference against the frozen capture export.
+The current-building screen found zero cases beyond the boundary band among
+44 valid footprints in that playback. The 45,946 vehicle samples have unknown
+observation support, 89 boxes lack valid dimensions, and one building footprint
+was invalid. The original capture's new analysis run
+`8338a7a1-bdc0-47a1-bd57-50c19d567852` has started. Its full-rate
+observed-vehicle check is queued against these same current vectors.
+
 ## Hyde–O’Farrell west crossing
 
 The April 2023 3DEP reflectivity image and the August 2022 and February 2025 NOAA
