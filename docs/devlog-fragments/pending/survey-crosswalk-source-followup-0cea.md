@@ -1,0 +1,1 @@
+- Recorded the deployed Folsom check and the remaining pier-side placement and frontage evidence in the [survey crosswalk ledger](../../lidar/operations/survey-crosswalk-inventory.md#embarcaderobay-placement-and-pier-side-playback).

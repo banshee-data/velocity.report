@@ -197,8 +197,8 @@ showed 21 strokes once, with seven in the north-only baseline.
 
 The two saved polygons cover the bay-side portions of the northwest and southeast Embarcadero
 approaches at city node **24545000**. The northwest inland crossing now has its
-own saved polygon. The southwest Folsom group has nine matched stripes, with
-endpoints still in review along with the southeast inland and rail spans.
+own saved polygon. The southwest Folsom group now has nine saved stripes.
+The southeast inland and rail spans still need their own review.
 Gerardus's high-level proposals missed these bars. The April 2023 3DEP reflectivity raster and
 the February 2025 NOAA colour image both resolve their ends. An image shift of two 0.25 m
 pixels in each axis comes from the surrounding refuge and bay-side buffer marks. Eight control
@@ -373,6 +373,33 @@ The exact exported vectors SHA-256 is
 `ddf8d2ac2decf4fb63873f1fed6cde96ac55672e217f9dcc1390b6b59ed1f173`.
 The physical and browser receipts are under
 `work/survey-registration-review-20261214/embarcadero-folsom` on the attached volume.
+
+VelocityVisualiser reopened the original 79 s capture cut on the accepted pose
+and displayed all four marks. The full survey replay supplied the separate
+vehicle-footprint screen. The live viewer showed all 29 bars over Google imagery
+at 00:01 once its cached vector file refreshed. Google imagery served as a visual
+placement check. The deployed vector file matched the reviewed SHA-256.
+[Live Folsom survey](https://velocity.report/surveys/embarcadero-folsom/?recording=2026-09-03T2017Z#evidence)
+
+### Southeast inland Folsom approach and rail median
+
+SFMTA's traffic striping sheet STR-7617.1, revision 17, depicts four bars on
+the southeast inland carriageway. The May 2022 signal inventory shows four
+there and draws the rail median hatching separately. The drawings support a
+distinct inland crossing footprint. Their issue dates leave the current
+stripe count and terminal visibility to the capture review.
+[SFMTA striping sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.1%20%28Bryant%20to%20Washington%29.pdf),
+[SFMTA signal inventory](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/EMBARCADERO_FOLSOM.PDF)
+
+April 2023 3DEP shows a continuous bright bar and several weaker stations.
+Cars interrupt the available August 2022 view and shadow interrupts February 2025. September 2025 airborne ground confirms the dominant bar. The weaker
+peaks shift across dates and across the measured width.
+Two clear roadside windows at 229 and 545 s each place over 220 returns in
+the candidate footprint with a ground p95 of 0.051 m. They give 36 and 15,
+then 36 and 14, pavement returns near its two proposed ends. These counts
+establish pavement beneath the footprint. Confirm each stripe and both paint
+limits in a clear view to resolve the inland crossing; the rail median needs
+its own evidence.
 
 ## Columbus–North Point verified crossing
 
@@ -630,6 +657,24 @@ and the garage hypothesis unresolved. Track `3` stays nearly stationary over
 the inspected window and its centre stays outside the mapped footprint at
 the peak box-overlap sample. Keep both cases in the release screen while
 checking the frontage and original tracker assignment.
+
+The City approved the Columbus Avenue curb-cut variance on 12 May 2011. DBI
+marked demolition permit `201311071431` complete in September 2016 and the
+replacement building with parking, permit `201306149565`, complete in February 2019. The flagged DataSF row cites 2010 LiDAR, which predates the demolition.
+The permitted garage and the change in building explain why the old roofprint
+needs a capture-era wall check.
+[Planning Commission minutes](https://default.sfplanning.org/meetingarchive/planning_dept/sf-planning.org/index.aspx-page=2865.html),
+[DBI demolition permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=201311071431),
+[DBI replacement permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=201306149565)
+
+Two September 2025 airborne passes returned no pavement or low façade samples
+within the tested band at the `1py` assigned-measurement station. The nearby
+upper returns leave the opening below unresolved. `1py` and track `3` also fall
+in separate along-frontage bands, so track `3` cannot serve as ground evidence
+for `1py`. Both retain their original case dispositions. A dated ground view
+or surveyed low façade with the garage jambs, paired with the retained packet
+returns, is still needed to resolve the release hold.
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
 
 The original capture, measured controls, source hashes and readback evidence
 are under `work/survey-registration-review-20261214/columbus-north-point` on the
@@ -1577,6 +1622,62 @@ measurements. The saved north crossing and the accepted pose remain in Arrow.
 The exact public/native box match, original frame joins and sightline check
 are under **work/survey-registration-review-20261214/lombard-broderick**
 on the LiDAR volume.
+
+## Embarcadero–Bay placement and pier-side playback
+
+Arrow and the published September 2 survey use existing manual pose
+`gms:01M679M71S5N3DBNGBG2Q2N61N` at site **808580f99**, from bundle
+`sha256:9d9efc84d7f079e1b5652e4591e7bd16ab80748d596e87d7e5286257922ad888`.
+VelocityVisualiser reopened the original 55 s cut, displayed the existing
+accepted pose and read zero saved crossings. The public Google tile comparison
+at 00:01 and 01:01 gave visual context for the Bay mouth and pier side. SFMTA
+sheet STR-7617.4 depicts separate marked crossings across Bay Street and the
+Embarcadero at the Bay junction. The adjoining sheet STR-7617.3 meets it south
+of Bay. Separate the roadway stripes from the rail and waterfront paths before
+fitting any common footprint.
+[Published Bay survey](https://velocity.report/surveys/embarcadero-bay/?recording=2026-09-02T1935Z#evidence),
+[SFMTA Bay to Grant sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.4%20%28Bay%20St%20to%20Grant%20St%29.pdf),
+[SFMTA Green to Bay sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.3%20%28Green%20St%20to%20Bay%20St%29.pdf)
+
+Three five-second original capture windows at 55, 410 and 790 s corroborate
+only one kerb direction, 147.5 degrees from east in the site plane. DataSF feature 7162 differs by 0.280 m
+from the epoch-corrected September 2025 NOAA height step in each window.
+Five overlapping sections on feature 7164 differ by 0.455 to 0.560 m. The
+common-ground p95 is 0.230 m at the published pose and 0.216 m at the tested
+1 m east alternative. The repeated curb supports one direction. Add an
+independent nonparallel fixed edge and a held-out check to resolve the
+horizontal placement before saving any span.
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+The exact public stride-two replay contributed 4,776 frame rows and 32,298
+vehicle samples with unknown observed or coasted support. It used 39 valid
+building footprints and flagged three track and footprint pairs beyond the
+0.50 m boundary band. The box centres stayed outside for tracks `27p` and `2ib`. Their overlap
+peaked at 847.468 s and 952.269 s respectively. Track `6l` overlapped the exported
+roofprint `201006.0004234` in 22 samples, reaching 9.642 m² overlap at
+61.232 s and a centre 4.895 m inside the outline at 61.832 s.
+
+In the closest three 10 Hz packet scans around each of those two `6l` samples,
+the exported box contained zero returns above the low height cut in the
+foreground extracted for this diagnostic. Three independent original windows
+also contained zero returns within 4 m of that peak box position at the
+checked elevations. The September 2025 airborne source supplies 40 near-ground
+returns inside the old outline within that radius and two more between 0.20
+and 2.10 m above ground. The National Park Service documents an accessible
+vehicle drop-off at Pier 33 and SFMTA documents a floating loading aisle in
+front of the landing. The records supply context for the waterfront activity.
+The packet comparison leaves the old tracker assignment and physical boundary
+unresolved. The published review retains all three screen cases.
+[DataSF footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0004234),
+[National Park Service arrival information](https://www.nps.gov/alca/planyourvisit/directions.htm),
+[SFMTA loading aisle](https://www.sfmta.com/projects/northern-embarcadero-quick-build-project)
+
+The original capture SHA-256 is
+`50ccf70b60d820b136d49ef4750a196f531020e2d504ee666afd1c627891462f`.
+The published replay SHA-256 is
+`d0f531fb351032da2e133bc869e461bba26c9598a430066e53eb6c7c96fd4b64`.
+The capture windows, footprint screen and readback receipts are under
+`work/survey-registration-review-20261214/embarcadero-bay` on the LiDAR volume.
 
 ## September 2025 airborne reference check
 
