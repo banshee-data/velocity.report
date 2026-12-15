@@ -523,11 +523,38 @@ identifiable nonparallel kerb and façade controls with measured coordinates on
 both roads. Retain independent controls on separate frontages for the check.
 The current Gerardus service exposes the tie-point method as unimplemented.
 
+A third solver run bounded the search to 8 m around each capture hint, keeping
+the earlier wide-search candidates in evidence. Broadway–Steiner
+`gms:01M9VGWE2ZZDFR3E66YZ8J5AMC` failed with ground p95 0.242 m, façade p75
+0.634 m, separation 1.036 and seed agreement zero. Union–Webster
+`gms:01M9VGWE2GR5RH8YYN6RE5CHZ4` returned the earlier ground and façade errors,
+with separation 1.000 and seed agreement 0.10.
+
 The complete original-capture replays use separate databases on the same main
 build. The sites remain out of the release batch until their registrations,
 observed-vehicle building checks and browser checks clear. Local evidence and
 replay receipts are under **work/survey-registration-review-20261214** on the
 LiDAR volume.
+
+### California–Steiner and Polk–Jackson placement differences
+
+Both captured files matched their receipts and the Arrow registration capture IDs.
+The local copies matched the exact prepared bundle IDs named by Arrow and the
+public placements. Frozen poses were evaluated without refinement on original
+120 s and 560 s windows. The test used the prepared references in a disposable
+store, without the canonical accepted-scan layer.
+
+| Site and pose                                               | Ground p95 at 120 / 560 s (m) | Façade p75 at 120 / 560 s (m) |
+| ----------------------------------------------------------- | ----------------------------: | ----------------------------: |
+| California–Steiner, Arrow `gms:01M9E0B4NY2YT39D6DM2T8ZZY3`  |                 0.173 / 0.176 |                 0.112 / 0.107 |
+| California–Steiner, public `gms:01M9HB92B5DASFQ3HY2WND0QR5` |                 0.189 / 0.177 |                 0.113 / 0.107 |
+| Polk–Jackson, Arrow `gms:01M9DYG129VWF6GDPQEZ92VP7X`        |                 0.207 / 0.299 |                 0.096 / 0.085 |
+| Polk–Jackson, public `gms:01M9HB2GCTYN2MW2FRFJ2DTG9P`       |                 0.287 / 0.301 |                 0.114 / 0.106 |
+
+The two California–Steiner poses differ by 0.013 m and 0.020°. Both meet these
+residual thresholds. Review still requires independent controls in each street
+direction and the exact Arrow-backed observed-vehicle check. The two Polk–Jackson
+poses fail the ground threshold; both stay in review.
 
 ### Hyde–O’Farrell building overlap screen
 
@@ -579,11 +606,26 @@ track support and inspection of the exact placement.
 
 The 3rd–Folsom case `4w` has 36 retained overlap samples against
 `datasf:ynuv-fyni/201006.0000693`. The browser was paused at 49 s, near the peak
-overlap sample at 49.387 s. Google 3D imagery was on. The crop and visible
-selection did not establish support for `4w`. At Lombard–Broderick track `4`
-had its largest overlap area at 0.407 s. Track `f` produced the larger
-overlap area at that site, 19.339 m² at 1.808 s. These cases need their native track
-rows and fixed wall measurements before a change to their placement.
+overlap sample at 49.391 s. Google 3D imagery was on. The crop and visible
+selection did not establish support for `4w`. The original packets supplied
+87–105 returns per scan within the box and the buffered footprint across the
+three closest native-rate windows. These returns occupied voxels that rarely
+appeared elsewhere in the extracted window. The finding merits a check against
+the actual low façade and openings. A roof projection extruded to ground can
+cover a legitimate vehicle access. The city's intersection exhibit identifies
+the nearby developments and the operator places the SoMa Square garage entrance
+on St Francis Place. The exact path of `4w` still needs to be matched to that
+geometry. [City intersection exhibit](https://media.api.sf.gov/documents/Item_7_Appeal_No._26-006_at_311_3rd_Street.pdf#page=26),
+[Garage access description](https://www.propark.com/facilities/soma-square/)
+
+At Lombard–Broderick track `4` had its largest overlap area at 0.407 s.
+The three closest scans contain 6–10 above-base returns inside its box and
+the buffered footprint. Only 2–3 per scan are in rarely occupied voxels.
+Track `f` produced the larger overlap area at that site, 19.339 m² at
+1.808 s. Its 5.21 m wide box contains 60–65 above-base returns per scan.
+All are outside the buffered footprint. The evidence points to an oversized
+box in that case. The original tracker support and measured low wall are
+still needed to close both cases.
 
 Marina's published export records missed observations. Its 6,011 retained
 frames contained 19,392 observed and 4,086 coasted motor-vehicle samples.
