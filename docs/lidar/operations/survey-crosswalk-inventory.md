@@ -401,6 +401,19 @@ track-support review.
 | `11k`          |               652.974 |      13 |                  3.149 |                  0.000 |
 | `1py`          |              1086.873 |      11 |                  4.468 |                  1.682 |
 
+Each case was checked against the three closest original packet scans at
+10 Hz. Within the buffered track box and footprint interior, rarely occupied
+voxels contained 0–1 returns for `3`, 0–2 for `4q`, 56–59 for `9i`,
+11–42 for `fj` and 27–42 for `11k`. For `1py` they contained 70, 35 and
+zero returns in order. The boxes on `3` and `4q` mostly extend over the
+footprint without corresponding returns on that side. Voxel differencing can
+also retain scene edges, so the other cases need the actual low wall or
+driveway geometry and the tracker’s measurement assignment. Arrow marks this
+building as changed since the 2010 source. Its corresponding published
+wall surfaces are inferred, and the current reference supplies no observed
+wall plane identified with this building. Browser review at 240 s and 1,087 s
+could not resolve that boundary. The North Point release check remains open.
+
 The original capture, measured controls, source hashes and readback evidence
 are under `work/survey-registration-review-20261214/columbus-north-point` on the
 LiDAR volume.
