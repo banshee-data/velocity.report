@@ -1,0 +1,72 @@
+---
+title: Update the offline SF game
+permalink: /sf-update/
+eleventyExcludeFromCollections: true
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ title }}</title>
+  <style>
+    body { margin: 3rem auto; padding: 0 1rem; max-width: 38rem; font: 1rem/1.5 system-ui; color-scheme: dark; background: #10151a; color: #eef2f5; }
+    button, a { font: inherit; color: inherit; }
+    button { padding: .5rem .8rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>{{ title }}</h1>
+  <p>Stay online and close any other SF game tabs or Home Screen windows. Checking for an update keeps your downloaded tiles and saved progress.</p>
+  <button id="check" type="button">Check for update</button>
+  <p id="status" role="status">Ready to check.</p>
+  <p><a href="{{ '/sf/' | url }}">Open SF driving game</a></p>
+</main>
+<script>
+  const button = document.getElementById("check");
+  const status = document.getElementById("status");
+  let watched;
+  async function check() {
+    if (!navigator.serviceWorker) {
+      status.textContent = "Offline updates are unavailable in this browser window.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Checking for the latest game…";
+    try {
+      const registration = await navigator.serviceWorker.register(
+        "{{ '/sf/offline.js' | url }}", { updateViaCache: "none" }
+      );
+      function report() {
+        if (registration.installing) {
+          status.textContent = "Preparing the new game and verifying your saved map…";
+          if (watched !== registration.installing) {
+            watched = registration.installing;
+            watched.addEventListener("statechange", () => {
+              if (watched.state === "redundant") {
+                status.textContent = "The update could not finish. Your previous download is still available. Reconnect and try again.";
+                button.disabled = false;
+              } else report();
+            });
+          }
+        } else if (registration.waiting) {
+          status.textContent = "Update downloaded. Close other SF game windows to finish, then reopen the game.";
+        } else if (registration.active) {
+          status.textContent = "Offline game is ready. Open SF driving game below.";
+        }
+      }
+      registration.addEventListener("updatefound", report, { once: true });
+      await registration.update();
+      report();
+    } catch {
+      status.textContent = "Could not check for an update. Open this page while connected and try again.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener("click", check);
+  check();
+</script>
+</body>
+</html>

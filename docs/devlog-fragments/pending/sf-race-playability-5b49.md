@@ -1,0 +1,1 @@
+- Made Race This Circuit the default SF driving mode, added a progress map, explicit out-of-bounds feedback and physical turn guides, and restored cold offline startup with an online update path for existing installs. [Circuit release and checks](../../ui/sf-race-this-circuit.md).

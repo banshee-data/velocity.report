@@ -124,3 +124,20 @@ test("top face button restarts once per press and requires release after a blur"
   controller.buttons[3].pressed = true;
   assert.equal(pad.poll(true).restart, true);
 });
+
+test("left face button cycles the camera once per press independently of restart", () => {
+  const controller = gamepad({ throttle: 0.4 });
+  const pad = createCircuitGamepad(() => [controller]);
+  controller.buttons[2].pressed = true;
+  const sample = pad.poll(true);
+  assert.equal(sample.changeView, true);
+  assert.equal(sample.restart, undefined);
+  assert.equal(sample.throttle, 0.4);
+  assert.equal(pad.poll(true).changeView, undefined);
+  pad.suspend();
+  assert.equal(pad.poll(true), null);
+  controller.buttons[2].pressed = false;
+  pad.poll(true);
+  controller.buttons[2].pressed = true;
+  assert.equal(pad.poll(true).changeView, true);
+});

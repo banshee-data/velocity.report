@@ -335,9 +335,9 @@ select **Reset imagery permission** to clear the remembered choice.
 
 ## San Francisco driving game
 
-`/sf/` streams the existing S2 L13 city tiles. The default self-driving delivery route
-visits three SoMa survey intersections. The city emoji time trial is available from
-an intersection start. The Bay Bridge approach and baked overpasses load from the
+`/sf/` streams the existing S2 L13 city tiles and opens the Richmond circuit by default.
+The Modes dropdown offers the city emoji trial from an intersection start and
+self-driving deliveries through three SoMa survey intersections. The Bay Bridge approach and baked overpasses load from the
 same origin as the game. After an online visit, the browser can reopen the game and
 play on previously downloaded tiles. Collected emojis and the three longest
 landed jumps are saved on the device.
