@@ -24,20 +24,21 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **eighteen saved crossing spans with 157 uniform stripes across eight sites**.
+Arrow serves **twenty saved crossing spans with 177 uniform stripes across eight sites**.
 Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
-no saved crossing. The eight with saved spans still have approaches in review.
+no saved crossing. Seven of the eight sites with saved spans still have approaches in
+review.
 
-| Survey               | Saved spans |    Stripes | Remaining scope                                                                            |
-| -------------------- | ----------: | ---------: | ------------------------------------------------------------------------------------------ |
-| Marina–Broderick     |           2 |     7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
-| Lombard–Laguna       |           2 |     6 + 14 | Confirm the two southern and western approach ends.                                        |
-| Embarcadero–Folsom   |           3 |  7 + 9 + 4 | Resolve the southeast inland, rail median and South Folsom spans.                          |
-| Columbus–North Point |           2 |     13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
-| Embarcadero–Bryant   |           2 |     4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
-| Lombard–Broderick    |           1 |          8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
-| Embarcadero–Broadway |           3 | 7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
-| Hyde–O’Farrell       |           3 |  8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
+| Survey               | Saved spans |         Stripes | Remaining scope                                                                            |
+| -------------------- | ----------: | --------------: | ------------------------------------------------------------------------------------------ |
+| Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
+| Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are saved. The web release awaits the full-rate footprint check.       |
+| Embarcadero–Folsom   |           3 |       7 + 9 + 4 | Resolve the southeast inland, rail median and South Folsom spans.                          |
+| Columbus–North Point |           2 |          13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
+| Embarcadero–Bryant   |           2 |          4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
+| Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
+| Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
+| Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly
@@ -141,7 +142,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                  |
 | Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
-| Lombard–Laguna · 26722000       | **N and E verified and saved.** S partly obstructed. W contains shadowed or obstructed groups.                                                | Verify S and W ends independently.                                                                                                                                                |
+| Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | Complete the full-rate vehicle footprint check for the four-span web preview.                                                                                                     |
 | Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** The physical edges remain unresolved. W Marina uncertain. North side is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                   |
 | Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                           |
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                        |
@@ -1562,7 +1563,7 @@ stripe profiles. The closest matching west centres then agree within 0.125 m at 
 [Bay–Delta control survey report](https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/14673/supplemental/San_Francisco_Baylands_LiDAR_Control_Survey_Report.pdf),
 [NOAA HTDP](https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml)
 
-### Lombard–Laguna south and west candidates
+### Lombard–Laguna south and west crossing save
 
 The same profile routine used for the 2023 source sampled the corrected 2025 intensity
 through the middle of the paint and at each end. Both sources support six south centres
@@ -1583,8 +1584,32 @@ of 0.090 m, including 0.096 m p95 and 0.084 m p95 at its two stripe ends. The cl
 south window at 360 s gives 0.050 m p95 across 344 returns. Its two stripe ends give
 0.052 m and 0.049 m p95. The occupied windows have whole-footprint p95s of 1.925 m
 for the south at 60 s and 1.735 m for the west at 360 s. Both cases remain in the
-evidence. The two new patterns are pending native review and readback. The full original
-replay is also required for the separate web release check.
+evidence. A third window at 980 s confirms the south ground with 257 returns, a p95 of
+0.052 m, and end p95s of 0.053 m and 0.049 m. The west was occupied in that window.
+The original roadside recording SHA-256 is
+`11e9b37a471ca04cf0dd363dd193a7f23d93a5230a528b36defff470ab034e0d`.
+
+The disposable save used an earlier reference bundle. Against the current Arrow bundle
+it reproduced the same horizontal snap at all eight corners and the same ground heights
+at 1,054 south and 3,244 west evaluation points. The guarded Arrow transaction kept pose
+`gms:01M65JQPJ01KGD7PQ8P8FHDPNM` and the existing north and east revisions. Fresh RPC and
+GeoJSON readback matched both versioned rows. Each saved corner kept the same horizontal coordinates
+and was within 0.03 mm vertically. Both regular patterns pass the shared-footprint check.
+
+| Approach | Stripes | Arrow feature                    | Arrow row                        |
+| -------- | ------: | -------------------------------- | -------------------------------- |
+| South    |       6 | `gms:01M9WHWTV6XXM9H2492GA40EPY` | `gms:01M9WHWTVJE47GCTNN1PERZ266` |
+| West     |      14 | `gms:01M9WHWTVJ32M2ZYY6RTXASDD9` | `gms:01M9WHWTVXXFJ7JZP898C2FG2M` |
+
+VelocityVisualiser reopened all four spans in Street Painter with the accepted pose.
+The short replay was used for placement and display inspection. At 0:01 the exact
+browser preview showed all 40 stripes, and the matched overhead view in the published
+Google imagery showed all four footprints on the roadway. The published imagery served
+as a visual check. The candidate vector SHA-256 is
+`e9f9bde1d054dd83d20419d22fd89814c189136c19cf6da16cc6d2ff21accbc2`.
+The candidate changes only the crossing layer. The web release still requires the
+full-rate replay and inspection of the eight vehicle-to-building candidates flagged
+in the published recording. The saved markings describe historical display geometry.
 
 ### Marina–Broderick and Lombard–Broderick
 
@@ -1625,6 +1650,6 @@ exact bundle and capture receipts. This review made StreetUse display edits in A
 
 Prioritise the surveyed approaches with complete optical evidence, then bind the December
 captures and review the public versus Arrow pose revisions. Marina’s disputed physical
-ends and the remaining Lombard–Laguna approaches still need corroboration. Seek first-party observations or an official dated measured
+ends still need corroboration. Seek first-party observations or an official dated measured
 record for shadows and uncertain endpoints. Read the saved geometry back through the native
 painter and carry verified rows into a local web export before proposing a public scene refresh.
