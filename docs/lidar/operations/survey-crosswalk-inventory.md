@@ -24,20 +24,20 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **seventeen saved crossing spans with 150 uniform stripes across eight sites**.
+Arrow serves **eighteen saved crossing spans with 157 uniform stripes across eight sites**.
 Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
 no saved crossing. The eight with saved spans still have approaches in review.
 
-| Survey               | Saved spans |   Stripes | Remaining scope                                                                           |
-| -------------------- | ----------: | --------: | ----------------------------------------------------------------------------------------- |
-| Marina–Broderick     |           2 |    7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.    |
-| Lombard–Laguna       |           2 |    6 + 14 | Confirm the two southern and western approach ends.                                       |
-| Embarcadero–Folsom   |           3 | 7 + 9 + 4 | Resolve the southeast inland, rail median and South Folsom spans.                         |
-| Columbus–North Point |           2 |    13 + 8 | Resolve the shared southeast terminal and the other approaches.                           |
-| Embarcadero–Bryant   |           2 |    4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                 |
-| Lombard–Broderick    |           1 |         8 | Resolve the south approach placement and the partially obscured east and west approaches. |
-| Embarcadero–Broadway |           2 |    9 + 12 | Verify the northwest inland and bay-side spans and the rail and path boundaries.          |
-| Hyde–O’Farrell       |           3 | 8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                      |
+| Survey               | Saved spans |    Stripes | Remaining scope                                                                            |
+| -------------------- | ----------: | ---------: | ------------------------------------------------------------------------------------------ |
+| Marina–Broderick     |           2 |     7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
+| Lombard–Laguna       |           2 |     6 + 14 | Confirm the two southern and western approach ends.                                        |
+| Embarcadero–Folsom   |           3 |  7 + 9 + 4 | Resolve the southeast inland, rail median and South Folsom spans.                          |
+| Columbus–North Point |           2 |     13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
+| Embarcadero–Bryant   |           2 |     4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
+| Lombard–Broderick    |           1 |          8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
+| Embarcadero–Broadway |           3 | 7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
+| Hyde–O’Farrell       |           3 |  8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly
@@ -131,7 +131,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                       | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                         |
 | Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node. |
 | Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                  |
-| Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero and west Broadway saved.** NW is visible. Street and waterfront-side continuations show partial groups.             | Check capture-window placement on the NW inland span and verify the other endpoints and rail boundaries.                                                                          |
+| Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                 | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                   |
 | Embarcadero–Bryant · 23601000   | **NW bay-side Embarcadero and west Bryant saved.** N and S Embarcadero show divided paint. East waterfront access uncertain.                  | Check measured ends and capture-window placement.                                                                                                                                 |
 | Embarcadero–Folsom · 24545000   | **NW bay-side and inland, and SE bay-side spans saved.** The SE inland and SW Folsom spans remain partial.                                    | Verify the southeast inland, rail median and southwest approaches independently. Keep the two carriageways separate when checking the span boundaries.                            |
 | Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                        |
@@ -650,8 +650,8 @@ August 2022 and (−1, −4) pixels for February 2025. The southeast stripe cent
 then agreed within 0.2 m along their progression. The February image has weak
 contrast over the first few endpoints. The August image supplies their
 corresponding extent. The accepted scan contributed 362 returns at 0.105 m
-ground p95 inside the whole fitted footprint. The northwest inland span
-gave 1.294 m in its placement screen and remains open.
+ground p95 inside the whole fitted footprint. An initial northwest inland sample window gave 1.294 m. The narrower
+optical footprint was checked separately below.
 
 The common array uses **0.75 m** wide stripes and **1.507 m** perpendicular spacing.
 Arrow saved **gms:01M9V50W99Y666PEPWZR1Z4GK0**, revision **gms:01M9V50W9FVKVHFN41JJEBRZ7E**
@@ -676,8 +676,9 @@ The original capture SHA-256 is
 Four five-second windows began at 120, 420, 780 and 1,040 s. At 420 and 780 s
 the full footprint ground p95 was 0.048 and 0.050 m with 1,176 and 1,062 returns.
 Across all four windows the low surface recurring independently in different
-windows was at 0.048–0.055 m ground p95. The same test on the northwest inland
-candidate still measured over 1.5 m at one edge.
+windows was at 0.048–0.055 m ground p95. The broader initial northwest inland
+sample included returns over 1.5 m from the ground at one edge. The measured
+footprint below excludes those returns.
 
 The Visualiser-created feature **gms:01M9VPJ3QT895NDHVKCKRJP8T5** initially read
 back with up to 1.079 m of planar offset from the measured corners. A guarded
@@ -729,6 +730,52 @@ part header verifies the full-rate replay fingerprint and frame count.
 [Published reference](https://velocity.report/surveys/embarcadero-broadway/?recording=2026-09-02T2222Z#evidence)
 The case report and run receipts are under
 `work/survey-registration-review-20261214/embarcadero-broadway` on the LiDAR volume.
+
+### Northwest inland Embarcadero span
+
+Seven stripe centres recur in the August 2022 and February 2025 NOAA images and
+April 2023 3DEP intensity at node **24570000**. The previously saved southeast
+span anchored the independent optical alignment. [SFMTA sheet STR-7617.2, revision 15](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.2%20%28Washington%20St%20to%20Green%20St%29.pdf)
+corroborates seven bars and the 20-foot stripe length on the inland carriageway.
+The sheet's March 2026 revision concerns Green Street. Crossing placement came
+from the dated federal sources and the registered roadside capture.
+
+The regular display uses **0.75 m** widths, **1.523 m** perpendicular pitch and
+**6.190 m** spans in one common footprint. Fitting all seven stations limits the
+largest difference from a measured centre to 0.295 m. The uniform recipe keeps
+the measured sources and the individual observed strokes with the saved row.
+The earlier large window included 63 recurring returns over 1 m above the pinned
+ground across four windows. All 63 lie beyond the measured stripe footprint.
+The same fixed pose was used for both screens.
+
+| Window start (s) | All returns | All ground p95 (m) | Recurring low returns | Recurring p95 (m) | Terminal p95 (m) |
+| ---------------: | ----------: | -----------------: | --------------------: | ----------------: | ---------------: |
+|              120 |         649 |              0.106 |                   596 |             0.099 |    0.122 / 0.079 |
+|              420 |       1,785 |              1.454 |                   726 |             0.099 |    0.121 / 0.098 |
+|              780 |         656 |              0.097 |                   621 |             0.097 |    0.121 / 0.096 |
+|            1,040 |       2,634 |              1.414 |                   451 |             0.226 |    0.229 / 0.204 |
+
+The terminal columns use the first and last 0.625 m of the proposed span.
+The 420 and 1,040 s windows include above-road returns and the 1,040 s window
+has the highest recurring p95. The 120 and 780 s all-return distributions
+independently support the exposed pavement. The earlier accepted placement,
+scan and reference bundle stayed pinned. Visualiser opened Street Painter on
+that placement. Its canvas clicks failed, so the supported StreetUse API saved
+the measured corners with an idempotent request. The new feature is
+`gms:01M9W3MAF37SG6M10XGM3P6ADD`, revision `gms:01M9W3ZWQAH393YVYVHN5HA12P`.
+A fresh StreetUse and GeoJSON read matched. Visualiser refreshed to three marks
+on the accepted pose and redrew the new stripe group. The unchanged west and
+southeast crossing rows matched their prior readbacks.
+
+The standard exporter yielded three arrays with 7, 9 and 12 stripes. The release
+asset SHA-256 is `23a000201243bddbde5fb4e03acad7ef724d5fb159d3a9b23311134caedea685`.
+It retains the other decoded geometry, including the existing ten lane features.
+The exact stride-one screen found no overlaps beyond the boundary rule among
+72,181 observed and 19,723 coasted vehicle samples over 12,096 rotations. The
+screen kept the same invalid polygon and box exclusions described above. The
+north-up local preview and the published Google view showed the seven bars in
+the same inland crossing corridor. The Google assessment was visual. The
+northwest bay-side, southeast inland, rail and path boundaries still need review.
 
 ## Hyde–O’Farrell west crossing
 
