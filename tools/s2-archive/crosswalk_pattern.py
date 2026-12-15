@@ -37,7 +37,7 @@ def normal(axis):
 
 
 def pattern_strokes(pattern):
-    """Check the shared span, width and transverse gap, then expand in metres."""
+    """Expand a validated stripe grid, skipping explicitly reviewed blank positions."""
     if not isinstance(pattern, dict):
         raise ValueError("Crosswalk pattern must be an object")
     first, span, step = (vector(pattern.get(k)) for k in ("first", "span", "step"))
@@ -48,8 +48,17 @@ def pattern_strokes(pattern):
     advance = abs(dot(step, normal(span)))
     if width <= 0 or (count > 1 and advance <= width):
         raise ValueError("Crosswalk stripes need positive width and a clear gap")
+    omitted = pattern.get("omitted_indices", [])
+    if (
+        not isinstance(omitted, list)
+        or any(type(index) is not int or not 0 < index < count - 1 for index in omitted)
+        or omitted != sorted(set(omitted))
+    ):
+        raise ValueError("Crosswalk omitted indices must be unique, ordered and interior")
     strokes = []
     for index in range(count):
+        if index in omitted:
+            continue
         start = vector(offsets(first, [index * v for v in step]))
         end = vector(offsets(start, span))
         strokes.append([*start, *end, width])

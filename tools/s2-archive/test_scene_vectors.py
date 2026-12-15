@@ -95,6 +95,26 @@ class CrosswalkDisplayTest(unittest.TestCase):
             [[0.5, 1, 3.5, 1, 0.6], [0.5, 2.5, 3.5, 2.5, 0.6], [0.5, 4, 3.5, 4, 0.6]],
         )
 
+    def test_reviewed_paint_gap_preserves_the_shared_grid(self):
+        source = scene_vectors.crosswalk_pattern
+        pattern = {
+            "first": [0.5, 1, 0],
+            "span": [3, 0, 0],
+            "step": [0, 1.5, 0],
+            "width_m": 0.6,
+            "count": 5,
+            "omitted_indices": [2],
+        }
+        strokes = source.pattern_strokes(pattern)
+        self.assertEqual([stroke[1] for stroke in strokes], [1, 2.5, 5.5, 7])
+        self.assertEqual([stroke[4] for stroke in strokes], [1, 2.5, 5.5, 7])
+        self.assertEqual({stroke[6] for stroke in strokes}, {0.6})
+        source.check_footprint(strokes, [[0, 0, 0], [4, 0, 0], [4, 8, 0], [0, 8, 0]])
+        for omitted in ([0], [4], [3, 1], [1, 1], [True], [1.0], "2"):
+            with self.subTest(omitted=omitted):
+                with self.assertRaisesRegex(ValueError, "omitted indices"):
+                    source.pattern_strokes({**pattern, "omitted_indices": omitted})
+
     def test_split_paint_fits_one_stripe_and_shares_width_span_and_pitch(self):
         source = scene_vectors.crosswalk_pattern
         ring = [[0, 0, 0], [4, 0, 0], [5, 6, 0], [1, 6, 0]]

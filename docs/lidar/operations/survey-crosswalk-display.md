@@ -11,6 +11,9 @@ footprint. Gerardus stores the array parameters with the crossing's Street Use r
 - Check the **perpendicular** spacing against the stripe width. The spacing must exceed the width
   so the stripes have a clear gap. Check all four corners of each expanded stripe against the
   reviewed footprint. The export allows 2 cm of readback tolerance.
+- Preserve a confirmed blank station within a single painted span. It must match the fixed grid
+  and be visible in the dated sources. Record it explicitly and check that native and exported
+  paint both leave the gap. Use separate outlines for physically separated crossing spans.
 - Fit the pattern to the crossing as a whole. The fitter uses the observed stripe direction to
   identify the ends of the reviewed footprint, groups broken paint along the same stripe, and
   checks that the fitted bars stay inside the footprint. The old stroke observations remain
@@ -20,10 +23,12 @@ footprint. Gerardus stores the array parameters with the crossing's Street Use r
   separated crossing spans separate, including the two spans at Embarcadero–Folsom.
 
 The `crosswalk_pattern_enu_v1` tag holds the first leading endpoint, span vector, step vector,
-stripe count and stripe width in the site's east, north and up frame. The web exporter
-validates the shared array before expanding it. If a legacy row holds raw paint alone, the
-exporter fits it to the same style. A saved outline with no paint evidence can still appear
-without stripes.
+grid station count and stripe width in the site's east, north and up frame.
+Optional `omitted_indices` are the ordered, zero-based positions of reviewed interior blanks.
+The grid count includes those positions. The web exporter validates the shared array before
+expanding the painted stations. The native paint tag contains the same expanded bars for such
+a crossing. If a legacy row holds paint observations alone, the exporter fits them to the
+same style. A saved outline with no paint evidence can still appear without stripes.
 
 ## Rebuilding the published Marina overlay
 
@@ -73,6 +78,7 @@ Local playback rendered each site's overlay once at the expected stripe count.
 | Embarcadero–Folsom, northwest bay-side span |       7 |    0.6875 |                   1.634 | `gms:01M9TKR307N3PG1MVCZ1DT0AD5` |
 | Embarcadero–Folsom, southeast bay-side span |       9 |    0.6875 |                   1.688 | `gms:01M9TKR308BQ8WDXFRB3CCNFD9` |
 | Columbus–North Point, northwest             |      13 |      1.00 |                   1.316 | `gms:01M9TKR1EAN33C7F4M81KDTDXH` |
+| Columbus–North Point, east reviewed extent  |       8 |      0.80 |                   1.684 | `gms:01M9VRC3BBBBSGG32YXSZPQBRE` |
 
 The [survey inventory](survey-crosswalk-inventory.md) carries the live catalogue count,
 subsequent saved spans and their open approaches.
