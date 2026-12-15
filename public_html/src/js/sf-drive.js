@@ -95,6 +95,7 @@ import {
   somaSurveyDrive,
 } from "./sf-soma-drive.js";
 import { mountCircuit } from "./sf-circuit-game.js";
+import { circuitScenery } from "./sf-circuit-track.js";
 import {
   arbitrateCircuitInput,
   createCircuitGamepad,
@@ -653,6 +654,9 @@ export async function startDrive({
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
+  const raceScenery = circuit && circuitScenery(circuit.track);
+  let raceTerrainChanged = Boolean(raceScenery);
+  if (raceScenery) scene.add(raceScenery.group);
   scene.background = C.sky;
   const driveFog = new THREE.Fog(
     C.sky,
@@ -1181,17 +1185,20 @@ export async function startDrive({
         ? "Take manual control"
         : "Resume self-driving";
     if (hud.mode.options.length)
-      hud.mode.value = solo
-        ? "school"
-        : insurance.mode === "automatic"
-          ? "auto"
-          : "free";
+      hud.mode.value = circuit
+        ? "race"
+        : solo
+          ? "school"
+          : insurance.mode === "automatic"
+            ? "auto"
+            : "free";
     hud.insuranceHud.dataset.mode = insurance.mode;
     hud.insuranceMeter.hidden = insurance.mode !== "manual";
     hud.selfDrivingIcon.hidden = insurance.mode !== "automatic";
     updateInsuranceMeter();
-    hud.insuranceMode.textContent =
-      insurance.mode === "automatic"
+    hud.insuranceMode.textContent = circuit
+      ? "Race This Circuit"
+      : insurance.mode === "automatic"
         ? "Self-driving"
         : insurance.mode === "manual"
           ? "Free drive"
@@ -1329,6 +1336,7 @@ export async function startDrive({
         material.dispose();
       }
       loaded.delete(t);
+      raceTerrainChanged = Boolean(raceScenery);
     }
     for (const t of want) {
       if (loaded.has(t) || loading.has(t) || loading.size >= 3) continue;
@@ -1368,6 +1376,7 @@ export async function startDrive({
             intersections: intersectionsForTile(tile),
           };
           loaded.set(t, entry);
+          raceTerrainChanged = Boolean(raceScenery);
           if (tunnelSurfaceMouths.size) refreshTunnelMouths();
           for (const [index, damage] of treeDamage.get(t) || [])
             grp.userData.drawTree?.(index, damage);
@@ -1418,7 +1427,7 @@ export async function startDrive({
           }
           canvas.dataset.raisedRoads = String(raisedRoads.size);
           const target = route.targets.find((q) => q.t === t);
-          if (target) {
+          if (target && !circuit) {
             entry.marker = markerFor(target);
             grp.add(entry.marker);
           }
@@ -1888,14 +1897,22 @@ export async function startDrive({
       { id: "following", name: "Downhill following", path: "following/" },
     ],
   };
-  const initialMode =
-    params.get("mode") === "solo"
+  const initialMode = circuit
+    ? "race"
+    : params.get("mode") === "solo"
       ? "school"
       : insurance.mode === "automatic"
         ? "auto"
         : "free";
   hud.mode.value = initialMode;
   function showScenarios() {
+    const race = hud.mode.value === "race";
+    hud.places.hidden = race;
+    hud.placeLabel.hidden = race;
+    hud.startScenario.hidden = race;
+    hud.circuitEditor.hidden = !race;
+    hud.circuitEditor.open = race;
+    if (race) return;
     const choices = scenarioGroups[hud.mode.value];
     hud.places.replaceChildren(...choices.map((p) => new Option(p.name, p.id)));
     const id = activeDistrict?.id || start.id;
@@ -1906,7 +1923,7 @@ export async function startDrive({
   hud.menuBtn.addEventListener("click", showScenarios);
   hud.mode.addEventListener("change", showScenarios);
   hud.startScenario.addEventListener("click", () => {
-    const choice = scenarioGroups[hud.mode.value].find(
+    const choice = scenarioGroups[hud.mode.value]?.find(
       (p) => p.id === hud.places.value,
     );
     if (!choice) return;
@@ -2849,6 +2866,7 @@ export async function startDrive({
       restartCircuit();
       return;
     }
+    if (controller?.changeView && !controlsPaused) toggleView();
     if (playback) {
       replayFrame(wallDt, now);
       return;
@@ -2881,6 +2899,10 @@ export async function startDrive({
     let surface = roadSurfaces.get(car.surfaceId);
     const roadDrive = isRoadReview(selectedStart);
     const terrainHeight = (x, y) => groundAtWorld(tiles, x, y, true);
+    if (raceTerrainChanged) {
+      raceScenery.update(terrainHeight);
+      raceTerrainChanged = false;
+    }
     const heightAt = surface?.heightAt || terrainHeight;
     const crashSupport = crashRoadSupport(
       terrainHeight,
@@ -3104,6 +3126,11 @@ export async function startDrive({
           continue;
         }
         blocked = false;
+        if (circuit?.blocks(car, candidate)) {
+          car = { ...car, v: 0, slip: 0 };
+          circuit.update(car);
+          continue;
+        }
         const supportingRoad = roadSurfaces.get(candidate.surfaceId);
         const contactHeight = supportingRoad?.heightAt || terrainHeight;
         const deckSupport =
@@ -3503,6 +3530,7 @@ export async function startDrive({
       ];
       if (!grounded && !street && !surface?.label)
         hud.street.textContent = "Street unavailable · loading";
+      hud.offlineRecovery.hidden = grounded || solo || !failures.size;
       if (!grounded && !navigator.onLine)
         hud.notice.textContent =
           "Offline · only downloaded tiles are available";
@@ -3515,7 +3543,9 @@ export async function startDrive({
       )
         saveTrialProgress();
       if (!roadDrive && !circuit) updateTrialHud();
-      drawMinimap(hud.menu.open ? hud.minimap : hud.desktopMap);
+      if (circuit) circuit.drawMap(car);
+      if (hud.menu.open || !circuit)
+        drawMinimap(hud.menu.open ? hud.minimap : hud.desktopMap);
       canvas.dataset.contact = !grounded
         ? "loading"
         : car.grounded

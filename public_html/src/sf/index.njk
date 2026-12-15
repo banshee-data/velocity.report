@@ -151,6 +151,18 @@ eleventyExcludeFromCollections: true
   body[data-solo="true"] #desktopMap, body[data-solo="true"] .details,
   body[data-solo="true"] .sources { display: none; }
   body:not([data-solo="true"]) #soloDetails { display: none; }
+  #circuitHud { display: none; position: fixed; z-index: 1; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 61px); right: max(8px, env(safe-area-inset-right, 0px)); width: clamp(92px, 24vw, 170px); padding: 4px 6px; pointer-events: none; }
+  body[data-circuit="true"] #circuitHud { display: block; }
+  body[data-circuit="true"] #desktopMap, body[data-circuit="true"] #surveyCard { display: none; }
+  body:has(#replayPanel:not([hidden])) #circuitHud { visibility: hidden; }
+  #circuitMap, #circuitPreview { display: block; width: 100%; height: auto; }
+  #circuitProgress { display: block; text-align: center; font-variant-numeric: tabular-nums; }
+  #circuitProgress[data-out-of-bounds="true"] { color: #fff; background: #ac2427; font-weight: 700; }
+  body:has(#circuitProgress[data-out-of-bounds="true"]) #timer { color: #ff827b; }
+  #circuitPreview { width: min(100%, 230px); margin: 6px auto; }
+  #circuitPreview[hidden] { display: none; }
+  #offlineRecovery { position: fixed; z-index: 2; top: min(90px, 25dvh); left: 12px; padding: 8px; }
+  @media (max-height: 500px) { #circuitHud { width: min(100px, 22vw); } }
   #soloTrace { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
   body[data-circuit="true"] .seeker, body[data-circuit="true"] .details,
   body[data-bridge="true"] .seeker, body[data-bridge="true"] .details { display: none; }
@@ -268,6 +280,15 @@ eleventyExcludeFromCollections: true
 <section class="airtime" id="airtime" aria-label="Airtime and road elevation" hidden></section>
 </div>
 </div>
+<aside class="panel" id="circuitHud" aria-label="Circuit progress">
+  <canvas id="circuitMap" width="260" height="185" role="img" aria-label="Selected course and car position"></canvas>
+  <output id="circuitProgress" aria-live="polite"></output>
+</aside>
+<div id="offlineRecovery" class="panel" hidden>
+  <a href="{{ '/sf/?mode=free' | url }}">Open free drive</a> ·
+  <a href="{{ '/sf/?mode=solo' | url }}">Open solo practice</a> ·
+  <a href="{{ '/sf-update/' | url }}">Update offline game</a>
+</div>
 <section class="panel" id="replayPanel" aria-label="Replay controls" hidden>
   <div>
     <span id="replayStatus" role="status"></span> <span id="replayRate"></span>
@@ -301,8 +322,8 @@ eleventyExcludeFromCollections: true
   </div>
   <div class="tools">
     <label for="driveMode">Driving mode</label>
-    <select id="driveMode"><option value="auto">Self driving</option><option value="free">Free drive</option><option value="school">Driving school</option></select>
-    <label for="places">Location or scenario</label>
+    <select id="driveMode"><option value="race">Race This Circuit</option><option value="auto">Self driving</option><option value="free">Free drive</option><option value="school">Driving school</option></select>
+    <label id="placeLabel" for="places">Location or scenario</label>
     <select id="places"></select>
     <button id="startScenario" type="button">Start scenario</button>
     <label for="viewMode">Camera <output id="cameraName" for="viewMode">Zoomed out</output></label>
@@ -321,12 +342,13 @@ eleventyExcludeFromCollections: true
   <details id="circuitEditor">
     <summary>Race This Circuit</summary>
     <p>Choose up to six connected intersections in driving order. The last leg returns to the first.</p>
-    <p>In a circuit, press a button on your paired controller to activate it. Use LT to brake, RT to accelerate and the left stick to steer. Press the top face button (Xbox Y, PlayStation △) or <kbd>R</kbd> to restart the attempt. Keyboard and touch controls also work.</p>
+    <p>In a circuit, press a button on your paired controller to activate it. Use LT to brake, RT to accelerate and the left stick to steer. Press the left face button (Xbox X, PlayStation □) to change the camera. Press the top face button (Xbox Y, PlayStation △) or <kbd>R</kbd> to restart the attempt. Keyboard and touch controls also work.</p>
     <label>Intersection <select id="circuitStop"></select></label>
     <button type="button" id="circuitAdd">Add stop</button>
     <button type="button" id="circuitUndo">Undo stop</button>
     <label>Car <select id="circuitCar"><option value="h">Hot Hatch</option><option value="e">AWD Electric</option><option value="f">Hybrid Formula</option></select></label>
     <ol id="circuitLegs"></ol>
+    <canvas id="circuitPreview" width="260" height="165" role="img" aria-label="Course preview" hidden></canvas>
     <button type="button" id="circuitStart">Drive circuit</button>
     <output id="circuitError" aria-live="polite"></output>
   </details>
@@ -364,6 +386,7 @@ eleventyExcludeFromCollections: true
     <a class="detail" href="{{ '/sf/debug/' | url }}">Inspect all emoji checkpoints</a>
     <div class="detail" id="offlineTileCount"></div>
     <button type="button" id="downloadTiles" aria-describedby="tileDownloadStatus" disabled>Download all tiles</button>
+    <a href="{{ '/sf-update/' | url }}">Update offline game</a>
     <p class="detail" id="tileDownloadStatus" role="status">Preparing offline storage…</p>
   </div>
   <div class="help">
@@ -467,9 +490,10 @@ eleventyExcludeFromCollections: true
     }
   });
   navigator.serviceWorker?.addEventListener("controllerchange", updateDownloadAvailability);
-  if ("serviceWorker" in navigator) {
+  async function watchOfflineGame() {
+    if (!("serviceWorker" in navigator)) return;
     try {
-      offlineRegistration = await navigator.serviceWorker.register("{{ '/sf/offline.js' | url }}");
+      offlineRegistration = await navigator.serviceWorker.register("{{ '/sf/offline.js' | url }}", { updateViaCache: "none" });
       const watchInstallation = () => {
         offlineRegistration.installing?.addEventListener("statechange", updateDownloadAvailability);
       };
@@ -487,7 +511,9 @@ eleventyExcludeFromCollections: true
     } catch (error) {
       console.warn("Offline game storage unavailable", error);
     }
+    updateDownloadAvailability();
   }
+  watchOfflineGame();
   updateDownloadAvailability();
   import("{{ (modulesBase + '/js/sf-drive.js') | url }}").then(({ startDrive }) => startDrive({
     canvas: $("drive"),
@@ -498,7 +524,7 @@ eleventyExcludeFromCollections: true
     hud: {
       emojiFocus: $("emojiFocus"), cameraName: $("cameraName"), soloSummary: $("soloSummary"), soloTrace: $("soloTrace"), soloPrevious: $("soloPrevious"),
       street: $("street"), notice: $("driveNotice"), next: $("next"), speed: $("speed"), compass: $("compass"), tiles: $("tiles"),
-      mode: $("driveMode"), startScenario: $("startScenario"), places: $("places"), mirrorBtn: $("mirrorBtn"), viewMode: $("viewMode"), mirrorFrame: $("mirrorFrame"),
+      mode: $("driveMode"), startScenario: $("startScenario"), places: $("places"), placeLabel: $("placeLabel"), circuitEditor: $("circuitEditor"), offlineRecovery: $("offlineRecovery"), mirrorBtn: $("mirrorBtn"), viewMode: $("viewMode"), mirrorFrame: $("mirrorFrame"),
       menu: $("gameMenu"), menuBtn: $("menuBtn"), driveBar: $("driveBar"),
       restartBtn: $("restartBtn"), respawnBtn: $("respawnBtn"), minimap: $("minimap"), desktopMap: $("desktopMap"),
       timer: $("timer"), progress: $("progress"), progressBar: $("progressBar"), target: $("target"),
@@ -522,6 +548,7 @@ eleventyExcludeFromCollections: true
       },
     },
   })).catch((e) => {
+    $("offlineRecovery").hidden = false;
     if (location.hash.startsWith("#c=")) {
       $("street").textContent = "Circuit unavailable";
       $("next").textContent = e.message;

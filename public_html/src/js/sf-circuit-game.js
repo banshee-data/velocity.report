@@ -1,17 +1,35 @@
 import { circuitFragment, readCircuit } from "./sf-circuit.js";
 import { circuitRelease as release } from "./sf-circuit-release.js";
+import {
+  circuitHalfWidth,
+  circuitTrack,
+  drawCircuitMap,
+  hitsCircuitBarrier,
+} from "./sf-circuit-track.js";
 import qrcode from "./qrcode-generator-2.0.4.js";
 
-const releases = { 11: release };
+const latestRules = "2";
+const releases = { 11: release, 12: { ...release, rules: latestRules } };
+const defaultStops = ["a", "b", "e", "f"];
+const defaultCourse = () => readCircuit("#c=12h.abef.0000", releases);
 const point = (id) => release.waypoints[id];
 const el = (id) => document.getElementById("circuit" + id);
 export function mountCircuit() {
-  const incoming = location.hash.startsWith("#c=")
-    ? readCircuit(location.hash, releases)
-    : null;
-  if (incoming && location.search)
+  const params = new URLSearchParams(location.search);
+  const hasLink = location.hash.startsWith("#c=");
+  if (hasLink && [...params.keys()].some((key) => key !== "modes"))
     throw new Error("Open the circuit link without scenario overrides");
-  const stops = [...(incoming?.course.stops || ["a", "b", "e", "f"])];
+  const useDefault =
+    params.get("mode") === "race" ||
+    !["mode", "city", "at", "district", "region", "replay"].some((key) =>
+      params.has(key),
+    );
+  const incoming = hasLink
+    ? readCircuit(location.hash, releases)
+    : useDefault
+      ? defaultCourse()
+      : null;
+  const stops = [...(incoming?.course.stops || defaultStops)];
   const select = el("Stop");
   for (const [id, p] of Object.entries(release.waypoints).sort())
     select.add(new Option(p.name, id));
@@ -41,6 +59,9 @@ export function mountCircuit() {
     el("Undo").disabled = !stops.length;
     el("Start").disabled =
       stops.length < 2 || !release.legs[stops.at(-1) + stops[0]];
+    const preview = el("Preview");
+    preview.hidden = el("Start").disabled;
+    if (!preview.hidden) drawCircuitMap(preview, stops.map(point), 0);
   }
   el("Add").onclick = () => {
     if (select.value) stops.push(select.value);
@@ -54,7 +75,7 @@ export function mountCircuit() {
     const fragment = circuitFragment(
       {
         map: "1",
-        rules: "1",
+        rules: latestRules,
         vehicle: el("Car").value,
         stops,
         choices: stops.map(() => "0"),
@@ -69,10 +90,12 @@ export function mountCircuit() {
       location.reload();
     }
   };
+  el("Editor").addEventListener("toggle", refresh);
   refresh();
   if (!incoming) return null;
   const { course } = incoming;
   const points = course.stops.map(point);
+  const track = circuitTrack(points, course.rules === latestRules);
   const start = {
     ...points[0],
     id: "circuit",
@@ -122,7 +145,20 @@ export function mountCircuit() {
   return {
     start,
     vehicle: course.vehicle,
+    track,
     manifest: release.manifest,
+    blocks(before, after) {
+      return (
+        !after.surfaceId && hitsCircuitBarrier(track.barriers, before, after)
+      );
+    },
+    drawMap(car) {
+      drawCircuitMap(el("Map"), points, leg, car, failed);
+      const progress = el("Progress");
+      const label = failed ? "OUT OF BOUNDS" : `${leg} / ${points.length} legs`;
+      if (progress.textContent !== label) progress.textContent = label;
+      progress.dataset.outOfBounds = String(failed);
+    },
     reset() {
       ticks = 0;
       leg = 0;
@@ -142,7 +178,12 @@ export function mountCircuit() {
         len = Math.hypot(dx, dy);
       const along = ((car.x - a.x) * dx + (car.y - a.y) * dy) / len;
       const distance = Math.abs((car.x - a.x) * dy - (car.y - a.y) * dx) / len;
-      if (distance > 14 || along < -14 || along > len + 14 || car.surfaceId)
+      if (
+        distance > circuitHalfWidth ||
+        along < -circuitHalfWidth ||
+        along > len + circuitHalfWidth ||
+        car.surfaceId
+      )
         failed = true;
       else if (
         car.grounded &&
@@ -154,7 +195,7 @@ export function mountCircuit() {
     },
     get status() {
       return failed
-        ? "Off course · restart circuit"
+        ? "Out of bounds · Y or R to restart"
         : leg === points.length
           ? "Circuit finished"
           : "→ " +

@@ -6,12 +6,14 @@ export function createCircuitGamepad(getGamepads) {
   let activeIndex = null;
   let waitForNeutral = false;
   let restartHeld = false;
+  let viewHeld = false;
   const clear = () => {
     waitForNeutral = true;
   };
   const suspend = () => {
     clear();
     restartHeld = true;
+    viewHeld = true;
   };
   const disconnect = (index) => {
     if (activeIndex === index) {
@@ -49,6 +51,13 @@ export function createCircuitGamepad(getGamepads) {
       const pressed = pad.buttons[3]?.pressed === true;
       const restart = pressed && !restartHeld;
       restartHeld = pressed;
+      const viewPressed = pad.buttons[2]?.pressed === true;
+      const changeView = viewPressed && !viewHeld;
+      viewHeld = viewPressed;
+      const actions = {
+        ...(restart && { restart }),
+        ...(changeView && { changeView }),
+      };
 
       const brake = clamp(pad.buttons[6]?.value, 0, 1);
       const throttle = clamp(pad.buttons[7]?.value, 0, 1);
@@ -57,10 +66,13 @@ export function createCircuitGamepad(getGamepads) {
         // Allow a slightly off-centre stick to rearm after focus is restored.
         if (brake === 0 && throttle === 0 && Math.abs(steer) <= 0.05)
           waitForNeutral = false;
-        return restart ? { brake: 0, throttle: 0, steer: 0, restart } : null;
+        return restart || changeView
+          ? { brake: 0, throttle: 0, steer: 0, ...actions }
+          : null;
       }
-      if (restart) return { brake, throttle, steer, restart };
-      return brake || throttle || steer ? { brake, throttle, steer } : null;
+      return brake || throttle || steer || restart || changeView
+        ? { brake, throttle, steer, ...actions }
+        : null;
     },
   };
 }

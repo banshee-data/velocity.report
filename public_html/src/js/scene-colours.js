@@ -30,6 +30,8 @@ export const SCENE_COLOURS = Object.freeze({
   asphalt: 0x202d3b,
   path: 0x364552,
   kerb: 0x91a5b0,
+  circuitTrack: 0xfbbf24,
+  circuitCone: 0xff7938,
   buildingWall: 0x7b858c,
   buildingRoof: 0x9a8f7c,
   buildingOutline: 0xb1aea3,

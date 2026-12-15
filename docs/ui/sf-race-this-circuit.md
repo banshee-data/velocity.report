@@ -1,4 +1,36 @@
-# Race This Circuit, release 1
+# Race This Circuit
+
+## Release 2
+
+The bare SF game opens the Richmond circuit. Use **Modes → Race This Circuit**
+to choose adjacent intersections and a car. The mode selector still opens
+free drive, self-driving and driving school. Race landmarks use yellow road
+guides, concrete on the corners and unused arms of turns, and passable cones
+at straight-through junctions. Crossing the course corridor turns the progress
+indicator red and invalidates the attempt. The minimap shows the current leg,
+completed legs, and the car's position. Emoji pickups appear in free drive.
+
+Use the left face button (standard gamepad button 2, Xbox X or PlayStation
+Square) to cycle the view. The top face button restarts the attempt. The default
+rules-2 link is `/sf/#c=12h.abef.0000`. Existing rules-1 links keep their timing
+and vehicle behaviour and use the course guides without solid barriers.
+
+### Recover or update an offline install
+
+Open [Update the offline SF game](https://velocity.report/sf-update/) online in
+the same Safari context that downloaded the tiles. Close other open SF game
+tabs so the verified shell can activate, then reopen the game. The updater
+keeps downloaded tiles and saved progress. An interrupted map migration keeps
+the previous install. The update page is available outside the old service
+worker's scope, including when a cached game page cannot start.
+
+The former shell cache omitted a dependency of the driving entry point. In
+Chromium, the replacement installed over the previous shell with saved
+Richmond tiles, retained the cached tiles and a local storage marker, and drove
+the default race from a fresh offline tab with the HTTP cache disabled.
+Physical Safari upgrade, camera button and race checks remain open.
+
+## Release 1 pilot
 
 Open Modes → Race This Circuit on the SF page. Undo stops to edit the initial loop.
 Choose adjacent intersections in order and read the final return leg before starting.
