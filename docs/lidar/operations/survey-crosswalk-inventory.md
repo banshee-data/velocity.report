@@ -89,13 +89,14 @@ paint for display.
   confirms the extent. Transform NOAA and 3DEP measurements directly through the
   NAD83(2011) site frame to avoid a WGS 84 epoch round trip.
 - The [SFMTA drawings library](https://www.sfmta.com/reports/striping-drawings) supplies
-  potential striping or signal sheets for 27 of the 31 nodes. Sixteen have a striping sheet
-  lead. The title and catalogue timestamp help locate a sheet. Use the sheet's title block,
+  potential striping or signal sheets for 27 of the 31 nodes in the initial title-based search.
+  Sixteen had a striping sheet lead. The title and catalogue timestamp help locate a sheet. Use the sheet's title block,
   match lines and revision history to establish its extent and date. A design sheet can
   corroborate the layout for its own paint epoch. Tie both ends to measured evidence before
   using it for an Arrow row. The index screen matched no sheets at Marina–Broderick, Marina
-  at Webster, Broadway–Steiner and Union–Webster. The source index and sheet hashes are on
-  the LiDAR volume under `work/survey-registration-review-20261214/city-striping-review`.
+  at Webster, Broadway–Steiner and Union–Webster. A later sheet-by-sheet check found plans
+  covering both pending surveys. The indices, sheets and comparison receipts are on the
+  LiDAR volume under `work/survey-registration-review-20261214/city-striping-review`.
 
 For a save, pin the accepted Arrow pose, its registration receipt and the currently
 served bundle. Separate the image alignment controls from the crossing used for validation.
@@ -149,7 +150,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
 | Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Reconcile public and Arrow pose revisions.                                                                                                                                        |
 | Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                           |
-| Union–Webster · 26666000        | Summer imagery shows faint transverse paint across Union on E and W. Webster's N and S arms and the Union terminals remain uncertain.         | Register and review the Dec 9 capture against the new Arrow bundle. Verify conventional markings from a closer field view.                                                        |
+| Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.         | Register and review the Dec 9 capture against the new Arrow bundle. Verify conventional markings from a closer field view.                                                        |
 | Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Reconcile public and Arrow pose revisions and check each span independently.                                                                                                      |
 
 ## Lombard–Laguna verified crossings
@@ -962,6 +963,20 @@ rail median have no recurring ground returns in either terminal band. Additional
 views of that edge are needed to fix the terminal extents for the shared
 footprint and distinguish the adjoining rail markings.
 
+Three further original windows at 22, 229 and 367 s were selected from the
+full-rate replay for low moving-vehicle obstruction. At the same accepted
+pose they contain 628, 648 and 466 returns across the southeast candidate
+footprint, with ground p95s of 0.087, 0.096 and 0.087 m. In these windows and the
+three earlier clear windows there are 26–38 pavement returns in the middle
+of each of the two rail-side stations per window and zero at either end.
+The September 2025 airborne pass found pavement at both proposed ends of
+those stations. One end of the outermost station has weak reflectivity
+contrast against adjacent pavement. The clear roadside views leave the
+same terminal gaps. The northwest bay-side span also remains open
+pending a measured check at the ends of the earlier four-bar layout and
+at the narrow outside marking. Keep both carriageways in review.
+[NOAA September airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
 ## Hyde–O’Farrell west crossing
 
 The April 2023 3DEP reflectivity image and the August 2022 and February 2025 NOAA
@@ -1233,6 +1248,41 @@ before accepting a pose. The coordinate list, map query and six-hypothesis
 comparison are on the LiDAR volume under
 **work/survey-registration-review-20261214/city-survey-controls**.
 
+### Broadway–Steiner and Union–Webster curb-ramp check
+
+The April 2026 entries in the [Public Works curb-ramp inventory](https://data.sf.gov/d/ch9w-7kih)
+give eight distinct State Plane XY positions at each intersection. The
+latitude and longitude fields repeat the node and do not distinguish the ramps.
+The [catalogue](https://catalog.data.gov/dataset/curb-ramps) lists PDDL-1.0 and
+provides no accuracy guarantee. Interpreting the XY columns as California State
+Plane Zone III in US survey feet placed the entries within 0.84 m of the city's
+mapped kerb lines. The records do not name the point on each ramp that was
+surveyed. The separate field slope layer returned no entries at either node.
+
+To screen the frozen fits, count entries with at least ten returns within
+1.2 m horizontally and 0.25 m of the reference pavement height. Use the
+original 480 s and 960 s windows, which were kept out of both fits. At
+Broadway–Steiner the best bounded coverage was seven and six of eight.
+The leading native settled hypothesis `h1` had zero in both windows. At
+Union–Webster the leading native settled hypothesis `h1` had eight of eight in
+each window, and `h5` had eight and seven. These counts locate pavement in
+each neighbourhood. Acceptance still requires an identifiable feature at a
+measured position. The Union settled fit still has façade p75 of 0.412 m
+and hypothesis separation of 1.080, outside the required gates.
+
+The searchable striping titles missed two sheets that span the sites.
+Broadway sheet STR-8220.1 shows continental stripes explicitly at Pierce and
+Fillmore, with no stripe array drawn at Steiner. The faint transverse lines
+in the older imagery still need a capture-era check. Union sheet STR-1574,
+sheet 1 revision 9, depicts four conventional transverse pairs at Webster.
+The drawing gives a 12-foot width on each approach. The sheet's
+Webster revision is historical. It clarifies the intended pattern and leaves
+its current pavement extent and the survey registration unverified. The
+March 2026 library timestamp dates the scan, and the drawing's revision
+table dates its recorded changes. Both Arrow registrations remain pending.
+[SFMTA Broadway sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/B_Streets/Broadway/Broadway%20St_STR-8220.1%20%28Pierce%20St%20to%20Octavia%20St%29.pdf),
+[Public Works Union sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/U_Streets/Union%20st/Union%20St_Str-1574%20%28Lyon%20St%20to%20Buchannan%20St%29%20See%20Kristen%20Nugent%202026-03-20.pdf)
+
 ### Scott–Clay pre-bump check
 
 Scott–Clay's documented `scott-win.pcapng` matched SHA-256
@@ -1308,6 +1358,17 @@ rail, so the available returns do not settle its endpoints. All four footprints
 remain pending. The north approach needs separately aligned imagery, a dated
 marking drawing or additional observations of both rails. The other three also
 need stripe and end correspondence before a shared pattern can be saved.
+
+SFMTA sheet STR-7848.1 revision 12 records the upgrade to staggered
+continental stripes on 15 December 2023 and depicts all four approaches.
+The Scott north sketch shows seven bars, consistent with the fit to the
+February 2025 image. The 1974 Scott sheet depicts the earlier layout.
+Neither sheet fixes the present pavement ends to independently measured local
+control. The September 2025 NOAA airborne index has no tile at Scott–Clay.
+Keep the pre-bump registration and leave the four marks in review until an
+end-to-end observation or dimensioned record can locate the current paint.
+[SFMTA current Clay sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/C_Streets/Clay%20st/Clay%20St_Str-7848.1%20%28Walnut%20St%20to%20Pierce%20St%29.pdf),
+[Public Works historical Scott sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/S_Streets/Scott%20st/Scott%20st_Str-5317%20%28Clay%20St%20and%20Jackson%20St%29.pdf)
 
 ### California–Steiner and Polk–Jackson placement differences
 
