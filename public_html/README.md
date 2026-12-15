@@ -341,7 +341,7 @@ an intersection start. The Bay Bridge approach and baked overpasses load from th
 same origin as the game. After an online visit, the browser can reopen the game and
 play on previously downloaded tiles. Collected emojis and the three longest
 landed jumps are saved on the device.
-The engine includes a 350 hp GTI-inspired tune, a two-second crash spin before building/trunk
+The engine includes a 350 hp Hot Hatch tune, a two-second crash spin before building/trunk
 collision recovery, brake lamps, an emoji compass seeker for the current tile, a minimap
 with S2 cell boundaries, the shoreline, parks and major roads, and personal best times saved on the device.
 The fixed route has one distinct emoji at an intersection in each of 137 eligible tiles;

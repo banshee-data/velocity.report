@@ -40,7 +40,7 @@ test("hills, rolling resistance and off-road surfaces affect the car", () => {
   );
 });
 
-test("the GTI tune reaches 60 mph in under five seconds and 155 mph on level asphalt", () => {
+test("the Hot Hatch tune reaches 60 mph in under five seconds and 155 mph on level asphalt", () => {
   const throttle = { throttle: 1 };
   assert.ok(drive(car(), throttle, 4).v * 2.23694 < 60);
   assert.ok(drive(car(), throttle, 5).v * 2.23694 > 60);

@@ -34,9 +34,9 @@ management are estimated, with no axle-specific load transfer or tyre temperatur
 The lap test records a bounded-speed steering controller's inputs and replays them
 through each physics model. The reported ticks apply to the level fixture. City
 terrain, collisions and browser scheduling require separate verification. The
-2021 Plaid test used different tyres and rollout. Its 2.1 s to 60 mph and 9.4 s
+2021 Car and Driver electric sedan comparison used different tyres and rollout. Its 2.1 s to 60 mph and 9.4 s
 quarter-mile are comparison points, without a stock-car calibration claim.
-[Car and Driver test](https://www.caranddriver.com/reviews/a38423992/2021-tesla-model-s-plaid-by-the-numbers/).
+Car and Driver road-test report a38423992 records those measurements.
 
 At the production origin the longest release-1 URL is 47 ASCII bytes. The largest
 test course was `#c=11e.abcdef.000000`. The card encoded the URL locally at level M,

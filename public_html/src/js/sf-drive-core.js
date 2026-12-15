@@ -102,7 +102,7 @@ export function groundAtWorld(loaded, x, y, strict = false) {
   return best;
 }
 
-// GTI-inspired game tune. Peak torque and power are a simplified envelope
+// Hot Hatch game tune. Peak torque and power are a simplified envelope
 // through an idealised transmission, with a traction-limited launch.
 export const DRIVE_CAR = Object.freeze({
   mass: 1280, // kg
