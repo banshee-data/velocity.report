@@ -33,8 +33,10 @@ authored course; its contact model and evidence remain separate from the city ti
 
 ## Driving and time trials
 
-The [Race this circuit plan](../plans/ui-sf-race-this-circuit-plan.md) specifies versioned routes,
-three vehicle profiles, controller input and local timing for the proposed default mode.
+The [Richmond circuit](sf-race-this-circuit.md) opens by default at `/sf/`.
+Use the **Modes** dropdown to switch to free drive, self-driving or driving school.
+The [Race this circuit plan](../plans/ui-sf-race-this-circuit-plan.md) describes the broader
+routing and calibration work.
 
 **UI:** the normal driving screen has a 48 px status strip (street, speed, clock,
 collection count and menu), a narrow portrait direction seeker, and two thumb clusters.
@@ -215,7 +217,7 @@ to centre the camera on the emoji. Activate it again or use a driving control to
 to the normal camera. A camera change, opening the menu, reset, crash or a change of
 target ends the lock. Steering and tile loading still follow the car.
 
-The whole city is the default. Open `/sf/?district=<id>` to load an optional district-only run. District runs
+The city emoji trial covers the whole city. Open `/sf/?district=<id>` to load an optional district-only run. District runs
 appear when the map includes authoritative district boundaries and quest membership; they
 are unavailable in the current map. The frontend includes selection, a fixed district start,
 filtered beacons/seeker/completion, a boundary overlay and separate best times. See the
@@ -379,7 +381,7 @@ The ordinary city game uses one ground surface at a horizontal position. On Hydr
 connections published by Gerardus. See the
 [regional review controls and scope](../plans/ui-sf-layered-roads-plan.md#regional-review-in-the-game).
 
-The default **Bay Bridge · SoMa survey deliveries** drive starts rolling at 50 mph on
+The **Bay Bridge · SoMa survey deliveries** drive starts rolling at 50 mph on
 the west span, exits at Fremont Street, visits 1st at Mission, 3rd at Folsom and Howard
 at 6th in that order, then takes the Fourth Street entrance and ends on I-80. Its
 authored street itinerary preserves the bundled ramp joins. Each delivery requires
@@ -431,8 +433,9 @@ Cache Storage. Use **Download all tiles** under **City coverage** in the menu an
 for the completion message to save the whole city for offline play. If the download is
 interrupted, try again and the game will reuse saved tiles. Return to the same origin
 in the same browser to play offline. The browser can evict cached data.
-When a map update has finished preparing the saved tiles, the download
-panel asks you to close all open game tabs before using the new map.
+Use [Update offline game](https://velocity.report/sf-update/) while connected in the same browser.
+Close other SF game tabs or Home Screen windows so the updated shell can activate, then reopen
+the game. The updater keeps saved progress and downloaded tiles.
 See the [map-upgrade investigation](sf-offline-map-upgrade.md) for revision changes,
 open tabs, and the browser reproduction.
 The [iPad and flight play plan](../plans/ui-sf-ipad-offline-plan.md) extends this path

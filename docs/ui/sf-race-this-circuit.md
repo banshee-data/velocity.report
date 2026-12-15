@@ -14,6 +14,9 @@ Use the left face button (standard gamepad button 2, Xbox X or PlayStation
 Square) to cycle the view. The top face button restarts the attempt. The default
 rules-2 link is `/sf/#c=12h.abef.0000`. Existing rules-1 links keep their timing
 and vehicle behaviour and use the course guides without solid barriers.
+An automated Hatch lap completed all four legs in 90.608 simulation seconds
+and opened the rules-2 finish card. Chromium suppressed WebGL draws for that
+run while executing the real tile, movement and collision paths.
 
 ### Recover or update an offline install
 
