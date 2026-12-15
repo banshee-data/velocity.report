@@ -32,7 +32,7 @@ review.
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                            |
 | -------------------- | ----------: | --------------: | ------------------------------------------------------------------------------------------ |
 | Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
-| Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are saved. The web release awaits the full-rate footprint check.       |
+| Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                      |
 | Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                        |
 | Columbus–North Point |           2 |          13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
 | Embarcadero–Bryant   |           2 |          4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
@@ -143,7 +143,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                  |
 | Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
-| Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | Complete the full-rate vehicle footprint check for the four-span web preview.                                                                                                     |
+| Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | All four spans cleared the full-rate footprint check.                                                                                                                             |
 | Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** The physical edges remain unresolved. W Marina uncertain. North side is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                   |
 | Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                           |
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                        |
@@ -1807,9 +1807,74 @@ browser preview showed all 40 stripes, and the matched overhead view in the publ
 Google imagery showed all four footprints on the roadway. The published imagery served
 as a visual check. The candidate vector SHA-256 is
 `e9f9bde1d054dd83d20419d22fd89814c189136c19cf6da16cc6d2ff21accbc2`.
-The candidate changes only the crossing layer. The web release still requires the
-full-rate replay and inspection of the eight vehicle-to-building candidates flagged
-in the published recording. The saved markings describe historical display geometry.
+The candidate changes only the crossing layer. The saved markings describe historical
+display geometry. The full-rate release check covers the vehicle boxes flagged in
+the published recording.
+
+### Lombard–Laguna full-rate release check
+
+The original 2 September recording was replayed end to end at the existing
+Arrow pose `gms:01M65JQPJ01KGD7PQ8P8FHDPNM`. Its packet SHA-256 is
+`11e9b37a471ca04cf0dd363dd193a7f23d93a5230a528b36defff470ab034e0d`.
+Run `514bf2ff-0930-48c4-b515-5214ab26a098` produced VRLOG SHA-256
+`364c9a20f6ea9dc9d12fa4eaa5c3825c0a2e0df0f0a48e349ac70bd077ccc43d`
+with pipeline build `caa4b62dc2e64b50ee936a5b78a371aaca729594`.
+The stride-one export retained 23,276 rotations. It supplied 138,141 observed
+and 45,137 coasted vehicle samples for the footprint screen against 250 valid
+building polygons. A further 101 samples had invalid box dimensions and could
+not enter the intersection test.
+
+The exact public geometry produced 11 cases over the 0.50 m boundary band.
+The native recorder and filter sidecar agreed on support in all 166 flagged
+rotations. Each of the 84 flagged boxes from the older web view also matched an
+exact full-rate rotation, timestamp and box. Those old samples comprise 55
+observed and 29 coasted boxes. All 107 observed samples in the full-rate set
+have a recorded assignment. Their measurement centroids lie outside the
+tested footprints. The 59 coasted cases have no assignment. The output keeps
+the original playback and vehicle boxes.
+
+| Footprint and full-rate track | Observed / coasted cases | Assigned centroid outside roof outline |
+| ----------------------------- | -----------------------: | -------------------------------------- |
+| 1790 Lombard · `317`          |                    2 / 4 | 4.593–4.759 m                          |
+| 1790 Lombard · `3er`          |                   0 / 10 | No current measurement                 |
+| 1790 Lombard · `4bo`          |                  19 / 24 | 0.237–1.309 m                          |
+| 1790 Lombard · `4y6`          |                   60 / 4 | 0.020–1.019 m                          |
+| 1790 Lombard · `7fh`          |                   21 / 0 | 1.337–1.630 m                          |
+| 1790 Lombard · `89p`          |                    5 / 0 | 2.982–3.319 m                          |
+| 1790 Lombard · `k2`           |                    0 / 4 | No current measurement                 |
+| 1801 Lombard · `7q2`          |                   0 / 13 | No current measurement                 |
+
+The deepest box for `4y6`, called `4y7` in the published recording, reached
+1.431 m inside the 1790 Lombard roof plan and overlapped it by 7.695 m² at
+1,266.965 s. Its assigned centroid was 0.483 m outside at that time. A
+body-height screen on the retained point cloud found one return more than
+0.50 m inside in each of eight earlier rotations (1,262.365 to 1,264.765 s). Those returns also match the original packets. Their observed
+beam paths went 0.759–1.102 m under the roof outline at 14.927–15.231 m in the
+site frame, below the mapped roof band of 18.506–18.933 m.
+
+The same packet cut supplied 104 measured sightlines through the roof
+footprint, ending past its far side at those lower heights. These include 17
+returns across 13 rotations before the flagged passage and 23 returns across 18
+rotations after it. The City records a completed canopy and footing on this
+specific parcel. The low beams corroborate an opening at the flagged station.
+The wider estimated box and the overhead polygon explain the apparent overlap.
+The recorded cluster summaries do not identify ownership for the eight individual
+returns. They cannot establish vehicle clearance from each canopy support. The
+separate 1801 Lombard office case remains documented as coast-only with a
+maximum estimated centre depth of 0.511 m.
+[1790 Lombard canopy permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=9510262),
+[1790 Lombard canopy footing permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=9518601)
+
+The local export displayed all 40 regular stripes. The published recording
+with Google imagery supplied a separate road placement check at 00:22, 05:10,
+19:20, 21:06, 24:25 and 24:37. It showed through traffic on Lombard, the south
+Laguna entry and turns onto both Laguna exits. The exact local comparison also
+retained all building and travel-lane geometry. Only the four historical
+crossing overlays are part of this release. Native Street Painter and the
+independent Arrow readbacks are recorded in the preceding section. The exact
+case receipts, raw packets and replay stay on the attached LiDAR volume under
+`work/survey-registration-review-20261214/lombard-laguna`.
+[Web survey](https://velocity.report/surveys/lombard-laguna/?recording=2026-09-02T1758Z#evidence)
 
 ### Marina–Broderick and Lombard–Broderick
 
