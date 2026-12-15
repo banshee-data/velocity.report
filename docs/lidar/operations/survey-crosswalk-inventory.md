@@ -632,10 +632,11 @@ frozen building export and its corresponding sensor transform.
 The approach screen found at least one observed entry from each side. The
 local browser replay showed representative west arrival near 6 s, north to south
 near 13 s, south to north near 19 s, east to south near 24 s and east to west near
-30 s. The dated publish view's Google tiles showed the junction and visible
-paint for visual context. Further optical measurements are needed on the four paint
-footprints before saving any Scott–Clay crossing. The exact review replay reused
-the published page and its existing survey summary.
+30 s. The published view's Google tiles showed the junction and visible paint
+for visual context. The exact review replay reused the published page and its
+existing survey summary. The main-built Visualiser also opened the exact four-minute
+replay alongside the accepted placement after its verified operator location
+was copied onto the isolated replay worker.
 
 The disposable save and readback passed before the versioned Arrow write.
 Arrow returned `gms:01M9VMKJEPG659Z4FRDS764AE6` for accumulated scan
@@ -646,6 +647,29 @@ The reviewed transform matched the published transform, the site bundle ID
 matched the preflight, and the returned scope covers the pre-bump capture.
 The reopened record showed one accepted scan and zero crossing marks in
 VelocityVisualiser. The published web export still refers to the earlier record.
+
+#### Scott–Clay approach paint
+
+The August 2022 NOAA image and April 2023 3DEP intensity show paired lines around
+the four arms. Continental stripes appear in the public-domain May 2024 NAIP
+views and February 2025 NOAA image. The NAIP quadrants use 0.60 m pixels, with
+acquisition dates of 20 May and 29 May in their tile metadata. The initial
+independent fixed-patch comparison gave different offsets across the retained
+controls. The park-side paths did not give a unique match, and the two quadrant
+crops gave the same offsets where they overlap. They independently date the
+restriping and leave a local placement uncertainty.
+
+The NOAA north stripe centres fit a seven-stripe sequence with a 1.509 m
+spacing and a maximum centre residual of 0.054 m. Both halves have higher
+intensity where the 2025 photo shows paint in all four December 2026 roadside
+windows. The correlation ranges from 0.477 to 0.716. The south, east and west
+search patches do not show that agreement. A direct end check found no usable
+near-rail returns and at most two beyond-rail returns for the three westernmost
+north stripes. The eastern half has stronger returns beyond the optical far
+rail, so the available returns do not settle its endpoints. All four footprints
+remain pending. The north approach needs separately aligned imagery, a dated
+marking drawing or additional observations of both rails. The other three also
+need stripe and end correspondence before a shared pattern can be saved.
 
 ### California–Steiner and Polk–Jackson placement differences
 
