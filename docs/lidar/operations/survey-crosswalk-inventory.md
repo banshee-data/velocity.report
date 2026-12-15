@@ -777,6 +777,28 @@ north-up local preview and the published Google view showed the seven bars in
 the same inland crossing corridor. The Google assessment was visual. The
 northwest bay-side, southeast inland, rail and path boundaries still need review.
 
+### Remaining Embarcadero–Broadway carriageways
+
+The northwest bay-side comparison identifies four full-width stations plus a
+narrow candidate at the outside edge. Across the three dated images the fifth
+candidate is about 0.43–0.48 m wide, while the adjacent stripes are wider.
+SFMTA sheet STR-7617.2 draws four bars here. Capture windows at 420 and 780 s
+have 152 and 140 returns across the candidate footprint at ground p95 0.095 m
+and 0.092 m. Only five to seven recurring on-ground returns per window fall
+within 0.375 m across the narrow station. Each of its two terminal bands
+has zero such returns in all four windows. A near-ground view of the narrow
+mark and its junction with the approach marking would resolve the count and
+span. The footprint remains open.
+
+The southeast inland comparison identifies seven bright stations in 3DEP and
+both NOAA dates. The held-out February view has shadow and mixed returns near
+some ends. The 120, 420 and 780 s placement windows each have 651–690 returns
+and ground p95 0.086–0.087 m over the comparison area. The returning road
+surface reaches portions of each terminal, but the two stations closest to the
+rail median have no recurring ground returns in either terminal band. Additional
+views of that edge are needed to fix the terminal extents for the shared
+footprint and distinguish the adjoining rail markings.
+
 ## Hyde–O’Farrell west crossing
 
 The April 2023 3DEP reflectivity image and the August 2022 and February 2025 NOAA
@@ -842,6 +864,47 @@ leaves Marina's disputed physical endpoints open.
 The east Hyde recording supports a short southern terminal in addition to the
 main group. It has wider spacing from the adjacent stripe and the existing
 regular fitter rejected the initial common footprint. That approach remains open.
+
+## Ashbury–Downey full-rate footprint review
+
+The original capture was replayed at stride one under the accepted pose
+`gms:01M637XHPEK6ANSKE5PZKWQG6B`. The exact Arrow vector digest was
+`c4ac574f64d965432a4da27d61fd06a9d3390f97dfe1a08b1c79f46bcb19657d`.
+Run `9070a6e4-cb62-48a4-a8a3-bf0e410fcb99` recorded 12,273 rotations and
+exported 10,883 observed and 2,769 coasted vehicle samples. Two track IDs
+crossed the 0.50 m allowance on the same DataSF footprint
+`201006.0158912`. The [public footprint dataset](https://data.sf.gov/d/ynuv-fyni)
+links it to parcel `SF2629033`.
+
+| Track | Observed cases | Coasted cases | Peak observed area (m²) | Largest observed box-centre depth (m) | Peak observed frame time (s) |
+| ----- | -------------: | ------------: | ----------------------: | ------------------------------------: | ---------------------------: |
+| `da`  |            114 |            24 |                    6.32 |                                  1.96 |                      614.983 |
+| `h1`  |             40 |             0 |                    0.48 |                                  1.27 |                      697.979 |
+
+The Go replay reader and an independent decoder using the recorded protobuf
+schema agreed on all 178 case frames. Track `h1` measured only 0.11–0.12 m wide and moved at
+0.01–0.14 m/s. Independent fixed-return windows at 110 and 410 s located the
+street-facing surface 1.19–1.24 m inside the projected footprint. Held-out
+returns at 760 s gave a 0.174–0.195 m p95 residual by frontage segment. All
+40 `h1` measurements fell within 0.20 m of the measured surface. Their signed
+5th and 95th percentiles relative to the surface were −0.004 m and 0.005 m.
+The narrow track follows the static façade returns under a car label.
+
+For `da`, 58 assigned observations were on the street side of the measured
+frontage by over 0.20 m, eight were within 0.20 m, and 48 were on the building
+side by over 0.20 m. Ninety-six observed frames had retained foreground points
+within both the box and the interior part of the mapped footprint. Its 24
+coasted overlap frames had zero such points. The retained points show recorded
+support in the overlap. The matching recorder frames lacked the cluster links
+needed to establish which points belonged to the same vehicle. Distinguishing
+association drift from an actual vehicle entering at ground level still needs
+frame-by-frame review of the disputed segment and the opening. Keep the case
+visible in review and hold the release.
+
+The native VRLOG fingerprint is
+`ed8224085b02cc8a03ad7a77e7101bb8dab320c98eeece77b5396d8aa0a26bdc`.
+The source run and measured case details are on the LiDAR volume under
+`work/survey-registration-review-20261214/ashbury-downey`.
 
 ## First registration batch
 
