@@ -10,6 +10,7 @@
   steps), with the [size study](sf-city-map-size-study.md) and
   [review brief](sf-city-map-review-brief.md).
 - **Road tests:** [rebaked road route audit](sf-road-route-audit.md).
+- **Vehicle tuning:** [vehicle parameters and calibration tests](../research/sf-vehicle-calibration.md).
 
 The page drives a car anywhere in San Francisco over measured geometry, so a reader can move between
 survey sites with the city around them. The camera starts zoomed out behind and above the car;
@@ -31,6 +32,9 @@ mode and a repeatable following and downhill braking scenario. The optional
 authored course; its contact model and evidence remain separate from the city time trial.
 
 ## Driving and time trials
+
+The [Race this circuit plan](../plans/ui-sf-race-this-circuit-plan.md) specifies versioned routes,
+three vehicle profiles, controller input and local timing for the proposed default mode.
 
 **UI:** the normal driving screen has a 48 px status strip (street, speed, clock,
 collection count and menu), a narrow portrait direction seeker, and two thumb clusters.

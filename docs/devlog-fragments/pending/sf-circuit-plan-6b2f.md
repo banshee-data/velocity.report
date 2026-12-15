@@ -1,0 +1,1 @@
+- Added the [Race this circuit plan](../../plans/ui-sf-race-this-circuit-plan.md) for shareable SF loops, generic vehicle profiles and controller input, with physics and replay validation criteria.

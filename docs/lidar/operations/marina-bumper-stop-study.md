@@ -299,3 +299,14 @@ protoc -I proto --include_imports --descriptor_set_out="$work/visualiser.fds" \
 python scripts/lidar_bumper_stop_study.py "$source_vrlog" "$stop_continuity_pack" \
   "$work/visualiser.fds" "$work/native-trace.json" --plot "$work/marina-bumper-stop-study.png"
 ```
+
+### Speed-reference handoff in the public trace
+
+The published export matches the recording introduced by #1439. At 17.224, 17.424,
+and 18.424 s on track `d`, its speed switches from 20.56 to 17.02 to 23.55 mph.
+The same rotations in the parent export report 16.24, 17.02, and 19.44 mph and
+have the same centre state. The dip and jump are a reference change, not a
+change in the centre tracker. The bumper estimate is unsupported during its
+end-face handoff. The chart uses centre velocity through the handoff; the
+existing scoring samples, measured lane marker, and near-zero eligibility
+remain separate. Real missing detections still break the trace.
