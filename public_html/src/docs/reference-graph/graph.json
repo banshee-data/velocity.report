@@ -4375,7 +4375,7 @@
 ["doi:10.1109/sice.2002.1195629",["openalex:W2544670706"],1,"Development of small robot for home floor cleaning","Oh and Watanabe",2003,1567,"misc",0,null,1],
 ["doi:10.1109/sma.1997.634890",["openalex:W2121622542"],2,"Geometrical cloning of 3D objects via simultaneous registration of multiple range images","Neugebauer",1997,null,null,0,null,0],
 ["doi:10.1109/smc.2016.7844269",["openalex:W2586398123"],1,"Drivable space expansion from the ground base for complex structured roads","Na et al.",2016,361,"misc",0,null,1],
-["doi:10.1109/smc.2017.8122757",["openalex:W2773835648"],2,"Trust in autonomous vehicles: The case of Tesla Autopilot and Summon","Dikmen and Burns",2017,null,null,0,null,0],
+["doi:10.1109/smc.2017.8122757",["openalex:W2773835648"],2,"Trust in autonomous vehicles (title abbreviated)","Dikmen and Burns",2017,null,null,0,null,0],
 ["doi:10.1109/smi.2004.1314504",["openalex:W2099789128"],2,"The princeton shape benchmark","Shilane et al.",2004,null,null,0,null,0],
 ["doi:10.1109/ssrr.2011.6106777",["openalex:W1967740178"],1,"A flexible and scalable SLAM system with full 3D motion estimation","Kohlbrecher et al.",2011,607,"misc",0,null,1],
 ["doi:10.1109/ssrr.2011.6106778",["openalex:W2034136660"],1,"A frontier-void-based approach for autonomous exploration in 3d","Dornhege and Kleiner",2011,607,"misc",0,null,1],

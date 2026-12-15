@@ -1,0 +1,1 @@
+- Standardised vehicle labels and removed brand names from calibration links, game documentation and existing repository references. Kept the historical cockpit fragment under a neutral filename.

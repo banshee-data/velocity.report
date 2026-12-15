@@ -79,7 +79,7 @@ with no spinning unit seen. The IIHS page is a tracking list updated monthly, no
 
 | Source                                                                                                              | First listed     | Why it surfaced this week                                        |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------- |
-| Li et al., _Benchmarking Tesla's Traffic Light and Stop Sign Control_, arXiv 2512.11802 and its journal version     | October 31, 2025 | Stop compliance topic query; journal version now listed          |
+| Li et al., automated traffic-light and stop-sign control benchmark, arXiv 2512.11802 and its journal version        | October 31, 2025 | Stop compliance topic query; journal version now listed          |
 | _A Roadside LiDAR and HD-Map Framework for Early Wrong-Way Driving Detection_, _Sensors_ 26(21), 6770               | October 26, 2026 | Roadside LiDAR tracking query                                    |
 | _Vehicle Speed Estimation Using Infrastructure-Mounted LiDAR via Rectangle Edge Matching_, _Appl. Sci._ 16(5), 2513 | 2026             | Extent and heading query                                         |
 | Zhao, Wang, Zhuang and Yang, _Bench-RNR_, arXiv 2509.15583                                                          | September 2025   | Extent and heading query                                         |
@@ -107,8 +107,8 @@ Both bear on the state estimation plan's visible-surface bias only as comparison
 reports its error against an independent reference on public roads. They are listed under To
 fetch for the extent work, not evaluated.
 
-Li et al. instrumented one Tesla Model Y with a 10 Hz SparkFun GPS and a forward camera near
-Madison, Wisconsin, and fitted the Full Velocity Difference Model to stopping, accelerating and
+Li et al. instrumented one production electric crossover with a 10 Hz SparkFun GPS and a forward camera
+near Madison, Wisconsin, and fitted the Full Velocity Difference Model to stopping, accelerating and
 following segments. Read in part (Sections 1, 4 and 7). Its "car-following threshold (~90 m)" is
 the range at which the driver-assistance system detected a lead vehicle and followed it through a
 green light, bracketed between activation trials at about 60 m and 90 m; the authors call the

@@ -152,6 +152,7 @@ eleventyExcludeFromCollections: true
   body[data-solo="true"] .sources { display: none; }
   body:not([data-solo="true"]) #soloDetails { display: none; }
   #soloTrace { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+  body[data-circuit="true"] .seeker, body[data-circuit="true"] .details,
   body[data-bridge="true"] .seeker, body[data-bridge="true"] .details { display: none; }
   #replayPanel { position: fixed; z-index: 3; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); left: 50%; transform: translateX(-50%); align-items: center; gap: 12px; padding: 6px 10px; width: max-content; max-width: calc(100vw - 24px); }
   #replayPanel:not([hidden]) { display: flex; }
@@ -317,6 +318,24 @@ eleventyExcludeFromCollections: true
     </div>
   </div>
 
+  <details id="circuitEditor">
+    <summary>Race This Circuit</summary>
+    <p>Choose up to six connected intersections in driving order. The last leg returns to the first.</p>
+    <p>In a circuit, press a button on your paired controller to activate it. Use LT to brake, RT to accelerate and the left stick to steer. Press the top face button (Xbox Y, PlayStation △) or <kbd>R</kbd> to restart the attempt. Keyboard and touch controls also work.</p>
+    <label>Intersection <select id="circuitStop"></select></label>
+    <button type="button" id="circuitAdd">Add stop</button>
+    <button type="button" id="circuitUndo">Undo stop</button>
+    <label>Car <select id="circuitCar"><option value="h">Hot Hatch</option><option value="e">AWD Electric</option><option value="f">Hybrid Formula</option></select></label>
+    <ol id="circuitLegs"></ol>
+    <button type="button" id="circuitStart">Drive circuit</button>
+    <output id="circuitError" aria-live="polite"></output>
+  </details>
+  <section id="circuitResult" hidden>
+    <h2>Race This Circuit</h2><p id="circuitTime"></p><p id="circuitRoute"></p>
+    <label>Course link <input readonly id="circuitLink"></label>
+    <button type="button" id="circuitCopy">Copy link</button>
+    <canvas id="circuitQR" style="display:block;margin:1rem 0 0 auto"></canvas>
+  </section>
   <section id="soloDetails" aria-labelledby="soloTitle">
     <h2 id="soloTitle">Solo safety practice</h2>
     <p>Drive east over the crest to the white finish line, 300 m from the start. Close this menu and accelerate to begin. Stay on the road; there is no reward for faster time.</p>
@@ -503,6 +522,13 @@ eleventyExcludeFromCollections: true
       },
     },
   })).catch((e) => {
+    if (location.hash.startsWith("#c=")) {
+      $("street").textContent = "Circuit unavailable";
+      $("next").textContent = e.message;
+      $("circuitError").textContent = e.message;
+      $("circuitStart").disabled = true;
+      return;
+    }
     $("street").textContent = "The city tiles could not be loaded.";
     $("next").textContent = "Reconnect and reload, or choose another start in Map & game.";
     $("recoveryStart").hidden = false;

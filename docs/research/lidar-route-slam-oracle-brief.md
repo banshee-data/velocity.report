@@ -18,7 +18,7 @@ fix the gates the hydra evaluation is read against before its results exist.
 - **Evaluation:** [route-drive-bridge-first-pair](../../data/experiments/try/route-drive-bridge-first-pair.md)
 - **Related:** [20 Hz pipeline readiness audit](lidar-20hz-readiness.md), [route capture plan](../plans/lidar-route-capture-plan.md),
   [portable capture timing](../lidar/architecture/portable-capture-timing.md)
-- **Baseline:** branch `claude/determined-tesla-upaoqr` on `main` at `e6fb5d62a8a8f4c2158ce19feb9d55c8e41344b2`;
+- **Baseline:** `main` at `e6fb5d62a8a8f4c2158ce19feb9d55c8e41344b2`;
   record the exact head in the execution record when a run starts.
 
 ## Request to the oracle

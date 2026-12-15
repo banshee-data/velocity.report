@@ -18,6 +18,12 @@ function sfDownloadAssets(root = __dirname) {
     ["tiles", "../gamedrives.json", "src/sf/gamedrives.json"],
     ...[
       "sf-drive.js",
+      "sf-circuit-game.js",
+      "sf-circuit-gamepad.js",
+      "sf-circuit-release.js",
+      "sf-circuit-vehicles.js",
+      "sf-circuit.js",
+      "qrcode-generator-2.0.4.js",
       "sf-tree-clearance.js",
       "sf-tree-layer.js",
       "sf-mesh-worker.js",

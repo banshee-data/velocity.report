@@ -82,7 +82,7 @@ and gravity along the measured hill slope. Down/S brakes before engaging reverse
 brakes and holds the car on a hill. Full straight-line braking on level pavement
 targets 1.25 g, including drag and rolling resistance. Steering and braking share
 the grip budget. Off-road ground reduces grip and adds resistance.
-The GTI-inspired tune uses 350 hp, 420 N·m and a mass of 1,280 kg. Wheel force is
+The Hot Hatch tune uses 350 hp, 420 N·m and a mass of 1,280 kg. Wheel force is
 limited by torque at low speed, available power at high speed, and traction. The model
 uses an idealised transmission, 88% drivetrain efficiency and a 250 km/h limiter.
 On level asphalt the 120 Hz simulation reaches 60 mph in 4.34 seconds and 155 mph at
@@ -224,7 +224,7 @@ filtered beacons/seeker/completion, a boundary overlay and separate best times. 
 The car holds its brake before the first driving input, which starts the clock. It measures real elapsed time, including crashes,
 recovery, loading and background time. Collected emojis survive respawns and tile unloading.
 Completing the fixed target set stops the clock and saves the five fastest personal times
-on this device, separately for each starting place, map manifest and driving tune. The GTI
+on this device, separately for each starting place, map manifest and driving tune. The Hot Hatch
 tune starts a fresh set of times. Earlier records stay in browser storage. The game restores your trial when you return to a starting place or reload. After finishing, choose **Start a new emoji trial** to try for a faster time. Reset car keeps the clock running.
 There is no shared leaderboard. When browser storage is unavailable, records last for the session.
 
