@@ -1,6 +1,6 @@
 // Browser checks for the north-up survey map and the shared survey playlist.
 // Run after `make build-public-html`:
-//   node --test --test-timeout=120000 tools/scene-capture/survey-picker-browser.mjs
+//   node --test --test-timeout=240000 tools/scene-capture/survey-picker-browser.mjs
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";

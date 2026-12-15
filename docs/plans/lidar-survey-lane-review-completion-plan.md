@@ -9,6 +9,8 @@ and ship verified changes in site batches.
 - **Canonical:** [Survey lane approval review](../lidar/operations/survey-lane-approval-review.md)
 - **Companion plans:** [Survey lane exports](lidar-survey-lane-exports-plan.md) and [lane-aware tracking and surveys](lidar-lane-aware-tracking-and-survey-plan.md)
 
+The [crosswalk inventory](../lidar/operations/survey-crosswalk-inventory.md) tracks marked pedestrian crossings and their own source and placement evidence. A lane review and a crossing review each keep their own disposition.
+
 ## Baseline in PR #1396
 
 - Every street survey has saved Gerardus lane geometry. The 24 exports contain 125 directed paths,

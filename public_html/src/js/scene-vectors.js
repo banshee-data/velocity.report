@@ -533,7 +533,9 @@ export async function loadVectors(url) {
   const collection = JSON.parse(text);
   if (
     !Array.isArray(collection.features) ||
-    (collection.features.length === 0 && !collection.ground?.indices?.length)
+    (collection.features.length === 0 &&
+      !collection.ground?.indices?.length &&
+      !Array.isArray(collection.crosswalks))
   )
     return null;
   return collection;

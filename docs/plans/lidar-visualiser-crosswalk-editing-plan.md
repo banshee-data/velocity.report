@@ -5,6 +5,9 @@ Extend the Street Painter so an operator can trace a crosswalk, edit it on a lat
 - **Status:** Marina outline and stripe editing implemented with a reviewed JSON handoff. Native open paint features, direct browser writes and general alignment controls remain proposed.
 - **Owners:** Gerardus stores site geometry and its revisions. Velocity Visualiser (VV) edits it. velocity.report defines what a scoring region means for a recording and publishes the reviewed revision.
 
+Read the [crosswalk display check and Arrow verification](../lidar/operations/survey-crosswalk-display.md)
+before exporting a reviewed crossing.
+
 ## Marina spike results
 
 The Marina debug view reads the [versioned review geometry](../../public_html/src/js/marina-review-geometry.js). The homepage and survey analysis use its same sensor-XY scoring ring. The web debug editor downloads a JSON draft. Review it, update the data in the browser module and rebuild to publish the overlay and scores together. Closing the editor switches the 3D overlay back to the published version. This is a Git review path for the static site.

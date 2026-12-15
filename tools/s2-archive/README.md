@@ -357,6 +357,13 @@ to compare thinned survey grids with archived settled snapshots, refresh the
 derived tree vectors, and count independent trunk targets. The web renderer
 keeps the fitted trunk width, lean and canopy centre in the survey frame.
 
+### Crosswalk display check
+
+Draw each crossing as one evenly spaced set of equal-width, equal-length stripes within
+its reviewed footprint. Run the [crosswalk display check](../../docs/lidar/operations/survey-crosswalk-display.md)
+against the saved Gerardus rows before refreshing the web export. It describes the
+historical Marina round trip and the read-only check for other surveys.
+
 ### Placement in the city
 
 Every scene also carries `assets/placement.json`, the only georeferenced file

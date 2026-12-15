@@ -29,6 +29,226 @@ sys.modules["scene_vectors"] = scene_vectors
 spec.loader.exec_module(scene_vectors)
 
 
+class CrosswalkDisplayTest(unittest.TestCase):
+    def test_snapshot_replaces_present_empty_absent_and_deleted_paint(self):
+        feature = {
+            "id": "crossing",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [[1, 2, 0], [3, 2, 0], [3, 4, 0], [1, 4, 0], [1, 2, 0]]
+                ],
+            },
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "row2",
+            },
+        }
+        for tags, expected in [
+            (
+                {"crosswalk_paint_enu_v1": "[[1.2,3,0,2.8,3,0,0.6]]"},
+                [[0.2, 1, 1.8, 1, 0.6]],
+            ),
+            ({"crosswalk_paint_enu_v1": "[]"}, []),
+            ({}, None),
+        ]:
+            current = {**feature, "properties": {**feature["properties"], **tags}}
+            rows = scene_vectors.scene_crosswalks(
+                {"features": [current]}, lambda p: [p[0] - 1, p[1] - 2, p[2]]
+            )
+            self.assertEqual(rows[0]["source_row"], "row2")
+            self.assertEqual(rows[0]["points"], [[0, 0], [2, 0], [2, 2], [0, 2]])
+            self.assertEqual(rows[0].get("paint"), expected)
+        self.assertEqual(scene_vectors.scene_crosswalks({"features": []}, list), [])
+
+    def test_pattern_is_authoritative_and_rejects_overlap_or_spill(self):
+        source = scene_vectors.crosswalk_pattern
+        ring = [[0, 0, 0], [4, 0, 0], [4, 5, 0], [0, 5, 0]]
+        pattern = {
+            "first": [0.5, 1, 0],
+            "span": [3, 0, 0],
+            "step": [0, 1.5, 0],
+            "width_m": 0.6,
+            "count": 3,
+        }
+        feature = {
+            "id": "crossing",
+            "geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]},
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "row",
+                source.PAINT_TAG: "[]",
+            },
+        }
+        for step, reason in (([0, 0.5, 0], "clear gap"), ([0.5, 1.5, 0], "outside")):
+            feature["properties"][source.PATTERN_TAG] = json.dumps(
+                {**pattern, "step": step}
+            )
+            with self.assertRaisesRegex(ValueError, reason):
+                scene_vectors.scene_crosswalks({"features": [feature]}, list)
+        feature["properties"][source.PATTERN_TAG] = json.dumps(pattern)
+        (rendered,) = scene_vectors.scene_crosswalks({"features": [feature]}, list)
+        self.assertEqual(
+            rendered["paint"],
+            [[0.5, 1, 3.5, 1, 0.6], [0.5, 2.5, 3.5, 2.5, 0.6], [0.5, 4, 3.5, 4, 0.6]],
+        )
+
+    def test_reviewed_paint_gap_preserves_the_shared_grid(self):
+        source = scene_vectors.crosswalk_pattern
+        pattern = {
+            "first": [0.5, 1, 0],
+            "span": [3, 0, 0],
+            "step": [0, 1.5, 0],
+            "width_m": 0.6,
+            "count": 5,
+            "omitted_indices": [2],
+        }
+        strokes = source.pattern_strokes(pattern)
+        self.assertEqual([stroke[1] for stroke in strokes], [1, 2.5, 5.5, 7])
+        self.assertEqual([stroke[4] for stroke in strokes], [1, 2.5, 5.5, 7])
+        self.assertEqual({stroke[6] for stroke in strokes}, {0.6})
+        source.check_footprint(strokes, [[0, 0, 0], [4, 0, 0], [4, 8, 0], [0, 8, 0]])
+        for omitted in ([0], [4], [3, 1], [1, 1], [True], [1.0], "2"):
+            with self.subTest(omitted=omitted):
+                with self.assertRaisesRegex(ValueError, "omitted indices"):
+                    source.pattern_strokes({**pattern, "omitted_indices": omitted})
+
+    def test_split_paint_fits_one_stripe_and_shares_width_span_and_pitch(self):
+        source = scene_vectors.crosswalk_pattern
+        ring = [[0, 0, 0], [4, 0, 0], [5, 6, 0], [1, 6, 0]]
+        evidence = [
+            [0.5, 1, 0, 3.7, 1, 0, 0.6],
+            [0.8, 3, 0, 2, 3, 0, 0.7],
+            [2.3, 3.04, 0, 4.2, 3.04, 0, 0.65],
+            [1.2, 5, 0, 4.6, 5, 0, 0.7],
+        ]
+        pattern = source.fit_pattern(evidence, ring)
+        strokes = source.pattern_strokes(pattern)
+        self.assertEqual(len(strokes), 3)
+        self.assertEqual({line[-1] for line in strokes}, {0.675})
+        for i, line in enumerate(strokes):
+            self.assertLess(
+                math.dist(source.delta(line[3:6], line[:3]), pattern["span"]), 1e-12
+            )
+            self.assertEqual(line[1], 1 + 2 * i)
+
+    def test_fit_uses_full_spans_when_every_bar_is_split(self):
+        source = scene_vectors.crosswalk_pattern
+        outline = [[0, 0, 0], [4, 0, 0], [4, 6, 0], [0, 6, 0]]
+        evidence = []
+        for y in (1, 3, 5):
+            evidence.extend(
+                [
+                    [0.5, y, 0, 1.95, y, 0, 0.6],
+                    [3.5, y + 0.04, 0, 2.05, y + 0.04, 0, 0.6],
+                ]
+            )
+        pattern = source.fit_pattern(evidence[::-1], outline)
+        self.assertEqual(pattern["count"], 3)
+        strokes = source.pattern_strokes(pattern)
+        for stroke, y in zip(
+            sorted(strokes, key=lambda line: line[1]), (1.02, 3.02, 5.02)
+        ):
+            self.assertAlmostEqual(stroke[1], y)
+            self.assertAlmostEqual(stroke[4], y)
+            self.assertAlmostEqual(abs(stroke[3] - stroke[0]), 3)
+        self.assertEqual(pattern["width_m"], 0.6)
+
+    def test_published_marina_golden_round_trip_is_capture_bound(self):
+        source = scene_vectors.crosswalk_pattern
+        module = Path(HERE).parents[1] / "public_html/src/js/marina-review-geometry.js"
+        legacy = json.loads(module.read_text().split(chr(96))[1])
+        scan = {
+            "captureRef": "capture",
+            "scanId": "scan",
+            "pose": {"sensorFrameId": "sensor"},
+        }
+        rotation = {"w": 0.7, "z": 0.7}
+        shift = [11, -14, 4]
+        matrix = scene_vectors.rotation(rotation)
+
+        def to_site(x, y):
+            return [
+                source.dot(row, [x, y, x / 20]) + t for row, t in zip(matrix, shift)
+            ]
+
+        self.assertEqual([len(c["paint"]) for c in legacy["crosswalks"]], [7, 12])
+        for crossing in legacy["crosswalks"]:
+            points = [to_site(*point) for point in crossing["points"]]
+            saved = source.fit_published_pattern(crossing["paint"], to_site)
+            saved["historical_replay"] = {
+                "capture_ref": "capture",
+                "scan_id": "scan",
+                "sensor_frame_id": "sensor",
+                "record_id": legacy["placement"],
+                "rotation_wxyz": [0.7, 0, 0, 0.7],
+                "translation_m": shift,
+                "outline_enu": points,
+            }
+            feature = {
+                "id": "arrow-feature",
+                "geometry": {"type": "Polygon", "coordinates": [[*points, points[0]]]},
+                "properties": {
+                    "layer": "street_use",
+                    "surface": "crossing",
+                    "row_id": "arrow-row",
+                    source.PATTERN_TAG: json.dumps(saved),
+                },
+            }
+            collection = {"features": [feature]}
+            (same,) = scene_vectors.scene_crosswalks(collection, list, scan)
+            self.assertEqual(same["paint"], crossing["paint"])
+            self.assertEqual(same["source_row"], "arrow-row")
+            for a, b in zip(same["points"], crossing["points"]):
+                self.assertLess(math.dist(a, b), 1e-10)
+            (other,) = scene_vectors.scene_crosswalks(
+                collection, list, {**scan, "captureRef": "another capture"}
+            )
+            self.assertNotEqual(other["paint"], crossing["paint"])
+            self.assertEqual(other["points"], [point[:2] for point in points])
+
+    def test_retired_historical_outline_leaves_the_exact_paint_projection(self):
+        source = scene_vectors.crosswalk_pattern
+        pattern = {
+            "first": [10.5, 1, 0],
+            "span": [3, 0, 0],
+            "step": [0, 1.5, 0],
+            "width_m": 0.6,
+            "count": 3,
+            "historical_replay": {
+                "capture_ref": "capture",
+                "scan_id": "scan",
+                "sensor_frame_id": "sensor",
+                "record_id": "historical",
+                "rotation_wxyz": [1, 0, 0, 0],
+                "translation_m": [10, 0, 0],
+            },
+        }
+        ring = [[10, 0, 0], [14, 0, 0], [14.5, 5, 0], [10, 5, 0]]
+        feature = {
+            "id": "crossing",
+            "geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]},
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "amended",
+                source.PATTERN_TAG: json.dumps(pattern),
+            },
+        }
+        scan = {
+            "captureRef": "capture",
+            "scanId": "scan",
+            "pose": {"sensorFrameId": "sensor"},
+        }
+        (reopened,) = scene_vectors.scene_crosswalks(
+            {"features": [feature]}, list, scan
+        )
+        self.assertEqual(reopened["points"], [[0, 0], [4, 0], [4.5, 5], [0, 5]])
+        self.assertEqual(reopened["paint"][0], [0.5, 1, 3.5, 1, 0.6])
+
+
 class ReviewedLaneWindowsTest(unittest.TestCase):
     def test_windows_follow_recorded_capture_and_exact_lane_geometry(self):
         site = "lombard-laguna"

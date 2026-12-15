@@ -1,0 +1,1 @@
+- Saved three Hyde–O’Farrell crossings through VelocityVisualiser on main and verified the 26-stripe overlay from Arrow. The [survey crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md#hydeofarrell-west-crossing) records the saved revisions and the registration and vehicle-footprint checks that remain open.

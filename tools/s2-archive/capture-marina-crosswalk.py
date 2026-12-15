@@ -11,15 +11,23 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 from uuid import uuid4
 
+from crosswalk_pattern import (
+    PAINT_TAG,
+    PATTERN_TAG,
+    check_footprint,
+    historical_outline,
+    pattern_strokes,
+)
+
 ROOT = Path(__file__).resolve().parents[2] / "public_html" / "src"
 SITE = ROOT / "scenes" / "marina-broderick" / "assets"
 GEOMETRY = ROOT / "js" / "marina-review-geometry.js"
 MODULE_START = "export default JSON.parse(String.raw`"
 MODULE_END = "`);"
-PAINT_TAG = "crosswalk_paint_enu_v1"
 SCORING_TAG = "velocity_report_scoring_outline_v1"
 SCORING_FRAME = "sensor_xy_m"
 SURFACE = "FEATURE_KIND_SURFACE"
+DISPLAY_PAINT_PLACES = 3
 
 
 def to_sensor(matrix, position):
@@ -42,18 +50,34 @@ def valid_stripes(stripes, columns):
     return stripes
 
 
-def export_paint(matrix, tags):
-    if PAINT_TAG not in tags:
+def export_paint(matrix, tags, *, places=6):
+    if PATTERN_TAG in tags:
+        stripes = pattern_strokes(json.loads(tags[PATTERN_TAG]))
+    elif PAINT_TAG in tags:
+        stripes = valid_stripes(json.loads(tags[PAINT_TAG]), 7)
+    else:
         return None
-    stripes = valid_stripes(json.loads(tags[PAINT_TAG]), 7)
     return [
         [
-            *[round(value, 6) for value in to_sensor(matrix, stripe[:3])[:2]],
-            *[round(value, 6) for value in to_sensor(matrix, stripe[3:6])[:2]],
+            *[round(value, places) for value in to_sensor(matrix, stripe[:3])[:2]],
+            *[round(value, places) for value in to_sensor(matrix, stripe[3:6])[:2]],
             stripe[6],
         ]
         for stripe in stripes
     ]
+
+
+def matching_outline(points, outline):
+    return len(points) == len(outline) and all(
+        abs(x - px) < 0.001 and abs(y - py) < 0.001
+        for (x, y), (px, py, *_) in zip(points, outline)
+    )
+
+
+def export_outline(matrix, ring, tags):
+    if PATTERN_TAG in tags:
+        ring = historical_outline(json.loads(tags[PATTERN_TAG])) or ring
+    return [to_sensor(matrix, position)[:2] for position in ring]
 
 
 def save_paint(matrix, crossing, feature):
@@ -80,31 +104,49 @@ def save_paint(matrix, crossing, feature):
         ]
 
     tags = {**feature["tags"], "name": crossing["label"]}
-    if "paint" in crossing and crossing["paint"] != export_paint(matrix, tags):
+    if "paint" in crossing:
         stripes = valid_stripes(crossing["paint"], 5)
-        tags[PAINT_TAG] = json.dumps(
-            [
-                [*to_site(*stripe[:2]), *to_site(*stripe[2:4]), stripe[4]]
-                for stripe in stripes
-            ],
-            separators=(",", ":"),
-        )
+        edited = [
+            [*[round(v, DISPLAY_PAINT_PLACES) for v in stripe[:4]], stripe[4]]
+            for stripe in stripes
+        ]
+        if edited != export_paint(matrix, tags, places=DISPLAY_PAINT_PLACES):
+            tags.pop(PATTERN_TAG, None)
+            tags[PAINT_TAG] = json.dumps(
+                [
+                    [*to_site(*stripe[:2]), *to_site(*stripe[2:4]), stripe[4]]
+                    for stripe in stripes
+                ],
+                separators=(",", ":"),
+            )
     points = crossing["points"]
     if len(points) < 3 or any(
         len(point) != 2 or not all(map(isfinite, point)) for point in points
     ):
         raise ValueError("Invalid crosswalk outline")
-    unchanged_ring = len(points) == len(corners) and all(
-        abs(x - sx) < 0.001 and abs(y - sy) < 0.001
-        for (x, y), (sx, sy, _) in zip(points, corners)
+    pattern = (
+        json.loads(feature["tags"][PATTERN_TAG])
+        if PATTERN_TAG in feature["tags"]
+        else None
     )
+    historical = historical_outline(pattern) if pattern is not None else None
+    unchanged_ring = matching_outline(points, corners) or (
+        historical is not None
+        and matching_outline(points, [to_sensor(matrix, point) for point in historical])
+    )
+    if not unchanged_ring:
+        ring = [to_site(*point) for point in points]
+        if pattern is not None and PATTERN_TAG in tags:
+            check_footprint(pattern_strokes(pattern), ring, tolerance_m=0.02)
+            if historical is not None:
+                del pattern["historical_replay"]["outline_enu"]
+                tags[PATTERN_TAG] = json.dumps(pattern, separators=(",", ":"))
+        xyz = [value for point in ring for value in point]
     return {
         "featureId": feature["featureId"],
         "kind": SURFACE,
         "closed": True,
-        "xyz": (
-            xyz if unchanged_ring else [v for point in points for v in to_site(*point)]
-        ),
+        "xyz": xyz,
         "tags": tags,
     }
 
@@ -189,6 +231,13 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         and feature["properties"].get("surface") == "crossing"
         and feature["geometry"]["type"] == "Polygon"
     ]
+    if not matches and not any(f["id"] == feature_id for f in collection["features"]):
+        return {
+            **geometry,
+            "crosswalks": [
+                row for row in geometry["crosswalks"] if row["id"] != feature_id
+            ],
+        }
     if len(matches) != 1:
         raise ValueError(f"{feature_id} is not a current crossing polygon")
     feature = matches[0]
@@ -196,7 +245,7 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
     if len(ring) < 4 or ring[0] != ring[-1]:
         raise ValueError("The crossing needs a closed ring with at least three corners")
     matrix = placement["sensor_to_site"]["matrix"]
-    points = [to_sensor(matrix, position)[:2] for position in ring[:-1]]
+    points = export_outline(matrix, ring[:-1], feature["properties"])
     existing = next(
         (item for item in geometry["crosswalks"] if item["id"] == feature_id), {}
     )
@@ -207,6 +256,7 @@ def capture_crosswalk(geometry, placement, collection, feature_id, label):
         "label": label,
         "points": points,
     }
+    crossing.pop("paint", None)
     paint = export_paint(matrix, feature["properties"])
     if paint is not None:
         crossing["paint"] = paint
@@ -308,9 +358,9 @@ def apply_review(geometry, placement, server, author, *, scoring_only=False):
         crossing["source_row"] = feature["rowId"]
         if scoring_only:
             continue
-        crossing["points"] = [
-            to_sensor(matrix, xyz[i : i + 3])[:2] for i in range(0, len(xyz), 3)
-        ]
+        ring = [xyz[i : i + 3] for i in range(0, len(xyz), 3)]
+        crossing["points"] = export_outline(matrix, ring, feature["tags"])
+        crossing.pop("paint", None)
         paint = export_paint(matrix, feature["tags"])
         if paint is not None:
             crossing["paint"] = paint
