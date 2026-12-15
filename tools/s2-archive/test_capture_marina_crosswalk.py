@@ -163,3 +163,22 @@ class ScoringOutlineTest(unittest.TestCase):
             capture.scoring_payload(
                 {**self.draft, "scoring": [[0, 0], [2, 2], [0, 2], [2, 0]]}
             )
+
+    def test_millimetre_browser_round_trip_keeps_a_reviewed_gap(self):
+        matrix = self.placement["sensor_to_site"]["matrix"]
+        pattern = {
+            "first": [0.1234999, 0.2123404, 0],
+            "span": [0.7, 0, 0],
+            "step": [0, 0.14, 0],
+            "width_m": 0.1,
+            "count": 5,
+            "omitted_indices": [2],
+        }
+        tags = {**self.feature["tags"], capture.PATTERN_TAG: json.dumps(pattern)}
+        feature = {**self.feature, "tags": tags}
+        browser = [[0.123, y, 0.823, y, 0.1] for y in (0.212, 0.352, 0.632, 0.772)]
+        saved = capture.save_paint(
+            matrix, {**self.crossing, "paint": browser}, feature
+        )["tags"]
+        self.assertEqual(json.loads(saved[capture.PATTERN_TAG]), pattern)
+        self.assertEqual(saved[capture.PAINT_TAG], tags[capture.PAINT_TAG])

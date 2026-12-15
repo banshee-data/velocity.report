@@ -21,6 +21,7 @@ MODULE_END = "`);"
 SCORING_TAG = "velocity_report_scoring_outline_v1"
 SCORING_FRAME = "sensor_xy_m"
 SURFACE = "FEATURE_KIND_SURFACE"
+DISPLAY_PAINT_PLACES = 3
 
 
 def to_sensor(matrix, position):
@@ -43,7 +44,7 @@ def valid_stripes(stripes, columns):
     return stripes
 
 
-def export_paint(matrix, tags):
+def export_paint(matrix, tags, *, places=6):
     if PATTERN_TAG in tags:
         stripes = pattern_strokes(json.loads(tags[PATTERN_TAG]))
     elif PAINT_TAG in tags:
@@ -52,8 +53,8 @@ def export_paint(matrix, tags):
         return None
     return [
         [
-            *[round(value, 6) for value in to_sensor(matrix, stripe[:3])[:2]],
-            *[round(value, 6) for value in to_sensor(matrix, stripe[3:6])[:2]],
+            *[round(value, places) for value in to_sensor(matrix, stripe[:3])[:2]],
+            *[round(value, places) for value in to_sensor(matrix, stripe[3:6])[:2]],
             stripe[6],
         ]
         for stripe in stripes
@@ -84,16 +85,21 @@ def save_paint(matrix, crossing, feature):
         ]
 
     tags = {**feature["tags"], "name": crossing["label"]}
-    if "paint" in crossing and crossing["paint"] != export_paint(matrix, tags):
+    if "paint" in crossing:
         stripes = valid_stripes(crossing["paint"], 5)
-        tags.pop(PATTERN_TAG, None)
-        tags[PAINT_TAG] = json.dumps(
-            [
-                [*to_site(*stripe[:2]), *to_site(*stripe[2:4]), stripe[4]]
-                for stripe in stripes
-            ],
-            separators=(",", ":"),
-        )
+        edited = [
+            [*[round(v, DISPLAY_PAINT_PLACES) for v in stripe[:4]], stripe[4]]
+            for stripe in stripes
+        ]
+        if edited != export_paint(matrix, tags, places=DISPLAY_PAINT_PLACES):
+            tags.pop(PATTERN_TAG, None)
+            tags[PAINT_TAG] = json.dumps(
+                [
+                    [*to_site(*stripe[:2]), *to_site(*stripe[2:4]), stripe[4]]
+                    for stripe in stripes
+                ],
+                separators=(",", ":"),
+            )
     points = crossing["points"]
     if len(points) < 3 or any(
         len(point) != 2 or not all(map(isfinite, point)) for point in points
