@@ -485,8 +485,8 @@ their recorded receipts. Both have prepared Arrow bundles and still need an
 accepted registration. Exact copies of both bundles were placed on the attached
 LiDAR volume and their model and bundle fingerprints matched Arrow. The standard
 Gerardus solver ran offline against those copies with the first fitting window
-at 90 seconds. The 480 s and 960 s windows remain held out. All candidate
-registrations stayed in the disposable store.
+at 90 seconds. The solver build was `07ba6ee39561`. Arrow served `8ba93b3a3425`
+at review time. All candidate registrations stayed in the disposable store.
 
 | Site             | Offline registration             | Ground p95 (m) |              Façade p75 (m) | Separation | Seed agreement | Main-built replay run                  |
 | ---------------- | -------------------------------- | -------------: | --------------------------: | ---------: | -------------: | -------------------------------------- |
@@ -495,15 +495,103 @@ registrations stayed in the disposable store.
 
 The project gates call for ground p95 at or below 0.20 m, façade p75 at or
 below 0.20 m when supported, at least 1.25 separation, and at least 0.80 seed
-agreement. Both fits failed. A second fit uses overlap between the 90 s and
-190 s fitting windows to suppress transient returns. The complete original-capture
-replays are running in separate local databases. Field accuracy requires
-independently surveyed control coordinates and a checkpoint uncertainty budget.
+agreement. Both fits failed. A second fit used returns present within 0.20 m
+across the 90 s and 190 s fitting windows. This retained 96,565 of 112,910 returns
+at Broadway–Steiner and 73,124 of 139,081 at Union–Webster. Ground p95 fell to
+0.236 m and 0.235 m respectively. The seed agreement at Broadway–Steiner reached
+0.85, with separation still at 1.002. Union–Webster had façade p75 0.415 m,
+separation 1.028 and seed agreement 0.10.
+
+The same solver scored the two best frozen poses per site against original
+480 s and 960 s windows kept out of both fits. These windows are a temporal
+holdout against the same reference bundle. Field accuracy requires independent
+survey control and a checkpoint uncertainty budget.
 [ASPRS positional accuracy standards](https://www.asprs.org/ItemDetail?Category=PUB&WebsiteKey=e8e7bedc-f8a0-4a72-9989-95fd785baf8a&iProductCode=PAS2024)
 
-The two sites remain out of the release batch until their registration and
-observed-vehicle building checks clear. Their local evidence and replay receipts
-are under **work/survey-registration-review-20261214** on the LiDAR volume.
+| Site             | Frozen pose                           | Ground p95 at 480 / 960 s (m) | Façade p75 at 480 / 960 s (m) | Points used at 480 / 960 s |
+| ---------------- | ------------------------------------- | ----------------------------: | ----------------------------: | -------------------------: |
+| Broadway–Steiner | `gms:01M9VF2AZ46GV3Z3TFWAWBJPS8` · h1 |                 0.269 / 0.284 |     unavailable / unavailable |              5,807 / 5,281 |
+| Broadway–Steiner | same registration · h5                |                 0.275 / 0.286 |           unavailable / 0.675 |              5,662 / 5,217 |
+| Union–Webster    | `gms:01M9VF32RVABCAWRABA9W48P05` · h5 |                 0.275 / 0.262 |                 0.506 / 0.392 |              7,969 / 7,445 |
+| Union–Webster    | same registration · h4                |                 0.108 / 0.257 |                 0.699 / 0.660 |              7,475 / 7,008 |
+
+Every candidate failed at least one required check in each held-out window. The
+Broadway–Steiner result still has a weak translation direction close to the
+street axis. Union–Webster also has a weak cross-axis direction. The capture
+receipts contain site coordinates and no recorded heading. The next fit needs
+identifiable nonparallel kerb and façade controls with measured coordinates on
+both roads. Retain independent controls on separate frontages for the check.
+The current Gerardus service exposes the tie-point method as unimplemented.
+
+The complete original-capture replays use separate databases on the same main
+build. The sites remain out of the release batch until their registrations,
+observed-vehicle building checks and browser checks clear. Local evidence and
+replay receipts are under **work/survey-registration-review-20261214** on the
+LiDAR volume.
+
+### Hyde–O’Farrell building overlap screen
+
+The local Hyde preview uses the accepted pose `gms:01M680DBY7PV1RD7FVESY922EM`
+and the original published track export. A footprint screen examined 6,005
+retained frames and 87,785 track samples, including 18,507 motor-vehicle samples.
+There were 172 usable building polygons and ten with invalid geometry. The
+published build `8443b7f80a6e` omits the coasted flag, so all 18,507
+motor-vehicle samples have unknown observation support.
+
+Overlaps were screened in the same placement with vertical bounds and a 0.50 m
+inward buffer on the building polygon. Seven candidate pairs reached a building
+footprint. One remained within the 0.50 m boundary band. The other six were
+consecutive retained samples of export track `pv` against the DataSF footprint
+`datasf:ynuv-fyni/201006.0007419`. At 531.808 s, frame 17328, the box overlapped
+10.29 m² of the buffered footprint while its centre remained outside. The
+stride-two export reports the same box dimensions, yaw and speed throughout
+that run. The case needs the native-rate returns and tracker support at the
+same source times, plus a check of the measured wall against the reference
+polygon. The original VRLOG fingerprint in the export is
+`9c902d5442de4eb38914c403b80b0a0c7ba93f38ae1c8ec20463e581ad36c385`.
+A six-second extract from the original packet recording retained all 60 scan
+windows at 10 Hz. A background-voxel difference found no above-base candidate
+returns in the box around 530.004 s and 530.204 s. At 531.808 s, across the
+three nearby scan windows, it found 9–14 such returns and only 1–2 inside the
+buffered footprint. Voxel differencing can retain static edges and cannot
+identify which returns supported the original tracker. The case remains open.
+
+### Published vehicle footprints
+
+The same screen was run against other locally cached published assets. A case
+groups one track and building across the retained frames. Centre depth is the
+largest planar distance inside the original building footprint. The common
+0.50 m boundary band is a review allowance. The screen uses the exported
+building polygons and heights, so the cases still require measured walls,
+track support and inspection of the exact placement.
+
+| Survey               | Retained frames | Vehicle samples with unknown support | Cases past boundary band | Deepest centre in a case |
+| -------------------- | --------------: | -----------------------------------: | -----------------------: | ------------------------ |
+| Ashbury–Downey       |           6,137 |                                6,830 |                        2 | 1.957 m, track `d9`      |
+| Columbus–Broadway    |          10,165 |                               76,522 |                       13 | 1.953 m, track `1h`      |
+| Columbus–North Point |           5,519 |                               19,709 |                        8 | 2.312 m, track `fl`      |
+| 3rd–Folsom           |           6,008 |                               38,059 |                        9 | 4.692 m, track `4w`      |
+| Embarcadero–Folsom   |           6,064 |                               35,356 |                        1 | 2.454 m, track `1t`      |
+| Embarcadero–Broadway |           6,048 |                               45,946 |                        0 | —                        |
+| Embarcadero–Bryant   |           6,813 |                               49,120 |                        3 | 0.054 m, track `3tq`     |
+| Lombard–Broderick    |           6,009 |                               72,042 |                       11 | 3.282 m, track `4`       |
+| Lombard–Laguna       |          11,638 |                               91,601 |                        8 | 1.431 m, track `4y7`     |
+
+The 3rd–Folsom case `4w` has 36 retained overlap samples against
+`datasf:ynuv-fyni/201006.0000693`. The browser was paused at 49 s, near the peak
+overlap sample at 49.387 s. Google 3D imagery was on. The crop and visible
+selection did not establish support for `4w`. At Lombard–Broderick track `4`
+had its largest overlap area at 0.407 s. Track `f` produced the larger
+overlap area at that site, 19.339 m² at 1.808 s. These cases need their native track
+rows and fixed wall measurements before a change to their placement.
+
+Marina's published export records missed observations. Its 6,011 retained
+frames contained 19,392 observed and 4,086 coasted motor-vehicle samples.
+There were zero cases against 114 usable building polygons, with one invalid
+polygon excluded. Applying the frozen canonical Arrow pose to the same tracks
+against those same fixed published polygons also yielded zero cases. This
+comparison cannot resolve the difference between the two poses. Review still
+needs the independent nonparallel controls against Arrow's current bundle.
 
 ## Further checks
 
