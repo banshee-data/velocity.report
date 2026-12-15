@@ -87,6 +87,14 @@ paint for display.
   repeated reflective patches. A proposal remains a candidate until another source
   confirms the extent. Transform NOAA and 3DEP measurements directly through the
   NAD83(2011) site frame to avoid a WGS 84 epoch round trip.
+- The [SFMTA drawings library](https://www.sfmta.com/reports/striping-drawings) supplies
+  potential striping or signal sheets for 27 of the 31 nodes. Sixteen have a striping sheet
+  lead. The title and catalogue timestamp help locate a sheet. Use the sheet's title block,
+  match lines and revision history to establish its extent and date. A design sheet can
+  corroborate the layout for its own paint epoch. Tie both ends to measured evidence before
+  using it for an Arrow row. The index screen matched no sheets at Marina–Broderick, Marina
+  at Webster, Broadway–Steiner and Union–Webster. The source index and sheet hashes are on
+  the LiDAR volume under `work/survey-registration-review-20261214/city-striping-review`.
 
 For a save, pin the accepted Arrow pose, its registration receipt and the currently
 served bundle. Separate the image alignment controls from the crossing used for validation.
@@ -981,6 +989,31 @@ The two California–Steiner poses differ by 0.013 m and 0.020°. Both meet thes
 residual thresholds. Review still requires independent controls in each street
 direction and the exact Arrow-backed observed-vehicle check. The two Polk–Jackson
 poses fail the ground threshold; both stay in review.
+
+### California–Steiner paint dates and endpoints
+
+The accepted California–Steiner registration reopened in Visualiser on its archived
+21-minute run. Drawing the saved pose immediately after switching sites initially reused
+the previous site frame. Loading the prepared reference allowed Visualiser to reselect
+the accepted Arrow record and open Street Painter. It showed zero saved marks. The
+published Google view was checked overhead for context.
+
+April 2023 3DEP put the stripe centres about 1.20 to 1.23 m apart. The February 2025
+NOAA image shows a newer spacing of about 1.52 to 1.55 m. The original capture confirms
+all seven north stripe centres at 80, 315 and 560 s. Five sampled windows cover the north
+footprint with full-patch ground p95 of 1.503 to 2.122 m. None had enough measured paint
+and adjacent gap returns to confirm a stripe at the far terminal. The opposing terminal
+had evidence for at most three stripes per window. The paint phase is corroborated and
+the full extent is still open.
+
+The city sheets STR-7760.5 and STR-7897.2 depict the north crossing with a nominal 22 ft
+stripe span. Their July 2024 revisions depict nine and eight north bars respectively.
+The adjacent STR-7897.3 begins beyond the intersection. [Public Works' paving record](https://sfpublicworks.org/VL60)
+shows the California section between Steiner and Pierce was resurfaced. Obtain a dated
+post-paving view or a field measurement that establishes the far terminal and the
+full span of the seven-bar layout before saving it. The five capture windows and four
+source-sheet receipts are on the LiDAR volume under
+`work/survey-registration-review-20261214/california-steiner`.
 
 ### Hyde–O’Farrell building overlap screen
 

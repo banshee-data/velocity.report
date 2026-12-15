@@ -15,9 +15,10 @@ footprint. Gerardus stores the array parameters with the crossing's Street Use r
   and be visible in the dated sources. Record it explicitly and check that native and exported
   paint both leave the gap. Use separate outlines for physically separated crossing spans.
 - Fit the pattern to the crossing as a whole. The fitter uses the observed stripe direction to
-  identify the ends of the reviewed footprint, groups broken paint along the same stripe, and
-  checks that the fitted bars stay inside the footprint. The old stroke observations remain
-  available on the saved rows.
+  identify the ends of the reviewed footprint. Group fragments within half a stripe width of
+  their group's first centre before calculating stripe pitch or the common span. Check that
+  the fitted bars stay inside the footprint. The old stroke observations remain available
+  on the saved rows.
 - Save and reopen the same feature and record its new revision. Rebuild from fresh Arrow
   GeoJSON, check the stripe and crossing counts, and view the result on the pinned replay. Keep
   separated crossing spans separate, including the two spans at Embarcadero–Folsom.
@@ -29,6 +30,8 @@ The grid count includes those positions. The web exporter validates the shared a
 expanding the painted stations. The native paint tag contains the same expanded bars for such
 a crossing. If a legacy row holds paint observations alone, the exporter fits them to the
 same style. A saved outline with no paint evidence can still appear without stripes.
+When a Marina review edit changes or clears the paint, the saved revision retires the
+previous pattern and uses the edited paint as the evidence for its next export.
 
 ## Rebuilding the published Marina overlay
 
