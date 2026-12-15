@@ -944,6 +944,31 @@ The east Hyde recording supports a short southern terminal in addition to the
 main group. It has wider spacing from the adjacent stripe and the existing
 regular fitter rejected the initial common footprint. That approach remains open.
 
+### Hyde web release check
+
+The exact candidate adds the three saved spans and preserves the published
+placement, street geometry, lanes and playback. Its vector SHA-256 is
+`f0021173131b89122bd039a434782f8b39bddf417accf9a5c18695389ef8cae6`.
+All 26 stripes render together. The overhead candidate and the published
+survey with Google imagery show the corresponding spans at 01:40 at the
+same zoom. The playback shows the eastbound movement at 00:13, the southbound
+movement at 00:53 and the southbound-to-eastbound turn at 02:08.
+
+The stride-one export from run `e8c3467a-4626-430b-ac27-6610a054c991`
+retained 12,009 frames. The replay digest is
+`aa01496d9ca5ef46c785a844541150e1a11e135c37d89a21b1b5be0b0d725d4e`.
+The screen tested 29,625 observed and 7,392 coasted motor-vehicle samples
+against 172 usable footprints. It excluded ten self-intersecting polygons and
+172 boxes with invalid dimensions. No measured box entered the buffered
+footprint interior. Eleven coasted samples from the same track `pv` did.
+The coasted box reached 10.29 m² of overlap at 531.808 s, while its centre
+stayed outside. The six flagged published samples match the native coasted
+samples at exact timestamps and frames, with the same motion state and box
+geometry. These samples remain visible in playback, including around 08:52.
+
+The two vector digests, case results and exact replay matches are on the
+LiDAR volume under **work/survey-registration-review-20261214/hyde-ofarrell**.
+
 ## Ashbury–Downey full-rate footprint review
 
 The original capture was replayed at stride one under the accepted pose
