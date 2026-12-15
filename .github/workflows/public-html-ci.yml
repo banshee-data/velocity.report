@@ -84,7 +84,9 @@ jobs:
           node --test --test-timeout=480000 tools/scene-capture/google-scenery-browser.mjs
 
       - name: Test the 3D survey picker's in-place navigation
-        run: node --test --test-timeout=120000 tools/scene-capture/survey-picker-browser.mjs
+        run: |
+          # The file runs serial browser launches and visits all five WebGL presets.
+          node --test --test-timeout=240000 tools/scene-capture/survey-picker-browser.mjs
 
   build:
     name: "🔨 Build"
