@@ -123,7 +123,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1st–Mission · 24563000          | NE, NW, SE and SW uncertain. The tower obscures the NOAA view of the junction.                                                                | Use another view or field returns. Review the manual pose.                                                                                                                        |
 | 3rd–Folsom · 24583000           | Visible paint on SE and SW. NE and NW are partial in deep shadow.                                                                             | The capture-level check did not corroborate the accepted manual pose. Recheck placement and shadowed edges.                                                                       |
-| Ashbury–Downey · 26215000       | NAIP shows paint near the junction. NE and the Downey mouth are partial. SW is uncertain in shadow.                                           | Confirm its relationship to the 3DEP proposal and obtain a finer or field view.                                                                                                   |
+| Ashbury–Downey · 26215000       | NE Ashbury has continental stripes. One bar is visible at the Downey mouth. SW is uncertain in shadow.                                        | Measure the NE crossing ends independently and resolve replay track `da` at the frontage.                                                                                         |
 | Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                | Independently check the manual placement.                                                                                                                                         |
 | Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.      | Register and review the Dec 9 scan against the new Arrow bundle.                                                                                                                  |
 | Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                   | Check the shadowed limits and the accepted manual placement.                                                                                                                      |
@@ -144,7 +144,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
 | Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | All four spans cleared the full-rate footprint check.                                                                                                                             |
-| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** The physical edges remain unresolved. W Marina uncertain. North side is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                   |
+| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                   |
 | Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                           |
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                        |
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
@@ -506,6 +506,44 @@ uses the current row as the expected revision for a canonical review. Recover th
 original draped crossing ends or measure the disputed ends independently after
 placement review. Arrow now carries the two exact historical display recipes. The measured
 paint ends still require this independent review.
+
+### Marina paint and surveyed control leads
+
+The [city's 2024 and 2025 aerial views][city-aerials] show the peninsula-side striping
+across Broderick and the crossing east of the junction on Marina. On the **west approach**
+on Marina, the city imagery shows a stop bar and clear pavement between it and the
+junction. That approach is unmarked in those views. Its September 2026 condition remains
+unverified. The 2024 image gives the clearest view of the two existing patterns. The city
+viewer gives the image year. Flight date and layer reuse terms remain unconfirmed, so use the images for
+visual corroboration. The two saved historic Arrow rows preserve the 19-stripe public
+pattern. Its physical stripe ends and the translation between registrations remain open.
+The [2013 West Harbor project material](https://sfrecpark.org/DocumentCenter/View/7204/Community-Meeting-1-Presentation-09-26-2013-PDF)
+covers the correct corridor and supplies older photos and a planning layout. The
+[2026 BCDC filing](https://www.bcdc.ca.gov/wp-content/uploads/sites/354/2025/12/Agenda-Item-8-Applicant-Presentation-1.pdf#page=18)
+depicts proposed waterfront work. The pavement and façade comparison still needs
+independently measured fixed controls in both directions.
+
+At the Beach–Buchanan node of Marina–Webster–Beach, city striping sheets
+[STR-6273][buchanan-striping] and [STR-6619][beach-striping] distinguish the divided
+Beach spans, the south Buchanan span and the longer spans on Marina. The 2024 aerial
+view corroborates those distinct groups, with vehicles partly covering some ends.
+Signal sheet [E-2.0][beach-signal], revision 1 dated 2 April 2013, identifies the islands,
+pedestrian signal poles and the underlying Bureau of Engineering field survey
+**2011-82**, dated 9 February 2011. That survey is a lead for independent fixed control.
+The signal sheet and striping sheets give different levels of detail and carry different
+revision dates. Use the original surveyed controls and confirm they were present in the
+2026 capture before rechecking the accepted placement. The existing airborne and
+roadside comparison found seven visible curb-step sections out of 19 tested at this node,
+with zero corroborating roadside steps, and held-out ground p95 of 0.359 m at 930 s
+from 133 common samples. The crossing extents remain held for placement. The other
+Marina–Webster node requires its own fixed controls.
+
+The four inspected drawings and their fingerprints are on the LiDAR volume under
+`work/survey-registration-review-20261214/city-striping-review/ashbury-and-beach-20261215`.
+
+[buchanan-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/B_Streets/Buchanan%20st/Buchanan%20st_Str-6273%20%28Bay%20st%20to%20Beach%20st%29.pdf
+[beach-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/B_Streets/Beach%20st/Beach%20st_str-6619%20%28Baker%20St%20to%20Buchanan%20St%29.pdf
+[beach-signal]: https://safitwebapps.blob.core.windows.net/$web/Signal_Inventory/Current_PDF/BEACH_BUCHANAN_MARINA.PDF
 
 ## 3rd–Folsom capture check
 
@@ -1147,6 +1185,55 @@ The native VRLOG fingerprint is
 `ed8224085b02cc8a03ad7a77e7101bb8dab320c98eeece77b5396d8aa0a26bdc`.
 The source run and measured case details are on the LiDAR volume under
 `work/survey-registration-review-20261214/ashbury-downey`.
+
+### Ashbury paint and the disputed frontage
+
+The [2012 traffic-calming report](https://www.sfmta.com/vi/media/1834/download?inline=#page=9)
+proposed continental markings. [SFMTA sheet STR-8001][ashbury-striping], revision 2,
+shows one staggered continental crossing across Ashbury immediately northeast of Downey.
+The September 2014 entry introduced it. The [city's 2025 aerial viewer][city-aerials] shows
+that crossing and a single white bar at the Downey mouth. The 2024 public-domain NAIP
+image confirms paint northeast of the junction. The April 2023 3DEP proposal
+`gms:01M63835XNXXJP3YR23FPZ2EEN` describes two transverse lines over an 8.265 m span.
+Treat it as a reflectivity candidate. The measured ground at 110, 410 and 760 s had
+p95 residuals of 0.056, 0.057 and 0.029 m within the proposal. Those ground samples
+leave the continental stripe count and both physical ends unresolved. The 2013
+[survey at 1055 Ashbury][ashbury-site-survey] shows the opposite frontage. It predates
+the continental treatment and concerns a different parcel from the flagged building.
+
+The original 20:27 recording opened in Velocity Visualiser on a loopback replay server.
+The October 29 record matched the pinned pose by ID and creation time. Loading the stored
+Arrow reference with **Place from hint** before choosing the record supplied the site and
+sensor frame IDs. Street Painter reported 11 lanes and zero crossing rows. The native
+observed track labelled `f686` during scrubbing around 10:15 is the source behind web ID
+`da`. The review used the existing pose and an isolated database and annotation folder.
+
+A separate comparison checked whether static geometry explains the disputed foreground
+returns. It held the recorded pose, measurement boxes, 0.50 m roof footprint allowance
+and measured frontage fixed. Each retained foreground return was compared with the nearest
+three-dimensional return in each of three separate five-second packet windows at 110, 410
+and 760 s, using a 0.25 m tolerance. The local static reference contained 2,603,
+2,607 and 2,622 returns respectively. A match in two windows corroborates a repeated
+surface. The static façade track `h1` is the control.
+
+| Recorded group                             | Frames | Returns | Matched in two windows | Matched in at least one |
+| ------------------------------------------ | -----: | ------: | ---------------------: | ----------------------: |
+| `h1`, beneath the projected roof outline   |     40 |   4,835 |                  4,835 |                   4,835 |
+| `da`, beneath the projected roof outline   |     96 |   3,749 |                    935 |                     967 |
+| `da`, also over 0.20 m behind the frontage |     83 |   2,267 |                    239 |                     259 |
+
+Of the 83 frames with `da` returns behind the frontage between 613.282 and 621.482 s,
+81 contain unmatched returns. Returns can be repeated across frames. The comparison
+distinguishes this case from the static façade control. The original recording leaves
+individual return ownership unresolved, and a ground-level opening at the flagged parcel
+is unverified. Keep the
+release held until the opening and the foreground assignment can be reviewed together.
+The exact replay, native run receipt and counts are on the LiDAR volume under
+`work/survey-registration-review-20261214/ashbury-downey/native-opening-review-20261215`.
+
+[ashbury-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/D_Streets/Downey%20St/Downey%20St_Str-8001%20%28Ashbury%20St%20to%20Waller%20St%29.pdf
+[ashbury-site-survey]: https://default.sfplanning.org/meetingarchive/planning_dept/commissions.sfplanning.org/cpcpackets/2013.0771DV.pdf#page=68
+[city-aerials]: https://sfplanninggis.org/1938/
 
 ## First registration batch
 

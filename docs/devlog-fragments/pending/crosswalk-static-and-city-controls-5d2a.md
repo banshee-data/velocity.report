@@ -1,0 +1,1 @@
+- Checked [Ashbury and Marina crossing evidence](../../lidar/operations/survey-crosswalk-inventory.md) against city drawings and separated LiDAR windows. Reopened Ashbury's original replay and verified its existing Arrow lanes in Velocity Visualiser.
