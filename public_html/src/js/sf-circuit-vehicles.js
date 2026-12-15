@@ -68,14 +68,18 @@ export function circuitVehicleStep(id, car, input, dt, surface) {
       ? fit.mass * 2.6
       : Math.min(force, normal * (id === "e" ? 1.2 : 1.35)));
   const resistance = air * fit.dragArea + fit.mass * 0.15;
-  const longitudinal = brake
-    ? -Math.sign(car.v) *
-      Math.min(brake * normal * fit.brake, (speed * fit.mass) / dt)
-    : drive;
   const slope = surface.slope || 0;
-  let v =
-    car.v +
-    (longitudinal / fit.mass - (9.81 * slope) / Math.hypot(1, slope)) * dt;
+  const gravityStep = ((9.81 * slope) / Math.hypot(1, slope)) * dt;
+  // Counter gravity as well as existing motion so the brake can hold at rest.
+  const unbrakedSpeed = car.v - gravityStep;
+  const longitudinal = brake
+    ? -Math.sign(unbrakedSpeed) *
+      Math.min(
+        brake * normal * fit.brake,
+        (Math.abs(unbrakedSpeed) * fit.mass) / dt,
+      )
+    : drive;
+  let v = unbrakedSpeed + (longitudinal / fit.mass) * dt;
   v = Math.sign(v) * Math.max(0, Math.abs(v) - (resistance * dt) / fit.mass);
   v = Math.max(-6, Math.min(fit.limit, v));
   const steering =

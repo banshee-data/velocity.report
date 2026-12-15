@@ -72,3 +72,18 @@ test("rolling acceleration and Formula energy remain reproducible at high speed"
     }
   }
 });
+
+test("Electric and Formula hold a fractional brake on an incline and restart uphill", () => {
+  const uphill = { slope: 0.05 };
+  for (const vehicle of ["e", "f"]) {
+    let car = { x: 0, y: 0, v: 0, heading: 0 };
+    for (let tick = 0; tick < 120; tick++)
+      car = circuitVehicleStep(vehicle, car, { brake: 0.76 }, dt, uphill);
+    assert.equal(car.v, 0);
+    assert.equal(car.x, 0);
+    for (let tick = 0; tick < 120; tick++)
+      car = circuitVehicleStep(vehicle, car, { throttle: 0.24 }, dt, uphill);
+    assert.ok(car.v > 0);
+    assert.ok(car.x > 0);
+  }
+});

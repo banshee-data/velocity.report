@@ -95,6 +95,10 @@ import {
   somaSurveyDrive,
 } from "./sf-soma-drive.js";
 import { mountCircuit } from "./sf-circuit-game.js";
+import {
+  arbitrateCircuitInput,
+  createCircuitGamepad,
+} from "./sf-circuit-gamepad.js";
 import { circuitVehicleStep } from "./sf-circuit-vehicles.js";
 import {
   fetchJsonGz,
@@ -560,6 +564,9 @@ export async function startDrive({
 }) {
   const params = new URLSearchParams(location.search);
   const circuit = mountCircuit();
+  const circuitGamepad = circuit
+    ? createCircuitGamepad(() => navigator.getGamepads?.())
+    : null;
   document.body.dataset.circuit = String(Boolean(circuit));
   const circuitStep =
     circuit && circuit.vehicle !== "h"
@@ -1487,9 +1494,14 @@ export async function startDrive({
   const releaseInputs = () => {
     state.keys.clear();
     drivingPad?.clear();
+    circuitGamepad?.clear();
     state.touch = { throttle: 0, steer: 0, brake: false };
   };
   window.addEventListener("blur", releaseInputs);
+  if (circuitGamepad)
+    window.addEventListener("gamepaddisconnected", (event) =>
+      circuitGamepad.disconnect(event.gamepad.index),
+    );
   document.addEventListener("visibilitychange", () => {
     last = performance.now();
     if (document.hidden) releaseInputs();
@@ -2804,7 +2816,17 @@ export async function startDrive({
       return;
     }
     hud.respawnBtn.disabled = false;
-    let input = drivingInput(state.keys, state.touch);
+    // A frame can run several physics steps. They all use this same sample.
+    const controller = circuitGamepad?.poll(
+      !hud.menu.open &&
+        !hud.takeover.open &&
+        !document.hidden &&
+        document.hasFocus(),
+    );
+    let input = arbitrateCircuitInput(
+      drivingInput(state.keys, state.touch),
+      controller,
+    );
     if (
       emojiLocked &&
       (input.throttle || input.steer || input.brake || crash || hud.menu.open)
@@ -2902,11 +2924,12 @@ export async function startDrive({
           resumeRecovery = false;
           updateDriveMode();
         }
+        const holdAtStart =
+          !input.throttle &&
+          !input.brake &&
+          (circuit || surface ? !car.v : trial.status === "ready");
         const controls =
-          assisted ||
-          ((surface ? !car.v : trial.status === "ready") && input.throttle === 0
-            ? { ...input, brake: true }
-            : input);
+          assisted || (holdAtStart ? { ...input, brake: true } : input);
         const manual = insurance.mode === "manual";
         let portalStep = bakedPortals.size
           ? driveThroughRoadPortal(
@@ -3290,7 +3313,7 @@ export async function startDrive({
       brakeLightsOn(
         car,
         input,
-        now < crashUntil || (!surface && trial.status === "ready"),
+        now < crashUntil || (!circuit && !surface && trial.status === "ready"),
       );
     carMesh.userData.brakeMaterial.color.setHex(braking ? 0xff3038 : 0x661018);
     for (const wheel of carMesh.userData.wheels) {

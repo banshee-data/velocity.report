@@ -44,7 +44,7 @@ test course was `#c=11e.abcdef.000000`. The card encoded the URL locally at leve
 A Chromium screenshot of the result component was resized to 55% and encoded at
 JPEG quality 55. jsQR recovered the exact URL from the 190 × 230 image. The test
 advanced synthetic gate positions to exercise the result path. Real iPhone 13 and
-iPad camera scanning, analog controls and a complete manual browser lap remain unverified.
+iPad camera scanning and a complete manual browser lap remain unverified.
 
 ## Browser and rolling tests
 
@@ -67,6 +67,31 @@ Rolling 20–40 m/s took 466 Hatch, 250 Electric and 153 Formula ticks at 120 Hz
 A 90-second full-throttle Formula run exhausted the simulated boost energy.
 One subsequent second of full braking recovered 90 kJ. The comparison uses
 fixed simulation steps on level pavement.
+
+## Controller support
+
+David physically verified the standard Gamepad API mapping in windowed Safari
+on an iPad with an Xbox Wireless Controller (reported as Xbox Wireless Controller
+Extended Gamepad). In the merged diagnostic at `/sf/tech-demo/`, Safari reported
+`mapping === "standard"`. LT, RT and left-stick X each reached 1.0. The screenshot
+captured LT 0.76, RT 0.24 and left-stick X −0.46 at the same time.
+[Physical test report in PR #1466](https://github.com/banshee-data/velocity.report/pull/1466#issuecomment-7719536407).
+
+The circuit reads brake from `buttons[6].value`, throttle from
+`buttons[7].value` and left-positive steering from `-axes[0]`. It polls once per
+driving animation frame and shares the sample across that frame's 120 Hz physics
+steps. Brake-first arbitration suppresses propulsion while retaining the
+fractional brake demand. Releasing RT while moving lets the car coast. The
+automatic brake holds a stationary car while its pedals are idle. Keyboard and
+touch remain available. A held controller input must return to neutral after
+blur or disconnect before it can drive again.
+
+A Chromium run of the built circuit injected Gamepad API samples. The Hatch
+accelerated at fractional RT, coasted on release and stopped with both triggers
+held. The run observed no duplicate polls in 383 sampled frames and exercised
+synthetic blur and disconnect events. DOM fullscreen, other controller and
+browser combinations, a physical controller lap in the race build, and
+physical blur and disconnect tests are pending.
 
 ## Later desktop Formula setup
 
