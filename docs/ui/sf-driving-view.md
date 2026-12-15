@@ -435,6 +435,8 @@ When a map update has finished preparing the saved tiles, the download
 panel asks you to close all open game tabs before using the new map.
 See the [map-upgrade investigation](sf-offline-map-upgrade.md) for revision changes,
 open tabs, and the browser reproduction.
+The [iPad and flight play plan](../plans/ui-sf-ipad-offline-plan.md) extends this path
+with device checks, pinned circuit installs and offline result export.
 An uncached area needs a connection before the game can load its tiles. Emoji
 collections and the trial checkpoint are saved per start and district in local
 storage. **Saved replays** plays the eight longest completed flights across starts.
