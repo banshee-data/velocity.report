@@ -54,7 +54,9 @@ def pattern_strokes(pattern):
         or any(type(index) is not int or not 0 < index < count - 1 for index in omitted)
         or omitted != sorted(set(omitted))
     ):
-        raise ValueError("Crosswalk omitted indices must be unique, ordered and interior")
+        raise ValueError(
+            "Crosswalk omitted indices must be unique, ordered and interior"
+        )
     strokes = []
     for index in range(count):
         if index in omitted:
@@ -173,17 +175,19 @@ def fit_pattern(evidence, outline):
     measured_centres = [
         dot(line[:3], across) / 2 + dot(line[3:6], across) / 2 for line in evidence
     ]
-    centres = sorted(measured_centres)
-    gaps = [b - a for a, b in zip(centres, centres[1:])]
-    # Broken paint along the same stripe has almost the same transverse centre.
-    merge_m = 0.30 * median(gaps) if gaps else 0
-    groups = [[centres[0]]]
-    for gap, centre in zip(gaps, centres[1:]):
-        if gap > merge_m:
-            groups.append([])
-        groups[-1].append(centre)
-    centres = [median(group) for group in groups]
     width = median(line[-1] for line in evidence)
+    # Fragment centres can disagree within the width of one stripe. Measure
+    # from each group's first centre so a chain of fragments cannot join bars.
+    merge_m = width / 2
+    groups = []
+    for index in sorted(range(len(evidence)), key=measured_centres.__getitem__):
+        if (
+            not groups
+            or measured_centres[index] - measured_centres[groups[-1][0]] > merge_m
+        ):
+            groups.append([])
+        groups[-1].append(index)
+    centres = [median(measured_centres[index] for index in group) for group in groups]
     margin_m = 0.02
     bounds = sorted(dot(p, across) for p in outline)
     bounds = bounds[1:-1] if len(bounds) == 4 else bounds
@@ -198,11 +202,18 @@ def fit_pattern(evidence, outline):
         if abs(dot(side, across)) > (max(bounds) - min(bounds)) / 2
     ]
     shear = median(slopes) if slopes else 0
-    major = [
+    fragment_ends = [
         sorted(
             dot(endpoint, along) - shear * centre for endpoint in (line[:3], line[3:6])
         )
         for line, centre in zip(evidence, measured_centres)
+    ]
+    major = [
+        (
+            min(fragment_ends[index][0] for index in group),
+            max(fragment_ends[index][1] for index in group),
+        )
+        for group in groups
     ]
     start = median(pair[0] for pair in major)
     end = median(pair[1] for pair in major)

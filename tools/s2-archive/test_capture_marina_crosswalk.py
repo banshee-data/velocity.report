@@ -130,6 +130,34 @@ class ScoringOutlineTest(unittest.TestCase):
             upsert["tags"][capture.PAINT_TAG], feature["tags"][capture.PAINT_TAG]
         )
 
+    def test_paint_edits_invalidate_the_pattern_but_no_op_saves_preserve_it(self):
+        matrix = self.placement["sensor_to_site"]["matrix"]
+        pattern = {
+            "first": [0.1, 0.2, 0],
+            "span": [0.8, 0, 0],
+            "step": [0, 0.3, 0],
+            "width_m": 0.1,
+            "count": 3,
+        }
+        tags = {**self.feature["tags"], capture.PATTERN_TAG: json.dumps(pattern)}
+        feature = {**self.feature, "tags": tags}
+        current = capture.export_paint(matrix, tags)
+        self.assertEqual(
+            current,
+            [[0.1, y, 0.9, y, 0.1] for y in (0.2, 0.5, 0.8)],
+        )
+        for draft in (self.crossing, {**self.crossing, "paint": current}):
+            saved = capture.save_paint(matrix, draft, feature)["tags"]
+            self.assertEqual(saved[capture.PATTERN_TAG], tags[capture.PATTERN_TAG])
+        for edited in ([], [[0.2, 0.25, 0.8, 0.25, 0.12]]):
+            with self.subTest(edited=edited):
+                saved = capture.save_paint(
+                    matrix, {**self.crossing, "paint": edited}, feature
+                )["tags"]
+                self.assertNotIn(capture.PATTERN_TAG, saved)
+                self.assertEqual(capture.export_paint(matrix, saved), edited)
+                self.assertEqual(saved["surface"], "crossing")
+
     def test_rejects_self_intersection(self):
         with self.assertRaisesRegex(ValueError, "simple polygon"):
             capture.scoring_payload(

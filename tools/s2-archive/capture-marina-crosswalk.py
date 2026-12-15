@@ -11,12 +11,13 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 from uuid import uuid4
 
+from crosswalk_pattern import PAINT_TAG, PATTERN_TAG, pattern_strokes
+
 ROOT = Path(__file__).resolve().parents[2] / "public_html" / "src"
 SITE = ROOT / "scenes" / "marina-broderick" / "assets"
 GEOMETRY = ROOT / "js" / "marina-review-geometry.js"
 MODULE_START = "export default JSON.parse(String.raw`"
 MODULE_END = "`);"
-PAINT_TAG = "crosswalk_paint_enu_v1"
 SCORING_TAG = "velocity_report_scoring_outline_v1"
 SCORING_FRAME = "sensor_xy_m"
 SURFACE = "FEATURE_KIND_SURFACE"
@@ -43,9 +44,12 @@ def valid_stripes(stripes, columns):
 
 
 def export_paint(matrix, tags):
-    if PAINT_TAG not in tags:
+    if PATTERN_TAG in tags:
+        stripes = pattern_strokes(json.loads(tags[PATTERN_TAG]))
+    elif PAINT_TAG in tags:
+        stripes = valid_stripes(json.loads(tags[PAINT_TAG]), 7)
+    else:
         return None
-    stripes = valid_stripes(json.loads(tags[PAINT_TAG]), 7)
     return [
         [
             *[round(value, 6) for value in to_sensor(matrix, stripe[:3])[:2]],
@@ -82,6 +86,7 @@ def save_paint(matrix, crossing, feature):
     tags = {**feature["tags"], "name": crossing["label"]}
     if "paint" in crossing and crossing["paint"] != export_paint(matrix, tags):
         stripes = valid_stripes(crossing["paint"], 5)
+        tags.pop(PATTERN_TAG, None)
         tags[PAINT_TAG] = json.dumps(
             [
                 [*to_site(*stripe[:2]), *to_site(*stripe[2:4]), stripe[4]]

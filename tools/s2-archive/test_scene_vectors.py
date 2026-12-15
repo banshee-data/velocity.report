@@ -134,6 +134,28 @@ class CrosswalkDisplayTest(unittest.TestCase):
             )
             self.assertEqual(line[1], 1 + 2 * i)
 
+    def test_fit_uses_full_spans_when_every_bar_is_split(self):
+        source = scene_vectors.crosswalk_pattern
+        outline = [[0, 0, 0], [4, 0, 0], [4, 6, 0], [0, 6, 0]]
+        evidence = []
+        for y in (1, 3, 5):
+            evidence.extend(
+                [
+                    [0.5, y, 0, 1.95, y, 0, 0.6],
+                    [3.5, y + 0.04, 0, 2.05, y + 0.04, 0, 0.6],
+                ]
+            )
+        pattern = source.fit_pattern(evidence[::-1], outline)
+        self.assertEqual(pattern["count"], 3)
+        strokes = source.pattern_strokes(pattern)
+        for stroke, y in zip(
+            sorted(strokes, key=lambda line: line[1]), (1.02, 3.02, 5.02)
+        ):
+            self.assertAlmostEqual(stroke[1], y)
+            self.assertAlmostEqual(stroke[4], y)
+            self.assertAlmostEqual(abs(stroke[3] - stroke[0]), 3)
+        self.assertEqual(pattern["width_m"], 0.6)
+
     def test_published_marina_golden_round_trip_is_capture_bound(self):
         source = scene_vectors.crosswalk_pattern
         module = Path(HERE).parents[1] / "public_html/src/js/marina-review-geometry.js"
