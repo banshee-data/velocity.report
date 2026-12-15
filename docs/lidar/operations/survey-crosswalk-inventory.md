@@ -1120,8 +1120,24 @@ no confirmed correspondence to either monument.
 The city's [Corner Records index](https://maps.sfdpw.org/arcgis/rest/services/MapViewer/MapViewerLayers2/MapServer/39)
 returned project 6442 near Broadway–Steiner. It was filed on 17 June 2011
 for block 0563 lot 033. Its map marker is 92.24 m from the sensor hint.
-The index point identifies a record and supplies no verified physical tie to
-the capture. The current Union Street paving award covers both blocks
+The signed 14 March 2011 survey ties crosses and frontage marks at
+Vallejo–Fillmore for block 0563 lots 33 and 34. Its coordinate and elevation
+datum fields are blank. The closest LiDAR return to the indexed location was
+7.251 m across six frozen Broadway–Steiner hypotheses and five scan windows.
+The filed ties are for a different intersection and cannot constrain the
+Broadway–Steiner fit.
+[Filed corner record](https://bsm.sfdpw.org/subdmap/subd/CORNER_REC/AB0563_LOT033_C-00001.pdf)
+
+The station 346 field description also places a catch basin 1.341 m south-west
+of the screw. The two nearby entries in the SFPUC inlet inventory are 16.42 m
+and 22.34 m from the screw. Neither matches the field tie. The mapped kerb arc
+is 0.227 m from the screw, compared with a 0.427 m radial field tie. The three
+possible Union poses do not supply a repeatable return identifiable as either
+the radial tie or the basin. The coordinates of the nearby stormwater inlets
+give search locations for independent field control.
+[SFPUC stormwater inlet inventory](https://data.sf.gov/d/jtgq-b7c5)
+
+The current Union Street paving award covers both blocks
 adjoining Webster. The public project and award pages give the work limits.
 The existing-condition control sheets still need to be located.
 [City award report](https://sfpublicworks.org/sites/default/files/Commissions/September%2024%2C%202026/Item%205c_PWC%20Union%20Street%20Pave%20award%202026-9-24%20v922b.pdf#page=2)
@@ -1310,11 +1326,16 @@ selection did not establish support for `4w`. The original packets supplied
 three closest native-rate windows. These returns occupied voxels that rarely
 appeared elsewhere in the extracted window. The finding merits a check against
 the actual low façade and openings. A footprint inferred by projecting the roof to ground can
-cover a legitimate vehicle access. The city's intersection exhibit identifies
-the nearby developments and the operator places the SoMa Square garage entrance
-on St Francis Place. The exact path of `4w` still needs to be matched to that
-geometry. [City intersection exhibit](https://media.api.sf.gov/documents/Item_7_Appeal_No._26-006_at_311_3rd_Street.pdf#page=26),
-[Garage access description](https://www.propark.com/facilities/soma-square/)
+cover a legitimate vehicle access. The official footprint matches parcel 3751/175 at 300 Third Street, Museum Parc.
+The city exhibit and the Museum Parc comments in the planning record identify
+the complex and reference garage access on Third and Folsom. The case moves
+from Third Street towards the inside of the outline at 49.391 s, near
+37.783320° N, 122.398629° W at approximately 8.15 m NAVD88 along the box base.
+The route is consistent with a possible below-roof driveway. The actual
+capture-era opening and the independent registration check are still needed.
+[DataSF building footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0000693),
+[City intersection exhibit](https://media.api.sf.gov/documents/Item_7_Appeal_No._26-006_at_311_3rd_Street.pdf#page=26),
+[Museum Parc garage access in the city record](https://commissions.sfplanning.org/cpcpackets/2011.1356ENV_041218.pdf#page=171)
 
 At Lombard–Broderick track `4` had its largest overlap area at 0.407 s.
 The three closest scans contain 6–10 above-base returns inside its box and
@@ -1322,8 +1343,8 @@ the buffered footprint. Only 2–3 per scan are in rarely occupied voxels.
 Track `f` produced the larger overlap area at that site, 19.339 m² at
 1.808 s. Its 5.21 m wide box contains 60–65 above-base returns per scan.
 All are outside the buffered footprint. The evidence points to an oversized
-box in that case. The original tracker support and measured low wall are
-still needed to close both cases.
+box in that case. The [native cross-check](#lombardbroderick-full-rate-web-release-check)
+below reports the current tracker support and remaining wall question.
 
 Marina's published export records missed observations. Its 6,011 retained
 frames contained 19,392 observed and 4,086 coasted motor-vehicle samples.
@@ -1462,6 +1483,61 @@ before changing the accepted site placement or draping another crossing.
 The north row reopened in Visualiser. The four window receipts, raw airborne
 comparison and held-out ground fit live under
 **work/survey-registration-review-20261214/lombard-broderick** on the LiDAR volume.
+
+### Lombard–Broderick full-rate web release check
+
+The existing north crossing reopened in VelocityVisualiser at accepted pose
+`gms:01M65C8GPFW8M1PEW4F9M54TZY`. The proposed public asset adds its eight stripes
+and keeps the published pose, tracks and other vector layers fixed. Its SHA-256
+is `3350ef36e2f5c9048733634144d451c1dbbb9d8aa77599e5e3391f7f10d2d684`. The
+independently replayed original capture `58e5e516-63ce-46c7-bbfc-eae7421f9888`
+has 12,018 stride-one frames and VRLOG SHA-256
+`181ecec0884536f98defaf116c97a2ebcbe47d64e9ee4eb73bd7f2445ca9151e`.
+
+The same-placement screen used the exported vertical footprint bounds and a
+0.50 m inward buffer. It tested 106,991 observed and 37,117 coasted motor
+samples against 222 usable footprints. It excluded 105 boxes without positive
+dimensions and one invalid polygon. The screen retained 476 box–footprint pairs
+in 110 native frames, of which 287 were observed and 189 coasted. All 240
+flagged web pairs matched uniquely by time and box geometry, giving 146 observed
+and 94 coasted. Each flagged native frame also matched the tracker sidecar at
+the original source time. The retained foreground and the assigned cluster
+centroid were measured separately. These frames did not keep the individual
+points assigned to each cluster.
+
+| Published ID | Replay ID | DataSF footprint                   | Observed samples | Assigned centroid depth (m) | Foreground returns in the buffered footprint per sample |
+| ------------ | --------- | ---------------------------------- | ---------------: | --------------------------: | ------------------------------------------------------: |
+| `f`          | `3`       | At 2505 Lombard St                 |               51 |                 0.115–0.501 |                                                       0 |
+| `4`          | `f`       | `201006.0098105` · 2601 Lombard St |                5 |                 3.217–3.321 |                                                    8–13 |
+| `9`          | `8`       | `201006.0017670` · 2525 Lombard St |               53 |                 0.562–0.944 |                                                   25–45 |
+
+The five samples of replay `f` occupy the footprint of a documented petrol
+station canopy, whose exported footprint extends 4.82 m above ground. At 520, 680,
+850 and 1,020 s, respectively, 19, 34, 20 and 35 road-level sightlines passed
+through the buffered outline to returns at least 0.50 m outside the far
+boundary. Each passed within 0.75 m of the median flagged box centre in plan,
+on the plane perpendicular to the sensor sightline. At that plane, the rays
+were 0.817–2.786 m above the highest base vertex. All of those endpoint
+positions recur within 0.20 m in at least three windows. This shows open space
+within the exported footprint. The identities of the five assigned observations
+at 0.407–0.807 s remain uncertain.
+[DataSF canopy footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0098105),
+[State Water Board site record](https://water.waterboards.ca.gov/ust/docs/lop_non_cuf_study2012/san_francisco_county.pdf#page=20)
+
+At 2525 Lombard St, 2,014 of 2,201 buffered envelope returns for replay
+`8` recur within 0.18 m in at least three of the same four later capture windows.
+This is consistent with repeated stationary structure entering the track box.
+The centroid alone cannot assign those points to the track. The same
+sightline test found no comparable through-returns at this frontage. That
+absence leaves the shape of the low wall unresolved. The release remains held
+pending capture-era wall or opening evidence and the source of the assigned
+measurements. The saved north crossing and the accepted pose remain in Arrow.
+[DataSF building footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0017670),
+[DataSF parcel record](https://data.sf.gov/resource/acdm-wktn.json?blklot=0938018)
+
+The exact public/native box match, original frame joins and sightline check
+are under **work/survey-registration-review-20261214/lombard-broderick**
+on the LiDAR volume.
 
 ## Evidence and next checks
 
