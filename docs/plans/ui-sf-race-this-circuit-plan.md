@@ -150,6 +150,8 @@ Run the same pinned physics and gate code in Safari and Chrome. Start in the cur
 
 ## 6. Support controllers on iPad and desktop
 
+David verified the standard mapping with an Xbox Wireless Controller in windowed Safari on an iPad. The standalone diagnostic reported LT, RT and left-stick X reaching 1.0 and captured simultaneous readings of 0.76, 0.24 and −0.46. The Richmond pilot preserves both trigger values until brake-first arbitration, negates axis 0 for left-positive steering, and shares a frame sample across its 120 Hz steps. Standard button 3 restarts the attempt. Physical race, restart, blur and disconnect tests, DOM fullscreen and other hardware and browser combinations remain pending. [Diagnostic result](https://github.com/banshee-data/velocity.report/pull/1466#issuecomment-7719536407) · [Richmond pilot evidence](../ui/sf-race-this-circuit.md)
+
 Safari and Chrome expose the browser **Gamepad API** via `navigator.getGamepads()`. Actual controller exposure and mappings depend on OS, browser and hardware. [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API) · [Compatibility data](https://github.com/mdn/browser-compat-data/blob/main/api/Navigator.json) · [Standard mapping](https://www.w3.org/TR/gamepad/#remapping)
 
 1. Serve the game over HTTPS. Feature-detect access, handle blocked access and null slots, and listen for connect and disconnect events. Prompt **Press a controller button** in the focused game to enable discovery. Poll fresh gamepad state on each animation frame.
