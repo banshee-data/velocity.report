@@ -98,3 +98,29 @@ test("blocked or missing Gamepad API leaves only keyboard and touch input", () =
     null,
   );
 });
+
+test("top face button restarts once per press and requires release after a blur", () => {
+  const controller = gamepad({ throttle: 1 });
+  const pad = createCircuitGamepad(() => [controller]);
+  controller.buttons[2].pressed = true;
+  assert.equal(pad.poll(true).restart, undefined);
+  controller.buttons[3].pressed = true;
+  assert.equal(pad.poll(true).restart, true);
+  pad.clear();
+  assert.equal(pad.poll(true), null);
+  controller.buttons[3].pressed = false;
+  assert.equal(pad.poll(true), null);
+  controller.buttons[3].pressed = true;
+  assert.deepEqual(pad.poll(true), {
+    brake: 0,
+    throttle: 0,
+    steer: 0,
+    restart: true,
+  });
+  pad.suspend();
+  assert.equal(pad.poll(true), null);
+  controller.buttons[3].pressed = false;
+  pad.poll(true);
+  controller.buttons[3].pressed = true;
+  assert.equal(pad.poll(true).restart, true);
+});

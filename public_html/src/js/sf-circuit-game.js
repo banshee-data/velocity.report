@@ -123,6 +123,15 @@ export function mountCircuit() {
     start,
     vehicle: course.vehicle,
     manifest: release.manifest,
+    reset() {
+      ticks = 0;
+      leg = 0;
+      failed = false;
+      el("Result").hidden = true;
+    },
+    get finished() {
+      return leg === points.length;
+    },
     update(car) {
       if (failed || leg >= points.length || (!ticks && !car.v)) return;
       ticks++;

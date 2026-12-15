@@ -1497,14 +1497,18 @@ export async function startDrive({
     circuitGamepad?.clear();
     state.touch = { throttle: 0, steer: 0, brake: false };
   };
-  window.addEventListener("blur", releaseInputs);
+  const suspendInputs = () => {
+    releaseInputs();
+    circuitGamepad?.suspend();
+  };
+  window.addEventListener("blur", suspendInputs);
   if (circuitGamepad)
     window.addEventListener("gamepaddisconnected", (event) =>
       circuitGamepad.disconnect(event.gamepad.index),
     );
   document.addEventListener("visibilitychange", () => {
     last = performance.now();
-    if (document.hidden) releaseInputs();
+    if (document.hidden) suspendInputs();
   });
   const toggleMirror = () => {
     if (state.view !== "incar") return;
@@ -1575,16 +1579,42 @@ export async function startDrive({
       6,
     );
   }
+  function restartCircuit() {
+    if (playback) finishPlayback(false);
+    circuit.reset();
+    if (hud.menu.open) hud.menu.close();
+    for (const [token, damage] of treeDamage) {
+      const entry = loaded.get(token);
+      if (!entry) continue;
+      for (const index of damage.keys()) entry.grp.userData.drawTree?.(index);
+      entry.collisions = buildCollisionIndex(
+        entry.tile,
+        token,
+        undefined,
+        deckIndex.ceiling,
+      );
+    }
+    treeDamage.clear();
+    checkpoint = null;
+    crashUntil = 0;
+    insurance = insuranceFor(circuit.start);
+    roadAt = -Infinity;
+    reset(circuit.start);
+    hud.timer.textContent = circuit.status;
+    hud.respawnBtn.disabled = false;
+    stream();
+    canvas.focus({ preventScroll: true });
+  }
   function respawn(afterCrash = false) {
     if (solo) {
       restartSolo();
       return;
     }
-    if (crash && !afterCrash) return;
     if (circuit) {
-      location.reload();
+      restartCircuit();
       return;
     }
+    if (crash && !afterCrash) return;
     const kind = crash?.kind;
     if (isRoadReview(selectedStart)) {
       if (afterCrash && resumeRecovery) {
@@ -1825,6 +1855,7 @@ export async function startDrive({
     hud.menu.close();
     releaseFocus(e);
   });
+  if (circuit) hud.respawnBtn.textContent = "Restart attempt";
   hud.respawnBtn.addEventListener("click", (e) => {
     respawn();
     releaseFocus(e);
@@ -2177,7 +2208,7 @@ export async function startDrive({
     hud.skipReplay.focus({ preventScroll: true });
   }
 
-  function finishPlayback() {
+  function finishPlayback(restoreDrive = true) {
     if (!playback) return;
     const { automatic, clip, treeIndex } = playback;
     const tree = clip.treeDamage;
@@ -2199,13 +2230,14 @@ export async function startDrive({
     releaseInputs();
     camInit = false;
     accumulator = 0;
+    if (!restoreDrive) return;
     if (automatic) respawn(true);
     else if (!solo) stream();
     if (automatic) canvas.focus({ preventScroll: true });
     else hud.menuBtn.focus({ preventScroll: true });
   }
 
-  hud.skipReplay.addEventListener("click", finishPlayback);
+  hud.skipReplay.addEventListener("click", () => finishPlayback());
 
   function advanceCrashTrial(wallDt) {
     if (isRoadReview(selectedStart)) return;
@@ -2802,6 +2834,21 @@ export async function startDrive({
     const wallDt = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.05, wallDt);
     last = now;
+    // A frame can run several physics steps. They all use this same sample.
+    const controlsPaused =
+      hud.menu.open || hud.takeover.open || Boolean(playback || crash);
+    if (controlsPaused) circuitGamepad?.clear();
+    const controller = circuitGamepad?.poll(
+      !document.hidden && document.hasFocus(),
+    );
+    if (
+      controller?.restart &&
+      !hud.takeover.open &&
+      (!hud.menu.open || circuit.finished)
+    ) {
+      restartCircuit();
+      return;
+    }
     if (playback) {
       replayFrame(wallDt, now);
       return;
@@ -2816,16 +2863,9 @@ export async function startDrive({
       return;
     }
     hud.respawnBtn.disabled = false;
-    // A frame can run several physics steps. They all use this same sample.
-    const controller = circuitGamepad?.poll(
-      !hud.menu.open &&
-        !hud.takeover.open &&
-        !document.hidden &&
-        document.hasFocus(),
-    );
     let input = arbitrateCircuitInput(
       drivingInput(state.keys, state.touch),
-      controller,
+      controlsPaused ? null : controller,
     );
     if (
       emojiLocked &&

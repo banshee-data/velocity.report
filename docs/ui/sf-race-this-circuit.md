@@ -84,7 +84,10 @@ steps. Brake-first arbitration suppresses propulsion while retaining the
 fractional brake demand. Releasing RT while moving lets the car coast. The
 automatic brake holds a stationary car while its pedals are idle. Keyboard and
 touch remain available. A held controller input must return to neutral after
-blur or disconnect before it can drive again.
+blur or disconnect before it can drive again. Press the top face button
+(`buttons[3]`, Xbox Y or PlayStation Triangle) or **R** in the driving view to
+restart at the first waypoint. A button press restarts once, including during a
+crash replay or from the finish card.
 
 A Chromium run of the built circuit injected Gamepad API samples. The Hatch
 accelerated at fractional RT, coasted on release and stopped with both triggers
