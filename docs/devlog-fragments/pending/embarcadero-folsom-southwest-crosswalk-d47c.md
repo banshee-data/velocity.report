@@ -1,0 +1,1 @@
+- Published the reviewed southwest Folsom crossing with nine uniform stripes. The [crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#southwest-folsom-approach) records the Arrow revision, the independent terminal measurements and the full-rate replay comparison.
