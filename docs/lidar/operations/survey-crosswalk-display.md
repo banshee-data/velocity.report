@@ -32,6 +32,8 @@ a crossing. If a legacy row holds paint observations alone, the exporter fits th
 same style. A saved outline with no paint evidence can still appear without stripes.
 When a Marina review edit changes or clears the paint, the saved revision retires the
 previous pattern and uses the edited paint as the evidence for its next export.
+An outline-only edit retires the old display outline while retaining the capture transform
+and stripe array. The revised footprint must still contain the stripes.
 
 ## Rebuilding the published Marina overlay
 

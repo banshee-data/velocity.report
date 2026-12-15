@@ -269,8 +269,30 @@ box centre projects 2.456 m inside the same Arrow footprint. All 198 observed
 cluster centroids from the matching trajectory were outside the footprint. The
 last observation at 49.886 s was 1.132 m outside. The predicted posterior first
 entered at 51.087 s and reached 1.188 m inside at 52.286 s. The new replay
-establishes coasted support for this specific overlap. The complete recording
-still needs to finish before testing for other cases.
+establishes coasted support for the published peak-overlap sample.
+
+The full replay finished with 12,128 rotations and 41 background frames. The
+stride-one web export retained all 12,128 rotations, with 49,929 observed and 20,795 coasted motor-vehicle
+samples. The exact Arrow export supplied 15 usable building footprints. The
+screen excluded 83 boxes without valid dimensions. Only `1t` at DataSF
+footprint `201006.0000159` exceeded the 0.50 m boundary allowance. Thirty
+coasted boxes exceeded it, peaking at 7.454 m² at 52.286 s. Fourteen observed
+boxes exceeded it, peaking at 3.599 m² at 49.886 s. At the observed peak the
+box centre was 0.327 m inside and its assigned filter measurement was about
+1.13 m outside. Direct native VRLOG readback identified the same track in
+all 44 flagged frames. None contained a retained foreground return within
+the checked box and the part of the footprint beyond the boundary allowance.
+The observed peak had 11 retained foreground returns in its box, all outside
+that deeper part. This distinguishes the rendered box overlap from the
+available evidence of the vehicle's extent. The visual overlap remains in
+playback and stays in the release review. The exact preview reopened with the
+three saved paint spans.
+
+The replay was `fe14a1d7-4487-4a2d-ac08-e473da7308d9`, with exported source
+digest `05af1b62da2a93e41c05192bd2e46adb30ce829986ff9ae8df95120ed66524b3`
+and vectors digest `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
+The numerical screen and per-file replay manifest are on the LiDAR volume
+under `work/survey-registration-review-20261214/embarcadero-folsom`.
 
 ## Columbus–North Point verified crossing
 
@@ -500,7 +522,10 @@ could not resolve that boundary. The North Point release check remains open.
 A timestamp and position join against the same VRLOG's filter sidecar matched
 both export IDs to unique recorded tracks in all 28 samples reviewed near the
 two incidents. Every matched posterior position agreed with the web rows
-within 7 mm. For track `3`, all 14 observed cluster centroids lay 0.539–0.826 m
+within 7 mm. Direct native VRLOG reads corroborated the track IDs, sample
+times and observed or coasted support for all 28 frames. Neither review
+window retained the corresponding assigned cluster point list in the VRLOG.
+For track `3`, all 14 observed cluster centroids lay 0.539–0.826 m
 outside the exported outline. The large box occasionally extended over that
 edge. For `1py`, eight consecutive observed cluster centroids lay 0.577–1.226 m
 inside the outline from 1,086.173 to 1,086.873 s. At the deepest box sample the
