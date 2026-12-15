@@ -255,6 +255,15 @@ and the reported counts come from the Arrow export. The tiles supply no
 coordinates to the crossing recipe.
 [Published reference](https://velocity.report/surveys/embarcadero-folsom/?recording=2026-09-03T2017Z#evidence)
 
+The published building overlap `1t` was linked to the new recorder's trajectory
+at 52.186 s by the exact sample time and sensor-frame posterior. The published
+box centre projects 2.456 m inside the same Arrow footprint. All 198 observed
+cluster centroids from the matching trajectory were outside the footprint. The
+last observation at 49.886 s was 1.132 m outside. The predicted posterior first
+entered at 51.087 s and reached 1.188 m inside at 52.286 s. The new replay
+establishes coasted support for this specific overlap. The complete recording
+still needs to finish before testing for other cases.
+
 ## Columbus–North Point verified crossing
 
 The northwest crossing of Columbus at city node **25573000** matched 13 stripe centres within
@@ -369,6 +378,32 @@ against the 3DEP paint at offsets 60 s and 160 s. The strongest tested local off
 between intervals and neither exceeded 0.20 correlation. The crossing footprint included
 vehicle-height returns in both samples. The paint check used the same ground proximity filter
 across offsets. This test leaves the capture placement unresolved and the approach unsaved.
+
+The current Arrow bundle
+`sha256:1307486da387b0a707ceb488318f6fc9183ca8d44f6bc3b05eb3f0402e27cdbc`
+differs from the bundle named by the accepted record. The current bundle and model
+were read before and after retrieving 3DEP controls. The pose and capture stayed
+fixed. The comparison used returns present within 0.20 m in both original windows.
+Ground samples were compared to a classified 3DEP ground return within 0.30 m
+horizontally using direct nearest-point differences. Results are grouped by
+sensor-relative direction.
+
+| Ground sector | 60 s (m) | 160 s (m) | Matched returns at 60 / 160 s |
+| ------------- | -------: | --------: | ----------------------------: |
+| East          |    0.670 |     0.603 |                 1,259 / 1,286 |
+| North         |    0.150 |     0.151 |                 4,441 / 4,706 |
+| West          |    0.081 |     0.114 |                 8,256 / 8,789 |
+| South         |    0.232 |     0.249 |                 7,766 / 7,932 |
+
+The independent low vertical surface screen used 4,283 reference returns.
+Its two best-sampled normal sectors had perpendicular p75 residuals of
+0.140 and 0.136 m at 60 s, and 0.142 and 0.135 m at 160 s. Moving the pose
+0.60 m north, south, east or west raised those two sector residuals above
+0.39 m. The fixed pose has good support along those frontages, while the
+east and south ground tails and the less sampled vertical surfaces remain
+unresolved. The bounded reference, residuals and frozen pose perturbations
+are under
+**work/survey-registration-review-20261214/3rd-folsom**.
 
 ## Columbus–North Point east-approach follow-up
 
@@ -1073,6 +1108,14 @@ road surface alone leaves this fit unresolved. The east approach remains
 unsaved pending a clear, closer view of the tapered footprint and its
 terminal markings. Independent window, profile and fit receipts are under
 **work/survey-registration-review-20261214/columbus-broadway**.
+
+Four further original-capture windows, at 325, 725, 1,260 and 1,760 s, were
+checked with expanded patches that include the terminals. Across the seven
+windows the complete east patch gave whole-patch p95 discrepancies of
+1.517–5.345 m. The recurring low surface reached about 0.110 m p95 in two of
+the added windows. For the expanded southeast patch it remained
+0.697–1.237 m p95 across all seven. The southeast terminal's extent and the
+east fit remain unresolved after this check.
 
 The first two pending bundles now serve from Arrow under **808580cf9** for Broadway–Steiner
 and **808580dab** for Union–Webster. The Dec 9 capture files are available locally. Each site still
