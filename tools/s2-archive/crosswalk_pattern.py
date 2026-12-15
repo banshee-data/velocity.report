@@ -67,6 +67,16 @@ def pattern_strokes(pattern):
     return strokes
 
 
+def historical_outline(pattern):
+    replay = pattern.get("historical_replay", {})
+    if "outline_enu" not in replay:
+        return None
+    outline = replay["outline_enu"]
+    if not isinstance(outline, list) or len(outline) != 4:
+        raise ValueError("Historical crossing needs its four original display corners")
+    return [vector(point) for point in outline]
+
+
 def stripe_corners(stroke):
     start, end, width = stroke[:3], stroke[3:6], stroke[-1]
     half = [value * width / 2 for value in normal(delta(end, start))]

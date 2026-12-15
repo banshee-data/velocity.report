@@ -209,6 +209,45 @@ class CrosswalkDisplayTest(unittest.TestCase):
             self.assertNotEqual(other["paint"], crossing["paint"])
             self.assertEqual(other["points"], [point[:2] for point in points])
 
+    def test_retired_historical_outline_leaves_the_exact_paint_projection(self):
+        source = scene_vectors.crosswalk_pattern
+        pattern = {
+            "first": [10.5, 1, 0],
+            "span": [3, 0, 0],
+            "step": [0, 1.5, 0],
+            "width_m": 0.6,
+            "count": 3,
+            "historical_replay": {
+                "capture_ref": "capture",
+                "scan_id": "scan",
+                "sensor_frame_id": "sensor",
+                "record_id": "historical",
+                "rotation_wxyz": [1, 0, 0, 0],
+                "translation_m": [10, 0, 0],
+            },
+        }
+        ring = [[10, 0, 0], [14, 0, 0], [14.5, 5, 0], [10, 5, 0]]
+        feature = {
+            "id": "crossing",
+            "geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]},
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "amended",
+                source.PATTERN_TAG: json.dumps(pattern),
+            },
+        }
+        scan = {
+            "captureRef": "capture",
+            "scanId": "scan",
+            "pose": {"sensorFrameId": "sensor"},
+        }
+        (reopened,) = scene_vectors.scene_crosswalks(
+            {"features": [feature]}, list, scan
+        )
+        self.assertEqual(reopened["points"], [[0, 0], [4, 0], [4.5, 5], [0, 5]])
+        self.assertEqual(reopened["paint"][0], [0.5, 1, 3.5, 1, 0.6])
+
 
 class ReviewedLaneWindowsTest(unittest.TestCase):
     def test_windows_follow_recorded_capture_and_exact_lane_geometry(self):

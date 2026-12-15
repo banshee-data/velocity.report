@@ -182,3 +182,37 @@ class ScoringOutlineTest(unittest.TestCase):
         )["tags"]
         self.assertEqual(json.loads(saved[capture.PATTERN_TAG]), pattern)
         self.assertEqual(saved[capture.PAINT_TAG], tags[capture.PAINT_TAG])
+
+    def test_outline_edit_retires_only_the_historical_outline(self):
+        matrix = self.placement["sensor_to_site"]["matrix"]
+        old_outline = [[-0.1, 0, 0], [1, 0, 0], [1, 1, 0], [-0.1, 1, 0]]
+        pattern = {
+            "first": [0.1, 0.2, 0],
+            "span": [0.8, 0, 0],
+            "step": [0, 0.3, 0],
+            "width_m": 0.1,
+            "count": 3,
+            "historical_replay": {"capture_ref": "capture", "outline_enu": old_outline},
+        }
+        tags = {**self.feature["tags"], capture.PATTERN_TAG: json.dumps(pattern)}
+        feature = {**self.feature, "tags": tags}
+        paint = capture.export_paint(matrix, tags)
+        unchanged = {
+            **self.crossing,
+            "paint": paint,
+            "points": [p[:2] for p in old_outline],
+        }
+        kept = capture.save_paint(matrix, unchanged, feature)
+        self.assertEqual(kept["xyz"], self.feature["xyz"])
+        self.assertEqual(kept["tags"][capture.PATTERN_TAG], tags[capture.PATTERN_TAG])
+        revised = [[-0.2, 0], [1.1, 0], [1.1, 1], [-0.2, 1]]
+        saved = capture.save_paint(matrix, {**unchanged, "points": revised}, feature)
+        updated = json.loads(saved["tags"][capture.PATTERN_TAG])
+        self.assertEqual(
+            updated, {**pattern, "historical_replay": {"capture_ref": "capture"}}
+        )
+        saved_ring = [saved["xyz"][i : i + 3] for i in range(0, len(saved["xyz"]), 3)]
+        self.assertEqual(
+            capture.export_outline(matrix, saved_ring, saved["tags"]), revised
+        )
+        self.assertEqual(capture.export_paint(matrix, saved["tags"]), paint)

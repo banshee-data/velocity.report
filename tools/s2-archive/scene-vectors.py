@@ -481,15 +481,14 @@ def scene_crosswalks(collection, apply, scan=None):
             pattern = json.loads(props[crosswalk_pattern.PATTERN_TAG])
             paint = crosswalk_pattern.pattern_strokes(pattern)
             if "historical_replay" in pattern:
-                replay = pattern["historical_replay"]
-                project = crosswalk_projection(replay, apply, scan)
-                outline = [crosswalk_pattern.vector(p) for p in replay["outline_enu"]]
-                if len(outline) != 4:
-                    raise ValueError(
-                        "Historical crossing needs its four original display corners"
-                    )
-            else:
+                project = crosswalk_projection(
+                    pattern["historical_replay"], apply, scan
+                )
+            historical = crosswalk_pattern.historical_outline(pattern)
+            if historical is None:
                 crosswalk_pattern.check_footprint(paint, outline, tolerance_m=0.02)
+            else:
+                outline = historical
         elif crosswalk_pattern.PAINT_TAG in props:
             paint = json.loads(props[crosswalk_pattern.PAINT_TAG])
             if not isinstance(paint, list):
