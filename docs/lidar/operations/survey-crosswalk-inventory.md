@@ -9,7 +9,7 @@ is the canonical Gerardus store.
 The Dec 14, 2026 Pacific rollout checked all **29 surveys and 31 named street nodes**.
 The public list contains 27 of the surveys. Broadway–Steiner and Union–Webster have
 recorded December captures awaiting accepted placements. All 29 sites now have reference
-bundles on Arrow. Twenty-six have at least one accepted scan. SoMa 1 is an unlocated
+bundles on Arrow. Twenty-seven have at least one accepted scan. SoMa 1 is an unlocated
 playback demo.
 
 A read-only evaluation covered the 22 published poses that matched an accepted Arrow
@@ -17,8 +17,8 @@ scan. Twelve had both ground p95 and façade p75 at or below 0.20 m. Four lacked
 façade p75 data. Six exceeded at least one threshold. These are site-level measurements.
 Each crossing still needs checks within its footprint. Marina, Van Ness–Sacramento,
 Polk–Jackson and California–Steiner have a public versus Arrow pose mismatch.
-Scott–Clay has no accepted scan. Marina’s historical overlay uses its original scan
-and public transform.
+Scott–Clay now has a scoped pre-bump acceptance on Arrow using the exact published
+transform. Marina’s historical overlay uses its original scan and public transform.
 
 Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
@@ -139,7 +139,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                        |
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
 | Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Reconcile public and Arrow pose revisions.                                                                                                                                        |
-| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Accept a verified Arrow scan for the stable pre-bump interval.                                                                                                                    |
+| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                           |
 | Union–Webster · 26666000        | Summer imagery shows faint transverse paint across Union on E and W. Webster's N and S arms and the Union terminals remain uncertain.         | Register and review the Dec 9 capture against the new Arrow bundle. Verify conventional markings from a closer field view.                                                        |
 | Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Reconcile public and Arrow pose revisions and check each span independently.                                                                                                      |
 
@@ -572,7 +572,7 @@ observed-vehicle building checks and browser checks clear. Local evidence and
 replay receipts are under **work/survey-registration-review-20261214** on the
 LiDAR volume.
 
-### Full Broadway replay and Scott pre-bump checks
+### Full priority replays and Scott–Clay pre-bump acceptance
 
 Broadway–Steiner's main-built run `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a`
 completed. Its VRLOG has 14,945 rotations and 50 background frames. The
@@ -581,8 +581,21 @@ stride-one track export fingerprint is
 The 44,326-point settled background still failed the standard offline solver.
 Registration `gms:01M9VJ05SH71YZ6APVWHVZSRHK` gave ground p95 0.228 m,
 separation 1.007 and seed agreement 0.30, with full rank and insufficient
-façade support. The capture has usable replay evidence for a future approved
-pose. Its working pose remains open. Union–Webster's recording pass continues.
+façade support. Current-main VelocityVisualiser opened that run after its original
+operator location was attached to an isolated review database. Using the native Register button
+against the copied bundle produced failed fit `gms:01M9VKPXG3JNHKTE4VX46YMB4J`.
+Ground p95 was 0.241 m, hypothesis separation 1.018, seed agreement zero
+out of twenty and façade p75 unavailable. Broadway–Steiner still needs stronger fixed
+controls or another survey reference.
+
+Union–Webster's complete run `4626e162-12f6-4999-9f85-26e6399ff387` has 16,606
+rotations and 56 background frames. All 28 VRLOG files were hashed. The stride-one
+export fingerprint is
+`a558e91347816d9bc026353ff4e392e99d67e21dae6e36c7877e4c90b29fbb47`.
+Registration `gms:01M9VM089YRGK50N3RY54TCAEQ` fitted the 43,887-point settled
+background against the copied Arrow bundle. Ground p95 was 0.201 m, façade p75
+0.412 m and hypothesis separation 1.080, all outside their gates. The rank was six
+and seed agreement 0.90. The candidate remains unaccepted.
 
 Scott–Clay's documented `scott-win.pcapng` matched SHA-256
 `dd5eb90c12f418280d65be961861cc98b983fc7473c40cf1f9e121054fc66f93`.
@@ -598,9 +611,41 @@ The prepared reference matched Arrow bundle
 | Same native fit, h1                                  |                 0.236 / 0.228 |                 0.662 / 0.614 |
 
 The frozen published pose had full rank and used 6,776 and 8,503 points in the
-held-out windows. It is the strongest pre-bump candidate in this comparison.
-Arrow has no accepted pose for Scott–Clay. The observed-vehicle check for the
-pre-bump placement and direct acceptance still remain open.
+held-out windows. A further test shifted the pose 0.75 m in each cardinal direction
+or turned it by 2.5 degrees either way. Every variant had a higher façade p75 on
+both windows, ranging from 0.201 to 0.759 m. The fit and comparison used stationary
+background and measured reference surfaces, with separate windows for validation.
+
+The original packet cut used for the new replay has SHA-256
+`5652df50b3e98173c3d1811b9da22713494a003b9f7e758d5333473fc18b96ba`.
+After settling, main build `caa4b62dc2e64b50ee936a5b78a371aaca729594` retained
+2,409 rotations across 240.9 s. The source VRLOG fingerprint is
+`e04d7c08e8a40ace4be1d2fcbc3118c03244a21af0571c1a837d564c2f87cfa6`.
+Its last frame is more than 9 s before the documented bump. The screen tested
+observed vehicle box footprints against 182 vertically bounded building polygons.
+There were 4,883 observed samples from 29 tracks, including 370 within spatial
+tiles shared with buildings, and zero overlapping samples. A conservative
+axis-aligned check put the seven invalid footprints at least 9.597 m from observed
+vehicle boxes. The 564 coasted rows were counted separately. The screen used the
+frozen building export and its corresponding sensor transform.
+
+The approach screen found at least one observed entry from each side. The
+local browser replay showed representative west arrival near 6 s, north to south
+near 13 s, south to north near 19 s, east to south near 24 s and east to west near
+30 s. The dated publish view's Google tiles showed the junction and visible
+paint for visual context. Further optical measurements are needed on the four paint
+footprints before saving any Scott–Clay crossing. The exact review replay reused
+the published page and its existing survey summary.
+
+The disposable save and readback passed before the versioned Arrow write.
+Arrow returned `gms:01M9VMKJEPG659Z4FRDS764AE6` for accumulated scan
+`sha256:c79332f6126f14822d1221e664a6ecd8add5776af24a164d25f1d5c7c7f35548`,
+with the prior record explicitly empty. Its new model is
+`sha256:a22335ad5be7fb17c8af382ab1b8cd197df6505abb34d0a8fd96491962508891`.
+The reviewed transform matched the published transform, the site bundle ID
+matched the preflight, and the returned scope covers the pre-bump capture.
+The reopened record showed one accepted scan and zero crossing marks in
+VelocityVisualiser. The published web export still refers to the earlier record.
 
 ### California–Steiner and Polk–Jackson placement differences
 
