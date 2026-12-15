@@ -24,7 +24,7 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **twenty saved crossing spans with 177 uniform stripes across eight sites**.
+Arrow serves **twenty-one saved crossing spans with 186 uniform stripes across eight sites**.
 Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
 no saved crossing. Seven of the eight sites with saved spans still have approaches in
 review.
@@ -33,7 +33,7 @@ review.
 | -------------------- | ----------: | --------------: | ------------------------------------------------------------------------------------------ |
 | Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
 | Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are saved. The web release awaits the full-rate footprint check.       |
-| Embarcadero–Folsom   |           3 |       7 + 9 + 4 | Resolve the southeast inland, rail median and South Folsom spans.                          |
+| Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                        |
 | Columbus–North Point |           2 |          13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
 | Embarcadero–Bryant   |           2 |          4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
@@ -134,7 +134,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                  |
 | Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                 | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                   |
 | Embarcadero–Bryant · 23601000   | **NW bay-side Embarcadero and west Bryant saved.** N and S Embarcadero show divided paint. East waterfront access uncertain.                  | Check measured ends and capture-window placement.                                                                                                                                 |
-| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, and SE bay-side spans saved.** The SE inland and SW Folsom spans remain partial.                                    | Verify the southeast inland, rail median and southwest approaches independently. Keep the two carriageways separate when checking the span boundaries.                            |
+| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                     | Verify the southeast inland and rail median independently. Keep the two carriageways separate when checking span boundaries.                                                      |
 | Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                        |
 | Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                               |
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
@@ -335,6 +335,44 @@ digest `05af1b62da2a93e41c05192bd2e46adb30ce829986ff9ae8df95120ed66524b3`
 and vectors digest `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
 The numerical screen and per-file replay manifest are on the LiDAR volume
 under `work/survey-registration-review-20261214/embarcadero-folsom`.
+
+### Southwest Folsom approach
+
+The August 2022 and February 2025 NOAA orthophotos and the April 2023 USGS
+intensity image show the same crossing across Folsom. Their half-contrast end
+positions agree within 0.16 m. The September 2025 NOAA airborne survey corroborates
+all nine centres within 0.072 m after the NAD83(2011) epoch correction. The shared
+footprint keeps the stripe width at 0.64 m, the perpendicular pitch at 1.514 m and
+the span at 3.36 m. The width and pitch are uniform across the nine stripes.
+[NOAA airborne source](https://www.fisheries.noaa.gov/inport/item/80225)
+
+Airborne ground at both ends of each stripe provided 9 to 19 samples per end
+and per stripe. Their individual p95 differences from the Arrow surface were
+0.103 to 0.140 m. In the original roadside capture, held-out windows at 79,
+229 and 545 s had whole-footprint p95s of 0.098, 0.088 and 0.088 m. Both terminals
+contain pavement returns in all three windows. Original roadside support is
+sparse at some stripe ends. A group of overhead returns repeats 5.66 to 5.71 m
+above the pavement at one terminal. The raw receipts retain those returns along
+with the lower points and the isolated elevated pair at the other end at 545 s.
+The crossing is historical display geometry.
+
+The accepted pose remained `gms:01M629Z9NM9P4VS28V7FCWWY6S`. The footprint
+follows the measured median width with the same small allowance at both outer
+stripe edges. That fit stayed within 0.000006 m horizontally and 0.011 m
+vertically through both the disposable check and the Arrow save. The existing
+three crossing revisions matched before and after the edit. Arrow returned
+feature `gms:01M9WMH2YBT39NP53N2CE9ZDKF` at revision
+`gms:01M9WMH2YD4V4RBW8PB2WE2H0K` in independent RPC and GeoJSON reads.
+
+The exact four-span export contains 29 stripes. Only crossing display data
+differ from the previous published vector file. The same full-rate screen
+rechecked 12,128 rotations, 49,929 observed vehicle samples and 20,795 coasted
+samples. Its 15 building footprints and the source, times, depths and support
+of the two previously reviewed case groups matched the prior screen.
+The exact exported vectors SHA-256 is
+`ddf8d2ac2decf4fb63873f1fed6cde96ac55672e217f9dcc1390b6b59ed1f173`.
+The physical and browser receipts are under
+`work/survey-registration-review-20261214/embarcadero-folsom` on the attached volume.
 
 ## Columbus–North Point verified crossing
 
