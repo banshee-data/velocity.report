@@ -1791,7 +1791,7 @@ document, that is stated at the point of use.
   a radar clustering front end whose reciprocal per-return radius the `range_adaptive_eps` option
   already uses, a review of collision-avoidance reference models, and an AAA Foundation
   questionnaire on alcohol-impaired driving countermeasures kept apart from the sober cohort.
-  Nothing adopted. Open: Q1 (a single-return ceiling beside clustering results), Q2 (reference
+  Nothing adopted. Open: Q1 (a sparsity diagnostic beside clustering results), Q2 (reference
   models in the crash-data plan) and Q3 (Vias motorway following times as an external
   distribution).
 

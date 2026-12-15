@@ -6,7 +6,7 @@
   2026_ (released December 14), a questionnaire whose self-reported shares stay out of the
   crash-data plan's sober cohort, and He and Liu's resolution-aware radar clustering (arXiv
   2612.08629), whose reciprocal neighbourhood rule the project's `range_adaptive_eps` option
-  already uses. Three open questions: a single-return ceiling for clustering scores, a place for
+  already uses. Three open questions: a sparsity diagnostic beside clustering scores, a place for
   collision-avoidance reference models in the crash-data plan, and the Vias motorway
   following-time measurement as an external distribution.
 - **Scope:** Roadside and infrastructure LiDAR perception, and the safety and behaviour literature
@@ -52,8 +52,10 @@ joins two returns only when each lies within the other's radius. The project's
 that at 20 to 50 m the Pandar40P's horizontal sampling is not what fragments vehicles. What is new
 is a general bound: under any minimum cluster size M ≥ 2, an object seen by a single return
 cannot be recovered at an IoU threshold above 1/M, so recall is at most one minus the share of
-such observations. Q1 asks whether the clustering reports should print the equivalent ceiling for
-the project's own minimum of eight points.
+such observations. That bound needs IoU matching, which the project's pooled W3 retention does
+not use, so it does not carry over as a ceiling. Q1 asks whether the clustering reports should
+print a sparsity diagnostic instead: the share of labelled returns in object-instants with fewer
+than the project's minimum of eight points.
 
 The CA-DBRM chapter describes reference models of a human responder's collision avoidance, used to
 decide whether a crash in a test scenario was preventable under the UNECE ADS regulation's
@@ -300,13 +302,17 @@ Fontalvo et al. The [October 2026 report](../l4-range-adaptive-eps-2026-10.md) m
 kirk0 (experiment l4clus0001) and found fragmentation at 20 to 50 m unchanged at 54% and 46% of
 object-instants, because horizontal spacing there (0.12 to 0.29 m) is far inside the radius.
 
-The single-return ceiling has an analogue the project's reports do not print. With
-`foreground_min_cluster_points` at 8, an object-instant with fewer than eight foreground returns
-cannot form a cluster, whatever the radius. The
+The single-return ceiling does not carry over to W3 as a bound. The
 [W3 retention report](../w3-retention-fragmentation-kirk0-2026-10.md) pools retention over labelled
-returns rather than matching clusters at an IoU, so the bound does not apply in the paper's form;
-but the share of labelled returns belonging to object-instants below eight returns is an upper
-limit on what any radius change can recover. That is Q1.
+returns, and `internal/lidar/perframeeval/retention.go` counts a labelled return as retained when
+it reaches any accepted cluster, with no IoU match. DBSCAN applies
+`foreground_min_cluster_points` (8) to a neighbourhood, not to an object, so a sparse object's
+returns can still be retained by joining nearby foreground returns. Even if every return of an
+object-instant below eight returns were lost, the limit on retention would be one minus their
+share, not the share itself, and it holds only under an isolation assumption the pipeline does not
+guarantee. What the reports could print is a sparsity diagnostic: the share of labelled returns in
+object-instants below eight returns, per range band, read beside retention and not as a ceiling.
+That is Q1.
 
 ### 5. Verdicts
 
@@ -316,7 +322,7 @@ limit on what any radius change can recover. That is Q1.
 | An edge only when each return lies within the other's radius            | Already holds: the nearer point's radius in `range_adaptive_eps.go`                                                      |
 | A sparsity term from the distance to the third-nearest return           | Not adopted: the Pandar40P's fragmentation at those ranges was not a radius problem; no arm is proposed on this evidence |
 | Doppler-consistent adjacency and temporal singleton recovery            | Not adopted: no radial velocity in the foreground; L5 coasting carries sparse frames                                     |
-| Recall at IoU above 1/M is bounded by one minus the single-return share | New, logged as Q1, as a ceiling to print beside clustering results                                                       |
+| Recall at IoU above 1/M is bounded by one minus the single-return share | New, logged as Q1, as a sparsity diagnostic beside clustering results, not a ceiling for W3's pooled retention           |
 
 ### 6. Rights
 
@@ -327,8 +333,10 @@ Figure 1 caption states.
 ### 7. What a velocity.report survey could give back
 
 A testable note: on kirk0's reviewed objects, the share of labelled returns in object-instants
-below the minimum cluster size rises with range, and the retention lost beyond 50 m is mostly that
-share. If so, the next clustering arm should change the minimum, not the radius.
+below the minimum cluster size rises with range, and the unretained returns beyond 50 m come mostly
+from those object-instants. If so, the next clustering arm should change the minimum, not the
+radius. Testing it needs the per-return attribution the foreground-complete observation log
+records, because W3's reduced evidence cannot say why a return reached no cluster.
 
 ## Engström et al.: collision avoidance driving behaviour reference models (arXiv 2612.14304, December 2026)
 
@@ -376,11 +384,12 @@ logged below; none is added to a plan until the owner decides it.
 
 ## Open questions
 
-**Q1. A single-return ceiling beside clustering results.** He and Liu show that recall at an IoU
+**Q1. A sparsity diagnostic beside clustering results.** He and Liu show that recall at an IoU
 threshold above 1/M can never exceed one minus the share of observations too sparse to cluster.
-The project's analogue is the share of labelled returns in object-instants with fewer than
-`foreground_min_cluster_points` (8) foreground returns. Should the W3 retention and fragmentation
-reports print that share per range band as the ceiling any radius arm can reach? If yes, the W3
+W3's pooled retention has no IoU match and DBSCAN's minimum applies to neighbourhoods, so no such
+ceiling follows for it. Should the W3 retention and fragmentation reports print, per range band,
+the share of labelled returns in object-instants with fewer than `foreground_min_cluster_points`
+(8) foreground returns, as a diagnostic read beside retention and not as a bound? If yes, the W3
 method gains one column and the next clustering experiment's rule names it; if no, nothing
 changes. Reopened by the next clustering arm proposed for ranges beyond 50 m.
 
