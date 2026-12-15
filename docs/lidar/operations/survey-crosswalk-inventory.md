@@ -543,6 +543,45 @@ unresolved. The bounded reference, residuals and frozen pose perturbations
 are under
 **work/survey-registration-review-20261214/3rd-folsom**.
 
+### Construction and capture-date follow-up
+
+The city's STR-8015 sheet depicts three continental crossings at Third and
+Folsom. The 2026 streetscape signal sheet ET-13.1 depicts the added fourth
+crossing and records a 15 October 2026 signal switchover. The September 3
+capture precedes that switchover. Public Works reported corridor resurfacing
+complete in October, with island railing work still under way at Third.
+Keep the plans attached to their construction periods. The October record
+does not give the installation day for the individual stripes.
+[SFMTA striping sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/02_Numbered_Street/3rd%20st/3rd%20St_Str-8015%20%28Market%20St%20to%20Folsom%20St%29.pdf),
+[Public Works signal sheet](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/03RD%20ST_FOLSOM.PDF#page=1),
+[Public Works construction status](https://sfpublicworks.org/index.php/FolsomSOMA)
+
+The independent 31 August 2025 airborne crop gives nine buffered southeast
+stations with stronger central intensity on the April 2023 stripe line than
+on the road beside it. The tenth station has lower central contrast, and the
+near end also favours the adjacent band. The two ends of all tested stations
+have ground p95 between 0.070 and 0.124 m in the aerial crop under the frozen
+placement. The dated samples still leave the terminal and capture-epoch paint
+in review. [NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+The same two original windows were also checked against the 2025 classified
+ground, within 0.30 m horizontally after the reference epoch correction.
+The west sector repeated the strongest fit, with p95s of 0.161 and 0.178 m.
+East gave 1.461 and 1.329 m from 1,053 and 1,094 matches. North gave 0.292 and
+0.283 m, and south gave 0.331 and 0.345 m. The city resurfacing and added
+crossing make the dated surfaces important. The evidence still leaves
+placement at the east and south approaches open.
+
+Three further capture windows at 101, 196 and 375 s had no moving-track
+obstruction flagged along the expected endpoint sightlines. The exact
+footprint still gave whole-patch ground p95s of 1.593, 1.663 and 1.682 m.
+The near-ground subsets supplied 1,136, 1,187 and 1,111 returns. Of the
+19–20 stripe or end bands with at least three returns on and beside the
+candidate stripe, only seven to eight had positive contrast. The two
+outer stations' far bands lacked enough paired returns in all three windows.
+Keep the southeast approach unsaved until its capture-era marking and ends
+can be located on the independently checked road surface.
+
 ## Columbus–North Point east-approach follow-up
 
 The two NOAA dates and 3DEP support nine east-approach stripes across their measured
@@ -1482,6 +1521,19 @@ capture-era opening and the independent registration check are still needed.
 [City intersection exhibit](https://media.api.sf.gov/documents/Item_7_Appeal_No._26-006_at_311_3rd_Street.pdf#page=26),
 [Museum Parc garage access in the city record](https://commissions.sfplanning.org/cpcpackets/2011.1356ENV_041218.pdf#page=171)
 
+The owner's 2026 property gallery shows the signed public garage opening
+beside the 350 Third Street entrance. The operating entry instructions locate
+it on the west side of Third between Folsom and Harrison. The owner plan
+shows the context and carries an illustrative-scale note. The original
+packets place the case's moving surface behind the mapped front roof edge
+while the side of the opening retains returns. This narrows the leading
+explanation to garage access beneath the footprint. A surveyed threshold or
+replay registration tied to the visible jambs would fix the entry line.
+The other site placement checks and the capture-date marking ends remain open.
+[Property owner's frontage photograph](https://dpiretail.com/wp-content/uploads/2026/08/Museum-Parc-3-1440.jpg),
+[Property owner's site plan](https://dpiretail.com/wp-content/uploads/2026/08/Museum-Parc-Site-Plan-resized.jpg),
+[Garage entrance description](https://www.way.com/parkingdetails/14252383/350-3rd-St-Museum-Parc-Garage)
+
 At Lombard–Broderick track `4` had its largest overlap area at 0.407 s.
 The three closest scans contain 6–10 above-base returns inside its box and
 the buffered footprint. Only 2–3 per scan are in rarely occupied voxels.
@@ -1546,6 +1598,14 @@ road surface alone leaves this fit unresolved. The east approach remains
 unsaved pending a clear, closer view of the tapered footprint and its
 terminal markings. Independent window, profile and fit receipts are under
 **work/survey-registration-review-20261214/columbus-broadway**.
+
+A September 2025 airborne pass independently sampled the eleven East Broadway
+stations. Every central stripe band had higher median reflectivity than its
+flanking pavement. At the near end, five stations had lower median intensity
+than the adjacent band and one lacked nearby gap returns. At the far end,
+five had fewer than two gap returns. The extra date corroborates eleven
+central bars and leaves the tapered ends and the common display fit open.
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
 
 Four further original-capture windows, at 325, 725, 1,260 and 1,760 s, were
 checked with expanded patches that include the terminals. Across the seven
