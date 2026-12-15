@@ -245,6 +245,16 @@ original replay for the observed-vehicle building check is run
 Evidence is under `work/survey-registration-review-20261214/embarcadero-folsom`
 on the LiDAR volume.
 
+The public viewer's Google 3D tiles and the Arrow-backed local browser preview
+were checked side by side at about 1:40 using the same camera angle. The
+four inland bars fall on the short inland group, and the two bay-side groups
+fall on separate carriageways on the corresponding sides of the junction.
+Google's layer loaded on velocity.report. The loopback preview failed to
+start a local imagery session. The visual check supports the span placement
+and the reported counts come from the Arrow export. The tiles supply no
+coordinates to the crossing recipe.
+[Published reference](https://velocity.report/surveys/embarcadero-folsom/?recording=2026-09-03T2017Z#evidence)
+
 ## Columbus–North Point verified crossing
 
 The northwest crossing of Columbus at city node **25573000** matched 13 stripe centres within
@@ -444,6 +454,20 @@ wall surfaces are inferred, and the current reference supplies no observed
 wall plane identified with this building. Browser review at 240 s and 1,087 s
 could not resolve that boundary. The North Point release check remains open.
 
+A timestamp and position join against the same VRLOG's filter sidecar matched
+both export IDs to unique recorded tracks in all 28 samples reviewed near the
+two incidents. Every matched posterior position agreed with the web rows
+within 7 mm. For track `3`, all 14 observed cluster centroids lay 0.539–0.826 m
+outside the exported outline. The large box occasionally extended over that
+edge. For `1py`, eight consecutive observed cluster centroids lay 0.577–1.226 m
+inside the outline from 1,086.173 to 1,086.873 s. At the deepest box sample the
+cluster observation lay 0.986 m inside. The following six retained samples
+coasted. This confirms an overlap in the observed cluster evidence itself.
+The public Google tiles show the crossing locations from above near 18:07.
+The ground-level wall or opening at the southeast frontage remains obscured.
+Keep both cases in the release review.
+[Published reference](https://velocity.report/surveys/columbus-north-point/?recording=2026-09-02T1853Z#evidence)
+
 The planning packet identifies lot 0028/014 at 1255–1275 Columbus Avenue and
 shows a proposed garage opening on Columbus Avenue. It gives a specific
 frontage to compare with the capture. The filed sheet predates the survey and
@@ -452,8 +476,7 @@ its proposed opening requires capture-era verification.
 
 On the frozen replay and placement, `1py` carries the pedestrian label at
 1,085.674 s and the car label at 1,085.976 s. At 1,086.873 s the box is 5.61 m
-long and 0.88 m wide. It is moving at 0.44 m/s, and the subsequent checked
-rows are coasted from 1,087.173 s. The measured returns inside the footprint are
+long and 0.88 m wide, and its reported speed is 0.44 m/s. The measured returns inside the footprint are
 real. The label change and loss of observations leave the physical object
 and the garage hypothesis unresolved. Track `3` stays nearly stationary over
 the inspected window and its centre stays outside the mapped footprint at
@@ -629,7 +652,13 @@ same vectors. These windows cover west Broadway joining Embarcadero, travel
 between the two Embarcadero sides and the waterfront turn. Native-rate
 observed tracks `6e`, `6l`, `de`, `18g` and `1io` supplied the
 movement candidates from the southwest, northwest, southeast and northeast
-sides. The remaining unmeasured crossing ends stay in the approach ledger.
+sides. The same north-up browser view on the public Google layer at 7:21
+showed matching paint groups at west Broadway and the southeast bay-side
+span. This was a visual cross-check of the independently measured overlays.
+The remaining unmeasured crossing ends stay in the approach ledger.
+The analysis previews retain the public page's static metadata. The served
+part header verifies the full-rate replay fingerprint and frame count.
+[Published reference](https://velocity.report/surveys/embarcadero-broadway/?recording=2026-09-02T2222Z#evidence)
 The case report and run receipts are under
 `work/survey-registration-review-20261214/embarcadero-broadway` on the LiDAR volume.
 
@@ -781,6 +810,48 @@ Registration `gms:01M9VM089YRGK50N3RY54TCAEQ` fitted the 43,887-point settled
 background against the copied Arrow bundle. Ground p95 was 0.201 m, façade p75
 0.412 m and hypothesis separation 1.080, all outside their gates. The rank was six
 and seed agreement 0.90. The candidate remains unaccepted.
+
+### Independent city control search
+
+Public Works identifies HPND station 346 at the north-east kerb return of
+Union–Webster. The published coordinate list uses NAD83(2011), epoch 2010.00,
+with CCSF-VD13 heights. The station is 23.93 m from the recorded sensor hint
+and has a published orthometric elevation of 77.6 US survey feet. The 2015 field
+sketch locates a quarter-inch anchor screw relative to the two kerb tangents.
+The feature geometry in the city map index is 3.15 m from the coordinate-list
+position. Use the coordinate list and field ties when checking the control.
+[CCSF Geodetic Network](https://sfpublicworks.org/services/ccsf-geodetic-network)
+[Station 346 field sketch](https://sfpublicworks.org/sites/default/files/201%20-%20393%20-%20%28No%20obs%20diagram%29.compressed.pdf#page=147)
+
+All six frozen settled-scan hypotheses were compared against station 346 using
+the settled background and the unchanged 480 s and 960 s holdouts. The leading
+fit h1 had nearest-return distances of 0.216, 0.677 and 0.288 m. Its nearby
+same-heading alternative h2 gave 2.125, 1.276 and 0.826 m. Hypothesis h4, at
+165.9° compared with h1's 259.7°, had a closer return in all three windows
+(0.170, 0.181 and 0.187 m). Its near-station returns follow a ground scan line
+and supply no identifiable anchor. The local road surfaces make a
+nearest-point comparison ambiguous. The reference terrain at the station
+was 0.063 m below its listed elevation. A second surveyed point, station
+345, is 167.98 m away at Union–Buchanan. The Union–Webster replay supplied
+no confirmed correspondence to either monument.
+
+The city's [Corner Records index](https://maps.sfdpw.org/arcgis/rest/services/MapViewer/MapViewerLayers2/MapServer/39)
+returned project 6442 near Broadway–Steiner. It was filed on 17 June 2011
+for block 0563 lot 033. Its map marker is 92.24 m from the sensor hint.
+The index point identifies a record and supplies no verified physical tie to
+the capture. The current Union Street paving award covers both blocks
+adjoining Webster. The public project and award pages give the work limits.
+The existing-condition control sheets still need to be located.
+[City award report](https://sfpublicworks.org/sites/default/files/Commissions/September%2024%2C%202026/Item%205c_PWC%20Union%20Street%20Pave%20award%202026-9-24%20v922b.pdf#page=2)
+
+Both registrations still require identifiable fixed features in the source
+captures with measured positions on separated frontages. Match the controls
+against the frozen fits and reserve an independent check on each street
+before accepting a pose. The coordinate list, map query and six-hypothesis
+comparison are on the LiDAR volume under
+**work/survey-registration-review-20261214/city-survey-controls**.
+
+### Scott–Clay pre-bump check
 
 Scott–Clay's documented `scott-win.pcapng` matched SHA-256
 `dd5eb90c12f418280d65be961861cc98b983fc7473c40cf1f9e121054fc66f93`.
@@ -978,6 +1049,30 @@ façade p75. The original capture gives 3.231 m, 1.554 m and 3.027 m ground p95 
 northwest candidate patch at the same three sample starts. The terminal beside the
 island lacks consistent on-road stripe contrast across the crossing. A dated
 kerb-to-kerb view or marking survey must resolve that terminal and its limits.
+
+A four-approach screen used the same pose and the original 60 s, 160 s and
+260 s windows. These are p95 distances to the Arrow ground model across each
+proposed patch, including any occluding returns. The earlier northwest screen
+used a slightly different footprint.
+
+| Columbus–Broadway patch | 60 s (m) | 160 s (m) | 260 s (m) |
+| ----------------------- | -------: | --------: | --------: |
+| Northwest Columbus      |    3.027 |     1.560 |     3.244 |
+| East Broadway           |    0.093 |     1.371 |     1.627 |
+| Southeast Columbus      |    1.829 |     1.638 |     1.555 |
+| West Broadway           |    1.422 |     1.257 |     2.093 |
+
+East Broadway's recurring low surface gave p95 0.071–0.092 m across the
+three windows. Its 11 bar centres appear in the April 2023 3DEP and August
+2022 NOAA profiles. The February 2025 image has shadow across the south-east
+end. Across the three sources the measured stripe lengths range from 5.08 to
+8.76 m, and perpendicular centre gaps range from 1.07 to 1.78 m.
+The existing uniform fitter limits all 11 bars to a 4.35 m span inside the
+candidate footprint and shifts some centres by up to 0.64 m. Placement of the
+road surface alone leaves this fit unresolved. The east approach remains
+unsaved pending a clear, closer view of the tapered footprint and its
+terminal markings. Independent window, profile and fit receipts are under
+**work/survey-registration-review-20261214/columbus-broadway**.
 
 The first two pending bundles now serve from Arrow under **808580cf9** for Broadway–Steiner
 and **808580dab** for Union–Webster. The Dec 9 capture files are available locally. Each site still
