@@ -746,7 +746,7 @@ selection did not establish support for `4w`. The original packets supplied
 87–105 returns per scan within the box and the buffered footprint across the
 three closest native-rate windows. These returns occupied voxels that rarely
 appeared elsewhere in the extracted window. The finding merits a check against
-the actual low façade and openings. A roof projection extruded to ground can
+the actual low façade and openings. A footprint inferred by projecting the roof to ground can
 cover a legitimate vehicle access. The city's intersection exhibit identifies
 the nearby developments and the operator places the SoMa Square garage entrance
 on St Francis Place. The exact path of `4w` still needs to be matched to that
