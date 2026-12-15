@@ -619,6 +619,44 @@ independent dated sources. Local receipts are under
 **work/survey-registration-review-20261214/embarcadero-bryant** on the attached
 LiDAR volume.
 
+### Bryant full-rate release check
+
+Run `248883d2-d569-44f9-83f1-8ed74846f20d` replayed the original 3 September
+capture under the pinned Bryant placement. The original PCAP SHA-256 is
+`03e10c86b718f068c8733559b1020b56a4e7ae1ec0361529f4fb19e75090fdf3`.
+The stride-one VRLOG SHA-256 is
+`3730da50fd91b1d0724c5f71745d1c5cb80e19c9444fbd29127a3114de053d35`.
+It exported 13,625 rotations, with 69,207 observed and 29,041 coasted vehicle
+samples. The screen used 17 building footprints and excluded 310 boxes without
+usable dimensions. No observed sample reached the 0.50 m interior allowance.
+
+| Coasted track | Overlap frames | Peak area (m²) | Deepest box centre (m) | Peak frame time (s) |
+| ------------- | -------------: | -------------: | ---------------------: | ------------------: |
+| `30e`         |              3 |           1.42 |                  0.000 |             552.551 |
+| `3lx`         |              3 |           1.89 |                  0.000 |             663.046 |
+| `3tq`         |              5 |           1.52 |                  0.054 |             710.545 |
+
+All 11 overlaps concern the same DataSF footprint `201006.0001722`. The
+native frames show 20–24 consecutive missed associations. None has any
+retained points inside the relevant box. The six overlaps in the existing
+stride-two public playback match these native-rate cases at the same source
+timestamp, centre, orientation, dimensions and speed. This identifies the
+public samples as predictions in the matching rerun. The predicted boxes are
+still present in the playback and the screen keeps their overlap counts.
+
+The exact candidate uses the four northwest bay-side and eleven west Bryant
+stripes from the two checked Arrow rows. The published replay and its three
+reviewed lane features retain their existing decoded values. The candidate
+vector SHA-256 is `43198cb3369562bc96e419c7607787e2aec35500011fc2205dc502d4e1ff224a`.
+The exact vector reproduced the coasted cases, with zero observed overlaps.
+The overhead local view and published Google imagery showed both groups in
+the corresponding crossing corridors. The browser inspected through and turn
+windows near 1:07, 3:49 and 8:39. The full-rate observed movement samples
+included `d9`, `1e7` and `2u9` on the two Embarcadero sides and the Bryant
+approach. Browser replay near 11:50 also exposed the edge around the last
+predicted case. The inland and southeast bay-side marking ends and waterfront
+access remain in the approach ledger.
+
 ## Lombard–Broderick north crossing
 
 At city node **26976000**, the April 2023 3DEP intensity and February 2025 NOAA image
