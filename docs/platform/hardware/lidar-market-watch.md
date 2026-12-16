@@ -35,12 +35,12 @@ purchase decision. Ethernet UDP alone does not establish compatibility with the 
 
 ## Latest
 
-Latest research: [December 1, 2026][review-latest]. Every price and most specifications are
-search snippets; the proxy failed to resolve vendor, eBay, and RoboSense store pages. Only the
-Hesai SDK 2.0 README opened. No verified active offer has been established, no model newly met the
-range screen, and the Pandar40P lifecycle observations are unchanged. The Pandar40P's cheap offers
-remain leads to investigate; two offers last observed on 2026-11-01 reached the 28-day limit and
-left the table.
+Latest research: [December 15, 2026][review-latest]. Every price and most specifications are
+search snippets; the proxy again failed to resolve hesaitech.com and ebay.de, and only the Hesai
+SDK 2.0 README opened. No verified active offer has been established, no model newly met the range
+screen, and the Pandar40P lifecycle observations are unchanged. The Pandar40P's cheap offers remain
+leads to investigate; no offer reached the 28-day limit unseen, and three offers that had reached
+it were observed again.
 
 ### Models
 
@@ -51,7 +51,7 @@ the source URLs and limitations, not to a new verification of them.
 
 | Model/revision        | Range at 10%                       | Range screen | Lifecycle claim                                      | Evidence                                                                                                     |
 | --------------------- | ---------------------------------- | ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Hesai Pandar40P       | 200 m                              | Meets range  | Legacy; in SDK 2.0 table; no end-of-life notice seen | [Snippet, September 19][review-september]; [SDK page opened, December 1][review-latest]                      |
+| Hesai Pandar40P       | 200 m                              | Meets range  | Legacy; in SDK 2.0 table; no end-of-life notice seen | [Snippet, September 19][review-september]; [SDK page opened, December 15][review-latest]                     |
 | Hesai Pandar128E3X    | 200 m                              | Meets range  | Reported current                                     | [Snippet, September 19][review-september]                                                                    |
 | Hesai OT128           | 200 m                              | Meets range  | Launched September 2024; reported in mass production | [Snippet, September 19][review-september]; [snippet, October 15][review-october-15]                          |
 | Hesai Pandar64        | 200 m reported                     | Meets range  | In SDK 2.0 table                                     | [Snippet, October 11][review-october-11]                                                                     |
@@ -74,7 +74,7 @@ the source URLs and limitations, not to a new verification of them.
 Model notes retain the extra specification claims without widening the comparison table. Each
 observation link supplies its sources; these notes are replaced when better evidence arrives.
 
-- **Pandar40P:** 40 channels, 40° vertical FOV, 1.52 kg, 18 W typical; IMU not stated. SDK compatibility and absence of a notice do not prove continued production. [Observed September 19][review-september]; SDK table [opened December 1][review-latest].
+- **Pandar40P:** 40 channels, 40° vertical FOV, 1.52 kg, 18 W typical; IMU not stated. SDK compatibility and absence of a notice do not prove continued production. [Observed September 19][review-september]; SDK table [opened December 15][review-latest].
 - **Pandar128E3X:** 128 channels, 40° vertical FOV, 1.63 kg, 27 W maximum; IMU not stated. [Observed September 19][review-september].
 - **OT128:** 128 channels, 40° vertical FOV, 2.2 kg; 29 W in brochure/manual snippets conflicts with 18 W at a reseller. IMU not stated. [Observed September 19][review-september].
 - **Pandar64:** the 200 m figure is a snippet of Hesai's comparison page; no datasheet opened. Weight, power, and IMU not stated. [Observed October 11][review-october-11].
@@ -87,7 +87,7 @@ observation link supplies its sources; these notes are replaced when better evid
 
 Excluded from routine tracking: Livox Mid-360 and Mid-360S, RoboSense Airy, LSLiDAR C32W and CH32R
 (reported below range), and Seyond (no spinning unit seen). Benewake SR18 (30 m at 10%) and Livox
-Mid-360L (45 m at 10%) were [seen on December 1][review-latest] and are below range. Keep the reason and
+Mid-360L (45 m at 10%) were [seen on December 1][review-december-01] and are below range. Keep the reason and
 [dated sources][review-september] when moving a model out of tracking.
 
 ### Listings
@@ -97,11 +97,12 @@ must establish eligibility, and an opened listing page must tie the price, condi
 availability to one identifiable item. The offer must meet the budget rule. A snippet, storefront
 range, or implied price pairing remains an unverified lead.
 
-**Under-budget leads:** Pandar40P from ProTech Supply: eBay item 226044651928 at US $179.40 (new
-or used, snippets conflict), item 227057977340 at US $399 new with a 60-day guarantee, and a
-storefront range of US $149.50–299 (one snippet shows US $239.20, marked down from US $299, without
-an item number). None has an opened page; delivery, tax, and current availability are not resolved. A VLP-16 product page from US $355 is under budget but the VLP-16 has no recorded
-10% figure.
+**Under-budget leads:** Pandar40P from ProTech Supply: US $179.40 (eBay item 226044651928,
+pairing implied; condition claims have conflicted), US $399 new with a 60-day guarantee (item
+227057977340, pairing implied), and a storefront price of US $239.20, marked down from US $299,
+without an item number. None has an opened page; delivery, tax, and current availability are not
+resolved. A VLP-16 product page from US $355 is under budget but the VLP-16 has no recorded 10%
+figure.
 
 Freshness is **28 elapsed UTC days from the last observation of that offer**, independent of how
 many reviews ran. At 28 days or more it is stale and leaves this table; sold, ended, and unavailable
@@ -113,47 +114,58 @@ after a blocked check. Neither means the model is over budget.
 
 Availability is unknown for every row: no listing page opened. The table preserves the stated
 currencies and condition claims; it does not select a lowest active price. Rows last observed on
-2026-11-15 reach 28 days on 2026-12-13.
+2026-12-01 reach 28 days on 2026-12-29.
 
 | Model/revision                    | Asking price       | Condition claim                          | Availability/evidence         | Last observed | Source                                       |
 | --------------------------------- | ------------------ | ---------------------------------------- | ----------------------------- | ------------- | -------------------------------------------- |
-| Pandar40P, revision not stated    | US $179.40         | New or used, conflicting; ProTech Supply | Unknown; snippet              | 2026-12-01    | [eBay: 226044651928][offer-40p-179]          |
+| Pandar40P, revision not stated    | US $179.40         | New or used, conflicting; ProTech Supply | Unknown; pairing implied      | 2026-12-15    | [eBay: 226044651928][offer-40p-179]          |
+| Pandar40P, revision not stated    | US $239.20         | Storefront; item not identified          | Unknown; storefront snippet   | 2026-12-15    | [eBay: protechsupply2][offer-protechsupply2] |
 | Pandar40P, revision not stated    | US $149.50–299     | Warranty; individual item not identified | Unknown; storefront snippet   | 2026-12-01    | [eBay: protechsupply][offer-protechsupply]   |
-| Pandar40P, revision not stated    | US $399            | New; 60-day guarantee; ProTech Supply    | Unknown; snippet              | 2026-12-01    | [eBay: 227057977340][offer-40p-protech-item] |
-| Pandar40P, revision not stated    | US $520 or offer   | Used; Rocklin; 7 available per snippet   | Unknown; snippet              | 2026-12-01    | [eBay: 276528730135][offer-40p-520]          |
-| Pandar40P, revision not stated    | US $550            | Used; commercial seller                  | Unknown; snippet              | 2026-12-01    | [eBay: 365679803957][offer-40p-michigan]     |
-| XT32, revision not stated         | 1,750 EUR          | Private seller, Germany; no returns      | Unknown; snippet              | 2026-12-01    | [eBay: 406739554237][offer-xt32-used]        |
-| XT32, revision not stated         | US $1,960          | New; Shenzhen; page dated 2025-04        | Unknown; snippet              | 2026-11-15    | [eBay: 316640744654][offer-xt32-new]         |
-| XT32, XT16 attribution to confirm | US $1,400          | New; backordered; English page: contact  | Unknown; snippet              | 2026-12-01    | [Robotics Center][offer-xt32-rc]             |
-| OT128                             | US $11,490         | New supplier offer; MOQ 1                | Unknown; snippet              | 2026-12-01    | [Alibaba: 1601800819872][offer-ot128]        |
+| Pandar40P, revision not stated    | US $399            | New; 60-day guarantee; ProTech Supply    | Unknown; pairing implied      | 2026-12-15    | [eBay: 227057977340][offer-40p-protech-item] |
+| Pandar40P, revision not stated    | 479.00 EUR         | Not stated; retailer                     | Unknown; snippet              | 2026-12-15    | [a1customer][offer-40p-a1customer]           |
+| Pandar40P, revision not stated    | US $520 or offer   | Used, with warranty                      | Unknown; snippet              | 2026-12-15    | [eBay: 276528730135][offer-40p-520]          |
+| Pandar40P, revision not stated    | US $550            | Used; 90-day warranty; business seller   | Unknown; snippet              | 2026-12-15    | [eBay: 365679803957][offer-40p-michigan]     |
+| XT32, revision not stated         | 1,750 EUR          | Private seller, Germany; no returns      | Unknown; snippet              | 2026-12-15    | [eBay: 406739554237][offer-xt32-used]        |
+| XT32, revision not stated         | US $1,960          | New; page dated 2025-04                  | Unknown; snippet              | 2026-12-15    | [eBay: 316640744654][offer-xt32-new]         |
+| XT32, XT16 attribution to confirm | US $1,400          | New; backordered; English page: contact  | Unknown; snippet              | 2026-12-15    | [Robotics Center][offer-xt32-rc]             |
+| OT128                             | US $11,490         | New supplier offer; MOQ 1                | Unknown; snippet              | 2026-12-15    | [Alibaba: 1601800819872][offer-ot128]        |
+| OT128                             | US $11,951.99      | New; sale price; duties included         | Unknown; snippet              | 2026-12-15    | [OpenELab][offer-ot128-openelab]             |
 | OT128                             | £8,537             | New supplier offer                       | Unknown; snippet              | 2026-12-01    | [Alibaba: 1601924256528][offer-ot128-uk]     |
-| OT128                             | US $21,080         | New; backordered; quote from US $15,600  | Unknown; snippet              | 2026-12-01    | [Robotics Center][offer-ot128-rc]            |
-| OT128                             | US $21,080         | New; backordered                         | Unknown; snippet              | 2026-12-01    | [AIFit Lab][offer-ot128-aifit]               |
+| OT128                             | US $21,080         | New; backordered; quote from US $15,600  | Unknown; snippet              | 2026-12-15    | [Robotics Center][offer-ot128-rc]            |
+| OT128                             | US $21,080         | New; backordered                         | Unknown; snippet              | 2026-12-15    | [AIFit Lab][offer-ot128-aifit]               |
 | VLP-32C                           | US $1,198          | Plug & Scan bundle                       | Unknown; store snippet        | 2026-12-01    | [eBay: cezday][offer-vlp32c-cezday]          |
-| VLP-32C                           | US $1,325 or offer | Open box; bundle with GPS/GNSS           | Unknown; snippet              | 2026-12-01    | [eBay: 305167420502][offer-vlp32c-openbox]   |
+| VLP-32C                           | US $1,325 or offer | Open box; bundle with GPS/GNSS           | Unknown; snippet              | 2026-12-15    | [eBay: 305167420502][offer-vlp32c-openbox]   |
 | VLP-32C 80-VLP-32-C-EV-A          | US $1,149          | Not stated; business seller              | Unknown; snippet              | 2026-12-01    | [eBay: 267399691509][offer-vlp32c-new]       |
-| VLP-16                            | US $355–850        | Product page; condition per item         | Unknown; product-page snippet | 2026-12-01    | [eBay: ePID 10057809993][offer-vlp16-epid]   |
-| VLP-16 80-VLP-16-A                | US $500 or offer   | Seller refurbished                       | Unknown; snippet              | 2026-12-01    | [eBay: 186755704215][offer-vlp16-refurb]     |
-| VLP-16                            | US $733.42         | Used                                     | Unknown; snippet              | 2026-12-01    | [eBay: 176843082973][offer-vlp16-shenzhen]   |
+| VLP-16                            | US $355–850        | Product page; condition per item         | Unknown; product-page snippet | 2026-12-15    | [eBay: ePID 10057809993][offer-vlp16-epid]   |
+| VLP-16 80-VLP-16-A                | US $500 or offer   | Seller refurbished                       | Unknown; snippet              | 2026-12-15    | [eBay: 186755704215][offer-vlp16-refurb]     |
+| VLP-16                            | US $733.42         | Used                                     | Unknown; snippet              | 2026-12-15    | [eBay: 176843082973][offer-vlp16-shenzhen]   |
 | Helios, 16/32 variant unresolved  | US $1,630–2,590    | New supplier offer                       | Unknown; snippet              | 2026-12-01    | [Alibaba: 1601757765596][offer-alibaba]      |
 | Helios 16 and Helios 32           | US $1,800          | New; vendor store                        | Unknown; snippet              | 2026-12-01    | [RoboSense store][offer-helios-store]        |
-| Helios 16                         | US $1,800          | New; backordered                         | Unknown; snippet              | 2026-11-15    | [AIFit Lab][offer-helios-aifit]              |
-| RS-LiDAR-16                       | About 524 EUR      | Used, "99% new"; ten available           | Unknown; snippet              | 2026-12-01    | [eBay: 316241231630][offer-rs16-a]           |
-| RS-LiDAR-16                       | About US $1,121    | Used; 30-day returns                     | Unknown; snippet              | 2026-11-15    | [eBay: 388839052234][offer-rs16-b]           |
+| Helios 16                         | US $1,800          | New; device only; backordered            | Unknown; snippet              | 2026-12-15    | [AIFit Lab][offer-helios-aifit]              |
+| Helios 16                         | US $2,340          | New; backordered                         | Unknown; snippet              | 2026-12-15    | [Robotics Center][offer-helios16-rc]         |
+| Helios-32                         | US $3,315          | New; plus shipping                       | Unknown; snippet              | 2026-12-15    | [Robotics Center][offer-helios32-rc]         |
+| Helios 32 H32F70                  | US $4,669          | New; sale price                          | Unknown; snippet              | 2026-12-15    | [OpenELab][offer-h32f70-openelab]            |
+| Helios-16P                        | £3,144.49          | New; sale price                          | Unknown; snippet              | 2026-12-15    | [RobotShop UK][offer-helios16p-uk]           |
+| Helios-16P                        | 3,216 EUR          | New; French VAT included                 | Unknown; snippet              | 2026-12-15    | [Generation Robots][offer-helios16p-gr]      |
+| RS-LiDAR-16                       | 523.91 EUR         | Used, "99% new"; ten available           | Unknown; snippet              | 2026-12-15    | [eBay: 316241231630][offer-rs16-a]           |
+| RS-LiDAR-16                       | About US $1,121    | Used                                     | Unknown; pairing implied      | 2026-12-15    | [eBay: 388839052234][offer-rs16-b]           |
+| RS-LiDAR-16                       | US $2,999          | New; retailer                            | Unknown; snippet              | 2026-12-15    | [sensorlidar.com][offer-rs16-sensorlidar]    |
 
-Rows re-seen on 2026-12-01 refresh only the fields the snippet showed. The 226044651928 condition
-claim conflicts between used ([November 15][review-november-15]) and new (December 1). RobotShop EU
-OS2-64 Rev 7 and RobotShop US Helios-1615 were last priced on 2026-11-01, reached 28 days, and left
-this table. eBay 388641059791 (US $149.99, defective) and 286737896559 (PandarXT-16, untracked) are
-not candidates; see the [December 1 entry][review-latest]. Sold and ended offers stay in the
-archive. Listings without a stated price remain there as research leads.
+Rows re-seen on 2026-12-15 refresh only the fields the snippet showed. The 226044651928 condition
+claim conflicts between used ([November 15][review-november-15]) and new
+([December 1][review-december-01]); the December 15 snippet did not show it. eBay 316640744654,
+AIFit Lab Helios 16, and eBay 388839052234 reached 28 days on 2026-12-13 and were observed again
+on December 15. eBay 388641059791 (US $149.99, defective) and 286737896559 (PandarXT-16,
+untracked) are not candidates; see the [December 1 entry][review-december-01]. Sold and ended
+offers stay in the archive. Listings without a stated price, such as a tori.fi Pandar40P, remain
+there as research leads.
 
 ### Coverage gaps
 
 - All prices are snippets. Verify primary hardware pages and individual offers before shortlisting; a seller's condition claim is not a physical inspection.
 - No 10% range figure for Pandar20, HDL-32E, RS-LiDAR-16, or RS-LiDAR-32. The Helios figures conflict (110, 90, 80, and 70 m), and Pandar64's figure rests on one snippet.
-- Vendor, eBay, and RoboSense store pages failed to resolve on December 1; only the SDK README opened.
-- Several Ouster revision claims remain unresolved. No Ouster offer is current: the RobotShop EU OS2-64 price expired unrefreshed, and OS1-32 and OS2 eBay snippets lack item numbers or have ended. No used OS1 or OS2 eBay listing surfaced; a used OS1-128 Rev 6 demo unit at MYBOTSHOP has no stated price.
+- hesaitech.com and ebay.de failed to resolve on December 15, as vendor, eBay, and RoboSense store pages did on December 1; only the SDK README opened.
+- Several Ouster revision claims remain unresolved. No Ouster offer is current: the RobotShop EU OS2-64 price expired unrefreshed, and OS1-32 and OS2 eBay snippets lack item numbers or have ended. No used OS1 or OS2 eBay listing surfaced; a used OS1-128 Rev 6 demo unit at MYBOTSHOP has no stated price. No used RS-LiDAR-32 or HDL-32E eBay offer surfaced.
 - The VLP-16 offers under US $450 cannot be shortlisted while the VLP-16 has no recorded 10% figure; the eBay product page does not tie its US $355 starting price to one item.
 - Missing weights, power figures, and IMU facts are recorded in the model notes. Currency, shipping, tax, accessory, and IMU costs must be resolved for a complete budget.
 - Lifecycle evidence does not establish ongoing production: SDK support and absence of an end-of-life notice are limited observations.
@@ -205,7 +217,8 @@ two legacy anchors stay in place; future dated headings belong only in the annua
 [review-october-15]: lidar-market-reviews/2026.md#2026-10-15
 [review-november-01]: lidar-market-reviews/2026.md#2026-11-01
 [review-november-15]: lidar-market-reviews/2026.md#2026-11-15
-[review-latest]: lidar-market-reviews/2026.md#2026-12-01
+[review-december-01]: lidar-market-reviews/2026.md#2026-12-01
+[review-latest]: lidar-market-reviews/2026.md#2026-12-15
 [offer-40p-179]: https://www.ebay.de/itm/226044651928
 [offer-protechsupply]: https://www.ebay.com/usr/protechsupply
 [offer-40p-protech-item]: https://www.ebay.de/itm/227057977340
@@ -229,3 +242,12 @@ two legacy anchors stay in place; future dated headings belong only in the annua
 [offer-alibaba]: https://www.alibaba.co.uk/product-detail/Helios-RS-Helios16-32-Robosense-LiDAR_1601757765596.html
 [offer-rs16-a]: https://www.ebay.de/itm/316241231630
 [offer-rs16-b]: https://www.ebay.de/itm/388839052234
+[offer-protechsupply2]: https://www.ebay.com/str/protechsupply2
+[offer-40p-a1customer]: https://a1customer.com/products/hesai-rangefinder-pandar-40p-360-lidar-dc-9-48v
+[offer-ot128-openelab]: https://openelab.com/products/hesai-ot128-360-degree-lidar
+[offer-helios16-rc]: https://www.roboticscenter.ai/es/store/product/robosense-helios-16
+[offer-helios32-rc]: https://www.roboticscenter.ai/es/store/product/robosense-helios-32
+[offer-h32f70-openelab]: https://openelab.com/products/robosense-helios-h32f70-lidar-sensor
+[offer-helios16p-uk]: https://uk.robotshop.com/products/robosense-rs-helios-16p-lidar-150-m
+[offer-helios16p-gr]: https://www.generationrobots.com/en/403970-lidar-rs-helios-16p-robosense.html
+[offer-rs16-sensorlidar]: https://sensorlidar.com/products/autonomous-driving-robots-environment-perception-and-mapping-3d-lidar-sensor-rs-lidar-16-robosense-16-beam-miniature-lidar
