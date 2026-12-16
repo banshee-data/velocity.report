@@ -226,7 +226,11 @@ strokes once and showed zero with the baseline assets.
 ### Northwest inland Embarcadero crossing at Folsom
 
 The April 2023 3DEP intensity and the August 2022 and February 2025 NOAA images
-agree on four bars. Three sections of the original recording, at 310, 860 and
+agree on four bars. The initial Arrow placed-scan check inside the proposed footprint
+gave a ground p95 discrepancy of 1.135 m across 70 returns. The span stayed in review
+at that checkpoint.
+
+Three later sections of the original recording, at 310, 860 and
 1,090 s, measured ground p95 discrepancies of 0.120, 0.116 and 0.112 m across
 53, 59 and 67 points within the polygon. They include between 12 and 17 pavement
 returns within 1 m of each endpoint rail. The 580 s sample still contained
