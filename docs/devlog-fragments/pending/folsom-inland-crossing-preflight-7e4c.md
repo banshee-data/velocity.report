@@ -1,0 +1,1 @@
+- Recovered the initial 70-return, 1.135 m ground p95 check for the [northwest inland Folsom crossing](../../lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-crossing-at-folsom) and recorded it alongside the later checks that supported the save.
