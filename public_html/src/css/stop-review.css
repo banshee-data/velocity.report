@@ -83,6 +83,15 @@
   scale: var(--near-zero-mark-scale, 1);
   transform-origin: bottom right;
 }
+.scene-speed-milestones[data-neutral-near-zero]::before {
+  background: #272d36;
+  border: 1px solid #c4cbd4;
+  border-radius: 0.25rem;
+  color: #f5f7fa;
+  filter: none;
+  font: 600 0.75rem/1.15 var(--mono);
+  padding: 0 0.18em;
+}
 .scene-speed-milestones::after {
   content: attr(data-speed-mark);
   bottom: calc(-2px - var(--right-roof-offset, 0px));

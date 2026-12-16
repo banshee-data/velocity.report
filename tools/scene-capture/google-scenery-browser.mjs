@@ -93,7 +93,7 @@ test("the homepage scrolls a fixed-camera replay and loads Google by default", a
   const replayHeader = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname ===
-      "/surveys/marina-broderick/replay-source/stride-1/part-000/header.json",
+      "/surveys/marina-broderick/replay-source/bumper-stride-1/part-000/header.json",
   );
   const seenVideo = [];
   page.on("request", (request) => {
@@ -107,7 +107,13 @@ test("the homepage scrolls a fixed-camera replay and loads Google by default", a
     () =>
       document.querySelector("[data-home-google-toggle]")?.disabled === false,
   );
-  assert.equal((await (await replayHeader).json()).frame_stride, 1);
+  const header = await (await replayHeader).json();
+  assert.equal(header.frame_stride, 1);
+  assert.equal(header.frame_count, 12021);
+  assert.equal(
+    header.source_vrlog_sha256,
+    "a08bb7eb8443cf685185f2014bcfeaf49cb5ae25865446df9859222e03fa21e4",
+  );
   assert.doesNotMatch(await tracks.innerText(), /Accelerated while.*crossing/i);
   assert.doesNotMatch(await tracks.innerText(), /closest gap/i);
   assert.equal(
@@ -457,10 +463,10 @@ test("the homepage plays the four selected cars continuously and loops the recor
         const firstStart = config.openingTracks[0].start;
         for (const [index, track] of config.openingTracks.entries()) {
           // Use shorter charts with gaps to exercise the continuous clock.
-          const start = firstStart + index * 2.7;
+          const start = firstStart + index * 4;
           const offset = start - track.start;
           track.samples = track.samples
-            .filter(({ time }) => time <= track.start + 2)
+            .filter(({ time }) => time <= track.start + 3)
             .map((sample) => ({ ...sample, time: sample.time + offset }));
           track.start = start;
           track.end += offset;
@@ -605,7 +611,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
       );
     }),
   );
-  const card = page.locator('[data-track-card="29"]');
+  const card = page.locator('[data-track-card="2a"]');
   await card.waitFor({ state: "attached" });
   assert.equal(await card.isVisible(), false);
   const hoverBox = async () => {
@@ -633,7 +639,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   await card.waitFor({ state: "hidden" });
   await page.touchscreen.tap(point.x, point.y);
   await page
-    .getByRole("heading", { name: "Track 0029", exact: true })
+    .getByRole("heading", { name: "Track 002a", exact: true })
     .waitFor();
   const loop = page.getByRole("button", { name: "Loop", exact: true });
   assert.equal(await loop.isEnabled(), true);
@@ -649,7 +655,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
   assert.ok(await selectedBox.locator("path").first().getAttribute("d"));
   assert.ok((await zIndex(selectedBox)) > (await zIndex(grannyBadge)));
   const callout = page.locator("[data-stop-minimum-callout]");
-  assert.equal(await callout.locator("text").textContent(), "Min 0 mph");
+  assert.equal(await callout.locator("text").textContent(), "Min 0.02 mph");
   assert.equal(await callout.locator("line").count(), 1);
   assert.equal(await page.locator(homeStatRows).count(), 0);
   const ticks = page.locator("[data-home-track-chart] .stop-time-tick");
@@ -714,11 +720,11 @@ test("home speed cards show the individual track and can return to Grandma", asy
   await hoverBox();
   await card.click();
   await page
-    .getByRole("heading", { name: "Track 0029", exact: true })
+    .getByRole("heading", { name: "Track 002a", exact: true })
     .waitFor();
 });
 
-test("the 30.46 mph homepage track keeps its warning while its caption and effects follow observed speed", async (t) => {
+test("the homepage warning uses the measured peak while the chart uses centre speed", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -765,9 +771,10 @@ test("the 30.46 mph homepage track keeps its warning while its caption and effec
     await plot.locator("[data-stop-maximum-callout] text").textContent(),
     "Max 30.46 mph",
   );
-  const { start, samples } = await page
+  const { start, samples, trackMaximum } = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).openingTracks[0]);
+  assert.equal(formatTrackSpeed(trackMaximum.speed * MPS_TO_MPH), "31.60 mph");
   const check = async (seconds, band, boxColour, active = false, held) => {
     const chart = plot.locator("svg");
     const point = await homeTimelinePoint(chart, seconds - start);
@@ -830,7 +837,7 @@ test("the 30.46 mph homepage track keeps its warning while its caption and effec
   await check(16.05, "human", 0x06b6d4);
   await check(21.66, null, 0x8899a6, false, "30.26 mph");
   await check(18.65, "neighbourhood", 0xf59e0b);
-  await check(20.55, "over", 0xf97316);
+  await check(19.45, "over", 0xf97316);
   await check(21.55, "high", 0xef4444, true);
   await check(16.05, "human", 0x06b6d4);
   await page.evaluate(() => window.seekReplayWithoutTrails(21.66));
@@ -876,7 +883,7 @@ test("home minimum popups follow their box while maximum labels stay on the char
     .evaluate((node) => JSON.parse(node.textContent));
   const { start } = config.featuredTrack;
   const cards = new Map(config.trackCards);
-  const [carStart, , , minimumTime] = cards.get("29");
+  const [carStart, , , minimumTime] = cards.get("3e");
   for (const id of ["t", "1j", "3b", "3g", "1z", "2v", "32"])
     assert.equal(cards.has(id), false, `unexpected replay card for ${id}`);
   const plot = page.locator("[data-home-track-chart]");
@@ -887,21 +894,34 @@ test("home minimum popups follow their box while maximum labels stay on the char
     // where the popup is measured.
     await chart.dispatchEvent("click", { clientX: point.x, clientY: point.y });
   };
-  const minimum = page.locator('[data-track-minimum-popup="29"]');
-  const speed = page.locator('[data-track-card="29"]');
+  const minimum = page.locator('[data-track-minimum-popup="3e"]');
+  const speed = page.locator('[data-track-card="3e"]');
   await seek(minimumTime + 0.8, start);
   assert.equal(await speed.isVisible(), false);
   // Grandma's label can cover the badge at this point in the replay.
   await minimum.press("Enter", { timeout: 6000 });
   await page
-    .getByRole("heading", { name: "Track 0029", exact: true })
+    .getByRole("heading", { name: "Track 003e", exact: true })
     .waitFor();
   await seek(minimumTime - 0.5, carStart);
   assert.equal(await minimum.count(), 0);
   const nearZeroMark = page.locator(
-    '[data-track-speed-milestones="29"][data-near-zero-mark="✅"]',
+    '[data-track-speed-milestones="3e"][data-near-zero-mark="≈0"]',
   );
   await nearZeroMark.waitFor();
+  assert.match(
+    await nearZeroMark.getAttribute("aria-label"),
+    /^Measured near-zero speed, not a verified stop/,
+  );
+  assert.equal(await nearZeroMark.getAttribute("role"), "img");
+  assert.deepEqual(
+    await nearZeroMark.evaluate((mark) => {
+      const cue = getComputedStyle(mark, "::before");
+      return [cue.content, cue.color, cue.backgroundColor];
+    }),
+    ['"≈0"', "rgb(245, 247, 250)", "rgb(39, 45, 54)"],
+  );
+  assert.equal(await page.locator('[data-near-zero-mark="✅"]').count(), 0);
   assert.equal(
     await nearZeroMark.evaluate(
       (mark) => getComputedStyle(mark, "::before").scale,
