@@ -332,8 +332,10 @@ class MetalRenderer: NSObject, MTKViewDelegate {
     }
     private var comparisonBoxes: MTLBuffer?
     private var comparisonTrail: MTLBuffer?
+    private var comparisonDelta: MTLBuffer?
     private var comparisonBoxVertexCount = 0
     private var comparisonTrailVertexCount = 0
+    private var comparisonDeltaVertexCount = 0
 
     // M4: Cluster rendering
     var clusterInstances: MTLBuffer?
@@ -1192,8 +1194,10 @@ class MetalRenderer: NSObject, MTKViewDelegate {
         }
         comparisonBoxes = geometry.flatMap { buffer($0.boxLines) }
         comparisonTrail = geometry.flatMap { buffer($0.trailLines) }
+        comparisonDelta = geometry.flatMap { buffer($0.deltaLines) }
         comparisonBoxVertexCount = (geometry?.boxLines.count ?? 0) / 7
         comparisonTrailVertexCount = (geometry?.trailLines.count ?? 0) / 7
+        comparisonDeltaVertexCount = (geometry?.deltaLines.count ?? 0) / 7
         view?.needsDisplay = true
     }
 
@@ -1204,6 +1208,7 @@ class MetalRenderer: NSObject, MTKViewDelegate {
         let layers = [
             (showBoxes, comparisonBoxes, comparisonBoxVertexCount),
             (showTrails, comparisonTrail, comparisonTrailVertexCount),
+            (true, comparisonDelta, comparisonDeltaVertexCount),
         ]
         // Equal depth lets a coincident B dash be seen on top of A.
         encoder.setDepthStencilState(depth)

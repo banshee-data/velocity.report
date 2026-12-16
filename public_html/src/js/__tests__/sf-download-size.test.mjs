@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { gzipBytes, sfDownloadAssets } from "../../../sf-asset-sizes.cjs";
 import { createDownloadSizeTracker } from "../sf-download-size.js";
@@ -50,6 +51,49 @@ test("game download fallback counts compressed renderer files rather than their 
     entries.some((e) => e.url === "./sf-tunnel-portals.js"),
     "the game imports its tunnel portal module when it starts offline",
   );
+});
+
+test("the offline shell includes every circuit module imported by the driving entry point", () => {
+  const modules = new Set(
+    sfDownloadAssets()
+      .filter((asset) => asset.base === "modules")
+      .map((asset) => asset.url),
+  );
+  for (const file of [
+    "sf-circuit-game.js",
+    "sf-circuit-gamepad.js",
+    "sf-circuit-track.js",
+    "sf-circuit-release.js",
+    "sf-circuit-vehicles.js",
+    "sf-circuit.js",
+    "qrcode-generator-2.0.4.js",
+  ])
+    assert.ok(modules.has(`./${file}`), `precache ${file}`);
+});
+
+test("the offline shell precaches the driving module dependency graph", () => {
+  const entries = new Set(
+    sfDownloadAssets()
+      .filter(({ base }) => base === "modules")
+      .map(({ url }) => url),
+  );
+  const seen = new Set();
+  function check(relative) {
+    if (seen.has(relative)) return;
+    seen.add(relative);
+    const key = relative.startsWith("../") ? relative : "./" + relative;
+    assert.ok(entries.has(key), `precache ${relative}`);
+    if (relative.startsWith("../vendor/")) return;
+    const source = fs.readFileSync(
+      new URL("../" + relative, import.meta.url),
+      "utf8",
+    );
+    for (const [, dependency] of source.matchAll(
+      /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|new URL\(\s*)["'](\.[^"']+\.js)["']/g,
+    ))
+      check(path.posix.join(path.posix.dirname(relative), dependency));
+  }
+  check("sf-drive.js");
 });
 
 test("encoded response bodies replace estimates, excluding headers and expanded bytes", () => {

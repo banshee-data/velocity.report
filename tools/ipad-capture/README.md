@@ -1,19 +1,19 @@
-# velocity.report for iPhone and iPad
+# p-Capture for iPhone and iPad
 
 A foreground field recorder for IPv4 UDP traffic on iOS and iPadOS 16 or later. It listens
 on the selected local address and port range, previews incoming streams, and records one source
 and destination port to a classic PCAP. The default setup captures Hesai Pandar40P point packets
-on UDP port 2369. The Captures directory is excluded from device backups. Export files you want
+on UDP port 2369. Recording folders are excluded from device backups. Export files you want
 to keep.
 
-**velocity.report p-Capture** owns live recording. Open a closed capture in the
+**p-Capture** owns live recording. Open a closed capture in the
 [separate perception app](../ios-perception/README.md) for inspection. The
 [mobile architecture decision](../../docs/ui/ios-capture-and-perception.md) keeps the
 recorder independently installable and gates engine integration on physical iPhone replay.
 
 ## Build and TestFlight
 
-Open the shared **VelocityReport** scheme in Xcode, or run these from the repository root:
+Open the shared **p-Capture** scheme in Xcode, or run these from the repository root:
 
 | Target                | Result                                             |
 | --------------------- | -------------------------------------------------- |
@@ -23,7 +23,7 @@ Open the shared **VelocityReport** scheme in Xcode, or run these from the reposi
 | `make archive-ios`    | Signed release archive without upload              |
 | `make testflight-ios` | Signed archive and internal-only TestFlight upload |
 
-The **VelocityReport** target now builds the recorder as **`report.velocity.pcapture`**
+The **p-Capture** target now builds the recorder as **`report.velocity.pcapture`**
 for both device families. This replaces `report.velocity` for p-Capture. The release
 script uses the new bundle ID by default, and its App Store Connect record is
 **`6842736039`**. Earlier installs under `report.velocity` keep their own app storage.
@@ -70,12 +70,14 @@ for a field session. See [Apple's supported Ethernet adaptors](https://support.a
    in memory. Blue bars show preview traffic. Red bars show traffic arriving during a recording.
    The chart shows up to five seconds of arrival rates in completed 100 ms slots aligned to the
    local clock. Tap the chart to inspect a slot. Faint horizontal marks show an observed zero.
-   Blank slots are gaps in listening. The **Live estimate** dial uses the most recent 100 ms of
-   traffic, including a weighted share of the preceding slot when listening was continuous.
+   Blank slots are gaps in listening. The chart scale leaves 8% above the highest visible bar
+   and falls gradually after a peak leaves the chart. The **Live estimate** dial shows the most
+   recent 100 ms of traffic, including a weighted share of the preceding slot when listening was
+   continuous. It displays compact rates such as 314, 1.4k and 14k.
    **UDP payload size** filters the chart by datagram payload bytes. **Other sizes** groups sizes
    beyond the limit of 16 individually tracked sizes in a preview session.
    Tap **Start capture** once you see the expected traffic. The recorder writes valid Pandar40P
-   point packets in small batches to its **Captures** folder on the device’s internal storage.
+   point packets in small batches to a dated folder on the device’s internal storage.
    The payload-size filter affects the chart only. You can start without selecting a folder.
    Allow Local Network access if iOS or iPadOS prompts.
 3. Tap **Stop capture**, then choose **Stop and save** or **Keep recording**.
@@ -83,12 +85,43 @@ for a field session. See [Apple's supported Ethernet adaptors](https://support.a
    Capture details checks the PCAP. Tap **Save a Copy to Files…**, choose a destination,
    and tap **Save**. The original stays in **Captures**.
    If the export is cancelled or the destination fails, reopen the capture and try again.
-   You can also copy it directly in Files from **On My iPhone** or **On My iPad** → the recorder’s
-   app folder → **Captures**. [Finder File Sharing](https://support.apple.com/en-gb/119585) can copy
-   the same folder over USB.
+   You can also copy it directly from the dated folder in Files under **On My iPhone** or
+   **On My iPad** → **p-Capture**.
 4. Replay the file in velocity.report on the matching UDP port. Headers are reconstructed
    Ethernet/IPv4/UDP. The PCAP records userspace receive times and preserves UDP payloads,
    including sensor timestamps and optional sequence bytes.
+
+## Transfer and delete captures by date
+
+Each run saves directly under **p-Capture** in a `yyyy-mm-dd` folder named for the device’s
+local date when the run started. All parts of a run that crosses midnight stay in that folder.
+
+On a Mac, connect the device, select it in Finder, open **Files**, and expand **p-Capture**.
+Each day is a separate item. Drag a day to the Mac to copy it. To remove a day from the device,
+select it and press Command-Delete after checking the copy. Stop recording before transferring
+or deleting the current day. [Finder File Sharing](https://support.apple.com/en-gb/119585)
+
+In p-Capture, open a day under **Captures**, then open a file (or a part of a split run) and tap
+**Delete File…**. Use **Delete Day…** only after verifying the copied folder. Bulk deletion is
+blocked when the displayed day still includes legacy files outside its dated folder, or when
+the file list changes after the confirmation is opened.
+
+## Update recordings from older versions
+
+Open p-Capture after updating. It moves recordings from its earlier **Captures** folder into
+the new date folders. It uses the capture start time in the recorder’s filename, including for
+interrupted and recovered files. The recorded time is converted to the device’s current time
+zone. Files with no recognised recorder timestamp use their file modification date. Split
+captures keep their part order and saved run duration.
+
+The first p-Capture builds used the separate **velocity.report** app container. Stop any older
+recording, then **copy**, not move, its **Captures** folder out through Files or Finder File
+Sharing. To inspect a capture without importing it, open the exported file with
+**Open Capture from Files…**. To organise the old runs in p-Capture, copy the folder into the
+top level of **p-Capture** and reopen the app. If p-Capture already has a **Captures** folder,
+do not replace it. Back up both folders before reconciling filenames. Verify the dated folders
+and split-run summaries against the export before removing the old app or its files. If a filename already exists in its date folder,
+p-Capture leaves the conflicting original in **Captures** and still moves other recordings.
 
 ## Discover and record another UDP stream
 
@@ -140,7 +173,7 @@ choose a destination such as **On My iPad** or **iCloud Drive**. The originals s
   or battery, including when Low Power Mode is enabled. It releases that request when backgrounded.
   Test display behaviour on the actual device in Low Power Mode before a field session.
 - Expand **Storage** to compare **Available for recording** with **Filesystem free space**.
-  The first figure is Apple's volume estimate for user-requested writes to the Captures folder.
+  The first figure is Apple's volume estimate for user-requested writes to the capture storage.
   The second reports free blocks on that filesystem. The figures can differ as the system
   manages storage. The recorder falls back to the filesystem reading when the estimate is unavailable.
   [Apple's guidance on checking volume capacity](https://developer.apple.com/documentation/foundation/checking-volume-storage-capacity)

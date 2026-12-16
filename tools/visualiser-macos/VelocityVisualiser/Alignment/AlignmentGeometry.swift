@@ -687,6 +687,7 @@ enum ReferenceStyle {
         // A traffic island's outline reads as the kerb it is.
         case .island: return SIMD4(1.00, 0.55, 0.20, 0.95)
         // Operator-marked street use (Gerardus VECTOR-MAP §4.1).
+        case .kerbOverride: return SIMD4(1, 0.65, 0.18, 1)
         case .driveway: return SIMD4(0.75, 1.00, 0.45, 0.95)
         case .parkingSpace: return SIMD4(0.55, 0.75, 1.00, 0.90)
         case .travelLane: return SIMD4(1.00, 1.00, 1.00, 0.60)

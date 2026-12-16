@@ -57,6 +57,8 @@ final class UDPRecorder {
     private let report: (CaptureUpdate) -> Void
     private let capacity: (URL) throws -> CaptureCapacity
     private let uptime: () -> UInt64
+    private let wallTime: () -> Date
+    private let timeZone: TimeZone
     private var readers: [DispatchSourceRead] = []
     private var singleListeningPort: UInt16?
     private var timer: DispatchSourceTimer?
@@ -92,6 +94,8 @@ final class UDPRecorder {
         monitor: PacketMonitor = PacketMonitor(),
         discovery: CaptureDiscovery = CaptureDiscovery(),
         uptime: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+        wallTime: @escaping () -> Date = Date.init,
+        timeZone: TimeZone = .autoupdatingCurrent,
         initialFilter: CaptureFilter = CaptureFilter(),
         trafficReport: ((PacketMonitor) -> Void)? = nil,
         sealedPartReport: ((SealedCapturePart) -> Void)? = nil,
@@ -100,6 +104,8 @@ final class UDPRecorder {
         self.report = report
         self.capacity = capacity
         self.uptime = uptime
+        self.wallTime = wallTime
+        self.timeZone = timeZone
         filter = initialFilter
         self.trafficReport = trafficReport
         self.sealedPartReport = sealedPartReport
@@ -263,26 +269,28 @@ final class UDPRecorder {
         source.resume()
     }
 
-    private func prepareCapture(_ directory: URL, splitFiles: Bool, filter: CaptureFilter, mode: CapturePayloadMode) throws {
+    private func prepareCapture(_ documents: URL, splitFiles: Bool, filter: CaptureFilter, mode: CapturePayloadMode) throws {
         guard let port = filter.port ?? singleListeningPort, stats.boundPorts.contains(port) else {
             throw CaptureError("Choose an available destination UDP port before recording.")
         }
         self.mode = mode
         applyFilter(CaptureFilter(port: port, source: filter.source))
-        try CaptureStorage.prepare(directory)
-        stats.updateStorage(try capacity(directory))
+        try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+        stats.updateStorage(try capacity(documents))
         budget = stats.writableBytes ?? 0
         guard budget >= UInt64(PCAP.header.count) + minimumRecordBytes else {
             throw CaptureError("Free more device storage before starting a capture.")
         }
         let now = uptime()
-        let run = CaptureRunName(startedAt: Date(), mode: mode)
+        let run = CaptureRunName(startedAt: wallTime(), mode: mode)
+        let directory = CaptureStorage.dayDirectory(for: run.startedAt, in: documents, timeZone: timeZone)
+        try CaptureStorage.prepare(directory)
         self.run = run
         self.runStartedAt = now
         self.directory = directory
         self.splitFiles = splitFiles
         try openPart(run.part(1, in: directory), at: now)
-        stats.recordingStartedAt = Date()
+        stats.recordingStartedAt = run.startedAt
         lastBytes = stats.bytes
         lastSample = DispatchTime.now().uptimeNanoseconds
         report(.listening(stats))
@@ -515,6 +523,7 @@ final class UDPRecorder {
         } else if run != nil && problem == nil {
             problem = mode == .pandar40P ? "No Hesai point packets received." : "No matching UDP datagrams received."
         }
+        if let directory, output == nil { try? CaptureStorage.removeEmptyDay(directory) }
         stats.packetsPerSecond = 0
         stats.timeToStop = nil
         let result = CaptureUpdate.finished(stats, output, problem ?? note)

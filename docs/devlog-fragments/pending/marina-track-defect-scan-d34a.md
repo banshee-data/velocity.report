@@ -1,0 +1,1 @@
+- Added a repeatable native-rotation tracker defect scan and a packet-level cluster witness. Used Grandma's Marina passage to separate filter jitter, fitted-box jumps, coasts and identity review evidence, including a frozen clustering-radius sensitivity probe. [Marina track defect audit](../../lidar/operations/marina-grandma-track-defect-audit.md)

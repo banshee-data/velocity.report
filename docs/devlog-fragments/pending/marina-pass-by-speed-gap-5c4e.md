@@ -1,0 +1,1 @@
+- Kept rounded bumper-fallback samples in the speed trace while preserving the existing near-zero badges and scored minima, and [traced both cases in the Marina replay](../../lidar/operations/marina-bumper-stop-study.md#speed-graph-coverage-through-a-pass-by).

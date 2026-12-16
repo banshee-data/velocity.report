@@ -62,10 +62,80 @@ stride-one scene export also matched all 128,979 published track rows on geometr
 classification and coast flags after accounting for export-local IDs. The flags leave the
 baseline measurements in place, including the affected speed minimum.
 
-The seven frames establish recall only on the known development incident. The other flags
-are candidates for return-level review. One scene supplies neither fleet-wide precision nor
-a basis to promote enforcement. The 0.8 s age limit deliberately bounds how long an
-independent footprint can support a flag.
+The seven frames establish recall on the known development incident. The 0.8 s age limit
+bounds how long an independent footprint can support a flag.
+
+## Return-level review
+
+Of the **244 other flagged clusters**, **111 joined returns from two distinct road users**,
+**70 came from a single vehicle**, and **63 remained unresolved**. The 111 confirmed clusters
+occurred in 35 review windows. Seven of those windows (15 clusters) involved two vehicles.
+Most other confirmed clusters involved compact road users such as pedestrians and cyclists.
+
+| Finding                                 | Review windows | Distinct flagged clusters | Owner–peer flags |
+| --------------------------------------- | -------------: | ------------------------: | ---------------: |
+| Two distinct road users                 |             35 |                       111 |              111 |
+| One vehicle                             |             14 |                        70 |               74 |
+| Unresolved                              |             20 |                        63 |               63 |
+| **Total outside the known `001b` pair** |         **69** |                   **244** |          **248** |
+
+Including the seven previously confirmed `001b` clusters gives 118 confirmed clusters out of
+251 flagged across the capture. Within the 244 additional clusters, the confirmed count is
+45.5%. Even if all 63 unresolved clusters were real merges, the count would be 174 of 244
+(71.3%). These bounds describe this flagged set. The review used one development recording
+and one reviewer. It supplies no estimate of recall beyond the known example, because
+unflagged detections were outside the review.
+
+### Review method
+
+The unit of review was one L4 cluster in one native LiDAR rotation. Grouping flags by
+unordered track pair with a gap of up to three rotations produced 71 windows, including the
+two known `001b` windows. These windows organise the review. A road-user pair can appear in
+several windows, and a cluster can appear in more than one pair. Four clusters in windows
+40 and 41 each generated two flags and are counted once in the cluster column.
+
+The review used foreground XYZ returns saved by the full-rate shadow VRLOG. The filter
+sidecar and VRLOG were joined by capture timestamp. The recorded height-band and DBSCAN
+settings reconstructed L4 membership. The review examined the flagged detections and up
+to ten rotations on either side, covering 1,351 distinct rotations. I compared plan and
+elevation views of the flagged cluster with the adjacent returns. Where the geometry was
+ambiguous, I compared returns in fixed sensor coordinates and followed the observed motion
+over longer track histories. Track IDs located the observations. A merge required two
+coherent bodies distinguishable in the returns. A continuous single vehicle envelope across
+neighbouring rotations supports the single-vehicle label. Sparse lobes, coasted boxes and
+two track IDs alone leave ownership unresolved.
+
+For 250 of 251 flagged clusters, the reconstruction matched the recorded return count and
+the observation centroid within 0.006 mm. At native rotation 16653 (window 36), the recorded
+cluster had 47 returns and the nearest reconstructed cluster had 39. The original membership
+could not be established from the foreground recording, so this flag is unresolved. Plots,
+the per-window labels and the reconstructed points are retained in the run's local
+`return-review` directory. These are LiDAR-based adjudications without independent field
+ground truth.
+
+### Cases that affect enforcement
+
+Window numbers below are chronological within this audit and include the two known windows
+(2–3). They identify groups of repeated flags, so a long encounter does not count as several
+independent examples.
+
+| Finding                                    | Windows                                                 | Distinct clusters | Return evidence                                                                                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Two vehicles                               | 1, 44, 56, 58, 62–64                                    |                15 | Separate vehicle outlines joined in one cluster. At 962.624 s the two outlines shared a 490-return cluster and separated again.                                                                  |
+| Two upright bodies on the eastern sidewalk | 11–24                                                   |                47 | The returns showed two upright bodies about 1.4–1.5 m apart. One track pair, sequences 350 and 297, accounted for 39 of these clusters.                                                          |
+| Other distinct road users                  | 25–26, 29–32, 45, 49–52, 57, 60–61                      |                49 | Compact bodies could be followed on distinct paths. The returns included overtakes and opposing motion.                                                                                          |
+| One vehicle                                | 4, 6, 33, 37–38, 46–47, 65–68                           |                46 | Two track footprints covered different parts of the same moving outline. Before and after the flag, the returns followed the same flank or envelope.                                             |
+| One long vehicle                           | 35, 40–41                                               |                24 | The returns formed a single long, tall envelope. The flagged spans reached about 8 m long and the height span exceeded 3 m. Windows 40 and 41 covered the same passage and shared four clusters. |
+| Unresolved                                 | 5, 7–10, 27–28, 34, 36, 39, 42–43, 48, 53–55, 59, 69–71 |                63 | The returns were too sparse to separate ownership, a lobe could have belonged to fixed scene geometry, or the recorded membership could not be recovered.                                        |
+
+Keep the guard in shadow mode. Withholding every flagged assignment would withhold 70
+detections that the returns show belonged to a single vehicle, including long vehicles
+with separate front and rear track hypotheses. At 536.724 s, for example, the flagged
+366-return cluster spans 8.2 m and follows the same tall outline as the adjacent rotations.
+Before an enforcement trial, test whether recent independent observations follow one
+coherent vehicle envelope and use that evidence to rule out those flags. Carry the known `001b` merges, the single-vehicle cases,
+and the sparse cases into validation on another capture. Measure what withholding does to
+continuity and speed as well as how often the detector flags a true merge.
 
 ## Evidence and provenance
 
@@ -82,6 +152,9 @@ independent footprint can support a flag.
 | Admitted development receipt        | `a156ab4f-5edc-4d6e-9346-3b443bf9c4a7`, policy digest `sha256:0e88cc99edfff1f1bba6c82046b8f4367d71b3685fefad3656bc31e23ba10bc9` |
 | Run-local cohort manifest SHA-256   | `4b40c8696d40ea43ddbe94ef83862358f2b198aa90be0f5d1028b4d996a516d6`                                                              |
 | Local evidence directory            | `marina-shared-detection-shadow-20261209` on the attached LiDAR volume.                                                         |
+
+The return-review label ledger has SHA-256
+`c347f8f0f9198d656481fce14329cf8d17cba324b2eeb0bda94c4268ab978421`.
 
 The first request was refused because the committed registry identified the earlier Marina
 PCAP and lacked the full PCAPNG digest used by the homepage. The run-local manifest adds only

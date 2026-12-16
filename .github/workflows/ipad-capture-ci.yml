@@ -1,4 +1,4 @@
-name: iOS capture CI
+name: p-Capture CI
 
 on:
   pull_request:
@@ -47,11 +47,12 @@ jobs:
       - name: Check supported devices and embedded provenance
         shell: bash
         run: |
-          app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/VelocityReport.app
+          app=tools/ipad-capture/.build/Build/Products/Release-iphonesimulator/p-Capture.app
           perception=tools/ios-perception/.build/Build/Products/Release-iphoneos/VelocityPerception.app/Info.plist
           [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$perception")" == '[1,2]' ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$perception")" == "report.velocity" ]]
           info="$app/Info.plist"
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$info")" == "p-Capture" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" == "report.velocity.pcapture" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$info")" == "16.0" ]]
           [[ "$(/usr/bin/plutil -extract UIDeviceFamily json -o - "$info")" == '[1,2]' ]]

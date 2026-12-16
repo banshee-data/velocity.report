@@ -158,10 +158,12 @@ enum RecorderSmoke {
         try validateUDPDiscovery(in: directory)
         try validateSplit(in: directory, payloads: payloads, destination: &destination, peer: peer, splitFiles: true)
         try validateSplit(in: directory, payloads: payloads, destination: &destination, peer: peer, splitFiles: false)
+        try validateCaptureLibrary(in: directory)
+        try validateLegacyMigration(in: directory)
         try validateFiles(in: directory, payload: payloads[0])
         try PCAPNGSmoke.validate(in: directory)
         try validateAfterTermination(in: directory, payload: payloads[0], destination: &destination, peer: peer)
-        print("UDP preview/discovery, filtered captures, five-minute splitting, capture grouping, Pandar loopback, checkpoints, storage estimates and cutoff, background save, PCAP/PCAPNG validation, timeline and process-death recovery passed.")
+        print("UDP preview/discovery, filtered captures, five-minute splitting, date folders, legacy migration and deletion, compact rates and chart scale, Pandar loopback, checkpoints, storage estimates and cutoff, background save, PCAP/PCAPNG validation, timeline and process-death recovery passed.")
     }
 
     private static func validateFieldControls() {
@@ -189,6 +191,7 @@ enum RecorderSmoke {
         precondition(timeline.width > 1 && timeline.bins.reduce(0) { $0 + $1.count } == 1)
 
         validateLivePacketWindow()
+        validateRatePresentation()
 
         let raw: UInt64 = 28_000_000_000
         let preferred = CaptureCapacity.resolve(importantUsageBytes: 512_000_000_000, fileSystemBytes: raw)
@@ -299,6 +302,26 @@ enum RecorderSmoke {
     private static func observedCounts(_ monitor: PacketMonitor, filter: PacketSizeFilter = .all) -> [PacketMonitor.Counts] {
         guard let window = monitor.window(filter: filter) else { return [] }
         return window.completed.compactMap(\.counts) + [window.current].compactMap { $0 }
+    }
+
+    private static func validateRatePresentation() {
+        let date = Date(timeIntervalSince1970: 1_000)
+        var scale = PacketRateScale()
+        scale.update(peak: 2_010, at: date)
+        let peak = scale.ceiling
+        precondition(peak > 2_010 && peak < 2_200)
+        scale.update(peak: 1_000, at: date.addingTimeInterval(0.1))
+        precondition(scale.ceiling < peak && scale.ceiling > 2_150)
+        scale.update(peak: 1_000, at: date.addingTimeInterval(8))
+        precondition(abs(scale.ceiling - (peak + 1_080) / 2) < 0.001)
+        scale.update(peak: 14_000, at: date.addingTimeInterval(8.1))
+        precondition(scale.ceiling > 14_000 && scale.ceiling < 15_200)
+
+        let english = Locale(identifier: "en_US")
+        for (rate, expected) in [(0.0, "0"), (314, "314"), (999, "999"), (999.5, "1k"),
+            (1_400, "1.4k"), (14_000, "14k"), (14_230, "14.2k"), (999_500, "1M")] {
+            precondition(PacketRateScale.compactRate(rate, locale: english) == expected)
+        }
     }
 
     private static func validateCaptureHealth() {
@@ -610,9 +633,14 @@ enum RecorderSmoke {
         let finished = DispatchSemaphore(value: 0)
         let sealLock = NSLock()
         var sealedParts: [SealedCapturePart] = []
-        let recorder = UDPRecorder(uptime: { clock.now() }, sealedPartReport: { part in
-            sealLock.withLock { sealedParts.append(part) }
-        }) { update in
+        let start = try Date.ISO8601FormatStyle().parse("2026-12-10T07:59:00Z")
+        let pacific = TimeZone(identifier: "America/Los_Angeles")!
+        let recorder = UDPRecorder(
+            uptime: { clock.now() },
+            wallTime: { start.addingTimeInterval(Double(clock.now()) / 1_000_000_000) },
+            timeZone: pacific,
+            sealedPartReport: { part in sealLock.withLock { sealedParts.append(part) } }
+        ) { update in
             switch update {
             case .preview: preconditionFailure("Direct capture should not enter preview")
             case .listening: ready.signal()
@@ -666,6 +694,10 @@ enum RecorderSmoke {
         let sealed = sealLock.withLock { sealedParts }
         precondition(sealed.map(\.packetCount) == (splitFiles ? [1, 2] : [3]))
         let files = try visibleFiles(in: directory)
+        let day = directory.appendingPathComponent("2026-12-09", isDirectory: true).standardizedFileURL
+        let datedFolders = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        precondition(datedFolders == ["2026-12-09"])
+        precondition(files.allSatisfy { $0.deletingLastPathComponent().path == day.path })
         let groups = CaptureLibraryEntry.group(Array(files.reversed()))
         precondition(groups.count == 1)
         let group = groups[0]
@@ -686,7 +718,7 @@ enum RecorderSmoke {
         if splitFiles {
             precondition(CaptureLibraryEntry.group(Array(group.files.dropLast()))[0].missingParts)
             let run = parts[0].run
-            let partial = run.part(3, in: directory)
+            let partial = run.part(3, in: day)
             try Data(contentsOf: group.files[0]).write(to: partial)
             let recovered = try CaptureStorage.recover(partial).0
             precondition(CapturePartName(url: recovered)?.run.id == run.id)
@@ -737,7 +769,129 @@ enum RecorderSmoke {
     }
 
     private static func visibleFiles(in directory: URL) throws -> [URL] {
-        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        try CaptureStorage.days(in: directory).flatMap(\.files)
+    }
+
+    private static func validateCaptureLibrary(in root: URL) throws {
+        let documents = root.appendingPathComponent("shared-documents", isDirectory: true).standardizedFileURL
+        let timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let before = try Date.ISO8601FormatStyle().parse("2026-12-10T07:59:59Z")
+        let after = before.addingTimeInterval(1)
+        let firstDay = CaptureStorage.dayDirectory(for: before, in: documents, timeZone: timeZone)
+        let nextDay = CaptureStorage.dayDirectory(for: after, in: documents, timeZone: timeZone)
+        let legacy = documents.appendingPathComponent("Captures", isDirectory: true)
+        let appFolders = [firstDay, nextDay, legacy]
+        for folder in appFolders { try CaptureStorage.prepare(folder) }
+        precondition(firstDay.lastPathComponent == "2026-12-09" && nextDay.lastPathComponent == "2026-12-10")
+
+        let run = CaptureRunName(startedAt: before)
+        let first = run.part(1, in: firstDay).deletingPathExtension().appendingPathExtension("pcap")
+        let second = run.part(2, in: firstDay)
+        let later = CaptureRunName(startedAt: after).part(1, in: nextDay)
+        let old = CaptureRunName(startedAt: before).part(1, in: legacy)
+        let unrelated = legacy.appendingPathComponent("notes.txt")
+        let exportedCopy = documents.appendingPathComponent(first.lastPathComponent)
+        for file in [first, second, later, old, unrelated, exportedCopy] { try PCAP.header.write(to: file) }
+        try run.saveSummary(elapsed: 60, parts: 2, in: firstDay)
+
+        var days = try CaptureStorage.days(in: documents, timeZone: timeZone)
+        precondition(days.map(\.id) == ["2026-12-10", "2026-12-09"])
+        precondition(Set(days[1].files) == [first, second, old])
+        precondition(days[1].captures.contains { $0.duration == 60 && !$0.missingParts })
+
+        try CaptureStorage.delete([first], in: documents)
+        days = try CaptureStorage.days(in: documents, timeZone: timeZone)
+        precondition(Set(days[1].files) == [second, old])
+        precondition(days[1].captures.contains { $0.duration == 60 && $0.missingParts })
+        precondition(days[0].files == [later])
+
+        do {
+            try CaptureStorage.deleteDay(days[1], in: documents, timeZone: timeZone)
+            preconditionFailure("Bulk deletion accepted a day split between dated and legacy folders")
+        } catch is CaptureError {}
+        precondition(FileManager.default.fileExists(atPath: second.path))
+        precondition(FileManager.default.fileExists(atPath: old.path))
+
+        let beforeFilesChanged = days[1]
+        try CaptureStorage.delete([old], in: documents)
+        days = try CaptureStorage.days(in: documents, timeZone: timeZone)
+        do {
+            try CaptureStorage.deleteDay(beforeFilesChanged, in: documents, timeZone: timeZone)
+            preconditionFailure("Bulk deletion accepted an out-of-date confirmation")
+        } catch is CaptureError {}
+        precondition(FileManager.default.fileExists(atPath: second.path))
+        try CaptureStorage.deleteDay(days[1], in: documents, timeZone: timeZone)
+        days = try CaptureStorage.days(in: documents, timeZone: timeZone)
+        precondition(days.map(\.id) == ["2026-12-10"] && days[0].files == [later])
+        precondition(!FileManager.default.fileExists(atPath: firstDay.path))
+        precondition(FileManager.default.fileExists(atPath: unrelated.path))
+        precondition(FileManager.default.fileExists(atPath: exportedCopy.path))
+
+        // Finder exposes the dated directories independently at the shared root.
+        let localCopy = root.appendingPathComponent("copied-day", isDirectory: true)
+        try FileManager.default.copyItem(at: nextDay, to: localCopy)
+        let copies = try FileManager.default.contentsOfDirectory(atPath: localCopy.path)
+        precondition(copies == [later.lastPathComponent])
+        try FileManager.default.removeItem(at: nextDay)
+        days = try CaptureStorage.days(in: documents, timeZone: timeZone)
+        precondition(days.isEmpty && FileManager.default.fileExists(atPath: localCopy.path))
+    }
+
+    private static func validateLegacyMigration(in root: URL) throws {
+        let documents = root.appendingPathComponent("upgrade-documents", isDirectory: true).standardizedFileURL
+        let legacy = documents.appendingPathComponent("Captures", isDirectory: true)
+        let pacific = TimeZone(identifier: "America/Los_Angeles")!
+        let start = try Date.ISO8601FormatStyle().parse("2026-12-10T07:59:50Z")
+        let day = CaptureStorage.dayDirectory(for: start, in: documents, timeZone: pacific)
+        try CaptureStorage.prepare(legacy)
+        try CaptureStorage.prepare(day)
+
+        let early = "hesai-2026-12-10T075950Z-A1B2C3D4"
+        let oldFiles = ["\(early).pcap", "\(early).partial", "\(early).recovered.pcap"]
+        for name in oldFiles {
+            let file = legacy.appendingPathComponent(name)
+            try PCAP.header.write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(600)], ofItemAtPath: file.path)
+        }
+        let run = CaptureRunName(startedAt: start, mode: .udp)
+        let first = run.part(1, in: day).deletingPathExtension().appendingPathExtension("pcap")
+        let second = run.part(2, in: legacy)
+        try PCAP.udpHeader.write(to: first)
+        try PCAP.udpHeader.write(to: second)
+        try run.saveSummary(elapsed: 650, parts: 2, in: legacy)
+        // Simulate a restart after the summary and first part have already moved.
+        try run.saveSummary(elapsed: 650, parts: 2, in: day)
+
+        let conflict = day.appendingPathComponent(oldFiles[0])
+        let conflictData = Data("different contents".utf8)
+        try conflictData.write(to: conflict)
+        do {
+            try CaptureStorage.migrateLegacy(in: documents, timeZone: pacific)
+            preconditionFailure("Migration failed to report a filename conflict")
+        } catch is CaptureError {}
+        let unchanged = try Data(contentsOf: conflict)
+        precondition(unchanged == conflictData)
+        precondition(FileManager.default.fileExists(atPath: legacy.appendingPathComponent(oldFiles[0]).path))
+        for name in oldFiles.dropFirst() {
+            precondition(FileManager.default.fileExists(atPath: day.appendingPathComponent(name).path))
+        }
+        let migrated = try CaptureStorage.days(in: documents, timeZone: pacific)
+        let split = migrated.flatMap(\.captures).first { $0.duration == 650 }
+        precondition(split?.files.map(\.lastPathComponent) == [first.lastPathComponent, second.lastPathComponent])
+        precondition(split?.estimatedDuration == false && split?.missingParts == false)
+        precondition(run.summary(in: legacy) == nil)
+
+        try FileManager.default.removeItem(at: conflict)
+        try CaptureStorage.migrateLegacy(in: documents, timeZone: pacific)
+        try CaptureStorage.migrateLegacy(in: documents, timeZone: pacific)
+        precondition(!FileManager.default.fileExists(atPath: legacy.path))
+        let days = try CaptureStorage.days(in: documents, timeZone: pacific)
+        precondition(days.map(\.id) == ["2026-12-09"])
+        precondition(days[0].files.count == 5)
+        for name in oldFiles {
+            let contents = try Data(contentsOf: day.appendingPathComponent(name))
+            precondition(contents == PCAP.header)
+        }
     }
 
     private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
@@ -837,7 +991,7 @@ enum RecorderSmoke {
         precondition(kill(process.processIdentifier, SIGKILL) == 0)
         process.waitUntilExit()
         precondition(process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGKILL)
-        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let files = try visibleFiles(in: directory)
         let partial = files.first { $0.pathExtension == "partial" }!
         let interrupted = CaptureLibraryEntry.group([partial])[0]
         precondition(interrupted.estimatedDuration && interrupted.isInterrupted && interrupted.duration != nil)

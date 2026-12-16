@@ -13,6 +13,15 @@ struct ComparisonSourceFrame: Equatable, Sendable {
     let coordinateFrame: ComparisonCoordinateFrame?
     let packetKeys: [UInt64]
 
+    init(recorded frame: Velocity_Visualiser_V1_FrameBundle, headerSHA: String) {
+        rotation = ComparisonRotation(frameID: frame.frameID, timestampNanos: frame.timestampNs)
+        recordingHeaderSHA = headerSHA
+        sensorID = frame.sensorID
+        coordinateFrame =
+            frame.hasCoordinateFrame ? ComparisonCoordinateFrame(frame.coordinateFrame) : nil
+        packetKeys = frame.pointCloud.packetKeys
+    }
+
     init?(_ frame: FrameBundle) {
         guard frame.frameType != .background, let playback = frame.playbackInfo,
             playback.sourceMode == .vrlog, !playback.recording,
@@ -67,6 +76,8 @@ struct ComparisonRecordingInfo: Sendable {
 }
 
 enum ComparisonSample: Sendable {
+    static let exactRotationLabel = "Exact rotation · packet keys agree"
+
     case matched(ComparisonGeometry)
     case noRotation
     case differentCoordinates
@@ -76,7 +87,7 @@ enum ComparisonSample: Sendable {
 
     var label: String {
         switch self {
-        case .matched: return "Exact rotation · packet keys agree"
+        case .matched: return Self.exactRotationLabel
         case .noRotation: return "B has no frame at this rotation"
         case .differentCoordinates: return "Sensor or coordinate frame differs"
         case .differentPackets: return "Recorded capture packets differ"
@@ -186,36 +197,113 @@ actor ComparisonRecording {
         if hasSecurityScope { directory.stopAccessingSecurityScopedResource() }
     }
 
-    func sample(
-        for baseline: ComparisonSourceFrame, dashSupport: Bool = false
-    ) throws -> ComparisonSample {
-        guard let entries = index[baseline.rotation] else { return .noRotation }
+    private enum FrameMatch: Sendable {
+        case frame(Velocity_Visualiser_V1_FrameBundle)
+        case unavailable(ComparisonSample)
+    }
+
+    private func indexedFrame(_ rotation: ComparisonRotation) throws -> FrameMatch {
+        guard let entries = index[rotation] else { return .unavailable(.noRotation) }
         // A background snapshot can share an index instant. Never pick an
         // arbitrary foreground frame when a recording has duplicate rotations.
-        guard entries.count <= 8 else { return .duplicateRotation }
+        guard entries.count <= 8 else { return .unavailable(.duplicateRotation) }
         var recorded: Velocity_Visualiser_V1_FrameBundle?
         for entry in entries {
             try Task.checkCancellation()
             let frame = try readFrame(entry)
             guard frame.frameType != .background else { continue }
-            guard recorded == nil else { return .duplicateRotation }
+            guard recorded == nil else { return .unavailable(.duplicateRotation) }
             recorded = frame
         }
-        guard let frame = recorded else { return .noRotation }
-        guard frame.timestampNs == baseline.rotation.timestampNanos,
-            frame.frameID == baseline.rotation.frameID
-        else { throw ReadError.invalidFrame }
-        guard !baseline.sensorID.isEmpty, frame.sensorID == baseline.sensorID,
-            frame.hasCoordinateFrame, let coordinates = baseline.coordinateFrame,
-            coordinates.isIdentified,
-            ComparisonCoordinateFrame(frame.coordinateFrame) == coordinates
-        else { return .differentCoordinates }
-        guard frame.hasPointCloud, !frame.pointCloud.packetKeys.isEmpty,
-            !baseline.packetKeys.isEmpty
-        else { return .missingPackets }
-        guard frame.pointCloud.packetKeys == baseline.packetKeys else { return .differentPackets }
-        return .matched(ComparisonGeometry(frame: frame, dashSupport: dashSupport))
+        guard let frame = recorded else { return .unavailable(.noRotation) }
+        guard frame.timestampNs == rotation.timestampNanos, frame.frameID == rotation.frameID else {
+            throw ReadError.invalidFrame
+        }
+        return .frame(frame)
     }
+
+    private func alignedFrame(to baseline: ComparisonSourceFrame) throws -> FrameMatch {
+        let indexed = try indexedFrame(baseline.rotation)
+        guard case .frame(let frame) = indexed else { return indexed }
+        let candidate = ComparisonSourceFrame(recorded: frame, headerSHA: headerSHA)
+        guard !baseline.sensorID.isEmpty, candidate.sensorID == baseline.sensorID,
+            let coordinates = baseline.coordinateFrame, coordinates.isIdentified,
+            candidate.coordinateFrame == coordinates
+        else { return .unavailable(.differentCoordinates) }
+        guard !candidate.packetKeys.isEmpty, !baseline.packetKeys.isEmpty else {
+            return .unavailable(.missingPackets)
+        }
+        guard candidate.packetKeys == baseline.packetKeys else {
+            return .unavailable(.differentPackets)
+        }
+        return indexed
+    }
+
+    func source(at rotation: ComparisonRotation) throws -> ComparisonSourceFrame? {
+        guard case .frame(let frame) = try indexedFrame(rotation) else { return nil }
+        return ComparisonSourceFrame(recorded: frame, headerSHA: headerSHA)
+    }
+
+    func sample(
+        for baseline: ComparisonSourceFrame, dashSupport: Bool = false
+    ) throws -> ComparisonSample {
+        switch try alignedFrame(to: baseline) {
+        case .frame(let frame):
+            return .matched(ComparisonGeometry(frame: frame, dashSupport: dashSupport))
+        case .unavailable(let sample): return sample
+        }
+    }
+
+    /// Load only a small centred window for one explicitly accepted pair. Each
+    /// B row independently verifies the same capture inputs and exact rotation.
+    func deltaInputs(
+        around active: ComparisonSourceFrame, pair: ComparisonDeltaPair,
+        comparedTo candidate: ComparisonRecording
+    ) async throws -> [ComparisonDeltaInput] {
+        guard try source(at: active.rotation) == active else {
+            throw ComparisonEvidence.ReadError.wrongRecording
+        }
+        let centre = active.rotation.frameID
+        let grouped = Dictionary(
+            grouping: index.keys.filter {
+                absDistance($0.frameID, centre) <= ComparisonDeltaWindow.radius
+            }, by: \.frameID)
+        var inputs: [ComparisonDeltaInput] = []
+        for id in grouped.keys.sorted() {
+            try Task.checkCancellation()
+            guard let keys = grouped[id], keys.count == 1, let rotation = keys.first,
+                case .frame(let frame) = try indexedFrame(rotation)
+            else { continue }
+            let identity = ComparisonSourceFrame(recorded: frame, headerSHA: headerSHA)
+            guard identity.sensorID == active.sensorID,
+                identity.coordinateFrame == active.coordinateFrame
+            else {
+                inputs.append(
+                    .init(
+                        rotation: rotation,
+                        alignmentIssue: "A coordinate frame changed in this window"))
+                continue
+            }
+            guard frame.hasTracks else {
+                inputs.append(.init(rotation: rotation, alignmentIssue: "A has no track payload"))
+                continue
+            }
+            let a = ComparisonAnchorSet(frame.tracks, at: rotation.timestampNanos).points[pair.a]
+            switch try await candidate.alignedFrame(to: identity) {
+            case .frame(let b):
+                let anchor =
+                    b.hasTracks
+                    ? ComparisonAnchorSet(b.tracks, at: rotation.timestampNanos).points[pair.b]
+                    : nil
+                inputs.append(.init(rotation: rotation, a: a, b: anchor))
+            case .unavailable(let reason):
+                inputs.append(.init(rotation: rotation, a: a, alignmentIssue: reason.label))
+            }
+        }
+        return inputs
+    }
+
+    private func absDistance(_ a: UInt64, _ b: UInt64) -> UInt64 { max(a, b) - min(a, b) }
 
     struct Presentation: Sendable {
         let status: String
@@ -224,24 +312,33 @@ actor ComparisonRecording {
         var trackCount: Int? = nil
         var trailCount: Int? = nil
         var change: ComparisonChange? = nil
+        var anchors: ComparisonAnchorSet? = nil
     }
 
     func presentation(
         for target: ComparisonSourceFrame, baselineTracks: TrackSet?, mode: ComparisonMode,
         hiddenTrackIDs: Set<String> = []
     ) throws -> Presentation {
-        let sample = try sample(for: target, dashSupport: mode == .overlap)
-        guard case .matched(let geometry) = sample else {
-            return Presentation(status: sample.label)
+        let frame: Velocity_Visualiser_V1_FrameBundle
+        switch try alignedFrame(to: target) {
+        case .frame(let value): frame = value
+        case .unavailable(let reason): return Presentation(status: reason.label)
         }
-        guard geometry.hasTracks else {
+        guard frame.hasTracks else {
             return Presentation(
                 status: "Exact rotation · B track output unavailable", exactRotation: true)
         }
+        if mode == .delta {
+            return Presentation(
+                status: ComparisonSample.exactRotationLabel, exactRotation: true,
+                anchors: ComparisonAnchorSet(frame.tracks, at: target.rotation.timestampNanos))
+        }
+        let geometry = ComparisonGeometry(frame: frame, dashSupport: mode == .overlap)
         var presentation = Presentation(
-            status: sample.label, exactRotation: true, trackCount: geometry.trackCount,
-            trailCount: geometry.trailCount)
+            status: ComparisonSample.exactRotationLabel, exactRotation: true,
+            trackCount: geometry.trackCount, trailCount: geometry.trailCount)
         switch mode {
+        case .delta: break
         case .overlap: presentation.overlay = geometry.overlap()
         case .diff:
             if let baselineTracks,

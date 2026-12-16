@@ -4,6 +4,7 @@
 Fetch active segments with classcode in (1,2,3), selecting cnn,classcode,line
 and ordering by cnn. Pass the response file and output path as arguments.
 """
+
 import json
 import math
 import sys
@@ -38,7 +39,11 @@ def arterials(data):
         geo = feature["geometry"]
         if not geo:
             continue
-        parts = geo["coordinates"] if geo["type"] == "MultiLineString" else [geo["coordinates"]]
+        parts = (
+            geo["coordinates"]
+            if geo["type"] == "MultiLineString"
+            else [geo["coordinates"]]
+        )
         for line in parts:
             if len(line) < 2:
                 continue
@@ -50,14 +55,23 @@ def arterials(data):
         raise ValueError("No arterial geometry in the input")
     return {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {"source": SOURCE, "licence": "PDDL-1.0", "classes": [1, 2, 3]},
-            "geometry": {"type": "MultiLineString", "coordinates": lines},
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "source": SOURCE,
+                    "licence": "PDDL-1.0",
+                    "classes": [1, 2, 3],
+                },
+                "geometry": {"type": "MultiLineString", "coordinates": lines},
+            }
+        ],
     }
 
 
 if __name__ == "__main__":
     source, output = map(Path, sys.argv[1:])
-    output.write_text(json.dumps(arterials(json.loads(source.read_text())), separators=(",", ":")) + "\n")
+    output.write_text(
+        json.dumps(arterials(json.loads(source.read_text())), separators=(",", ":"))
+        + "\n"
+    )

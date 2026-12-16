@@ -1,0 +1,2 @@
+- Checked curb-ramp neighbourhoods for the two pending registrations and matched city striping sheets to the Scott–Clay, Union–Webster and Broadway–Steiner approaches in the [survey crosswalk ledger](../../lidar/operations/survey-crosswalk-inventory.md#broadwaysteiner-and-unionwebster-curb-ramp-check).
+- Tested three additional packet windows at Embarcadero–Broadway and recorded the rail-side terminal gaps in the [crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#remaining-embarcaderobroadway-carriageways).

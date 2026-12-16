@@ -1535,6 +1535,7 @@ export async function mountScenePlayer({
   // streets, walls, and ground, already in the sensor's frame. A
   // scene without the file, or with one that cannot be read, plays as it did,
   // and its switch stays hidden.
+  let authoritativeCrosswalks;
   let vectorGroup = null;
   let vectorsPlacement = null;
   let roadAlignment = null;
@@ -1551,6 +1552,7 @@ export async function mountScenePlayer({
       return null;
     });
     if (collection) {
+      authoritativeCrosswalks = collection.crosswalks;
       vectorsPlacement = collection.placement;
       sceneCamera.setGeometry(collection);
       buildingMask = createBuildingMask(collection);
@@ -1694,9 +1696,15 @@ export async function mountScenePlayer({
   // describe a circuit anybody asked for.
   const hasReviewedElevation = isOrbitElevation(ui.orbitElevationDeg);
   const useLevelOrbit = hasReviewedElevation || ui.orbitPreview;
-  flight = createSceneFlight({ vantages });
+  flight = createSceneFlight({
+    vantages,
+    circuitSeconds: ui.orbitCircuitSeconds,
+  });
   if (useLevelOrbit && !flight.path.length)
-    flight = createSceneFlight({ vantages: [{ ...vantages[0], fly: true }] });
+    flight = createSceneFlight({
+      vantages: [{ ...vantages[0], fly: true }],
+      circuitSeconds: ui.orbitCircuitSeconds,
+    });
   const canFly = !ui.fixedCamera && (flight.path.length > 1 || useLevelOrbit);
   let orbitElevationDeg = hasReviewedElevation
     ? ui.orbitElevationDeg
@@ -1737,7 +1745,10 @@ export async function mountScenePlayer({
     scene.add(mesh);
     return mesh;
   }
-  let crosswalkPaint = buildCrosswalks(ui.crosswalkPaint);
+  let crosswalkPaint = buildCrosswalks(
+    authoritativeCrosswalks?.flatMap(({ paint = [] }) => paint) ??
+      ui.crosswalkPaint,
+  );
   const crosswalkLabel = ui.crosswalkToggle?.closest("label");
   if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
   function updateCrosswalkVisibility() {
@@ -3620,6 +3631,7 @@ export async function mountScenePlayer({
   }
 
   session.interaction = {
+    authoritativeCrosswalks,
     trackAt,
     setSpeedMinima,
     setSpeedMilestones(hits) {
@@ -3816,7 +3828,6 @@ export async function mountScenePlayer({
     const {
       panel,
       toggle,
-      acceptButton,
       cornerToggle,
       cornerDivider,
       cutawayToggle,
@@ -3827,7 +3838,7 @@ export async function mountScenePlayer({
       placementURL,
       controlPointsToggle,
       cameraSelect: selector,
-      clickThrough,
+      defaultVisible,
     } = ui.scenery;
     const placement = vectorsPlacement
       ? fetch(placementURL, { signal })
@@ -3851,8 +3862,7 @@ export async function mountScenePlayer({
         scenery = controller.mountSceneScenery({
           panel,
           toggle,
-          acceptButton,
-          clickThrough,
+          defaultVisible,
           autoStart: !staged,
           cornerToggle,
           cornerDivider,

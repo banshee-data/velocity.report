@@ -1,0 +1,2067 @@
+# Crosswalk review for the street surveys
+
+This review records where dated imagery shows crossing paint, which survey placements
+support a saved crossing, and what evidence each remaining approach needs. Arrow-worker
+is the canonical Gerardus store.
+
+## Current coverage
+
+The Dec 14, 2026 Pacific rollout checked all **29 surveys and 31 named street nodes**.
+The public list contains 27 of the surveys. Broadway–Steiner and Union–Webster have
+recorded December captures awaiting accepted placements. All 29 sites now have reference
+bundles on Arrow. Twenty-seven have at least one accepted scan. SoMa 1 is an unlocated
+playback demo.
+
+A read-only evaluation covered the 22 published poses that matched an accepted Arrow
+scan. Twelve had both ground p95 and façade p75 at or below 0.20 m. Four lacked usable
+façade p75 data. Six exceeded at least one threshold. These are site-level measurements.
+Each crossing still needs checks within its footprint. Marina, Van Ness–Sacramento,
+Polk–Jackson and California–Steiner have a public versus Arrow pose mismatch.
+Scott–Clay now has a scoped pre-bump acceptance on Arrow using the exact published
+transform. Marina’s historical overlay uses its original scan and public transform.
+
+Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
+least one proposal at 26 nodes. This proximity screen includes partial groups and
+neighbouring markings. A proposal count cannot establish coverage.
+
+Arrow serves **twenty-one saved crossing spans with 186 uniform stripes across eight sites**.
+Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
+no saved crossing. Seven of the eight sites with saved spans still have approaches in
+review.
+
+| Survey               | Saved spans |         Stripes | Remaining scope                                                                            |
+| -------------------- | ----------: | --------------: | ------------------------------------------------------------------------------------------ |
+| Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
+| Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                      |
+| Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                        |
+| Columbus–North Point |           2 |          13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
+| Embarcadero–Bryant   |           2 |          4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
+| Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
+| Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
+| Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
+
+Each saved pattern uses one width, one span and regular spacing. The fitter checks the
+shared footprint before export. The published Marina overlay can be rebuilt exactly
+from Arrow for its original capture. The rules and read-only rebuilding command are in
+the [crosswalk display check](survey-crosswalk-display.md).
+
+## Dec 13 checkpoint
+
+The Dec 13, 2026 Pacific checkpoint covered **29 street survey sites and 31 named street
+nodes**. Twenty-seven sites had a prepared Arrow bundle. Twenty-six had an accepted Arrow
+scan and 22 public placements named one of those scans. Six public placements also had
+recorded, passing registration gates. Broadway–Steiner and Union–Webster have local Dec 9
+captures and need Arrow bundles and survey registrations. Scott–Clay has a prepared Arrow
+bundle and no accepted Arrow scan. SoMa 1 is an unlocated playback demo outside the street-site count.
+
+The SFMTA continental-crosswalk inventory confirmed at least one continental crossing at
+**26 of 31 nodes**. The other five nodes have an undetermined record. The inventory identifies
+intersections. It supplies neither approach directions nor crossing extents. The survey called
+California between Leon and Baker covers the city's **Lyon** and **Baker** nodes. Marina
+between Webster and Beach also covers two separate nodes.
+
+The first preflight returned zero authored crossing rows. The Dec 13 pass saved **five
+verified crossing rows at three sites**. Lombard–Laguna has two verified approaches and
+Columbus–North Point has one. Embarcadero–Folsom has two verified bay-side carriageway spans.
+Their local previews show 50 measured paint strokes combined. The rows describe historical
+paint for display.
+
+## Sources and review method
+
+- [NOAA NGS 10318](https://www.fisheries.noaa.gov/inport/item/75476) provides public-domain
+  imagery acquired 5–8 February 2025. The 0.25 m mosaic has a stated horizontal circular
+  error of 1.5 m at 95% confidence. Coastal flight lines leave inland gaps even within a
+  tile's bounds. All 31 nodes received a crop. Ashbury–Downey, Fulton–Divisadero,
+  Haight–Divisadero and Pierce–Haight returned no image pixels.
+- [USDA NAIP](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery)
+  supplied public-domain replacement images for those four sites. The San Francisco
+  quadrants were acquired 20 and 29 May 2024 at 0.60 m ground sample distance. Use these
+  images to screen presence and flag occlusions.
+- [SFGIS Street Intersections](https://data.sf.gov/Geographic-Locations-and-Boundaries/Street-Intersections/gmfx-8h6i)
+  supplied city node identities and [SFMTA Continental Crosswalks](https://data.sf.gov/Transportation/Continental-Crosswalks/g9zy-srvv)
+  supplied the PDDL-1.0 intersection-level checks. The crosswalk data was current through the
+  7 February 2025 portal update. The [SFGIS kerb and island layer](https://catalog.data.gov/dataset/curbs-and-islands)
+  is PDDL-1.0 and can reflect proposed conditions. Treat its lines as context.
+  Independently measured kerbs and surfaces carry the spatial check.
+- [USGS 3DEP B23](https://www.fisheries.noaa.gov/inport/item/73386/full-list) supplies
+  April 2023 public-domain LiDAR returns. Gerardus's observed-crosswalk proposals identify
+  repeated reflective patches. A proposal remains a candidate until another source
+  confirms the extent. Transform NOAA and 3DEP measurements directly through the
+  NAD83(2011) site frame to avoid a WGS 84 epoch round trip.
+- The [SFMTA drawings library](https://www.sfmta.com/reports/striping-drawings) supplies
+  potential striping or signal sheets for 27 of the 31 nodes in the initial title-based search.
+  Sixteen had a striping sheet lead. The title and catalogue timestamp help locate a sheet. Use the sheet's title block,
+  match lines and revision history to establish its extent and date. A design sheet can
+  corroborate the layout for its own paint epoch. Tie both ends to measured evidence before
+  using it for an Arrow row. The index screen matched no sheets at Marina–Broderick, Marina
+  at Webster, Broadway–Steiner and Union–Webster. A later sheet-by-sheet check found plans
+  covering both pending surveys. The indices, sheets and comparison receipts are on the
+  LiDAR volume under `work/survey-registration-review-20261214/city-striping-review`.
+
+For a save, pin the accepted Arrow pose, its registration receipt and the currently
+served bundle. Separate the image alignment controls from the crossing used for validation.
+Check stripes and both ends against the other source. Record gaps at approach edges. Use the
+supported Street Painter editor or the guarded StreetUse API. For an existing feature,
+carry its expected revision. For a new feature, check for an existing crossing in the same
+location and use an idempotent request ID. Save the verified extent, then read it
+independently through the native API and GeoJSON. Load the readback under the named survey
+pose in a local browser.
+
+The Marina replay provides the reference for the shared display treatment. The published
+scenes and scoring use their pinned assets. Separate historic survey placement, observed
+paint and the simplified display pattern when recording a review.
+
+## Approach screen
+
+Directions indicate approach sides on the photo, with north up. **Visible** means paint
+can be seen. **Partial** means an end, a divided span or its paint style remains uncertain.
+**Unmarked in image** describes pavement at the date of the image. **Uncertain** includes
+shadow, occlusion, ambiguous signals and imagery too coarse for a determination. Only the
+explicitly saved approach and spans passed the two-source geometry review and readback.
+
+| Survey and SFGIS node           | Approach screen                                                                                                                               | Clearance needed                                                                                                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1st–Mission · 24563000          | NE, NW, SE and SW uncertain. The tower obscures the NOAA view of the junction.                                                                | Use another view or field returns. Review the manual pose.                                                                                                                        |
+| 3rd–Folsom · 24583000           | Visible paint on SE and SW. NE and NW are partial in deep shadow.                                                                             | The capture-level check did not corroborate the accepted manual pose. Recheck placement and shadowed edges.                                                                       |
+| Ashbury–Downey · 26215000       | NE Ashbury has continental stripes. One bar is visible at the Downey mouth. SW is uncertain in shadow.                                        | Measure the NE crossing ends independently and resolve replay track `da` at the frontage.                                                                                         |
+| Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                | Independently check the manual placement.                                                                                                                                         |
+| Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.      | Register and review the Dec 9 scan against the new Arrow bundle.                                                                                                                  |
+| Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                   | Check the shadowed limits and the accepted manual placement.                                                                                                                      |
+| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                | Cross-source stripe comparisons are available. Independently check the manual pose at this node.                                                                                  |
+| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                        | N and S each match seven stripe centres within 0.25 m before photo correction. The accepted pose had façade and hypothesis-separation failures on its automatic receipt.          |
+| California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                              | Reconcile the current Arrow and public pose revisions.                                                                                                                            |
+| Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                       | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                         |
+| Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node. |
+| Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                  |
+| Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                 | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                   |
+| Embarcadero–Bryant · 23601000   | **NW bay-side Embarcadero and west Bryant saved.** N and S Embarcadero show divided paint. East waterfront access uncertain.                  | Check measured ends and capture-window placement.                                                                                                                                 |
+| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                     | Verify the southeast inland and rail median independently. Keep the two carriageways separate when checking span boundaries.                                                      |
+| Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                        |
+| Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                               |
+| Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
+| Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Verify corners and manual placement.                                                                                                                                              |
+| Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                  |
+| Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
+| Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
+| Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | All four spans cleared the full-rate footprint check.                                                                                                                             |
+| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                   |
+| Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                           |
+| Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                        |
+| Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
+| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Reconcile public and Arrow pose revisions.                                                                                                                                        |
+| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                           |
+| Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.         | Register and review the Dec 9 capture against the new Arrow bundle. Verify conventional markings from a closer field view.                                                        |
+| Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Reconcile public and Arrow pose revisions and check each span independently.                                                                                                      |
+
+## Lombard–Laguna verified crossings
+
+- **Authority and scope** — Arrow-worker site **808580dbb**, north approach at city node
+  **26722000**. Accepted scan pose **gms:01M65JQPJ01KGD7PQ8P8FHDPNM**. Its receipt bundle
+  is **sha256:3fb7a2f5a33f07e9a9e3b2b5aca76b8f88d927e606fca2edbc2a779c9319f888**. The current
+  served bundle is **sha256:ed5600d8d357d835db72187851e9daaa78dd2776e068aab74eb69d695945c649**.
+  The registration has ground p95 0.121 m and façade p75 0.074 m, both within the
+  existing 0.20 m thresholds.
+- **Independent evidence** — north proposal **gms:01M65JV97AWEBEXEZ6A9RQ6H3R** from
+  April 2023 3DEP and February 2025 NOAA tile **549000e4185000n.tif**. The crop fingerprint is **sha256:c026d6d8088175e33486b99769588ffa0a85bf9d29f1d278f2a0412ff9a8215e**. A 0.476 m east
+  and 0.622 m south photo correction comes from three visible stripes on the separate
+  southern crossing. All six northern stripe centres and twelve outer endpoints were
+  held out. Maximum absolute discrepancy along the stripe sequence was 0.129 m.
+  Maximum discrepancy across the stripe extents was 0.065 m from the sampled data.
+  These are image-to-3DEP residuals at this crossing.
+- **Paint extent** — the bounded crossing is 8.39 m by 3.26 m. Each displayed stroke is
+  limited to the part supported by both sources. The February image visibly separates
+  the second stripe into two pieces. Store seven segments for the six markings.
+- **Readback** — canonical feature **gms:01M9SGNB67NK022A26WZMDB8X4**, row
+  **gms:01M9SGNB6DXPKXSS0JRDFCMMZA**, request **24b5ead2-1873-5d43-9cf3-ff29ee1d7d31**.
+  A fresh list and independent GeoJSON query reproduced the row, geometry and source tags.
+  Maximum XY and Z changes on drape were 0.000 m and less than 0.001 m. A local browser
+  using the canonical readback displayed seven strokes once. The baseline displayed zero.
+
+### East approach
+
+The August 2022 NOAA image revealed the east crossing through the obstruction in the
+February 2025 image. Fixed paint on the separate north crossing anchored the summer
+image against April 2023 3DEP. Fourteen stripe centres agreed within 0.125 m. The curb
+ramp produced a bright terminal response and was excluded from the paint. The canonical
+placed scan contributed 362 returns in the measured footprint and had a 0.071 m p95
+ground discrepancy, within the existing 0.20 m threshold. The accepted pose and served
+bundle match the north crossing above. [August 2022 NOAA mosaic](https://www.fisheries.noaa.gov/inport/item/69582)
+
+The checked outline includes a 0.329 m snap at one corner to the current curb reference.
+Fresh readback matched the pinned snapped outline within 0.001 m in XY and reproduced
+all fourteen strokes. The new feature is **gms:01M9SK8BM5904E8XR05D2Q18V8**, row
+**gms:01M9SK8BMDXQKRMJC0Q48C0BN2**, request **0c5b9eba-2b16-515d-998a-31add924c706**.
+The existing north row matched its earlier readback exactly. The combined local preview
+showed 21 strokes once, with seven in the north-only baseline.
+
+## Embarcadero–Folsom verified spans
+
+The two saved polygons cover the bay-side portions of the northwest and southeast Embarcadero
+approaches at city node **24545000**. The northwest inland crossing now has its
+own saved polygon. The southwest Folsom group now has nine saved stripes.
+The southeast inland and rail spans still need their own review.
+Gerardus's high-level proposals missed these bars. The April 2023 3DEP reflectivity raster and
+the February 2025 NOAA colour image both resolve their ends. An image shift of two 0.25 m
+pixels in each axis comes from the surrounding refuge and bay-side buffer marks. Eight control
+patches agreed within one pixel per axis. The crossing bars were held out. The seven northwest
+and nine southeast centres agreed within 0.125 m on the sampled axes. For the named Arrow pose,
+776 and 1,112 placed scan returns projected into the two spans. Ground p95 discrepancies
+against the current grid were 0.096 m and 0.093 m respectively.
+
+Arrow site **8085806ff** used pose **gms:01M629Z9NM9P4VS28V7FCWWY6S**, served bundle
+**sha256:7693303e1fdb8ce9c61163f8c7fd2c4973a0b751d222b2edd3367def54c46128** and NOAA crop
+fingerprint **sha256:e35df6ec8634c7240ab553b386edbf96c1fd77923d4cad3de6ba7c74bccca**.
+The first canonical attempt was compensated when the current Arrow kerb snapped the northwest
+corner 0.291 m beyond the disposable copy's expected position. A read-only comparison with
+the current kerbs identified the same supported edge and pinned the expected canonical snap.
+The second transaction and independent readback agreed within 0.001 m in XY. The final
+request was **10aef467-a47d-5015-95f8-d2b6192757d8**. The local browser displayed the 16
+strokes once and showed zero with the baseline assets.
+
+| Span        | Canonical feature              | Canonical row                  |
+| ----------- | ------------------------------ | ------------------------------ |
+| NW bay-side | gms:01M9SHGZ0KNRCA5C3GA1VSFCGM | gms:01M9SHGZ0RKVVYECBETAFBBYX4 |
+| SE bay-side | gms:01M9SHGZ0R9W4VRA558F22GXVE | gms:01M9SHGZ0VTV6A5023R91KC8TE |
+
+### Northwest inland Embarcadero crossing at Folsom
+
+The April 2023 3DEP intensity and the August 2022 and February 2025 NOAA images
+agree on four bars. Three sections of the original recording, at 310, 860 and
+1,090 s, measured ground p95 discrepancies of 0.120, 0.116 and 0.112 m across
+53, 59 and 67 points within the polygon. They include between 12 and 17 pavement
+returns within 1 m of each endpoint rail. The 580 s sample still contained
+elevated returns and gave a whole-polygon p95 of 1.282 m. Class-2 3DEP ground
+also supplied 12 to 19 samples at each photographed bar end, with p95
+differences of 0.023–0.034 m against the Arrow surface.
+
+The outline stops at the inland carriageway. Its uniform bars are 0.60 m wide
+at 1.607 m perpendicular spacing. The fitted centres differ from the
+corroborated ones by up to 0.030 m. The exact accepted record
+`gms:01M629Z9NM9P4VS28V7FCWWY6S` scored 0.074 on the settled-background
+fixed-edge comparison and at most 0.045 under the tested perturbations.
+The reference bundle and the original bay-side rows stayed the same.
+
+VelocityVisualiser saved feature `gms:01M9VT4VNJBQ6YHDXXD3K5PBEF`. A versioned
+amendment set the measured outline and verified recipe on revision
+`gms:01M9VT5WZMQFVF20QXDGA99M3V`. The canonical kerb snap moved one corner by
+0.052 m as expected. Native and GeoJSON readback agree, with a maximum
+difference of 0.000040 m from the predicted planar corners and 0.038 m in
+draped height. The standard export contains all three spans and 20 stripes.
+Its vectors SHA-256 is `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
+The matched oblique browser views show the inland bars on the carriageway
+opposite the bay-side span, with the rail median between them. The full
+original replay for the observed-vehicle building check is run
+`fe14a1d7-4487-4a2d-ac08-e473da7308d9`.
+Evidence is under `work/survey-registration-review-20261214/embarcadero-folsom`
+on the LiDAR volume.
+
+The public viewer's Google 3D tiles and the Arrow-backed local browser preview
+were checked side by side at about 1:40 using the same camera angle. The
+four inland bars fall on the short inland group, and the two bay-side groups
+fall on separate carriageways on the corresponding sides of the junction.
+Google's layer loaded on velocity.report. The loopback preview failed to
+start a local imagery session. The visual check supports the span placement
+and the reported counts come from the Arrow export. The tiles supply no
+coordinates to the crossing recipe.
+[Published reference](https://velocity.report/surveys/embarcadero-folsom/?recording=2026-09-03T2017Z#evidence)
+
+The published building overlap `1t` was linked to the new recorder's trajectory
+at 52.186 s by the exact sample time and sensor-frame posterior. The published
+box centre projects 2.456 m inside the same Arrow footprint. All 198 observed
+cluster centroids from the matching trajectory were outside the footprint. The
+last observation at 49.886 s was 1.132 m outside. The predicted posterior first
+entered at 51.087 s and reached 1.188 m inside at 52.286 s. The new replay
+establishes coasted support for the published peak-overlap sample.
+
+The full replay finished with 12,128 rotations and 41 background frames. The
+stride-one web export retained all 12,128 rotations, with 49,929 observed and 20,795 coasted motor-vehicle
+samples. The exact Arrow export supplied 15 usable building footprints. The
+screen excluded 83 boxes without valid dimensions. Only `1t` at DataSF
+footprint `201006.0000159` exceeded the 0.50 m boundary allowance. Thirty
+coasted boxes exceeded it, peaking at 7.454 m² at 52.286 s. Fourteen observed
+boxes exceeded it, peaking at 3.599 m² at 49.886 s. At the observed peak the
+box centre was 0.327 m inside and its assigned filter measurement was about
+1.13 m outside. Direct native VRLOG readback identified the same track in
+all 44 flagged frames. None contained a retained foreground return within
+the checked box and the part of the footprint beyond the boundary allowance.
+The observed peak had 11 retained foreground returns in its box, all outside
+that deeper part. This distinguishes the rendered box overlap from the
+available evidence of the vehicle's extent. The visual overlap remains in
+playback and stays in the release review. The exact preview reopened with the
+three saved paint spans.
+
+### Release comparison with the published replay
+
+The release candidate preserves the published playback, placement, reference
+features and seven lane features. It adds these three saved Arrow rows and
+their uniform recipes.
+
+| Span                           | Stripes | Width (m) | Pitch (m) | Arrow row                        |
+| ------------------------------ | ------: | --------: | --------: | -------------------------------- |
+| Northwest Embarcadero bay-side |       7 |    0.6875 |     1.634 | `gms:01M9TKR307N3PG1MVCZ1DT0AD5` |
+| Southeast Embarcadero bay-side |       9 |    0.6875 |     1.688 | `gms:01M9TKR308BQ8WDXFRB3CCNFD9` |
+| Northwest Embarcadero inland   |       4 |      0.60 |     1.607 | `gms:01M9VT5WZMQFVF20QXDGA99M3V` |
+
+The widest spacing variation within each projected array is 0.001 m.
+Every stripe corner is inside its crossing's footprint. The two-stage
+readback verified the exact candidate vectors
+`e4219b4be9168f6b37d44c90615254b51ab6da65fabc38273cf5d268abe5c211`.
+The original scene vectors have SHA-256
+`fe90317511f1f50cf0ac8e57f95b6c0505ef950781d69e8299a1b11ae2be0942`.
+
+All 21 flagged boxes in the published stride-two scene match native stride-one
+samples at the same time and frame, with the same posterior, dimensions,
+orientation and box position. Fifteen match coasted predictions, including
+the peak at 52.186 s after 23 missed associations. The six observed matches
+have assigned centres 1.183–1.985 m outside the outline. None of their retained
+foreground returns falls inside the deeper overlap. The same footprint appeared
+in both geometry exports. The check attributes the observed overlap to the
+box extent in these samples. The playback still displays the flagged boxes.
+
+The screen ran again against the exact candidate and reproduced the two
+`1t` cases, one for each support type. The candidate serves the same
+three crossing geometries checked side by side with the published Google view.
+The results and the native timestamps are under
+**work/survey-registration-review-20261214/embarcadero-folsom/release-review-1t**
+on the LiDAR volume.
+
+The replay was `fe14a1d7-4487-4a2d-ac08-e473da7308d9`, with exported source
+digest `05af1b62da2a93e41c05192bd2e46adb30ce829986ff9ae8df95120ed66524b3`
+and vectors digest `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
+The numerical screen and per-file replay manifest are on the LiDAR volume
+under `work/survey-registration-review-20261214/embarcadero-folsom`.
+
+The replay was `fe14a1d7-4487-4a2d-ac08-e473da7308d9`, with exported source
+digest `05af1b62da2a93e41c05192bd2e46adb30ce829986ff9ae8df95120ed66524b3`
+and vectors digest `88fb4de470b6b3cacfa6a78cd3914e4e038e667725899e103f0469998c20dd82`.
+The numerical screen and per-file replay manifest are on the LiDAR volume
+under `work/survey-registration-review-20261214/embarcadero-folsom`.
+
+### Southwest Folsom approach
+
+The August 2022 and February 2025 NOAA orthophotos and the April 2023 USGS
+intensity image show the same crossing across Folsom. Their half-contrast end
+positions agree within 0.16 m. The September 2025 NOAA airborne survey corroborates
+all nine centres within 0.072 m after the NAD83(2011) epoch correction. The shared
+footprint keeps the stripe width at 0.64 m, the perpendicular pitch at 1.514 m and
+the span at 3.36 m. The width and pitch are uniform across the nine stripes.
+[NOAA airborne source](https://www.fisheries.noaa.gov/inport/item/80225)
+
+Airborne ground at both ends of each stripe provided 9 to 19 samples per end
+and per stripe. Their individual p95 differences from the Arrow surface were
+0.103 to 0.140 m. In the original roadside capture, held-out windows at 79,
+229 and 545 s had whole-footprint p95s of 0.098, 0.088 and 0.088 m. Both terminals
+contain pavement returns in all three windows. Original roadside support is
+sparse at some stripe ends. A group of overhead returns repeats 5.66 to 5.71 m
+above the pavement at one terminal. The raw receipts retain those returns along
+with the lower points and the isolated elevated pair at the other end at 545 s.
+The crossing is historical display geometry.
+
+The accepted pose remained `gms:01M629Z9NM9P4VS28V7FCWWY6S`. The footprint
+follows the measured median width with the same small allowance at both outer
+stripe edges. That fit stayed within 0.000006 m horizontally and 0.011 m
+vertically through both the disposable check and the Arrow save. The existing
+three crossing revisions matched before and after the edit. Arrow returned
+feature `gms:01M9WMH2YBT39NP53N2CE9ZDKF` at revision
+`gms:01M9WMH2YD4V4RBW8PB2WE2H0K` in independent RPC and GeoJSON reads.
+
+The exact four-span export contains 29 stripes. Only crossing display data
+differ from the previous published vector file. The same full-rate screen
+rechecked 12,128 rotations, 49,929 observed vehicle samples and 20,795 coasted
+samples. Its 15 building footprints and the source, times, depths and support
+of the two previously reviewed case groups matched the prior screen.
+The exact exported vectors SHA-256 is
+`ddf8d2ac2decf4fb63873f1fed6cde96ac55672e217f9dcc1390b6b59ed1f173`.
+The physical and browser receipts are under
+`work/survey-registration-review-20261214/embarcadero-folsom` on the attached volume.
+
+VelocityVisualiser reopened the original 79 s capture cut on the accepted pose
+and displayed all four marks. The full survey replay supplied the separate
+vehicle-footprint screen. The live viewer showed all 29 bars over Google imagery
+at 00:01 once its cached vector file refreshed. Google imagery served as a visual
+placement check. The deployed vector file matched the reviewed SHA-256.
+[Live Folsom survey](https://velocity.report/surveys/embarcadero-folsom/?recording=2026-09-03T2017Z#evidence)
+
+### Southeast inland Folsom approach and rail median
+
+SFMTA's traffic striping sheet STR-7617.1, revision 17, depicts four bars on
+the southeast inland carriageway. The May 2022 signal inventory shows four
+there and draws the rail median hatching separately. The drawings support a
+distinct inland crossing footprint. Their issue dates leave the current
+stripe count and terminal visibility to the capture review.
+[SFMTA striping sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.1%20%28Bryant%20to%20Washington%29.pdf),
+[SFMTA signal inventory](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/EMBARCADERO_FOLSOM.PDF)
+
+April 2023 3DEP shows a continuous bright bar and several weaker stations.
+Cars interrupt the available August 2022 view and shadow interrupts February 2025. September 2025 airborne ground confirms the dominant bar. The weaker
+peaks shift across dates and across the measured width.
+Two clear roadside windows at 229 and 545 s each place over 220 returns in
+the candidate footprint with a ground p95 of 0.051 m. They give 36 and 15,
+then 36 and 14, pavement returns near its two proposed ends. These counts
+establish pavement beneath the footprint. Confirm each stripe and both paint
+limits in a clear view to resolve the inland crossing; the rail median needs
+its own evidence.
+
+## Columbus–North Point verified crossing
+
+The northwest crossing of Columbus at city node **25573000** matched 13 stripe centres within
+0.25 m across the April 2023 3DEP raster and the August 2022 and February 2025 NOAA images.
+Use the summer photo to confirm ends that fall into shadow in the winter image. The photo
+registrations were checked against independent stripes and transitions at the east and
+southeast arms and the adjacent Leavenworth intersection. The painted crossing at Leavenworth
+belongs to a different node. It is absent from this write.
+
+Arrow site **808580e3f** used pose **gms:01M678THXY2V5KK866E61J4353** and served bundle
+**sha256:d6cfe73ffbf13ae4a58511ac209e1fbf3c43f2f070ec3a3fbc8cfdad77f262ba**. The northwest patch
+contained 122 placed scan returns. Its ground p95 discrepancy was 0.095 m. The guarded write
+produced feature **gms:01M9SJ00YMS49ZFAET7KMTNTV2**, row **gms:01M9SJ00YT0344ZH8VDAQA6SM5**,
+request **b66ca245-f0da-566c-b835-e38ea7c2d5bf**. Native and GeoJSON readback matched the saved
+shape with no XY change. The local browser showed 13 strokes once. The baseline showed zero.
+
+## Marina reference check
+
+The saved public preview uses **gms:01M8W5Y49HY92RYPMT2V2EE57R**. Arrow currently uses
+**gms:01M65DBDRR9KA9B2RNHDF5KTJB**. Their placements differ by 0.863 m north plus a rotation.
+The historical edit receipt retains sensor-frame XY. The original draped ENU coordinates
+remain unavailable. NOAA and 3DEP support ground height within 3–4 cm in the checked area.
+The photo leaves the Broderick western edge under shadow and the Marina-side terminals
+conflict with the reference kerb. The SFMTA 2013 plan corroborates a Marina Boulevard
+crossing at Broderick at that time without measured edges. [SFMTA People Plan](https://www.sfmta.com/media/9388/download?inline=#page=62)
+
+The April 2023 3DEP intensity raster reveals the two stripe groups directly. The independent
+[August 2022 NOAA mosaic](https://www.fisheries.noaa.gov/inport/item/69582) provides an older
+view under different lighting. The 2024 NAIP crop shows presence but its 0.60 m pixels blur
+the disputed terminals. Capture-era paint offers an independent test of the two sensor poses.
+The existing packet tool extracted five seconds of reflected-intensity returns at offsets
+60 s and 160 s of the original 2 September 2026 Marina PCAP. With each placement, the same
+two map patches and the same ground proximity filter were compared with 3DEP reflectivity:
+
+| Patch                    | Source interval | Arrow reflectivity correlation | Published pose reflectivity correlation |
+| ------------------------ | --------------- | -----------------------------: | --------------------------------------: |
+| Broderick south          | 60 s            |                          0.446 |                                   0.619 |
+| Broderick south          | 160 s           |                          0.438 |                                   0.596 |
+| Marina south carriageway | 60 s            |                         −0.380 |                                   0.695 |
+| Marina south carriageway | 160 s           |                         −0.370 |                                   0.621 |
+
+The correlations measure alignment within the two paint patches. They do not establish a
+replacement pose or an accuracy figure for the rest of the survey. The contrast reversal in
+the Marina patch repeats across both intervals. Keep the canonical edit pending until the
+pose difference and the supported geometry have been resolved in the same recording frame.
+
+The disposable Gerardus copy used a synthetic crossing to test ground drape, create,
+duplicate-request idempotence, stale-revision rejection, fresh native and GeoJSON readback,
+revision undo and removal. The local browser showed three strokes once, then zero after
+undo and removal. The fixture store ended with zero live crossing rows. The canonical
+Marina site had no crossing rows at this checkpoint.
+
+## Marina offline fixed-control follow-up
+
+The public placement came from an isolated December review of the **same** scan and
+capture as Arrow's current placement. Both accept records name capture
+**02bd9343-7522-4131-8232-dfaba91f93ad**, scan
+**sha256:faa926c078c96289ed256070a574d5a453176fafd99c150ea0ce74b080c97fbd**, and registration
+**gms:01M65D1E071V2N3F69NYNXYWYQ**. The isolated review recorded the Arrow pose as its
+expected prior revision, found the refinement on one early block, and scored seven
+separate blocks before accepting it in the local review store. The public site still
+serves the resulting local revision. The original Arrow and isolated review receipts
+both name the 3DEP cut **sha256:4881cf62f0b0d8259e3816f4e5f2b19ac3a7904189c9f384a848359913e7b728**.
+The cached aerial point file and its ground grid match the retained December hashes.
+The current Arrow site serves bundle
+**sha256:c1c083fcfcb2f8bfa9c93cdc5768d551c3c8fd41212f6faa63b0ab7d2fef8de6**, with a
+different aerial source digest. The isolated result cannot be treated as a review of that
+bundle.
+
+The public transform moves the sensor 0.022 m east, 0.863 m south and 0.026 m up from
+the live Arrow transform, with 0.925° of relative rotation. Both transforms were applied
+as frozen candidates to the same original 60 s and 160 s LiDAR packet windows. There
+were 33,360 recurring 0.16 m sensor-frame voxels before feature selection. Reference
+lines came from the independently measured 3DEP returns at fixed rail, kerb and
+frontage patches selected from the published aerial imagery and the height slices.
+The west patches were controls and the east patches were spatial hold-outs. No paint
+returns or pose re-fitting entered this comparison. Both poses used the same returning
+samples for a patch. The table gives median absolute lateral distances in metres
+at 60 s and 160 s.
+
+| Fixed patch          | Role     | Arrow         | Published     |
+| -------------------- | -------- | ------------- | ------------- |
+| West seaward rail    | Control  | 1.155 / 1.170 | 0.290 / 0.290 |
+| West frontage        | Control  | 1.646 / 1.623 | 0.079 / 0.088 |
+| East seaward rail    | Hold-out | 0.231 / 0.233 | 0.193 / 0.192 |
+| East waterfront kerb | Hold-out | 0.301 / 0.305 | 0.140 / 0.109 |
+| East frontage        | Hold-out | 0.669 / 0.668 | 0.059 / 0.059 |
+
+The east rail has a smaller median under the public pose and a larger p95. The p95s
+are 0.447 and 0.449 m under Arrow and 0.660 and 0.646 m under the public pose. The
+west kerb had too little independent reference support for a score. The attempted
+nonparallel Broderick edge had no recurring sensor returns in its fixed patch. The two
+frontages and the east kerb favour reviewing the public transform. These results leave
+the perpendicular constraint and some tail residuals unresolved, and neither candidate
+has a new full-pose acceptance result on the current bundle.
+
+The next approval should use the exact scan and current Arrow bundle in a disposable
+copy. Compare the frozen current pose with the recorded local candidate against the
+same windows and independent fixed targets in both street directions. Require a usable
+nonparallel held-out patch and the existing registration gates before a reviewer
+uses the current row as the expected revision for a canonical review. Recover the
+original draped crossing ends or measure the disputed ends independently after
+placement review. Arrow now carries the two exact historical display recipes. The measured
+paint ends still require this independent review.
+
+### Marina paint and surveyed control leads
+
+The [city's 2024 and 2025 aerial views][city-aerials] show the peninsula-side striping
+across Broderick and the crossing east of the junction on Marina. On the **west approach**
+on Marina, the city imagery shows a stop bar and clear pavement between it and the
+junction. That approach is unmarked in those views. Its September 2026 condition remains
+unverified. The 2024 image gives the clearest view of the two existing patterns. The city
+viewer gives the image year. Flight date and layer reuse terms remain unconfirmed, so use the images for
+visual corroboration. The two saved historic Arrow rows preserve the 19-stripe public
+pattern. Its physical stripe ends and the translation between registrations remain open.
+The [2013 West Harbor project material](https://sfrecpark.org/DocumentCenter/View/7204/Community-Meeting-1-Presentation-09-26-2013-PDF)
+covers the correct corridor and supplies older photos and a planning layout. The
+[2026 BCDC filing](https://www.bcdc.ca.gov/wp-content/uploads/sites/354/2025/12/Agenda-Item-8-Applicant-Presentation-1.pdf#page=18)
+depicts proposed waterfront work. The pavement and façade comparison still needs
+independently measured fixed controls in both directions.
+
+At the Beach–Buchanan node of Marina–Webster–Beach, city striping sheets
+[STR-6273][buchanan-striping] and [STR-6619][beach-striping] distinguish the divided
+Beach spans, the south Buchanan span and the longer spans on Marina. The 2024 aerial
+view corroborates those distinct groups, with vehicles partly covering some ends.
+Signal sheet [E-2.0][beach-signal], revision 1 dated 2 April 2013, identifies the islands,
+pedestrian signal poles and the underlying Bureau of Engineering field survey
+**2011-82**, dated 9 February 2011. That survey is a lead for independent fixed control.
+The signal sheet and striping sheets give different levels of detail and carry different
+revision dates. Use the original surveyed controls and confirm they were present in the
+2026 capture before rechecking the accepted placement. The existing airborne and
+roadside comparison found seven visible curb-step sections out of 19 tested at this node,
+with zero corroborating roadside steps, and held-out ground p95 of 0.359 m at 930 s
+from 133 common samples. The crossing extents remain held for placement. The other
+Marina–Webster node requires its own fixed controls.
+
+The four inspected drawings and their fingerprints are on the LiDAR volume under
+`work/survey-registration-review-20261214/city-striping-review/ashbury-and-beach-20261215`.
+
+[buchanan-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/B_Streets/Buchanan%20st/Buchanan%20st_Str-6273%20%28Bay%20st%20to%20Beach%20st%29.pdf
+[beach-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/B_Streets/Beach%20st/Beach%20st_str-6619%20%28Baker%20St%20to%20Buchanan%20St%29.pdf
+[beach-signal]: https://safitwebapps.blob.core.windows.net/$web/Signal_Inventory/Current_PDF/BEACH_BUCHANAN_MARINA.PDF
+
+## 3rd–Folsom capture check
+
+The 3DEP proposal and NOAA imagery both show the southeast crossing. Arrow's accepted
+manual pose **gms:01M69HBF9Y6CS46MT2C3Y1YDZX** has no recorded numerical fit gates. Applying
+it to the original 3 September 2026 PCAP gave reflectivity correlations of −0.052 and 0.033
+against the 3DEP paint at offsets 60 s and 160 s. The strongest tested local offsets differed
+between intervals and neither exceeded 0.20 correlation. The crossing footprint included
+vehicle-height returns in both samples. The paint check used the same ground proximity filter
+across offsets. This test leaves the capture placement unresolved and the approach unsaved.
+
+The current Arrow bundle
+`sha256:1307486da387b0a707ceb488318f6fc9183ca8d44f6bc3b05eb3f0402e27cdbc`
+differs from the bundle named by the accepted record. The current bundle and model
+were read before and after retrieving 3DEP controls. The pose and capture stayed
+fixed. The comparison used returns present within 0.20 m in both original windows.
+Ground samples were compared to a classified 3DEP ground return within 0.30 m
+horizontally using direct nearest-point differences. Results are grouped by
+sensor-relative direction.
+
+| Ground sector | 60 s (m) | 160 s (m) | Matched returns at 60 / 160 s |
+| ------------- | -------: | --------: | ----------------------------: |
+| East          |    0.670 |     0.603 |                 1,259 / 1,286 |
+| North         |    0.150 |     0.151 |                 4,441 / 4,706 |
+| West          |    0.081 |     0.114 |                 8,256 / 8,789 |
+| South         |    0.232 |     0.249 |                 7,766 / 7,932 |
+
+The independent low vertical surface screen used 4,283 reference returns.
+Its two best-sampled normal sectors had perpendicular p75 residuals of
+0.140 and 0.136 m at 60 s, and 0.142 and 0.135 m at 160 s. Moving the pose
+0.60 m north, south, east or west raised those two sector residuals above
+0.39 m. The fixed pose has good support along those frontages, while the
+east and south ground tails and the less sampled vertical surfaces remain
+unresolved. The bounded reference, residuals and frozen pose perturbations
+are under
+**work/survey-registration-review-20261214/3rd-folsom**.
+
+### Construction and capture-date follow-up
+
+The city's STR-8015 sheet depicts three continental crossings at Third and
+Folsom. The 2026 streetscape signal sheet ET-13.1 depicts the added fourth
+crossing and records a 15 October 2026 signal switchover. The September 3
+capture precedes that switchover. Public Works reported corridor resurfacing
+complete in October, with island railing work still under way at Third.
+Keep the plans attached to their construction periods. The October record
+does not give the installation day for the individual stripes.
+[SFMTA striping sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/02_Numbered_Street/3rd%20st/3rd%20St_Str-8015%20%28Market%20St%20to%20Folsom%20St%29.pdf),
+[Public Works signal sheet](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/03RD%20ST_FOLSOM.PDF#page=1),
+[Public Works construction status](https://sfpublicworks.org/index.php/FolsomSOMA)
+
+The independent 31 August 2025 airborne crop gives nine buffered southeast
+stations with stronger central intensity on the April 2023 stripe line than
+on the road beside it. The tenth station has lower central contrast, and the
+near end also favours the adjacent band. The two ends of all tested stations
+have ground p95 between 0.070 and 0.124 m in the aerial crop under the frozen
+placement. The dated samples still leave the terminal and capture-epoch paint
+in review. [NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+The same two original windows were also checked against the 2025 classified
+ground, within 0.30 m horizontally after the reference epoch correction.
+The west sector repeated the strongest fit, with p95s of 0.161 and 0.178 m.
+East gave 1.461 and 1.329 m from 1,053 and 1,094 matches. North gave 0.292 and
+0.283 m, and south gave 0.331 and 0.345 m. The city resurfacing and added
+crossing make the dated surfaces important. The evidence still leaves
+placement at the east and south approaches open.
+
+Three further capture windows at 101, 196 and 375 s had no moving-track
+obstruction flagged along the expected endpoint sightlines. The exact
+footprint still gave whole-patch ground p95s of 1.593, 1.663 and 1.682 m.
+The near-ground subsets supplied 1,136, 1,187 and 1,111 returns. Of the
+19–20 stripe or end bands with at least three returns on and beside the
+candidate stripe, only seven to eight had positive contrast. The two
+outer stations' far bands lacked enough paired returns in all three windows.
+Keep the southeast approach unsaved until its capture-era marking and ends
+can be located on the independently checked road surface.
+
+## Columbus–North Point east-approach follow-up
+
+The two NOAA dates and 3DEP support nine east-approach stripes across their measured
+ends. Two short capture windows provide additional paint evidence for the intervening
+gap. The gap had median normalised intensity 0.316 and 0.278, with adjacent pavement at
+0.141 in both windows. The Arrow placed-scan check on 457 returns within the full
+crossing footprint still gave a 1.018 m p95 ground discrepancy against the 0.20 m
+review threshold. One short field window was clear enough to give 0.101 m. The
+other gave 1.521 m with returns above the road. Review the clear capture window and
+the source of the elevated returns in the full placed scan before approving the span.
+Seven later-reviewed original capture windows supplied an independent check of
+the pavement. The test used the low height recurring across different windows in
+0.4 m plan bins and scored it against the reference after selection. The recurring
+surface gave 0.102–0.113 m ground p95. The original readback mixed elevated points
+with the pavement. Two complete-window ground checks at 160 s and 360 s gave
+0.103 m each before selection. The newer windows had sparse or missing
+recurring ground returns near the first two optical stripes.
+
+A 23 m query of class-2 USGS 3DEP ground returns supplied 10 to 16 samples at
+each end of those first two stripes. The p95 difference from the Arrow ground
+surface was 0.055–0.082 m across the four end patches. This checks the surveyed
+surface at the historic painted ends. September 2026 paint evidence remains
+sparse at the occluded ends. Arrow's exact accepted pose
+`gms:01M678THXY2V5KK866E61J4353` had ground p95 0.081 m, façade p75 0.176 m and
+hypothesis separation 1.251. The current export's fixed edge check scored 0.023
+at that pose and at most 0.016 for the six tested perturbations.
+
+The April 2023 3DEP intensity and August 2022 NOAA image resolve eight full
+bars. The February 2025 NOAA image corroborates the gap and the visible bars
+outside shadow and vehicles. The eight clear centres share a 1.684 m
+perpendicular step with a maximum centre difference of 0.202 m. Each white bar
+is 0.80 m wide and spans 6.105 m on plan. The third grid station is visibly
+unpainted in the dated imagery. The fitted outline omits the last diagonal line
+where the east span meets the adjoining southeast crossing. The last line's
+ownership and terminal remain open.
+
+The reviewed extent was drawn in VelocityVisualiser as feature
+`gms:01M9VRB5BZ775KT8X7XVBTKJX8`. Its initial vertices differed by up to 0.961 m
+from the measured corners. The disposable save verified the measured corners
+and the eight-stripe pattern first. A versioned amendment then set the exact
+measured corners and paint on Arrow. Native and GeoJSON readback agree on
+revision `gms:01M9VRC3BBBBSGG32YXSZPQBRE`. The maximum residual was 0.000003 m in
+plan and 0.059 m vertically after the server's drape. The northwest row
+remained at `gms:01M9TKR1EAN33C7F4M81KDTDXH`.
+
+VelocityVisualiser reopened both rows and displayed the east gap. The standard
+export renders 13 northwest and eight east stripes, with vectors SHA-256
+`99723e7876e38b79c1e251de9b4e691cff18ffe4217ab2f9e95786a8e4e8e828`.
+The overhead and oblique browser comparisons used published Google 3D imagery
+for visual context.
+
+The North Point full-rate replay `ce3e0c3f-5c61-4f70-814a-52299cd8b85c` has
+11,037 frames and VRLOG SHA-256
+`370cdb0d4bd111f4ba9bfb076b352bc1683defa3825529adea48939548cce6d0`.
+The screen tested 32,541 observed and 6,881 coasted vehicle samples against
+140 usable Arrow building footprints at this placement. It excluded 16 boxes
+without positive dimensions and two invalid polygons. All six observed cases
+and all eight coasted cases beyond the 0.50 m boundary band involved the same
+source footprint, `datasf:ynuv-fyni/201006.0004753`. These are overlaps with an
+exported footprint. This part of the web release requires local wall and
+track-support review.
+
+| Observed track | Peak overlap time (s) | Samples | Peak overlap area (m²) | Deepest box centre (m) |
+| -------------- | --------------------: | ------: | ---------------------: | ---------------------: |
+| `3`            |                 2.775 |      54 |                  1.280 |                  0.000 |
+| `4q`           |                58.275 |       6 |                  0.526 |                  0.000 |
+| `9i`           |               117.374 |      12 |                  3.441 |                  0.000 |
+| `fj`           |               239.575 |      10 |                  6.218 |                  0.474 |
+| `11k`          |               652.974 |      13 |                  3.149 |                  0.000 |
+| `1py`          |              1086.873 |      11 |                  4.468 |                  1.682 |
+
+Each case was checked against the three closest original packet scans at
+10 Hz. Within the buffered track box and footprint interior, rarely occupied
+voxels contained 0–1 returns for `3`, 0–2 for `4q`, 56–59 for `9i`,
+11–42 for `fj` and 27–42 for `11k`. For `1py` they contained 70, 35 and
+zero returns in order. The boxes on `3` and `4q` mostly extend over the
+footprint without corresponding returns on that side. Voxel differencing can
+also retain scene edges, so the other cases need the actual low wall or
+driveway geometry and the tracker’s measurement assignment. Arrow marks this
+building as changed since the 2010 source. Its corresponding published
+wall surfaces are inferred, and the current reference supplies no observed
+wall plane identified with this building. Browser review at 240 s and 1,087 s
+could not resolve that boundary. The North Point release check remains open.
+
+A timestamp and position join against the same VRLOG's filter sidecar matched
+both export IDs to unique recorded tracks in all 28 samples reviewed near the
+two incidents. Every matched posterior position agreed with the web rows
+within 7 mm. Direct native VRLOG reads corroborated the track IDs, sample
+times and observed or coasted support for all 28 frames. Neither review
+window retained the corresponding assigned cluster point list in the VRLOG.
+For track `3`, all 14 observed cluster centroids lay 0.539–0.826 m
+outside the exported outline. The large box occasionally extended over that
+edge. For `1py`, eight consecutive observed cluster centroids lay 0.577–1.226 m
+inside the outline from 1,086.173 to 1,086.873 s. At the deepest box sample the
+cluster observation lay 0.986 m inside. The following six retained samples
+coasted. This confirms an overlap in the observed cluster evidence itself.
+The public Google tiles show the crossing locations from above near 18:07.
+The ground-level wall or opening at the southeast frontage remains obscured.
+Keep both cases in the release review.
+[Published reference](https://velocity.report/surveys/columbus-north-point/?recording=2026-09-02T1853Z#evidence)
+
+The planning packet identifies lot 0028/014 at 1255–1275 Columbus Avenue and
+shows a proposed garage opening on Columbus Avenue. It gives a specific
+frontage to compare with the capture. The filed sheet predates the survey and
+its proposed opening requires capture-era verification.
+[San Francisco Planning ground-floor submittal](https://default.sfplanning.org/meetingarchive/planning_dept/commissions.sfplanning.org/cpcpackets/2008.0723V.pdf#page=5)
+
+On the frozen replay and placement, `1py` carries the pedestrian label at
+1,085.674 s and the car label at 1,085.976 s. At 1,086.873 s the box is 5.61 m
+long and 0.88 m wide, and its reported speed is 0.44 m/s. The measured returns inside the footprint are
+real. The label change and loss of observations leave the physical object
+and the garage hypothesis unresolved. Track `3` stays nearly stationary over
+the inspected window and its centre stays outside the mapped footprint at
+the peak box-overlap sample. Keep both cases in the release screen while
+checking the frontage and original tracker assignment.
+
+The City approved the Columbus Avenue curb-cut variance on 12 May 2011. DBI
+marked demolition permit `201311071431` complete in September 2016 and the
+replacement building with parking, permit `201306149565`, complete in February 2019. The flagged DataSF row cites 2010 LiDAR, which predates the demolition.
+The permitted garage and the change in building explain why the old roofprint
+needs a capture-era wall check.
+[Planning Commission minutes](https://default.sfplanning.org/meetingarchive/planning_dept/sf-planning.org/index.aspx-page=2865.html),
+[DBI demolition permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=201311071431),
+[DBI replacement permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=201306149565)
+
+Two September 2025 airborne passes returned no pavement or low façade samples
+within the tested band at the `1py` assigned-measurement station. The nearby
+upper returns leave the opening below unresolved. `1py` and track `3` also fall
+in separate along-frontage bands, so track `3` cannot serve as ground evidence
+for `1py`. Both retain their original case dispositions. A dated ground view
+or surveyed low façade with the garage jambs, paired with the retained packet
+returns, is still needed to resolve the release hold.
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+The original capture, measured controls, source hashes and readback evidence
+are under `work/survey-registration-review-20261214/columbus-north-point` on the
+LiDAR volume.
+
+## Embarcadero–Bryant northwest bay-side span
+
+The April 2023 3DEP ground-intensity raster and August 2022 NOAA imagery independently
+show four stripes between the painted limits at node **23601000**. The February 2025
+image corroborates three stripe centres and both ends. A vehicle obscures the fourth
+comparison in that image. Seven control samples west of the target supplied the optical
+shifts. The summer centres and limits agreed with the 3DEP references within 0.121 m.
+The usable winter stripe centres were within 0.081 m and its limits within 0.124 m.
+The footprint covered 45 placed scan returns with 0.103 m ground p95. The published
+placement's wall and kerb check used 8,000 samples and scored 0.083 at the pose versus
+a maximum of 0.037 under the tested shifts and turns. Gerardus's broader ground p95
+was 0.122 m. Its façade p75 had insufficient support.
+
+This historical display uses **0.75 m** wide stripes at **1.552 m** perpendicular spacing.
+The fit passed in a disposable Street Use store. The canonical kerb snap moved one
+corner by 0.489 m, as predicted from the current snap targets. Every rendered stripe
+still fits inside the snapped outline. Fresh native and GeoJSON readback matched the
+saved row. The standard browser rendered one four-stripe mesh.
+
+- Arrow cell **80858070d** and pose **gms:01M684AR57ZPDAHJKC6ZTABDS8**.
+- Served bundle `sha256:5df028544b06cb0e5e27545cfb480eddf50a4a61040d7f3f9425472e02117e8d`.
+- The 3DEP reference cut was
+  `sha256:d61eb535b6ad978f3d7c9e8bb27da3b16112b4154756bc167ba2db490416f7db`.
+- NOAA crop fingerprints were
+  `sha256:c3d6aa11eb4a21fe665b3771b8169f9aafff93b0dad59dc0aeb601665d695c11` for August 2022
+  and `sha256:ef6de9fc047e8508970386a6710af76f9d2f573cbb9eb4a412ccf778f4c764a5` for February 2025.
+- Feature **gms:01M9V42042T5C3CK28VNJ5Q987**, revision **gms:01M9V42057FWPFKE2C2QNRX2K2**.
+
+### West Bryant crossing
+
+April 2023 3DEP reflectivity and August 2022 and February 2025 NOAA imagery show
+the same eleven-bar ladder with two painted rails. The optical alignment used
+four bands and rails in the separate bay-side crossing. The complete west
+crossing was held out of that alignment. The largest stripe-centre discrepancy
+from 3DEP was 0.155 m in August and 0.214 m in February. Both painted rails
+matched within 0.111 m in August and 0.018 m in February over the two checked
+halves. The width is 0.75 m and the perpendicular pitch is 1.579 m.
+
+The original September 2026 recording supplied four eight-second samples in
+the same accepted pose. Over the entire west footprint, ground p95 was
+0.073 m from 102 returns at 120 s, 0.063 m from 433 at 780 s and 0.088 m from
+106 at 1,040 s. At 420 s the whole-footprint p95 was 1.263 m from 139
+returns, and the 58 returns recurring across other windows had p95 0.084 m.
+The sensor samples establish the local placement on the observed road. The
+independent dated aerial sources carry the far paint ends, which this capture
+did not reach.
+
+The four corners were entered and saved in VelocityVisualiser under the
+accepted pose `gms:01M684AR57ZPDAHJKC6ZTABDS8`. The native snap moved the
+outline by at most 0.277 m from the measured candidate. The checked recipe
+fits the snapped outline. The feature is `gms:01M9VJMPHK8CCAPMT9J074ZDG6`,
+first saved as `gms:01M9VJMPHQJEWEM2DJTFQCY334` and now at revision
+`gms:01M9VJQ5SA8VM1KA3PHVPWDPWK`. The Arrow registration and the older
+northwest crossing matched the before readback.
+
+VelocityVisualiser reopened both rows and showed the eleven even stripes inside
+the selected west outline. The local web export reads both Arrow rows against
+the same base recording and renders all fifteen stripes. The oblique browser
+comparison with the published Google backdrop showed both spans in the expected
+approaches. All distances above come from the original packet capture and the
+independent dated sources. Local receipts are under
+**work/survey-registration-review-20261214/embarcadero-bryant** on the attached
+LiDAR volume.
+
+### Bryant full-rate release check
+
+Run `248883d2-d569-44f9-83f1-8ed74846f20d` replayed the original 3 September
+capture under the pinned Bryant placement. The original PCAP SHA-256 is
+`03e10c86b718f068c8733559b1020b56a4e7ae1ec0361529f4fb19e75090fdf3`.
+The stride-one VRLOG SHA-256 is
+`3730da50fd91b1d0724c5f71745d1c5cb80e19c9444fbd29127a3114de053d35`.
+It exported 13,625 rotations, with 69,207 observed and 29,041 coasted vehicle
+samples. The screen used 17 building footprints and excluded 310 boxes without
+usable dimensions. No observed sample reached the 0.50 m interior allowance.
+
+| Coasted track | Overlap frames | Peak area (m²) | Deepest box centre (m) | Peak frame time (s) |
+| ------------- | -------------: | -------------: | ---------------------: | ------------------: |
+| `30e`         |              3 |           1.42 |                  0.000 |             552.551 |
+| `3lx`         |              3 |           1.89 |                  0.000 |             663.046 |
+| `3tq`         |              5 |           1.52 |                  0.054 |             710.545 |
+
+All 11 overlaps concern the same DataSF footprint `201006.0001722`. The
+native frames show 20–24 consecutive missed associations. None has any
+retained points inside the relevant box. The six overlaps in the existing
+stride-two public playback match these native-rate cases at the same source
+timestamp, centre, orientation, dimensions and speed. This identifies the
+public samples as predictions in the matching rerun. The predicted boxes are
+still present in the playback and the screen keeps their overlap counts.
+
+The exact candidate uses the four northwest bay-side and eleven west Bryant
+stripes from the two checked Arrow rows. The published replay and its three
+reviewed lane features retain their existing decoded values. The candidate
+vector SHA-256 is `43198cb3369562bc96e419c7607787e2aec35500011fc2205dc502d4e1ff224a`.
+The exact vector reproduced the coasted cases, with zero observed overlaps.
+The overhead local view and published Google imagery showed both groups in
+the corresponding crossing corridors. The browser inspected through and turn
+windows near 1:07, 3:49 and 8:39. The full-rate observed movement samples
+included `d9`, `1e7` and `2u9` on the two Embarcadero sides and the Bryant
+approach. Browser replay near 11:50 also exposed the edge around the last
+predicted case. The inland and southeast bay-side marking ends and waterfront
+access remain in the approach ledger.
+
+## Lombard–Broderick north crossing
+
+At city node **26976000**, the April 2023 3DEP intensity and February 2025 NOAA image
+match all eight stripe centres within 0.125 m. The August 2022 NOAA view also shows
+all eight bars and their ends. The 3DEP edge fits bound a skewed footprint.
+The saved display uses **0.76 m** wide stripes at **1.518 m** perpendicular spacing.
+
+The whole-site pose evaluation gave a ground p95 of 0.299 m. At the crossing, three
+separate five-second capture samples at 160 s, 260 s and 360 s had 199, 196 and 210
+placed returns. The ground p95 was 0.067 m in each window. The 60 s sample included
+elevated returns and gave 1.520 m. The public wall and kerb comparison used
+8,000 samples and scored 0.054 at the named pose versus a maximum of 0.039 at the
+tested shifts and turns. These measurements support the north span at the existing
+pose. The south and adjoining arms require independent placement checks.
+
+Arrow retained pose **gms:01M65C8GPFW8M1PEW4F9M54TZY** and bundle
+`sha256:104f88c95df19da2400567ee124de766644057da1eca173930b0f9a63425ec6e`
+at cell **808580d49**. The saved feature is **gms:01M9V4NG31HF6AQNMYX2VQKZ20**, revision
+**gms:01M9V4NG39DA6Q7J85HYVMX0NM**. Fresh native and GeoJSON readback matched.
+The surface moved less than 0.001 m horizontally. The standard player rendered
+one eight-stripe mesh.
+
+## Embarcadero–Broadway southeast bay-side span
+
+Nine bars fill the bay-side southeast crossing at city node **24570000**. The
+April 2023 3DEP intensity and both NOAA images resolve the stripe count. The
+northwest crossing supplied independent optical shifts of (−3, −1) pixels for
+August 2022 and (−1, −4) pixels for February 2025. The southeast stripe centres
+then agreed within 0.2 m along their progression. The February image has weak
+contrast over the first few endpoints. The August image supplies their
+corresponding extent. The accepted scan contributed 362 returns at 0.105 m
+ground p95 inside the whole fitted footprint. An initial northwest inland sample window gave 1.294 m. The narrower
+optical footprint was checked separately below.
+
+The common array uses **0.75 m** wide stripes and **1.507 m** perpendicular spacing.
+Arrow saved **gms:01M9V50W99Y666PEPWZR1Z4GK0**, revision **gms:01M9V50W9FVKVHFN41JJEBRZ7E**
+on cell **8085805e5** and pose **gms:01M67BVJCNT7A4DSBZKRX5GJEG**. The
+regular array fit the independently predicted surface after a kerb snap of 0.425 m.
+The current bundle is
+`sha256:831f2cac6a8bac7f879d9525540efb30fce15edbb67aaafc0fc1ee05f345c96c`.
+Native and GeoJSON readback matched. The standard browser rendered one nine-stripe mesh.
+
+### West Broadway crossing
+
+The August 2022 and February 2025 NOAA images and April 2023 3DEP intensity
+resolve the full west Broadway group, including the last stripes in shadow.
+The separate southeast group anchored the optical offsets. All twelve fitted
+centres agreed within 0.125 m across the three sources. The regular array uses
+**0.65 m** stripes at **1.517 m** perpendicular pitch. Its centre positions
+differ from the median observed centres by at most 0.091 m. The shared span
+fits within the narrowing at the southwest curb return.
+
+The original capture SHA-256 is
+`1dc7d4daf663fa882fc6d0247fba87c0e7a9e0fd89b8a9797aadff7f5ef8c718`.
+Four five-second windows began at 120, 420, 780 and 1,040 s. At 420 and 780 s
+the full footprint ground p95 was 0.048 and 0.050 m with 1,176 and 1,062 returns.
+Across all four windows the low surface recurring independently in different
+windows was at 0.048–0.055 m ground p95. The broader initial northwest inland
+sample included returns over 1.5 m from the ground at one edge. The measured
+footprint below excludes those returns.
+
+The Visualiser-created feature **gms:01M9VPJ3QT895NDHVKCKRJP8T5** initially read
+back with up to 1.079 m of planar offset from the measured corners. A guarded
+amendment of that exact feature set the measured corners and paint recipe, and
+the independent native and GeoJSON reads agreed on revision
+**gms:01M9VPP1Z985NCPGGY0R6N3Z6D**. The southeast row and accepted placement
+were verified again. Visualiser reopened both crossings and displayed the
+twelve west stripes.
+
+The dated published recording and local preview were compared from the same
+oblique camera direction. The Google view showed the west and southeast paint
+in the corresponding locations. The local overlay renders 12 and 9 stripes
+with vectors SHA-256 `eb8389d0b0d49ed5ec7d80288063e7d847024dfb5f976c4797bc65b961cd5fc3`.
+The preview keeps the previously published street-vector bundle and rebuilds
+the crossing component from the current Arrow bundle. Both use the same
+accepted registration and sensor transform.
+
+A second preview rebuilt the complete current Arrow street vectors through the
+standard exporter. It passed the settled-background placement check and
+contained 3,415 features with the same two stripe groups. Its vectors SHA-256 is
+`fe31bcfe774c7d9d635f7f867d864d309007cd8d9d8189d12f5f040f778c75df`.
+The browser reopened the complete reference against the frozen capture export.
+The current-building screen found zero cases beyond the boundary band among
+44 valid footprints in that playback. The 45,946 vehicle samples have unknown
+observation support, 89 boxes lack valid dimensions, and one building footprint
+was invalid.
+
+The original-capture analysis run `8338a7a1-bdc0-47a1-bd57-50c19d567852`
+completed with 12,096 stride-one frames. The VRLOG SHA-256 is
+`faa392070b76fd3ddd4d4e5d5d40fe216ff50b8285518c9a3bd63a36a066239f`.
+The export records tracker misses and distinguishes 72,181 observed and
+19,723 coasted motor-vehicle samples. Against the same current Arrow
+vectors, 8,972 observed and 4,234 coasted samples had a building candidate
+nearby. The check found zero cases beyond the 0.50 m boundary band.
+It excluded 182 boxes without positive dimensions and one invalid polygon.
+These counts test the exported boxes against the provided footprints and
+heights. The browser reopened the full-rate export with both stripe groups
+visible at 34 s. The overhead check inspected 77, 127, 359 and 448 s with the
+same vectors. These windows cover west Broadway joining Embarcadero, travel
+between the two Embarcadero sides and the waterfront turn. Native-rate
+observed tracks `6e`, `6l`, `de`, `18g` and `1io` supplied the
+movement candidates from the southwest, northwest, southeast and northeast
+sides. The same north-up browser view on the public Google layer at 7:21
+showed matching paint groups at west Broadway and the southeast bay-side
+span. This was a visual cross-check of the independently measured overlays.
+The remaining unmeasured crossing ends stay in the approach ledger.
+The analysis previews retain the public page's static metadata. The served
+part header verifies the full-rate replay fingerprint and frame count.
+[Published reference](https://velocity.report/surveys/embarcadero-broadway/?recording=2026-09-02T2222Z#evidence)
+The case report and run receipts are under
+`work/survey-registration-review-20261214/embarcadero-broadway` on the LiDAR volume.
+
+### Northwest inland Embarcadero span
+
+Seven stripe centres recur in the August 2022 and February 2025 NOAA images and
+April 2023 3DEP intensity at node **24570000**. The previously saved southeast
+span anchored the independent optical alignment. [SFMTA sheet STR-7617.2, revision 15](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.2%20%28Washington%20St%20to%20Green%20St%29.pdf)
+corroborates seven bars and the 20-foot stripe length on the inland carriageway.
+The sheet's March 2026 revision concerns Green Street. Crossing placement came
+from the dated federal sources and the registered roadside capture.
+
+The regular display uses **0.75 m** widths, **1.523 m** perpendicular pitch and
+**6.190 m** spans in one common footprint. Fitting all seven stations limits the
+largest difference from a measured centre to 0.295 m. The uniform recipe keeps
+the measured sources and the individual observed strokes with the saved row.
+The earlier large window included 63 recurring returns over 1 m above the pinned
+ground across four windows. All 63 lie beyond the measured stripe footprint.
+The same fixed pose was used for both screens.
+
+| Window start (s) | All returns | All ground p95 (m) | Recurring low returns | Recurring p95 (m) | Terminal p95 (m) |
+| ---------------: | ----------: | -----------------: | --------------------: | ----------------: | ---------------: |
+|              120 |         649 |              0.106 |                   596 |             0.099 |    0.122 / 0.079 |
+|              420 |       1,785 |              1.454 |                   726 |             0.099 |    0.121 / 0.098 |
+|              780 |         656 |              0.097 |                   621 |             0.097 |    0.121 / 0.096 |
+|            1,040 |       2,634 |              1.414 |                   451 |             0.226 |    0.229 / 0.204 |
+
+The terminal columns use the first and last 0.625 m of the proposed span.
+The 420 and 1,040 s windows include above-road returns and the 1,040 s window
+has the highest recurring p95. The 120 and 780 s all-return distributions
+independently support the exposed pavement. The earlier accepted placement,
+scan and reference bundle stayed pinned. Visualiser opened Street Painter on
+that placement. Its canvas clicks failed, so the supported StreetUse API saved
+the measured corners with an idempotent request. The new feature is
+`gms:01M9W3MAF37SG6M10XGM3P6ADD`, revision `gms:01M9W3ZWQAH393YVYVHN5HA12P`.
+A fresh StreetUse and GeoJSON read matched. Visualiser refreshed to three marks
+on the accepted pose and redrew the new stripe group. The unchanged west and
+southeast crossing rows matched their prior readbacks.
+
+The standard exporter yielded three arrays with 7, 9 and 12 stripes. The release
+asset SHA-256 is `23a000201243bddbde5fb4e03acad7ef724d5fb159d3a9b23311134caedea685`.
+It retains the other decoded geometry, including the existing ten lane features.
+The exact stride-one screen found no overlaps beyond the boundary rule among
+72,181 observed and 19,723 coasted vehicle samples over 12,096 rotations. The
+screen kept the same invalid polygon and box exclusions described above. The
+north-up local preview and the published Google view showed the seven bars in
+the same inland crossing corridor. The Google assessment was visual. The
+northwest bay-side, southeast inland, rail and path boundaries still need review.
+
+### Remaining Embarcadero–Broadway carriageways
+
+The northwest bay-side comparison identifies four full-width stations plus a
+narrow candidate at the outside edge. Across the three dated images the fifth
+candidate is about 0.43–0.48 m wide, while the adjacent stripes are wider.
+SFMTA sheet STR-7617.2 draws four bars here. Capture windows at 420 and 780 s
+have 152 and 140 returns across the candidate footprint at ground p95 0.095 m
+and 0.092 m. Only five to seven recurring on-ground returns per window fall
+within 0.375 m across the narrow station. Each of its two terminal bands
+has zero such returns in all four windows. A near-ground view of the narrow
+mark and its junction with the approach marking would resolve the count and
+span. The footprint remains open.
+
+The southeast inland comparison identifies seven bright stations in 3DEP and
+both NOAA dates. The held-out February view has shadow and mixed returns near
+some ends. The 120, 420 and 780 s placement windows each have 651–690 returns
+and ground p95 0.086–0.087 m over the comparison area. The returning road
+surface reaches portions of each terminal, but the two stations closest to the
+rail median have no recurring ground returns in either terminal band. Additional
+views of that edge are needed to fix the terminal extents for the shared
+footprint and distinguish the adjoining rail markings.
+
+Three further original windows at 22, 229 and 367 s were selected from the
+full-rate replay for low moving-vehicle obstruction. At the same accepted
+pose they contain 628, 648 and 466 returns across the southeast candidate
+footprint, with ground p95s of 0.087, 0.096 and 0.087 m. In these windows and the
+three earlier clear windows there are 26–38 pavement returns in the middle
+of each of the two rail-side stations per window and zero at either end.
+The September 2025 airborne pass found pavement at both proposed ends of
+those stations. One end of the outermost station has weak reflectivity
+contrast against adjacent pavement. The clear roadside views leave the
+same terminal gaps. The northwest bay-side span also remains open
+pending a measured check at the ends of the earlier four-bar layout and
+at the narrow outside marking. Keep both carriageways in review.
+[NOAA September airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+## Hyde–O’Farrell west crossing
+
+The April 2023 3DEP reflectivity image and the August 2022 and February 2025 NOAA
+imagery show eight full markings and a shorter northern terminal. Four five-second
+samples of the original 3 September 2026 capture, starting at 25, 60, 160 and
+260 seconds, independently show the terminal in the same place. Each has 17–18
+on-ground returns on the terminal, with median reflectivity 0.388–0.396 compared
+with 0.184 on the adjacent road. The accepted scan has 432 returns in the complete
+footprint and a ground p95 discrepancy of 0.056 m. The clearest full sample, at
+260 seconds, gives 0.077 m. The other windows include above-road returns.
+
+VelocityVisualiser **0.5.1-pre53**, built directly from upstream
+`caa4b62dc2e64b50ee936a5b78a371aaca729594`, opened run
+`d40c419e-b5cc-4c0b-844a-f9b02bd9249f` at the accepted Arrow pose
+`gms:01M680DBY7PV1RD7FVESY922EM` for cell `808580911` and node **25145000**.
+The served bundle was
+`sha256:1e9ffbb09dd53e90b86e2b4ff9889ca4a982acf463fcbf8db37ec52565ab4b89`.
+The native edit created the crossing surface. After correcting a 1.18 m offset
+through Street Painter, its corners were within 0.37 m of the measured outline.
+A guarded revision pinned those measured corners and saved the Marina display
+recipe. Its nine stripes span 4.50 m each with 0.71 m width and 1.50 m pitch.
+The observed shorter terminal is also kept in the measured paint tag.
+
+The canonical feature is `gms:01M9VAGTJZXFF0CJFT3679CFPK` and its verified row
+is `gms:01M9VAKXGAK27RERGQZHXRPQMT`. Request
+`6904ad8b-3d00-5ff2-b424-9ffa4fb9ac6c` matched the independent StreetUse and
+GeoJSON readbacks. Drape changed Z by at most 0.036 m and XY by less than
+0.001 m. The unchanged scan and bundle stayed pinned. Native Street Painter
+reopened the same feature. The standard local viewer displayed nine uniform
+stripes in one mesh, against zero in the baseline. The scope is historical
+display at this west approach.
+
+### North and south Hyde approaches
+
+Street Painter on the same replay and accepted pose saved both outlines in one
+transaction. The north outline needed a corner correction after snapping to the
+displayed reference. A second guarded transaction saved the regular Marina-style
+recipes against the two exact Visualiser revisions. The west feature and accepted
+pose matched their previous readbacks.
+
+| Approach   | Stripes | Width (m) | Pitch (m) | Full historical footprint ground p95 in clear windows  | Feature                          | Final revision                   |
+| ---------- | ------: | --------: | --------: | ------------------------------------------------------ | -------------------------------- | -------------------------------- |
+| North Hyde |       8 |      0.71 |     1.483 | 0.094 m at 160 and 260 s, 833 and 836 returns          | `gms:01M9VDGJCH6N0D7BW63GPJ9QR5` | `gms:01M9VDMW01RJ4SXFWSBHPR6FYW` |
+| South Hyde |       9 |      0.70 |     1.485 | 0.082 and 0.086 m at 25 and 260 s, 472 and 492 returns | `gms:01M9VDGJD2NMEQBAC44SW7QMBG` | `gms:01M9VDMW0BJZESJRV75ZE9KMQ7` |
+
+April 2023 3DEP and original September 2026 capture returns support the north's
+eighth stripe at the western terminal. The south's first stripe has two measured
+fragments. Both sets of measured strokes are preserved alongside the uniform
+display recipes. Arrow's drape matched the pinned snapped XY within 0.001 m.
+Maximum vertical change was 0.053 m north and 0.050 m south. Request
+`85e6178a-dc4b-50b5-a9ca-16748bc7a75a` matched fresh StreetUse and GeoJSON.
+The standard exporter and the local browser drew the three crossings with 26
+stripes combined. Visualiser reopened all three under the accepted pose.
+
+The browser also showed the corresponding Hyde approaches in Google's live
+imagery. The live survey and local Arrow preview were viewed separately.
+Occlusion and the camera crop limit what can be seen at the ends. The Google
+view is visual context. The measured 3DEP, NOAA and original replay carry the
+fit check. At Marina, toggling the published overlay in the live overhead view
+showed the two saved patterns in the expected crossing corridors. That check
+leaves Marina's disputed physical endpoints open.
+
+The east Hyde recording supports a short southern terminal in addition to the
+main group. It has wider spacing from the adjacent stripe and the existing
+regular fitter rejected the initial common footprint. That approach remains open.
+
+### Hyde web release check
+
+The exact candidate adds the three saved spans and preserves the published
+placement, street geometry, lanes and playback. Its vector SHA-256 is
+`f0021173131b89122bd039a434782f8b39bddf417accf9a5c18695389ef8cae6`.
+All 26 stripes render together. The overhead candidate and the published
+survey with Google imagery show the corresponding spans at 01:40 at the
+same zoom. The playback shows the eastbound movement at 00:13, the southbound
+movement at 00:53 and the southbound-to-eastbound turn at 02:08.
+
+The stride-one export from run `e8c3467a-4626-430b-ac27-6610a054c991`
+retained 12,009 frames. The replay digest is
+`aa01496d9ca5ef46c785a844541150e1a11e135c37d89a21b1b5be0b0d725d4e`.
+The screen tested 29,625 observed and 7,392 coasted motor-vehicle samples
+against 172 usable footprints. It excluded ten self-intersecting polygons and
+172 boxes with invalid dimensions. No measured box entered the buffered
+footprint interior. Eleven coasted samples from the same track `pv` did.
+The coasted box reached 10.29 m² of overlap at 531.808 s, while its centre
+stayed outside. The six flagged published samples match the native coasted
+samples at exact timestamps and frames, with the same motion state and box
+geometry. These samples remain visible in playback, including around 08:52.
+
+The two vector digests, case results and exact replay matches are on the
+LiDAR volume under **work/survey-registration-review-20261214/hyde-ofarrell**.
+
+## Ashbury–Downey full-rate footprint review
+
+The original capture was replayed at stride one under the accepted pose
+`gms:01M637XHPEK6ANSKE5PZKWQG6B`. The exact Arrow vector digest was
+`c4ac574f64d965432a4da27d61fd06a9d3390f97dfe1a08b1c79f46bcb19657d`.
+Run `9070a6e4-cb62-48a4-a8a3-bf0e410fcb99` recorded 12,273 rotations and
+exported 10,883 observed and 2,769 coasted vehicle samples. Two track IDs
+crossed the 0.50 m allowance on the same DataSF footprint
+`201006.0158912`. The [public footprint dataset](https://data.sf.gov/d/ynuv-fyni)
+links it to parcel `SF2629033`.
+
+| Track | Observed cases | Coasted cases | Peak observed area (m²) | Largest observed box-centre depth (m) | Peak observed frame time (s) |
+| ----- | -------------: | ------------: | ----------------------: | ------------------------------------: | ---------------------------: |
+| `da`  |            114 |            24 |                    6.32 |                                  1.96 |                      614.983 |
+| `h1`  |             40 |             0 |                    0.48 |                                  1.27 |                      697.979 |
+
+The Go replay reader and an independent decoder using the recorded protobuf
+schema agreed on all 178 case frames. Track `h1` measured only 0.11–0.12 m wide and moved at
+0.01–0.14 m/s. Independent fixed-return windows at 110 and 410 s located the
+street-facing surface 1.19–1.24 m inside the projected footprint. Held-out
+returns at 760 s gave a 0.174–0.195 m p95 residual by frontage segment. All
+40 `h1` measurements fell within 0.20 m of the measured surface. Their signed
+5th and 95th percentiles relative to the surface were −0.004 m and 0.005 m.
+The narrow track follows the static façade returns under a car label.
+
+For `da`, 58 assigned observations were on the street side of the measured
+frontage by over 0.20 m, eight were within 0.20 m, and 48 were on the building
+side by over 0.20 m. Ninety-six observed frames had retained foreground points
+within both the box and the interior part of the mapped footprint. Its 24
+coasted overlap frames had zero such points. The retained points show recorded
+support in the overlap. The matching recorder frames lacked the cluster links
+needed to establish which points belonged to the same vehicle. Distinguishing
+association drift from an actual vehicle entering at ground level still needs
+frame-by-frame review of the disputed segment and the opening. Keep the case
+visible in review and hold the release.
+
+The native VRLOG fingerprint is
+`ed8224085b02cc8a03ad7a77e7101bb8dab320c98eeece77b5396d8aa0a26bdc`.
+The source run and measured case details are on the LiDAR volume under
+`work/survey-registration-review-20261214/ashbury-downey`.
+
+### Ashbury paint and the disputed frontage
+
+The [2012 traffic-calming report](https://www.sfmta.com/vi/media/1834/download?inline=#page=9)
+proposed continental markings. [SFMTA sheet STR-8001][ashbury-striping], revision 2,
+shows one staggered continental crossing across Ashbury immediately northeast of Downey.
+The September 2014 entry introduced it. The [city's 2025 aerial viewer][city-aerials] shows
+that crossing and a single white bar at the Downey mouth. The 2024 public-domain NAIP
+image confirms paint northeast of the junction. The April 2023 3DEP proposal
+`gms:01M63835XNXXJP3YR23FPZ2EEN` describes two transverse lines over an 8.265 m span.
+Treat it as a reflectivity candidate. The measured ground at 110, 410 and 760 s had
+p95 residuals of 0.056, 0.057 and 0.029 m within the proposal. Those ground samples
+leave the continental stripe count and both physical ends unresolved. The 2013
+[survey at 1055 Ashbury][ashbury-site-survey] shows the opposite frontage. It predates
+the continental treatment and concerns a different parcel from the flagged building.
+
+The original 20:27 recording opened in Velocity Visualiser on a loopback replay server.
+The October 29 record matched the pinned pose by ID and creation time. Loading the stored
+Arrow reference with **Place from hint** before choosing the record supplied the site and
+sensor frame IDs. Street Painter reported 11 lanes and zero crossing rows. The native
+observed track labelled `f686` during scrubbing around 10:15 is the source behind web ID
+`da`. The review used the existing pose and an isolated database and annotation folder.
+
+A separate comparison checked whether static geometry explains the disputed foreground
+returns. It held the recorded pose, measurement boxes, 0.50 m roof footprint allowance
+and measured frontage fixed. Each retained foreground return was compared with the nearest
+three-dimensional return in each of three separate five-second packet windows at 110, 410
+and 760 s, using a 0.25 m tolerance. The local static reference contained 2,603,
+2,607 and 2,622 returns respectively. A match in two windows corroborates a repeated
+surface. The static façade track `h1` is the control.
+
+| Recorded group                             | Frames | Returns | Matched in two windows | Matched in at least one |
+| ------------------------------------------ | -----: | ------: | ---------------------: | ----------------------: |
+| `h1`, beneath the projected roof outline   |     40 |   4,835 |                  4,835 |                   4,835 |
+| `da`, beneath the projected roof outline   |     96 |   3,749 |                    935 |                     967 |
+| `da`, also over 0.20 m behind the frontage |     83 |   2,267 |                    239 |                     259 |
+
+Of the 83 frames with `da` returns behind the frontage between 613.282 and 621.482 s,
+81 contain unmatched returns. Returns can be repeated across frames. The comparison
+distinguishes this case from the static façade control. The original recording leaves
+individual return ownership unresolved, and a ground-level opening at the flagged parcel
+is unverified. Keep the
+release held until the opening and the foreground assignment can be reviewed together.
+The exact replay, native run receipt and counts are on the LiDAR volume under
+`work/survey-registration-review-20261214/ashbury-downey/native-opening-review-20261215`.
+
+[ashbury-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/D_Streets/Downey%20St/Downey%20St_Str-8001%20%28Ashbury%20St%20to%20Waller%20St%29.pdf
+[ashbury-site-survey]: https://default.sfplanning.org/meetingarchive/planning_dept/commissions.sfplanning.org/cpcpackets/2013.0771DV.pdf#page=68
+[city-aerials]: https://sfplanninggis.org/1938/
+
+## First registration batch
+
+The original 9 December Broadway–Steiner and Union–Webster capture hashes matched
+their recorded receipts. Both have prepared Arrow bundles and still need an
+accepted registration. Exact copies of both bundles were placed on the attached
+LiDAR volume and their model and bundle fingerprints matched Arrow. The standard
+Gerardus solver ran offline against those copies with the first fitting window
+at 90 seconds. The solver build was `07ba6ee39561`. Arrow served `8ba93b3a3425`
+at review time. All candidate registrations stayed in the disposable store.
+
+| Site             | Offline registration             | Ground p95 (m) |              Façade p75 (m) | Separation | Seed agreement | Main-built replay run                  |
+| ---------------- | -------------------------------- | -------------: | --------------------------: | ---------: | -------------: | -------------------------------------- |
+| Broadway–Steiner | `gms:01M9VEP1CKRF656DPE7XAY666Z` |          0.287 | Insufficient façade support |      1.005 |           0.50 | `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a` |
+| Union–Webster    | `gms:01M9VEP1Y5CXM4P76T5F2DJ0WV` |          0.278 |                       0.506 |      1.004 |           0.00 | `4626e162-12f6-4999-9f85-26e6399ff387` |
+
+The project gates call for ground p95 at or below 0.20 m, façade p75 at or
+below 0.20 m when supported, at least 1.25 separation, and at least 0.80 seed
+agreement. Both fits failed. A second fit used returns present within 0.20 m
+across the 90 s and 190 s fitting windows. This retained 96,565 of 112,910 returns
+at Broadway–Steiner and 73,124 of 139,081 at Union–Webster. Ground p95 fell to
+0.236 m and 0.235 m respectively. The seed agreement at Broadway–Steiner reached
+0.85, with separation still at 1.002. Union–Webster had façade p75 0.415 m,
+separation 1.028 and seed agreement 0.10.
+
+The same solver scored the two best frozen poses per site against original
+480 s and 960 s windows kept out of both fits. These windows are a temporal
+holdout against the same reference bundle. Field accuracy requires independent
+survey control and a checkpoint uncertainty budget.
+[ASPRS positional accuracy standards](https://www.asprs.org/ItemDetail?Category=PUB&WebsiteKey=e8e7bedc-f8a0-4a72-9989-95fd785baf8a&iProductCode=PAS2024)
+
+| Site             | Frozen pose                           | Ground p95 at 480 / 960 s (m) | Façade p75 at 480 / 960 s (m) | Points used at 480 / 960 s |
+| ---------------- | ------------------------------------- | ----------------------------: | ----------------------------: | -------------------------: |
+| Broadway–Steiner | `gms:01M9VF2AZ46GV3Z3TFWAWBJPS8` · h1 |                 0.269 / 0.284 |     unavailable / unavailable |              5,807 / 5,281 |
+| Broadway–Steiner | same registration · h5                |                 0.275 / 0.286 |           unavailable / 0.675 |              5,662 / 5,217 |
+| Union–Webster    | `gms:01M9VF32RVABCAWRABA9W48P05` · h5 |                 0.275 / 0.262 |                 0.506 / 0.392 |              7,969 / 7,445 |
+| Union–Webster    | same registration · h4                |                 0.108 / 0.257 |                 0.699 / 0.660 |              7,475 / 7,008 |
+
+Every candidate failed at least one required check in each held-out window. The
+Broadway–Steiner result still has a weak translation direction close to the
+street axis. Union–Webster also has a weak cross-axis direction. The capture
+receipts contain site coordinates and no recorded heading. The next fit needs
+identifiable nonparallel kerb and façade controls with measured coordinates on
+both roads. Retain independent controls on separate frontages for the check.
+The current Gerardus service exposes the tie-point method as unimplemented.
+
+A third solver run bounded the search to 8 m around each capture hint, keeping
+the earlier wide-search candidates in evidence. Broadway–Steiner
+`gms:01M9VGWE2ZZDFR3E66YZ8J5AMC` failed with ground p95 0.242 m, façade p75
+0.634 m, separation 1.036 and seed agreement zero. Union–Webster
+`gms:01M9VGWE2GR5RH8YYN6RE5CHZ4` returned the earlier ground and façade errors,
+with separation 1.000 and seed agreement 0.10.
+
+The complete original-capture replays use separate databases on the same main
+build. The sites remain out of the release batch until their registrations,
+observed-vehicle building checks and browser checks clear. Local evidence and
+replay receipts are under **work/survey-registration-review-20261214** on the
+LiDAR volume.
+
+### Full priority replays and Scott–Clay pre-bump acceptance
+
+Broadway–Steiner's main-built run `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a`
+completed. Its VRLOG has 14,945 rotations and 50 background frames. The
+stride-one track export fingerprint is
+`38549dcaf3fbdb23ab8552bb59ce6ea45a10acf3ce9140c96297ea0bde25d3f2`.
+The 44,326-point settled background still failed the standard offline solver.
+Registration `gms:01M9VJ05SH71YZ6APVWHVZSRHK` gave ground p95 0.228 m,
+separation 1.007 and seed agreement 0.30, with full rank and insufficient
+façade support. Current-main VelocityVisualiser opened that run after its original
+operator location was attached to an isolated review database. Using the native Register button
+against the copied bundle produced failed fit `gms:01M9VKPXG3JNHKTE4VX46YMB4J`.
+Ground p95 was 0.241 m, hypothesis separation 1.018, seed agreement zero
+out of twenty and façade p75 unavailable. Broadway–Steiner still needs stronger fixed
+controls or another survey reference.
+
+Union–Webster's complete run `4626e162-12f6-4999-9f85-26e6399ff387` has 16,606
+rotations and 56 background frames. All 28 VRLOG files were hashed. The stride-one
+export fingerprint is
+`a558e91347816d9bc026353ff4e392e99d67e21dae6e36c7877e4c90b29fbb47`.
+Registration `gms:01M9VM089YRGK50N3RY54TCAEQ` fitted the 43,887-point settled
+background against the copied Arrow bundle. Ground p95 was 0.201 m, façade p75
+0.412 m and hypothesis separation 1.080, all outside their gates. The rank was six
+and seed agreement 0.90. The candidate remains unaccepted.
+
+### Independent city control search
+
+Public Works identifies HPND station 346 at the north-east kerb return of
+Union–Webster. The published coordinate list uses NAD83(2011), epoch 2010.00,
+with CCSF-VD13 heights. The station is 23.93 m from the recorded sensor hint
+and has a published orthometric elevation of 77.6 US survey feet. The 2015 field
+sketch locates a quarter-inch anchor screw relative to the two kerb tangents.
+The feature geometry in the city map index is 3.15 m from the coordinate-list
+position. Use the coordinate list and field ties when checking the control.
+[CCSF Geodetic Network](https://sfpublicworks.org/services/ccsf-geodetic-network)
+[Station 346 field sketch](https://sfpublicworks.org/sites/default/files/201%20-%20393%20-%20%28No%20obs%20diagram%29.compressed.pdf#page=147)
+
+All six frozen settled-scan hypotheses were compared against station 346 using
+the settled background and the unchanged 480 s and 960 s holdouts. The leading
+fit h1 had nearest-return distances of 0.216, 0.677 and 0.288 m. Its nearby
+same-heading alternative h2 gave 2.125, 1.276 and 0.826 m. Hypothesis h4, at
+165.9° compared with h1's 259.7°, had a closer return in all three windows
+(0.170, 0.181 and 0.187 m). Its near-station returns follow a ground scan line
+and supply no identifiable anchor. The local road surfaces make a
+nearest-point comparison ambiguous. The reference terrain at the station
+was 0.063 m below its listed elevation. A second surveyed point, station
+345, is 167.98 m away at Union–Buchanan. The Union–Webster replay supplied
+no confirmed correspondence to either monument.
+
+The city's [Corner Records index](https://maps.sfdpw.org/arcgis/rest/services/MapViewer/MapViewerLayers2/MapServer/39)
+returned project 6442 near Broadway–Steiner. It was filed on 17 June 2011
+for block 0563 lot 033. Its map marker is 92.24 m from the sensor hint.
+The signed 14 March 2011 survey ties crosses and frontage marks at
+Vallejo–Fillmore for block 0563 lots 33 and 34. Its coordinate and elevation
+datum fields are blank. The closest LiDAR return to the indexed location was
+7.251 m across six frozen Broadway–Steiner hypotheses and five scan windows.
+The filed ties are for a different intersection and cannot constrain the
+Broadway–Steiner fit.
+[Filed corner record](https://bsm.sfdpw.org/subdmap/subd/CORNER_REC/AB0563_LOT033_C-00001.pdf)
+
+The station 346 field description also places a catch basin 1.341 m south-west
+of the screw. The two nearby entries in the SFPUC inlet inventory are 16.42 m
+and 22.34 m from the screw. Neither matches the field tie. The mapped kerb arc
+is 0.227 m from the screw, compared with a 0.427 m radial field tie. The three
+possible Union poses do not supply a repeatable return identifiable as either
+the radial tie or the basin. The coordinates of the nearby stormwater inlets
+give search locations for independent field control.
+[SFPUC stormwater inlet inventory](https://data.sf.gov/d/jtgq-b7c5)
+
+The current Union Street paving award covers both blocks
+adjoining Webster. The public project and award pages give the work limits.
+The existing-condition control sheets still need to be located.
+[City award report](https://sfpublicworks.org/sites/default/files/Commissions/September%2024%2C%202026/Item%205c_PWC%20Union%20Street%20Pave%20award%202026-9-24%20v922b.pdf#page=2)
+
+Both registrations still require identifiable fixed features in the source
+captures with measured positions on separated frontages. Match the controls
+against the frozen fits and reserve an independent check on each street
+before accepting a pose. The coordinate list, map query and six-hypothesis
+comparison are on the LiDAR volume under
+**work/survey-registration-review-20261214/city-survey-controls**.
+
+### Broadway–Steiner and Union–Webster curb-ramp check
+
+The April 2026 entries in the [Public Works curb-ramp inventory](https://data.sf.gov/d/ch9w-7kih)
+give eight distinct State Plane XY positions at each intersection. The
+latitude and longitude fields repeat the node and do not distinguish the ramps.
+The [catalogue](https://catalog.data.gov/dataset/curb-ramps) lists PDDL-1.0 and
+provides no accuracy guarantee. Interpreting the XY columns as California State
+Plane Zone III in US survey feet placed the entries within 0.84 m of the city's
+mapped kerb lines. The records do not name the point on each ramp that was
+surveyed. The separate field slope layer returned no entries at either node.
+
+To screen the frozen fits, count entries with at least ten returns within
+1.2 m horizontally and 0.25 m of the reference pavement height. Use the
+original 480 s and 960 s windows, which were kept out of both fits. At
+Broadway–Steiner the best bounded coverage was seven and six of eight.
+The leading native settled hypothesis `h1` had zero in both windows. At
+Union–Webster the leading native settled hypothesis `h1` had eight of eight in
+each window, and `h5` had eight and seven. These counts locate pavement in
+each neighbourhood. Acceptance still requires an identifiable feature at a
+measured position. The Union settled fit still has façade p75 of 0.412 m
+and hypothesis separation of 1.080, outside the required gates.
+
+The searchable striping titles missed two sheets that span the sites.
+Broadway sheet STR-8220.1 shows continental stripes explicitly at Pierce and
+Fillmore, with no stripe array drawn at Steiner. The faint transverse lines
+in the older imagery still need a capture-era check. Union sheet STR-1574,
+sheet 1 revision 9, depicts four conventional transverse pairs at Webster.
+The drawing gives a 12-foot width on each approach. The sheet's
+Webster revision is historical. It clarifies the intended pattern and leaves
+its current pavement extent and the survey registration unverified. The
+March 2026 library timestamp dates the scan, and the drawing's revision
+table dates its recorded changes. Both Arrow registrations remain pending.
+[SFMTA Broadway sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/B_Streets/Broadway/Broadway%20St_STR-8220.1%20%28Pierce%20St%20to%20Octavia%20St%29.pdf),
+[Public Works Union sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/U_Streets/Union%20st/Union%20St_Str-1574%20%28Lyon%20St%20to%20Buchannan%20St%29%20See%20Kristen%20Nugent%202026-03-20.pdf)
+
+### Scott–Clay pre-bump check
+
+Scott–Clay's documented `scott-win.pcapng` matched SHA-256
+`dd5eb90c12f418280d65be961861cc98b983fc7473c40cf1f9e121054fc66f93`.
+The two fit windows started 30 s and 95 s into this cut. The held-out
+windows at 175 s and 255 s also ended before the 320.226 s bump offset.
+The prepared reference matched Arrow bundle
+`sha256:8ba425790c03a85b46b491a96172ac8378e3161a60ce280ca15febe82c2c6a50`.
+
+| Scott–Clay placement                                 | Ground p95 at 175 / 255 s (m) | Façade p75 at 175 / 255 s (m) |
+| ---------------------------------------------------- | ----------------------------: | ----------------------------: |
+| Published `gms:01M9HBR7PTWF80WHKJEA93T6Y9`           |                 0.107 / 0.099 |                 0.102 / 0.104 |
+| Native candidate `gms:01M9VJN84548TGD3B3RXQJVDQ2` h2 |                 0.258 / 0.266 |                 0.589 / 0.591 |
+| Same native fit, h1                                  |                 0.236 / 0.228 |                 0.662 / 0.614 |
+
+The frozen published pose had full rank and used 6,776 and 8,503 points in the
+held-out windows. A further test shifted the pose 0.75 m in each cardinal direction
+or turned it by 2.5 degrees either way. Every variant had a higher façade p75 on
+both windows, ranging from 0.201 to 0.759 m. The fit and comparison used stationary
+background and measured reference surfaces, with separate windows for validation.
+
+The original packet cut used for the new replay has SHA-256
+`5652df50b3e98173c3d1811b9da22713494a003b9f7e758d5333473fc18b96ba`.
+After settling, main build `caa4b62dc2e64b50ee936a5b78a371aaca729594` retained
+2,409 rotations across 240.9 s. The source VRLOG fingerprint is
+`e04d7c08e8a40ace4be1d2fcbc3118c03244a21af0571c1a837d564c2f87cfa6`.
+Its last frame is more than 9 s before the documented bump. The screen tested
+observed vehicle box footprints against 182 vertically bounded building polygons.
+There were 4,883 observed samples from 29 tracks, including 370 within spatial
+tiles shared with buildings, and zero overlapping samples. A conservative
+axis-aligned check put the seven invalid footprints at least 9.597 m from observed
+vehicle boxes. The 564 coasted rows were counted separately. The screen used the
+frozen building export and its corresponding sensor transform.
+
+The approach screen found at least one observed entry from each side. The
+local browser replay showed representative west arrival near 6 s, north to south
+near 13 s, south to north near 19 s, east to south near 24 s and east to west near
+30 s. The published view's Google tiles showed the junction and visible paint
+for visual context. The exact review replay reused the published page and its
+existing survey summary. The main-built Visualiser also opened the exact four-minute
+replay alongside the accepted placement after its verified operator location
+was copied onto the isolated replay worker.
+
+The disposable save and readback passed before the versioned Arrow write.
+Arrow returned `gms:01M9VMKJEPG659Z4FRDS764AE6` for accumulated scan
+`sha256:c79332f6126f14822d1221e664a6ecd8add5776af24a164d25f1d5c7c7f35548`,
+with the prior record explicitly empty. Its new model is
+`sha256:a22335ad5be7fb17c8af382ab1b8cd197df6505abb34d0a8fd96491962508891`.
+The reviewed transform matched the published transform, the site bundle ID
+matched the preflight, and the returned scope covers the pre-bump capture.
+The reopened record showed one accepted scan and zero crossing marks in
+VelocityVisualiser. The published web export still refers to the earlier record.
+
+#### Scott–Clay approach paint
+
+The August 2022 NOAA image and April 2023 3DEP intensity show paired lines around
+the four arms. Continental stripes appear in the public-domain May 2024 NAIP
+views and February 2025 NOAA image. The NAIP quadrants use 0.60 m pixels, with
+acquisition dates of 20 May and 29 May in their tile metadata. The initial
+independent fixed-patch comparison gave different offsets across the retained
+controls. The park-side paths did not give a unique match, and the two quadrant
+crops gave the same offsets where they overlap. They independently date the
+restriping and leave a local placement uncertainty.
+
+The NOAA north stripe centres fit a seven-stripe sequence with a 1.509 m
+spacing and a maximum centre residual of 0.054 m. Both halves have higher
+intensity where the 2025 photo shows paint in all four December 2026 roadside
+windows. The correlation ranges from 0.477 to 0.716. The south, east and west
+search patches do not show that agreement. A direct end check found no usable
+near-rail returns and at most two beyond-rail returns for the three westernmost
+north stripes. The eastern half has stronger returns beyond the optical far
+rail, so the available returns do not settle its endpoints. All four footprints
+remain pending. The north approach needs separately aligned imagery, a dated
+marking drawing or additional observations of both rails. The other three also
+need stripe and end correspondence before a shared pattern can be saved.
+
+SFMTA sheet STR-7848.1 revision 12 records the upgrade to staggered
+continental stripes on 15 December 2023 and depicts all four approaches.
+The Scott north sketch shows seven bars, consistent with the fit to the
+February 2025 image. The 1974 Scott sheet depicts the earlier layout.
+Neither sheet fixes the present pavement ends to independently measured local
+control. The September 2025 NOAA airborne index has no tile at Scott–Clay.
+Keep the pre-bump registration and leave the four marks in review until an
+end-to-end observation or dimensioned record can locate the current paint.
+[SFMTA current Clay sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/C_Streets/Clay%20st/Clay%20St_Str-7848.1%20%28Walnut%20St%20to%20Pierce%20St%29.pdf),
+[Public Works historical Scott sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/S_Streets/Scott%20st/Scott%20st_Str-5317%20%28Clay%20St%20and%20Jackson%20St%29.pdf)
+
+### California–Steiner and Polk–Jackson placement differences
+
+Both captured files matched their receipts and the Arrow registration capture IDs.
+The local copies matched the exact prepared bundle IDs named by Arrow and the
+public placements. Frozen poses were evaluated without refinement on original
+120 s and 560 s windows. The test used the prepared references in a disposable
+store, without the canonical accepted-scan layer.
+
+| Site and pose                                               | Ground p95 at 120 / 560 s (m) | Façade p75 at 120 / 560 s (m) |
+| ----------------------------------------------------------- | ----------------------------: | ----------------------------: |
+| California–Steiner, Arrow `gms:01M9E0B4NY2YT39D6DM2T8ZZY3`  |                 0.173 / 0.176 |                 0.112 / 0.107 |
+| California–Steiner, public `gms:01M9HB92B5DASFQ3HY2WND0QR5` |                 0.189 / 0.177 |                 0.113 / 0.107 |
+| Polk–Jackson, Arrow `gms:01M9DYG129VWF6GDPQEZ92VP7X`        |                 0.207 / 0.299 |                 0.096 / 0.085 |
+| Polk–Jackson, public `gms:01M9HB2GCTYN2MW2FRFJ2DTG9P`       |                 0.287 / 0.301 |                 0.114 / 0.106 |
+
+The two California–Steiner poses differ by 0.013 m and 0.020°. Both meet these
+residual thresholds. Review still requires independent controls in each street
+direction and the exact Arrow-backed observed-vehicle check. The two Polk–Jackson
+poses fail the ground threshold; both stay in review.
+
+### California–Steiner paint dates and endpoints
+
+The accepted California–Steiner registration reopened in Visualiser on its archived
+21-minute run. Drawing the saved pose immediately after switching sites initially reused
+the previous site frame. Loading the prepared reference allowed Visualiser to reselect
+the accepted Arrow record and open Street Painter. It showed zero saved marks. The
+published Google view was checked overhead for context.
+
+April 2023 3DEP put the stripe centres about 1.20 to 1.23 m apart. The February 2025
+NOAA image shows a newer spacing of about 1.52 to 1.55 m. The original capture confirms
+all seven north stripe centres at 80, 315 and 560 s. Five sampled windows cover the north
+footprint with full-patch ground p95 of 1.503 to 2.122 m. None had enough measured paint
+and adjacent gap returns to confirm a stripe at the far terminal. The opposing terminal
+had evidence for at most three stripes per window. The paint phase is corroborated and
+the full extent is still open.
+
+The city sheets STR-7760.5 and STR-7897.2 depict the north crossing with a nominal 22 ft
+stripe span. Their July 2024 revisions depict nine and eight north bars respectively.
+The adjacent STR-7897.3 begins beyond the intersection. [Public Works' paving record](https://sfpublicworks.org/VL60)
+shows the California section between Steiner and Pierce was resurfaced. Obtain a dated
+post-paving view or a field measurement that establishes the far terminal and the
+full span of the seven-bar layout before saving it. The five capture windows and four
+source-sheet receipts are on the LiDAR volume under
+`work/survey-registration-review-20261214/california-steiner`.
+
+### Hyde–O’Farrell building overlap screen
+
+The local Hyde preview uses the accepted pose `gms:01M680DBY7PV1RD7FVESY922EM`
+and the original published track export. A footprint screen examined 6,005
+retained frames and 87,785 track samples, including 18,507 motor-vehicle samples.
+There were 172 usable building polygons and ten with invalid geometry. The
+published build `8443b7f80a6e` omits the coasted flag, so all 18,507
+motor-vehicle samples have unknown observation support.
+
+Overlaps were screened in the same placement with vertical bounds and a 0.50 m
+inward buffer on the building polygon. Seven candidate pairs reached a building
+footprint. One remained within the 0.50 m boundary band. The other six were
+consecutive retained samples of export track `pv` against the DataSF footprint
+`datasf:ynuv-fyni/201006.0007419`. At 531.808 s, frame 17328, the box overlapped
+10.29 m² of the buffered footprint while its centre remained outside. The
+stride-two export reports the same box dimensions, yaw and speed throughout
+that run. The case needs the native-rate returns and tracker support at the
+same source times, plus a check of the measured wall against the reference
+polygon. The original VRLOG fingerprint in the export is
+`9c902d5442de4eb38914c403b80b0a0c7ba93f38ae1c8ec20463e581ad36c385`.
+A six-second extract from the original packet recording retained all 60 scan
+windows at 10 Hz. A background-voxel difference found no above-base candidate
+returns in the box around 530.004 s and 530.204 s. At 531.808 s, across the
+three nearby scan windows, it found 9–14 such returns and only 1–2 inside the
+buffered footprint. Voxel differencing can retain static edges and cannot
+identify which returns supported the original tracker. The case remains open.
+
+### Published vehicle footprints
+
+The same screen was run against other locally cached published assets. A case
+groups one track and building across the retained frames. Centre depth is the
+largest planar distance inside the original building footprint. The common
+0.50 m boundary band is a review allowance. The screen uses the exported
+building polygons and heights, so the cases still require measured walls,
+track support and inspection of the exact placement.
+
+| Survey               | Retained frames | Vehicle samples with unknown support | Cases past boundary band | Deepest centre in a case |
+| -------------------- | --------------: | -----------------------------------: | -----------------------: | ------------------------ |
+| Ashbury–Downey       |           6,137 |                                6,830 |                        2 | 1.957 m, track `d9`      |
+| Columbus–Broadway    |          10,165 |                               76,522 |                       13 | 1.953 m, track `1h`      |
+| Columbus–North Point |           5,519 |                               19,709 |                        8 | 2.312 m, track `fl`      |
+| 3rd–Folsom           |           6,008 |                               38,059 |                        9 | 4.692 m, track `4w`      |
+| Embarcadero–Folsom   |           6,064 |                               35,356 |                        1 | 2.454 m, track `1t`      |
+| Embarcadero–Broadway |           6,048 |                               45,946 |                        0 | —                        |
+| Embarcadero–Bryant   |           6,813 |                               49,120 |                        3 | 0.054 m, track `3tq`     |
+| Lombard–Broderick    |           6,009 |                               72,042 |                       11 | 3.282 m, track `4`       |
+| Lombard–Laguna       |          11,638 |                               91,601 |                        8 | 1.431 m, track `4y7`     |
+
+The 3rd–Folsom case `4w` has 36 retained overlap samples against
+`datasf:ynuv-fyni/201006.0000693`. The browser was paused at 49 s, near the peak
+overlap sample at 49.391 s. Google 3D imagery was on. The crop and visible
+selection did not establish support for `4w`. The original packets supplied
+87–105 returns per scan within the box and the buffered footprint across the
+three closest native-rate windows. These returns occupied voxels that rarely
+appeared elsewhere in the extracted window. The finding merits a check against
+the actual low façade and openings. A footprint inferred by projecting the roof to ground can
+cover a legitimate vehicle access. The official footprint matches parcel 3751/175 at 300 Third Street, Museum Parc.
+The city exhibit and the Museum Parc comments in the planning record identify
+the complex and reference garage access on Third and Folsom. The case moves
+from Third Street towards the inside of the outline at 49.391 s, near
+37.783320° N, 122.398629° W at approximately 8.15 m NAVD88 along the box base.
+The route is consistent with a possible below-roof driveway. The actual
+capture-era opening and the independent registration check are still needed.
+[DataSF building footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0000693),
+[City intersection exhibit](https://media.api.sf.gov/documents/Item_7_Appeal_No._26-006_at_311_3rd_Street.pdf#page=26),
+[Museum Parc garage access in the city record](https://commissions.sfplanning.org/cpcpackets/2011.1356ENV_041218.pdf#page=171)
+
+The owner's 2026 property gallery shows the signed public garage opening
+beside the 350 Third Street entrance. The operating entry instructions locate
+it on the west side of Third between Folsom and Harrison. The owner plan
+shows the context and carries an illustrative-scale note. The original
+packets place the case's moving surface behind the mapped front roof edge
+while the side of the opening retains returns. This narrows the leading
+explanation to garage access beneath the footprint. A surveyed threshold or
+replay registration tied to the visible jambs would fix the entry line.
+The other site placement checks and the capture-date marking ends remain open.
+[Property owner's frontage photograph](https://dpiretail.com/wp-content/uploads/2026/08/Museum-Parc-3-1440.jpg),
+[Property owner's site plan](https://dpiretail.com/wp-content/uploads/2026/08/Museum-Parc-Site-Plan-resized.jpg),
+[Garage entrance description](https://www.way.com/parkingdetails/14252383/350-3rd-St-Museum-Parc-Garage)
+
+At Lombard–Broderick track `4` had its largest overlap area at 0.407 s.
+The three closest scans contain 6–10 above-base returns inside its box and
+the buffered footprint. Only 2–3 per scan are in rarely occupied voxels.
+Track `f` produced the larger overlap area at that site, 19.339 m² at
+1.808 s. Its 5.21 m wide box contains 60–65 above-base returns per scan.
+All are outside the buffered footprint. The evidence points to an oversized
+box in that case. The [native cross-check](#lombardbroderick-full-rate-web-release-check)
+below reports the current tracker support and remaining wall question.
+
+Marina's published export records missed observations. Its 6,011 retained
+frames contained 19,392 observed and 4,086 coasted motor-vehicle samples.
+There were zero cases against 114 usable building polygons, with one invalid
+polygon excluded. Applying the frozen canonical Arrow pose to the same tracks
+against those same fixed published polygons also yielded zero cases. This
+comparison cannot resolve the difference between the two poses. Review still
+needs the independent nonparallel controls against Arrow's current bundle.
+
+## Further checks
+
+| Approach                             | Observation                                                                                                                                                                                                                                | To clear                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Embarcadero–Bryant, southeast inland | The placed scan's p95 is 0.189 m from 169 returns. The sources do not independently resolve all stripe ends.                                                                                                                               | Confirm the rail-side boundary and stripe count from a clearer view.                                   |
+| Embarcadero–Folsom, northwest inland | Source imagery supports four bars. At 60 s and 160 s, five seconds each, the original capture's complete span gives p95s of 3.064 m and 2.520 m.                                                                                           | Find a clear window that covers both carriageway limits.                                               |
+| Columbus–North Point, east           | Two further five-second samples gave 2.091 m at 260 s and 0.102 m at 360 s. Another clear sample at 160 s gave 0.101 m. The gap appears in all three aerial sources and the saved eight-stripe extent preserves it.                        | Resolve the southeast diagonal and the adjoining crossing with closer dated imagery or a field survey. |
+| Laguna–Eddy, north and south         | Both NOAA dates show some yellow stripes. April 2023 intensity mainly shows the transverse limits. The clear 160 s north window is at 0.076 m p95. Its bright bands fall between the assumed stripe centres. The south windows exceed 1 m. | Register independent optical controls for the northern stripe phase and find a clear south window.     |
+| California at Baker and Lyon         | Three of Baker's four proposal footprints had zero placed returns and the fourth had seven. Lyon's best covered geometrically plausible candidate had 19 returns at 0.147 m p95.                                                           | Confirm capture visibility and fit with an independent scan.                                           |
+| Lombard–Broderick, south             | The named placed scan gives 0.461 m ground p95. The original capture gave 0.458–0.470 m over three windows with returns.                                                                                                                   | Verify local height and placement independently.                                                       |
+| Bush–Powell and Franklin–McAllister  | Several short proposals meet a placement or optical check. The surrounding images show longer continuous groups or earlier paint changes.                                                                                                  | Measure each full approach and its ends before saving.                                                 |
+
+At **Howard–6th**, the short northwest proposal has acceptable local ground fit,
+but both dated NOAA images show markings beyond the proposal. Three samples from the
+original capture at 60, 160 and 260 seconds gave whole-patch ground p95 discrepancies
+of 1.427 m, 1.605 m and 1.452 m. None supplied ground returns at the outer optical
+terminal. A dated ground-level view or a marking survey should show both ends.
+
+At **Columbus–Broadway**, the accepted site fit is 0.108 m ground p95 and 0.178 m
+façade p75. The original capture gives 3.231 m, 1.554 m and 3.027 m ground p95 in the
+northwest candidate patch at the same three sample starts. The terminal beside the
+island lacks consistent on-road stripe contrast across the crossing. A dated
+kerb-to-kerb view or marking survey must resolve that terminal and its limits.
+
+A four-approach screen used the same pose and the original 60 s, 160 s and
+260 s windows. These are p95 distances to the Arrow ground model across each
+proposed patch, including any occluding returns. The earlier northwest screen
+used a slightly different footprint.
+
+| Columbus–Broadway patch | 60 s (m) | 160 s (m) | 260 s (m) |
+| ----------------------- | -------: | --------: | --------: |
+| Northwest Columbus      |    3.027 |     1.560 |     3.244 |
+| East Broadway           |    0.093 |     1.371 |     1.627 |
+| Southeast Columbus      |    1.829 |     1.638 |     1.555 |
+| West Broadway           |    1.422 |     1.257 |     2.093 |
+
+East Broadway's recurring low surface gave p95 0.071–0.092 m across the
+three windows. Its 11 bar centres appear in the April 2023 3DEP and August
+2022 NOAA profiles. The February 2025 image has shadow across the south-east
+end. Across the three sources the measured stripe lengths range from 5.08 to
+8.76 m, and perpendicular centre gaps range from 1.07 to 1.78 m.
+The existing uniform fitter limits all 11 bars to a 4.35 m span inside the
+candidate footprint and shifts some centres by up to 0.64 m. Placement of the
+road surface alone leaves this fit unresolved. The east approach remains
+unsaved pending a clear, closer view of the tapered footprint and its
+terminal markings. Independent window, profile and fit receipts are under
+**work/survey-registration-review-20261214/columbus-broadway**.
+
+A September 2025 airborne pass independently sampled the eleven East Broadway
+stations. Every central stripe band had higher median reflectivity than its
+flanking pavement. At the near end, five stations had lower median intensity
+than the adjacent band and one lacked nearby gap returns. At the far end,
+five had fewer than two gap returns. The extra date corroborates eleven
+central bars and leaves the tapered ends and the common display fit open.
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+Four further original-capture windows, at 325, 725, 1,260 and 1,760 s, were
+checked with expanded patches that include the terminals. Across the seven
+windows the complete east patch gave whole-patch p95 discrepancies of
+1.517–5.345 m. The recurring low surface reached about 0.110 m p95 in two of
+the added windows. For the expanded southeast patch it remained
+0.697–1.237 m p95 across all seven. The southeast terminal's extent and the
+east fit remain unresolved after this check.
+
+The first two pending bundles now serve from Arrow under **808580cf9** for Broadway–Steiner
+and **808580dab** for Union–Webster. The Dec 9 capture files are available locally. Each site still
+needs an accepted, independently checked scan and confirmation of the faint transverse
+markings. Scott–Clay already had a bundle. Use the stable interval before the sensor bump
+for its registration.
+
+### Laguna–Eddy marking dates and ends
+
+Arrow's accepted pose `gms:01M65714J5XHHJPWBYM3WPZ3D1` and bundle
+`sha256:0afe920a0dca4e48c378c49399e668891525cb71361ccdc0ef3008456fb72084`
+place the September 1 capture at SFGIS node **25964000**. The placed scan's
+ground p95 is 0.080 m and façade p75 is 0.158 m. VelocityVisualiser reopened that
+registration and reported zero saved street marks. The published Google view
+shows markings on all four approaches. The February 2025 NOAA imagery and
+the recorded returns supply the geometry evidence.
+
+The two NOAA dates show yellow paint. April 2023 3DEP intensity resolves the kerb
+returns and transverse lines. The optical record dates the visible paint before
+the latest road work. Public Works lists Eddy from Scott to Laguna as complete
+and scheduled the Laguna to Webster block for grinding and repaving on May 22, 2025. The western footprint therefore requires capture-era evidence for the
+stripe ends. [Public Works project and schedule](https://sfpublicworks.org/VL60)
+
+Six five-second original-capture windows started at 60, 160, 260, 500, 760 and
+1,000 s. The capture SHA-256 is
+`9d98d8873d40a56b1aaac13ac23a07b29727453de4de5b202aa8dee958e3d4ba`.
+In each window, the seven-position north and west grids each had paired ground
+returns on the candidate stripes and adjacent pavement. The median reflectivity
+contrast across the seven positions was 0.137–0.160 north and 0.102–0.143 west
+after shifting the optical progression by 0.38 m and 0.25 m respectively in the
+direction opposite the stripe progression. The shifts selected from the first
+four windows retained comparable contrast at 760 and 1,000 s. The result
+supports the spacing and phase. Individual end profiles leave the outer west
+stripes and the early part of the north span incompletely observed.
+
+West ground p95 was 0.063 and 0.073 m in the clear 60 and 760 s windows.
+East showed paint contrast at six or seven positions and had ground p95 of
+0.061 and 0.058 m at 60 and 1,000 s. Tree cover obscures some east ends in the
+newer photo. The south window at 500 s gave 0.082 m ground p95, with only two
+candidate positions having usable stripe and adjacent-road pairs at the optical
+phase. All four approaches remain open. The north and west need evidence that
+covers both ends of the full marking array. East needs independent coverage of
+the shaded ends. South needs paint correspondence across the whole approach.
+
+The image comparisons, window hashes, stripe contrast and endpoint returns live
+under **work/survey-registration-review-20261214/laguna-eddy** on the LiDAR volume.
+
+### Lombard–Broderick south approach height
+
+Eight five-second windows at 60, 160, 260, 360, 520, 680, 850 and 1,020 s used the
+original capture with SHA-256
+`1eb08d9e6ced4e20bf07db2140434fbff314b779beb909d602929d44b4c34643` and the
+accepted north-crossing placement above. To check whether occlusion explained
+the south offset, the screen found the lowest height group that repeated in
+at least three windows in each 0.34 m cell. It compared that group with the
+ground mesh and with the nearest classified ground in the pinned April 2023
+3DEP source.
+
+| Approach | Recurring cells | Median to the ground mesh (m) | Absolute p95 to the ground mesh (m) | Median to nearby 3DEP ground (m) |
+| -------- | --------------: | ----------------------------: | ----------------------------------: | -------------------------------: |
+| South    |              52 |                        −0.420 |                               0.464 |                           −0.423 |
+| North    |              70 |                         0.011 |                               0.067 |                            0.020 |
+
+The 2,335 airborne ground returns inside the south outline agree with the mesh
+at 0.037 m p95. The low roadside surface remains below both references at both
+stripe ends. A vertical plane fitted outside the paint footprints improved
+the temporal holdout from 0.573 to 0.244 m p95 across 2,004 recurring cells.
+On the independent spatial holdout of 1,220 cells, p95 increased from 0.624 to
+0.815 m. A single tilt does not explain the complete residual field. The south
+approach needs independent heights at fixed kerbs or other fixed controls
+before changing the accepted site placement or draping another crossing.
+The north row reopened in Visualiser. The four window receipts, raw airborne
+comparison and held-out ground fit live under
+**work/survey-registration-review-20261214/lombard-broderick** on the LiDAR volume.
+
+### Lombard–Broderick full-rate web release check
+
+The existing north crossing reopened in VelocityVisualiser at accepted pose
+`gms:01M65C8GPFW8M1PEW4F9M54TZY`. The proposed public asset adds its eight stripes
+and keeps the published pose, tracks and other vector layers fixed. Its SHA-256
+is `3350ef36e2f5c9048733634144d451c1dbbb9d8aa77599e5e3391f7f10d2d684`. The
+independently replayed original capture `58e5e516-63ce-46c7-bbfc-eae7421f9888`
+has 12,018 stride-one frames and VRLOG SHA-256
+`181ecec0884536f98defaf116c97a2ebcbe47d64e9ee4eb73bd7f2445ca9151e`.
+
+The same-placement screen used the exported vertical footprint bounds and a
+0.50 m inward buffer. It tested 106,991 observed and 37,117 coasted motor
+samples against 222 usable footprints. It excluded 105 boxes without positive
+dimensions and one invalid polygon. The screen retained 476 box–footprint pairs
+in 110 native frames, of which 287 were observed and 189 coasted. All 240
+flagged web pairs matched uniquely by time and box geometry, giving 146 observed
+and 94 coasted. Each flagged native frame also matched the tracker sidecar at
+the original source time. The retained foreground and the assigned cluster
+centroid were measured separately. These frames did not keep the individual
+points assigned to each cluster.
+
+| Published ID | Replay ID | DataSF footprint                   | Observed samples | Assigned centroid depth (m) | Foreground returns in the buffered footprint per sample |
+| ------------ | --------- | ---------------------------------- | ---------------: | --------------------------: | ------------------------------------------------------: |
+| `f`          | `3`       | At 2505 Lombard St                 |               51 |                 0.115–0.501 |                                                       0 |
+| `4`          | `f`       | `201006.0098105` · 2601 Lombard St |                5 |                 3.217–3.321 |                                                    8–13 |
+| `9`          | `8`       | `201006.0017670` · 2525 Lombard St |               53 |                 0.562–0.944 |                                                   25–45 |
+
+The five samples of replay `f` occupy the footprint of a documented petrol
+station canopy, whose exported footprint extends 4.82 m above ground. At 520, 680,
+850 and 1,020 s, respectively, 19, 34, 20 and 35 road-level sightlines passed
+through the buffered outline to returns at least 0.50 m outside the far
+boundary. Each passed within 0.75 m of the median flagged box centre in plan,
+on the plane perpendicular to the sensor sightline. At that plane, the rays
+were 0.817–2.786 m above the highest base vertex. All of those endpoint
+positions recur within 0.20 m in at least three windows. This shows open space
+within the exported footprint. The identities of the five assigned observations
+at 0.407–0.807 s remain uncertain.
+[DataSF canopy footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0098105),
+[State Water Board site record](https://water.waterboards.ca.gov/ust/docs/lop_non_cuf_study2012/san_francisco_county.pdf#page=20)
+
+At 2525 Lombard St, 2,014 of 2,201 buffered envelope returns for replay
+`8` recur within 0.18 m in at least three of the same four later capture windows.
+This is consistent with repeated stationary structure entering the track box.
+The centroid alone cannot assign those points to the track. The same
+sightline test found no comparable through-returns at this frontage. That
+absence leaves the shape of the low wall unresolved. The release remains held
+pending capture-era wall or opening evidence and the source of the assigned
+measurements. The saved north crossing and the accepted pose remain in Arrow.
+[DataSF building footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0017670),
+[DataSF parcel record](https://data.sf.gov/resource/acdm-wktn.json?blklot=0938018)
+
+The exact public/native box match, original frame joins and sightline check
+are under **work/survey-registration-review-20261214/lombard-broderick**
+on the LiDAR volume.
+
+## Embarcadero–Bay placement and pier-side playback
+
+Arrow and the published September 2 survey use existing manual pose
+`gms:01M679M71S5N3DBNGBG2Q2N61N` at site **808580f99**, from bundle
+`sha256:9d9efc84d7f079e1b5652e4591e7bd16ab80748d596e87d7e5286257922ad888`.
+VelocityVisualiser reopened the original 55 s cut, displayed the existing
+accepted pose and read zero saved crossings. The public Google tile comparison
+at 00:01 and 01:01 gave visual context for the Bay mouth and pier side. SFMTA
+sheet STR-7617.4 depicts separate marked crossings across Bay Street and the
+Embarcadero at the Bay junction. The adjoining sheet STR-7617.3 meets it south
+of Bay. Separate the roadway stripes from the rail and waterfront paths before
+fitting any common footprint.
+[Published Bay survey](https://velocity.report/surveys/embarcadero-bay/?recording=2026-09-02T1935Z#evidence),
+[SFMTA Bay to Grant sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.4%20%28Bay%20St%20to%20Grant%20St%29.pdf),
+[SFMTA Green to Bay sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.3%20%28Green%20St%20to%20Bay%20St%29.pdf)
+
+Three five-second original capture windows at 55, 410 and 790 s corroborate
+only one kerb direction, 147.5 degrees from east in the site plane. DataSF feature 7162 differs by 0.280 m
+from the epoch-corrected September 2025 NOAA height step in each window.
+Five overlapping sections on feature 7164 differ by 0.455 to 0.560 m. The
+common-ground p95 is 0.230 m at the published pose and 0.216 m at the tested
+1 m east alternative. The repeated curb supports one direction. Add an
+independent nonparallel fixed edge and a held-out check to resolve the
+horizontal placement before saving any span.
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+The exact public stride-two replay contributed 4,776 frame rows and 32,298
+vehicle samples with unknown observed or coasted support. It used 39 valid
+building footprints and flagged three track and footprint pairs beyond the
+0.50 m boundary band. The box centres stayed outside for tracks `27p` and `2ib`. Their overlap
+peaked at 847.468 s and 952.269 s respectively. Track `6l` overlapped the exported
+roofprint `201006.0004234` in 22 samples, reaching 9.642 m² overlap at
+61.232 s and a centre 4.895 m inside the outline at 61.832 s.
+
+In the closest three 10 Hz packet scans around each of those two `6l` samples,
+the exported box contained zero returns above the low height cut in the
+foreground extracted for this diagnostic. Three independent original windows
+also contained zero returns within 4 m of that peak box position at the
+checked elevations. The September 2025 airborne source supplies 40 near-ground
+returns inside the old outline within that radius and two more between 0.20
+and 2.10 m above ground. The National Park Service documents an accessible
+vehicle drop-off at Pier 33 and SFMTA documents a floating loading aisle in
+front of the landing. The records supply context for the waterfront activity.
+The packet comparison leaves the old tracker assignment and physical boundary
+unresolved. The published review retains all three screen cases.
+[DataSF footprint](https://data.sf.gov/resource/ynuv-fyni.json?sf16_bldgid=201006.0004234),
+[National Park Service arrival information](https://www.nps.gov/alca/planyourvisit/directions.htm),
+[SFMTA loading aisle](https://www.sfmta.com/projects/northern-embarcadero-quick-build-project)
+
+The original capture SHA-256 is
+`50ccf70b60d820b136d49ef4750a196f531020e2d504ee666afd1c627891462f`.
+The published replay SHA-256 is
+`d0f531fb351032da2e133bc869e461bba26c9598a430066e53eb6c7c96fd4b64`.
+The capture windows, footprint screen and readback receipts are under
+`work/survey-registration-review-20261214/embarcadero-bay` on the LiDAR volume.
+
+## September 2025 airborne reference check
+
+The [2025 Bay–Delta Estuary LiDAR survey](https://www.fisheries.noaa.gov/inport/item/80225)
+provides CC0 point clouds with measured ground heights and return intensity. The tile index
+intersects the 50 m review area at 16 of the 31 named nodes across 15 surveys. A bounded
+query found points at 15 nodes across 14 surveys. The Bush–Powell tile returned zero points.
+At Union–Webster the closest measured point was 42.923 m from the intersection centre.
+The crop cannot test the junction controls or its crossing terminals. Broadway–Steiner and
+Scott–Clay have no covering tile in this survey. The District 2 safety study photo by the
+Alta Plaza staircase shows Clay at Pierce, a different intersection from Scott–Clay.
+[SFCTA safety study, Figure 3-18](https://www.sfcta.org/sites/default/files/2026-04/R26-42%20Distrct%202%20Safety%20Study%20Final%20Report%20NTP.pdf#page=22),
+[SF Recreation and Park staircase location](https://recpark.sf.gov/Facilities/Facility/Details/Alta-Plaza-Park-147)
+
+The Bay–Delta survey control report places its NAD83(2011) coordinates at epoch 2025.00.
+The first comparison used the UTM coordinates directly, giving an apparent stripe shift
+of up to 0.625 m along the west Lombard–Laguna crossing. NOAA's HTDP predicts motion of
+0.438 m north and 0.285 m west at this intersection between 2010.00 and 2025.00.
+The independent coordinate correction subtracts that motion before measuring the
+stripe profiles. The closest matching west centres then agree within 0.125 m at all
+14 stations. The test keeps the supplied NAVD88 elevations and both survey poses fixed.
+[Bay–Delta control survey report](https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/14673/supplemental/San_Francisco_Baylands_LiDAR_Control_Survey_Report.pdf),
+[NOAA HTDP](https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml)
+
+### Lombard–Laguna south and west crossing save
+
+The same profile routine used for the 2023 source sampled the corrected 2025 intensity
+through the middle of the paint and at each end. Both sources support six south centres
+and fourteen west centres. The south's largest centre difference is 0.250 m. The west
+shows bright paint across its span, with the median normalised contrast falling from
+0.929 at 0.3 m inside the proposal to 0.056 at 0.1 m beyond that edge. On its opposite
+edge the contrast falls from 0.935 at 3.5 m to 0.089 at 4.1 m. The 2025 south crop gives
+sparser endpoint evidence.
+
+The established uniform stripe fitter kept each pattern inside its measured proposal.
+The south has a 0.79 m width, 1.508 m perpendicular pitch and 3.172 m common span. West
+has a 0.75 m width, 1.515 m pitch and 3.903 m span. The largest shift from a 2023 centre
+in the fitted display is 0.142 m south and 0.137 m west.
+
+The original capture was checked in two separated five-second windows at the same
+accepted site pose. In the clear west window at 60 s, 837 returns give a ground p95
+of 0.090 m, including 0.096 m p95 and 0.084 m p95 at its two stripe ends. The clear
+south window at 360 s gives 0.050 m p95 across 344 returns. Its two stripe ends give
+0.052 m and 0.049 m p95. The occupied windows have whole-footprint p95s of 1.925 m
+for the south at 60 s and 1.735 m for the west at 360 s. Both cases remain in the
+evidence. A third window at 980 s confirms the south ground with 257 returns, a p95 of
+0.052 m, and end p95s of 0.053 m and 0.049 m. The west was occupied in that window.
+The original roadside recording SHA-256 is
+`11e9b37a471ca04cf0dd363dd193a7f23d93a5230a528b36defff470ab034e0d`.
+
+The disposable save used an earlier reference bundle. Against the current Arrow bundle
+it reproduced the same horizontal snap at all eight corners and the same ground heights
+at 1,054 south and 3,244 west evaluation points. The guarded Arrow transaction kept pose
+`gms:01M65JQPJ01KGD7PQ8P8FHDPNM` and the existing north and east revisions. Fresh RPC and
+GeoJSON readback matched both versioned rows. Each saved corner kept the same horizontal coordinates
+and was within 0.03 mm vertically. Both regular patterns pass the shared-footprint check.
+
+| Approach | Stripes | Arrow feature                    | Arrow row                        |
+| -------- | ------: | -------------------------------- | -------------------------------- |
+| South    |       6 | `gms:01M9WHWTV6XXM9H2492GA40EPY` | `gms:01M9WHWTVJE47GCTNN1PERZ266` |
+| West     |      14 | `gms:01M9WHWTVJ32M2ZYY6RTXASDD9` | `gms:01M9WHWTVXXFJ7JZP898C2FG2M` |
+
+VelocityVisualiser reopened all four spans in Street Painter with the accepted pose.
+The short replay was used for placement and display inspection. At 0:01 the exact
+browser preview showed all 40 stripes, and the matched overhead view in the published
+Google imagery showed all four footprints on the roadway. The published imagery served
+as a visual check. The candidate vector SHA-256 is
+`e9f9bde1d054dd83d20419d22fd89814c189136c19cf6da16cc6d2ff21accbc2`.
+The candidate changes only the crossing layer. The saved markings describe historical
+display geometry. The full-rate release check covers the vehicle boxes flagged in
+the published recording.
+
+### Lombard–Laguna full-rate release check
+
+The original 2 September recording was replayed end to end at the existing
+Arrow pose `gms:01M65JQPJ01KGD7PQ8P8FHDPNM`. Its packet SHA-256 is
+`11e9b37a471ca04cf0dd363dd193a7f23d93a5230a528b36defff470ab034e0d`.
+Run `514bf2ff-0930-48c4-b515-5214ab26a098` produced VRLOG SHA-256
+`364c9a20f6ea9dc9d12fa4eaa5c3825c0a2e0df0f0a48e349ac70bd077ccc43d`
+with pipeline build `caa4b62dc2e64b50ee936a5b78a371aaca729594`.
+The stride-one export retained 23,276 rotations. It supplied 138,141 observed
+and 45,137 coasted vehicle samples for the footprint screen against 250 valid
+building polygons. A further 101 samples had invalid box dimensions and could
+not enter the intersection test.
+
+The exact public geometry produced 11 cases over the 0.50 m boundary band.
+The native recorder and filter sidecar agreed on support in all 166 flagged
+rotations. Each of the 84 flagged boxes from the older web view also matched an
+exact full-rate rotation, timestamp and box. Those old samples comprise 55
+observed and 29 coasted boxes. All 107 observed samples in the full-rate set
+have a recorded assignment. Their measurement centroids lie outside the
+tested footprints. The 59 coasted cases have no assignment. The output keeps
+the original playback and vehicle boxes.
+
+| Footprint and full-rate track | Observed / coasted cases | Assigned centroid outside roof outline |
+| ----------------------------- | -----------------------: | -------------------------------------- |
+| 1790 Lombard · `317`          |                    2 / 4 | 4.593–4.759 m                          |
+| 1790 Lombard · `3er`          |                   0 / 10 | No current measurement                 |
+| 1790 Lombard · `4bo`          |                  19 / 24 | 0.237–1.309 m                          |
+| 1790 Lombard · `4y6`          |                   60 / 4 | 0.020–1.019 m                          |
+| 1790 Lombard · `7fh`          |                   21 / 0 | 1.337–1.630 m                          |
+| 1790 Lombard · `89p`          |                    5 / 0 | 2.982–3.319 m                          |
+| 1790 Lombard · `k2`           |                    0 / 4 | No current measurement                 |
+| 1801 Lombard · `7q2`          |                   0 / 13 | No current measurement                 |
+
+The deepest box for `4y6`, called `4y7` in the published recording, reached
+1.431 m inside the 1790 Lombard roof plan and overlapped it by 7.695 m² at
+1,266.965 s. Its assigned centroid was 0.483 m outside at that time. A
+body-height screen on the retained point cloud found one return more than
+0.50 m inside in each of eight earlier rotations (1,262.365 to 1,264.765 s). Those returns also match the original packets. Their observed
+beam paths went 0.759–1.102 m under the roof outline at 14.927–15.231 m in the
+site frame, below the mapped roof band of 18.506–18.933 m.
+
+The same packet cut supplied 104 measured sightlines through the roof
+footprint, ending past its far side at those lower heights. These include 17
+returns across 13 rotations before the flagged passage and 23 returns across 18
+rotations after it. The City records a completed canopy and footing on this
+specific parcel. The low beams corroborate an opening at the flagged station.
+The wider estimated box and the overhead polygon explain the apparent overlap.
+The recorded cluster summaries do not identify ownership for the eight individual
+returns. They cannot establish vehicle clearance from each canopy support. The
+separate 1801 Lombard office case remains documented as coast-only with a
+maximum estimated centre depth of 0.511 m.
+[1790 Lombard canopy permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=9510262),
+[1790 Lombard canopy footing permit](https://data.sf.gov/resource/i98e-djp9.json?permit_number=9518601)
+
+The local export displayed all 40 regular stripes. The published recording
+with Google imagery supplied a separate road placement check at 00:22, 05:10,
+19:20, 21:06, 24:25 and 24:37. It showed through traffic on Lombard, the south
+Laguna entry and turns onto both Laguna exits. The exact local comparison also
+retained all building and travel-lane geometry. Only the four historical
+crossing overlays are part of this release. Native Street Painter and the
+independent Arrow readbacks are recorded in the preceding section. The exact
+case receipts, raw packets and replay stay on the attached LiDAR volume under
+`work/survey-registration-review-20261214/lombard-laguna`.
+[Web survey](https://velocity.report/surveys/lombard-laguna/?recording=2026-09-02T1758Z#evidence)
+
+### Marina–Broderick and Lombard–Broderick
+
+The 2025 Marina crop contains 40,927 classified ground returns. Reusing the fixed
+rail and frontage patches with the epoch correction gives a mixed result. The two
+published-pose frontage medians range from 0.064 to 0.100 m against 0.625 to 1.662 m
+for Arrow. The east seaward rail favours Arrow at 0.135 m median against 0.473 to
+0.476 m on the published pose. The nonparallel Broderick edge has 25 reference
+returns over 6.00 m and zero recurring roadside returns in the two held-out
+windows. The two saved historical patterns remain in place. The registration
+and the physical paint ends still require corroboration.
+
+At south Lombard–Broderick, the 2025 point cloud provides 520 ground returns in the
+candidate crossing. The median is 0.114 m below the existing surface at this approach
+and 0.121 m below it on the north. The published roadside returns at the south remain
+about 0.3 m below the new independent surface. The additional airborne survey narrows
+the discrepancy and leaves the accepted pose and the southern crossing decision open.
+
+At 2525 Lombard St, the narrow 2025 crop supplied 1,774 returns within 4 m of replay
+track `8`'s median footprint centre. In the 0.50–3.00 m band inside the mapped footprint,
+there were zero classified ground returns at road height and one building-class return
+0.38–1.50 m above the ground surface. The comparable outside band had 209 classified
+ground returns. This supports the frontage as a solid boundary near this case, with
+limited low-wall sampling. The tracker assignment still needs a reviewed disposition
+before the public Lombard–Broderick export can pass.
+
+The NOAA tile index, bounded point crops and transform receipts are under
+**work/survey-registration-review-20261214/city-survey-controls** on the LiDAR volume.
+The width and centres checks carry the original capture, profile and source fingerprints.
+
+## Evidence and next checks
+
+The pinned source indices, native inspection records, 31 NOAA crops, the alternate Marina imagery, the NAIP crops, capture-era paint checks, and
+readback and browser receipts live under **work/crosswalk-inventory-20261214** on the
+directly attached LiDAR volume. The west Hyde save and the Howard and Columbus replay checks
+are under **work/vv-crosswalk-review-20261214/evidence** on the same volume. Keep those with the
+exact bundle and capture receipts. This review made StreetUse display edits in Arrow.
+
+Prioritise the surveyed approaches with complete optical evidence, then bind the December
+captures and review the public versus Arrow pose revisions. Marina’s disputed physical
+ends still need corroboration. Seek first-party observations or an official dated measured
+record for shadows and uncertain endpoints. Read the saved geometry back through the native
+painter and carry verified rows into a local web export before proposing a public scene refresh.

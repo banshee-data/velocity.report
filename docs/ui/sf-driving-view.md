@@ -10,6 +10,7 @@
   steps), with the [size study](sf-city-map-size-study.md) and
   [review brief](sf-city-map-review-brief.md).
 - **Road tests:** [rebaked road route audit](sf-road-route-audit.md).
+- **Vehicle tuning:** [vehicle parameters and calibration tests](../research/sf-vehicle-calibration.md).
 
 The page drives a car anywhere in San Francisco over measured geometry, so a reader can move between
 survey sites with the city around them. The camera starts zoomed out behind and above the car;
@@ -31,6 +32,11 @@ mode and a repeatable following and downhill braking scenario. The optional
 authored course; its contact model and evidence remain separate from the city time trial.
 
 ## Driving and time trials
+
+The [Richmond circuit](sf-race-this-circuit.md) opens by default at `/sf/`.
+Use the **Modes** dropdown to switch to free drive, self-driving or driving school.
+The [Race this circuit plan](../plans/ui-sf-race-this-circuit-plan.md) describes the broader
+routing and calibration work.
 
 **UI:** the normal driving screen has a 48 px status strip (street, speed, clock,
 collection count and menu), a narrow portrait direction seeker, and two thumb clusters.
@@ -78,7 +84,7 @@ and gravity along the measured hill slope. Down/S brakes before engaging reverse
 brakes and holds the car on a hill. Full straight-line braking on level pavement
 targets 1.25 g, including drag and rolling resistance. Steering and braking share
 the grip budget. Off-road ground reduces grip and adds resistance.
-The GTI-inspired tune uses 350 hp, 420 N·m and a mass of 1,280 kg. Wheel force is
+The Hot Hatch tune uses 350 hp, 420 N·m and a mass of 1,280 kg. Wheel force is
 limited by torque at low speed, available power at high speed, and traction. The model
 uses an idealised transmission, 88% drivetrain efficiency and a 250 km/h limiter.
 On level asphalt the 120 Hz simulation reaches 60 mph in 4.34 seconds and 155 mph at
@@ -211,7 +217,7 @@ to centre the camera on the emoji. Activate it again or use a driving control to
 to the normal camera. A camera change, opening the menu, reset, crash or a change of
 target ends the lock. Steering and tile loading still follow the car.
 
-The whole city is the default. Open `/sf/?district=<id>` to load an optional district-only run. District runs
+The city emoji trial covers the whole city. Open `/sf/?district=<id>` to load an optional district-only run. District runs
 appear when the map includes authoritative district boundaries and quest membership; they
 are unavailable in the current map. The frontend includes selection, a fixed district start,
 filtered beacons/seeker/completion, a boundary overlay and separate best times. See the
@@ -220,7 +226,7 @@ filtered beacons/seeker/completion, a boundary overlay and separate best times. 
 The car holds its brake before the first driving input, which starts the clock. It measures real elapsed time, including crashes,
 recovery, loading and background time. Collected emojis survive respawns and tile unloading.
 Completing the fixed target set stops the clock and saves the five fastest personal times
-on this device, separately for each starting place, map manifest and driving tune. The GTI
+on this device, separately for each starting place, map manifest and driving tune. The Hot Hatch
 tune starts a fresh set of times. Earlier records stay in browser storage. The game restores your trial when you return to a starting place or reload. After finishing, choose **Start a new emoji trial** to try for a faster time. Reset car keeps the clock running.
 There is no shared leaderboard. When browser storage is unavailable, records last for the session.
 
@@ -375,7 +381,7 @@ The ordinary city game uses one ground surface at a horizontal position. On Hydr
 connections published by Gerardus. See the
 [regional review controls and scope](../plans/ui-sf-layered-roads-plan.md#regional-review-in-the-game).
 
-The default **Bay Bridge · SoMa survey deliveries** drive starts rolling at 50 mph on
+The **Bay Bridge · SoMa survey deliveries** drive starts rolling at 50 mph on
 the west span, exits at Fremont Street, visits 1st at Mission, 3rd at Folsom and Howard
 at 6th in that order, then takes the Fourth Street entrance and ends on I-80. Its
 authored street itinerary preserves the bundled ramp joins. Each delivery requires
@@ -427,10 +433,13 @@ Cache Storage. Use **Download all tiles** under **City coverage** in the menu an
 for the completion message to save the whole city for offline play. If the download is
 interrupted, try again and the game will reuse saved tiles. Return to the same origin
 in the same browser to play offline. The browser can evict cached data.
-When a map update has finished preparing the saved tiles, the download
-panel asks you to close all open game tabs before using the new map.
+Use [Update offline game](https://velocity.report/sf-update/) while connected in the same browser.
+Close other SF game tabs or Home Screen windows so the updated shell can activate, then reopen
+the game. The updater keeps saved progress and downloaded tiles.
 See the [map-upgrade investigation](sf-offline-map-upgrade.md) for revision changes,
 open tabs, and the browser reproduction.
+The [iPad and flight play plan](../plans/ui-sf-ipad-offline-plan.md) extends this path
+with device checks, pinned circuit installs and offline result export.
 An uncached area needs a connection before the game can load its tiles. Emoji
 collections and the trial checkpoint are saved per start and district in local
 storage. **Saved replays** plays the eight longest completed flights across starts.

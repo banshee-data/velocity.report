@@ -4,7 +4,7 @@ The field operator has two jobs. During a survey they need to get sensor packets
 
 ## Product decision
 
-Keep **velocity.report p-Capture** as the standalone iPhone and iPad recorder. Add **VelocityPerception** as a sibling iOS app target in this repository, with its own bundle identifier and release decision. Perception starts with file replay. The first build opens and inspects captures. The proposed engine integration depends on the [physical iPhone comparison](../plans/lidar-ios-perception-replay-plan.md). A successful comparison permits a design review of extraction. It does not commit the project to extracting anything.
+Keep **p-Capture** as the standalone iPhone and iPad recorder. Add **VelocityPerception** as a sibling iOS app target in this repository, with its own bundle identifier and release decision. Perception starts with file replay. The first build opens and inspects captures. The proposed engine integration depends on the [physical iPhone comparison](../plans/lidar-ios-perception-replay-plan.md). A successful comparison permits a design review of extraction. It does not commit the project to extracting anything.
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ A and B stack directly. C changes file delivery but can supply the same staged-i
 | Product                    | iOS bundle ID              | App Store Connect                                                                   |
 | -------------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
 | velocity.report Perception | `report.velocity`          | Flagship for the full pipeline. The current build is the replay inspection shell.   |
-| velocity.report p-Capture  | `report.velocity.pcapture` | Standalone recorder. Apple ID `6842736039` identifies its App Store Connect record. |
+| p-Capture                  | `report.velocity.pcapture` | Standalone recorder. Apple ID `6842736039` identifies its App Store Connect record. |
 
 The Xcode targets and p-Capture release script have cut over to these bundle IDs.
 Earlier capture archives used `report.velocity`. The earlier unsigned Perception
@@ -59,6 +59,25 @@ Use the numeric Apple ID from the App Store Connect record when linking to the A
 2. Sign p-Capture with the registered `report.velocity.pcapture` identifier on the same team. Confirm the uploaded build appears under App Store Connect record `6842736039`. Before sending Perception as an update to the older identity, have capture testers export the recordings they need through Files and install the new p-Capture build. The new ID starts with a separate app sandbox. Test the update on a device with an existing capture installation, including access to recordings through Files. [Apple's app update guidance](https://developer.apple.com/library/archive/technotes/tn2285/)
 3. Archive and upload the apps separately after their records and signing are ready. `make testflight-ios` uploads the new p-Capture ID by default. The [Perception build](../../tools/ios-perception/README.md) currently produces an unsigned app. TestFlight distributes one build per app. An eligible public App Store bundle could offer one-tap installation, subject to Apple's pricing and subscription rules. [TestFlight](https://developer.apple.com/testflight/) and [App Store bundle rules](https://developer.apple.com/help/app-store-connect/create-an-app-record/create-and-submit-app-bundles/)
 4. Keep Files as the initial handoff. When direct sharing is implemented, register `group.report.velocity.capture` on that team, assign it to both App IDs, add the entitlement to both targets and refresh both provisioning profiles. Publish only closed captures for in-place inspection. Existing private recordings need explicit export or migration. [Apple App Groups](https://developer.apple.com/documentation/xcode/configuring-app-groups) and [capability and profile setup](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/)
+
+## Direct on-device handoff (follow-up)
+
+Use Files first. The old `report.velocity` recorder and `report.velocity.pcapture` have
+different private containers. Adding an App Group does not make existing files in either
+private container accessible to the other app. An automatic bridge requires an update
+under the original bundle ID, signed by the same team with the same App Group entitlement
+as p-Capture. That build can export its own closed recordings before the app ID is
+repurposed for Perception. Keep the old recorder installed until the export is verified.
+
+If direct sharing is worth the extra signing and storage work, use the group for immutable
+closed captures, not for live writes. Stage each complete run and its summary, check disk
+space and file digests, then publish a manifest atomically. Retries must keep both copies
+when contents differ. The reader opens files read-only, and cleanup stays recorder-owned.
+Keep Files available for transfer to other devices and when one of the two apps is absent.
+
+Validate on a physical device with both signed builds and recordings in the original app:
+copy a closed split run, interrupt and retry, then compare bytes, parts and the saved summary
+in the sibling app. A same-app simulator upgrade does not establish cross-app access.
 
 ## Operational consequences
 

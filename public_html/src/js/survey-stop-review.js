@@ -141,14 +141,17 @@ export function timeChart(
   const chartStart = start + startTrimSeconds;
   const end = lastNonCoastedTime(track.samples);
   const inChart = (time) => time >= chartStart && time <= end;
-  const samples = track.samples.filter(
-    (row) => row.usable && inChart(row.time),
-  );
+  const samples = track.samples
+    .filter((row) => (row.chartUsable ?? row.usable) && inChart(row.time))
+    .map((row) =>
+      row.chartSpeed == null ? row : { ...row, speed: row.chartSpeed },
+    );
+  const centreTrace = samples.some((row) => row.chartSpeed != null);
   if (!samples.length) return { html: "", x: null, timeAt: null };
   const duration = Math.max(0.2, end - chartStart);
   const peak = samples.reduce(
     (max, row) => Math.max(max, (row.speed + SPEED_ROUNDING) * MPS_TO_MPH),
-    0,
+    centreTrace && inChart(minimum?.time) ? minimum.speed * MPS_TO_MPH : 0,
   );
   const steps = Math.ceil(
     Math.max(SPEED_HARM_THRESHOLD_MPH, peak) / SPEED_STEP_MPH,
@@ -164,7 +167,7 @@ export function timeChart(
     `${n(x(row.time), 1)},${n(y(row.speed * MPS_TO_MPH), 1)}`;
   const runs = [];
   for (const row of samples) {
-    if (!runs.length || row.gap) runs.push([]);
+    if (!runs.length || (row.chartGap ?? row.gap)) runs.push([]);
     runs.at(-1).push(row);
   }
   const gradient = `stop-speed-scale-${++chartNumber}`;
@@ -226,16 +229,16 @@ export function timeChart(
     }
     marks += `<path class="stop-series" stroke="url(#${gradient})" d="M${run.map(point).join("L")}"/>`;
   }
-  const counted = samples.filter((row) =>
-    markBox ? row.inMinimumBox : row.lane,
+  const counted = samples.filter(
+    (row) => row.usable && (markBox ? row.inMinimumBox : row.lane),
   );
   if (counted.length)
     marks += `<path class="stop-counted-samples" d="${counted.map((row) => `M${n(x(row.time), 1)},${bottom + 2}v4`).join(" ")}"><title>${markBox ? "Samples inside the scoring box" : "Samples inside a counted lane in the scoring box"}</title></path>`;
   if ((!metric || metric.key === "minimum") && inChart(minimum?.time))
     marks += minimumMarker(minimum, start, x, y, samplingAllowance);
   // Prefer the reviewed extrema when they are visible. Trimmed charts and
-  // tracks without a scoped metric still show the extrema of the measured trace.
-  const observed = samples.filter((sample) => !sample.coasted);
+  // tracks without a scoped metric still show the extrema of the scored samples.
+  const observed = samples.filter((sample) => sample.usable && !sample.coasted);
   const [visibleMin, visibleMax] = observed.reduce(
     ([min, max], sample) => [
       !min || sample.speed < min.speed ? sample : min,
@@ -248,7 +251,8 @@ export function timeChart(
     ["minimum", reviewedMinimum, visibleMin],
     ["maximum", track.trackMaximum, visibleMax],
   ].flatMap(([event, preferred, fallback]) => {
-    const usePreferred = inChart(preferred?.time) && !preferred.coasted;
+    const usePreferred =
+      !centreTrace && inChart(preferred?.time) && !preferred.coasted;
     const sample = usePreferred ? preferred : fallback;
     if (!sample) return [];
     const { time, speed } = sample;
@@ -305,7 +309,14 @@ export function timeChart(
   }
   marks += `<line class="stop-current" data-stop-playhead y1="20" y2="${bottom}" visibility="hidden"/>`;
   return {
-    html: chart(marks, "Selected track speed over time", width, height),
+    html: chart(
+      centreTrace
+        ? `<desc>Trace uses recorded centre speed.</desc>${marks}`
+        : marks,
+      "Selected track speed over time",
+      width,
+      height,
+    ),
     start: chartStart,
     end,
     x: (time) => (inChart(time) ? x(time) : null),

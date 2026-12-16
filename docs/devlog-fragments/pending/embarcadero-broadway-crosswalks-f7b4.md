@@ -1,0 +1,1 @@
+- Added the two reviewed Embarcadero–Broadway crossing spans to the public survey export, with nine and twelve evenly spaced stripes. The accepted placement and full-rate building check are recorded in the [survey crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md).

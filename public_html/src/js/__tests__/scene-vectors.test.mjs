@@ -319,6 +319,23 @@ describe("loadVectors", () => {
     }
   });
 
+  test("keeps a crossing snapshot even after its last crossing is deleted", async () => {
+    const saved = globalThis.fetch;
+    const legacyEmpty = { type: "FeatureCollection", features: [] };
+    const crossing = { paint: [[0, 0, 3, 0, 0.65]] };
+    try {
+      globalThis.fetch = async () => Response.json(legacyEmpty);
+      assert.equal(await loadVectors("/vectors.geojson"), null);
+      for (const crosswalks of [[crossing], []]) {
+        const collection = { ...legacyEmpty, crosswalks };
+        globalThis.fetch = async () => Response.json(collection);
+        assert.deepEqual(await loadVectors("/vectors.geojson"), collection);
+      }
+    } finally {
+      globalThis.fetch = saved;
+    }
+  });
+
   test("reads a gzipped file", async () => {
     const collection = {
       type: "FeatureCollection",

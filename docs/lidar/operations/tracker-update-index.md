@@ -16,7 +16,7 @@ experiment and replay records.
 | Foreground refinement and cluster mean                                   | Shipped defaults upstream of L5. The mean changed the measurements available to association and the filter.                                                                                 | [#901](https://github.com/banshee-data/velocity.report/pull/901), [foreground refinement report](l3-foreground-refinement-2026-10.md)                                                                                                                                          |
 | Student-t association                                                    | The Marina identity study informed the later promotion in the `0.5.1-pre53` defaults. Other likelihood, containment and birth-gate options have their own evidence and settings.            | [#1399](https://github.com/banshee-data/velocity.report/pull/1399), [#1411](https://github.com/banshee-data/velocity.report/pull/1411), [Marina continuity audit](marina-broderick-track-continuity-audit.md)                                                                  |
 | Bumper-referenced speed                                                  | Opt-in L5 implementation and Marina profile. The profile ran for the published stride-two survey export. The homepage still uses its separately recorded stride-one export.                 | [#1438](https://github.com/banshee-data/velocity.report/pull/1438), [#1439](https://github.com/banshee-data/velocity.report/pull/1439), [bumper study and frozen provenance](marina-bumper-stop-study.md)                                                                      |
-| Shared detection before the filter update                                | Implemented in replay shadow mode. The Marina screen caught all seven known joined rotations without changing the baseline filter steps.                                                    | [Recorded case](marina-broderick-track-continuity-audit.md#confirmed-shared-detection-on-homepage-track-001b), [shadow replay and frozen provenance](marina-shared-detection-shadow.md)                                                                                        |
+| Shared detection before the filter update                                | Replay shadow mode. Marina confirmed all seven known joins and 111 of 244 other flagged clusters. The review found 70 single-vehicle flags and left 63 unresolved.                          | [Known case](marina-broderick-track-continuity-audit.md#confirmed-shared-detection-on-homepage-track-001b), [return-level review](marina-shared-detection-shadow.md#return-level-review)                                                                                       |
 
 ### Trials and publication changes
 
@@ -73,6 +73,14 @@ consider a read-only check for links, duplicate keys and uncovered tracker paths
 be able to explain tests, refactors and bookkeeping in one line. Keep the index for lookup and
 maintain detailed methods and numbers in the reports. Git remains the historical record of
 commits, and the experiment ledger remains the record of specs and their status.
+
+### Defect prevalence after a tuning change
+
+Scan the same native rotations from the baseline and tuned VRLOG. Keep each screen's
+eligible sample count alongside its positives. Carry the capture identity, effective
+parameter hash and label head into the experiment report. Use stable capture rotations
+and packet identities when reviewing the ranked results. Treat proposed masks and
+box-overlap counts as review prompts. [Marina track defect audit](marina-grandma-track-defect-audit.md)
 
 ### Runtime evidence for a disputed association
 
@@ -262,10 +270,10 @@ The backfill contains 125 commits.
 - 2026-01-30 · [7a5258042](https://github.com/banshee-data/velocity.report/commit/7a5258042299e4139ae2b867ccdc496c7f7e1e66) · improve test coverage (#213)
 - 2026-01-17 · [a2f54d00c](https://github.com/banshee-data/velocity.report/commit/a2f54d00cd9b097661046a893dde1ad5586544f9) · adaptive LiDAR background grid + dash (#190)
 - 2026-01-13 · [a9808a591](https://github.com/banshee-data/velocity.report/commit/a9808a591b75534770874c39855fa753e494f583) · lidar trails investigation (#188)
-- 2026-01-11 · [fb50d00f3](https://github.com/banshee-data/velocity.report/commit/fb50d00f3dc551ca8da2711aca013a0dbbd5afc1) · extend pcap-analyze, add benchmarking (#187)
+- 2026-01-11 · [fb50d00f3](https://github.com/banshee-data/velocity.report/commit/fb50d00f3dc551ca8da2711aca013a0dbbd5afc1) · extend `pcap-analyze`, add benchmarking (#187)
 - 2026-01-06 · [17ce439cc](https://github.com/banshee-data/velocity.report/commit/17ce439cc64fffa382df85b4f5aa68072561dbca) · foreground forwarding + debugging (#176)
 
 ### December 2025
 
-- 2025-12-10 · [1f11236bd](https://github.com/banshee-data/velocity.report/commit/1f11236bd26ab9306c6c7f89bb220342784f1ce3) · LiDAR Track Visualization UI (#158)
+- 2025-12-10 · [1f11236bd](https://github.com/banshee-data/velocity.report/commit/1f11236bd26ab9306c6c7f89bb220342784f1ce3) · LiDAR track visualisation UI (#158)
 - 2025-12-02 · [958186e9a](https://github.com/banshee-data/velocity.report/commit/958186e9a49bf380e330570860ee5eccbbb55e66) · LIDAR foreground tracking API (#144)

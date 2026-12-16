@@ -1,10 +1,6 @@
-// Browser checks for the 3D survey picker on /surveys/ (survey-overview.js):
-// choosing a site flies in and swaps the site page in without a reload, the
-// address follows, and Back and Forward move between the two. A reader who
-// asks for reduced motion keeps the 2D map and plain links.
-//
+// Browser checks for the north-up survey map and the shared survey playlist.
 // Run after `make build-public-html`:
-//   node --test --test-timeout=120000 tools/scene-capture/survey-picker-browser.mjs
+//   node --test --test-timeout=240000 tools/scene-capture/survey-picker-browser.mjs
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -136,9 +132,28 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
     Object.defineProperty(window, "devicePixelRatio", { value: 0.65 });
     window.__docListeners = [];
     const add = Document.prototype.addEventListener;
+    const remove = Document.prototype.removeEventListener;
+    const capture = (options) =>
+      typeof options === "boolean" ? options : Boolean(options?.capture);
     Document.prototype.addEventListener = function (type, fn, opts) {
-      window.__docListeners.push({ type, signal: opts?.signal ?? null });
+      window.__docListeners.push({
+        type,
+        fn,
+        capture: capture(opts),
+        signal: opts?.signal ?? null,
+      });
       return add.call(this, type, fn, opts);
+    };
+    Document.prototype.removeEventListener = function (type, fn, opts) {
+      for (const listener of window.__docListeners) {
+        if (
+          listener.type === type &&
+          listener.fn === fn &&
+          listener.capture === capture(opts)
+        )
+          listener.removed = true;
+      }
+      return remove.call(this, type, fn, opts);
     };
   });
   const page = await context.newPage();
@@ -148,8 +163,15 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   page.on("load", () => loads++);
 
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
-  await page.waitForSelector("[data-survey-picker][data-picker-ready] canvas");
+  await page.waitForSelector(
+    "[data-survey-picker][data-picker-ready] .leaflet-container",
+  );
   assert.equal(await page.locator("[data-picker-fallback]").count(), 0);
+  assert.equal(await page.locator("[data-survey-picker] canvas").count(), 0);
+  assert.equal(
+    await page.getByRole("heading", { name: "Featured survey" }).count(),
+    0,
+  );
   assert.equal(await page.getByRole("table").count(), 1);
   const before = await page.evaluate(() => window.__docListeners.length);
   const row = page.locator(`[data-site-row][data-site="${site}"] a`);
@@ -172,7 +194,7 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
     /Pins show P50 bands/,
   );
 
-  await row.click();
+  await page.locator(`[data-map-site="${site}"]`).click();
   await page.waitForSelector(loaded, { state: "attached", timeout: 60000 });
   assert.equal(new URL(page.url()).pathname, `/surveys/${site}/`);
   assert.match(await page.title(), /Columbus at Broadway/);
@@ -193,7 +215,7 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
     (from) =>
       window.__docListeners
         .slice(from)
-        .filter((l) => !l.signal?.aborted)
+        .filter((l) => !l.removed && !l.signal?.aborted)
         .map((l) => l.type),
     before,
   );
@@ -211,14 +233,33 @@ test("a site opens in place and Back and Forward follow it", async (t) => {
   assert.deepEqual(errors, []);
 });
 
-test("reduced motion keeps a single local map and the same speed table", async (t) => {
+test("the phone uses the same overhead map and switches to OSM directly", async (t) => {
   const { server, browser } = await testBrowser(t);
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
   await offline(context, server);
+  const osmRequests = [];
+  await context.route("https://tile.openstreetmap.org/**", (route) => {
+    osmRequests.push(route.request().url());
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#d6e1e4"/></svg>',
+    });
+  });
   const page = await context.newPage();
   await page.goto(`${server.url}/surveys/`, { waitUntil: "load" });
-  assert.ok(await page.locator("[data-picker-fallback]").isVisible());
-  assert.equal(await page.locator("[data-survey-picker] canvas").count(), 0);
+  const map = page.locator("[data-survey-picker][data-picker-ready]");
+  await map.locator(".leaflet-container").waitFor();
+  await map
+    .locator(".leaflet-container .sv-survey-map__roads")
+    .first()
+    .waitFor({ state: "attached" });
+  assert.equal(await map.locator("[data-picker-fallback]").count(), 0);
+  assert.equal(await map.locator("canvas").count(), 0);
   assert.equal(await page.getByRole("table").count(), 1);
   assert.deepEqual(await page.getByRole("columnheader").allTextContents(), [
     "Site",
@@ -231,10 +272,20 @@ test("reduced motion keeps a single local map and the same speed table", async (
     "% >30",
     "Tracks",
   ]);
-  assert.ok(
-    (await page.locator(".sv-picker3d__roads").getAttribute("d")).length > 100,
+  assert.equal(osmRequests.length, 0);
+  const osm = map.getByRole("button", { name: "OpenStreetMap" });
+  await osm.tap();
+  await map.locator("img.leaflet-tile-loaded").first().waitFor();
+  assert.ok(osmRequests.length > 0);
+  assert.equal(await osm.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.match(
+    await map.locator(".leaflet-control-attribution").textContent(),
+    /OpenStreetMap contributors/,
   );
-  assert.equal(await page.getByText("Download Cycle map").count(), 0);
+  await osm.tap();
+  assert.equal(await osm.getAttribute("aria-pressed"), "false");
+  assert.equal(await map.locator(".leaflet-tile").count(), 0);
   const table = page.getByRole("table");
   await table.getByRole("button", { name: "% >30" }).click();
   assert.equal(
@@ -243,6 +294,9 @@ test("reduced motion keeps a single local map and the same speed table", async (
       .getAttribute("aria-sort"),
     "ascending",
   );
+  await map.locator(`[data-map-site="${site}"]`).tap();
+  await page.waitForURL(`**/surveys/${site}/`);
+  await page.waitForSelector(loaded, { state: "attached", timeout: 60_000 });
 });
 
 test("survey controls and badges are in their final groups before JavaScript", async (t) => {
@@ -673,6 +727,42 @@ test("Repeat all ignores an end scrub, cancels on landing Fly and accepts one mo
     return needle && needle.getAttribute("transform") !== landed;
   }, landedBearing);
   assert.deepEqual(errors, []);
+});
+
+test("Repeat all flies to the next site at a natural ending with Fly initially off", async (t) => {
+  const { server, browser } = await testBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 960, height: 680 },
+  });
+  await lightweightTransitAssets(context, server);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 0.4 });
+  });
+  const page = await context.newPage();
+  const active = page.locator("[data-survey-route]:not([data-staged])");
+  await page.goto(
+    `${server.url}/surveys/hyde-ofarrell/?debug=true&replay-paused=1`,
+  );
+  const repeat = active.locator("[data-survey-repeat]:enabled");
+  await repeat.waitFor({ timeout: 45_000 });
+  const timeline = active.locator("#scene-timeline");
+  const end = Number(await timeline.getAttribute("aria-valuemax"));
+  await page.goto(
+    `${server.url}/surveys/hyde-ofarrell/?debug=true&replay-paused=1&replay-time=${end - 8}`,
+  );
+  await repeat.waitFor({ timeout: 45_000 });
+  const fly = active.locator("#scene-fly");
+  const original = page.url();
+  const next = await active.locator("[data-survey-next]").getAttribute("href");
+  assert.equal(await fly.getAttribute("aria-checked"), "false");
+  await repeat.click();
+  await active.locator("#scene-play").press("Enter");
+  const flight = page.locator(".sv-survey-transit");
+  await flight.waitFor({ state: "attached", timeout: 45_000 });
+  assert.equal(page.url(), original);
+  await page.waitForURL(next, { timeout: 25_000 });
+  assert.equal(await repeat.getAttribute("aria-pressed"), "true");
+  assert.equal(await fly.getAttribute("aria-checked"), "true");
 });
 
 test("Fly retains the framed angle and distance and camera debug collapses", async (t) => {

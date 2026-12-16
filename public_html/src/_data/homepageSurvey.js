@@ -27,12 +27,25 @@ function replayTrack(track) {
     end,
     trackMaximum,
     samples: samples.map(
-      ({ time, speed, usable, coasted, gap, inMinimumBox }) => ({
+      ({
+        time,
+        speed,
+        usable,
+        coasted,
+        gap,
+        chartSpeed,
+        chartUsable,
+        chartGap,
+        inMinimumBox,
+      }) => ({
         time,
         speed,
         usable,
         ...(coasted ? { coasted } : {}),
         gap,
+        chartSpeed,
+        chartUsable,
+        chartGap,
         inMinimumBox,
       }),
     ),

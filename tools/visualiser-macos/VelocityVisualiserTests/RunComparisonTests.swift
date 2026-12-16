@@ -239,6 +239,35 @@ final class RunComparisonTests: XCTestCase {
             try XCTUnwrap(gapSelection).isInGap(
                 at: app.currentTimestamp, frameIndex: app.currentFrameIndex))
 
+        let comparison = app.runComparison
+        comparison.setMode(.delta)
+        comparison.selectDeltaTrack("trk_3617429d-1ba6-427f-8ca0-731e4a3ff1e8")
+        try await waitFor("the two real nearby B candidates") {
+            comparison.deltaCandidates.count == 2
+        }
+        // A genuine overlap has an equally plausible coasting peer inside
+        // the hint radius. The UI must require an explicit choice.
+        XCTAssertTrue(comparison.deltaCandidates.contains { $0.support == "coasted" })
+        XCTAssertNil(comparison.deltaPair)
+        XCTAssertNil(comparison.deltaWindow)
+        comparison.acceptDeltaCandidate("trk_c9437945-b94a-4600-978e-9dc29929753e")
+        try await waitFor("the accepted pair on the native shared timeline") {
+            comparison.deltaCursor?.jitter != nil
+        }
+        XCTAssertEqual(comparison.deltaCursor?.rotation.frameID, 12301)
+        comparison.setVariable(.jitter)
+        comparison.reverseDelta()
+        XCTAssertTrue(comparison.deltaReversed)
+        XCTAssertEqual(comparison.deltaCursor?.jitter?.delta, 0)
+        app.stepForward()
+        try await waitFor("Delta following the next native rotation") {
+            !app.playbackControlsBusy && app.currentFrameID == 12302
+                && comparison.result?.rotation.frameID == 12302
+                && comparison.deltaCursor?.rotation.frameID == 12302
+        }
+        XCTAssertEqual(comparison.deltaCursor?.jitter?.delta, 0)
+        XCTAssertEqual(app.currentFrame?.playbackInfo?.replayEpoch, activeEpoch)
+
     }
 
     @MainActor private func waitFor(

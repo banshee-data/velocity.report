@@ -99,7 +99,7 @@ struct ContentView: View {
                     }.frame(minWidth: 400, minHeight: 300)
                     if appState.showComparisonBrowser {
                         PlaybackControlsView()
-                        RunComparisonTimeline(comparison: appState.runComparison)
+                        RunComparisonTimelineStack(comparison: appState.runComparison)
                     }
                 }.frame(minWidth: 600)
 

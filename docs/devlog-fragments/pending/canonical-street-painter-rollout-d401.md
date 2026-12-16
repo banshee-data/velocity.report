@@ -1,0 +1,1 @@
+- Added a native Street Painter workflow for a versioned kerb correction linked to an open DataSF kerb and accepted pose, without changing the source or published scoring.

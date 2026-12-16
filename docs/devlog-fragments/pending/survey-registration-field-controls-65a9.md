@@ -1,0 +1,1 @@
+- Recorded the measured Lombard–Broderick building-overlap cases, corrected the 3rd–Folsom frontage and documented the outstanding Broadway–Steiner and Union–Webster field controls in the [survey crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md).

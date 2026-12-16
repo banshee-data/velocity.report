@@ -1,0 +1,1 @@
+- Added two reviewed Embarcadero–Bryant crossing spans to the public survey export. The [survey crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#bryant-full-rate-release-check) records the native-rate replay and the coasted boundary overlaps.

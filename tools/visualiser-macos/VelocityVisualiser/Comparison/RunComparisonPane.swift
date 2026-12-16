@@ -83,6 +83,11 @@ struct RunComparisonPane: View {
 
                     Divider()
 
+                    if comparison.mode == .delta {
+                        RunComparisonVariables(comparison: comparison)
+                        Divider()
+                    }
+
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Shared timeline").font(.subheadline.weight(.semibold))
                         frameStatus

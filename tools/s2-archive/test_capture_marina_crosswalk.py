@@ -87,8 +87,132 @@ class ScoringOutlineTest(unittest.TestCase):
                 {**self.draft, "placement": "other"}, tags, "crossing"
             )
 
+    def test_authoritative_revisions_replace_paint_and_deleted_crossing(self):
+        prior = [[0, 0, 1, 1, 0.5]]
+        self.draft["crosswalks"][0]["paint"] = prior
+        ring = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 0]]
+        for tags, expected in [
+            ({}, None),
+            ({capture.PAINT_TAG: "[]"}, []),
+            ({capture.PAINT_TAG: "[[0,0,0,1,0,0,0.4]]"}, [[0, 0, 1, 0, 0.4]]),
+        ]:
+            feature = {
+                "id": "crossing",
+                "geometry": {"type": "Polygon", "coordinates": [ring]},
+                "properties": {"row_id": "new", "surface": "crossing", **tags},
+            }
+            current = capture.capture_crosswalk(
+                self.draft,
+                self.placement,
+                {"features": [feature], "frame": "site", "l16_token": "site"},
+                "crossing",
+                "Broderick",
+            )
+            self.assertEqual(current["crosswalks"][0].get("paint"), expected)
+        deleted = capture.capture_crosswalk(
+            self.draft,
+            self.placement,
+            {"features": [], "frame": "site", "l16_token": "site"},
+            "crossing",
+            "Broderick",
+        )
+        self.assertEqual(deleted["crosswalks"], [])
+
+    def test_omitted_draft_paint_preserves_saved_tag(self):
+        feature = {
+            **self.feature,
+            "tags": {"surface": "crossing", capture.PAINT_TAG: "[[0,0,0,1,0,0,0.4]]"},
+        }
+        upsert = capture.save_paint(
+            self.placement["sensor_to_site"]["matrix"], self.crossing, feature
+        )
+        self.assertEqual(
+            upsert["tags"][capture.PAINT_TAG], feature["tags"][capture.PAINT_TAG]
+        )
+
+    def test_paint_edits_invalidate_the_pattern_but_no_op_saves_preserve_it(self):
+        matrix = self.placement["sensor_to_site"]["matrix"]
+        pattern = {
+            "first": [0.1, 0.2, 0],
+            "span": [0.8, 0, 0],
+            "step": [0, 0.3, 0],
+            "width_m": 0.1,
+            "count": 3,
+        }
+        tags = {**self.feature["tags"], capture.PATTERN_TAG: json.dumps(pattern)}
+        feature = {**self.feature, "tags": tags}
+        current = capture.export_paint(matrix, tags)
+        self.assertEqual(
+            current,
+            [[0.1, y, 0.9, y, 0.1] for y in (0.2, 0.5, 0.8)],
+        )
+        for draft in (self.crossing, {**self.crossing, "paint": current}):
+            saved = capture.save_paint(matrix, draft, feature)["tags"]
+            self.assertEqual(saved[capture.PATTERN_TAG], tags[capture.PATTERN_TAG])
+        for edited in ([], [[0.2, 0.25, 0.8, 0.25, 0.12]]):
+            with self.subTest(edited=edited):
+                saved = capture.save_paint(
+                    matrix, {**self.crossing, "paint": edited}, feature
+                )["tags"]
+                self.assertNotIn(capture.PATTERN_TAG, saved)
+                self.assertEqual(capture.export_paint(matrix, saved), edited)
+                self.assertEqual(saved["surface"], "crossing")
+
     def test_rejects_self_intersection(self):
         with self.assertRaisesRegex(ValueError, "simple polygon"):
             capture.scoring_payload(
                 {**self.draft, "scoring": [[0, 0], [2, 2], [0, 2], [2, 0]]}
             )
+
+    def test_millimetre_browser_round_trip_keeps_a_reviewed_gap(self):
+        matrix = self.placement["sensor_to_site"]["matrix"]
+        pattern = {
+            "first": [0.1234999, 0.2123404, 0],
+            "span": [0.7, 0, 0],
+            "step": [0, 0.14, 0],
+            "width_m": 0.1,
+            "count": 5,
+            "omitted_indices": [2],
+        }
+        tags = {**self.feature["tags"], capture.PATTERN_TAG: json.dumps(pattern)}
+        feature = {**self.feature, "tags": tags}
+        browser = [[0.123, y, 0.823, y, 0.1] for y in (0.212, 0.352, 0.632, 0.772)]
+        saved = capture.save_paint(
+            matrix, {**self.crossing, "paint": browser}, feature
+        )["tags"]
+        self.assertEqual(json.loads(saved[capture.PATTERN_TAG]), pattern)
+        self.assertEqual(saved[capture.PAINT_TAG], tags[capture.PAINT_TAG])
+
+    def test_outline_edit_retires_only_the_historical_outline(self):
+        matrix = self.placement["sensor_to_site"]["matrix"]
+        old_outline = [[-0.1, 0, 0], [1, 0, 0], [1, 1, 0], [-0.1, 1, 0]]
+        pattern = {
+            "first": [0.1, 0.2, 0],
+            "span": [0.8, 0, 0],
+            "step": [0, 0.3, 0],
+            "width_m": 0.1,
+            "count": 3,
+            "historical_replay": {"capture_ref": "capture", "outline_enu": old_outline},
+        }
+        tags = {**self.feature["tags"], capture.PATTERN_TAG: json.dumps(pattern)}
+        feature = {**self.feature, "tags": tags}
+        paint = capture.export_paint(matrix, tags)
+        unchanged = {
+            **self.crossing,
+            "paint": paint,
+            "points": [p[:2] for p in old_outline],
+        }
+        kept = capture.save_paint(matrix, unchanged, feature)
+        self.assertEqual(kept["xyz"], self.feature["xyz"])
+        self.assertEqual(kept["tags"][capture.PATTERN_TAG], tags[capture.PATTERN_TAG])
+        revised = [[-0.2, 0], [1.1, 0], [1.1, 1], [-0.2, 1]]
+        saved = capture.save_paint(matrix, {**unchanged, "points": revised}, feature)
+        updated = json.loads(saved["tags"][capture.PATTERN_TAG])
+        self.assertEqual(
+            updated, {**pattern, "historical_replay": {"capture_ref": "capture"}}
+        )
+        saved_ring = [saved["xyz"][i : i + 3] for i in range(0, len(saved["xyz"]), 3)]
+        self.assertEqual(
+            capture.export_outline(matrix, saved_ring, saved["tags"]), revised
+        )
+        self.assertEqual(capture.export_paint(matrix, saved["tags"]), paint)

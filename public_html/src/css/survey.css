@@ -1319,28 +1319,6 @@ body:has(.sv-shell) {
   line-height: 1.6;
 }
 
-.sv-list__featured {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  padding: 16px 20px;
-  border: 1px solid var(--line-2);
-  border-inline-start: 3px solid var(--em-3);
-  border-radius: 8px;
-  background: var(--panel);
-}
-.sv-list__featured h2 {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 650;
-}
-.sv-list__featured p {
-  margin: 0;
-  color: var(--soft);
-}
-
 .sv-filters {
   display: flex;
   flex-wrap: wrap;
@@ -2454,40 +2432,68 @@ body:has(.sv-shell) {
   }
 }
 
-/* --- survey picker (3D overview on /surveys/) ---------------------------- */
-.sv-picker3d {
+/* North-up survey listing map. */
+.sv-survey-map {
   position: relative;
-  height: clamp(330px, 56svh, 620px);
+  height: clamp(320px, 56svh, 620px);
   overflow: hidden;
+  isolation: isolate;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg);
 }
-.sv-picker3d__canvas,
-.sv-picker3d__fallback {
+.sv-survey-map__viewport,
+.sv-survey-map__fallback {
   display: block;
   width: 100%;
   height: 100%;
+  background: var(--bg);
 }
-.sv-picker3d__canvas {
-  touch-action: pan-y;
-  transition: opacity 0.3s;
+.sv-survey-map [hidden] {
+  display: none;
 }
-.sv-picker3d--leaving .sv-picker3d__canvas {
-  opacity: 0;
-  transition: opacity 0.35s 0.75s;
+.sv-survey-map__tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  z-index: 1000;
 }
-.sv-picker3d__roads,
-.sv-picker3d__coast {
+.sv-survey-map__roads,
+.sv-survey-map__coast {
   fill: none;
-  stroke: #3a5a6a;
+  stroke: #4e7080;
+  stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-.sv-picker3d__roads {
-  stroke: #304c5b;
+.sv-survey-map__roads {
+  stroke: #365764;
 }
-.sv-picker3d__fallback circle {
+.sv-survey-map__pin,
+.sv-survey-map__fallback circle {
   fill: var(--speed-band, var(--mute));
+  stroke: var(--bg);
+}
+.sv-survey-map a:focus-visible .sv-survey-map__hit {
+  stroke: var(--em);
+  stroke-width: 2;
+}
+.sv-survey-map .leaflet-bar a,
+.sv-survey-map .leaflet-tooltip,
+.sv-survey-map .leaflet-control-attribution {
+  color: var(--text);
+  background: var(--panel);
+}
+.sv-survey-map .leaflet-control-attribution:empty {
+  display: none;
+}
+.sv-survey-map .leaflet-control-attribution a {
+  color: var(--em);
+}
+.sv-survey-map .leaflet-tooltip {
+  max-width: min(40vw, 17rem);
+  white-space: normal;
 }
 .sv-picker3d__dot {
   display: inline-block;
@@ -2506,9 +2512,6 @@ body:has(.sv-shell) {
   padding-top: 8px;
   font-size: 12px;
   color: var(--soft);
-}
-.sv-list__map:not(:has([data-picker-ready])) [data-picker-instructions] {
-  visibility: hidden;
 }
 .sv-picker3d__label {
   border: 1px solid var(--line-2);

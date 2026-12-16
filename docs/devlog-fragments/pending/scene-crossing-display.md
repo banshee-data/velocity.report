@@ -1,0 +1,1 @@
+- The survey player displays current Street Painter crosswalk paint from the standard scene-vector export. Legacy Marina assets retain their original display until a crossing snapshot is available.

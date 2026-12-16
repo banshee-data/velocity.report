@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
@@ -817,5 +818,49 @@ func TestExportBumperMotionUsesNativeObservedPeak(t *testing.T) {
 	if timeline.ReplayVehiclePeaksMPS["bumper"] != 12 || timeline.ReplayVehiclePeakSources["bumper"] != "bumper" ||
 		timeline.ReplayVehiclePeaksMPS["fallback"] != 11 || timeline.ReplayVehiclePeakSources["fallback"] != "tracker_fallback" {
 		t.Fatalf("stride or coast changed the peaks: %+v / %+v", timeline.ReplayVehiclePeaksMPS, timeline.ReplayVehiclePeakSources)
+	}
+}
+
+func TestExportBumperFallbackKeepsSampledZero(t *testing.T) {
+	caseRows := []struct {
+		name       string
+		speed      float32
+		peak       float32
+		misses     int
+		wantSource string
+		sampled    bool
+	}{
+		{name: "pass-by fallback", speed: 7.84, peak: 9.25, wantSource: "tracker_fallback"},
+		{name: "observed slow-down", speed: 0.003, peak: 9.25, wantSource: "tracker_fallback", sampled: true},
+		{name: "observed zero after motion", peak: 9.25, wantSource: "tracker_fallback", sampled: true},
+		{name: "uninitialised velocity", wantSource: "tracker_fallback"},
+		{name: "coast at same speed", speed: 0.003, peak: 9.25, misses: 1, wantSource: "coasted"},
+	}
+	for _, tc := range caseRows {
+		t.Run(tc.name, func(t *testing.T) {
+			frame, ok := projectFrame(&l9endpoints.FrameBundle{
+				FrameID: 12491, TimestampNanos: 1788368651526667330, SensorID: "sensor",
+				FrameType: l9endpoints.FrameTypeForeground,
+				Tracks: &l9endpoints.TrackSet{Tracks: []l9endpoints.Track{{
+					TrackID: "car", State: l9endpoints.TrackStateConfirmed, ObjectClass: "car",
+					SpeedMps: tc.speed, MaxSpeedMps: tc.peak, Misses: tc.misses,
+					BumperMotion: &l9endpoints.BumperMotion{},
+				}}},
+			}, Options{Kind: KindTracks}, newTrackKeyer(), nil)
+			if !ok || len(frame.Tracks) != 1 {
+				t.Fatalf("missing projected track: %+v", frame)
+			}
+			row := frame.Tracks[0]
+			if row.SpeedSource != tc.wantSource || row.RangeRateMps != nil || row.MaxSpeed != 0 || row.Speed != round2(tc.speed) {
+				t.Fatalf("fallback leaked a bumper value or changed tracker speed: %+v", row)
+			}
+			payload, err := json.Marshal(row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sampled := bytes.Contains(payload, []byte(`"speed_sampled":true`)); sampled != tc.sampled {
+				t.Fatalf("expected sampled-zero marker %v in %s", tc.sampled, payload)
+			}
+		})
 	}
 }

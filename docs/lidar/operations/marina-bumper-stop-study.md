@@ -205,6 +205,94 @@ supplies 293 supported bumper peaks and 15 observed tracker fallbacks. The origi
 `replay-source/stride-1` asset remains the frozen cadence comparison and the reference for
 the survey's previously reviewed crossing callout.
 
+## Speed graph coverage through a pass-by
+
+This follow-up traces three cases through the assigned detection, native motion records,
+scene export and the Web speed chart. It uses the development capture registered as
+`s2_sf_2_20260902100324_00008.pcap`, SHA-256
+`2c47606887cf5d89a1f909d1a5e6eb47e105242c3e0b657cb64e216d803df611`.
+Both arms used the same stamped `v0.5.1-pre53` build at
+`34686019832f592ad4f0fba0ad3fdb84786cbff8`. They replayed the same 40-second prefix
+through the HTTP replay entry point in analysis mode, with a full settling pass over
+that prefix. The paired VRLOG scanner verified identical timestamps, packet keys
+and coordinate frame for all 400 rotations. The screened tracker geometry and
+kinematics matched on every rotation. The only requested setting change was
+`l5.cv_kf_v1.bumper_motion.enabled`.
+
+| Arm | Parameter set                                                                                | Parameter file SHA-256                                             | Native run                             |
+| --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------- |
+| Off | [marina-pass-by-bumper-off.json](../../../config/experiments/marina-pass-by-bumper-off.json) | `4d1908656b71bb3ac37e8c6a98fd4b6c8e442f1ff80697c374540636bf0da6d6` | `8bc1ef9d-83e0-482d-bde5-27f1fe41b4e6` |
+| On  | [marina-pass-by-bumper-on.json](../../../config/experiments/marina-pass-by-bumper-on.json)   | `f4aa6e7cee5462af1c7460f0f72b61a3d2269e9a64f7ec604ec7f452561b087f` | `309c64d0-7681-4801-8173-5aeb30532f96` |
+
+A second pair extended the scored prefix to 56 seconds on the same stamped binary,
+capture and parameter files. All 560 native rotations matched by packet keys, capture
+time and coordinates. The scanner found zero changes in tracker geometry and motion.
+At native rotation 1030 of both extended runs, capture timestamp `1788368651526667330`,
+cluster 7 updated the same physical car with zero misses and a tracker speed of
+0.002480939 m/s. The enabled arm recorded no supported bumper speed on that scan.
+
+| Extended arm | Native run                             | VRLOG header and index SHA-256                                     |
+| ------------ | -------------------------------------- | ------------------------------------------------------------------ |
+| Off          | `2bcb8652-cd68-4a41-aa4f-64a882af29fb` | `3e0af990b551af2d310ae19785f4ae93f78a4e818abfafb4308f8843e05d3021` |
+| On           | `77e1c0a7-6b14-4d5d-9e3a-bf270ba5fa1e` | `aa20b2a383483a9bc0f832d708cff2ad567698ba483825d32cb1ddabed505e99` |
+
+The published Web replay uses the separately packaged PCAPNG named above. The server's
+experiment gate did not recognise that file's digest as registered. The retained earlier
+off and published on recordings provide the comparison on that exact PCAPNG. Join cases
+across the two containers by acquisition timestamp and same-frame state, since replay
+rotation ordinals and track IDs change. The stride-one export and native records show:
+
+| Case (stride-one bumper export)          | First relevant rotation and time from capture start | Evidence and chart result                                                                                                                                                                                                                                                               |
+| ---------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving southbound, `d`                   | 12195, 17.324354 s                                  | Same confirmed track and an assigned detection. Bumper support falls away. The chart uses the current 7.4166 m/s tracker estimate, and bumper output resumes at 12205 (18.323892 s).                                                                                                    |
+| Coast control, `v`                       | 12194, 17.224327 s                                  | Three rotations without an assigned observation. Both native arms carry the predicted speed through them. The bumper Web export marks a coast and leaves a break. The observed track returns at 12197.                                                                                  |
+| Rounded zero, `2a` (earlier export `29`) | 12491, 46.924137 s                                  | Both historical native runs record an assigned cluster, zero misses, and 0.0024809 m/s tracker speed. Bumper output is unsupported. The Web export rounds the current fallback to 0.00 m/s and removes the running peak used by legacy graph eligibility. The graph discards the point. |
+
+Reconstructing the assigned cluster reproduced the first rejected end at 12195.
+Its 19 inliers span about 0.22 m across the body, below the 0.35 m support minimum.
+The side-on gate excludes 12196 and 12197. The rear candidate at 12198 spans about
+0.18 m, so its first qualifying plane is at 12199. Three consecutive planes admit
+the new end. The five-sample fit reports rear speed at 12205. Capture timestamps remained ordered
+and the missing bumper estimate appeared in the stride-one recording before any Web
+thinning. VelocityVisualiser's History sparkline reads the native tracker speed and does
+not select the bumper series. Its corresponding value at the rounded-zero case stays
+available.
+
+The export now marks an observed fallback zero when the current native value is positive
+before rounding or the tracker has a positive recorded peak. This preserves a current
+sample at Web precision. The chart still excludes coasts and uninitialised zeroes. The
+Web reader already uses current tracker fallback through moving face handoffs. The fix
+adds no range-rate value and changes no estimator settings or capture timestamps. Existing
+scene files need a fresh export to carry this marker.
+
+The regressions exercise a moving handoff, a sampled zero, a gap with a coast and an
+uninitialised estimate. The local stride-one re-export matched all 12,021 frames and
+128,979 rows in the previous export after excluding the new marker. All 65 markers
+belong to observed tracker fallbacks that round to zero. The homepage in Chrome loaded
+the regenerated first chunk. Track `2a` went from two line segments to one with 11
+samples. The moving pass and three-rotation coast control kept their original coverage.
+
+The speed graph now treats the fallback marker as plot eligibility only. The export's
+0.01 m/s resolution places the 0.01 mph badge threshold inside its zero bin. For
+example, 0.0049 m/s rounds to 0.00 m/s in the scene and is approximately 0.01096 mph.
+The rounded value supplies neither a near-zero interval nor a scored minimum, and it
+leaves scoring coverage as it stood before the scene carried the marker. The chart's
+line can still pass through that recorded sample. It breaks for a missed observation,
+a capture-time gap or a reviewed track handoff.
+
+| Surface                            | Newly plottable samples | Added near-zero intervals if the chart samples were scored | Lane / box minima changed if scored | Badge and minimum changes with the fix |
+| ---------------------------------- | ----------------------: | ---------------------------------------------------------: | ----------------------------------: | -------------------------------------: |
+| Stride-one bumper homepage preview |                      65 |                                                          9 |                               7 / 9 |                                      0 |
+| Stride-two Marina survey           |                      34 |                                                          5 |                               4 / 5 |                                      0 |
+
+Each comparison uses the same capture rotations and track rows as its preceding Web
+export. The normal track review was applied on each surface. All badge intervals,
+minima and coverage allowances agree with the preceding export after the fix. In
+Chrome, the homepage restored the chart point for `2a` and kept its 0.02 mph minimum.
+The survey drew the restored first sample of `kj` and kept its 0.46 mph lane minimum. Local
+evidence is under `marina-pass-by-gap.sSrH6g` on the attached LiDAR volume. These are
+replay and display availability checks. They provide no new physical speed reference.
+
 ## Reproduce
 
 - **Source:** `20260902T1003_80858-12c_marina-broderick.pcapng`, captured in the native VRLOG
@@ -226,3 +314,14 @@ protoc -I proto --include_imports --descriptor_set_out="$work/visualiser.fds" \
 python scripts/lidar_bumper_stop_study.py "$source_vrlog" "$stop_continuity_pack" \
   "$work/visualiser.fds" "$work/native-trace.json" --plot "$work/marina-bumper-stop-study.png"
 ```
+
+### Speed-reference handoff in the public trace
+
+The published export matches the recording introduced by #1439. At 17.224, 17.424,
+and 18.424 s on track `d`, its speed switches from 20.56 to 17.02 to 23.55 mph.
+The same rotations in the parent export report 16.24, 17.02, and 19.44 mph and
+have the same centre state. The dip and jump are a reference change, not a
+change in the centre tracker. The bumper estimate is unsupported during its
+end-face handoff. The chart uses centre velocity through the handoff; the
+existing scoring samples, measured lane marker, and near-zero eligibility
+remain separate. Real missing detections still break the trace.

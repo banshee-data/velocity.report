@@ -1,0 +1,1 @@
+- Prepared the three verified Embarcadero–Folsom crossings for the web export and matched all 21 flagged published boxes to the native replay in the [survey crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-crossing-at-folsom).

@@ -65,7 +65,7 @@ A moving vehicle's trail stays connected through recorded stops and keeps its cu
 sample speed for ribbon colouring. Missing frames and changes in track identity still
 leave a break. The [Marina–Broderick review](../docs/lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement)
 records the checked crossings and exact-zero samples.
-Marina–Broderick is the featured survey. Its overlay includes four Marina Boulevard through
+The homepage replays Marina–Broderick. Its overlay includes four Marina Boulevard through
 lanes, the observed turn into Broderick Street and both directions on Broderick. All 24 street
 surveys carry saved lane overlays from the same Visualiser and Gerardus workflow.
 The [lane-aware tracking and survey plan](../docs/plans/lidar-lane-aware-tracking-and-survey-plan.md)
@@ -124,19 +124,20 @@ browser-key configuration, registration provenance and five-site validation proc
   [geometry priors: data purpose](../docs/geometry-priors-data-purpose.md).
 - **Lens layout.** On a site with 3D playback the replay fills the first screen
   (`src/_layouts/scene.njk`, `.sv-lens` in `src/css/survey.css`). The header, the P50 headline
-  with P85, P98 and the share above 20 mph, a speed card with a bins CSV, the layer and camera
+  with P85, P98 and the share above 30 mph, a speed card with a bins CSV, the layer and camera
   tools, and the timeline sit over it. A plain wheel scrolls the page;
   Ctrl or ⌘ with the wheel zooms, except in full screen. On phones the figures and timeline
   sit in a bottom sheet that folds to the timeline. Below the scene the speed and data-and-methods
   cards share two columns, and very wide displays get a third column for the DRAC card and the
   3D view's notes. Without a scene (a radar recording, or comparing recordings) the header
   returns to the page flow.
-- **3D picker.** `/surveys/` opens on a city overview with a pin per site
-  (`src/js/survey-overview.js`, data from `surveys.picker`). Choosing a site flies in and swaps
-  the site page in without a reload; `src/js/survey-site.js` mounts its player, as it does on a
-  directly loaded site page. Pin heights show the latest median (P50). Pins and median values
-  are blue below 20 mph and orange from 20 mph. Without WebGL or with reduced motion, the 2D
-  map stays.
+- **Survey map.** `/surveys/` opens on a single north-up map with local street and coastline
+  data. The **OpenStreetMap** toggle adds the OSM basemap directly. Selecting a pin zooms in
+  overhead and swaps the survey in without a reload. `src/js/survey-site.js` mounts the same
+  player for in-place and direct navigation. Reduced motion uses a single zoom step.
+- **Repeat all.** On a natural ending the playlist can fly from a still aerial view to the
+  next recording. An active Fly orbit still aims for a tangent. Marina–Broderick takes 200
+  seconds per Fly orbit. The other sites use 40 seconds.
 - **Speed bands (off).** `vehicle_speed.track_peaks` in `timeline.json` lets the player dim every
   track outside one histogram band (`session.highlight`, `connectSpeedBands`). The page does not
   offer it while the tracker still splits tracks; older exports get the list from
@@ -246,6 +247,13 @@ Google 3D imagery toggle. Opting in applies the layer to visible previews with a
 placement and shares a single root session across those previews. The original Soma
 recording has no accepted placement and uses the independent preview.
 
+### Homepage imagery
+
+With the Google 3D feature flag and browser key configured, the homepage streams imagery as
+the Marina replay opens. **3D tiles** switches the current view back to the local vectors.
+The 3D viewer shows the Google Maps logo and provider credits at the bottom of the scene.
+The survey viewer and angle review use their existing remembered acknowledgment.
+
 ### Setting the homepage camera
 
 Open the homepage with `?debug=true`. Drag to orbit, Shift-drag to pan, and scroll to zoom.
@@ -327,13 +335,13 @@ select **Reset imagery permission** to clear the remembered choice.
 
 ## San Francisco driving game
 
-`/sf/` streams the existing S2 L13 city tiles. The default self-driving delivery route
-visits three SoMa survey intersections. The city emoji time trial is available from
-an intersection start. The Bay Bridge approach and baked overpasses load from the
+`/sf/` streams the existing S2 L13 city tiles and opens the Richmond circuit by default.
+The Modes dropdown offers the city emoji trial from an intersection start and
+self-driving deliveries through three SoMa survey intersections. The Bay Bridge approach and baked overpasses load from the
 same origin as the game. After an online visit, the browser can reopen the game and
 play on previously downloaded tiles. Collected emojis and the three longest
 landed jumps are saved on the device.
-The engine includes a 350 hp GTI-inspired tune, a two-second crash spin before building/trunk
+The engine includes a 350 hp Hot Hatch tune, a two-second crash spin before building/trunk
 collision recovery, brake lamps, an emoji compass seeker for the current tile, a minimap
 with S2 cell boundaries, the shoreline, parks and major roads, and personal best times saved on the device.
 The fixed route has one distinct emoji at an intersection in each of 137 eligible tiles;

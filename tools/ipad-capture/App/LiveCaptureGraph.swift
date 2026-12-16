@@ -9,6 +9,7 @@ struct LiveCaptureGraph: View {
     @ObservedObject var feed: CaptureTrafficFeed
     let filter: PacketSizeFilter
     @State private var selectedTime: Date?
+    @State private var scale = PacketRateScale()
     private let previewColor = Color.blue
     private let recordingColor = Color.red
 
@@ -39,7 +40,9 @@ struct LiveCaptureGraph: View {
     }
 
     private func graph(_ window: PacketMonitor.Window) -> some View {
-        let ceiling = rateCeiling(for: window)
+        let peak = window.completed.compactMap { $0.counts?.rate }.max() ?? 0
+        let ceiling = max(scale.ceiling, PacketRateScale.target(for: peak))
+        let gaugeCeiling = max(ceiling, PacketRateScale.target(for: window.liveRate ?? 0))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 14) {
                 Label("Preview", systemImage: "circle.fill").foregroundStyle(previewColor)
@@ -48,14 +51,16 @@ struct LiveCaptureGraph: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 12) {
                     rateChart(window, ceiling: ceiling).frame(minWidth: 255)
-                    liveGauge(window, ceiling: ceiling).frame(minWidth: 100)
+                    liveGauge(window, ceiling: gaugeCeiling).frame(minWidth: 100)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     rateChart(window, ceiling: ceiling)
-                    liveGauge(window, ceiling: ceiling)
+                    liveGauge(window, ceiling: gaugeCeiling)
                 }
             }
         }
+        .onAppear { scale.update(peak: peak, at: window.end) }
+        .onChange(of: window.end) { sample in scale.update(peak: peak, at: sample) }
     }
 
     @ViewBuilder private func rateChart(_ window: PacketMonitor.Window, ceiling: Double) -> some View {
@@ -154,26 +159,21 @@ struct LiveCaptureGraph: View {
 
     private func liveGauge(_ window: PacketMonitor.Window, ceiling: Double) -> some View {
         let rate = window.liveRate
-        let reading = rate.map { $0.formatted(.number.precision(.fractionLength(0))) }
+        let reading = rate.map { PacketRateScale.compactRate($0) }
+        let fullReading = rate.map { $0.formatted(.number.precision(.fractionLength(0))) }
         return VStack(spacing: 4) {
             Text("Live estimate").font(.caption.weight(.semibold))
-            Gauge(value: min(rate ?? 0, ceiling), in: 0...ceiling) {
+            Gauge(value: rate ?? 0, in: 0...ceiling) {
                 Text("Live packets per second")
             } currentValueLabel: {
                 Text(reading ?? "—").monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
             }.gaugeStyle(.accessoryCircularCapacity).tint(
                 window.isRecording ? recordingColor : previewColor
             ).accessibilityLabel("Live arrival rate").accessibilityValue(
-                reading.map { "\($0) packets per second" } ?? "Listener paused"
+                fullReading.map { "\($0) packets per second" } ?? "Listener paused"
             ).accessibilityIdentifier("live-rate-gauge")
             Text(rate == nil ? "Listener paused" : "Packets/s").font(.caption2).foregroundStyle(
                 .secondary)
         }
-    }
-
-    private func rateCeiling(for window: PacketMonitor.Window) -> Double {
-        let peak = max(10, window.completed.compactMap { $0.counts?.rate }.max() ?? 0)
-        let magnitude = pow(10, floor(log10(peak)))
-        return ([1.0, 2, 5, 10].first { $0 * magnitude >= peak } ?? 10) * magnitude
     }
 }

@@ -1,269 +1,45 @@
-/**
- * The 3D survey picker on /surveys/: one city overview with a pin per site
- * and the site table below it. Choosing a site flies the camera to its pin,
- * changes the address without a reload and brings that site's page in, with
- * its 3D player. "← Surveys" (or Back) disposes of the player and flies out.
- *
- * Without WebGL, or when the reader prefers reduced motion, this does not
- * mount: the same map stays in its static, north-up view. Every row is a real link,
- * and the site pages work on their own, so a failed fetch falls back to an
- * ordinary page load.
- */
-import * as THREE from "../vendor/three/three.module.js";
-import {
-  lerpPose,
-  overviewPose,
-  pageURL,
-  pickerSiteLabel,
-  siteIdFromPath,
-  sitePose,
-} from "./survey-picker-model.js";
-import { surveyPinColour } from "./scene-colours.js";
-import { createSurveyCity } from "./survey-city-scene.js";
-
-const FLIGHT_MS = 1100;
-
-/** Whether the picker should run here at all. */
-export function pickerSupported(win = window) {
-  if (win.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
-    return false;
-  try {
-    const c = win.document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
-
-/** Camera position for a pose: target on the ground, x east, z south. */
-function applyPose(camera, pose) {
-  const tilt = (pose.tiltDeg * Math.PI) / 180;
-  const az = (pose.azimuthDeg * Math.PI) / 180;
-  const tx = pose.x;
-  const tz = -pose.y;
-  camera.position.set(
-    tx + pose.distance * Math.sin(tilt) * Math.sin(az),
-    pose.distance * Math.cos(tilt),
-    tz + pose.distance * Math.sin(tilt) * Math.cos(az),
-  );
-  camera.lookAt(tx, 0, tz);
-}
+/** In-place navigation between the north-up map and individual surveys. */
+import { mountSceneMap } from "./scene-map.js";
+import { pageURL, siteIdFromPath } from "./survey-picker-model.js";
 
 export async function mountSurveyPicker(root, options) {
-  const { sites, prefix = "/", coastlineURL, arterialsURL } = options;
-  const fallback = root.querySelector("[data-picker-fallback]");
-  const canvas = document.createElement("canvas");
-  canvas.className = "sv-picker3d__canvas";
-  canvas.setAttribute("aria-hidden", "true");
-  const labels = root.querySelector("[data-picker-labels]");
+  const { sites, prefix = "/" } = options;
+  if (!sites.length) return;
   const listing = root.closest("[data-survey-list]");
-  const main = root.closest("main") ?? document.body;
+  const main = root.closest("main");
   const pageTitle = document.title;
   const byId = new Map(sites.map((s) => [s.id, s]));
   const listingURL = pageURL(prefix, "/surveys/");
-
-  // --- scene ---------------------------------------------------------------
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  const { scene, ready } = createSurveyCity(
-    coastlineURL,
-    undefined,
-    arterialsURL,
-  );
-  const camera = new THREE.PerspectiveCamera(40, 1, 10, 60000);
-
-  const pins = new THREE.Group();
-  scene.add(pins);
-  const pinMeshes = [];
-  const headGeometry = new THREE.SphereGeometry(42, 16, 12);
-  const ringGeometry = new THREE.RingGeometry(70, 86, 32);
-  for (const site of sites) {
-    const colour = surveyPinColour(site.tone);
-    const group = new THREE.Group();
-    group.position.set(site.x, 0, -site.y);
-    const h = Math.max(site.height, 60);
-    const stem = new THREE.Mesh(
-      new THREE.CylinderGeometry(6, 6, h, 8),
-      new THREE.MeshBasicMaterial({
-        color: colour,
-        transparent: true,
-        opacity: 0.55,
-      }),
-    );
-    stem.position.y = h / 2;
-    const head = new THREE.Mesh(
-      headGeometry,
-      new THREE.MeshBasicMaterial({ color: colour }),
-    );
-    head.position.y = h;
-    const ring = new THREE.Mesh(
-      ringGeometry,
-      new THREE.MeshBasicMaterial({
-        color: colour,
-        transparent: true,
-        opacity: 0.45,
-        side: THREE.DoubleSide,
-      }),
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 2;
-    group.add(stem, head, ring);
-    for (const m of [stem, head]) {
-      m.userData.site = site;
-      pinMeshes.push(m);
-    }
-    group.userData = { site, head, ring };
-    pins.add(group);
-  }
-
-  // The overview frames every pin; a narrow screen pulls the camera back
-  // so the city's width still fits.
-  const frame = overviewPose(sites);
-  let home = { ...frame };
-  let pose = { ...home };
-  function fitHome(aspect) {
-    home = {
-      ...frame,
-      distance: frame.distance * Math.max(1, 1.25 / Math.max(aspect, 0.1)),
-    };
-  }
-  let hovered = null;
-
-  function resize() {
-    const w = root.clientWidth || 1;
-    const h = root.clientHeight || 1;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    fitHome(camera.aspect);
-    if (view === "overview" && !flight) pose = { ...home };
-    render();
-  }
-
-  const projected = new THREE.Vector3();
-  function render() {
-    applyPose(camera, pose);
-    for (const g of pins.children) {
-      const on = g.userData.site.id === hovered;
-      g.userData.head.scale.setScalar(on ? 1.5 : 1);
-      g.userData.ring.material.opacity = on ? 0.9 : 0.45;
-    }
-    renderer.render(scene, camera);
-    placeLabel();
-  }
-
-  function placeLabel() {
-    if (!labels) return;
-    const site = hovered ? byId.get(hovered) : null;
-    if (!site) {
-      labels.hidden = true;
-      return;
-    }
-    projected.set(site.x, Math.max(site.height, 60) + 60, -site.y);
-    projected.project(camera);
-    labels.hidden = false;
-    labels.style.left = `${((projected.x + 1) / 2) * canvas.clientWidth}px`;
-    labels.style.top = `${((1 - projected.y) / 2) * canvas.clientHeight}px`;
-    labels.querySelector("[data-label-title]").textContent = site.title;
-    labels.querySelector("[data-label-meta]").textContent =
-      pickerSiteLabel(site);
-  }
-
-  function setHover(id) {
-    if (hovered === id) return;
-    hovered = id;
-    for (const row of listing.querySelectorAll("[data-site-row]"))
+  const rows = [...listing.querySelectorAll("[data-site-row]")];
+  const highlight = (id) => {
+    for (const row of rows)
       row.toggleAttribute("data-hover", row.dataset.site === id);
-    canvas.style.cursor = id && byId.get(id)?.opens ? "pointer" : "";
-    render();
-  }
-
-  // --- flight --------------------------------------------------------------
-  let flight = null;
-  function fly(to, ms = FLIGHT_MS) {
-    const from = { ...pose };
-    const start = performance.now();
-    if (flight) cancelAnimationFrame(flight.raf);
-    return new Promise((resolve) => {
-      const step = (now) => {
-        const t = Math.min(1, (now - start) / ms);
-        pose = lerpPose(from, to, t);
-        render();
-        if (t < 1) flight = { raf: requestAnimationFrame(step) };
-        else {
-          flight = null;
-          resolve();
-        }
-      };
-      flight = { raf: requestAnimationFrame(step) };
+  };
+  const openFromLink = (site, e) => {
+    if (
+      !site?.opens ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      e.button
+    )
+      return;
+    e.preventDefault();
+    void open(site).then(settle);
+  };
+  const map = mountSceneMap(root, {
+    ...options,
+    prefix,
+    open: openFromLink,
+    highlight,
+  });
+  for (const row of rows) {
+    row.querySelector("a")?.addEventListener("click", (e) => {
+      openFromLink(byId.get(row.dataset.site), e);
     });
   }
 
-  // --- pointer -------------------------------------------------------------
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-  function siteAt(clientX, clientY) {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(
-      ((clientX - r.left) / r.width) * 2 - 1,
-      -((clientY - r.top) / r.height) * 2 + 1,
-    );
-    raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(pinMeshes, false)[0];
-    return hit?.object.userData.site ?? null;
-  }
-  let drag = null;
-  canvas.addEventListener("pointerdown", (e) => {
-    drag = { x: e.clientX, az: pose.azimuthDeg, moved: false };
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (drag && view === "overview" && !flight) {
-      const dx = e.clientX - drag.x;
-      if (Math.abs(dx) > 3) drag.moved = true;
-      if (drag.moved) {
-        pose = { ...pose, azimuthDeg: drag.az - dx * 0.25 };
-        render();
-        return;
-      }
-    }
-    if (view === "overview") setHover(siteAt(e.clientX, e.clientY)?.id ?? null);
-  });
-  canvas.addEventListener("pointerup", (e) => {
-    const wasDrag = drag?.moved;
-    drag = null;
-    if (wasDrag || view !== "overview") return;
-    const site = siteAt(e.clientX, e.clientY);
-    if (site?.opens) void open(site).then(settle);
-  });
-  canvas.addEventListener("pointerleave", () => {
-    drag = null;
-    setHover(null);
-  });
-
-  // --- list ----------------------------------------------------------------
-  for (const row of listing.querySelectorAll("[data-site-row]")) {
-    const id = row.dataset.site;
-    row.addEventListener("pointerenter", () => setHover(id));
-    row.addEventListener("pointerleave", () => setHover(null));
-    row.addEventListener("focusin", () => setHover(id));
-    const link = row.querySelector("a");
-    link?.addEventListener("click", (e) => {
-      if (!canvas.isConnected) return;
-      const site = byId.get(id);
-      if (
-        !site?.opens ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.shiftKey ||
-        e.altKey ||
-        e.button
-      )
-        return;
-      e.preventDefault();
-      void open(site).then(settle);
-    });
-  }
-  // --- site view -----------------------------------------------------------
   let view = "overview";
   let current = null; // { site, container, handle }
   let opening = 0;
@@ -272,17 +48,16 @@ export async function mountSurveyPicker(root, options) {
     if (view !== "overview") return;
     view = "flying";
     const token = ++opening;
-    setHover(null);
+    highlight(null);
     const url = pageURL(prefix, site.page);
     if (push) history.pushState({ surveySite: site.id }, "", url);
-    root.classList.add("sv-picker3d--leaving");
     const page = fetch(url).then((r) => {
       if (!r.ok) throw new Error(`${r.status}`);
       return r.text();
     });
     const [html] = await Promise.all([
       page.catch(() => null),
-      fly(sitePose(site)),
+      map.zoomTo(site),
     ]);
     if (token !== opening) return;
     if (html === null) {
@@ -306,6 +81,7 @@ export async function mountSurveyPicker(root, options) {
     for (const style of route.styles)
       container.append(document.adoptNode(style));
     container.append(document.adoptNode(route.node));
+    map.pause();
     listing.hidden = true;
     main.prepend(container);
     document.title = route.title || pageTitle;
@@ -335,12 +111,9 @@ export async function mountSurveyPicker(root, options) {
     handle?.dispose?.();
     container.remove();
     listing.hidden = false;
-    root.classList.remove("sv-picker3d--leaving");
     document.title = pageTitle;
     window.scrollTo(0, 0);
-    resize();
-    pose = sitePose(site);
-    await fly(home);
+    map.resume();
     view = "overview";
     listing
       .querySelector(`[data-site="${CSS.escape(site.id)}"] a`)
@@ -370,16 +143,7 @@ export async function mountSurveyPicker(root, options) {
     behind = false;
     follow();
   }
-  await ready;
-  resize();
-  fallback.replaceWith(canvas);
   root.dataset.pickerReady = "";
-  window.addEventListener("resize", resize);
   window.addEventListener("popstate", follow);
   history.replaceState({ surveySite: null }, "");
-  return {
-    open: (id) => open(byId.get(id)),
-    close,
-    state: () => view,
-  };
 }

@@ -270,6 +270,10 @@ help:
 	@echo "  log-go-cat           Cat most recent Go server log"
 	@echo "  log-go-tail-all      Tail most recent Go server log plus debug log"
 	@echo "  git-fs               Show the git files that differ from main"
+	@echo "  data-logistics       Pick internal-disk folders to move to lidar/NAS (curses; ARGS='--min-mb 500')"
+	@echo "  data-logistics-scan  List those folders with size, age and git/PR state (read-only)"
+	@echo "  data-logistics-worktrees  Picker over .claude/worktrees, 500 MB+ (-dry: check only)"
+	@echo "  data-logistics-growth Live table of which folders are growing, and how fast (ARGS='--every 900')"
 	@echo ""
 	@echo "CAPTURE ANALYSIS AND PLOTTING:"
 	@echo "  build-pcap-split     Build the PCAP motion/static segmentation tool"
@@ -848,7 +852,7 @@ IOS_TEST_DESTINATION ?= platform=iOS Simulator,name=iPad (A16)
 
 .PHONY: build-ios test-ios test-ios-ui archive-ios testflight-ios
 build-ios:
-	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+	xcodebuild -project $(IOS_DIR)/p-Capture.xcodeproj -scheme p-Capture \
 		-configuration Release -destination 'generic/platform=iOS Simulator' \
 		-derivedDataPath "$(IOS_BUILD_DIR)" CODE_SIGNING_ALLOWED=NO \
 		MARKETING_VERSION="$(firstword $(subst -, ,$(VERSION)))" \
@@ -878,7 +882,7 @@ test-ios:
 			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
 
 test-ios-ui:
-	xcodebuild -project $(IOS_DIR)/VelocityReport.xcodeproj -scheme VelocityReport \
+	xcodebuild -project $(IOS_DIR)/p-Capture.xcodeproj -scheme p-Capture \
 		-destination "$(IOS_TEST_DESTINATION)" -derivedDataPath "$(IOS_BUILD_DIR)" \
 		-parallel-testing-enabled NO ONLY_ACTIVE_ARCH=YES test
 
@@ -1230,6 +1234,7 @@ PYTHON_TEST_PATHS = \
 	scripts/test_lidar_flip_cost.py \
 	scripts/test_lidar_jump_candidates.py \
 	scripts/test_lidar_reference_speed.py \
+	scripts/test_lidar_track_defect_scan.py \
 	scripts/test_list_matrix_fields.py \
 	scripts/test_loc_coverage_chart.py \
 	scripts/test_order_schema_tables.py \
@@ -1258,7 +1263,9 @@ PYTHON_TEST_PATHS = \
 	tools/s2-archive/test_verify_corpus.py \
 	tools/s2-archive/test_merge_clip_sites.py \
 	tools/sf-drive/test_bake_city_drive.py \
-	tools/podcast-transcribe/test_podcast_transcribe.py
+	tools/podcast-transcribe/test_podcast_transcribe.py \
+	tools/data-logistics/test_data_logistics.py \
+	tools/data-logistics/test_growth.py
 install-python:
 	@echo "Setting up Python environment..."
 	@python_path=$$(command -v python$(PYTHON_VERSION) 2>/dev/null || true); \
@@ -2934,6 +2941,33 @@ log-go-tail-all:
 		fi; \
 		sleep 2; \
 	done
+
+# Free internal-disk space: pick folders (agent worktrees, /private/tmp, scratch) in a curses
+# list, copy each to lidar and/or the NAS with SHA-256 verification, then remove the original.
+# Destinations default to dated folders; set DATA_LOGISTICS_LIDAR / _NAS / _ROOTS in local.mk.
+# See docs/platform/operations/data-logistics.md.
+DATA_LOGISTICS = DATA_LOGISTICS_LIDAR="$(DATA_LOGISTICS_LIDAR)" DATA_LOGISTICS_NAS="$(DATA_LOGISTICS_NAS)" \
+	DATA_LOGISTICS_ROOTS="$(DATA_LOGISTICS_ROOTS)" /usr/bin/python3 -I tools/data-logistics/data_logistics.py
+.PHONY: data-logistics data-logistics-scan
+data-logistics:
+	@$(DATA_LOGISTICS) pick $(ARGS)
+
+data-logistics-scan:
+	@$(DATA_LOGISTICS) scan $(ARGS)
+
+# Agent worktrees of the main checkout (resolved through git, so it works from any worktree).
+# Merged, clean worktrees: press x (seconds); unsaved work: w; ignored data you need: l.
+DATA_LOGISTICS_WORKTREES ?= $(dir $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)).claude/worktrees
+.PHONY: data-logistics-worktrees data-logistics-worktrees-dry
+data-logistics-worktrees:
+	@$(DATA_LOGISTICS) pick --root "$(DATA_LOGISTICS_WORKTREES)" --min-mb 500 $(ARGS)
+
+data-logistics-worktrees-dry:
+	@$(DATA_LOGISTICS) pick --root "$(DATA_LOGISTICS_WORKTREES)" --min-mb 500 --dry-run $(ARGS)
+
+.PHONY: data-logistics-growth
+data-logistics-growth:
+	@DATA_LOGISTICS_ROOTS="$(DATA_LOGISTICS_ROOTS)" /usr/bin/python3 -I tools/data-logistics/growth.py watch $(ARGS)
 
 git-fs:
 	@git fetch origin main >/dev/null 2>&1 || true; \

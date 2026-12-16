@@ -64,6 +64,15 @@ open tools/visualiser-macos/build/Build/Products/Release/VelocityVisualiser.app
 2. Select a `.vrlog` directory
 3. Use playback controls to navigate
 
+### Comparing two recordings
+
+Open A as the active VRLOG replay, choose **Compare**, then open the B folder.
+**Overlap** shows both runs, and **Diff** highlights changed box and trail
+geometry. In **Delta**, select an A track and confirm a B candidate in
+**Variables**. Use the chart to seek the shared replay cursor, or **Swap A/B**
+to reverse the signed difference. The browser explains gaps and unavailable
+pairings. [Position and jitter definitions](../../docs/plans/lidar-visualiser-run-comparison-plan.md#native-delta-and-variables).
+
 ### Labelling tracks
 
 1. Click on a track in the 3D view to select it

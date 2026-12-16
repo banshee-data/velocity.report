@@ -26,6 +26,9 @@ function fixture({ bodyError, limit = Infinity } = {}) {
   runInNewContext(workerWithHashes(), {
     URL,
     AbortSignal,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     self: {
       registration: { scope },
       addEventListener(type, handler) {
@@ -179,6 +182,9 @@ test("a map upgrade reuses matching offline tiles and fetches only changed downl
   let install;
   runInNewContext(workerWithHashes(hashes), {
     AbortSignal,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     Blob,
     DecompressionStream,
     Request,
@@ -200,7 +206,16 @@ test("a map upgrade reuses matching offline tiles and fetches only changed downl
         ];
       },
       async open(name) {
-        if (name.startsWith("sf-shell-")) return { async addAll() {} };
+        if (name.startsWith("sf-shell-"))
+          return {
+            async addAll() {},
+            async match() {
+              return new Response(
+                '<script src="/modules/test/js/sf-drive.js"></script>',
+              );
+            },
+            async put() {},
+          };
         const revision = name.endsWith("-test") ? stored : older;
         return {
           async match(url) {

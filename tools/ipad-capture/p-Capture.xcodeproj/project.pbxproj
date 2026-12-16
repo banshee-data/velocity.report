@@ -6,7 +6,7 @@
     objects = {
         000000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCAP.swift; sourceTree = "<group>"; };
         000000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UDPRecorder.swift; sourceTree = "<group>"; };
-        000000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VelocityReportApp.swift; sourceTree = "<group>"; };
+        000000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCaptureApp.swift; sourceTree = "<group>"; };
         000000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
         000000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
         000000000000000000000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStorage.swift; sourceTree = "<group>"; };
@@ -19,8 +19,8 @@
         00000000000000000000002F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureDashboard.swift; sourceTree = "<group>"; };
         000000000000000000000031 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCaptureGraph.swift; sourceTree = "<group>"; };
         000000000000000000000033 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureInProgressParts.swift; sourceTree = "<group>"; };
-        000000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = VelocityReport.app; sourceTree = BUILT_PRODUCTS_DIR; };
-        000000000000000000000025 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = VelocityReportUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        000000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = p-Capture.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        000000000000000000000025 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = PCaptureUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
         000000000000000000000015 = {isa = PBXBuildFile; fileRef = 000000000000000000000010; };
         000000000000000000000016 = {isa = PBXBuildFile; fileRef = 000000000000000000000011; };
         000000000000000000000017 = {isa = PBXBuildFile; fileRef = 000000000000000000000012; };
@@ -68,8 +68,8 @@
             buildPhases = (000000000000000000000007, 000000000000000000000009, 000000000000000000000008,);
             buildRules = ();
             dependencies = ();
-            name = VelocityReport;
-            productName = VelocityReport;
+            name = p-Capture;
+            productName = p-Capture;
             productReference = 000000000000000000000005;
             productType = "com.apple.product-type.application";
         };
@@ -85,8 +85,8 @@
             buildPhases = (000000000000000000000027,);
             buildRules = ();
             dependencies = (00000000000000000000002C,);
-            name = VelocityReportUITests;
-            productName = VelocityReportUITests;
+            name = PCaptureUITests;
+            productName = PCaptureUITests;
             productReference = 000000000000000000000025;
             productType = "com.apple.product-type.bundle.ui-testing";
         };
@@ -95,7 +95,7 @@
             containerPortal = 000000000000000000000001;
             proxyType = 1;
             remoteGlobalIDString = 000000000000000000000006;
-            remoteInfo = VelocityReport;
+            remoteInfo = p-Capture;
         };
         00000000000000000000002C = {
             isa = PBXTargetDependency;
@@ -202,7 +202,7 @@
                 SDKROOT = iphoneos;
                 SWIFT_VERSION = 5.0;
                 TARGETED_DEVICE_FAMILY = "1,2";
-                TEST_TARGET_NAME = VelocityReport;
+                TEST_TARGET_NAME = p-Capture;
             };
             name = Debug;
         };

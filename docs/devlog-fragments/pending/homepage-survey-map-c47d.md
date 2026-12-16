@@ -1,0 +1,3 @@
+- Streamed Google imagery by default on the homepage when configured, with provider credits in the scene footer.
+- Slowed the Marina–Broderick Fly orbit to one fifth speed and restored Repeat all flights from a still aerial view.
+- Replaced the rotating survey picker and featured card with one north-up map, larger site tap targets and an OpenStreetMap toggle.

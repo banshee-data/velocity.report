@@ -1,3 +1,6 @@
+import { timeChart } from "../survey-stop-review.js";
+import { TRACK_NEAR_ZERO_MPH } from "../survey-track-speed.js";
+import { HOME_CHART_START_TRIM_SECONDS } from "../home-survey-model.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -62,7 +65,69 @@ test("recognises a supported bumper zero without a running maximum", () => {
   const [candidate] = analyseStopFrames(frames, { retainedHz: 5 });
   assert.equal(candidate.minimum.speed, 0);
   assert.ok(candidate.samples.every(({ usable }) => usable));
+  assert.deepEqual(
+    trackSpeedMilestones([candidate], true).get("car").nearZeroIntervals,
+    [[0.2, 0.4]],
+  );
 });
+
+for (const [surface, joinFragments, chartOptions] of [
+  [
+    "homepage",
+    false,
+    {
+      markBox: true,
+      fullWidth: true,
+      startTrimSeconds: HOME_CHART_START_TRIM_SECONDS,
+    },
+  ],
+  ["dedicated survey", true, { metric: TRACK_REVIEW_METRICS[0] }],
+]) {
+  test(`${surface} charts a rounded fallback zero without scoring it as near-zero`, () => {
+    const rawSpeed = 0.0049;
+    assert.ok(rawSpeed * MPS_TO_MPH > TRACK_NEAR_ZERO_MPH);
+    const roundedSpeed = Math.round(rawSpeed * 100) / 100;
+    const bumper = { speed_source: "bumper" };
+    const fallback = { speed_source: "tracker_fallback" };
+    const sampled = { ...fallback, speed_sampled: true };
+    const frames = [
+      frame(0, track("car", 0, fallback)),
+      frame(1.6, track("car", 7.84, { ...bumper, vx: 7.84 })),
+      frame(1.7, track("car", 7.68, fallback)),
+      frame(1.8, track("car", roundedSpeed, sampled)),
+      frame(1.9, track("car", 0.01, fallback)),
+      frame(2, track("car", 0, { ...sampled, coasted: true })),
+      frame(2.1, track("car", 0.02, fallback)),
+      frame(2.2, track("car", 1.71, { ...bumper, vx: 1.71 })),
+    ];
+    const [car] = analyseStopFrames(
+      frames,
+      { retainedHz: 10 },
+      { joinFragments },
+    );
+    assert.equal(car.samples[3].inMinimumBox, true);
+    assert.deepEqual(
+      car.samples.filter(({ usable }) => usable).map(({ time }) => time),
+      [1.6, 1.7, 1.9, 2.1, 2.2],
+    );
+    assert.equal(car.minimum.time, 1.9);
+    assert.equal(car.trackMinimum.time, 1.9);
+    assert.equal(car.samplingAllowance, null);
+    assert.equal(trackSpeedMilestones([car], true).has("car"), false);
+    assert.equal(car.samples[3].gap, true);
+    assert.equal(car.samples[3].chartGap, false);
+    assert.equal(car.samples[6].gap, true);
+    const { html } = timeChart(car, 500, chartOptions);
+    const lines = [...html.matchAll(/class="stop-series"[^>]* d="([^"]+)"/g)];
+    assert.deepEqual(
+      lines.map(([, path]) => path.split("L").length),
+      [4, 2],
+    );
+    assert.match(html, /data-stop-minimum-callout[\s\S]*?Min 0\.02 mph/);
+    const counted = html.match(/class="stop-counted-samples" d="([^"]+)"/);
+    assert.equal(counted[1].split("v4").length - 1, 5);
+  });
+}
 
 test("excludes coasts from the minimum and breaks the speed trace at gaps", () => {
   const rows = [1, 0.1, 0.01, 0.15, 0.13, 0.14, 1].map((speed, index) =>
@@ -348,4 +413,30 @@ test("a 5 mph observed sample qualifies a track without removing slow samples or
   assert.equal(slow.samples.at(-1).x, 9);
   assert.equal(exact.trackMaximum.speed, peak);
   assert.equal(exact.trackMinimum.speed, 0);
+});
+
+test("restores the centre-speed trace through the Marina d bumper handoff", () => {
+  const rows = [
+    [17.224, 9.19, 7.26, "bumper"],
+    [17.424, 7.61, 7.61, "tracker_fallback"],
+    [17.624, 7.92, 7.92, "tracker_fallback"],
+    [18.424, 10.53, 8.69, "bumper"],
+  ];
+  const [car] = analyseStopFrames(
+    rows.map(([time, spd, vx, speed_source]) =>
+      frame(time, track("d", spd, { vx, speed_source })),
+    ),
+    { retainedHz: 5 },
+    { scoringArea: null },
+  );
+  assert.deepEqual(
+    car.samples.map((row) => row.chartSpeed ?? row.speed),
+    [7.26, 7.61, 7.92, 8.69],
+  );
+  assert.equal(car.trackMaximum.speed, 10.53);
+  assert.equal(car.samples[3].gap, true);
+  const { html } = timeChart(car, 500);
+  assert.match(html, /aria-label="Selected track speed over time"/);
+  assert.match(html, /<desc>Trace uses recorded centre speed\.<\/desc>/);
+  assert.match(html, /Max 19\.43 mph/);
 });

@@ -467,6 +467,20 @@ first and is authoritative; the snapshot is velocity.report's append-only copy
 
 Fills and bands are triangles on the debug-line pipeline, lifted 0.15 m above the vertices. While the plan view holds the camera they draw over everything; outside it they are depth-tested like the reference.
 
+### Correct an open reference kerb
+
+With Gerardus street-use rules v3, open the recording at its accepted pose and choose
+**Paint streets → Kerb override**. Enter an independent measurement reference, then click the
+open reference kerb. The painter selects the new draft. Drag or insert vertices, or use
+**Move line**, **Extend start**, and **Extend end**. Inspect the draft and save it with an
+author. After reopening the recording, select the saved mark again to check its revision.
+
+The correction is an authored line alongside the measured reference, not a replacement for it.
+The original kerb, reference bundle and accepted pose are unchanged. The correction keeps its
+reviewed height and cannot snap to a different layer. One accepted source line has at most one
+active correction per reference bundle. Separate source kerbs cannot be joined in this slice.
+The public survey and scoring exporters do not adopt these corrections automatically.
+
 ## What the pane shows
 
 - The server's `PoseSummary` for the hint pose: heading with its 1σ, pitch and roll, height above the 3DEP ground, position on NAD83(2011), and NAVD88 height. Ellipsoidal height reads "not given" until Gerardus wires in GEOID18.

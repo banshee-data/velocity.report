@@ -1,0 +1,1 @@
+- Added a one-press restart to Race This Circuit on the standard controller top face button. The same course and car start a fresh attempt without a page reload.

@@ -1,0 +1,1 @@
+- Compared current city drawings with the Third–Folsom capture period, checked independent aerial pavement at Third and Columbus, and traced the signed garage opening in the [crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#construction-and-capture-date-follow-up).

@@ -26,6 +26,7 @@ Usage, with Gerardus serving on its default port:
     python3 tools/s2-archive/scene-vectors.py columbus-broadway
     python3 tools/s2-archive/scene-vectors.py --status       # which sites can have vectors
     python3 tools/s2-archive/scene-vectors.py --placement    # only assets/placement.json
+    python3 tools/s2-archive/scene-vectors.py marina-broderick --crosswalks-only
 
 publish-scenes.py calls the same export for each scene it builds
 (SCENE_VECTORS=auto, the default), so a rebuilt scene carries vectors where
@@ -79,6 +80,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import city_frame  # noqa: E402  (beside this file; loaded by path elsewhere)
+import crosswalk_pattern  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 SCENES = os.path.join(REPO, "public_html", "src", "scenes")
@@ -428,6 +430,84 @@ def tree_centre(props, coordinates, apply):
         return None
     base = min(coordinates, key=lambda p: p[2])
     return map_coordinates([x, y, base[2] + (bottom + top) / 2], apply)
+
+
+def crosswalk_projection(replay, apply, scan):
+    """A historical overlay can keep its original XY for the exact source replay."""
+    rotation_wxyz = crosswalk_pattern.vector(replay["rotation_wxyz"], 4)
+    translation_m = crosswalk_pattern.vector(replay["translation_m"])
+    if not all(
+        isinstance(replay.get(key), str) and replay[key]
+        for key in ("capture_ref", "scan_id", "sensor_frame_id", "record_id")
+    ):
+        raise ValueError("Historical crosswalk needs a recording and placement")
+    scan = scan or {}
+    if (
+        replay["capture_ref"] != scan.get("captureRef")
+        or replay["scan_id"] != scan.get("scanId")
+        or replay["sensor_frame_id"] != scan.get("pose", {}).get("sensorFrameId")
+    ):
+        return apply
+    return into_sensor(
+        {
+            "rotation": dict(zip("wxyz", rotation_wxyz)),
+            "translationM": dict(zip("xyz", translation_m)),
+        }
+    )
+
+
+def scene_crosswalks(collection, apply, scan=None):
+    """Validate saved crossing patterns and generate sensor-frame display paint."""
+    crossings = []
+    for feature in collection["features"]:
+        props = feature.get("properties", {})
+        if (props.get("layer"), props.get("surface")) != ("street_use", "crossing"):
+            continue
+        geometry = feature["geometry"]
+        if geometry["type"] != "Polygon":
+            raise ValueError("Street Painter crossing requires a polygon")
+        (ring,) = geometry["coordinates"]
+        if len(ring) < 4 or ring[0] != ring[-1]:
+            raise ValueError("Street Painter crossing requires a closed ring")
+        outline = ring[:-1]
+        crossing = {
+            "id": feature["id"],
+            "source_row": props["row_id"],
+            "label": props.get("name") or feature["id"],
+        }
+        project = apply
+        paint = None
+        if crosswalk_pattern.PATTERN_TAG in props:
+            pattern = json.loads(props[crosswalk_pattern.PATTERN_TAG])
+            paint = crosswalk_pattern.pattern_strokes(pattern)
+            if "historical_replay" in pattern:
+                project = crosswalk_projection(
+                    pattern["historical_replay"], apply, scan
+                )
+            historical = crosswalk_pattern.historical_outline(pattern)
+            if historical is None:
+                crosswalk_pattern.check_footprint(paint, outline, tolerance_m=0.02)
+            else:
+                outline = historical
+        elif crosswalk_pattern.PAINT_TAG in props:
+            paint = json.loads(props[crosswalk_pattern.PAINT_TAG])
+            if not isinstance(paint, list):
+                raise ValueError("Invalid Street Painter paint")
+            if paint:
+                pattern = crosswalk_pattern.fit_pattern(paint, outline)
+                paint = crosswalk_pattern.pattern_strokes(pattern)
+        crossing["points"] = [project(point)[:2] for point in outline]
+        if paint is not None:
+            crossing["paint"] = [
+                [
+                    *[round(v, 3) for v in project(stroke[:3])[:2]],
+                    *[round(v, 3) for v in project(stroke[3:6])[:2]],
+                    stroke[6],
+                ]
+                for stroke in paint
+            ]
+        crossings.append(crossing)
+    return crossings
 
 
 def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=False):
@@ -890,6 +970,7 @@ def build_collection(
         "ground": ground,
         "features": features,
     }
+    result["crosswalks"] = scene_crosswalks(collection, into_sensor(pose), scan)
     previous_path = os.path.join(assets, OUT_DIR, OUT_FILE)
     if os.path.isfile(previous_path):
         retain_reviewed_lane_windows(result, read_background(previous_path), assets)
@@ -1254,11 +1335,32 @@ def main():
         " vectors were placed by (no geometry is fetched or rewritten)",
     )
     parser.add_argument(
+        "--crosswalks-only",
+        action="store_true",
+        help="read one site’s saved crosswalks and print the checked overlay as JSON",
+    )
+    parser.add_argument(
         "--lane-review",
         type=Path,
         help="attach one verified lane review to the existing site vectors",
     )
     args = parser.parse_args()
+
+    if args.crosswalks_only:
+        if len(args.sites) != 1 or args.status or args.placement or args.lane_review:
+            parser.error("--crosswalks-only needs one scene")
+        site = args.sites[0]
+        l16, _ = scene_cell(site)
+        if not l16:
+            parser.error(f"no surveyed cell for {site}")
+        try:
+            _, scan, _ = accepted_scan(l16, args.scan, args.gerardus)
+            collection = site_geometry(l16, ["street_use"], args.gerardus)
+            crossings = scene_crosswalks(collection, into_sensor(scan["pose"]), scan)
+        except (NoPose, Unreachable, RuntimeError, ValueError) as why:
+            parser.exit(1, f"{site}: {why}\n")
+        print(json.dumps(crossings, indent=2, allow_nan=False))
+        return 0
 
     if args.lane_review:
         if len(args.sites) != 1 or args.status or args.placement or args.scan:
