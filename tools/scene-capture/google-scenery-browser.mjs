@@ -132,10 +132,10 @@ test("the homepage scrolls a fixed-camera replay and loads Google by default", a
   assert.deepEqual(
     [openingChart.duration, openingChart.maximum],
     {
-      "Track 000v": ["10.3s", "Max 31.60 mph"],
-      "Track 001b": ["22s", "Max 29.23 mph"],
-      "Track 002r": ["23.7s", "Max 21.09 mph"],
-      "Track 003a": ["15.6s", "Max 31.20 mph"],
+      "Track 000v": ["10.3s", "Max 30.46 mph"],
+      "Track 001b": ["22s", "Max 29.19 mph"],
+      "Track 002r": ["23.7s", "Max 20.98 mph"],
+      "Track 003a": ["15.6s", "Max 30.82 mph"],
     }[openingChart.title],
   );
   assert.equal(
@@ -463,10 +463,10 @@ test("the homepage plays the four selected cars continuously and loops the recor
         const firstStart = config.openingTracks[0].start;
         for (const [index, track] of config.openingTracks.entries()) {
           // Use shorter charts with gaps to exercise the continuous clock.
-          const start = firstStart + index * 2.7;
+          const start = firstStart + index * 4;
           const offset = start - track.start;
           track.samples = track.samples
-            .filter(({ time }) => time <= track.start + 2)
+            .filter(({ time }) => time <= track.start + 3)
             .map((sample) => ({ ...sample, time: sample.time + offset }));
           track.start = start;
           track.end += offset;
@@ -724,7 +724,7 @@ test("home speed cards show the individual track and can return to Grandma", asy
     .waitFor();
 });
 
-test("the 31.60 mph homepage track keeps its warning while its caption and effects follow observed speed", async (t) => {
+test("the homepage warning uses the measured peak while the chart uses centre speed", async (t) => {
   const { server, browser } = await testBrowser(t);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -769,11 +769,12 @@ test("the 31.60 mph homepage track keeps its warning while its caption and effec
   assert.equal(await label.textContent(), "Track 000v");
   assert.equal(
     await plot.locator("[data-stop-maximum-callout] text").textContent(),
-    "Max 31.60 mph",
+    "Max 30.46 mph",
   );
-  const { start, samples } = await page
+  const { start, samples, trackMaximum } = await page
     .locator("[data-home-config]")
     .evaluate((node) => JSON.parse(node.textContent).openingTracks[0]);
+  assert.equal(formatTrackSpeed(trackMaximum.speed * MPS_TO_MPH), "31.60 mph");
   const check = async (seconds, band, boxColour, active = false, held) => {
     const chart = plot.locator("svg");
     const point = await homeTimelinePoint(chart, seconds - start);

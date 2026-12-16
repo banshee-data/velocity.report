@@ -199,11 +199,12 @@ timestamp, position, velocity, box dimensions, heading, class and coast flag. Th
 IDs carried over. The separate track used in the homepage chart interaction fixture matched
 the earlier `29` and is now `2a`.
 
-The homepage charts use the observed samples from that full-rate replay. For the four opening
-cars in order, the chart maxima are 31.60, 29.23, 21.09 and 31.20 mph. The full-rate timeline
-supplies 293 supported bumper peaks and 15 observed tracker fallbacks. The original
-`replay-source/stride-1` asset remains the frozen cadence comparison and the reference for
-the survey's previously reviewed crossing callout.
+The homepage speed cues use the observed speeds from that full-rate replay. For the four opening
+cars in order, the measured peaks are 31.60, 29.23, 21.09 and 31.20 mph. The charts keep the
+recorded centre velocity through changes in bumper support, with displayed maxima of 30.46,
+29.19, 20.98 and 30.82 mph. The full-rate timeline supplies 293 supported bumper peaks and 15
+observed tracker fallbacks. The original `replay-source/stride-1` asset remains the frozen cadence
+comparison and the reference for the survey's previously reviewed crossing callout.
 
 ## Speed graph coverage through a pass-by
 
