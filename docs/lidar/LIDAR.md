@@ -442,3 +442,5 @@ attached-drive build diagnosis, without qualifying physical following measuremen
 The [Lombard–Broderick corpus exposure record](operations/lombard-broderick-corpus-exposure.md)
 separates its retained validation assignment from observed software-development/QA exposure
 and the resulting limits on independent validation claims.
+
+The [native approach review pilot](operations/approach-review-pilot.md) documents the private review table and its Marina evidence limits.
