@@ -6,13 +6,16 @@ with acquisition timing qualified independently. The timing experiment includes 
 - **Status:** Proposed
 - **Layers:** L2 Frames, L3 Grid, L5 Tracks
 - **Related plan:** [lidar-route-capture-plan.md](../../../docs/plans/lidar-route-capture-plan.md)
+- **Comparison design:** [Single and concurrent LiDAR recordings](../../../docs/research/lidar-traffic-sensor-comparisons.md)
 - **Timing design:** [portable-capture-timing.md](../../../docs/lidar/architecture/portable-capture-timing.md)
 
 ## Goal
 
-Two decisions: whether re-rendering corrected points into the reference polar grid (option A in
-the plan) survives real wearer motion, and whether an IMU is needed at all. Both depend on the
-motion spectrum a standing wearer actually produces, which has never been measured.
+Establish where re-rendering corrected points into the reference polar grid (option A in the
+plan) remains useful during wearer motion. With one head, compare replays of the same traffic
+and reserve static geometry for scoring. The inferred motion spectrum describes the estimator.
+An independent reference is needed to establish true shake response. A later inertial comparison
+has its own timing requirements.
 
 ## Hypothesis
 
@@ -21,10 +24,31 @@ pitch and roll sway, so most frames fall within what azimuth shifting and ring r
 correct.
 
 Part two: with LiDAR-only keyframe stabilisation and the stability gate, a twenty-minute backpack
-capture retains at least 80% of frames and produces track counts and speed percentiles within
-the run-to-run variation of tripod captures at the same site.
+capture retains at least 80% of frames, reduces apparent motion on unused static surfaces and
+reduces false foreground relative to replaying the same packets without stabilisation. Report
+any loss of reviewed passes alongside these changes.
 
 ## Method
+
+### One sensor first
+
+1. Run the rigid-transform report on the five Van Ness files
+   (`s2_sf_4_202609021427*` to `*144716`). Mark actual tripod nudges separately. On confirmed
+   stable intervals, compare pose locked and estimated with identical foreground processing.
+   Report false motion and per-pass changes on the same packets.
+2. Record a rigid hold, a lift, a twenty-minute worn stop including ordinary sway, then a short
+   walk and return. Keep the recording continuous and mark each transition independently.
+   Re-register after the lift. Keep the final revisit out of the pose fit.
+3. Reserve whole surfaces with several normal directions before fitting. Report apparent motion
+   on those surfaces, false foreground, estimated pose spectra, step sizes and settle times.
+   Report correspondence loss and rejected time. Score walking separately from the worn stop.
+4. Replay the worn stop with stabilisation off, on with the gate off, and on with the gate on.
+   Compare common retained intervals and complete recording coverage. Review gained and lost
+   passes, fragmentation and changes in supported speed and gap estimates.
+5. Use the earlier tripod archive only for separate site context. Report visibility, exposure,
+   confirmed tracks per minute, settled-cell coverage at five and ten minutes, and p50 and p85
+   over vehicle maximum speeds with sample sizes. Differences between visits combine traffic,
+   sampling and mount changes. They cannot establish paired speed error.
 
 ### Timing qualification before an IMU comparison
 
@@ -46,25 +70,12 @@ the same recordings to show that the quality gate detects harmful timing errors.
 PPS, measured arrival alignment, and LiDAR-only variants without changing their source capture.
 Test GNSS-free synthetic epoch acceptance separately before calling that mode viable.
 
-### Motion spectrum and stabiliser comparison
-
-1. Rigid-transform report: run the per-frame estimator on the five Van Ness files
-   (`s2_sf_4_202609021427*` to `*144716`) to characterise tripod nudges as the control.
-2. Capture: wear the rig at one archived tripod site, same weekday and hour as the archive entry,
-   following the plan's protocol (quiet start, survey walk, twenty-minute stand).
-3. Spectrum: run the estimator over the stand; report amplitude and dominant frequency per axis,
-   the count and size of steps, and settle time after each step.
-4. Stabilise: run analysis mode with the stabiliser on, then again with it off, and once more with
-   the stabiliser on but the gate off.
-5. Compare against the archive's tripod run at the same site: frames retained, background
-   settled-cell coverage at five and ten minutes, confirmed tracks per minute, p50 and p85 of
-   vehicle maximum speeds with sample sizes, and fragmentation.
-
 ## Inputs and setup
 
 - Control capture: the Van Ness episode named above, on the S2 archive volume.
-- Backpack capture: new, recorded per the plan's protocol; file names carry the `backpack` mode.
-- Config: `config/tuning.defaults.json` plus the stabiliser parameters, recorded with the run.
+- Backpack capture: new, including the marked hold, worn stop and return walk above.
+- Config: use a [checked-in parameter set per arm](../../../config/CONFIG.md#experiment-parameter-sets)
+  and record its path and fingerprint in the report.
 - Tooling: `velocity lidar pcap-split --dry-run --motion-json` for the timeline; the analysis-mode
   replay with `settle_before_recording`; `lidar-bench` for cost per frame.
 - Environment: workstation replay; no live pipeline.
@@ -74,8 +85,11 @@ Test GNSS-free synthetic epoch acceptance separately before calling that mode vi
 - [ ] Part one: at least 80% of stand frames have pitch and roll within half a dense-band ring
       spacing of the reference; report residual yaw error after quantised azimuth shifting.
 - [ ] Part two: frames retained at or above 80%.
-- [ ] Part two: confirmed tracks per minute within 20% of the tripod run at the same site.
-- [ ] Part two: p85 of vehicle maximum speed within the tripod run's bootstrap confidence interval.
+- [ ] Part two: on common retained intervals, the median absolute held-out surface residual
+      and the false foreground fraction on reviewed static returns both fall against the same
+      recording without stabilisation. Report missing support, pass retention and fragmentation.
+- [ ] Report the original 20% track-rate comparison and tripod bootstrap interval for p85 as
+      contextual checks only. Neither can decide stabiliser acceptance across visits.
 - [ ] No regression: the tripod control capture classifies as one static site with the stabiliser on.
 - [ ] Stabiliser cost per frame recorded on the workstation and, once the Pi baseline lands, on the Pi.
 - [ ] Before IMU claims: timing qualification passes for the stated range/motion/temperature envelope;
@@ -86,7 +100,7 @@ Test GNSS-free synthetic epoch acceptance separately before calling that mode vi
 
 | Risk                                                        | Control                                                                          |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Different traffic on the two days masks the comparison      | Same weekday and hour; report sample sizes and intervals, not point estimates    |
+| Different traffic on the two days masks the comparison      | Use paired replays for decisions and reserve visits for context                  |
 | The wearer's occlusion sector hides one approach            | Record the mask sector; compare only approaches visible to both runs             |
 | Registration drifts where the corner lacks planar structure | Report residual over time; a drifting site is a finding, not an experiment fault |
 | Settling consumes a quarter of the capture                  | Report coverage at five and ten minutes separately                               |
@@ -95,8 +109,8 @@ Test GNSS-free synthetic epoch acceptance separately before calling that mode vi
 
 - Rigid-transform CSV per capture under the archive's analysis directory.
 - Segment timeline JSON for the stabilised and unstabilised runs.
-- Scorecard comparing the three replay variants against the tripod run.
-- Decision note: option A or B for the grid, and whether the IMU item proceeds.
+- Paired scorecard for the three replay variants and a separate tripod control summary.
+- Decision note: option A or B for the grid and the remaining evidence gaps.
 - Timing report: raw edge traces, firmware/configuration hashes, epoch/clock mappings, residuals,
   delay and extrinsic calibration, loss/reacquisition behaviour, and battery-side power.
 - Separate backpack and bike acceptance envelopes, with timing rejection counts and retained coverage.
@@ -107,7 +121,7 @@ Fill after running.
 
 ## Next action
 
-Promote to `data/explore/` with the scorecard, iterate on gate thresholds, or close if the
-spectrum shows the wearer cannot be stabilised without inertial data.
+Use the paired scorecard to decide whether to refine the stabiliser or compare the world-frame
+foreground model. Test the chosen thresholds on a separate recording.
 
 [timing-procedure]: ../../../docs/lidar/architecture/portable-capture-timing.md#reproducible-qualification

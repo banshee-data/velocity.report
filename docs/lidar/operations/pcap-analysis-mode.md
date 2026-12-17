@@ -4,6 +4,10 @@ PCAP analysis mode replays captured packet data through the LiDAR pipeline while
 
 ## Overview
 
+See the [reconciliation findings](track-reconciliation-2026-12.md) before comparing run
+counters with a recording. The [proposed common calculation](../../plans/lidar-track-projection-plan.md)
+separates settling from the scored pass and pins the revision shown in Tracks and exports.
+
 For acquisition checks, run `velocity lidar pcap-analyse --pcap FILE --reference BASELINE`.
 It reports numbered packet continuity, azimuth steps, complete rotations, and separate
 capture-clock and sensor-clock timing for each UDP stream. Repeat `--pcap` for independent files.
