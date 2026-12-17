@@ -1,0 +1,1 @@
+- Audited checkout and cache growth, documented the [storage limits for unattended work](../../plans/platform-agent-storage-plan.md), and added an opt-in preflight that checks free space, projected checkout growth, and the identity of the attached evidence drive.

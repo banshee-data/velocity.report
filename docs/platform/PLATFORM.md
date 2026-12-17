@@ -17,6 +17,8 @@ The [local evidence storage policy](operations/local-evidence-storage.md) keeps 
 evidence and large working files on the attached lidar volume, independently of NAS archives.
 [Data logistics](operations/data-logistics.md) (`make data-logistics`) picks internal-disk folders
 and moves them to lidar or the NAS with verified copies.
+The [agent storage plan](../plans/platform-agent-storage-plan.md) sets out disk reserves,
+checkout limits, and the preflight for unattended phases.
 
 ## Scope
 
