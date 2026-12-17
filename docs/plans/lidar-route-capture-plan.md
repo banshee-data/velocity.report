@@ -14,15 +14,25 @@ support, and measurement quality must pass explicit gates before either result i
 
 ## Motivation
 
+The [LiDAR-only backpack traffic review](../research/backpack-lidar-traffic-landscape.md) records
+wearable odometry evidence, point timing and shake limits, the dependencies of 3D traffic
+tracking, and a proposed comparison of tripod, standing backpack, and walking captures.
+The [sensor comparison review](../research/lidar-traffic-sensor-comparisons.md) starts with a
+single stream, then examines concurrent fixed and mixed deployments. Sequential captures share
+street geometry where alignment succeeds. Traffic observations belong to their own time windows.
+The [intersection visit review](../lidar/operations/intersection-visits-2026-12.md) records
+the later offline replay, the limits of route placement and how clipping a fixed survey
+changes the apparent share of closely spaced vehicles.
+
 Two deployment rigs are the goal: a backpack pedestrian who can stop at a corner for as long as
 twenty minutes, then a cargo bike that covers routes. The first transferable output is the same
 supported vehicle-following gap and net time gap defined for a static sensor in
 [the behaviour plan](lidar-behaviour-analytics-plan.md). Road-segment speed profiles follow once
 ego-speed and map-projection gates pass. Neither output exists for moving capture today. The
-system aggregates by site, a fixed point where a tripod stood, and the drives between sites are
-cut off as motion and never used.
+standard survey workflow aggregates by site. The separate offline replay can use drives
+between sites for motion analysis.
 
-Nothing in the pipeline tolerates a moving sensor. The background grid assumes each ring and
+The fixed pipeline assumes a stationary sensor. The background grid assumes each ring and
 azimuth bin watches the same world ray for the whole capture, and the motion classifier reads any
 sustained movement as a drive to be discarded. The Van Ness episode in the nudge plan lost a whole
 site to three bumps of a tripod; a wearer produces the same disturbance continuously, and a bike
@@ -50,6 +60,9 @@ promote a mobile following result.
 
 ## Current state
 
+The inventory and findings below describe the fixed survey pipeline at the start of the plan.
+The offline route work has its own [evidence and limits](../lidar/operations/intersection-visits-2026-12.md#what-works).
+
 - **Background model.** `BackgroundGrid` in [internal/lidar/l3grid/background.go](../../internal/lidar/l3grid/background.go) is a polar range image of 40 rings by 1800 azimuth bins with per-cell EMA, spread, freeze, and locked baseline. The [grid standards comparison](../lidar/architecture/lidar-background-grid-standards.md) chose it because it has no pose dependence, which is exactly the property a moving sensor breaks.
 - **Motion classifier.** `EvaluateSensorMotion` in [internal/lidar/l3grid/background_drift.go](../../internal/lidar/l3grid/background_drift.go) reads motion from a foreground fraction of 0.20 or a background drift ratio of 0.35. A motion-to-static transition needs 60 s of stability and a site needs ten static minutes. See [pcap-analysis-mode.md](../lidar/operations/pcap-analysis-mode.md).
 - **Timing.** `Point.Timestamp` exists, but is not yet a validated acquisition time. The parser defaults to processing time; PCAP replay overrides all timestamp modes with arrival time; point-time calculation adds channel firetime but omits block offsets. Native packet time, epoch validity, block/return timing, and IMU clock mapping must be preserved and tested before deskew. The [timing audit](../lidar/architecture/portable-capture-timing.md#what-the-repository-does-today) records the code paths and implementation prerequisites.
@@ -57,8 +70,8 @@ promote a mobile following result.
 - **Navigation sensors.** No IMU or GNSS position ingest exists. [gps-ethernet-parsing.md](../lidar/architecture/gps-ethernet-parsing.md) proposes NMEA over UDP captured into the same PCAP, which is the pattern this plan reuses for the IMU.
 - **Aggregation.** Speeds aggregate by site over per-transit maximum speeds, with aggregate-only percentiles, per [percentile-aggregation-semantics.md](../radar/architecture/percentile-aggregation-semantics.md). There is no road segment, intersection, or distance-along-road dimension anywhere in the schema, the API, or the report.
 - **Road geometry.** The [vector scene map](../lidar/architecture/vector-scene-map.md) defines ground classes including `road` and `crosswalk` and proposes an OSM anchor import for crosswalk boundaries and stop lines; none of it is implemented. The [traffic description language](../platform/architecture/traffic-description-language.md) already asks intersection questions it cannot answer.
-- **Archive.** [tools/s2-archive/site-index.json](../../tools/s2-archive/site-index.json) lists 24 tripod sites of roughly twenty minutes each across three days. The drives between them were recorded by the same sensor and are cut off by `pcap-split` as motion segments. Nobody consumes them, and they are ready-made route-mode test data from a smoother, faster platform than a bike.
-- **Fixed radar.** The OPS243 radar path is production-ready and measures per-transit speeds at a fixed site. It is the independent reference a moving rig can be validated against.
+- **Archive.** [tools/s2-archive/site-index.json](../../tools/s2-archive/site-index.json) lists 24 tripod sites of roughly twenty minutes each across three days. The drives between them were recorded by the same sensor and are cut off by `pcap-split` as motion segments. Three supplied the [first route exports](../lidar/operations/route-slam-first-exports-2026-11.md).
+- **Fixed radar.** The OPS243 radar path is production-ready and measures per-transit speeds at a fixed site. A future concurrent deployment can check matched speeds if its timing, projection and measurement uncertainty are qualified.
 - **Sensor geometry.** The Pandar40P covers +15.2° to -24.6° vertically, with a dense band from +2.4° to -5.7° at about 0.34° ring spacing and gaps of 1° to 6° outside it, per the embedded angle correction table in `internal/lidar/l1packets/parse/sensor_configs/`.
 - **Compute evidence.** The committed perf baselines under `internal/lidar/perf/baseline/` were captured on an M1; there is no Raspberry Pi baseline, and the per-frame budget is 98 ms.
 - **Priors review.** [spatial-priors-service-review.md](spatial-priors-service-review.md) §8 and §9 conclude that moving captures must be built into metric submaps outside the live pipeline, name KISS-ICP as the LiDAR-only odometry baseline and LIO-SAM class tools once a synchronised IMU exists, and rank that IMU as the highest-value hardware addition.
@@ -153,15 +166,17 @@ version with stable identity. Propagate range, endpoint, clock, pose, and associ
 to the gap and time-gap interval. Mark unseen, coasted, merged, self-occluded, badly deskewed,
 or path-ambiguous periods unsupported; they never contribute to valid following time.
 
-Backpack acceptance starts with quasi-static stops: compare the corrected estimate with a
-co-located tripod recording and held-out endpoint annotations at the same corner. Then exercise
-walking segments with the qualified trajectory and world-anchored foreground engine. Publish
-separate stop and walking coverage and error, so a good stop result cannot conceal moving-pose
-failures. The bike repeats this comparison under vibration and faster ego motion. It needs
-qualified IMU timing and extrinsics, and its own observed error and suppression envelope. A
-speed comparison against radar checks ego velocity; it does not validate bumper endpoints or
-pair identity. If the independent endpoint or identity evidence is absent, retain review-only
-mobile output and publish no headway claim.
+Start by comparing stabilisation methods on identical backpack stops. Use a rigid tripod
+recording as a separate zero-motion control and hold back unused static geometry during walks.
+Report stop and walking coverage and consistency separately. Sequential visits cannot establish
+per-vehicle error. Concurrent views can check matched observations after spatial and clock
+alignment. Physical acceptance needs separately supported endpoints, identity and speed with
+stated uncertainties. Keep mobile results review-only where that evidence is absent.
+
+The bike repeats the comparison under vibration and faster ego motion. It needs qualified IMU
+timing and extrinsics, and its own observed error and suppression envelope. A concurrent radar
+comparison checks the combined speed estimate. It cannot isolate ego velocity error or validate
+bumper endpoints or pair identity.
 
 ### Trajectory contract
 
@@ -417,7 +432,8 @@ mask, and pose provenance, all in analysis mode.
 2. Re-render corrected points into the reference polar grid (option A).
 3. Gate background updates and track observations on residual and inlier fraction.
 4. Per-frame pose rows, `capture_mode` and `pose_source` in provenance, and the sensor pose in the FrameBundle.
-5. Run part two of the experiment: A/B against the tripod archive at the same site.
+5. Replay part two on the same backpack packets with and without stabilisation. Score the
+   tripod archive separately for false motion and visible traffic variability.
 
 **Milestone:** v0.6.2
 
@@ -554,8 +570,8 @@ mobile error budget. Keep headway distinct from route-speed validation.
 
 **Steps:**
 
-1. Compare supported vehicle endpoints, gap, identity and coverage from backpack stops against
-   co-located static recording and independently reviewed annotations.
+1. Compare supported endpoints, gap, identity and coverage across replays of the same stop.
+   Score physical error only on independently supported annotations of the same events.
 2. Add walking segments once timing, deskew, world-frame foreground and ego-pose gates pass;
    publish stop and walking error and suppression separately.
 3. Repeat under bike vibration and speed, using qualified IMU timing and extrinsics. Gate or
@@ -598,7 +614,7 @@ This is a recording gate, separate from the later tracker performance baseline.
 
 | Risk                                                                      | Likelihood | Impact | Mitigation                                                                                                         |
 | ------------------------------------------------------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| Ego velocity bias from odometry shifts every speed on a segment           | Medium     | High   | Item 11 measures it against the radar before anything is published; gate on ego uncertainty                        |
+| Ego velocity bias from odometry shifts every speed on a segment           | Medium     | High   | Item 11 checks combined speed disagreement with radar. Gate on ego uncertainty                                     |
 | Arrival time, wrong second association, or IMU filtering corrupts deskew  | High       | High   | Item 8 validates effective acquisition times, block timing, and epoch; timing uncertainty gates speed observations |
 | GNSS loss, clock reset, or reacquisition produces a plausible time jump   | Medium     | High   | Preserve raw clocks and quality transitions; bound holdover and begin new clock segments                           |
 | Bike vibration breaks registration between frames                         | Medium     | High   | IMU required for the bike; rigid plate; the car drives show the ceiling before the bike exists                     |

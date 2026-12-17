@@ -180,6 +180,9 @@ legacy capability is an explicit unavailable state.
 
 ## 5. Web UI style system
 
+The [track browser proposal](../plans/lidar-track-browser-plan.md) applies these patterns to
+run health, aggregate selection, inspection and the web export preview.
+
 ### 5.1 One shell, three content widths
 
 Every web route shares the same outer shell — `vr-page` + `vr-toolbar` from [web/src/routes/app.css](../../web/src/routes/app.css). Routes differ only by **inner content width**, chosen per view intent:

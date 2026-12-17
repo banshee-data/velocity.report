@@ -15,6 +15,20 @@ The tables below map the additions to the names used in the source documents. Pu
 and their preprints share one entry; a different report or paper receives its own key. Papers
 recorded as unsuitable or not adopted remain part of the bibliography.
 
+The [backpack LiDAR reading register](../../../research/backpack-lidar-traffic-reading-register.md)
+originally mapped 92 primary works by DOI or preprint, with the methods and results consulted for each.
+Its new section has an 85-entry soft cap for timed point encodings, geometry observability,
+wearable and vehicle odometry, dynamic-object processing, and Doppler LiDAR. The register
+includes seven works already in the bibliography.
+
+The [sensor comparisons](../../../research/lidar-traffic-sensor-comparisons.md) directly link
+27 primary works. The new 22-entry section covers independent views, clock and pose calibration,
+single-stream consistency tests, shared uncertainty, sensor placement, and cooperative tracking.
+Five entries already existed, including two from the original review. They are `Iglesias2025`,
+`Schafer2026`, `Hong2026`, `Cui2026` and `Baumann2026`. The companion
+[search record](../../../research/backpack-lidar-traffic-reading-register.md#follow-up-search-for-sensor-comparisons)
+separates these additions from the original search.
+
 Titles, authors, publication years, and identifiers were checked against arXiv, publisher-supplied
 Crossref records, official proceedings, author-maintained model repositories, and institutional
 report pages or cover sheets. This establishes bibliographic identity. It does not validate a

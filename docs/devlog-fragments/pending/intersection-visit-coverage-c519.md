@@ -1,0 +1,1 @@
+- Checked [short intersection visits](../../lidar/operations/intersection-visits-2026-12.md) against one fixed Columbus and Broadway export. Splitting 25 minutes into ten-second windows retained the same 74 crossings but lost 22 of 37 same-lane intervals. Recorded the limits of moving LiDAR replay and proposed how to retain continuous observations and account for blind periods.

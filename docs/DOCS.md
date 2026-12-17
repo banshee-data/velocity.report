@@ -19,6 +19,17 @@ and its [staged validation plan](plans/lidar-srac-research-plan.md). The
 [Madrid kinematics smoke test](research/2026-11-27-madrid-kinematics-smoke.md) records external-reference
 limitations for position-derived speed and acceleration.
 
+The [LiDAR-only backpack traffic review](research/backpack-lidar-traffic-landscape.md) covers
+ego-motion, shake, timed point encodings, sensor selection, and 3D tracking. Its
+[reading register](research/backpack-lidar-traffic-reading-register.md) links the primary sources
+and records the search methods and coverage. The
+[comparison by sensor configuration](research/lidar-traffic-sensor-comparisons.md) explains
+what a single stream can establish and what concurrent fixed and moving views add.
+
+The [track reconciliation report](lidar/operations/track-reconciliation-2026-12.md) links
+the [proposed recording and export path](plans/lidar-track-projection-plan.md) to
+[admin track browsing](plans/lidar-track-browser-plan.md).
+
 ## /docs/ root structure
 
 - `/data/` # Stable data references, maths notes, and explorations

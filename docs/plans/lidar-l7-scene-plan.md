@@ -403,6 +403,11 @@ L7 Scene
 
 ### Multi-sensor tracking and fusion
 
+The [sensor comparison review](../research/lidar-traffic-sensor-comparisons.md) sets out how
+to compare each fixed view alone, establish spatial and temporal overlap, withhold a sensor
+from fusion and evaluate a moving view against a fixed network. The alternatives there are
+research comparisons. The ownership and episode boundaries above still apply.
+
 | Reference                                                                                                          | Relevance                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bar-Shalom et al. (2011): Tracking and Data Fusion (Mathematics in Science and Engineering)                        | Canonical text on multi-sensor data fusion; covariance intersection, distributed Kalman filtering                                                        |

@@ -18,6 +18,11 @@ The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-va
 
 ## Quick links
 
+The [track reconciliation investigation](operations/track-reconciliation-2026-12.md)
+reproduces discrepancies between SQLite summaries and VRLOG playback. The
+[recording and export plan](../plans/lidar-track-projection-plan.md) and
+[admin browser plan](../plans/lidar-track-browser-plan.md) describe the proposed shared calculation.
+
 The [tracker update index](operations/tracker-update-index.md) links changes to the L5 tracker,
 its defaults, and the experiment and replay records that explain them.
 The [Marina shadow replay](operations/marina-shared-detection-shadow.md) evaluates ambiguous
@@ -46,6 +51,10 @@ tracks persistent body proposals, full-capture following exports, stationary-per
 coverage and proposed lane context.
 The [experimental survey DRAC report](operations/survey-experimental-drac.md) records
 stationary-period coverage, supported follower-time and peak demand by episode.
+
+The [intersection visit review](operations/intersection-visits-2026-12.md) compares ten seconds
+with a minute of fixed observations, checks the status of moving replay and proposes how to
+store visits and report traffic when visibility varies.
 
 The [weekend following and DRAC evidence plan](../plans/lidar-weekend-following-drac-plan.md)
 connects the [oracle questions](../research/lidar-weekend-facets-headway-drac-oracle-brief.md)
