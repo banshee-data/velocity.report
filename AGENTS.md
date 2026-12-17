@@ -7,6 +7,16 @@ Read [the coding standards](.github/knowledge/coding-standards.md) for repositor
 Domain-specific knowledge remains in its canonical module under `.github/knowledge/`; reference
 that module when adding guidance instead of restating its rules here.
 
+## Check capacity before unattended work
+
+On machines with the [storage preflight](docs/plans/platform-agent-storage-plan.md)
+enabled, use the configured launcher before adding worktrees or starting heavy jobs.
+Check for the repository-local `vr-worktree-add` and `vr-storage` Git aliases. Where
+installed, use `git vr-worktree-add` for a new checkout and `git vr-storage` with
+the estimated peak and foreground command for heavy phases. A storage hold pauses
+new writes. Report it and keep recovery work available. Do not bypass a hold by
+switching to a temporary checkout or an unverified mount.
+
 ## Keep experiment findings in Git and raw outputs local
 
 Required evidence and large working files belong on the directly attached `/Volumes/lidar`

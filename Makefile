@@ -272,6 +272,7 @@ help:
 	@echo "  git-fs               Show the git files that differ from main"
 	@echo "  data-logistics       Pick internal-disk folders to move to lidar/NAS (curses; ARGS='--min-mb 500')"
 	@echo "  data-logistics-scan  List those folders with size, age and git/PR state (read-only)"
+	@echo "  agent-storage-check  Check estimated phase growth against disk and checkout limits"
 	@echo "  data-logistics-worktrees  Picker over .claude/worktrees, 500 MB+ (-dry: check only)"
 	@echo "  data-logistics-growth Live table of which folders are growing, and how fast (ARGS='--every 900')"
 	@echo ""
@@ -1265,6 +1266,7 @@ PYTHON_TEST_PATHS = \
 	tools/sf-drive/test_bake_city_drive.py \
 	tools/podcast-transcribe/test_podcast_transcribe.py \
 	tools/data-logistics/test_data_logistics.py \
+	tools/data-logistics/test_preflight.py \
 	tools/data-logistics/test_growth.py
 install-python:
 	@echo "Setting up Python environment..."
@@ -2964,6 +2966,17 @@ data-logistics-worktrees:
 
 data-logistics-worktrees-dry:
 	@$(DATA_LOGISTICS) pick --root "$(DATA_LOGISTICS_WORKTREES)" --min-mb 500 --dry-run $(ARGS)
+
+# Opt-in checks. Supply a peak estimate, including temporary and linked output.
+AGENT_INTERNAL_FLOOR ?= 48
+AGENT_LIDAR_FLOOR ?= 128
+AGENT_MAX_LINKED ?= 8
+AGENT_MAX_LINKED_GIB ?= 16
+.PHONY: agent-storage-check
+agent-storage-check:
+	@/usr/bin/python3 -I tools/data-logistics/preflight.py \
+		--internal-floor "$(AGENT_INTERNAL_FLOOR)" --lidar-floor "$(AGENT_LIDAR_FLOOR)" \
+		--max-linked "$(AGENT_MAX_LINKED)" --max-linked-gib "$(AGENT_MAX_LINKED_GIB)" $(ARGS)
 
 .PHONY: data-logistics-growth
 data-logistics-growth:
