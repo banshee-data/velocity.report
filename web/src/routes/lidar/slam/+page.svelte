@@ -2,6 +2,8 @@
 	import { mdiFolderOpenOutline, mdiMapMarkerPath } from '@mdi/js';
 	import { Icon } from 'svelte-ux';
 	import RouteMap from '#lib/slam/RouteMap.svelte';
+	import ObjectReview from '#lib/slam/ObjectReview.svelte';
+	import { readObjectReport, type ObjectReport } from '#lib/slam/object-review.js';
 	import {
 		PASSES,
 		bandLabel,
@@ -45,6 +47,31 @@
 	let basemap = $state(false);
 	let filesInput: HTMLInputElement;
 	let folderInput: HTMLInputElement;
+	let motionInput: HTMLInputElement;
+	let reports = $state.raw<{ name: string; report: ObjectReport }[]>([]);
+
+	async function loadMotion(event: Event & { currentTarget: HTMLInputElement }) {
+		const files = Array.from(event.currentTarget.files ?? []);
+		event.currentTarget.value = '';
+		if (!files.length) return;
+		busy = true;
+		error = '';
+		try {
+			if (files.reduce((n, f) => n + f.size, 0) > 128 * 1024 * 1024)
+				throw new Error('Choose up to 128 MiB of local object reviews.');
+			const loaded = await Promise.all(
+				files.map(async (file) => ({
+					name: file.name,
+					report: readObjectReport(JSON.parse(await file.text()))
+				}))
+			);
+			reports = loaded;
+		} catch (failure) {
+			error = failure instanceof Error ? failure.message : 'Could not read motion reviews.';
+		} finally {
+			busy = false;
+		}
+	}
 
 	const availableArms = $derived(
 		arms.filter((a) => route.tracks[a] || route.coverage.some((c) => c.arm === a))
@@ -119,6 +146,7 @@
 			const firstLoad = !route.label;
 			const previousCount = route.coverage.length;
 			route = await openRouteFiles(files, route);
+			reports = [];
 			const available = arms.filter(
 				(a) => route.tracks[a] || route.coverage.some((c) => c.arm === a)
 			);
@@ -137,6 +165,7 @@
 	}
 
 	function clear() {
+		reports = [];
 		route = emptyRoute();
 		arm = '';
 		error = '';
@@ -166,11 +195,25 @@
 				<h1 class="text-2xl font-semibold tracking-tight">SLAM route debug</h1>
 			</div>
 			<p class="text-surface-content/65 mt-1 max-w-3xl truncate text-sm" title={route.label}>
-				{route.label ||
-					'Inspect odometry, endpoint placement, and observed wall area from local Gerardus reports.'}
+				{reports.length
+					? 'Inspect point clouds, vector alignment and roadside candidates.'
+					: route.label ||
+						'Inspect odometry, endpoint placement, and observed wall area from local Gerardus reports.'}
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2">
+			<input
+				class="hidden"
+				type="file"
+				multiple
+				accept=".json,application/json"
+				aria-label="Select motion reviews"
+				bind:this={motionInput}
+				onchange={loadMotion}
+			/>
+			<button type="button" class="action" disabled={busy} onclick={() => motionInput.click()}>
+				Review motion passes
+			</button>
 			<input
 				type="file"
 				multiple
@@ -200,7 +243,12 @@
 			<button type="button" class="action" disabled={busy} onclick={() => filesInput.click()}>
 				Add JSON files
 			</button>
-			{#if route.label}<button type="button" class="action" disabled={busy} onclick={clear}>
+			{#if route.label || reports.length}<button
+					type="button"
+					class="action"
+					disabled={busy}
+					onclick={clear}
+				>
 					Clear
 				</button>{/if}
 		</div>
@@ -211,7 +259,9 @@
 			{error}
 		</p>{/if}
 
-	{#if !route.label}
+	{#if reports.length}
+		{#key reports}<ObjectReview {reports} />{/key}
+	{:else if !route.label}
 		<section class="empty panel">
 			<div class="max-w-md">
 				<Icon data={mdiMapMarkerPath} size={40} class="text-primary" />

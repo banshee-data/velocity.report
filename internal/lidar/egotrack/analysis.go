@@ -364,28 +364,70 @@ func CheckAnchors(t *Trajectory, anchors []Anchor, opt Options) ([]AnchorResult,
 	return out, nil
 }
 
+// BodyCourse measures travel direction in sensor axes during straight motion.
+// It can reveal a rotated installation but cannot distinguish reversing from
+// a mount turned through 180 degrees.
+type BodyCourse struct {
+	Samples            int     `json:"samples"`
+	MeanDeg            float64 `json:"mean_deg"`
+	MedianDeviationDeg float64 `json:"median_absolute_deviation_deg"`
+}
+
+func straightCourse(t *Trajectory, track []Kinematics) *BodyCourse {
+	var angles []float64
+	var cosine, sine float64
+	for i, k := range track {
+		if !k.Valid || !k.HeadingValid || k.Speed < 2.5 || math.Abs(k.YawRate) > 0.08 {
+			continue
+		}
+		// First two columns of the body-to-world rotation. Project the full
+		// velocity onto them so pitch, roll and grade enter this measurement.
+		q := t.Samples[i].Q
+		w, x, y, z := q[0], q[1], q[2], q[3]
+		v := k.Vel
+		forward := (1-2*(y*y+z*z))*v[0] + 2*(x*y+w*z)*v[1] + 2*(x*z-w*y)*v[2]
+		left := 2*(x*y-w*z)*v[0] + (1-2*(x*x+z*z))*v[1] + 2*(y*z+w*x)*v[2]
+		if math.Hypot(forward, left) < 1 {
+			continue
+		}
+		a := math.Atan2(left, forward)
+		angles = append(angles, a)
+		cosine += math.Cos(a)
+		sine += math.Sin(a)
+	}
+	if len(angles) < 10 || math.Hypot(cosine, sine) < 0.9*float64(len(angles)) {
+		return nil
+	}
+	mean := math.Atan2(sine, cosine)
+	for i, a := range angles {
+		angles[i] = math.Abs(math.Remainder(a-mean, 2*math.Pi)) * 180 / math.Pi
+	}
+	return &BodyCourse{Samples: len(angles), MeanDeg: mean * 180 / math.Pi, MedianDeviationDeg: median(angles)}
+}
+
 // Summary is the run-level report the CLI writes.
 type Summary struct {
-	Options          Options        `json:"options"`
-	Frame            string         `json:"frame"`
-	TimeScale        string         `json:"time_scale"`
-	Samples          int            `json:"samples"`
-	ValidSamples     int            `json:"valid_samples"`
-	Segments         int            `json:"segments"`
-	DurationS        float64        `json:"duration_s"`
-	DistanceM        float64        `json:"distance_m"`
-	MaxSpeedMS       float64        `json:"max_speed_ms"`
-	MeanMovingMS     float64        `json:"mean_moving_speed_ms"`
-	MaxAbsAccelLong  float64        `json:"max_abs_accel_long_ms2"`
-	MaxAbsAccelLat   float64        `json:"max_abs_accel_lat_ms2"`
-	MaxAbsJerkLong   float64        `json:"max_abs_jerk_long_ms3"`
-	MedianSpeedSigma float64        `json:"median_speed_sigma_ms"`
-	MedianAccelSigma float64        `json:"median_accel_sigma_ms2"`
-	MedianJerkSigma  float64        `json:"median_jerk_sigma_ms3"`
-	Stops            []Stop         `json:"stops"`
-	Jitter           Spectrum       `json:"jitter"`
-	Anchors          []AnchorResult `json:"anchors,omitempty"`
-	Notes            []string       `json:"notes"`
+	Options            Options        `json:"options"`
+	Frame              string         `json:"frame"`
+	TimeScale          string         `json:"time_scale"`
+	Samples            int            `json:"samples"`
+	ValidSamples       int            `json:"valid_samples"`
+	StraightBodyCourse *BodyCourse    `json:"straight_body_course,omitempty"`
+	Segments           int            `json:"segments"`
+	DurationS          float64        `json:"duration_s"`
+	DistanceM          float64        `json:"distance_m"`
+	MaxSpeedMS         float64        `json:"max_speed_ms"`
+	MeanMovingMS       float64        `json:"mean_moving_speed_ms"`
+	MaxAbsAccelLong    float64        `json:"max_abs_accel_long_ms2"`
+	MaxAbsAccelLat     float64        `json:"max_abs_accel_lat_ms2"`
+	MaxAbsJerkLong     float64        `json:"max_abs_jerk_long_ms3"`
+	MedianSpeedSigma   float64        `json:"median_speed_sigma_ms"`
+	MedianAccelSigma   float64        `json:"median_accel_sigma_ms2"`
+	MedianJerkSigma    float64        `json:"median_jerk_sigma_ms3"`
+	Stops              []Stop         `json:"stops"`
+	Jitter             Spectrum       `json:"jitter"`
+	Anchors            []AnchorResult `json:"anchors,omitempty"`
+	Notes              []string       `json:"notes"`
 }
 
 // Analyse runs every step and assembles the summary.
@@ -401,6 +443,7 @@ func Analyse(t *Trajectory, anchors []Anchor, opt Options) (Summary, []Kinematic
 	k := Derive(t, opt)
 	sum := Summary{Options: opt, Frame: t.Frame, TimeScale: t.TimeScale, Samples: len(k), Segments: len(t.segments(opt.GapFactor))}
 	sum.DurationS = t.Samples[len(t.Samples)-1].T - t.Samples[0].T
+	sum.StraightBodyCourse = straightCourse(t, k)
 	var ss, as, js []float64
 	var movingT, movingD float64
 	for i := range k {
