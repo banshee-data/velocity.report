@@ -103,6 +103,7 @@ export function createControllerDiagnostic(readGamepads) {
       if (!reading || code !== "GP-00") return;
       check = {
         state: "running",
+        controller: selected,
         until: at + motionSeconds * 1000,
         min: [...reading],
         max: [...reading],
@@ -184,7 +185,8 @@ export function createControllerDiagnostic(readGamepads) {
         );
       }
       if (check?.state === "running") {
-        if (!reading) finishCheck(at, true);
+        if (!reading || !samePad(check.controller, selected))
+          finishCheck(at, true);
         else {
           for (const [i, value] of reading.entries()) {
             check.min[i] = Math.min(check.min[i], value);

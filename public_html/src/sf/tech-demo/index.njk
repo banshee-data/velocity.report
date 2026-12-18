@@ -125,14 +125,14 @@ function read() {
   const check = view.check;
   let testText = "";
   if (check?.state === "running")
-    testText = `${view.secondsLeft}s · Half-press and release both triggers, then sweep the left stick.`;
+    testText = `${view.secondsLeft}s · Controller slot ${check.controller.index} · Half-press and release both triggers, then sweep the left stick.`;
   else if (check) {
     const label = check.state === "passed" ? "PASS · All three inputs moved"
       : check.state === "interrupted" ? "GP-09 · Input check interrupted"
       : `GP-09 · No movement recorded for ${check.missing.join(", ")}`;
     const ranges = ["LT", "RT", "stick"].map((name, i) => `${name} ${check.min[i].toFixed(2)} to ${check.max[i].toFixed(2)}`);
     const fractional = check.fractional.map((seen, i) => (i === 0 ? "LT" : "RT") + (seen ? " fraction seen" : " fraction unseen"));
-    testText = [label, ...ranges, ...fractional].join(" · ");
+    testText = [label, `Controller slot ${check.controller.index}`, ...ranges, ...fractional].join(" · ");
   }
 
   showText("code", view.code);

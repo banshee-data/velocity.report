@@ -196,3 +196,33 @@ test("interrupts input checks on a disconnect even when the same slot returns be
   assert.equal(returned.dropped, 1);
   assert.equal(returned.recovered, 1);
 });
+
+test("interrupts a check when the selected controller changes without a dropout", () => {
+  const { device, diagnostic, sample } = fixture();
+  const first = controller();
+  const second = controller({ index: 1 });
+  device.slots = [first, second];
+  assert.equal(sample(0).device.index, 0);
+  diagnostic.startCheck(10);
+  first.buttons[6].value = 0.76;
+  sample(20);
+
+  first.mapping = "";
+  second.buttons[7].value = 0.24;
+  second.axes[0] = -0.46;
+  const switched = sample(30);
+  const stateAtSwitch = switched.check.state;
+  const expired = sample(12_010);
+  assert.equal(expired.check.state, "interrupted");
+  assert.equal(stateAtSwitch, "interrupted");
+  assert.equal(switched.device.index, 1);
+  assert.equal(expired.check.controller.index, 0);
+  assert.equal(switched.code, "GP-00");
+  assert.equal(switched.reported, 2);
+  assert.equal(switched.dropped, 0);
+  assert.equal(switched.recovered, 0);
+  assert.equal(switched.loss, null);
+  assert.deepEqual(switched.check.max, [0.76, 0, 0]);
+  assert.deepEqual(switched.check.min, [0, 0, 0]);
+  assert.deepEqual(switched.check.missing, ["RT", "stick X"]);
+});
