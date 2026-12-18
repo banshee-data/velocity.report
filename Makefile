@@ -30,6 +30,15 @@ VERSION := 0.5.1-pre53
 # already set alone. Optional, so a fresh clone needs no such file.
 -include local.mk
 
+# A local installation is shared by future linked checkouts. A fresh clone
+# has no profile and keeps the normal developer and CI defaults.
+ifndef vr_storage_loaded
+vr_common_dir := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+ifneq ($(vr_common_dir),)
+-include $(vr_common_dir)/agent-storage/profile.mk
+endif
+endif
+
 LIDAR_DATA_DIR ?= ../sensor_data/lidar
 LIDAR_PCAP_DIR ?= $(LIDAR_DATA_DIR)
 LIDAR_VRLOG_DIR ?= $(LIDAR_DATA_DIR)/vrlog
@@ -2408,13 +2417,13 @@ config-migrate:
 		echo "usage: make config-migrate IN=path/to/legacy.json [OUT=path/to/output.json]"; \
 		exit 2; \
 	fi
-	@env GOCACHE=/tmp/velocity-report-go-cache go run ./cmd/tools/config-migrate --in "$(IN)" $(if $(OUT),--out "$(OUT)")
+	@env GOCACHE="$(or $(GOCACHE),/tmp/velocity-report-go-cache)" go run ./cmd/tools/config-migrate --in "$(IN)" $(if $(OUT),--out "$(OUT)")
 
 config-validate:
-	@env GOCACHE=/tmp/velocity-report-go-cache go run ./cmd/tools/config-validate --in "$(TUNING_CONFIG)"
+	@env GOCACHE="$(or $(GOCACHE),/tmp/velocity-report-go-cache)" go run ./cmd/tools/config-validate --in "$(TUNING_CONFIG)"
 
 selectors-validate:
-	@env GOCACHE=/tmp/velocity-report-go-cache go run ./cmd/tools/config-validate --selectors "$(SELECTORS)"
+	@env GOCACHE="$(or $(GOCACHE),/tmp/velocity-report-go-cache)" go run ./cmd/tools/config-validate --selectors "$(SELECTORS)"
 
 check-config-order:
 	@./scripts/config-order-sync \

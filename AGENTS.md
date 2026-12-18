@@ -15,7 +15,9 @@ Check for the repository-local `vr-worktree-add` and `vr-storage` Git aliases. W
 installed, use `git vr-worktree-add` for a new checkout and `git vr-storage` with
 the estimated peak and foreground command for heavy phases. A storage hold pauses
 new writes. Report it and keep recovery work available. Do not bypass a hold by
-switching to a temporary checkout or an unverified mount.
+switching to a temporary checkout or an unverified mount. Use `git vr-watch status`
+where installed. If a managed job pauses, recover space and request a checked
+`git vr-watch resume`. Keep the supervising process alive.
 
 ## Keep experiment findings in Git and raw outputs local
 
