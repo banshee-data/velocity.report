@@ -1,0 +1,1 @@
+- Added a sensor-frame travel direction check and a [four-pass motion review](../../lidar/operations/route-object-review-2026-12.md) to the web debugger. Comparing wall returns and ground heights favoured Steiner for the newest drive but left a one-block discrepancy at the finish. The review kept sign, tree and vehicle candidates separate from accepted map geometry.
