@@ -23,6 +23,11 @@ already exist and ends in one evaluation on hydra that decides whether phase 2 s
 
 ## Motivation
 
+The [December motion review](../lidar/operations/route-object-review-2026-12.md)
+compared four drive trajectories with city vectors. It added a straight-line body
+course diagnostic and a local web review. The competing December placements leave
+the two-anchor decision open.
+
 The ego track does not need priors registration, but priors registration needs everything the ego
 track needs. Run A's derivation, which run B does not dispute: a position error that varies along the route as `e(ℓ)` changes
 speed by `v × de/dℓ`. A bridge between two anchors without priors leaves about 2 m of error
