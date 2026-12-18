@@ -1,0 +1,1 @@
+- Extended the [storage guard](../../plans/platform-agent-storage-plan.md#operate-the-shared-guard) to catch direct Git worktree additions, share build caches and pause managed jobs at critical free space. A disposable child stayed stopped after a failed check and resumed only after a successful recovery check.

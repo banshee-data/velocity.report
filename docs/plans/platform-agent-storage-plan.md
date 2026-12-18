@@ -1,8 +1,9 @@
 # Disk budgets for unattended work
 
 Keep short builds fast and leave room to checkpoint a long run. This plan covers one Mac
-running several agents against the same repository. Its first control is an opt-in check
-before a job starts. Automatic monitoring and hard quotas are follow-up work.
+running several agents against the same repository. The shared Git hook and Make
+profile control admission. A per-user sampler tracks disk pressure. The foreground
+launcher can pause its own jobs. Filesystem quotas remain deferred.
 
 - **Status:** In progress
 - **Canonical:** [Data logistics](../platform/operations/data-logistics.md)
@@ -81,15 +82,16 @@ Include downloads, unpacking, caches, compiler intermediates, WAL growth, tempor
 copies, verification, and the space to finish a checkpoint. Round up to whole GiB.
 An unknown peak requires a bounded pilot or a smaller batch before unattended use.
 
-| Resource                  | Normal target                            | Hold new work                                                                       | During a running phase                                                                        |
-| ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Internal SSD              | At least 64 GiB free                     | Projected free below 48 GiB                                                         | At 48 GiB stop admitting phases. At 32 GiB checkpoint the owned writer and escalate.          |
-| Attached lidar            | At least 192 GiB free                    | Projected free below 128 GiB, wrong identity, missing directory, or read-only mount | At 128 GiB end the batch at its next safe boundary. At 64 GiB request an immediate safe stop. |
-| Internal linked checkouts | Four active, two review slots, two spare | More than eight or over 16 GiB combined, including predicted growth                 | Review any one over 2 GiB. Route bulky build products outside the checkout.                   |
-| Heavy writers             | One foreground phase per account         | Another guarded command holds the lock                                              | Keep independent reading, editing, and remote CI available.                                   |
+| Resource                  | Normal target                            | Hold new work                                                                       | During a running phase                                                      |
+| ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Internal SSD              | At least 64 GiB free                     | Projected free below 48 GiB                                                         | At 48 GiB stop admitting phases. At 32 GiB pause the managed process group. |
+| Attached lidar            | At least 192 GiB free                    | Projected free below 128 GiB, wrong identity, missing directory, or read-only mount | At 128 GiB hold new phases. At 64 GiB pause the managed process group.      |
+| Internal linked checkouts | Four active, two review slots, two spare | More than eight or over 16 GiB combined, including predicted growth                 | Review any one over 2 GiB. Route bulky build products outside the checkout. |
+| Heavy writers             | One foreground phase per account         | Another guarded command holds the lock                                              | Keep independent reading, editing, and remote CI available.                 |
 
 The primary checkout is outside the linked quota. Its writes still count against free
-space. At 48 linked checkouts the backlog is 40 above the limit. Reuse a clean, idle
+space. The initial audit found 48 internal linked checkouts, 40 above the limit. The
+rollout found 47, still 39 above the limit. Reuse a clean, idle
 checkout only with its previous branch preserved and after checking ignored files,
 open handles, and the owning session. Do not create disposable checkouts in temporary
 storage or evidence folders. For read-only comparison, prefer Git objects and diffs.
@@ -100,7 +102,8 @@ Use the [data-logistics preflight](../../tools/data-logistics/preflight.py) from
 checkout containing this change. The Make target accepts machine overrides in the
 untracked `local.mk`. The four values are `AGENT_INTERNAL_FLOOR`, `AGENT_LIDAR_FLOOR`,
 `AGENT_MAX_LINKED`, and `AGENT_MAX_LINKED_GIB`. Each checkout has its own `local.mk`.
-Keep one reviewed profile outside the worktrees and include it in each local override.
+Keep one reviewed profile in the common Git directory. Older checkouts can load
+it from a local override or the session environment.
 Pin `VR_LIDAR_UUID` in the launch environment after manually verifying the intended
 disk with `diskutil info /Volumes/lidar`. Never learn the expected identity from the
 current mount on each launch.
@@ -119,44 +122,107 @@ lidar output directory with a separate `--lidar-output`. Check resolved
 `LIDAR_VRLOG_DIR`, `LIDAR_PLOTS_DIR`, `LIDAR_ANNOTATION_DIR`, the database, and any
 staging area. Keep `LIDAR_PCAP_DIR` separate. Do not create a substitute mount directory.
 
-A check without a command makes no reservation. With `--`, the launcher takes a
-non-blocking per-user lock before checking and passes the lock descriptor to the
-foreground command. Wrap the outermost phase only. Keep the descriptor open and avoid
-detaching children. Invoke the Python script directly with an argument vector for
-paths with spaces or generated commands. Make's `ARGS` is for trusted shell input.
-A failed check must stop the launcher. Make and the Python script both return non-zero
-on a hold. Neither removes data.
+A check without a command makes no reservation. With `--` the supervisor takes one
+non-blocking lock per account, checks the budget and starts a private process group.
+Wrap the outermost foreground command only. A linked checkout with no explicit growth
+estimate is charged the full internal peak. Run heavy builds internally. A linked
+checkout on the evidence disk also requires an explicit lidar budget even for a
+build. Keep children in the group. Daemons,
+detached sessions and unwrapped commands fall outside its control. Pass generated
+commands and paths with spaces as separate arguments to the launcher. Make's `ARGS`
+is for trusted shell input.
 
-This is admission control for participating commands. Direct Git, IDE, application,
-and shell writes bypass it. It checks declared paths and estimates at launch. It
-cannot police later writes or reserve blocks against other processes. A setup script
-runs too late to prevent the checkout that invoked it. Arrange the check in the
-parent launcher, before allocating the checkout, then again before each heavy phase.
-Keep recovery tools usable when the policy refuses a job.
+## Operate the shared guard
 
-## Activate the optional Make profile
+Use these repository-local aliases on a configured Mac. Set the phase estimate to the
+largest additional allocation expected while the command runs.
 
-Place the [Make include](../../tools/data-logistics/agent-storage.mk) and the matching
-preflight script together in a trusted, local directory outside disposable checkouts.
-Include the Make file at the end of the checkout's untracked `local.mk`, after setting
-the paths, limits, and pinned UUID. The include checks selected explicit Make goals
-before any parallel prerequisites run. The two goal lists in that file are authoritative.
-Help, status, recovery, and unrelated targets remain available.
+```bash
+git vr-watch status
+git vr-storage --internal-gib 12 --linked-gib 2 -- make test-mac
+git vr-watch resume
+```
 
-The profile assumes 12 GiB of additional internal use for a build and 2 GiB within a
-linked tree. Set `AGENT_INTERNAL_GIB` and `AGENT_LINKED_GIB` to the real peaks before
-larger jobs. LiDAR writers require an explicit `AGENT_LIDAR_GIB` estimate. Include
-temporary and final outputs for all goals if invoking more than one. For the foreground
-lock, put the whole Make command after the launcher's `--`. The Make include alone
-checks capacity without acquiring the foreground lock.
+- `git vr-worktree-add` budgets 2 GiB before asking Git to create a checkout. Use
+  `git vr-storage` with larger estimates and `-- git worktree add` for a larger tree.
+  Prefer the alias even with the hook installed. A direct add can leave a new branch
+  ref behind when Git creates the branch before the hook refuses its checkout.
+- `git vr-watch status` reports the age of the last sample, both devices and the
+  managed phase. The user [LaunchAgent](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
+  samples every 30 seconds while logged in. It replaces one small local file and keeps
+  at most 11 observations per device. It discards history on device changes and gaps
+  over 90 seconds. A fresh trend over one to five minutes that projects a reserve
+  breach within 15 minutes holds new phases on that device. Threshold changes request
+  a macOS notification. Check the status directly if notifications are suppressed.
+- The [supervisor](../../tools/data-logistics/storage_watch.py) checks participating
+  devices between five-second waits. A critical reading or failed device check stops
+  the child group with `SIGSTOP`. Files and locks stay open. This cannot create an
+  application checkpoint. Leave the supervisor alive and recover space elsewhere.
+  Internal-only jobs remain independent of the attached drive.
+- `git vr-watch resume` requests a fresh check for the paused job. Only its supervisor
+  can continue the group. It checks the original budget, destination identity and
+  output paths again and requires at least 64 GiB free internally and, when used,
+  192 GiB on lidar. Confirm the result with `git vr-watch status`. A failed request
+  leaves the job paused until another explicit request. Never infer a process to
+  signal from a stale record.
 
-The audited Mac uses a private copy in the common Git directory. The repository-local
-`git vr-storage` alias runs the preflight. The `git vr-worktree-add` alias budgets
-2 GiB for a new checkout and wraps `git worktree add`. If the checkout needs more,
-use the launcher with the larger estimates and the Git command after `--`. Other
-checkouts need their own include for the Make checks. Keep the installed copy in sync
-when updating the script. Roll back by removing the local include and these two aliases
-after stopping launchers. There is no system-wide Git hook.
+## Install and verify on one Mac
+
+Keep the installed copies private, outside all disposable checkouts. A normal clone
+has no installation. Use a common Git path without spaces for the Make includes.
+
+1. Copy [preflight.py](../../tools/data-logistics/preflight.py), `storage_watch.py`,
+   [agent-storage.mk](../../tools/data-logistics/agent-storage.mk) and
+   [session.mk](../../tools/data-logistics/session.mk) to `agent-storage/` under
+   `git rev-parse --path-format=absolute --git-common-dir`. Place the pinned UUID and
+   limits in a private `profile.mk` there. Export `VR_LIDAR_UUID` and finish with
+   `include $(dir $(lastword $(MAKEFILE_LIST)))agent-storage.mk`. Keep the identity
+   out of Git. Point the aliases at the installed Python script with `/usr/bin/python3 -I`.
+   Pass the pinned UUID to the storage alias. The watch alias passes `--watch`.
+2. Install the executable [reference-transaction hook](../../tools/data-logistics/reference-transaction)
+   under the common directory's `hooks/` after checking the effective hooks path.
+   Preserve any existing hooks. During Git's
+   [prepared transaction](https://git-scm.com/docs/githooks#_reference_transaction),
+   the tested files backend exposes a pending checkout with `HEAD.lock` before it
+   writes `HEAD`. The inventory already includes that directory. Charge its growth
+   once and reject new checkouts outside the home device. This implementation detail
+   was tested with Git 2.49.0 and Apple Git 2.50.1. Repeat the disposable repository
+   test after upgrades. Clients that omit hooks or use a different backend may bypass it.
+3. Set `MAKEFILES` in the shell and agent environments to the absolute installed
+   `session.mk` path, preserving any existing entries. It recognises the primary
+   checkout and linked Git files. Use the private profile in ignored `local.mk`
+   files for older clients that clear the environment. Restart old shells that lack
+   both routes. The current Makefile also looks for the profile after local overrides.
+   Pass actual output paths on the command line when using the early session include.
+4. Configure a user LaunchAgent with `RunAtLoad`, `StartInterval` of 30 and the pinned
+   `VR_LIDAR_UUID`. Its argument vector is `/usr/bin/python3 -I -B`, the absolute
+   installed script path, `--watch` and `sample`. Check for successive fresh samples
+   and a zero exit code. The sampler and supervisor keep state under
+   `~/.local/state/data-logistics/`. Allow the foreground launcher to lock that directory.
+5. Run `python3 -m unittest discover -s tools/data-logistics -p test_preflight.py`.
+   Check a blocked build, a help goal, and an unrelated repository. Verify a paused
+   disposable job before trusting any long run. To roll back, finish managed jobs,
+   unload the user LaunchAgent, remove only its plist, the matching hook, aliases and
+   session settings, then remove the installed includes and profile. Preserve local
+   overrides, unrelated hooks, caches and evidence.
+
+The Make profile checks its explicit goal lists before parallel prerequisites. Its
+default estimate is 12 GiB internally, including 2 GiB in a linked checkout. Increase
+`AGENT_INTERNAL_GIB` and `AGENT_LINKED_GIB` for larger jobs. Declare `AGENT_LIDAR_GIB`
+for evidence goals and provide the same estimate and every actual output directory
+to the outer launcher. Direct Make runs have an admission check only. Use the managed
+launcher for serialisation and automatic pausing. IDE writes, direct tool invocations,
+independent clones and other users can still consume space between samples.
+
+## Active caches
+
+The macOS profile and the launcher reuse the account's Go build and module caches,
+pnpm store and pip download cache. A central `~/.cache/velocity-report/agent-build/`
+directory holds Go temporary files and checkout-specific native products. The checkout
+path determines the native slot. macOS builds, macOS tests and both iOS projects have
+separate directories. Older Makefiles with literal Xcode paths still use their original
+directories. Avoid concurrent writers to a slot. Keep old caches and outputs until
+reviewed. A changed destination saves future duplication without reclaiming old bytes.
 
 ## Keep fast work local
 
@@ -171,7 +237,7 @@ after stopping launchers. There is no system-wide Git hook.
 ## Offload without slowing the pipeline
 
 - Keep source, the hot compiler cache, and small active databases on the internal SSD.
-  For a hard upper bound on disposable output, provision a separate quota-limited APFS
+  If a hard upper bound becomes necessary, consider a quota-limited APFS
   scratch volume on a fast local SSD. Start at 32 GiB for a single writer. An internal
   APFS volume shares the container's free space, so retain the internal reserve check.
   Never reformat an occupied drive as part of cleanup.
@@ -197,7 +263,8 @@ after stopping launchers. There is no system-wide Git hook.
 
 - [x] Measure the existing inventory and add an opt-in check with regression tests.
 - [ ] Reclaim or provision capacity. Confirm both recovery targets with fresh free-space readings and reduce the checkout backlog by review.
-- [ ] Route unattended launchers through the check. Test a second concurrent job, a missing or wrong disk, a full destination, and a failed copy with a disposable fixture.
-- [ ] Sample volume free space every 30 seconds during jobs. Use the last five minutes of growth to warn if a reserve is less than 15 minutes away. Alert once per threshold, pause the queue, and checkpoint only owned jobs through supported controls. Never kill unrelated processes.
+- [x] Activate the shared hook, Make profile and per-user sampler on the audited Mac. A probe held the simulated build in all 52 present checkouts, including eight legacy checkouts and four on the external drive. An unrelated repository passed through.
+- [x] Exercise lock contention, wrong and missing volumes, forecast expiry and critical pressure. A disposable child stopped, stayed stopped after a refused recovery check and resumed after a successful one.
+- [ ] Verify notification delivery, failed-copy handling and client behaviour after upgrades. Audit launchers for commands that still need wrapping.
 - [ ] Record directory sizes hourly with `tools/data-logistics/growth.py record` and compare `report` over one hour, one day, and seven days. Include both Codex roots, Claude worktrees, scratch, and dedicated build roots. Keep the slow scan outside the launch path. Record volume identity and errors so a missing disk cannot look like recovered space.
 - [ ] Test a bounded overnight run with the NAS offline. Check free-space minima, throughput against a warm build, recovery from interruption, alarm delivery, and manual resume above the recovery targets. Enable unattended publication only after this passes.

@@ -180,10 +180,21 @@ class PreflightTests(unittest.TestCase):
             run("build-mac", "AGENT_INTERNAL_GIB=1000000000").stderr,
         )
         self.assertIn("--lidar-gib", run("scene-assets").stderr)
+        self.assertIn(
+            "outer launcher",
+            run(
+                "scene-assets",
+                "VR_STORAGE_MANAGED=1",
+                "VR_STORAGE_LIDAR_GIB=0",
+                "AGENT_LIDAR_GIB=12",
+            ).stderr,
+        )
         self.assertEqual(run("help").returncode, 0)
 
     def test_lock_contention_and_low_disk_never_launch(self):
-        with patch.object(pf.os, "execvp") as execute:
+        with patch.object(
+            pf.watch, "supervise", return_value=0
+        ) as execute, patch.object(pf.Path, "is_file", return_value=False):
             cmd = self.args + ["--", "test-tool", "a b"]
             with (self.root / "phase.lock").open("w") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
@@ -193,4 +204,292 @@ class PreflightTests(unittest.TestCase):
             execute.assert_not_called()
             self.usage.return_value.free = 52 * pf.GIB
             self.assertEqual(pf.main(cmd), 0)
-            execute.assert_called_once_with("test-tool", ["test-tool", "a b"])
+            self.assertEqual(execute.call_args.args[1], ["test-tool", "a b"])
+
+    def test_external_checkout_requires_evidence_budget_even_for_builds(self):
+        with patch.object(pf, "external_checkout", return_value=True), patch.object(
+            pf, "internal_worktrees", return_value=[]
+        ):
+            self.assertEqual(pf.main(self.args + ["--linked-gib", "1"]), 1)
+
+    def test_linked_command_without_estimate_charges_whole_peak(self):
+        with patch.object(pf.Path, "is_file", return_value=True), patch.object(
+            pf, "internal_worktrees", return_value=[self.root] * 8
+        ), patch.object(pf, "allocated", return_value=13 * pf.GIB), patch.object(
+            pf.watch, "supervise"
+        ) as run:
+            self.assertEqual(pf.main(self.args + ["--", "probe"]), 1)
+            run.assert_not_called()
+
+
+class GitHookTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.repo = self.root / "primary"
+        self.repo.mkdir()
+        version = self.git("--version").stdout.split()[2].split(".")
+        if tuple(map(int, version[:2])) < (2, 49):
+            self.skipTest(
+                "Worktree HEAD interlock requires the tested Git 2.49+ files backend"
+            )
+        self.git("init", "-q")
+        common = self.repo / ".git"
+        self.git("config", "core.hooksPath", str(common / "hooks"))
+        files = Path(__file__).resolve().parent
+        hook = common / "hooks/reference-transaction"
+        hook.write_bytes((files / hook.name).read_bytes())
+        hook.chmod(0o700)
+        target = common / "agent-storage/preflight.py"
+        target.parent.mkdir()
+        (target.parent / "storage_watch.py").write_bytes(
+            (files / "storage_watch.py").read_bytes()
+        )
+        # Real Git and hook. Simulate generous capacity and a single slot,
+        # independent of the developer's free space and home filesystem.
+        (target.parent / "policy.py").write_bytes((files / target.name).read_bytes())
+        target.write_text(
+            "import sys, pathlib, argparse\n"
+            "sys.path.insert(0,str(pathlib.Path(__file__).parent))\n"
+            "import policy\n"
+            "policy.Path.home = classmethod(lambda cls: pathlib.Path.cwd())\n"
+            "policy.shutil.disk_usage = lambda path: argparse.Namespace(free=100*policy.GIB)\n"
+            'sys.exit(policy.main(sys.argv[1:] + ["--internal-gib","2","--linked-gib","2","--max-linked","1"]))\n'
+        )
+        self.git("commit", "--allow-empty", "-qm", "first")
+
+    def git(self, *args, check=True, cwd=None):
+        return subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                *args,
+            ],
+            cwd=cwd or self.repo,
+            capture_output=True,
+            text=True,
+            check=check,
+        )
+
+    def test_checkout_limit_from_both_primary_and_linked_worktrees(self):
+        linked = self.root / "with spaces"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        for i, flags in enumerate(
+            [
+                ["--detach"],
+                ["--lock", "--reason", "test", "--detach"],
+                ["-b", "new"],
+                ["--detach", "--no-checkout"],
+            ]
+        ):
+            dest = self.root / f"extra{i}"
+            blocked = self.git(
+                "worktree",
+                "add",
+                *flags,
+                str(dest),
+                check=False,
+                cwd=linked if i % 2 else self.repo,
+            )
+            self.assertNotEqual(blocked.returncode, 0, blocked)
+            self.assertIn("HOLD storage budget exceeded", blocked.stderr, blocked)
+            self.assertFalse((dest / ".git").exists())
+        self.git("switch", "-qc", "normal", cwd=linked)
+        self.git("commit", "--allow-empty", "-qm", "normal", cwd=linked)
+        self.git("switch", "-q", "--detach", cwd=linked)
+        self.git("worktree", "remove", str(linked))
+        self.git("worktree", "add", "--detach", str(linked))
+
+
+class WatchTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.state = Path(directory.name)
+        self.stack = contextlib.ExitStack()
+        self.addCleanup(self.stack.close)
+        self.stack.enter_context(patch.object(pf, "STATE", self.state))
+        self.alert = self.stack.enter_context(patch.object(pf.watch, "notify"))
+
+    def test_forecast_expires_and_history_is_bounded_by_time_device_and_count(self):
+        device = self.state.stat().st_dev
+        with patch.object(pf.watch.time, "time") as clock:
+
+            def sample(t, free, dev=device):
+                clock.return_value = t
+                return pf.watch.sample(
+                    self.state, {"internal": (dev, free * pf.GIB), "lidar": None}
+                )["devices"]["internal"]
+
+            for i in range(16):
+                snap = sample(i * 30, 104 - i * 2)
+            self.assertEqual(len(snap["history"]), 11)
+            self.assertTrue(pf.watch.forecast_hold(self.state, "internal", self.state))
+            self.assertFalse(pf.watch.forecast_hold(self.state, "lidar", self.state))
+            self.assertEqual(self.alert.call_count, 2)
+            clock.return_value += 91
+            self.assertFalse(pf.watch.forecast_hold(self.state, "internal", self.state))
+            self.assertEqual(len(sample(545, 51)["history"]), 1)
+            self.assertEqual(len(sample(575, 50, device + 1)["history"]), 1)
+            self.assertEqual(sample(605, 48)["level"], "hold")
+            self.assertEqual(sample(635, 32)["level"], "critical")
+
+    def test_critical_and_recovery_are_per_destination(self):
+        args = pf.argparse.Namespace(
+            internal_floor=48,
+            internal_gib=1,
+            new_worktree=False,
+            linked_gib=0,
+            lidar_gib=0,
+            lidar_uuid="ABC",
+            lidar_output=[],
+            lidar_floor=128,
+        )
+        with patch.object(pf.shutil, "disk_usage") as usage, patch.object(
+            pf, "verify_lidar"
+        ) as verify, contextlib.redirect_stdout(io.StringIO()):
+            usage.return_value.free = 32 * pf.GIB
+            self.assertEqual(pf.pressure(args), "internal critical")
+            usage.return_value.free = 63 * pf.GIB
+            self.assertFalse(pf.recovered(args))
+            usage.return_value.free = 64 * pf.GIB
+            self.assertTrue(pf.recovered(args))
+            verify.assert_not_called()
+            args.lidar_gib = 1
+            self.assertEqual(pf.pressure(args), "lidar critical")
+            usage.return_value.free = 191 * pf.GIB
+            self.assertFalse(pf.recovered(args))
+            usage.return_value.free += pf.GIB
+            self.assertTrue(pf.recovered(args))
+            verify.side_effect = ValueError("wrong UUID")
+            self.assertEqual(pf.pressure(args), "cannot verify lidar")
+            self.assertFalse(pf.recovered(args))
+
+    def test_stale_job_cannot_request_resume(self):
+        pf.watch.write(self.state / "job.json", {"status": "paused", "token": "old"})
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(pf.main(["--watch", "resume"]), 1)
+            (self.state / "phase.lock").touch()
+            self.assertEqual(pf.main(["--watch", "resume"]), 1)
+        self.assertFalse((self.state / "resume.json").exists())
+
+    def test_live_child_is_stopped_until_checked_resume(self):
+        lock = self.stack.enter_context((self.state / "phase.lock").open("w"))
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        import os
+        import sys
+        import time
+
+        marker = self.state / "progress"
+        child = [
+            sys.executable,
+            "-c",
+            "import time,sys\nwith open(sys.argv[1],'a') as f:\n for n in range(80):\n  f.write('x'); f.flush(); time.sleep(.005)\nsys.exit(7)",
+            str(marker),
+        ]
+
+        def pressure():
+            return "critical" if marker.exists() and marker.stat().st_size else ""
+
+        def alert(message):
+            if message.startswith(("Paused", "Storage hold")):
+                time.sleep(0.03)
+                before = marker.stat().st_size
+                time.sleep(0.06)
+                self.assertEqual(marker.stat().st_size, before)
+                self.assertEqual(pf.main(["--watch", "resume"]), 0)
+
+        self.alert.side_effect = alert
+        with patch.object(pf.watch, "POLL", 0.02), contextlib.redirect_stdout(
+            io.StringIO()
+        ):
+            calls = []
+
+            def check():
+                calls.append(1)
+                return len(calls) == 2
+
+            def probe():
+                return "" if len(calls) >= 2 else pressure()
+
+            code = pf.watch.supervise(
+                self.state, child, os.environ.copy(), probe, check
+            )
+        self.assertEqual(code, 7)
+        self.assertEqual(len(calls), 2)
+        self.assertFalse((self.state / "job.json").exists())
+        self.assertFalse((self.state / "resume.json").exists())
+
+
+class SessionTests(unittest.TestCase):
+    def test_bootstrap_owns_only_its_repository_including_legacy_branches(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            main = root / "primary"
+            linked = root / "old checkout"
+            unrelated = root / "other"
+            common = main / ".git"
+            installed = common / "agent-storage"
+            installed.mkdir(parents=True)
+            (common / "HEAD").touch()
+            (installed / "profile.mk").write_text(
+                f"include {installed}/agent-storage.mk\n"
+            )
+            for name in (
+                "session.mk",
+                "agent-storage.mk",
+                "preflight.py",
+                "storage_watch.py",
+            ):
+                (installed / name).write_bytes(
+                    Path(__file__).with_name(name).read_bytes()
+                )
+            for path in (linked, unrelated):
+                path.mkdir()
+                (path / ".git").write_text(
+                    "gitdir: "
+                    + str(common if path == linked else root / ".git")
+                    + "/worktrees/tmp\n"
+                )
+            for path in (main, linked, unrelated):
+                (path / "Makefile").write_text(
+                    "build-web help:\n\t@echo '$(vr_storage_loaded)|$(VISUALISER_BUILD_DIR)|$(GOCACHE)|$(PNPM_CONFIG_STORE_DIR)'\n"
+                )
+
+            def run(path, target):
+                return subprocess.run(
+                    [
+                        "make",
+                        "-C",
+                        str(path),
+                        "--no-print-directory",
+                        target,
+                        "AGENT_INTERNAL_GIB=1000000000",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    env={
+                        "MAKEFILES": str(installed / "session.mk"),
+                        "PATH": "/usr/bin:/bin",
+                        "HOME": str(root),
+                    },
+                )
+
+            for path in (main, linked):
+                self.assertIn("Storage hold", run(path, "build-web").stderr)
+                self.assertTrue(run(path, "help").stdout.startswith("yes|"))
+            self.assertEqual(run(unrelated, "build-web").stdout.strip(), "|||")
+            if pf.sys.platform == "darwin":
+                a = run(main, "help").stdout.split("|")
+                b = run(linked, "help").stdout.split("|")
+                self.assertNotEqual(a[1], b[1])
+                self.assertIn("/agent-build/native/", a[1])
+                self.assertEqual(a[2:], b[2:])
+                self.assertIn("/Library/pnpm/store", a[3])
