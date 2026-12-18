@@ -2,43 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Controller check · velocity.report</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controller diagnostics · velocity.report</title>
 <style>
-:root { color-scheme: dark; font: 110%/1.5 system-ui, sans-serif; background: #101820; color: #f3f6f8 }
-body { max-width: 42rem; margin: auto; padding: 1.25rem }
-h1 { margin-bottom: .25rem }
-p { margin: .5rem 0 1rem }
-#device { overflow-wrap: anywhere }
-section { border-top: 1px solid #61717c; padding: 1rem 0 }
-label { display: flex; justify-content: space-between; align-items: baseline }
-output { font: bold 2rem ui-monospace, monospace }
-progress { display: block; width: 100%; height: 1.8rem; accent-color: #70d9bd }
+:root { color-scheme: dark; font: 100%/1.42 system-ui, sans-serif; background: #101820; color: #f3f6f8 }
+body { max-width: 48rem; margin: auto; padding: clamp(.8rem, 4vw, 1.5rem) }
+h1 { margin: 0 0 .4rem; font-size: clamp(1.65rem, 4vw, 2.2rem) }
+p { margin: .4rem 0 }
+button { font: inherit; border: 1px solid #758793; border-radius: .5rem; background: #24323d; color: inherit; padding: .48rem .8rem; min-height: 44px }
+button:disabled { opacity: .55 }
+a { color: #9ce3d9 }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid #a9e9df; outline-offset: 3px }
+.panel { margin: .8rem 0; padding: .7rem .85rem; border: 1px solid #526777; border-radius: .65rem; background: #17232c }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; margin: 0; font-weight: 650 }
+#code { padding: .16rem .42rem; border-radius: .25rem; background: #61401c; color: #ffdea0 }
+#code[data-live="true"] { background: #19493f; color: #b3f3df }
+#environment, #device, #counts, #hint, #history, #faces, .secondary { color: #c9d7df; overflow-wrap: anywhere }
+.meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem }
+.meters label { display: grid; gap: .15rem }
+output { font: bold clamp(1.2rem, 4vw, 1.7rem) ui-monospace, monospace }
+progress { display: block; width: 100%; height: .9rem; accent-color: #70d9bd }
 #brake { accent-color: #ff947e }
-pre { white-space: pre-wrap; overflow-wrap: anywhere }
+code, pre, textarea { font: .85rem/1.4 ui-monospace, monospace }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .55rem 0 .2rem }
+.actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: .6rem 0 .3rem }
+details { margin-top: .55rem }
+textarea { width: 100%; box-sizing: border-box; min-height: 9rem }
 </style>
 </head>
 <body>
 <main>
-<h1>Controller check</h1>
-<p>Pair your controller in Settings → Bluetooth. Return here and press a controller button.</p>
-<p id="environment"></p>
-<p id="status" role="status">Waiting for controller</p>
-<p id="device"></p>
-<section><label for="brake">L2 / LT · brake <output id="brakeValue">0.00</output></label><progress id="brake" max="1" value="0"></progress></section>
-<section><label for="throttle">R2 / RT · throttle <output id="throttleValue">0.00</output></label><progress id="throttle" max="1" value="0"></progress></section>
-<section>Left stick X <output id="stick">0.00</output></section>
-<p>Half-press each trigger and release it. Hold both halfway, then release one at a time. Each meter should follow its own trigger and return to zero.</p>
-<details><summary>Raw axes and buttons</summary><pre id="raw"></pre></details>
+<h1>Controller diagnostics</h1>
+<noscript><p>Enable JavaScript to run controller diagnostics.</p></noscript>
+<section class="panel" aria-label="Connection report">
+  <p class="state" role="status"><code id="code">GP-01</code> <span id="status">Waiting for controller</span></p>
+  <p id="hint">Pair the Xbox controller, return to this tab and press A.</p>
+  <p id="environment"></p>
+  <p id="device"></p>
+  <p id="counts"></p>
+</section>
+<section class="panel" aria-label="Controller input">
+  <div class="meters">
+    <label for="brake">LT · brake <output id="brakeValue">—</output><progress id="brake" max="1" value="0"></progress></label>
+    <label for="throttle">RT · throttle <output id="throttleValue">—</output><progress id="throttle" max="1" value="0"></progress></label>
+    <div>Left stick X <output id="stick" style="display:block">—</output></div>
+  </div>
+  <p id="faces"></p>
+  <p id="neutral" class="secondary"></p>
+  <div class="actions">
+    <button id="check" type="button" disabled>Run input check</button>
+    <button id="copy" type="button">Copy report</button>
+  </div>
+  <p id="test" role="status"></p>
+  <p id="copyStatus" role="status"></p>
+  <textarea id="report" aria-label="Copyable diagnostic report" readonly hidden></textarea>
+</section>
+<section class="panel" aria-label="Recent events">
+  <strong>Recent events</strong>
+  <pre id="history">No events yet.</pre>
+  <details id="rawDetails">
+    <summary>Raw gamepad data and browser version</summary>
+    <pre id="raw"></pre>
+  </details>
+</section>
+<p class="secondary">If triggers fail in fullscreen, repeat the check in a regular Safari tab. <a href="https://bugs.webkit.org/show_bug.cgi?id=311151">WebKit fullscreen issue</a></p>
+<p><a href="{{ '/sf/' | url }}">Back to SF driving</a></p>
 </main>
-<script>
-"use strict";
-const byId = id => document.getElementById(id);
+<script type="module">
+import { controllerStatuses, createControllerDiagnostic } from "{{ (modulesBase + '/js/sf-controller-diagnostic.js') | url }}";
+
+const byId = (id) => document.getElementById(id);
+const diagnostic = createControllerDiagnostic(() => navigator.getGamepads());
 const supported = typeof navigator.getGamepads === "function";
-byId("environment").textContent = [
-  window.isSecureContext ? "Secure context" : "Insecure context",
-  supported ? "Gamepad API available" : "Gamepad API unavailable"
-].join(" · ");
+const started = performance.now();
+let latestPad;
 
 function showText(id, value) {
   const node = byId(id);
@@ -46,48 +83,138 @@ function showText(id, value) {
 }
 
 function meter(id, value) {
-  byId(id).value = value;
-  showText(id + "Value", value.toFixed(2));
+  byId(id).value = value ?? 0;
+  showText(id + "Value", value == null ? "—" : value.toFixed(2));
 }
 
-function clearReadings(status) {
-  meter("brake", 0);
-  meter("throttle", 0);
-  showText("stick", "0.00");
-  showText("device", "");
-  showText("raw", "");
-  showText("status", status);
+function elapsed(at) {
+  return "+" + ((at - started) / 1000).toFixed(1) + "s";
 }
 
 function read() {
-  if (document.hidden || !document.hasFocus()) return clearReadings("Paused · return to this page");
-  if (!window.isSecureContext || !supported) return clearReadings("Open this page over HTTPS in a browser with Gamepad API support.");
-  let pad;
-  try {
-    pad = Array.from(navigator.getGamepads()).find(item => item && item.connected);
-  } catch {
-    return clearReadings("Controller access blocked by the browser.");
+  const presentation = document.fullscreenElement || document.webkitFullscreenElement
+    ? "Fullscreen"
+    : navigator.standalone || matchMedia("(display-mode: standalone)").matches
+      ? "Home Screen"
+      : "Browser tab";
+  const environment = {
+    at: performance.now(),
+    secure: isSecureContext,
+    supported,
+    visible: !document.hidden,
+    focused: document.hasFocus(),
+    presentation,
+  };
+  const view = diagnostic.sample(environment);
+  const [status, hint] = controllerStatuses[view.code];
+  const context = [
+    presentation, environment.visible ? "visible" : "hidden",
+    environment.focused ? "focused" : "focus lost",
+    environment.secure ? "Secure context" : "Insecure context",
+    "API " + (supported ? "available" : "missing"),
+  ].join(" · ");
+  const device = view.device
+    ? `${view.device.id} · slot ${view.device.index} · ${view.device.mapping || "no mapping"} · ${view.device.buttons} buttons / ${view.device.axes} axes`
+    : "Controller unseen";
+  const reports = view.reported === null ? "No reading" : `Browser reports ${view.reported}`;
+  const counts = `${reports} · drops ${view.dropped} · returns ${view.recovered}` +
+    (view.loss ? ` · last loss ${view.loss.code} at ${elapsed(view.loss.at)}` : "");
+  const history = view.events.map(({ at, summary }) => elapsed(at) + "  " + summary).join("\n");
+  const [brake, throttle, steer] = view.reading || [];
+  const face = view.face ? `X ${view.face[0] ? "down" : "up"} · Y ${view.face[1] ? "down" : "up"}` : "";
+  const check = view.check;
+  let testText = "";
+  if (check?.state === "running")
+    testText = `${view.secondsLeft}s · Half-press and release both triggers, then sweep the left stick.`;
+  else if (check) {
+    const label = check.state === "passed" ? "PASS · All three inputs moved"
+      : check.state === "interrupted" ? "GP-09 · Input check interrupted"
+      : `GP-09 · No movement recorded for ${check.missing.join(", ")}`;
+    const ranges = ["LT", "RT", "stick"].map((name, i) => `${name} ${check.min[i].toFixed(2)} to ${check.max[i].toFixed(2)}`);
+    const fractional = check.fractional.map((seen, i) => (i === 0 ? "LT" : "RT") + (seen ? " fraction seen" : " fraction unseen"));
+    testText = [label, ...ranges, ...fractional].join(" · ");
   }
-  if (!pad) return clearReadings("Waiting for controller · press a button");
-  const standard = pad.mapping === "standard" && pad.buttons.length >= 8 && pad.axes.length > 0;
-  showText("status", standard ? "Live · standard controls" : "Unknown layout · inspect raw inputs");
-  showText("device", pad.id + " · mapping " + (pad.mapping || "(empty)"));
-  meter("brake", standard ? pad.buttons[6].value : 0);
-  meter("throttle", standard ? pad.buttons[7].value : 0);
-  showText("stick", standard ? pad.axes[0].toFixed(2) : "—");
-  if (document.querySelector("details").open) {
-    const rows = values => values.map((value, index) => index + "=" + value.toFixed(2)).join("  ");
-    showText("raw", "Axes  " + rows(pad.axes) + "\nButtons  " + rows(pad.buttons.map(button => button.value)));
-  }
+
+  showText("code", view.code);
+  byId("code").dataset.live = String(view.code === "GP-00");
+  showText("status", status);
+  showText("hint", view.detail ? `${view.detail}. ${hint}` : hint);
+  showText("environment", context);
+  showText("device", device);
+  showText("counts", counts);
+  showText("history", history);
+  meter("brake", brake);
+  meter("throttle", throttle);
+  showText("stick", steer == null ? "—" : steer.toFixed(2));
+  showText("faces", face);
+  showText("neutral", view.reading
+    ? brake === 0 && throttle === 0 && Math.abs(steer) <= 0.05
+      ? "Inputs at neutral"
+      : "After reconnecting, release both triggers and centre the stick to rearm race controls."
+    : "");
+  showText("test", testText);
+  byId("check").disabled = view.code !== "GP-00" || check?.state === "running";
+  latestPad = view.raw;
+  if (byId("rawDetails").open) showText("raw", rawReport(latestPad));
 }
 
+function rawReport(pad) {
+  const values = (items, readValue = (item) => item) => Array.from(
+    items || [],
+    (item, i) => `${i}=${Number(readValue(item)).toFixed(2)}`,
+  ).join("  ");
+  return [
+    ...(pad ? [
+      "Axes  " + values(pad.axes),
+      "Buttons  " + values(pad.buttons, (button) => button.value),
+    ] : []),
+    "Browser  " + navigator.userAgent,
+  ].join("\n");
+}
+
+function copyReport() {
+  const shown = (id) => byId(id).textContent;
+  return [
+    `SF controller report · diagnostic 2 · ${new Date().toISOString()}`,
+    shown("code") + " " + shown("status"),
+    ...["hint", "environment", "device", "counts"].map(shown),
+    `LT ${shown("brakeValue")} · RT ${shown("throttleValue")} · stick ${shown("stick")}`,
+    ...["faces", "neutral", "test"].map(shown).filter(Boolean),
+    "", shown("history"), "", rawReport(latestPad),
+  ].join("\n");
+}
+
+byId("check").addEventListener("click", () => {
+  diagnostic.startCheck(performance.now());
+  read();
+});
+byId("copy").addEventListener("click", async () => {
+  const report = copyReport();
+  try {
+    await navigator.clipboard.writeText(report);
+    showText("copyStatus", "Report copied.");
+  } catch {
+    const text = byId("report");
+    text.hidden = false;
+    text.value = report;
+    text.focus();
+    text.select();
+    showText("copyStatus", "Select and copy the report below.");
+  }
+});
+for (const type of ["gamepadconnected", "gamepaddisconnected"]) {
+  window.addEventListener(type, (event) => {
+    diagnostic.event(type === "gamepadconnected" ? "connect" : "disconnect", event.gamepad, performance.now());
+    read();
+  });
+}
+for (const type of ["focus", "blur"]) window.addEventListener(type, read);
+for (const type of ["visibilitychange", "fullscreenchange", "webkitfullscreenchange"])
+  document.addEventListener(type, read);
 function frame() {
   read();
   requestAnimationFrame(frame);
 }
-window.addEventListener("blur", () => clearReadings("Paused · return to this page"));
-window.addEventListener("gamepaddisconnected", read);
-document.addEventListener("visibilitychange", read);
 frame();
 </script>
 </body>
