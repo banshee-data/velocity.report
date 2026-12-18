@@ -1,0 +1,13 @@
+#!/bin/sh
+# Git prepares HEAD before populating a linked checkout. Leave all other
+# transactions alone, including commits, normal switches and branch removal.
+[ "$1" = prepared ] || exit 0
+while read -r old new ref; do
+    case "$old:$ref" in
+        0000000000000000000000000000000000000000:HEAD|0000000000000000000000000000000000000000000000000000000000000000:HEAD)
+            common=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P) || exit 1
+            exec /usr/bin/python3 -I "$common/agent-storage/preflight.py" --git-hook
+            ;;
+    esac
+done
+exit 0
