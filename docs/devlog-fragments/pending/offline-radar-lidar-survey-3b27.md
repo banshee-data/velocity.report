@@ -1,0 +1,1 @@
+- Added a standalone radar/LiDAR survey importer with a disposable SQLite schema, signed radial comparison and a synthetic replay fixture. The tool retains ambiguous candidates and records the clock and correction evidence behind each comparison.

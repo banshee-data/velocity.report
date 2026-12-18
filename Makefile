@@ -3185,6 +3185,11 @@ build-following-review: ## Build the stamped operator following-review preparer
 	@mkdir -p "$(EXPERIMENT_TOOLS_DIR)"
 	go build -tags=pcap -ldflags "$(LDFLAGS)" -o "$(EXPERIMENT_TOOLS_DIR)/following-review-prepare" ./cmd/tools/following-review-prepare
 
+.PHONY: build-radar-lidar-survey
+build-radar-lidar-survey: ## Build the offline radar/LiDAR survey importer
+	@mkdir -p "$(EXPERIMENT_TOOLS_DIR)"
+	go build -ldflags "$(LDFLAGS)" -o "$(EXPERIMENT_TOOLS_DIR)/radar-lidar-survey" ./cmd/tools/radar-lidar-survey
+
 .PHONY: build-experiment-tools check-harness-notes
 build-experiment-tools: ## Build stamped offline experiment executors (requires libpcap)
 	@./scripts/ensure-web-stub.sh
