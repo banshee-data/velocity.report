@@ -4,6 +4,7 @@
 // alignment sections while painting (StreetPainterSession).
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The toolbar's switch into paint mode. Draws nothing unless Gerardus answered.
 @available(macOS 15.0, *) struct StreetPaintToolbarButton: View {
@@ -311,6 +312,9 @@ import SwiftUI
             Text(
                 "Seed depth " + (mark.tags["length_m"] ?? "?")
                     + " m · Edit upstream vertices to adjust the zone.")
+            if !painter.edit.isDirty, !mark.rowID.isEmpty, let site = painter.loadedToken {
+                ApproachReviewPanel(site: site, mark: mark).id(site + mark.rowID)
+            }
         case .kerbOverride:
             TextField("Measurement source", text: tag("source_ref"))
             Text("Reference: " + (mark.tags["reference_feature"] ?? "Unknown")).font(.caption2)
@@ -552,6 +556,114 @@ struct ProblemLines: View {
             Label(problem, systemImage: "exclamationmark.triangle").font(.caption2).foregroundStyle(
                 .red
             ).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Private producer output, bound to the selected saved site feature and row.
+struct ApproachReviewTable: Decodable {
+    struct Speeds: Decodable {
+        let n: Int
+        let medianMph: Double?
+        let p85Mph: Double?
+        let unknownReasons: [String: Int]?
+    }
+    struct Row: Decodable {
+        let movement, pedestrians: String
+        let passes, classified, stopCount: Int
+        let confirmedStopShare: Double?
+        let rollMinimum: Speeds
+        let crossingEntries: [String: Speeds]
+        let observableEncounters, eligibleEncounters: Int
+        let shortPer100, possibleShortPer100, overlapPer100: Double?
+        let departureAfterStop: [String: Int]
+        let unknownReasons, encounterCounts: [String: Int]
+    }
+    let schemaVersion: Int
+    let site, zoneId, zoneRow, zoneRevision, evidence, packetSha256: String
+    let rows: [Row]
+
+    static func read(_ data: Data, site: String, mark: StreetMark) throws -> Self {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let table = try decoder.decode(Self.self, from: data)
+        guard table.schemaVersion == 1, table.site == site, table.zoneId == mark.featureID,
+            table.zoneRow == mark.rowID, !mark.rowID.isEmpty, table.evidence == "synthetic"
+        else {
+            throw CocoaError(
+                .fileReadCorruptFile,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Choose a synthetic review table for this site's saved zone revision."
+                ])
+        }
+        return table
+    }
+}
+
+@available(macOS 15.0, *) private struct ApproachReviewPanel: View {
+    let site: String
+    let mark: StreetMark
+    @State private var opening = false
+    @State private var table: ApproachReviewTable?
+    @State private var message: String?
+
+    private func number(_ value: Double?) -> String {
+        value?.formatted(.number.precision(.fractionLength(0...2))) ?? "—"
+    }
+    private func speeds(_ s: ApproachReviewTable.Speeds) -> String {
+        "median " + number(s.medianMph) + " · P85 " + number(s.p85Mph) + " mph · n " + String(s.n)
+    }
+    private func counts(_ values: [String: Int]) -> String {
+        values.keys.sorted().map { "\($0) \(values[$0] ?? 0)" }.joined(separator: ", ")
+    }
+    var body: some View {
+        VStack(alignment: .leading) {
+            Button("Open approach review…") { opening = true }
+            if let message { Text(message) }
+            if let table {
+                Text("Synthetic fixture").bold()
+                ForEach(table.rows.indices, id: \.self) { i in
+                    let row = table.rows[i]
+                    Text("\(row.movement.capitalized) · pedestrians \(row.pedestrians)").bold()
+                    Text(
+                        "Confirmed stops \(row.stopCount)/\(row.classified) · \(row.passes) reviewed"
+                    )
+                    Text("Rolling minima · " + speeds(row.rollMinimum))
+                    ForEach(row.crossingEntries.keys.sorted(), id: \.self) { key in
+                        if let entry = row.crossingEntries[key] {
+                            Text("Crossing \(key) · " + speeds(entry))
+                            if let reasons = entry.unknownReasons, !reasons.isEmpty {
+                                Text(counts(reasons))
+                            }
+                        }
+                    }
+                    Text(
+                        "Observable encounters \(row.observableEncounters)/\(row.eligibleEncounters)"
+                    )
+                    Text(
+                        "Per 100 · short PET " + number(row.shortPer100) + "–"
+                            + number(row.possibleShortPer100) + " · overlap "
+                            + number(row.overlapPer100))
+                    if !row.unknownReasons.isEmpty { Text(counts(row.unknownReasons)) }
+                    if !row.departureAfterStop.isEmpty {
+                        Text("Departure after stop · " + counts(row.departureAfterStop))
+                    }
+                    if !row.encounterCounts.isEmpty { Text(counts(row.encounterCounts)) }
+                }
+            }
+        }.font(.caption).fileImporter(isPresented: $opening, allowedContentTypes: [.json]) {
+            result in
+            do {
+                let url = try result.get()
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                table = try ApproachReviewTable.read(Data(contentsOf: url), site: site, mark: mark)
+                message = nil
+            } catch {
+                table = nil
+                message = error.localizedDescription
+            }
         }
     }
 }

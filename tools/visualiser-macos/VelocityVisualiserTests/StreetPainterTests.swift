@@ -955,6 +955,39 @@ struct StreetStyleTests {
         #expect(sink.cameras.count >= 2)
     }
 
+    @Test func privateApproachReviewChecksSavedZoneRevision() throws {
+        let mark = StreetMark(
+            key: "zone", featureID: "zone", kind: .stopZone, points: [], tags: [:], rowID: "zone-1")
+        let sample =
+            #"{"schema_version":1,"site":"fixture","zone_id":"zone","zone_row":"zone-1","zone_revision":"fixture","packet_sha256":"fixture","evidence":"synthetic","rows":[]}"#
+        let data = Data(sample.utf8)
+        let table = try ApproachReviewTable.read(data, site: "fixture", mark: mark)
+        let fieldData = Data(
+            sample.replacingOccurrences(of: "synthetic", with: "field_verified").utf8)
+        #expect(throws: CocoaError.self) {
+            try ApproachReviewTable.read(fieldData, site: "fixture", mark: mark)
+        }
+        #expect(table.evidence == "synthetic")
+        var stale = mark
+        stale.rowID = "zone-2"
+        #expect(throws: (any Error).self) {
+            try ApproachReviewTable.read(data, site: "fixture", mark: stale)
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["APPROACH_REVIEW_FIXTURE_JSON"] != nil))
+    func nativePainterReadsProducerReviewTable() throws {
+        let file = try #require(ProcessInfo.processInfo.environment["APPROACH_REVIEW_FIXTURE_JSON"])
+        let mark = StreetMark(
+            key: "zone", featureID: "zone", kind: .stopZone, points: [], tags: [:], rowID: "zone-1")
+        let table = try ApproachReviewTable.read(
+            Data(contentsOf: URL(fileURLWithPath: file)), site: "fixture", mark: mark)
+        let right = try #require(table.rows.first { $0.movement == "right" })
+        #expect(right.stopCount == 2)
+        #expect(right.shortPer100 == 50)
+        #expect(right.overlapPer100 == 50)
+    }
+
     @Test func stopZoneKeepsItsEditedUpstreamCorner() async throws {
         try await exerciseAdjustedZone(client: nil)
     }
