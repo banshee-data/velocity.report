@@ -1,0 +1,1 @@
+- Added screenshot-ready controller error codes, a recent-event log, and an analogue input check to the SF tech demo so players can distinguish loss of focus, browser API failures, and controller dropouts.
