@@ -179,6 +179,8 @@ The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for
 Gerardus trajectories, handovers and mapped wall coverage by height.
 The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed
 poses to produce world-frame tracks for review.
+The [IMU-free drive study](docs/lidar/operations/route-facade-passes-2026-12.md) compares
+repeatable façade coverage at several grid sizes and includes the angled Pandar40P recording.
 
 ## Quick start
 

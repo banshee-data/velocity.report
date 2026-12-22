@@ -1,0 +1,5 @@
+{
+  "step_sweeps": 4,
+  "sessions": ["last"],
+  "test_half_cell_shifts": true
+}

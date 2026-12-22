@@ -1,6 +1,6 @@
 # Experiment parameter sets
 
-Each file here is a complete tuning config for one experiment arm: the
+Each top-level JSON file here is a complete tuning config for one experiment arm: the
 whole schema, loadable on its own, checked in so a later run can name
 exactly what an earlier one ran. Each is
 [tuning.defaults.json](../tuning.defaults.json) with the arm's changes, and
@@ -15,6 +15,26 @@ declared before a later run.
 The unchanged [weekend baseline](weekend-following-baseline.json) also underpins the
 [fresh calibration/window rerun](../../docs/lidar/operations/following-identity-rerun-2026-11.md)
 and the [three-site full-capture review](../../docs/lidar/operations/lifecycle-following-three-sites-2026-11.md).
+
+### Offline route measurements
+
+The [IMU-free drive study](../../docs/lidar/operations/route-facade-passes-2026-12.md) runs
+outside the perception server. Its recipes have no changed perception tuning keys and use a
+separate subdirectory. Only the offline tools read them.
+
+| Recipe                                           | Inputs and settings                                                                                                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Mapped faces](route-slam/facade-passes.json)    | `gerardus_sha256`, `passes` including export and sample hashes, parked intervals and windows, `grid_m`, `wall_tolerance_m`, `view_baseline_m`, `minimum_sweeps`, `height_m` |
+| [Height profiles](route-slam/profiles.json)      | `selection_grid_m`, `grid_m`, `height_separation_m`, `minimum_shared_sweeps`                                                                                                |
+| [Terrain handovers](route-slam/terrain.json)     | `disabled_endpoints`, `anchors_sha256`                                                                                                                                      |
+| [December replay](route-slam/december.json)      | `sessions`, `stride`, `save_every`, `kiss_icp` data, mapping, registration and adaptive threshold                                                                           |
+| [Polk tail](route-slam/polk-tail.json)           | Same solver and sampling settings as December, `sessions` restricted to the end of part seven                                                                               |
+| [Local wall strips](route-slam/local-walls.json) | `seed`, `strides`, `grid_m`, `minimum_sweeps`, `view_baseline_m`, `height_m`, `extra_bands`, `width_m`, `wall_tolerance_m`, `reverse_limit_m`                               |
+| [Shorter intervals](route-slam/close.json)       | `step_sweeps`, `sessions` on the same December poses and local wall strips                                                                                                  |
+| [Grid origin](route-slam/phase.json)             | `step_sweeps`, `sessions`, `test_half_cell_shifts`                                                                                                                          |
+| [Missed sweeps](route-slam/prediction.json)      | Same solver and sampling settings as December, `sessions` restricted to the last run and `advance_skipped_spins` enabled                                                    |
+
+### Perception tuning
 
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).
