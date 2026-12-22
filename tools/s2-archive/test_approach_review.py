@@ -137,6 +137,18 @@ class NativeApproachReview(unittest.TestCase):
         self.assertEqual(r["roll_count"], 1)
         self.assertAlmostEqual(r["roll_minimum"]["median_mph"], 0.024 * 2.2369362920544)
 
+    def test_subresolution_stop_line_crossing_remains_unknown(self):
+        result = row(passage([-5, -4, -2, -0.005, 0.001, 2]))
+        self.assertEqual(result["roll_count"], 0)
+        self.assertEqual(result["unknown_reasons"], {"unresolved_motion": 1})
+
+    def test_resolved_stop_line_crossing_speed_contributes_to_minimum(self):
+        result = row(passage([-5, -4, -2, -0.03, 0.03, 2]))
+        self.assertEqual(result["roll_count"], 1)
+        self.assertAlmostEqual(
+            result["roll_minimum"]["median_mph"], 0.24 * 2.2369362920544
+        )
+
     def test_direction_and_quantized_position(self):
         p = passage([-5, -4, -3, -3, -3, -2, 0, 2])
         p["direction_verified"] = False
@@ -218,6 +230,19 @@ class NativeApproachReview(unittest.TestCase):
             self.assertEqual(result["encounter_counts"], {expected: 1})
             timing = "after_clearance" if end == 3 else "pedestrian_still_in_path"
             self.assertEqual(result["departure_after_stop"], {timing: 1})
+
+    def test_departure_during_censored_pedestrian_occupancy(self):
+        xs = [-5, -3, -2, -2, -2, 0, 2, 4, 6]
+        for py in ([0] * 9, [2] * 3 + [0] * 6, [0] * 7 + [2] * 2):
+            with self.subTest(pedestrian=py):
+                result = row(passage(xs, ped=py))
+                self.assertEqual(
+                    result["departure_after_stop"], {"pedestrian_still_in_path": 1}
+                )
+        # A single inside sample at departure does not establish occupancy
+        # throughout the bracket, even when a later overlap is observed.
+        result = row(passage(xs, ped=[2] * 5 + [0] * 4))
+        self.assertEqual(result["departure_after_stop"], {"unknown": 1})
 
     def test_field_packets_rejected(self):
         z = zone()

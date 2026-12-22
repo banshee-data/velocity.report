@@ -152,8 +152,9 @@ def stop_pass(zone, frames, policy, contains):
             departure = (previous[0], t)
         if along > 0:
             crossed = True
-            break
-        if not contains(ring, *p):
+            if not history:
+                break
+        elif not contains(ring, *p):
             if previous and history:
                 return "unknown", None, "left_approach", None
             complete_start |= along < upstream_edge
@@ -171,6 +172,11 @@ def stop_pass(zone, frames, policy, contains):
                         unresolved |= not append_creep_speed(slow_run, policy, speeds)
                         slow_run.clear()
                     speeds.append(dist / (t - previous[0]) * MPH)
+        # The first downstream observation brackets line crossing with the
+        # last in-zone observation. Account for its motion (including an
+        # unresolved small displacement), but never use it to establish rest.
+        if crossed:
+            break
         history.append((t, p))
         # Use the shortest full dwell window ending at this rotation, retaining
         # at least three observations even when the chosen dwell is short.
@@ -237,10 +243,6 @@ def entry_speed(frames, ring, error):
             return None, "entry_unobserved_traversal"
         prev = f["t"], p, foot
     return None, "no_observed_traversal"
-
-
-def occupancy(frames, role, cell, error):
-    return occupancy_bracket(frames, occupancy_flags(frames, role, cell, error))
 
 
 def occupancy_flags(frames, role, cell, error):
@@ -404,15 +406,18 @@ def review(zone, packet):
                 if departure and not valid_track(
                     paired, "pedestrian", policy["period_s"]
                 ):
-                    period = occupancy(paired, "pedestrian", cell_ring, error)
-                    if (
-                        period
-                        and departure[0] >= period[1]
-                        and departure[1] <= period[2]
-                    ):
+                    flags = occupancy_flags(paired, "pedestrian", cell_ring, error)
+                    during = [
+                        flag
+                        for f, flag in zip(paired, flags)
+                        if departure[0] <= f["t"] <= departure[1]
+                    ]
+                    if len(during) >= 2 and all(flag is True for flag in during):
                         timing = "pedestrian_still_in_path"
-                    elif period and departure[0] >= period[3]:
-                        timing = "after_clearance"
+                    else:
+                        period = occupancy_bracket(paired, flags)
+                        if period and departure[0] >= period[3]:
+                            timing = "after_clearance"
                 departures[pair["id"]] = timing
         groups[movement, presence].append(
             (state, minimum, reason, crossings, encounters, departures)
