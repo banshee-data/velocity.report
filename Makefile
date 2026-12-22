@@ -30,6 +30,25 @@ VERSION := 0.5.1-pre53
 # already set alone. Optional, so a fresh clone needs no such file.
 -include local.mk
 
+# The managed launcher cannot monitor a detached Go server or a remote replay
+# it starts via HTTP. Keep the direct Make entry points available, but refuse
+# these goals under supervision even without the installed storage profile.
+ifeq ($(VR_STORAGE_MANAGED),1)
+vr_unsupervised_goals := $(filter dev-go dev-go-lidar dev-go-lidar-trace dev-go-lidar-both scene-assets scene-variants,$(MAKECMDGOALS))
+ifneq ($(vr_unsupervised_goals),)
+$(error Storage hold. Managed launcher cannot supervise the evidence writer for $(vr_unsupervised_goals))
+endif
+endif
+
+# A local installation is shared by future linked checkouts. A fresh clone
+# has no profile and keeps the normal developer and CI defaults.
+ifndef vr_storage_loaded
+vr_common_dir := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+ifneq ($(vr_common_dir),)
+-include $(vr_common_dir)/agent-storage/profile.mk
+endif
+endif
+
 LIDAR_DATA_DIR ?= ../sensor_data/lidar
 LIDAR_PCAP_DIR ?= $(LIDAR_DATA_DIR)
 LIDAR_VRLOG_DIR ?= $(LIDAR_DATA_DIR)/vrlog
@@ -272,6 +291,7 @@ help:
 	@echo "  git-fs               Show the git files that differ from main"
 	@echo "  data-logistics       Pick internal-disk folders to move to lidar/NAS (curses; ARGS='--min-mb 500')"
 	@echo "  data-logistics-scan  List those folders with size, age and git/PR state (read-only)"
+	@echo "  agent-storage-check  Check estimated phase growth against disk and checkout limits"
 	@echo "  data-logistics-worktrees  Picker over .claude/worktrees, 500 MB+ (-dry: check only)"
 	@echo "  data-logistics-growth Live table of which folders are growing, and how fast (ARGS='--every 900')"
 	@echo ""
@@ -1048,7 +1068,7 @@ dev-mac:
 	@$(MAKE) proto-gen-swift
 	@$(MAKE) build-mac MAC_CONFIG=Debug
 	@echo "Starting visualiser (Debug — stdout logging enabled)..."
-	@$(VISUALISER_DIR)/build/Build/Products/Debug/VelocityVisualiser.app/Contents/MacOS/VelocityVisualiser
+	@"$(VISUALISER_BUILD_DIR)/Build/Products/Debug/VelocityVisualiser.app/Contents/MacOS/VelocityVisualiser"
 
 dmg-mac:
 	@if [ ! -d "$(VISUALISER_APP)" ]; then \
@@ -1266,6 +1286,7 @@ PYTHON_TEST_PATHS = \
 	tools/sf-drive/test_bake_city_drive.py \
 	tools/podcast-transcribe/test_podcast_transcribe.py \
 	tools/data-logistics/test_data_logistics.py \
+	tools/data-logistics/test_preflight.py \
 	tools/data-logistics/test_growth.py
 install-python:
 	@echo "Setting up Python environment..."
@@ -2407,13 +2428,13 @@ config-migrate:
 		echo "usage: make config-migrate IN=path/to/legacy.json [OUT=path/to/output.json]"; \
 		exit 2; \
 	fi
-	@env GOCACHE=/tmp/velocity-report-go-cache go run ./cmd/tools/config-migrate --in "$(IN)" $(if $(OUT),--out "$(OUT)")
+	@env GOCACHE="$(or $(GOCACHE),/tmp/velocity-report-go-cache)" go run ./cmd/tools/config-migrate --in "$(IN)" $(if $(OUT),--out "$(OUT)")
 
 config-validate:
-	@env GOCACHE=/tmp/velocity-report-go-cache go run ./cmd/tools/config-validate --in "$(TUNING_CONFIG)"
+	@env GOCACHE="$(or $(GOCACHE),/tmp/velocity-report-go-cache)" go run ./cmd/tools/config-validate --in "$(TUNING_CONFIG)"
 
 selectors-validate:
-	@env GOCACHE=/tmp/velocity-report-go-cache go run ./cmd/tools/config-validate --selectors "$(SELECTORS)"
+	@env GOCACHE="$(or $(GOCACHE),/tmp/velocity-report-go-cache)" go run ./cmd/tools/config-validate --selectors "$(SELECTORS)"
 
 check-config-order:
 	@./scripts/config-order-sync \
@@ -2965,6 +2986,17 @@ data-logistics-worktrees:
 
 data-logistics-worktrees-dry:
 	@$(DATA_LOGISTICS) pick --root "$(DATA_LOGISTICS_WORKTREES)" --min-mb 500 --dry-run $(ARGS)
+
+# Opt-in checks. Supply a peak estimate, including temporary and linked output.
+AGENT_INTERNAL_FLOOR ?= 48
+AGENT_LIDAR_FLOOR ?= 128
+AGENT_MAX_LINKED ?= 8
+AGENT_MAX_LINKED_GIB ?= 16
+.PHONY: agent-storage-check
+agent-storage-check:
+	@/usr/bin/python3 -I tools/data-logistics/preflight.py \
+		--internal-floor "$(AGENT_INTERNAL_FLOOR)" --lidar-floor "$(AGENT_LIDAR_FLOOR)" \
+		--max-linked "$(AGENT_MAX_LINKED)" --max-linked-gib "$(AGENT_MAX_LINKED_GIB)" $(ARGS)
 
 .PHONY: data-logistics-growth
 data-logistics-growth:

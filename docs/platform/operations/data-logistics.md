@@ -9,6 +9,11 @@ It follows the [local evidence storage policy](local-evidence-storage.md): requi
 belongs on lidar, and the NAS is an archive. Send a folder to the NAS alone only when no local
 work needs it.
 
+Before an unattended build, new checkout, or replay, use the
+[storage preflight](../../plans/platform-agent-storage-plan.md#configure-the-first-check)
+to check peak growth on each destination. The picker and the growth report are separate
+tools and do not enforce those limits.
+
 ## Quick start
 
 ```bash

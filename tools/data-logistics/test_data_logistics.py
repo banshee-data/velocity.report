@@ -57,9 +57,19 @@ class Base(unittest.TestCase):
         self.tmp = Path(self._tmp.name).resolve()
         self.state = mock.patch.object(dl, "STATE_DIR", self.tmp / "state")
         self.state.start()
+        # The dry-run picker indexes reference roots. Keep its walk inside
+        # the fixture even on a host with many worktrees and attached drives.
+        home = mock.patch.object(dl, "HOME", self.tmp)
+        home.start()
+        self.addCleanup(home.stop)
         # Hermetic git: no global or system config (commit signing, hooks, aliases).
         self.env = mock.patch.dict(
-            os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+            os.environ,
+            {
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "DATA_LOGISTICS_REF_ROOTS": "",
+            },
         )
         self.env.start()
 
