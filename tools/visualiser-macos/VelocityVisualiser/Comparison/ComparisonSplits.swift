@@ -75,6 +75,21 @@ struct SplitAudit: Decodable, Sendable {
     }
 }
 
+extension SplitAudit {
+    // Go emits null for empty slices. Require the keys so a truncated
+    // report cannot turn missing decisions into apparent rejections.
+    private enum Keys: CodingKey { case method, intersection, header, raw, passages, candidates }
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: Keys.self)
+        method = try box.decode(String.self, forKey: .method)
+        intersection = try box.decode(Junction.self, forKey: .intersection)
+        header = try box.decode(Header.self, forKey: .header)
+        raw = try box.decode([Raw]?.self, forKey: .raw) ?? []
+        passages = try box.decode([Raw]?.self, forKey: .passages) ?? []
+        candidates = try box.decode([Decision]?.self, forKey: .candidates) ?? []
+    }
+}
+
 enum SplitIssue: LocalizedError {
     case wrongAudit, noEvidence, mismatchedState
     var errorDescription: String? {

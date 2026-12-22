@@ -33,6 +33,19 @@ final class SplitReviewTests: XCTestCase {
             } ?? [])
     }
 
+    func testEmptyGoAuditStillRequiresCandidateKey() throws {
+        let json = """
+            {"method":"intersection_v1","intersection":{"X":0,"Y":0,"Radius":13},
+            "header":{"start_ns":"0","source_vrlog_sha256":"a","frame_stride":1,
+            "trail_estimator":"cv_kf_v1/online"},"raw":null,"passages":null,"candidates":null}
+            """
+        let decoder = JSONDecoder()
+        let audit = try decoder.decode(SplitAudit.self, from: Data(json.utf8))
+        XCTAssertTrue(audit.raw.isEmpty && audit.passages.isEmpty && audit.candidates.isEmpty)
+        let missing = json.replacingOccurrences(of: "candidates", with: "other")
+        XCTAssertThrowsError(try decoder.decode(SplitAudit.self, from: Data(missing.utf8)))
+    }
+
     func testNativeHandoffPreservesObservedGapAndSeparatesAuditDecisions() throws {
         var a = fragment("a", 0, 0)
         a.end = 900_000_000
