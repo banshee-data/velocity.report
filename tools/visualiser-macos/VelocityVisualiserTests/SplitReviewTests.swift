@@ -33,6 +33,38 @@ final class SplitReviewTests: XCTestCase {
             } ?? [])
     }
 
+    func testShadowPreservesBaselineDecision() throws {
+        let json = """
+            {"from":"1","to":"2","at_s":0.7,"gap_s":0.2,"distance_m":2,"decision":"too_far",
+             "shadow":{"reason":"would_link","original_error_m":4.3,"settled_error_m":1.2,"lateral_error_m":0.5,"birth_area_fraction":0.2,"early_progress_ratio":-0.1}}
+            """
+        let decision = try JSONDecoder().decode(SplitAudit.Decision.self, from: Data(json.utf8))
+        var row = try XCTUnwrap(
+            SplitScan.candidates(
+                [fragment("a", 0, 0), fragment("b", 7, 7)], start: 0, audit: audit("too_far")
+            ).rows.first)
+        XCTAssertFalse(SplitFilter.proposed.includes(row))
+        row.decision = decision
+        XCTAssertEqual(row.decision?.shadow?.settled, 1.2)
+        XCTAssertEqual(row.decision?.shadow?.area, 0.2)
+        XCTAssertEqual(row.decision?.shadow?.progress, -0.1)
+        XCTAssertTrue(SplitFilter.proposed.includes(row))
+        XCTAssertTrue(SplitFilter.refused.includes(row))
+        XCTAssertFalse(SplitFilter.linked.includes(row))
+        let base = audit(nil)
+        let report = SplitAudit(
+            method: base.method, intersection: base.intersection, header: base.header,
+            raw: base.raw, passages: [], candidates: [decision],
+            projections: [
+                .init(
+                    ids: ["0", "1", "2"], startS: 0, endS: 1.2, cohort: "car", movement: "straight",
+                    signedDegrees: 3)
+            ])
+        let projected = try SplitScan.candidates(
+            [fragment("a", 0, 0), fragment("b", 7, 7)], start: 0, audit: report)
+        XCTAssertTrue(projected.rows.first?.projection?.contains("0 → 1 → 2") == true)
+    }
+
     func testEmptyGoAuditStillRequiresCandidateKey() throws {
         let json = """
             {"method":"intersection_v1","intersection":{"X":0,"Y":0,"Radius":13},

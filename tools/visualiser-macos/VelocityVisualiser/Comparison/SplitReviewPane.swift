@@ -149,6 +149,25 @@ struct SplitReviewPane: View {
             ).accessibilityIdentifier("split-reason")
             if let movement = item.movement { Text(movement) }
             Text(item.explanation)
+            if let shadow = item.decision?.shadow {
+                Text("Shadow · " + shadow.reason.replacingOccurrences(of: "_", with: " ")).bold()
+                    .foregroundStyle(.purple).accessibilityIdentifier("split-shadow")
+                if let projection = item.projection { Text(projection) }
+                if let settled = shadow.settled {
+                    Text(
+                        String(
+                            format: "Birth error %.2f m · settled %.2f m · lateral %.2f m",
+                            shadow.original, settled, shadow.lateral ?? 0))
+                }
+                if let area = shadow.area {
+                    Text(String(format: "Birth footprint %.0f%% of settled area", area * 100))
+                    if let progress = shadow.progress {
+                        Text(String(format: "Early / late progress %.2f", progress))
+                    }
+                }
+                Text("Diagnostic only. Original identities and counts are unchanged.")
+                    .foregroundStyle(.secondary)
+            }
             let rivals = scan.cases.filter {
                 $0.id != item.id && ($0.before.id == item.before.id || $0.after.id == item.after.id)
                     && $0.substantive

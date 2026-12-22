@@ -1,0 +1,1 @@
+- Added an opt-in check for split passages and a shadow proposals filter in VelocityVisualiser. The [six-survey review](../../lidar/operations/intersection-split-shadow.md) found three plausible straight continuations and exposed false joins in masked controls for the existing offline rule. Live identities and reported movement counts stayed unchanged.

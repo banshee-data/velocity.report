@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
@@ -166,7 +167,7 @@ func TestMovementReader(t *testing.T) {
 	j := l8analytics.Intersection{Radius: 13}
 	invalid := func() {
 		t.Helper()
-		if err := movementReport(dir, j, io.Discard); err == nil {
+		if err := movementReport(dir, j, io.Discard, ""); err == nil {
 			t.Fatal("partial report accepted")
 		}
 	}
@@ -222,5 +223,158 @@ func TestMovementReader(t *testing.T) {
 	index.Chunks[0].ID = 1
 	if _, err = testChunk(""); err == nil {
 		t.Fatal("missing chunk")
+	}
+}
+
+func TestVVSplitEvidence(t *testing.T) {
+	h := sceneexport.Header{SourceVRLOGSHA256: strings.Repeat("a", 64), StartNs: "1", FrameStride: 1, TrailEstimator: "cv_kf_v1/online"}
+	var samples []map[string]any
+	tracks := []l5tracks.PassageFragment{{ID: "a"}, {ID: "b"}}
+	for i := range 10 {
+		k := 0
+		if i >= 4 {
+			k = 1
+		}
+		tracks[k].Observed = append(tracks[k].Observed, l5tracks.PassagePoint{T: float64(i) / 10, X: float64(i), Y: 1})
+		samples = append(samples, map[string]any{"time": 1 + i*100000000, "source": tracks[k].ID, "x": i, "y": 1, "returns": 4, "reconstructed": i != 3})
+	}
+	data, err := json.Marshal(map[string]any{"recording": h.SourceVRLOGSHA256, "from": "a", "to": "b", "decision": "too_far", "evidence": map[string]any{"boundary": 4, "samples": samples}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := string(data)
+	windows, err := readSplitWindows(strings.NewReader(raw), h, tracks)
+	if err != nil || windows[[2]string{"a", "b"}] != [10]int{4, 4, 4, 0, 4, 4, 4, 4, 4, 4} {
+		t.Fatal(err, windows)
+	}
+	for _, bad := range []string{"{", raw + "\n" + raw, strings.Replace(raw, h.SourceVRLOGSHA256, "wrong", 1), strings.Replace(raw, "\"time\":1", "\"time\":9999", 1), strings.Replace(raw, "\"x\":0", "\"x\":2", 1), strings.Replace(raw, "\"source\":\"b\"", "\"source\":\"a\"", 1)} {
+		if _, err := readSplitWindows(strings.NewReader(bad), h, tracks); err == nil {
+			t.Fatal("accepted mismatched evidence", bad)
+		}
+	}
+	h.FrameStride = 2
+	if _, err := readSplitWindows(strings.NewReader(raw), h, tracks); err == nil {
+		t.Fatal("stride")
+	}
+}
+
+func TestShadowCommand(t *testing.T) {
+	part := filepath.Join(t.TempDir(), "part")
+	if exportMain([]string{"--vrlog", recordedVRLOG(t), "--out", part}) != 0 {
+		t.Fatal("export")
+	}
+	path := filepath.Join(t.TempDir(), "case.ndjson")
+	run := func() int {
+		return movementsMain([]string{"--x", "0", "--y", "0", "--shadow-splits", path, part}, io.Discard)
+	}
+	if run() != 1 {
+		t.Fatal("missing file")
+	}
+	if err := os.WriteFile(path, []byte("{"), 0600); err != nil || run() != 1 {
+		t.Fatal("invalid file", err)
+	}
+	var h sceneexport.Header
+	data, err := os.ReadFile(filepath.Join(part, "header.json"))
+	if err != nil || json.Unmarshal(data, &h) != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"decision":"linked","recording":"`+h.SourceVRLOGSHA256+`"}`), 0600); err != nil || run() != 0 {
+		t.Fatal("shadow", err)
+	}
+}
+
+// TestShadowCoexistence supplies an adverse synthetic loss cue to pairs
+// which were actually observed together at both ends of the masked gap.
+// Each side keeps its own measured positions, times and dimensions.
+func TestShadowCoexistence(t *testing.T) {
+	dir := os.Getenv("SHADOW_CONTROL_PART")
+	if dir == "" {
+		t.Skip("requires a full-rate survey tracks part")
+	}
+	var h sceneexport.Header
+	var index sceneexport.ChunkIndex
+	for file, dst := range map[string]any{"header.json": &h, "index.json": &index} {
+		data, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || json.Unmarshal(data, dst) != nil {
+			t.Fatal(file, err)
+		}
+	}
+	tracks, err := movementTracks(dir, h, index)
+	if err != nil || h.FrameStride != 1 {
+		t.Fatal("expected full-rate tracks", err)
+	}
+	type sample struct{ track, index int }
+	byTime := map[float64][]sample{}
+	for k, a := range tracks {
+		for i, p := range a.Observed {
+			if p.Class == "car" && math.Hypot(p.X, p.Y) < 60 {
+				byTime[p.T] = append(byTime[p.T], sample{k, i})
+			}
+		}
+	}
+	n, failed, base, extra, masked := 0, 0, 0, 0, 0
+	seen, original, added := map[[2]int]bool{}, map[[2]int]bool{}, map[[2]int]bool{}
+	for k, track := range tracks {
+		p := track.Observed
+		for i := 11; i+5 < len(p); i++ {
+			if p[i].Class != "car" || p[i+5].T-p[i].T > .6 {
+				continue
+			}
+			for _, r := range byTime[p[i].T] {
+				q, j := tracks[r.track].Observed, r.index
+				key := [2]int{k, r.track}
+				if k == r.track || j+16 >= len(q) || q[j+5].T != p[i+5].T {
+					continue
+				}
+				separate := true
+				for m := 0; m <= 5; m++ {
+					if p[i+m].T != q[j+m].T || math.Hypot(p[i+m].X-q[j+m].X, p[i+m].Y-q[j+m].Y) < 2.5 {
+						separate = false
+					}
+				}
+				if !separate {
+					continue
+				}
+				legs := []l5tracks.PassageFragment{
+					{ID: "a", Observed: p[i-11 : i+1], End: p[i+5].T},
+					{ID: "b", Observed: q[j+5 : j+17], End: q[j+16].T},
+				}
+				links := l5tracks.PassageLinks(legs, 0, 0, 30)
+				if len(links) != 1 || links[0].From != "a" || links[0].Decision == "weak_body" {
+					continue
+				}
+				seen[key] = true
+				n++
+				if links[0].Decision == "linked" {
+					base++
+					original[key] = true
+				}
+				if links[0].Decision != "too_far" {
+					continue
+				}
+				failed++
+				out := l5tracks.ShadowPassages(legs, links, map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}})
+				// Stress the early motion check even if the first footprint
+				// also looks partial. Preserve the original survey geometry.
+				legs[1].Observed = slices.Clone(legs[1].Observed)
+				legs[1].Observed[0].Width *= .25
+				altered := l5tracks.ShadowPassages(legs, links, map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}})
+				if altered[0].Shadow != nil && altered[0].Shadow.Reason == "would_link" {
+					t.Log("masked collision", track.ID, tracks[r.track].ID, p[i].T)
+					masked++
+				}
+				if out[0].Shadow.Reason == "would_link" {
+					t.Log("false join", track.ID, tracks[r.track].ID, p[i].T)
+					extra++
+					added[key] = true
+				}
+			}
+		}
+	}
+	t.Logf("distinct pairs %d original %d added %d", len(seen), len(original), len(added))
+	t.Logf("control windows %d distance failures %d baseline links %d added links %d", n, failed, base, extra)
+	t.Log("masked links", masked)
+	if failed == 0 || extra != 0 || masked != 0 {
+		t.Fatal("no eligible controls or new false joins")
 	}
 }

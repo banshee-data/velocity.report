@@ -6,6 +6,30 @@ import XCTest
 @testable import VelocityVisualiser
 
 final class RunComparisonTests: XCTestCase {
+    func testSplitWindowDiscardsOnlyBackgroundAtSharedTime() async throws {
+        let frame = makeFrame()
+        var extra = frame
+        extra.frameID += 1
+        var track = SplitFragment(id: "track")
+        let point = SplitObservation(
+            time: frame.timestampNs, x: 0, y: 0, vx: 0, vy: 0, cluster: nil, meanX: nil, meanY: nil)
+        track.append(point)
+        let pair = SplitCase(before: track, after: track, last: point, first: point)
+        let duplicate = try writeRecording([frame, extra])
+        defer { try? FileManager.default.removeItem(at: duplicate) }
+        do {
+            _ = try await ComparisonRecording(directory: duplicate).splitDetail(
+                pair, comparedTo: nil)
+            XCTFail("Accepted two foreground rotations")
+        } catch SplitIssue.mismatchedState {}
+        extra.frameType = .background
+        let directory = try writeRecording([extra, frame])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let detail = try await ComparisonRecording(directory: directory).splitDetail(
+            pair, comparedTo: nil)
+        XCTAssertEqual(detail.samples.map(\.rotation), [frame.frameID, frame.frameID])
+    }
+
     func testExactRotationChecksRecordedInputBeforeReturningGeometry() async throws {
         let frame = makeFrame()
         var background = frame

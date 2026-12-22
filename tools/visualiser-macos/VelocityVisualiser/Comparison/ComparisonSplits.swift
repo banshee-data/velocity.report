@@ -16,9 +16,22 @@ struct SplitAudit: Decodable, Sendable {
         let frameStride: Int
         let trailEstimator: String
     }
+    struct Shadow: Codable, Sendable {
+        private enum CodingKeys: String, CodingKey {
+            case reason
+            case original = "original_error_m"
+            case settled = "settled_error_m"
+            case lateral = "lateral_error_m"
+            case area = "birth_area_fraction"
+            case progress = "early_progress_ratio"
+        }
+        let reason: String
+        let original: Double
+        let settled, lateral, area, progress: Double?
+    }
     struct Decision: Decodable, Sendable {
         private enum CodingKeys: String, CodingKey {
-            case from, to, decision
+            case from, to, decision, shadow
             case atS = "at_s"
             case gapS = "gap_s"
             case distanceM = "distance_m"
@@ -26,6 +39,7 @@ struct SplitAudit: Decodable, Sendable {
 
         let from, to, decision: String
         let atS, gapS, distanceM: Double
+        var shadow: Shadow? = nil
     }
     struct Raw: Decodable, Sendable {
         private enum CodingKeys: String, CodingKey {
@@ -57,6 +71,7 @@ struct SplitAudit: Decodable, Sendable {
     let header: Header
     let raw, passages: [Raw]
     let candidates: [Decision]
+    var projections: [Raw] = []
 
     static func open(_ url: URL, recording: ComparisonRecording) throws -> Self {
         let scope = url.startAccessingSecurityScopedResource()
@@ -78,7 +93,10 @@ struct SplitAudit: Decodable, Sendable {
 extension SplitAudit {
     // Go emits null for empty slices. Require the keys so a truncated
     // report cannot turn missing decisions into apparent rejections.
-    private enum Keys: CodingKey { case method, intersection, header, raw, passages, candidates }
+    private enum Keys: String, CodingKey {
+        case method, intersection, header, raw, passages, candidates
+        case projections = "shadow_passages"
+    }
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Keys.self)
         method = try box.decode(String.self, forKey: .method)
@@ -86,6 +104,7 @@ extension SplitAudit {
         header = try box.decode(Header.self, forKey: .header)
         raw = try box.decode([Raw]?.self, forKey: .raw) ?? []
         passages = try box.decode([Raw]?.self, forKey: .passages) ?? []
+        projections = try box.decodeIfPresent([Raw].self, forKey: .projections) ?? []
         candidates = try box.decode([Decision]?.self, forKey: .candidates) ?? []
     }
 }
@@ -153,6 +172,7 @@ struct SplitCase: Identifiable, Sendable {
     let last, first: SplitObservation
     var decision: SplitAudit.Decision?
     var movement: String?
+    var projection: String?
     var junction: SplitAudit.Junction?
     var centreDistance: Double? { junction.map { hypot($0.x - last.x, $0.y - last.y) } }
     // Order matches passageDecision in L5. Compute on native states,
@@ -296,6 +316,7 @@ struct SplitScan: Sendable {
         var ids: [Lifetime: [String]] = [:]
         var decisions: [String: [SplitAudit.Decision]] = [:]
         var movements: [String: String] = [:]
+        var projections: [String: String] = [:]
         var raw: [String: String] = [:]
         if let audit {
             for r in audit.raw {
@@ -308,6 +329,11 @@ struct SplitScan: Sendable {
             for passage in audit.passages {
                 for (from, to) in zip(passage.ids, passage.ids.dropFirst()) {
                     movements[from + "→" + to] = passage.label
+                }
+            }
+            for m in audit.projections {
+                for (from, to) in zip(m.ids, m.ids.dropFirst()) {
+                    projections[from + "→" + to] = m.ids.joined(separator: " → ") + " · " + m.label
                 }
             }
             decisions = Dictionary(grouping: audit.candidates, by: \.from)
@@ -349,6 +375,9 @@ struct SplitScan: Sendable {
                     }
                     if matches.count == 1, let match = matches.first {
                         item.decision = match
+                        if match.shadow?.reason == "would_link" {
+                            item.projection = projections[match.from + "→" + match.to]
+                        }
                         item.movement =
                             movements[match.from + "→" + match.to]
                             ?? [raw[match.from], raw[match.to]].compactMap { $0 }.joined(
@@ -370,6 +399,7 @@ struct SplitScan: Sendable {
             for i in indices {
                 rows[i].decision = nil
                 rows[i].movement = nil
+                rows[i].projection = nil
                 rows[i].unresolved = true
             }
         }
@@ -453,6 +483,7 @@ struct SplitWitness: Decodable, Sendable {
 
 enum SplitFilter: String, CaseIterable {
     case priority = "Priority"
+    case proposed = "Shadow proposals"
     case refused = "Rejected"
     case linked = "Linked"
     case missed = "Outside audit"
@@ -463,6 +494,7 @@ enum SplitFilter: String, CaseIterable {
         case .priority:
             return item.reason == "linked" || item.reason == "ambiguous"
                 || (item.substantive && item.gap > 0 && item.gap <= 1 && item.residual <= 6)
+        case .proposed: return item.decision?.shadow?.reason == "would_link"
         case .refused: return item.decision != nil && item.reason != "linked"
         case .linked: return item.reason == "linked"
         case .missed: return item.reason == "not_screened"

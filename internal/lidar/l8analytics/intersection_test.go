@@ -2,6 +2,7 @@ package l8analytics
 
 import (
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
@@ -106,5 +107,36 @@ func TestIntersectionRejectsRemoteLeg(t *testing.T) {
 	}
 	if m := j.classify(nil, p); m.Reason != "partial" {
 		t.Fatal(m)
+	}
+}
+
+func TestProjectedMovementsLeaveCountsAlone(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	for _, angle := range []float64{0, -90, 90} {
+		p := movementFixture("original", angle, 0).Observed
+		p[16].Width = .5
+		p[16].X += 1
+		p[17].X += .5
+		p[18].X -= .2
+		tracks := []l5tracks.PassageFragment{
+			{ID: "a", End: 2, Observed: p[:12]},
+			{ID: "b", End: 5, Observed: p[16:]},
+			movementFixture("peer", 0, 0),
+		}
+		original := j.Audit(tracks)
+		a := j.ShadowAudit(tracks, map[[2]string][10]int{{"a", "b"}: {100, 80, 65, 20, 15, 20, 50, 65, 80, 100}})
+		if len(a.ShadowPassages) != 1 || a.ShadowPassages[0].Kind != j.classify(nil, p).Kind || a.Links[0].Decision != "too_far" {
+			t.Fatalf("expected original movement from projected fragments, got %+v", a)
+		}
+		for i := range a.Links {
+			a.Links[i].Shadow = nil
+		}
+		a.ShadowPassages = nil
+		if !reflect.DeepEqual(a, original) {
+			t.Fatal("shadow changed official output")
+		}
+		if len(j.ShadowAudit(tracks, nil).ShadowPassages) != 0 {
+			t.Fatal("missing evidence")
+		}
 	}
 }

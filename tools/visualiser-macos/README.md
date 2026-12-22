@@ -81,6 +81,10 @@ first observed rotations on the shared timeline. Load reconstructed counts to
 filter by loss and recovery of returns. Compare B's observed identities with its
 offline decision. The [Marina workflow and batch commands](../../docs/lidar/operations/marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser)
 use the same checks as the viewer.
+For a shadow audit, select **Shadow proposals** to inspect the projected passage,
+position errors and change in visible footprint beside the original rejection.
+The [six-survey review](../../docs/lidar/operations/intersection-split-shadow.md)
+includes the audit commands and false-join controls.
 
 ### Labelling tracks
 

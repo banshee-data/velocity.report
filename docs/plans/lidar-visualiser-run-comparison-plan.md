@@ -14,6 +14,9 @@ The [Marina split review](../lidar/operations/marina-intersection-movements.md#r
 uses this browser and playhead to inspect offline link decisions, compare possible
 successors and check whether a candidate run retains one observed ID. Reviewers can
 export the evidence for a case or apply the same Swift scan to a recording in batch.
+The [split shadow review](../lidar/operations/intersection-split-shadow.md)
+shows how to compare a proposed chain with the original decision and check for
+false joins using vehicles observed together.
 
 ## Workspace
 
