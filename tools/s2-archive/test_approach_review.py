@@ -244,6 +244,13 @@ class NativeApproachReview(unittest.TestCase):
         result = row(passage(xs, ped=[2] * 5 + [0] * 4))
         self.assertEqual(result["departure_after_stop"], {"unknown": 1})
 
+    def test_departure_after_clearance_requires_current_observed_absence(self):
+        xs = [-5, -3, -2, -2, -2, 0, 2, 4, 6]
+        # A pedestrian cleared the cell earlier but is at its uncertain
+        # boundary again during departure; the earlier clearance is stale.
+        result = row(passage(xs, ped=[2, 0, 0, 2, 0.5, 0.5, 2, 2, 2]))
+        self.assertEqual(result["departure_after_stop"], {"unknown": 1})
+
     def test_field_packets_rejected(self):
         z = zone()
         data = packet(z, [])

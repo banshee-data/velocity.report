@@ -416,7 +416,12 @@ def review(zone, packet):
                         timing = "pedestrian_still_in_path"
                     else:
                         period = occupancy_bracket(paired, flags)
-                        if period and departure[0] >= period[3]:
+                        if (
+                            period
+                            and departure[0] >= period[3]
+                            and len(during) >= 2
+                            and all(flag is False for flag in during)
+                        ):
                             timing = "after_clearance"
                 departures[pair["id"]] = timing
         groups[movement, presence].append(
