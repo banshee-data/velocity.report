@@ -30,6 +30,15 @@ vr_storage_build := build-% test test-go test-go-shard test-go-cov% test-mac% te
     testflight-ios install-web install-public-html install-docs-offline install-scene-capture% \
     install-transcribe install-python run-mac dev-mac dmg-mac% run-pcap-split
 vr_storage_write := dev-go-lidar dev-go-lidar-trace dev-go-lidar-both scene-assets scene-variants
+# These launchers daemonise the actual writer or delegate replay to an
+# already-running server. Neither process group can be paused by the guard.
+# Reject them before any admission work or parallel prerequisites. The root
+# Makefile also enforces this on fresh checkouts without the installed profile.
+ifeq ($(VR_STORAGE_MANAGED),1)
+ifneq ($(filter dev-go $(vr_storage_write),$(MAKECMDGOALS)),)
+$(error Storage hold. Managed launcher cannot supervise the evidence writer for $(filter dev-go $(vr_storage_write),$(MAKECMDGOALS)))
+endif
+endif
 vr_storage_goals := $(filter $(vr_storage_build) $(vr_storage_write),$(MAKECMDGOALS))
 ifneq ($(strip $(vr_storage_goals)),)
 ifneq ($(and $(vr_storage_cache),$(wildcard $(vr_storage_cache)/tmp/.)),)
@@ -49,13 +58,7 @@ ifeq ($(wildcard .git/HEAD),)
 vr_storage_args += --linked-gib $(call vr_storage_quote,$(AGENT_LINKED_GIB))
 endif
 ifneq ($(filter $(vr_storage_write),$(MAKECMDGOALS)),)
-# A wrapped evidence job must be monitored on both devices.
-ifeq ($(VR_STORAGE_MANAGED),1)
-ifeq ($(VR_STORAGE_LIDAR_GIB),0)
-$(error Storage hold. Declare --lidar-gib and --lidar-output on the outer launcher)
-endif
-AGENT_LIDAR_GIB ?= $(VR_STORAGE_LIDAR_GIB)
-endif
+# Unmanaged evidence targets keep their admission-only checks.
 # Require a per-job estimate. Read the four directory overrides from local.mk
 # before this include, or fall back to the same paths as the root Makefile.
 vr_storage_base := $(or $(LIDAR_DATA_DIR),../sensor_data/lidar)

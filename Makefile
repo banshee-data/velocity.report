@@ -30,6 +30,16 @@ VERSION := 0.5.1-pre53
 # already set alone. Optional, so a fresh clone needs no such file.
 -include local.mk
 
+# The managed launcher cannot monitor a detached Go server or a remote replay
+# it starts via HTTP. Keep the direct Make entry points available, but refuse
+# these goals under supervision even without the installed storage profile.
+ifeq ($(VR_STORAGE_MANAGED),1)
+vr_unsupervised_goals := $(filter dev-go dev-go-lidar dev-go-lidar-trace dev-go-lidar-both scene-assets scene-variants,$(MAKECMDGOALS))
+ifneq ($(vr_unsupervised_goals),)
+$(error Storage hold. Managed launcher cannot supervise the evidence writer for $(vr_unsupervised_goals))
+endif
+endif
+
 # A local installation is shared by future linked checkouts. A fresh clone
 # has no profile and keeps the normal developer and CI defaults.
 ifndef vr_storage_loaded

@@ -17,7 +17,10 @@ the estimated peak and foreground command for heavy phases. A storage hold pause
 new writes. Report it and keep recovery work available. Do not bypass a hold by
 switching to a temporary checkout or an unverified mount. Use `git vr-watch status`
 where installed. If a managed job pauses, recover space and request a checked
-`git vr-watch resume`. Keep the supervising process alive.
+`git vr-watch resume`. Keep the supervising process alive. Detached development
+servers and scene export clients cannot be supervised by this launcher; its Make
+guard refuses those managed goals. Do not treat a direct admission-only check as
+automatic pausing.
 
 ## Keep experiment findings in Git and raw outputs local
 

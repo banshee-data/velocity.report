@@ -160,7 +160,8 @@ class PreflightTests(unittest.TestCase):
         (self.root / ".git/HEAD").touch()
         (self.root / "Makefile").write_text(
             f"include {profile}\n"
-            "build-mac scene-assets: producer\n"
+            "build-mac dev-go dev-go-lidar dev-go-lidar-trace dev-go-lidar-both "
+            "scene-assets scene-variants: producer\n"
             "producer:\n\t@touch started\n"
             "help:\n\t@echo ok\n"
         )
@@ -184,16 +185,63 @@ class PreflightTests(unittest.TestCase):
             run("build-mac", "AGENT_INTERNAL_GIB=1000000000").stderr,
         )
         self.assertIn("--lidar-gib", run("scene-assets").stderr)
-        self.assertIn(
-            "outer launcher",
-            run(
-                "scene-assets",
-                "VR_STORAGE_MANAGED=1",
-                "VR_STORAGE_LIDAR_GIB=0",
-                "AGENT_LIDAR_GIB=12",
-            ).stderr,
-        )
+        for goal in (
+            "dev-go",
+            "dev-go-lidar",
+            "dev-go-lidar-trace",
+            "dev-go-lidar-both",
+            "scene-assets",
+            "scene-variants",
+        ):
+            for declared_gib in (0, 12):
+                with self.subTest(goal=goal, lidar_gib=declared_gib):
+                    blocked = run(
+                        goal,
+                        "VR_STORAGE_MANAGED=1",
+                        f"VR_STORAGE_LIDAR_GIB={declared_gib}",
+                        "AGENT_LIDAR_GIB=12",
+                    )
+                    self.assertNotEqual(blocked.returncode, 0)
+                    self.assertIn(
+                        "cannot supervise the evidence writer", blocked.stderr
+                    )
+                    self.assertFalse((self.root / "started").exists())
+        # A normal direct run still reaches the admission-only checks.
+        self.assertIn("--lidar-gib", run("dev-go-lidar").stderr)
+        self.assertIn("--lidar-gib", run("scene-variants").stderr)
+        self.assertEqual(run("dev-go").returncode, 0)
         self.assertEqual(run("help").returncode, 0)
+
+    def test_root_make_refuses_detached_writers_without_installed_profile(self):
+        # Explicit make goals fail closed even for fresh checkouts. Do not
+        # invoke the real development server or publisher in the test.
+        makefile = Path(__file__).resolve().parents[2] / "Makefile"
+        for goal in (
+            "dev-go",
+            "dev-go-lidar",
+            "dev-go-lidar-trace",
+            "dev-go-lidar-both",
+            "scene-assets",
+            "scene-variants",
+        ):
+            with self.subTest(goal=goal):
+                run = subprocess.run(
+                    [
+                        "make",
+                        "-n",
+                        "-f",
+                        str(makefile),
+                        goal,
+                        "VR_STORAGE_MANAGED=1",
+                        "VR_STORAGE_LIDAR_GIB=12",
+                    ],
+                    cwd=self.root,
+                    capture_output=True,
+                    text=True,
+                    env={"PATH": "/usr/bin:/bin", "HOME": str(self.root)},
+                )
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn("cannot supervise the evidence writer", run.stderr)
 
     def test_lock_contention_and_low_disk_never_launch(self):
         with patch.object(

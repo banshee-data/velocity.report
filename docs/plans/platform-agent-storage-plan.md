@@ -208,11 +208,17 @@ has no installation. Use a common Git path without spaces for the Make includes.
 
 The Make profile checks its explicit goal lists before parallel prerequisites. Its
 default estimate is 12 GiB internally, including 2 GiB in a linked checkout. Increase
-`AGENT_INTERNAL_GIB` and `AGENT_LINKED_GIB` for larger jobs. Declare `AGENT_LIDAR_GIB`
-for evidence goals and provide the same estimate and every actual output directory
-to the outer launcher. Direct Make runs have an admission check only. Use the managed
-launcher for serialisation and automatic pausing. IDE writes, direct tool invocations,
-independent clones and other users can still consume space between samples.
+`AGENT_INTERNAL_GIB` and `AGENT_LINKED_GIB` for larger jobs. Declare `AGENT_LIDAR_GIB` for
+direct evidence goals. Those goals have an admission check only: the managed
+launcher rejects `dev-go`, `dev-go-lidar`, `dev-go-lidar-trace`, `dev-go-lidar-both`,
+`scene-assets` and `scene-variants`. The server targets detach the actual writer,
+and the scene targets ask a separate server to replay; pausing the launcher
+would not pause those writes. Do not treat an admission-only run as supervised.
+Unattended recording or export must wait for a tested arrangement that keeps
+the actual writer in the guarded foreground process group for its full lifetime.
+Use the managed launcher for foreground phases it can supervise. IDE writes,
+direct tool invocations, independent clones and other users can still consume
+space between samples.
 
 ## Active caches
 
