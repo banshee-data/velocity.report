@@ -161,17 +161,19 @@ def stop_pass(zone, frames, policy, contains):
             previous = (t, p)
             continue
         if previous:
+            # The first in-zone observation brackets approach entry with the
+            # preceding outside observation. Include this motion just as for
+            # line crossing; only in-zone samples may establish dwell.
             dist = math.dist(p, previous[1])
-            if history:
-                if dist <= 2 * policy["position_error_m"]:
-                    if not slow_run:
-                        slow_run.append(previous)
-                    slow_run.append((t, p))
-                else:
-                    if slow_run:
-                        unresolved |= not append_creep_speed(slow_run, policy, speeds)
-                        slow_run.clear()
-                    speeds.append(dist / (t - previous[0]) * MPH)
+            if dist <= 2 * policy["position_error_m"]:
+                if not slow_run:
+                    slow_run.append(previous)
+                slow_run.append((t, p))
+            else:
+                if slow_run:
+                    unresolved |= not append_creep_speed(slow_run, policy, speeds)
+                    slow_run.clear()
+                speeds.append(dist / (t - previous[0]) * MPH)
         # The first downstream observation brackets line crossing with the
         # last in-zone observation. Account for its motion (including an
         # unresolved small displacement), but never use it to establish rest.

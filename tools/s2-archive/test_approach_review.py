@@ -137,6 +137,18 @@ class NativeApproachReview(unittest.TestCase):
         self.assertEqual(r["roll_count"], 1)
         self.assertAlmostEqual(r["roll_minimum"]["median_mph"], 0.024 * 2.2369362920544)
 
+    def test_subresolution_approach_entry_remains_unknown(self):
+        result = row(passage([-5, -4.001, -3.999, -3, -2, 0, 2]))
+        self.assertEqual(result["roll_count"], 0)
+        self.assertEqual(result["unknown_reasons"], {"unresolved_motion": 1})
+
+    def test_resolved_approach_entry_speed_contributes_to_minimum(self):
+        result = row(passage([-5, -4.03, -3.97, -3, -2, 0, 2]))
+        self.assertEqual(result["roll_count"], 1)
+        self.assertAlmostEqual(
+            result["roll_minimum"]["median_mph"], 0.24 * 2.2369362920544
+        )
+
     def test_subresolution_stop_line_crossing_remains_unknown(self):
         result = row(passage([-5, -4, -2, -0.005, 0.001, 2]))
         self.assertEqual(result["roll_count"], 0)
