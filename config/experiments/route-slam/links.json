@@ -1,0 +1,22 @@
+{
+  "seed": 91222,
+  "floor_radius_m": 22,
+  "floor_cell_m": 1,
+  "coarse_m": 1,
+  "smooth_m": 1.2,
+  "yaw_step_deg": 5,
+  "radius_m": 32,
+  "range_m": [3, 40],
+  "above_road_m": [0.6, 12],
+  "voxel_m": 0.2,
+  "train_max": 1400,
+  "peaks": 4,
+  "widths_m": [2, 1.2, 0.75, 0.5, 0.35],
+  "iterations": 4,
+  "match_m": 0.4,
+  "min_points": 150,
+  "min_fraction": 0.4,
+  "min_ratio": 1.5,
+  "min_mode_ratio": 1.2,
+  "extra_legs": ["last"]
+}

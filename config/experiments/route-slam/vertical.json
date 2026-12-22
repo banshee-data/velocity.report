@@ -1,0 +1,18 @@
+{
+  "sessions": ["steiner", "last"],
+  "grid": ["raw", "grid-40", "grid-85", "grid-115"],
+  "range_m": [6, 32],
+  "points": 2000,
+  "neighbours": 22,
+  "minimum_normals": 80,
+  "minimum_cross": 0.08,
+  "max_tilt_deg": 12,
+  "max_normal_error_deg": 3,
+  "gap_s": 0.35,
+  "settings": {
+    "road-10": [10, false],
+    "walls-3": [3, true],
+    "walls-10": [10, true],
+    "walls-30": [30, true]
+  }
+}

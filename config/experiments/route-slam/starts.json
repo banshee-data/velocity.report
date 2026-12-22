@@ -1,0 +1,14 @@
+{
+  "broadway-start": {
+    "cell": "808580c4",
+    "record": "gms:01M69M1GC8BKNGCKD2CHB3RRM3",
+    "sha256": "c3b8e5f37259aa0034c53408bb297e9921e8c969e40e15471d8c45319a372b65",
+    "interval": [27, 28.2]
+  },
+  "marina-start": {
+    "cell": "80858124",
+    "record": "gms:01M65EDPR2VPGFPSRBBD4QVMW3",
+    "sha256": "3104410efa3ad5fd672862ba60a7a8973fc7550769d62d455b76606639a7efe0",
+    "interval": [38, 40]
+  }
+}

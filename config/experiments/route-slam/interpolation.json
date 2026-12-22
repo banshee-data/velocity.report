@@ -1,0 +1,5 @@
+{
+  "max_span_m": [180, 300, 500],
+  "exclude_m": 72,
+  "minimum_improvement_m": 0.25
+}

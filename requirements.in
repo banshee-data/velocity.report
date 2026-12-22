@@ -6,6 +6,7 @@
 pandas
 matplotlib
 numpy<2.6.0  # Pin to avoid yanked 2.4.0
+scipy  # Route registration and spatial checks
 pillow>=13.0.0  # CVE-2026-25990 fix
 
 # HTTP + utilities used by various scripts

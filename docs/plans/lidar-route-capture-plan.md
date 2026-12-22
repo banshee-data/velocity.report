@@ -331,6 +331,12 @@ The [IMU-free drive study](../lidar/operations/route-facade-passes-2026-12.md) f
 eligible mapped face shared by its four route reviews. The next collection has one goal.
 Find the finest grid at which a second visit independently confirms the same exposed surface.
 
+Use the [intersection checks](../lidar/operations/route-intersections-2026-12.md)
+before assigning observations to a building. Record the stop, lift, departure and arrival
+times explicitly. Verify each corner by geometry, including the adjacent block as a control.
+The first Lombard interval selected a stop after departure. Keep the original clip name and
+the inferred intersection in separate fields until review.
+
 1. Select a short frontage with stable wall planes, recesses, projections and blank controls.
    Measure independent check points, step depths, edges and heights. Include targets at 10, 20
    and 40 m at near-normal and oblique incidence. Record which areas are actually exposed.

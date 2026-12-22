@@ -6,6 +6,10 @@ small, local patches survived a change of grid origin in the last angled recordi
 none survived there. These pitches describe sampling support. They do not establish the smallest
 object the sensor resolves, positional accuracy or a building's level of detail.
 
+The [intersection follow-up](route-intersections-2026-12.md) revisits the initial alignment
+failures below. It tests the time windows, competing street identities and odometry grids.
+The numbers in this first study retain their original windows and settings.
+
 This study follows the [IMU-free survey](../../research/backpack-lidar-traffic-landscape.md)
 and [route plan](../../plans/lidar-route-slam-minimum-plan.md). It asks how much of the same
 surface successive moving sweeps support, how sensitive that support is to sampling, and which

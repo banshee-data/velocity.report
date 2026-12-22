@@ -1,0 +1,16 @@
+{
+  "window_m": 36,
+  "endpoints": {
+    "to-polk": "end",
+    "polk-tail": "start",
+    "scott-california": "end",
+    "after-california": "start"
+  },
+  "max_offset_m": 0.5,
+  "max_yaw_deg": 1,
+  "min_direct": 3,
+  "alternate": {
+    "broadway-steiner": ["BROADWAY", "FILLMORE ST"],
+    "union-webster": ["FILLMORE ST", "UNION ST"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "kiss_icp": {
+    "data": {"min_range": 2.5, "max_range": 60.0, "deskew": true},
+    "mapping": {"voxel_size": 1.15, "max_points_per_voxel": 20},
+    "registration": {"max_num_threads": 2, "max_num_iterations": 60, "convergence_criterion": 0.0001},
+    "adaptive_threshold": {"initial_threshold": 2.0, "min_motion_th": 0.1}
+  },
+  "stride": 5,
+  "save_every": 20,
+  "sessions": {
+    "steiner": ["2026-12-10T005952Z", 10, 10, 2768, 2957],
+    "last": ["2026-12-10T023225Z", 1, 6, 0, 1510]
+  }
+}

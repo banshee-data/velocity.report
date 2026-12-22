@@ -1,0 +1,46 @@
+{
+  "origin": [37.795, -122.43],
+  "reference": "evidence/gerardus/focus-offline-20261114/data",
+  "review_root": "gerardus-local/slam-dev/evidence/20261217-motion",
+  "tiles": ["80858094", "8085809c", "808580bc", "808580c4", "808580cc", "808580d4", "808580dc", "808580e4", "808580ec", "808580f4", "80858124", "8085812c"],
+  "parked": {
+    "broadway-franklin": "26555000",
+    "laguna-eddy": "25964000",
+    "marina-webster-beach": "26795000",
+    "lombard-laguna": "26722000",
+    "columbus-north-point": "25573000",
+    "polk-jackson": "25304000",
+    "scott-caly": "26819000",
+    "california-steiner": "26633000",
+    "broadway-steiner": "26671000",
+    "union-webster": "26666000"
+  },
+  "routes": {
+    "steiner": ["broadway-steiner", "union-webster"],
+    "marina": ["marina-webster-beach", "lombard-laguna"],
+    "broadway": ["broadway-franklin", "laguna-eddy"],
+    "lombard": ["lombard-laguna", "columbus-north-point"]
+  },
+  "capture_fractions": [0.36, 0.55, 0.72],
+  "seed": 2212,
+  "approach_m": 22,
+  "window_m": 16,
+  "max_range_m": 42,
+  "arm": {
+    "coarse": [1, 1.0, 2, 10],
+    "medium": [0.5, 0.65, 1, 10],
+    "fine": [0.25, 0.35, 1, 10],
+    "wide": [0.5, 0.65, 2, 22]
+  },
+  "moving_yaw_deg": 6,
+  "station_yaw_deg": 180,
+  "station_step_deg": 4,
+  "station_radius_m": 28,
+  "wall_distance_m": 0.5,
+  "min_test_fraction": 0.3,
+  "min_separation": 1.2,
+  "min_cross_fraction": 0.1,
+  "min_points": 60,
+  "pose_agreement_m": 1,
+  "yaw_agreement_deg": 2
+}

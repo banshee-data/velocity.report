@@ -1,0 +1,8 @@
+{
+  "route": "lombard",
+  "reference": "lombard-laguna",
+  "segment": 0,
+  "first_frame": 0,
+  "last_frame": 570,
+  "stride": 30
+}

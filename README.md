@@ -181,6 +181,8 @@ The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) us
 poses to produce world-frame tracks for review.
 The [IMU-free drive study](docs/lidar/operations/route-facade-passes-2026-12.md) compares
 repeatable façade coverage at several grid sizes and includes the angled Pandar40P recording.
+The [intersection follow-up](docs/lidar/operations/route-intersections-2026-12.md)
+checks the parked intervals, street identities and motion estimates behind those measurements.
 
 ## Quick start
 

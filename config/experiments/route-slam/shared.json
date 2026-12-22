@@ -1,0 +1,5 @@
+{
+  "legs": ["after-california", "preceding"],
+  "max_time_s": 3,
+  "distance_m": [0.125, 0.25, 0.4, 0.5]
+}

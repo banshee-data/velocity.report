@@ -11,7 +11,9 @@ already exist and ends in one evaluation on hydra that decides whether phase 2 s
   [B](../research/lidar-route-slam-oracle-response-opus.md)). The owner pinned the gates and
   decisions at the reconciled defaults on 2026-11-17. The
   [IMU-free drive study](../lidar/operations/route-facade-passes-2026-12.md) has since run local
-  odometry and tested parked handovers. Gate 1 remains open.
+  odometry and tested parked handovers. The [intersection trials](../lidar/operations/route-intersections-2026-12.md)
+  revisit the parked windows, competing alignment hypotheses and odometry settings.
+  Gate 1 remains open.
 - **Decisions:** D-36 (Gerardus owns registration; v0.6.0–v0.6.4 is the SLAM/mobile series), D-38
   (priors are measured spatial data)
 - **Layers:** offline tooling over L1 decode and L2 rotations (`internal/lidar/motionexport`),

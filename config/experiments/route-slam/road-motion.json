@@ -1,0 +1,7 @@
+{
+  "sessions": ["last", "preceding", "steiner", "to-broadway", "to-polk", "polk-tail", "to-scott", "scott-california", "after-california", "after-union"],
+  "floor_step": 8,
+  "gap_s": 0.35,
+  "seed": 2281,
+  "models": ["sensor", "road", "road_side"]
+}
