@@ -398,9 +398,9 @@ The recorded totals above use the initial competitor implementation
 (`11a2612b29b1b75638265cf4e739df9060cb8c18` on base
 `63cbde3f932a344b358b07c9462b892e49ddd3c8`). The subsequent timestamp-matching
 fix handles one identity missing an intervening observation, validated with
-synthetic regression tests in both directions. The archived eleven-site controls
-have not been rerun with that fix; do not attribute the original counts to
-the revised implementation. All five recordings used producer
+synthetic regression tests in both directions. The repeat of the archived
+controls at the corrected implementation is reported separately below.
+All five recordings used producer
 `42c8b39d909e4b077aa355e3cc7a8fae1df77f18` and recorded tuning hash
 `sha256:c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d`.
 I used the stamped exporter and test driver described above, the native VV batch
@@ -425,3 +425,35 @@ check the vetoes and both controls using the same junction coordinates.
 SHADOW_CONTROL_PART="$part" SHADOW_JUNCTION="$x $y $radius" \
   go test -tags=pcap ./internal/cmd/scene -run '^TestShadow(Coexistence|TurnContinuations)$' -count=1 -v
 ```
+
+### Repeat after the timestamp review fix
+
+The same stride-one track parts were used to repeat both controls at
+`f46c0b558d1a77acfc10a50e43ab0d57046bd008`, using the junction centres and radii
+above. Each site's masked windows, baseline-accepted links, total turn cuts and
+accepted turn cuts were unchanged. No accepted turn was lost, and every blind
+masking and recovery-only assertion still passed.
+
+| Site                  | Original vetoes | Revised vetoes | Additional vetoes |
+| --------------------- | --------------: | -------------: | ----------------: |
+| Marina–Webster–Beach  |              92 |             93 |                 1 |
+| Columbus–North Point  |              12 |             12 |                 0 |
+| Fulton–Divisadero     |             191 |            193 |                 2 |
+| Lombard–Laguna        |           1,381 |          1,399 |                18 |
+| Third–Folsom          |             479 |            482 |                 3 |
+| Five additional sites |           2,155 |          2,179 |                24 |
+| Marina–Broderick      |             181 |            181 |                 0 |
+| Columbus–Broadway     |             305 |            306 |                 1 |
+| Embarcadero–Broadway  |             516 |            520 |                 4 |
+| Embarcadero–Folsom    |             440 |            440 |                 0 |
+| Embarcadero–Bay       |             213 |            215 |                 2 |
+| Embarcadero–Bryant    |           1,085 |          1,099 |                14 |
+| Six earlier sites     |           2,740 |          2,761 |                21 |
+
+The five additional sites withheld 2,179 of 2,394 simulated wrong links and
+the six earlier sites withheld 2,761 of 2,912. Zero losses occurred among the
+17,709 and 24,444 baseline-accepted turn cuts respectively. These are the same
+correlated synthetic interventions, not new independent labels. The natural
+link audits and the VV reconstruction report above have not been regenerated
+after the timestamp fix. No PCAP replay, configuration adoption, new field
+capture or public export took place. Keep the guard in shadow.
