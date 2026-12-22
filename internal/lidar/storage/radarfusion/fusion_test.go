@@ -396,3 +396,58 @@ func TestOverlappingNativeWindowsCannotShareAnEpoch(t *testing.T) {
 		t.Fatalf("overlapping native windows error = %v", err)
 	}
 }
+
+func TestCoveredAcrossAdjacentWindows(t *testing.T) {
+	windows := []Window{{100, 200}, {200, 300}, {300, 400}, {401, 500}}
+	for _, tc := range []struct {
+		name   string
+		lo, hi int64
+		want   bool
+	}{
+		{"within one", 190, 199, true},
+		{"touching boundary", 190, 200, true},
+		{"across two", 190, 210, true},
+		{"across three", 190, 399, true},
+		{"start on next window", 200, 210, true},
+		{"point on boundary", 300, 300, true},
+		{"half-open endpoint", 390, 400, false},
+		{"one timestamp gap", 390, 410, false},
+		{"before coverage", 99, 110, false},
+		{"after coverage", 500, 510, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := covered(windows, tc.lo, tc.hi); got != tc.want {
+				t.Fatalf("covered(%d, %d) = %v, want %v", tc.lo, tc.hi, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPairCoverageContiguousUnion(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		gap  int64
+		want string
+	}{
+		{"touching", 0, "unique_supported_candidate"},
+		{"one nanosecond gap", 1, "lidar_coverage_gap"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := syntheticSurvey(t).normalise()
+			const boundary = 2_200_100_000
+			s.LidarCoverage = []Window{
+				{s.LidarCoverage[0].StartNS, boundary},
+				{boundary + tc.gap, s.LidarCoverage[0].EndNS},
+				s.LidarCoverage[1],
+			}
+			if err := s.validate(); err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range s.pair() {
+				if d.radar.Key == "near" && d.reason != tc.want {
+					t.Fatalf("unexpected decision: %+v", d)
+				}
+			}
+		})
+	}
+}

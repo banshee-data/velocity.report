@@ -3,6 +3,7 @@ package radarfusion
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"errors"
 	"math"
 	"os"
@@ -60,6 +61,16 @@ func TestMigrationFailureLeavesReusableDatabase(t *testing.T) {
 		t.Fatal("partially applied migration was accepted")
 	}
 	assertCount(t, db, "sqlite_schema", 0)
+	// A partial v1 schema can succeed as SQL but must not commit when v2
+	// cannot find its target table.
+	if err := db.migrate(ctx, "CREATE TABLE incomplete (id INTEGER);"); err == nil {
+		t.Fatal("failed v2 migration was accepted")
+	}
+	assertCount(t, db, "sqlite_schema", 0)
+	var version int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 0 {
+		t.Fatalf("partially applied migration version = %d (%v)", version, err)
+	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	if err := db.migrate(cancelled, migrateUp); !errors.Is(err, context.Canceled) {
@@ -176,4 +187,104 @@ func TestStoreModelRefusesUnrepresentableCalibration(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertCount(t, db, "geometry_model", 0)
+}
+
+func TestLidarSourceDeclarationsRoundTrip(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "survey.db")
+	db, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := syntheticSurvey(t)
+	first, err := db.Import(ctx, s, "test")
+	if err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	// A second extraction and pose may describe the same raw capture.
+	secondSource := s.LidarSource
+	secondSource.ObservationSource += "-new-extraction"
+	secondSource.PoseCalibration += "-new-calibration"
+	s.LidarSource = secondSource
+	second, err := db.Import(ctx, s, "test")
+	if err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, tc := range []struct {
+		run string
+		src LidarSource
+	}{
+		{first.RunID, syntheticSurvey(t).LidarSource},
+		{second.RunID, secondSource},
+	} {
+		var source, observation, pose string
+		if err := db.QueryRowContext(ctx, `SELECT s.sha256, r.lidar_observation_source, r.lidar_pose_calibration
+			FROM pairing_run r JOIN source s ON r.lidar_source_id = s.id WHERE r.id = ?`, tc.run).
+			Scan(&source, &observation, &pose); err != nil || source != tc.src.SHA256 ||
+			observation != tc.src.ObservationSource || pose != tc.src.PoseCalibration {
+			t.Fatalf("declarations lost for %s: %q, %q, %q (%v)", tc.run, source, observation, pose, err)
+		}
+	}
+	assertCount(t, db, "pairing_run", 2)
+	assertCount(t, db, "observation", 15)
+}
+
+//go:embed migrations/000002_lidar_declarations.down.sql
+var migrateDownV2 string
+
+func TestSurveyV1Migration(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "survey.db")
+	db, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := syntheticSurvey(t)
+	first, err := db.Import(ctx, s, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a database from the first, unmerged pilot. Retain the
+	// observations and pairing decisions but remove the added declarations.
+	if _, err := db.ExecContext(ctx, migrateDownV2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE pairing_run SET policy_version='unique-gate-v1'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var source, pose *string
+	if err := db.QueryRowContext(ctx, "SELECT lidar_observation_source, lidar_pose_calibration FROM pairing_run WHERE id=?", first.RunID).
+		Scan(&source, &pose); err != nil || source != nil || pose != nil {
+		t.Fatalf("migration invented historical provenance: %v %v (%v)", source, pose, err)
+	}
+	assertCount(t, db, "pair_decision", 5)
+	// A fresh import must not overwrite the historical run.
+	second, err := db.Import(ctx, s, "new-test-build")
+	if err != nil || first.RunID == second.RunID {
+		t.Fatalf("new run was not created: %+v (%v)", second, err)
+	}
+	if err := db.QueryRowContext(ctx, "SELECT lidar_observation_source, lidar_pose_calibration FROM pairing_run WHERE id=?", second.RunID).
+		Scan(&source, &pose); err != nil || source == nil || pose == nil ||
+		*source != s.LidarSource.ObservationSource || *pose != s.LidarSource.PoseCalibration {
+		t.Fatalf("fresh provenance missing: %v %v (%v)", source, pose, err)
+	}
+	assertCount(t, db, "pairing_run", 2)
 }

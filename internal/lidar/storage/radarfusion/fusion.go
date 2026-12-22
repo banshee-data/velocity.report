@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	ModelVersion = "unique-gate-v1"
+	ModelVersion = "unique-gate-v2"
 	// Leave room for the drift-adjusted difference, uncertainty and gate arithmetic.
 	maxTimestamp = math.MaxInt64 / 2
 	maxGateNS    = 60_000_000_000
@@ -237,7 +237,17 @@ func validateWindows(windows []Window) error {
 
 func covered(windows []Window, lo, hi int64) bool {
 	i := sort.Search(len(windows), func(i int) bool { return windows[i].EndNS > lo })
-	return i < len(windows) && windows[i].StartNS <= lo && hi < windows[i].EndNS
+	if i == len(windows) || windows[i].StartNS > lo {
+		return false
+	}
+	// Coverage intervals are ordered, disjoint and half-open. A closed
+	// pairing gate may cross any number of touching intervals, but cannot
+	// extend even one timestamp beyond their contiguous union.
+	end := windows[i].EndNS
+	for i++; hi >= end && i < len(windows) && windows[i].StartNS == end; i++ {
+		end = windows[i].EndNS
+	}
+	return hi < end
 }
 
 func (c ClockSegment) aligned(nativeNS int64) (int64, bool) {

@@ -20,6 +20,9 @@ const applicationID = 0x56524655 // VRFU
 //go:embed migrations/000001_survey.up.sql
 var migrateUp string
 
+//go:embed migrations/000002_lidar_declarations.up.sql
+var migrateUpV2 string
+
 type DB struct{ *sql.DB }
 
 // Open creates a disposable survey database or reopens one created by the tool.
@@ -62,14 +65,20 @@ func (db *DB) migrate(ctx context.Context, schema string) error {
 		FROM pragma_application_id(), pragma_user_version()`).Scan(&owner, &version, &objects); err != nil {
 		return err
 	}
-	if owner == applicationID && version == 1 {
+	if owner == applicationID && version == 2 {
 		return tx.Commit()
 	}
-	if owner != 0 || version != 0 || objects != 0 {
+	if owner == 0 && version == 0 && objects == 0 {
+		migration := schema + fmt.Sprintf("\nPRAGMA application_id=%d; PRAGMA user_version=1", applicationID)
+		if _, err := tx.ExecContext(ctx, migration); err != nil {
+			return err
+		}
+	} else if owner != applicationID || version != 1 {
 		return errors.New("refusing to use an existing non-survey database")
 	}
-	migration := schema + fmt.Sprintf("\nPRAGMA application_id=%d; PRAGMA user_version=1", applicationID)
-	if _, err := tx.ExecContext(ctx, migration); err != nil {
+	// Earlier pilot runs have unknown declarations; do not fabricate them
+	// from a later manifest. A fresh v2 import records its own evidence.
+	if _, err := tx.ExecContext(ctx, migrateUpV2+"\nPRAGMA user_version=2"); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -257,9 +266,14 @@ func (w surveyWriter) storeRun(s Survey, runID, build string) error {
 	}
 	// A coverage window consists of two integer timestamps.
 	coverage, _ := json.Marshal(s.LidarCoverage)
-	if err := w.exec(`INSERT INTO pairing_run VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	if err := w.exec(`INSERT INTO pairing_run (id, survey_id, placement_evidence, radar_source_id,
+		lidar_source_id, lidar_estimator_id, radar_settings_id, clock_model_id,
+		geometry_model_id, policy_version, build, pair_tolerance_ns, lidar_coverage,
+		lidar_observation_source, lidar_pose_calibration)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`, runID, s.SurveyID, s.PlacementEvidence, radarSource, lidarSource,
-		s.LidarEstimator, settingsID, clockID, geometryID, ModelVersion, build, s.PairToleranceNS, string(coverage)); err != nil {
+		s.LidarEstimator, settingsID, clockID, geometryID, ModelVersion, build, s.PairToleranceNS, string(coverage),
+		s.LidarSource.ObservationSource, s.LidarSource.PoseCalibration); err != nil {
 		return err
 	}
 	for _, reading := range s.Radar {
