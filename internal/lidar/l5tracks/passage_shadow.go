@@ -60,6 +60,12 @@ func ShadowPassages(tracks []PassageFragment, links []PassageLink, counts map[[2
 			l.Shadow.Reason = "would_link"
 		}
 	}
+	// Preserve the recovery-only verdict so VV can compare both guards.
+	for i, l := range out {
+		if l.Decision == "linked" || (l.Shadow != nil && l.Shadow.Reason == "would_link") {
+			out[i].Competitor = passageCompetitor(tracks, byID[l.From], byID[l.To])
+		}
+	}
 	return out
 }
 

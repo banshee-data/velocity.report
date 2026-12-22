@@ -8,7 +8,7 @@ import Foundation
         do { try await review() } catch {
             let message =
                 error is Failure
-                ? "Usage: vv-splits A [--audit FILE] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--proposed | --rejected | --outside | --all]"
+                ? "Usage: vv-splits A [--audit FILE] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
                 : error.localizedDescription
             FileHandle.standardError.write(Data((message + "\n").utf8))
             exit(1)
@@ -37,6 +37,7 @@ import Foundation
             case "--drops": drops = true
             case "--requests": requests = true
             case "--all": filter = .all
+            case "--competitors": filter = .competitors
             case "--proposed": filter = .proposed
             case "--rejected": filter = .refused
             case "--outside": filter = .missed
@@ -44,7 +45,7 @@ import Foundation
             }
         }
         guard !drops || (counts != nil && !requests), other == nil || folder != nil,
-            filter != .proposed || audit != nil
+            (filter != .proposed && filter != .competitors) || audit != nil
         else { throw Failure.usage }
         func scan(_ url: URL, report: URL?) throws -> SplitScan {
             let a = try ComparisonRecording(directory: url)

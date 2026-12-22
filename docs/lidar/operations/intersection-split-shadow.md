@@ -1,4 +1,7 @@
-# Split recovery in shadow across six intersection surveys
+# Split recovery and competitor checks in shadow
+
+The first study covers six surveys. The [competitor review](#competitor-guard-on-five-additional-junctions)
+checks both guards at five additional junctions.
 
 ## Decision
 
@@ -238,3 +241,219 @@ In VV open the recording as A, load `guard.json` and the counts in **Compare →
 review**, then select **Shadow proposals**. Inspect each side of the break on the
 shared timeline. Switch back to the rejection list for veto reasons. A second
 recording is only needed to check what another tracker actually emitted.
+
+## Competitor guard on five additional junctions
+
+**Keep both guards in shadow.** In the original implementation, the competitor
+check withheld 2,155 of 2,394 deliberately wrong links when a competing approach
+remained visible. It withheld
+none of 17,709 accepted cuts of continuous turns. On the unmodified recordings it
+never fired. This is useful evidence about the mechanism, with no measured reduction
+in natural false joins yet. Both new recovery proposals have conflicting object labels.
+
+### Two decisions per edge
+
+The [competitor check](../../../internal/lidar/l5tracks/passage_competitor.go)
+examines both existing links and `would_link` proposals. It runs after the
+recovery check so a veto cannot turn another candidate into a unique match.
+
+For a proposed A → B, a third ID can approach alongside A and disappear before B,
+or start after A and depart alongside B. Require three common observed timestamps
+at the boundary, steps of at most 0.2 s, and centres at least 2.5 m apart on each.
+Use the proposed identity's first or last three observed scans and match the
+rival on those exact timestamps, skipping any extra intervening rival observations.
+If any of the three timestamps is missing from the rival, withhold the veto for
+insufficient common support. A vehicle observed across both sides of the gap is
+ineligible. Compare the rival's median body on those scans with the opposite
+leg and require a car-sized match.
+Its velocity must align with that leg's direction (cosine above 0.8).
+
+Predict the opposite endpoint from both identities over exactly the same interval,
+backwards for a competing departure. Require the rival's error to fit within the
+opposite body's width and improve on the proposed identity by at least 1 m.
+Report the greatest improvement, breaking ties by compact ID. These thresholds
+were fixed before scoring the controls. No new identity is assigned to the rival.
+
+The original decision and recovery verdict remain available separately. A
+`competitor` record suppresses the link only in the combined projection. VV shows
+the rival ID, side, minimum separation and both errors under **Competitor vetoes**.
+**Shadow proposals** shows recoveries that survive both guards.
+
+### Recordings and coverage
+
+I chose five complete recordings from different junctions outside the six used for
+development. These were retained surveys from the same collection campaign.
+The inferred local review centres follow the observed traffic paths. I used the
+main direction of moving tracks, the transverse concentration of crossing traffic
+and the bends of slower vehicles at Webster and North Point. The areas are
+approximate. This is a test on different sites, with no new field collection.
+Columbus–North Point and Fulton–Divisadero are assigned to validation in the
+[cohort manifest](../../../config/cohorts/cohort-manifest.json). They have now
+been exposed to this shadow review; the fixed-threshold controls are not an
+untouched future validation set for the competitor rule.
+
+| Site                 | Centre (x, y), radius in m | Rotations |    IDs | Candidates / unbound in VV | Complete / priority windows | Existing links | Distance failures | Recovery / veto |
+| -------------------- | -------------------------- | --------: | -----: | -------------------------: | --------------------------: | -------------: | ----------------: | --------------: |
+| Marina–Webster–Beach | (4, 46), 14                |    12,020 |  1,811 |                  531 / 112 |                     11 / 11 |              2 |                 2 |           0 / 0 |
+| Columbus–North Point | (8, −29), 16               |    11,037 |  2,201 |                  1,694 / 2 |                     31 / 36 |              3 |                12 |           1 / 0 |
+| Fulton–Divisadero    | (−6, −15), 15              |    12,098 |  2,889 |                 2,844 / 11 |                     62 / 65 |              9 |                10 |           0 / 0 |
+| Lombard–Laguna       | (10, −15), 17              |    23,276 | 11,379 |                14,360 / 73 |                   139 / 180 |             24 |                32 |           1 / 0 |
+| Third–Folsom         | (−9, 38), 16               |    12,016 |  5,377 |                  4,926 / 3 |                   153 / 162 |             14 |                45 |           0 / 0 |
+| Total                |                            |    70,447 | 23,657 |               24,355 / 201 |                   396 / 454 |             52 |               101 |           2 / 0 |
+
+The Go audit screened the full recordings. VV resolved all 52 original links and
+the two proposals. The 201 unbound decisions and 58 incomplete priority windows
+limit what can be checked against the returns. The competitor check uses measured
+track states independently of the return reconstruction. The recovery check still
+requires complete support. Removing optional diagnostics reproduced every original
+field on the five sites. Rechecking the six earlier recordings reproduced their
+recovery-only audits exactly, including all three earlier proposals.
+
+### Cases reviewed with the native VV reader
+
+The foreground corridor check above covered all 52 existing joins. Eight had
+another observed box within the wider search corridor on at least one scan.
+Proximity alone cannot determine which vehicle owns a continuation. No competing
+ID met the full criteria. I checked these cases and the two new proposals against
+recorded positions, times, box dimensions and returns.
+
+- **Marina–Webster–Beach.** `a5 → ao` (+91.3°, 210.86 s) and `gr → hh`
+  (+91.5°, 353.56 s) both continued left on the next rotation. Return counts
+  went from 23 to 22 and from 14 to 15 respectively before growing to 121 and
+  107 within six observations. The narrow first widths of 0.14 and 0.17 m
+  expanded to plausible body widths. Both trajectories bent from increasing y
+  towards decreasing x. No other observed box occupied either gap. `gx → hp`,
+  `pa → pl` and `p0 → pl` failed direction checks.
+- **Columbus–North Point.** The new `12w → 12z` edge at 709.773829 s extends
+  `12m → 12w`. The 0.500362 s gap had 5, 0, 0, 0 foreground points between
+  endpoints. Counts fell from 71 to 15 and recovered from 10 to 42. The old
+  error was 4.65 m, settled error 1.38 m and lateral error 0.36 m. The chain
+  projects straight (+3.72°). Five pedestrian labels on `12z` conflict with
+  the vehicle-sized path. `12u` moved away on a different line. Existing links
+  `id → ii` and `im → ir` survived. `7v → 85` failed direction despite a large
+  change in return count.
+- **Fulton–Divisadero.** `4g → 4r` (−77.5°, 66.20 s) continued right. The
+  intervening rotation was empty. Counts fell from 1,062 to 164 and recovered
+  from 20 to 818. The path progressed towards decreasing y then decreasing x.
+  `43` remained ahead. The early leg carried mixed labels, so this is a
+  plausible continuation with weaker evidence than the two Webster turns.
+  `ao → ay` had a nearby box. `m1 → mm`, `sg → sn` and `119 → 128` had
+  empty scans in the corridor.
+- **Lombard–Laguna.** `5v9 → 5vf` at 1543.164925 s extends `5uw → 5v9`.
+  Both intervening scans were empty over 0.300082 s. Counts fell from 177 to
+  26 and recovered from 45 to 237. Birth, settled and lateral errors were
+  4.50, 1.76 and 0.63 m. The longer legs gave 10.2 and 10.1 m/s. `5vi`
+  emerged 12.6 m behind along the path and failed direction. The projected
+  chain remains partial with conflicting labels and unknown movement. Retain
+  it for review. Nearby boxes also occurred at `2gt → 2hj`, `4ld → 4lg`,
+  `5d5 → 5dc`, `5ud → 5un` and `6hl → 6hu`.
+- **Third–Folsom.** Nearby boxes at `cz → dt` and `fj → fq` did not establish
+  competing paths. `dt → e4` followed the first link. `fo → gb` and
+  `3rl → 3s1` each crossed six empty scans. Only the latter chain was
+  classified straight.
+
+Both new proposals are consistent with a change of visible face. Neither is a
+validated vehicle identity or an additional confirmed turn. The three existing
+linked turns survived. Independent physical labels are unavailable.
+
+### Negative and positive controls
+
+The [Go controls](../../../internal/cmd/scene/movements_test.go) keep the original
+blind masking test above. With both sources removed there is no third ID to
+distinguish the cars. All 2,394 false links in that blind test remained. In a
+second test, retain up to 12 observations of the other car through the last scan
+of A as an expired third ID. Give the guard no later observations from that ID.
+This isolates the effect of a visible competitor on exactly the same wrong edge.
+The separate recovery rule added zero links in 52,465 distance failures, including
+the repeat with a narrowed first box.
+
+For positive controls, take intact single-ID car passages classified left or right.
+Cut at every observation inside the junction with at least six observations per leg.
+Resume one to five observed steps later within 0.6 s. Keep the original neighbours
+and ask whether the competitor check would veto a baseline link between the two
+pieces. This tests retention conditional on acceptance. It cannot establish that
+the original rule joins every genuine turn.
+
+| Site                  | Masked windows | Baseline wrong links | Withheld / remaining with rival | Intact turns / with accepted cuts | Cuts / accepted | Accepted cuts lost |
+| --------------------- | -------------: | -------------------: | ------------------------------: | --------------------------------: | --------------: | -----------------: |
+| Marina–Webster–Beach  |          3,617 |                   99 |                          92 / 7 |                             3 / 3 |       545 / 430 |                  0 |
+| Columbus–North Point  |          1,631 |                   12 |                          12 / 0 |                           17 / 15 |   5,611 / 3,805 |                  0 |
+| Fulton–Divisadero     |          6,831 |                  217 |                        191 / 26 |                           15 / 13 |   4,844 / 2,561 |                  0 |
+| Lombard–Laguna        |         39,689 |                1,551 |                     1,381 / 170 |                           52 / 47 | 16,969 / 10,319 |                  0 |
+| Third–Folsom          |         13,101 |                  515 |                        479 / 36 |                             4 / 3 |       817 / 594 |                  0 |
+| Five additional sites |         64,869 |                2,394 |                     2,155 / 239 |                           91 / 81 | 28,786 / 17,709 |                  0 |
+| Six earlier sites     |         71,620 |                2,912 |                     2,740 / 172 |                         117 / 111 | 29,431 / 24,444 |                  0 |
+
+The five-site controls cover 4,723 ordered pairs. The 2,394 baseline links came
+from 249 pairs. Repeated windows share observations. A 90.0% reduction in this
+visible-competitor challenge is not a field false-join rate. The baseline already
+missed 11,077 turn cuts and ten turns yielded no accepted cut. Prioritise review
+of these misses and the 170 residual Lombard control links before changing any
+gate. Obtain independently adjudicated examples of real identity swaps and
+similar vehicles turning together before enforcement.
+
+### Repeat the competitor comparison
+
+The recorded totals above use the initial competitor implementation
+(`11a2612b29b1b75638265cf4e739df9060cb8c18` on base
+`63cbde3f932a344b358b07c9462b892e49ddd3c8`). The subsequent timestamp-matching
+fix handles one identity missing an intervening observation, validated with
+synthetic regression tests in both directions. The repeat of the archived
+controls at the corrected implementation is reported separately below.
+All five recordings used producer
+`42c8b39d909e4b077aa355e3cc7a8fae1df77f18` and recorded tuning hash
+`sha256:c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d`.
+I used the stamped exporter and test driver described above, the native VV batch
+tool and stride-one online tracks. The arms shared the same observations. No
+tracker tuning, PCAP playback or public asset changed. The local evidence directory
+is `work/vv-competitors-1502` on the attached LiDAR volume.
+
+| Site                 | Recording ID                           | SHA-256 of VRLOG header and index                                  |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------ |
+| Marina–Webster–Beach | `2768a9bf-1323-4150-ad46-1f1151c7bc44` | `4e95010dc50a25f88b5affc1364859d7b1f2f51ac2ce6f4298145e79fd0226b4` |
+| Columbus–North Point | `28d76fba-c4ad-46dc-93f8-db3a290d6fa2` | `d635f9e1b8b8918631bec7c63db8fe519de038b7a70460af27707f3561aab15f` |
+| Fulton–Divisadero    | `052efbe2-b2bc-44de-8281-9d850a124786` | `4665f5fa1d8b4751347d073d5630d0dd99ca5054c991bcf44652ce886d0f5b0d` |
+| Lombard–Laguna       | `ad42d43c-e80d-4e5a-8a79-be0e27f75091` | `a9e3cb82316e03bae6fe9126ef2b8d8e2aec9536a9356256df12e9ce8af25a33` |
+| Third–Folsom         | `87bdb61e-a08f-4f11-86d1-7171cd07b199` | `f7c78bab49397ac8b4bedc4e2d38d599fc3240337c19d1a0aea3bea91a81d264` |
+
+Run the [audit commands](#reproduction-and-provenance) with the new build, then
+check the vetoes and both controls using the same junction coordinates.
+
+```sh
+/tmp/vv-splits "$A" --audit "$work/guard.json" --counts "$work/counts.ndjson" \
+  --competitors > "$work/vetoes.ndjson"
+SHADOW_CONTROL_PART="$part" SHADOW_JUNCTION="$x $y $radius" \
+  go test -tags=pcap ./internal/cmd/scene -run '^TestShadow(Coexistence|TurnContinuations)$' -count=1 -v
+```
+
+### Repeat after the timestamp review fix
+
+The same stride-one track parts were used to repeat both controls at
+`f46c0b558d1a77acfc10a50e43ab0d57046bd008`, using the junction centres and radii
+above. Each site's masked windows, baseline-accepted links, total turn cuts and
+accepted turn cuts were unchanged. No accepted turn was lost, and every blind
+masking and recovery-only assertion still passed.
+
+| Site                  | Original vetoes | Revised vetoes | Additional vetoes |
+| --------------------- | --------------: | -------------: | ----------------: |
+| Marina–Webster–Beach  |              92 |             93 |                 1 |
+| Columbus–North Point  |              12 |             12 |                 0 |
+| Fulton–Divisadero     |             191 |            193 |                 2 |
+| Lombard–Laguna        |           1,381 |          1,399 |                18 |
+| Third–Folsom          |             479 |            482 |                 3 |
+| Five additional sites |           2,155 |          2,179 |                24 |
+| Marina–Broderick      |             181 |            181 |                 0 |
+| Columbus–Broadway     |             305 |            306 |                 1 |
+| Embarcadero–Broadway  |             516 |            520 |                 4 |
+| Embarcadero–Folsom    |             440 |            440 |                 0 |
+| Embarcadero–Bay       |             213 |            215 |                 2 |
+| Embarcadero–Bryant    |           1,085 |          1,099 |                14 |
+| Six earlier sites     |           2,740 |          2,761 |                21 |
+
+The five additional sites withheld 2,179 of 2,394 simulated wrong links and
+the six earlier sites withheld 2,761 of 2,912. Zero losses occurred among the
+17,709 and 24,444 baseline-accepted turn cuts respectively. These are the same
+correlated synthetic interventions, not new independent labels. The natural
+link audits and the VV reconstruction report above have not been regenerated
+after the timestamp fix. No PCAP replay, configuration adoption, new field
+capture or public export took place. Keep the guard in shadow.

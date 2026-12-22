@@ -33,6 +33,26 @@ final class SplitReviewTests: XCTestCase {
             } ?? [])
     }
 
+    func testCompetitorWithholdsProposalAndPreservesOriginalDecision() throws {
+        let json = """
+            {"from":"1","to":"2","at_s":0.7,"gap_s":0.2,"distance_m":2,"decision":"too_far",
+             "shadow":{"reason":"would_link","original_error_m":4.3},
+             "competitor":{"id":"3","side":"approach","min_separation_m":3,"original_error_m":4.3,"alternative_error_m":0.5}}
+            """
+        let decision = try JSONDecoder().decode(SplitAudit.Decision.self, from: Data(json.utf8))
+        var row = try XCTUnwrap(
+            SplitScan.candidates(
+                [fragment("a", 0, 0), fragment("b", 7, 7)], start: 0, audit: audit("linked")
+            ).rows.first)
+        XCTAssertFalse(SplitFilter.competitors.includes(row))
+        row.decision = decision
+        XCTAssertTrue(SplitFilter.competitors.includes(row))
+        XCTAssertFalse(SplitFilter.proposed.includes(row))
+        XCTAssertEqual(row.reason, "too_far")
+        XCTAssertEqual(row.decision?.competitor?.id, "3")
+        XCTAssertEqual(row.decision?.competitor?.alternative, 0.5)
+    }
+
     func testShadowPreservesBaselineDecision() throws {
         let json = """
             {"from":"1","to":"2","at_s":0.7,"gap_s":0.2,"distance_m":2,"decision":"too_far",

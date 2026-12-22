@@ -140,3 +140,63 @@ func TestProjectedMovementsLeaveCountsAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestCompetitorSeparatesOnlyShadowChain(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	p := movementFixture("car", 90, 0).Observed
+	rival := movementFixture("c", 0, 0)
+	rival.Observed = rival.Observed[:12]
+	rival.End = rival.Observed[11].T
+	for i := range rival.Observed {
+		rival.Observed[i].X += 3
+		rival.Observed[i].VX = 2.5
+	}
+	tracks := []l5tracks.PassageFragment{
+		{ID: "a", Observed: p[:12], End: 2}, {ID: "b", Observed: p[15:], End: 5}, rival,
+	}
+	base := j.Audit(tracks)
+	shadow := j.ShadowAudit(tracks, nil)
+	if len(shadow.ShadowPassages) != 2 || shadow.Counts["car"]["left"] != 1 {
+		t.Fatalf("expected hypothetical split, got %+v", shadow)
+	}
+	for i, l := range shadow.Links {
+		if l.From == "a" && l.To == "b" && (l.Competitor == nil || l.Competitor.ID != "c" || l.Decision != "linked") {
+			t.Fatal(l)
+		}
+		shadow.Links[i].Competitor = nil
+	}
+	shadow.ShadowPassages = nil
+	if !reflect.DeepEqual(base, shadow) {
+		t.Fatal("changed baseline")
+	}
+}
+
+func TestCompetitorCanVetoRecoveredLink(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	p := movementFixture("original", 0, 0).Observed
+	p[16].Width = .5
+	p[16].X++
+	p[17].X += .5
+	p[18].X -= .2
+	rival := movementFixture("c", 0, 0)
+	rival.Observed = rival.Observed[:12]
+	rival.End = rival.Observed[11].T
+	for i := range rival.Observed {
+		rival.Observed[i].X += 3
+		rival.Observed[i].VX = 6
+	}
+	tracks := []l5tracks.PassageFragment{
+		{ID: "a", Observed: p[:12], End: 2}, {ID: "b", Observed: p[16:], End: 5}, rival,
+	}
+	counts := map[[2]string][10]int{{"a", "b"}: {100, 80, 65, 20, 15, 20, 50, 65, 80, 100}}
+	if len(j.ShadowAudit(tracks[:2], counts).ShadowPassages) != 1 {
+		t.Fatal("control must recover")
+	}
+	audit := j.ShadowAudit(tracks, counts)
+	for _, l := range audit.Links {
+		if l.From == "a" && l.To == "b" && l.Decision == "too_far" && l.Shadow != nil && l.Shadow.Reason == "would_link" && l.Competitor != nil && l.Competitor.ID == "c" && len(audit.ShadowPassages) == 0 {
+			return
+		}
+	}
+	t.Fatal("rival must withhold only the projected link", audit.Links)
+}

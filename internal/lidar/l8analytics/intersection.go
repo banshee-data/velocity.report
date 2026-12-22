@@ -156,7 +156,12 @@ func (j Intersection) ShadowAudit(tracks []l5tracks.PassageFragment, windows map
 	projected := slices.Clone(a.Links)
 	changed := map[string]bool{}
 	for i, l := range projected {
-		if l.Shadow != nil && l.Shadow.Reason == "would_link" {
+		if l.Competitor != nil {
+			if l.Decision == "linked" {
+				projected[i].Decision = "withheld"
+				changed[l.From], changed[l.To] = true, true
+			}
+		} else if l.Shadow != nil && l.Shadow.Reason == "would_link" {
 			projected[i].Decision = "linked"
 			changed[l.To] = true
 		}
