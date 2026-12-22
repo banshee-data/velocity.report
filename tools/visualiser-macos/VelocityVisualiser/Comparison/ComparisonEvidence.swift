@@ -45,7 +45,9 @@ struct ComparisonEvidence: Sendable {
         "sha256:" + SHA256.hash(data: header).map { String(format: "%02x", $0) }.joined()
     }
 
-    static func read(directory: URL, matching headerSHA: String) throws -> Self {
+    static func read(
+        directory: URL, matching headerSHA: String, visit: ((Data) throws -> Void)? = nil
+    ) throws -> Self {
         let hasScope = directory.startAccessingSecurityScopedResource()
         defer { if hasScope { directory.stopAccessingSecurityScopedResource() } }
         let headerURL = directory.appendingPathComponent("header.json")
@@ -99,6 +101,7 @@ struct ComparisonEvidence: Sendable {
                 line.append(contentsOf: buffer[start..<end])
                 if end < count {
                     if headerRead {
+                        try visit?(line)
                         let row = try decoder.decode(Row.self, from: line)
                         let reports = row.sharedDetections?.count ?? 0
                         guard row.t > 0, rows.updateValue(reports, forKey: row.t) == nil,

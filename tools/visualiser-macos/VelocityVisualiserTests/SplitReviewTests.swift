@@ -1,0 +1,209 @@
+import XCTest
+
+@testable import VelocityVisualiser
+
+final class SplitReviewTests: XCTestCase {
+    private func fragment(_ id: String, _ start: Int, _ x: Double) -> SplitFragment {
+        var track = SplitFragment(id: id)
+        for i in 0..<6 {
+            track.append(
+                .init(
+                    time: Int64(start + i) * 100_000_000, x: x + Double(i), y: 0, vx: 10, vy: 0,
+                    cluster: 1, meanX: x + Double(i), meanY: 0))
+        }
+        return track
+    }
+
+    private func audit(_ decision: String?) -> SplitAudit {
+        .init(
+            method: "intersection_v1", intersection: .init(x: 0, y: 0, radius: 13),
+            header: .init(
+                startNs: "0", sourceVrlogSha256: "a", frameStride: 1,
+                trailEstimator: "cv_kf_v1/online"),
+            raw: [
+                .init(
+                    ids: ["1"], startS: 0, endS: 0.5, cohort: "car", movement: "unknown",
+                    signedDegrees: nil),
+                .init(
+                    ids: ["2"], startS: 0.7, endS: 1.2, cohort: "car", movement: "unknown",
+                    signedDegrees: nil),
+            ], passages: [],
+            candidates: decision.map {
+                [.init(from: "1", to: "2", decision: $0, atS: 0.7, gapS: 0.2, distanceM: 2)]
+            } ?? [])
+    }
+
+    func testNativeHandoffPreservesObservedGapAndSeparatesAuditDecisions() throws {
+        var a = fragment("a", 0, 0)
+        a.end = 900_000_000
+        let b = fragment("b", 7, 7)
+        func row(_ report: SplitAudit?) throws -> SplitCase {
+            try XCTUnwrap(
+                SplitScan.candidates([b, a], start: 0, audit: report).rows.first {
+                    $0.before.id == "a"
+                })
+        }
+        let raw = try row(nil)
+        XCTAssertEqual(raw.reason, "no_report")
+        XCTAssertTrue(SplitFilter.priority.includes(raw))
+        XCTAssertEqual(raw.gap, 0.2, accuracy: 0.00001)
+        XCTAssertEqual(raw.residual, 0, accuracy: 0.00001)
+        XCTAssertEqual(raw.cosines, [1, 1, 1])
+        XCTAssertEqual(raw.before.tail.count, 4)
+        XCTAssertEqual(raw.after.head.count, 6)
+        XCTAssertTrue(try SplitFilter.missed.includes(row(audit(nil))))
+        XCTAssertTrue(try SplitFilter.refused.includes(row(audit("too_far"))))
+        XCTAssertTrue(try SplitFilter.linked.includes(row(audit("linked"))))
+        let collision = try SplitScan.candidates(
+            [a, b, fragment("c", 7, 7)], start: 0, audit: audit("linked"))
+        XCTAssertEqual(collision.unbound, 1)
+        XCTAssertEqual(
+            collision.rows.filter { $0.before.id == "a" }.map(\.reason),
+            ["ambiguous_binding", "ambiguous_binding"])
+        let requests = try SplitWitness.requests(for: [raw, raw])
+        let objects = try JSONSerialization.jsonObject(with: Data(requests.utf8)) as? [Any]
+        XCTAssertEqual(objects?.count, 10)
+    }
+
+    func testDirectionChecksAndWindows() throws {
+        let end = fragment("a", 0, 0)
+        let result = try SplitScan.candidates(
+            [
+                end, fragment("behind", 6, 3), fragment("late", 36, 6), fragment("far", 7, 20),
+                fragment("overlap", 4, 3),
+            ], start: 0, audit: nil)
+        let rows = result.rows.filter { $0.before.id == "a" }
+        XCTAssertEqual(rows.map(\.after.id), ["overlap", "behind", "far"])
+        XCTAssertEqual(rows.last?.reason, "no_report")
+        XCTAssertFalse(SplitFilter.priority.includes(rows[0]))
+        XCTAssertFalse(SplitFilter.priority.includes(rows[2]))
+        XCTAssertEqual(rows[1].cosines, [-1, -1, 1])
+        var interrupted = fragment("missed", 0, 0)
+        interrupted.append(
+            .init(
+                time: 2_000_000_000, x: 20, y: 0, vx: 10, vy: 0, cluster: nil, meanX: nil,
+                meanY: nil))
+        XCTAssertNil(interrupted.exitChord)
+    }
+
+    func testNoWitnessForAmbiguousClusterDifferentRotationOrWrongCentre() throws {
+        let point = try XCTUnwrap(fragment("a", 0, 0).head.first)
+        func check(_ mean: Double = 0, _ matched: Bool = true) -> SplitWitness {
+            .init(
+                timeNs: 0, rotation: 1, clusterId: 1, count: 62, matchesObservation: matched,
+                reconstructedMean: [mean, 0])
+        }
+        XCTAssertEqual(SplitWitness.count([check()], at: point, rotation: 1), 62)
+        for rows in [[], [check(), check()], [check(1)], [check(0, false)]] {
+            XCTAssertNil(SplitWitness.count(rows, at: point, rotation: 1))
+        }
+        XCTAssertNil(SplitWitness.count([check()], at: point, rotation: 2))
+    }
+
+    func testCandidateRequiresUniqueObservedSamplesOnBothSides() {
+        func detail(_ ids: [String?]) -> SplitDetail {
+            .init(
+                samples: ids.map { id in
+                    .init(
+                        source: "A", rotation: 1, time: 0, cluster: nil, returns: nil,
+                        reconstructed: false, nis: nil, length: 3, width: 2, height: 1, x: 0, y: 0,
+                        vx: 1, vy: 0, bID: id, issue: nil)
+                }, boundary: 2, compared: true)
+        }
+        XCTAssertTrue(detail(["a", "a", "b", "b"]).outcome.contains("two nearby"))
+        XCTAssertTrue(detail(["a", "a", "a", "a"]).outcome.contains("one nearby"))
+        for ids in [["a", "b", "b", "b"], ["a", nil, "a", "a"], ["a", "a", "a"]] {
+            XCTAssertTrue(detail(ids).outcome.contains("unresolved"))
+        }
+    }
+
+    func testFullMarinaHandoffs() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let a = env["VV_MARINA_A"], let b = env["VV_MARINA_B"],
+            let dir = env["VV_MARINA_REPORTS"]
+        else {
+            throw XCTSkip("Requires the two retained full-rate Marina recordings and local reports")
+        }
+        func scan(_ path: String, _ file: String) throws -> SplitScan {
+            let url = URL(fileURLWithPath: path)
+            let recording = try ComparisonRecording(directory: url)
+            return try SplitScan.read(
+                directory: url, headerSHA: recording.headerSHA,
+                report: URL(fileURLWithPath: dir + "/" + file))
+        }
+        XCTAssertThrowsError(try scan(a, "shadow.json"))
+        let base = try scan(a, "bumper.json")
+        let other = try scan(b, "shadow.json")
+        XCTAssertEqual(base.unbound, 4)
+        let queue = base.cases.filter(SplitFilter.priority.includes)
+        XCTAssertEqual(queue.count, 26)
+        XCTAssertEqual(queue.filter(SplitFilter.linked.includes).count, 8)
+        let counts = try SplitWitness.read(URL(fileURLWithPath: dir + "/vv-priority.ndjson"))
+        var drops = 0
+        var pairs = Set<String>()
+        for item in queue {
+            let detail = try await base.recording.splitDetail(
+                item, comparedTo: other.recording, witnesses: counts)
+            XCTAssertTrue(detail.samples.allSatisfy { $0.reconstructed && $0.returns != nil })
+            if detail.showsReturnDrop { drops += 1 }
+            XCTAssertTrue(detail.outcome.contains("two nearby"))
+            if item.reason == "not_screened" {
+                XCTAssertGreaterThan(try XCTUnwrap(item.centreDistance), 26)
+            }
+            XCTAssertEqual(item.reason, detail.decision(in: other))
+            if let decision = item.decision {
+                let pair = decision.from + "-" + decision.to
+                pairs.insert(pair)
+                if pair == "10-1s" || pair == "55-5n" {
+                    let expected: [Int32?] =
+                        pair == "10-1s" ? [563, 417, 195, 22] : [232, 214, 165, 68]
+                    XCTAssertEqual(detail.samples.prefix(4).map(\.returns), expected)
+                    let bare = try await base.recording.splitDetail(item, comparedTo: nil)
+                    XCTAssertNil(bare.returnLoss)
+                    XCTAssertGreaterThan(try XCTUnwrap(detail.returnLoss), 0.7)
+                    XCTAssertGreaterThan(try XCTUnwrap(detail.recovery), 3)
+                    XCTAssertNil(bare.samples[3].returns)
+                    XCTAssertNil(bare.samples[3].bID)
+                }
+            }
+        }
+        XCTAssertEqual(drops, 13)
+        XCTAssertTrue(
+            pairs.isSuperset(of: ["10-1s", "55-5n", "47-4u", "pk-pn", "nm-o8", "nm-o9", "17b-17u"]))
+    }
+
+    @MainActor func testBrowserLoadsAndClearsReviewOnReplayChange() async throws {
+        let browser = RunComparison()
+        browser.scanSplits()
+        XCTAssertNotNil(browser.splitError)
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["VV_MARINA_A"], let dir = env["VV_MARINA_REPORTS"] else {
+            throw XCTSkip("Requires retained Marina reports")
+        }
+        let source = try ComparisonRecording(directory: URL(fileURLWithPath: path))
+        let info = PlaybackInfo(
+            recordingPath: path, recordingHeaderSHA256: source.headerSHA, sourceMode: .vrlog)
+        browser.receive(FrameBundle(playbackInfo: info))
+        browser.scanSplits(report: URL(fileURLWithPath: dir + "/bumper.json"))
+        for _ in 0..<1200 where browser.loadingSplits {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let item = try XCTUnwrap(
+            browser.splitScan?.cases.first { $0.decision?.from == "10" && $0.decision?.to == "1s" })
+        browser.inspectSplit(item)
+        browser.loadSplitWitnesses(URL(fileURLWithPath: dir + "/vv-priority.ndjson"))
+        for _ in 0..<1200 where browser.splitDetail == nil && browser.splitError == nil {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertNil(browser.splitError)
+        XCTAssertTrue(browser.splitDrops?.contains(item.id) == true)
+        XCTAssertTrue(browser.splitDetail?.showsReturnDrop == true)
+        browser.scanSplits()
+        browser.receive(FrameBundle())
+        XCTAssertNil(browser.splitScan)
+        XCTAssertNil(browser.splitSelection)
+        XCTAssertNil(browser.splitDetail)
+        XCTAssertNil(browser.splitDrops)
+        XCTAssertFalse(browser.loadingSplits)
+    }
+}

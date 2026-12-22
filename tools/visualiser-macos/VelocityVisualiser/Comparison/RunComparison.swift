@@ -57,6 +57,19 @@ import Foundation
         didSet { if publishGeometry != nil { fetchLatest() } }
     }
 
+    @Published private(set) var splitScan: SplitScan?
+    @Published private(set) var splitSelection: SplitCase?
+    @Published private(set) var splitDetail: SplitDetail?
+    @Published private(set) var splitError: String?
+    @Published private(set) var loadingSplits = false
+    private var splitTask: Task<Void, Never>?
+    @Published private(set) var splitDrops: Set<String>?
+    private var witnesses: [Int64: [SplitWitness]] = [:]
+    @Published private(set) var splitB: SplitScan?
+    @Published private(set) var loadingSplitB = false
+    private var splitBTask: Task<Void, Never>?
+    var splitCandidateFingerprint: String? { reader?.sceneFingerprint }
+
     private var isVisible = false
     private var baseline: ComparisonSourceFrame?
     private var baselineTracks: TrackSet?
@@ -100,6 +113,7 @@ import Foundation
         guard baseline != target || baselineHiddenTrackIDs != hiddenTrackIDs else { return }
         if baseline?.recordingHeaderSHA != target.recordingHeaderSHA {
             clearEvidence(.a)
+            resetSplits()
             baselineFolder = nil
             selectDeltaTrack(nil)
         }
@@ -128,6 +142,7 @@ import Foundation
         baselineHiddenTrackIDs = []
         baselinePath = ""
         clearEvidence(.a)
+        resetSplits()
         baselineFolder = nil
         selectDeltaTrack(nil)
         baselineName = nil
@@ -158,7 +173,9 @@ import Foundation
             switch opened {
             case .success(let source):
                 self.clearDeltaPair()
+                self.clearSplitB()
                 self.reader = source
+                self.refreshSplit()
                 self.recording = source.info
                 self.loadEvidence(.b, directory: directory, matching: source.headerSHA)
                 self.invalidateSample()
@@ -177,6 +194,8 @@ import Foundation
         isOpening = false
         loadError = nil
         reader = nil
+        clearSplitB()
+        refreshSplit()
         recording = nil
         clearDeltaPair()
         clearEvidence(.b)
@@ -192,6 +211,7 @@ import Foundation
 
     func openBaselineEvidence(_ directory: URL) {
         guard let baseline else { return }
+        resetSplits()
         baselineFolder = directory
         loadEvidence(.a, directory: directory, matching: baseline.recordingHeaderSHA)
         if deltaPair != nil && deltaWindow == nil { centreDeltaWindow() }
@@ -388,5 +408,145 @@ import Foundation
             overlay = nil
         }
         publishGeometry?(overlay, overlay == nil ? nil : baseline)
+    }
+}
+
+extension RunComparison {
+    private func clearSplitB() {
+        splitBTask?.cancel()
+        splitBTask = nil
+        splitB = nil
+        loadingSplitB = false
+    }
+
+    func loadSplitB(_ url: URL) {
+        guard let reader else { return }
+        clearSplitB()
+        splitError = nil
+        loadingSplitB = true
+        splitBTask = Task { [weak self] in
+            let work = Task.detached(priority: .userInitiated) {
+                try SplitScan.read(
+                    directory: reader.directory, headerSHA: reader.headerSHA, report: url)
+            }
+            let result = await withTaskCancellationHandler {
+                await work.result
+            } onCancel: {
+                work.cancel()
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.loadingSplitB = false
+            switch result {
+            case .success(let scan): self.splitB = scan
+            case .failure(let error): self.splitError = error.localizedDescription
+            }
+        }
+    }
+
+    private func resetSplits() {
+        clearSplitB()
+        splitTask?.cancel()
+        splitTask = nil
+        splitScan = nil
+        splitSelection = nil
+        splitDetail = nil
+        witnesses = [:]
+        splitDrops = nil
+        splitError = nil
+        loadingSplits = false
+    }
+
+    func scanSplits(report: URL? = nil) {
+        resetSplits()
+        guard let sha = baseline?.recordingHeaderSHA,
+            let directory = baselineFolder
+                ?? (baselinePath.isEmpty ? nil : URL(fileURLWithPath: baselinePath))
+        else {
+            splitError = "Open A Evidence to select the matching local recording."
+            return
+        }
+        loadingSplits = true
+        splitTask = Task { [weak self] in
+            let work = Task.detached(priority: .userInitiated) {
+                try SplitScan.read(directory: directory, headerSHA: sha, report: report)
+            }
+            let result = await withTaskCancellationHandler {
+                await work.result
+            } onCancel: {
+                work.cancel()
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.loadingSplits = false
+            switch result {
+            case .success(let scan): self.splitScan = scan
+            case .failure(let error): self.splitError = error.localizedDescription
+            }
+        }
+    }
+
+    func loadSplitWitnesses(_ url: URL) {
+        guard let scan = splitScan else { return }
+        splitTask?.cancel()
+        splitDetail = nil
+        splitError = nil
+        witnesses = [:]
+        splitDrops = nil
+        loadingSplits = true
+        splitTask = Task { [weak self] in
+            let work = Task.detached(priority: .userInitiated) {
+                let counts = try SplitWitness.read(url)
+                var drops = Set<String>()
+                for item in scan.cases {
+                    try Task.checkCancellation()
+                    guard item.before.tail.count == 4, item.after.head.count == 6,
+                        (item.before.tail + item.after.head).allSatisfy({ counts[$0.time] != nil })
+                    else { continue }
+                    let detail = try await scan.recording.splitDetail(
+                        item, comparedTo: nil, witnesses: counts)
+                    if detail.showsReturnDrop { drops.insert(item.id) }
+                }
+                return (counts, drops)
+            }
+            let result = await withTaskCancellationHandler {
+                await work.result
+            } onCancel: {
+                work.cancel()
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.loadingSplits = false
+            switch result {
+            case .success(let (rows, drops)):
+                self.witnesses = rows
+                self.splitDrops = drops
+                self.refreshSplit()
+            case .failure(let error): self.splitError = error.localizedDescription
+            }
+        }
+    }
+
+    private func refreshSplit() {
+        if !loadingSplits, let item = splitSelection { inspectSplit(item) }
+    }
+
+    func inspectSplit(_ item: SplitCase?) {
+        guard let scan = splitScan, !loadingSplits else { return }
+        splitTask?.cancel()
+        splitSelection = item
+        splitError = nil
+        splitDetail = nil
+        guard let item else { return }
+        let candidate = reader
+        let counts = witnesses
+        splitTask = Task { [weak self] in
+            do {
+                let detail = try await scan.recording.splitDetail(
+                    item, comparedTo: candidate, witnesses: counts)
+                guard !Task.isCancelled else { return }
+                self?.splitDetail = detail
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.splitError = error.localizedDescription
+            }
+        }
     }
 }

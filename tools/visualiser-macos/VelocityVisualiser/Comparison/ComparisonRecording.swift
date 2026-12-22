@@ -137,7 +137,8 @@ actor ComparisonRecording {
 
     nonisolated let info: ComparisonRecordingInfo
     nonisolated let headerSHA: String
-    private let directory: URL
+    nonisolated let sceneFingerprint: String
+    nonisolated let directory: URL
     private let hasSecurityScope: Bool
     private let index: [ComparisonRotation: [Entry]]
     private var openChunk: (id: UInt32, size: UInt64, handle: FileHandle)?
@@ -162,6 +163,8 @@ actor ComparisonRecording {
         }
         let data = try Data(contentsOf: indexURL, options: .mappedIfSafe)
         guard data.count == bytes else { throw ReadError.invalidIndex }
+        sceneFingerprint = String(
+            ComparisonEvidence.headerIdentity(headerBytes + data).dropFirst(7))
         var index: [ComparisonRotation: [Entry]] = [:]
         index.reserveCapacity(bytes / stride)
         try data.withUnsafeBytes { buffer in
@@ -388,5 +391,168 @@ actor ComparisonRecording {
             throw ReadError.invalidFile
         }
         return size
+    }
+}
+
+extension ComparisonRecording {
+    /// Do not infer a B match across scene IDs, coasts or different packets.
+    private func counterpart(
+        _ source: ComparisonSourceFrame, observation: SplitObservation
+    ) throws -> (String?, String?) {
+        switch try alignedFrame(to: source) {
+        case .unavailable(let issue): return (nil, issue.label)
+        case .frame(let frame):
+            let matches = frame.tracks.tracks.filter {
+                $0.state != .deleted && $0.misses == 0 && !$0.trackID.isEmpty
+                    && hypot(Double($0.x) - observation.x, Double($0.y) - observation.y) <= 1
+            }
+            if matches.count == 1 { return (matches[0].trackID, nil) }
+            return (nil, matches.isEmpty ? "No observed B within 1 m" : "Multiple B matches")
+        }
+    }
+
+    func splitDetail(
+        _ item: SplitCase, comparedTo b: ComparisonRecording?,
+        witnesses: [Int64: [SplitWitness]] = [:]
+    ) async throws -> SplitDetail {
+        let samples =
+            item.before.tail.map { ($0, item.before.id) }
+            + item.after.head.map { ($0, item.after.id) }
+        let times = Set(samples.map { $0.0.time })
+        let rotations = Dictionary(
+            grouping: index.keys.filter { times.contains($0.timestampNanos) }, by: \.timestampNanos)
+        var rows: [SplitDetail.Sample] = []
+        for (point, id) in samples {
+            try Task.checkCancellation()
+            guard let keys = rotations[point.time], keys.count == 1, let key = keys.first,
+                case .frame(let frame) = try indexedFrame(key)
+            else { throw SplitIssue.mismatchedState }
+            let matches = frame.tracks.tracks.filter { $0.trackID == id && $0.state != .deleted }
+            guard matches.count == 1, let track = matches.first, track.misses == 0,
+                hypot(Double(track.x) - point.x, Double(track.y) - point.y) < 0.01
+            else { throw SplitIssue.mismatchedState }
+            let clusters = frame.clusters.clusters.filter { $0.clusterID == point.cluster }
+            var count: Int32?
+            if clusters.count == 1, let cluster = clusters.first, let x = point.meanX,
+                let y = point.meanY, cluster.pointsCount > 0,
+                hypot(Double(cluster.centroidX) - x, Double(cluster.centroidY) - y) <= 0.01
+            {
+                count = cluster.pointsCount
+            }
+            let verified = SplitWitness.count(
+                witnesses[point.time] ?? [], at: point, rotation: key.frameID)
+            let conflict = count != nil && verified != nil && count != verified
+            let identity = ComparisonSourceFrame(recorded: frame, headerSHA: headerSHA)
+            var other: (String?, String?)?
+            if let b {
+                do { other = try await b.counterpart(identity, observation: point) } catch {
+                    try Task.checkCancellation()
+                    other = (nil, error.localizedDescription)
+                }
+            }
+            rows.append(
+                .init(
+                    source: id, rotation: key.frameID, time: point.time, cluster: point.cluster,
+                    returns: conflict ? nil : (verified ?? count),
+                    reconstructed: !conflict && verified != nil, nis: point.nis,
+                    length: track.bboxLength, width: track.bboxWidth, height: track.bboxHeight,
+                    x: point.x, y: point.y, vx: point.vx, vy: point.vy, bID: other?.0,
+                    issue: other?.1))
+        }
+        return SplitDetail(samples: rows, boundary: item.before.tail.count, compared: b != nil)
+    }
+}
+
+struct SplitDetail: Encodable, Sendable {
+    struct Sample: Encodable, Sendable {
+        let source: String
+        let rotation: UInt64
+        let time: Int64
+        let cluster: Int64?
+        let returns: Int32?
+        let reconstructed: Bool
+        let nis: Double?
+        let length, width, height: Float
+        let x, y, vx, vy: Double
+        let bID, issue: String?
+    }
+    let samples: [Sample]
+    let boundary: Int
+    let compared: Bool
+
+    // Ratios need complete, observed samples. Never count a missing cluster as zero.
+    var returnLoss: Double? {
+        let values = samples.prefix(boundary).compactMap(\.returns)
+        guard boundary == 4, values.count == 4, let peak = values.max(), peak > 0 else {
+            return nil
+        }
+        return 1 - Double(values[3]) / Double(peak)
+    }
+    var recovery: Double? {
+        let values = samples.dropFirst(boundary).compactMap(\.returns)
+        guard samples.count - boundary == 6, values.count == 6, let peak = values.max(),
+            values[0] > 0
+        else { return nil }
+        return Double(peak) / Double(values[0])
+    }
+
+    var showsReturnDrop: Bool {
+        guard let returnLoss, let recovery else { return false }
+        return returnLoss >= 0.70 && recovery >= 3
+    }
+
+    var outcome: String {
+        guard compared else { return "Open B to check the tracker update" }
+        let left = samples.prefix(boundary)
+        let right = samples.dropFirst(boundary)
+        guard left.count >= 2, right.count >= 2, samples.allSatisfy({ $0.bID != nil }),
+            Set(left.map(\.bID)).count == 1, Set(right.map(\.bID)).count == 1
+        else { return "B unresolved · check sample matches" }
+        return left.last?.bID == right.first?.bID
+            ? "B · one nearby ID across sampled sides" : "B · two nearby IDs remain"
+    }
+
+    func decision(in scan: SplitScan) -> String {
+        guard let from = samples.prefix(boundary).last?.bID,
+            let to = samples.dropFirst(boundary).first?.bID, compared,
+            samples.prefix(boundary).count >= 2, samples.dropFirst(boundary).count >= 2,
+            samples.prefix(boundary).allSatisfy({ $0.bID == from }),
+            samples.dropFirst(boundary).allSatisfy({ $0.bID == to })
+        else { return "unresolved" }
+        if from == to { return "single sampled ID" }
+        return scan.cases.first(where: { $0.before.id == from && $0.after.id == to })?.reason
+            ?? "pair outside B scan"
+    }
+
+    func summary(
+        _ item: SplitCase, fingerprint: String, candidate: String?, other: SplitScan? = nil
+    ) throws -> String {
+        struct Export: Encodable {
+            let recording, decision, comparison: String
+            let candidate, candidateDecision, from, to, movement: String?
+            let directionCosines: [Double?]
+            let returnLossFraction, recoveryFactor, centreDistanceMetres,
+                searchRadiusMetres: Double?
+            let explanation: String
+            let beforeObservations, afterObservations: Int
+            let coastSeconds: Double
+            let gapSeconds, separationMetres, predictionResidualMetres: Double
+            let evidence: SplitDetail
+        }
+        let report = Export(
+            recording: fingerprint, decision: item.reason, comparison: outcome,
+            candidate: candidate, candidateDecision: other.map { decision(in: $0) },
+            from: item.decision?.from, to: item.decision?.to, movement: item.movement,
+            directionCosines: item.cosines, returnLossFraction: returnLoss,
+            recoveryFactor: recovery, centreDistanceMetres: item.centreDistance,
+            searchRadiusMetres: item.junction.map { 2 * $0.radius }, explanation: item.explanation,
+            beforeObservations: item.before.observations,
+            afterObservations: item.after.observations,
+            coastSeconds: Double(item.before.end - item.last.time) / 1e9, gapSeconds: item.gap,
+            separationMetres: item.separation, predictionResidualMetres: item.residual,
+            evidence: self)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return String(decoding: try encoder.encode(report), as: UTF8.self)
     }
 }

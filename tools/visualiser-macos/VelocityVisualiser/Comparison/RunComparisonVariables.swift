@@ -249,6 +249,9 @@ struct RunComparisonTimelineStack: View {
     var body: some View {
         VStack(spacing: 0) {
             RunComparisonTimeline(comparison: comparison)
+            if let detail = comparison.splitDetail {
+                SplitReturnStrip(detail: detail, cursor: comparison.baselineRotation)
+            }
             if comparison.mode == .delta { RunComparisonDeltaChart(comparison: comparison) }
         }
     }

@@ -166,6 +166,122 @@ false joins, missed splits, ambiguous cases and class disagreements separately.
 Keep a new site out of tuning for an independent test. Do not promote identity
 links to live tracking or public counts from one intersection.
 
+## Reviewing splits in VelocityVisualiser
+
+Open the full-rate recording as A in **Runs → Compare → Split review**. Use **Scan A** for
+native pairs alone, or **A audit…** for the JSON from `velocity scene movements` above.
+If the server's recording path is unavailable, choose **Open A Evidence…** first. Both
+routes need the local filter sidecar. The report must match the start time and header
+plus index digest, use stride one and carry the online estimator. Scene keys bind by
+both observed lifetimes, gap, birth time and endpoint separation within 15 mm. Ambiguous
+bindings stay unresolved. Use the same junction and radius for both reports.
+
+1. Start with **Priority**. Search by native ID, audit key or reason. Use **Nearest** at a
+   suspicious rotation or **Inspect first**, then **Next**. **Rejected** includes overlaps
+   and competing links. **Outside audit** includes pairs absent from the movement screen.
+   **All pairs** keeps short fragments and undecidable bindings visible.
+2. **Last A**, **New A** and individual rotation rows pause and seek the main replay.
+   The return strip shows observed samples in order, with a divider at the ID change.
+   The labels give the actual gap and remaining old track lifetime. Hover over a row
+   for the native ID, cluster and B match. Use **Other matches** to compare substantial
+   rivals. **Identity Review** pins the old ID for a run with review support. No step
+   writes an association.
+3. Assigned clusters can be absent from recorded cluster lists. Use **Copy requests** on
+   the filtered queue, save the JSON locally and run the cluster command below. **Load
+   counts…** takes its NDJSON output. A star marks a reconstructed count. A dash means
+   unavailable. VV checks the observed ID and position, time, rotation, cluster, match
+   flag and reconstructed centre within 1 mm. Conflicting counts stay blank.
+4. **Return drops only** uses loaded windows. Loss is one minus the last count divided
+   by the peak of the four preceding-side samples, including that last sample.
+   Recovery is the peak of the first six new samples divided by the first count.
+   The review cue needs at least 70% loss and 3× recovery. These exploratory cut-offs
+   came from the development cases. Missing observations never count as zero.
+5. Open the candidate as B and choose **Load B audit…**. Compare the raw ID outcome
+   with the offline decision. VV requires matching packets, rotation, timestamp, sensor
+   and coordinates, one observed B neighbour within 1 m at every sampled rotation and
+   a consistent ID for at least two samples on each side. A single nearby ID supports a
+   continuity check at the sampled ends only. Inspect intervening rotations and other
+   traffic in Overlap and Delta before accepting a correction. **Copy case JSON** preserves
+   both fingerprints, source IDs, measures and samples.
+
+### Repeat the VV review without a window
+
+The [batch entry point](../../../tools/visualiser-macos/scripts/SplitReview.swift) uses the
+same Swift scan, matching and export code. From the repository root, use the Debug
+products of an existing macOS build with matching generated protobufs. Set `A` and `B`
+to the local VRLOG directories and `work` to an existing directory on the attached
+LiDAR volume containing the two audit files. Keep all output there.
+
+```sh
+(
+  cd tools/visualiser-macos || exit 1
+  D=DerivedData/Build/Products/Debug
+  swiftc -profile-generate -parse-as-library -I "$D" VelocityVisualiser/Models/*.swift \
+    VelocityVisualiser/gRPC/Generated/visualiser.pb.swift \
+    VelocityVisualiser/Comparison/Comparison*.swift scripts/SplitReview.swift \
+    "$D/SwiftProtobuf.o" -o /tmp/vv-splits
+)
+export LLVM_PROFILE_FILE=/dev/null
+/tmp/vv-splits "$A" --audit "$work/bumper.json" --requests > "$work/vv-priority.json"
+go run scripts/lidar_track_defect_clusters.go "$A" \
+  < "$work/vv-priority.json" > "$work/vv-priority.ndjson"
+/tmp/vv-splits "$A" --audit "$work/bumper.json" --counts "$work/vv-priority.ndjson" \
+  --b "$B" --b-audit "$work/shadow.json" --drops > "$work/vv-drops.ndjson"
+```
+
+Omit `--drops` to keep controls. Use `--outside`, `--rejected` or `--all` on both
+invocations to change the queue. Load a smaller request set if a counts file exceeds
+64 MiB. Use the native source ID from a case to find it in VV. The optional
+[Marina tests](../../../tools/visualiser-macos/VelocityVisualiserTests/SplitReviewTests.swift)
+read `VV_MARINA_A`, `VV_MARINA_B` and `VV_MARINA_REPORTS` from the test environment.
+
+### Bumper against shared detection shadow
+
+A was the bumper run and B the shadow run in the table below. Both were existing
+full-rate recordings of the same capture. The Swift scan considered births from 1 s
+before to 3 s after an ending, within 6.1 m plus speed times absolute gap. It also kept
+pairs within 15 m if each path had at least six observations and 3 m of displacement.
+It found 2,604 pairs. Four of 1,303 audit decisions could not be bound uniquely.
+Priority included offline links and ambiguous decisions, plus substantial forward
+pairs within 1 s and 6 m prediction error.
+
+Among 26 priority pairs, eight linked, three failed body checks, three failed distance,
+two fell outside the coast and one failed direction. The other nine ended beyond the
+26 m junction search radius. All 250 distinct requests reproduced with centre error
+below 0.000006 m. B had two nearby IDs and the same offline outcome in all 26 cases.
+The return cue retained all eight links and five rejections, including `1dk → 1eh`
+outside the coast. This is a review workload on one recording, with repeated fragments.
+It cannot establish join accuracy.
+
+| Pair        | New birth (s) | Last four counts  | First new count | Prediction error (m) | Offline finding                 |
+| ----------- | ------------: | ----------------- | --------------: | -------------------: | ------------------------------- |
+| `10 → 1s`   |        26.024 | 563, 417, 195, 22 |             191 |                 2.58 | Left, +76.9°                    |
+| `55 → 5n`   |       117.624 | 232, 214, 165, 68 |             111 |                 3.45 | Right, −71.6°                   |
+| `47 → 4u`   |       105.524 | 334, 296, 196, 81 |               8 |                 4.99 | Distance, stride sensitive      |
+| `nm → o8`   |       495.824 | 143, 120, 79, 41  |              27 |                 4.53 | Distance, gap points backwards  |
+| `nm → o9`   |       495.924 | 143, 120, 79, 41  |              16 |                 3.22 | Straight, competing successor   |
+| `pk → pn`   |       517.424 | 225, 202, 139, 31 |              63 |                 3.92 | Distance, follows `ow → pk`     |
+| `17b → 17u` |       967.523 | 56, 47, 33, 15    |              11 |                 3.56 | Direction, gap points backwards |
+
+### Next tracker experiments
+
+- Start with `pk → pn` and `47 → 4u`. Both have all three native direction cosines
+  above 0.95. In shadow mode compare the existing constant-velocity prediction with
+  a fit to the last stable positions before the loss of returns. Check the first six
+  observations after birth for consistent motion and body extent. Record both errors
+  and all competing assignments before proposing a link.
+- Retain the direction and uniqueness vetoes. On `17b → 17u` the two legs agree
+  (0.992) but the gap opposes both (−0.972 and −0.935). Inspect simultaneous boxes
+  and the change of visible vehicle face. On `nm → o8` the gap also opposes both
+  legs while `nm → o9` passes all three checks. A wider distance gate alone would
+  leave both problems unresolved. VV measures native three-metre chords within 64
+  observations and breaks them at gaps above 0.85 s. The audit uses scene coordinates.
+- Keep the two turns as recovery controls. Their last normalised innovation squared
+  values differ markedly (15.34 and 2.06), so a high innovation threshold alone
+  would miss one. Score false joins, missed recoveries and identity switches separately,
+  repeat on held-out sites and review at least five distinct passages per site before
+  changing production gates. The current review leaves the tracker untouched.
+
 ## Frozen inputs
 
 All passes use `20260902T1003_80858-12c_marina-broderick.pcapng`, start
