@@ -74,6 +74,7 @@ type Server struct {
 	captureRunner *capjobs.Runner
 	// backgrounds holds the settled backgrounds the map alignment asked for.
 	backgrounds     backgroundCache
+	motionReview    motionReviewCache
 	vrlogSafeDir    string // Safe directory for VRLOG file access
 	packetForwarder *network.PacketForwarder
 	tuningConfigMu  sync.RWMutex

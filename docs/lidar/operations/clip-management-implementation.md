@@ -104,6 +104,9 @@ or tuning file makes every result stale. The server reads Gerardus at `--gerardu
 The lane field and the proposals are measured spatial data; see
 [Geometry priors: data purpose](../../geometry-priors-data-purpose.md).
 
+For motion periods, [review a moving capture](motion-capture.md#reviewing-a-moving-capture)
+opens the packet timeline and map. Manual route picks stay separate from clip locations.
+
 ## Locating a static period on a map
 
 The Captures page lists, under "Only sessions with a static period that needs a location", the

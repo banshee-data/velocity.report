@@ -73,6 +73,19 @@ failed site request stays visible so missing data is distinguishable from an emp
 Record approvals in VelocityVisualiser. See the
 [survey lane approval review](../docs/lidar/operations/survey-lane-approval-review.md).
 
+### Motion review
+
+In **LiDAR → Captures**, expand a session and choose **Review route**. After a motion pass, each
+amber period opens that segment directly. **Set range** lets you choose your own ends in session
+seconds. **Start**, **End** and the stop buttons move both panes to the same time. Scrub the
+timeline or step through the cloud in 100 ms increments.
+
+Click the map to place the sensor, set the bearing of +Y clockwise from north and save the point.
+Mark a stop or intersection if you recognise one. **Load local streets** accepts one or more
+Gerardus street tiles from `data/streets/l13`. The built-in overview needs no network. See
+[reviewing a moving capture](../docs/lidar/operations/motion-capture.md#reviewing-a-moving-capture)
+for how the timeline works and what an exported draft can establish.
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

@@ -48,6 +48,70 @@ GNSS PPS/MCU/IMU prototype, measured fallbacks, and acquisition-time quality gat
 timestamps and replay precedence need work before deskew; an IMU does not make correction exact.
 Clock mapping, sensor filter delay, rigid extrinsics, and rotor phase are separate concerns.
 
+## Reviewing a moving capture
+
+Open **LiDAR → Captures**, expand a session and choose **Review route**. This is a read-only
+view of the indexed packets. You can start before running a motion pass. A completed pass also
+gives each amber motion period its own link. Static periods keep their
+[clip and location controls](clip-management-implementation.md#locating-a-static-period-on-a-map).
+
+1. Choose a segment or the whole session. **Set range** takes seconds from the first packet
+   of the session. You can take each end from the cursor. **Reset range** returns to the
+   selected segment. Each pair of bounds has its own draft.
+2. Select **Start**, **End**, a possible stop or any time on the strip. Use the arrows for
+   100 ms steps, the second buttons for larger steps, or enter the time in seconds.
+   The optional `t` query parameter also takes session seconds.
+3. Drag the point cloud to turn or tilt it. Shift-drag to pan and scroll to zoom. **Top**
+   restores the sensor view. Both panes show the same packet window. Auto uses 100 ms in
+   motion and up to one second at a possible stop, bounded by that stop. Compare the two
+   windows manually to check whether the extra points sharpen a corner or smear it.
+4. Pan to a located clip or choose **Load local streets** and select one or more Gerardus
+   `data/streets/l13/*.json` tiles. Type parts of both street names to find their crossing.
+   At street scale you can also click a crossing. It is a starting point for the sensor
+   position. Drag the pin to where the sensor was, which may be several metres away.
+5. Rotate the scan with the slider or enter the bearing of the sensor's +Y axis clockwise
+   from north. This may differ from the direction of travel. Check the projection, choose
+   position, stop or intersection and save before changing time. Repeat at the other end
+   and at recognisable points between.
+   Use **Fit route** to check the order. Select a numbered marker on the timeline to
+   revisit or update a pick.
+
+The overview uses the City and County of San Francisco
+[arterials](https://data.sf.gov/d/3psu-pn9h) and [shoreline](https://data.sf.gov/d/rgcx-5tix).
+Street files stay in the browser. OpenStreetMap tiles are off by default. Enabling them
+discloses the viewed map area to the tile provider. Scans and notes stay local.
+
+### Reading the timeline
+
+The green trace shows change between consecutive seconds. The blue trace counts occupied
+range cells relative to the busiest second in view. It measures angular coverage. Façade resolution needs
+separate checks. Grey bands have no usable packets. With few samples the change is unknown.
+
+The comparison averages ranges beyond 5 m per non-negative elevation ring and 0.4° azimuth
+cell. A cell matches when both means exist and differ by at most 3 cm. Divide matches by
+the larger occupied count and round to a percentage. Both seconds need at least 100 packets
+and 300 occupied cells. Three consecutive comparisons at 80% or above suggest a stop.
+Shorter lulls remain visible. A steady scene can be ambiguous and passing traffic can hide
+a stop. Neither the suggestion nor a packet gap identifies an intersection.
+
+### Evidence and limits
+
+**Export JSON** preserves operator picks, the session and range, millisecond offsets,
+UTC times, coordinates, headings and labels. **Import** checks the session and bounds before
+replacing that browser's draft. To reopen a custom range, use its `segment_ms` values divided
+by 1,000. The dashed lines show the order of observations. The browser does no odometry,
+deskew, roll or pitch compensation. The angled run especially needs an independent check
+of sensor attitude. Drafts neither change clip locations nor register buildings in Gerardus.
+See the [intersection checks](route-intersections-2026-12.md) before using a pick as control.
+
+The read-only `GET /api/lidar/capture/motion?session_id=…` scans up to 24 hours of indexed
+Pandar40P files for per-second activity. The first read can take a while. The server keeps the
+last session's activity and classic PCAP seek offsets in memory. PCAPNG reads start at the
+file header. Adding `from_ms` and `to_ms` selects a half-open window of up to 1,000 ms.
+The preview counts returns from 1 to 100 m and displays at most 90,000, sampled across the
+window. Sensor coordinates are rounded to centimetres for display. Rounding is no guarantee
+of accuracy. If a file changes, rescan its volume.
+
 ## When motion capture is needed
 
 | Scenario              | Why 7DOF is Needed                                           |

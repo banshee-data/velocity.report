@@ -175,6 +175,8 @@ The [full PDF is available at banshee-data.com](https://banshee-data.com/velocit
 | **p-Capture**        | Record wired Pandar40P packets on iPhone and iPad, recover interrupted recordings, and inspect PCAP arrival rates. [p-Capture guide](tools/ipad-capture/README.md)                                                      |
 | **SF driving game**  | Explore the measured city in `/sf/`, collect intersection emojis against the clock, and see recorded traffic and speed histograms near survey sites -> [driving game](docs/ui/sf-driving-view.md)                       |
 
+In Captures, [review a motion segment](web/README.md#motion-review) alongside an offline map,
+inspect possible stops and save a draft of the route's ends and intermediate positions.
 The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
 Gerardus trajectories, handovers and mapped wall coverage by height.
 The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed

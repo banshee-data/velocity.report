@@ -1,0 +1,1 @@
+- Added [motion review](../../lidar/operations/motion-capture.md#reviewing-a-moving-capture) to Captures. Operators can inspect short lulls alongside the point cloud, mark route ends and intersections on a map and export an unverified draft without changing static clips or Gerardus locations.

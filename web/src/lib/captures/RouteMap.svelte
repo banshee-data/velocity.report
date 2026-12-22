@@ -1,0 +1,425 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { getLocatedClips } from '#lib/api.js';
+	import type * as Leaflet from 'leaflet';
+	import 'leaflet/dist/leaflet.css';
+	import roads from '../../../../public_html/src/geo/sf-survey-arterials.geojson?raw';
+	import coast from '../../../../public_html/src/geo/sf-coastline.geojson?raw';
+	import CloudView from './CloudView.svelte';
+	import { stamp, validPosition, type Anchor, type Cloud } from './motion';
+	import type { Pose } from '#lib/align/pose.js';
+
+	let {
+		points,
+		selected,
+		cloud,
+		pick,
+		seek
+	}: {
+		points: Anchor[];
+		selected?: Pose;
+		cloud?: Cloud;
+		pick: (lat: number, lon: number, label?: string) => void;
+		seek: (ms: number) => void;
+	} = $props();
+	let host: HTMLDivElement;
+	let map = $state.raw<Leaflet.Map>();
+	let L = $state.raw<typeof Leaflet>();
+	let online = $state(false),
+		project = $state(true),
+		revision = $state(0);
+	let streetLayer: Leaflet.LayerGroup | undefined;
+	let message = $state('');
+	let locations = $state.raw<{ name: string; lat: number; lon: number }[]>([]);
+	let intersections: Leaflet.LayerGroup | undefined;
+	function toggleCrossings() {
+		if (!map || !intersections) return;
+		if (map.getZoom() >= 16) intersections.addTo(map);
+		else intersections.remove();
+	}
+	type Crossing = { lat: number; lon: number; street_1: string; street_2: string };
+	let crossings = $state.raw<Crossing[]>([]);
+	let search = $state('');
+	const results = $derived(
+		search.trim()
+			? crossings
+					.filter((c) =>
+						search
+							.toUpperCase()
+							.trim()
+							.split(/\s+/)
+							.every((q) => (c.street_1 + ' ' + c.street_2).toUpperCase().includes(q))
+					)
+					.slice(0, 6)
+			: []
+	);
+	const node = (label: string) => {
+		const el = document.createElement('span');
+		el.textContent = label;
+		return el;
+	};
+	onMount(() => {
+		let disposed = false;
+		let observer: ResizeObserver;
+		void import('leaflet')
+			.then((lib) => {
+				if (disposed) return;
+				L = lib;
+				const m = L.map(host, {
+					preferCanvas: true,
+					maxZoom: 23,
+					minZoom: 2,
+					attributionControl: false
+				}).setView([37.79, -122.425], 13);
+				L.control
+					.attribution({ prefix: false })
+					.addTo(m)
+					.addAttribution('City and County of San Francisco · PDDL');
+				L.control.scale({ imperial: false }).addTo(m);
+				const background = m.createPane('overview');
+				background.style.zIndex = '150';
+				background.style.pointerEvents = 'none';
+				L.geoJSON(JSON.parse(coast), {
+					pane: 'overview',
+					interactive: false,
+					style: { color: '#81bacb', weight: 1, fillColor: '#f1f3f6', fillOpacity: 1 }
+				}).addTo(m);
+				L.geoJSON(JSON.parse(roads), {
+					pane: 'overview',
+					interactive: false,
+					style: { color: '#abbac7', weight: 2 }
+				}).addTo(m);
+				m.on('click', (e) => {
+					const p = e.latlng.wrap();
+					if (validPosition(p.lat, p.lng)) pick(p.lat, p.lng);
+				});
+				m.on('move resize zoom', () => revision++);
+				m.on('zoomend', toggleCrossings);
+				void getLocatedClips()
+					.then((clips) => {
+						if (disposed) return;
+						locations = clips.flatMap((c) => {
+							const y = c.location?.origin_lat,
+								x = c.location?.origin_lon;
+							if (y == null || x == null || !validPosition(y, x)) return [];
+							const name = c.dataset_id || c.description || c.clip_id.slice(0, 8);
+							lib
+								.circleMarker([y, x], {
+									color: '#a35d14',
+									radius: 5,
+									weight: 2,
+									bubblingMouseEvents: false
+								})
+								.bindTooltip(node(name))
+								.on('click', () => m.setView([y, x], 18))
+								.addTo(m);
+							return [{ name, lat: y, lon: x }];
+						});
+					})
+					.catch(() => {
+						/* The offline overview also works with no clip index. */
+					});
+				observer = new ResizeObserver(() => m.invalidateSize());
+				observer.observe(host);
+				map = m;
+			})
+			.catch(() => (message = 'Map unavailable. Coordinates can still be entered below.'));
+		return () => {
+			disposed = true;
+			observer?.disconnect();
+			map?.remove();
+		};
+	});
+	$effect(() => {
+		if (!map || !L || !online) return;
+		const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+			maxNativeZoom: 19,
+			maxZoom: 23,
+			attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+		}).addTo(map);
+		tiles.on(
+			'tileerror',
+			() => (message = 'Street tiles unavailable. Switch off online tiles for the offline map.')
+		);
+		return () => {
+			tiles.remove();
+		};
+	});
+	$effect(() => {
+		if (!map || !L) return;
+		const group = L.layerGroup().addTo(map);
+		L.polyline(
+			points.map((p) => [p.lat, p.lon]),
+			{ color: '#164b94', weight: 3, dashArray: '6 7', interactive: false }
+		).addTo(group);
+		for (const [index, p] of points.entries()) {
+			L.circleMarker([p.lat, p.lon], {
+				radius: 7,
+				color: 'white',
+				fillColor: '#174d96',
+				weight: 2,
+				fillOpacity: 1,
+				bubblingMouseEvents: false
+			})
+				.bindTooltip(node(index + 1 + ' · ' + stamp(p.ms) + ' ' + (p.label || p.kind)))
+				.on('click', () => seek(p.ms))
+				.addTo(group);
+		}
+		return () => {
+			group.remove();
+		};
+	});
+	$effect(() => {
+		if (!map || !selected || !L) return;
+		const center = L.latLng(selected.lat, selected.lon);
+		if (!map.getBounds().pad(-0.1).contains(center) || map.getZoom() < 17)
+			map.setView(center, Math.max(17, map.getZoom()), { animate: false });
+		const pin = L.marker(center, {
+			draggable: true,
+			title: 'Drag sensor position',
+			icon: L.divIcon({ className: 'route-pin', iconSize: [25, 25] })
+		}).addTo(map);
+		pin.on('dragend', () => {
+			const p = pin.getLatLng().wrap();
+			if (validPosition(p.lat, p.lng)) pick(p.lat, p.lng);
+		});
+		return () => {
+			pin.remove();
+		};
+	});
+	const projection = $derived.by(() => {
+		void revision;
+		if (!map || !selected || !project) return;
+		const { x, y } = map.latLngToContainerPoint([selected.lat, selected.lon]);
+		return {
+			x,
+			y,
+			scale:
+				map.options.crs!.scale(map.getZoom()) /
+				(40075016.686 * Math.cos((selected.lat * Math.PI) / 180))
+		};
+	});
+	async function streets(files: FileList | null) {
+		if (!map || !L || !files?.length) return;
+		const group = L.layerGroup();
+		const nodes = new SvelteMap<string, Crossing>();
+		const bounds = L.latLngBounds([]);
+		message = 'Reading local streets…';
+		try {
+			for (const file of Array.from(files)) {
+				const tile = JSON.parse(await file.text());
+				if (!Array.isArray(tile.segments) || !Array.isArray(tile.cross_streets)) throw new Error();
+				for (const road of tile.segments) {
+					for (const line of road.lines) {
+						const path = line.map(([lon, lat]: number[]) => {
+							if (!validPosition(lat, lon)) throw new Error();
+							bounds.extend([lat, lon]);
+							return [lat, lon];
+						});
+						L.polyline(path, { color: '#798fa4', weight: 3 })
+							.bindTooltip(node(String(road.streetname)))
+							.addTo(group);
+					}
+				}
+				for (const c of tile.cross_streets) {
+					if (
+						!validPosition(c.lat, c.lon) ||
+						typeof c.street_1 !== 'string' ||
+						typeof c.street_2 !== 'string'
+					)
+						throw new Error();
+					nodes.set([c.lat, c.lon, ...[c.street_1, c.street_2].sort()].join(':'), c);
+				}
+			}
+			if (!bounds.isValid()) throw new Error();
+			const markers = L.layerGroup();
+			for (const c of nodes.values()) {
+				const label = c.street_1 + ' × ' + c.street_2;
+				L.circleMarker([c.lat, c.lon], {
+					radius: 4,
+					color: '#016968',
+					weight: 2,
+					fillOpacity: 0.5,
+					bubblingMouseEvents: false
+				})
+					.bindTooltip(node(label))
+					.on('click', () => pick(c.lat, c.lon, label))
+					.addTo(markers);
+			}
+			streetLayer?.remove();
+			streetLayer = group.addTo(map);
+			crossings = [...nodes.values()];
+			intersections?.remove();
+			intersections = markers;
+			map.fitBounds(bounds, { maxZoom: 18, animate: false });
+			toggleCrossings();
+			message = '';
+		} catch {
+			message = 'Select Gerardus street JSON tiles with road lines and crossings.';
+		}
+	}
+</script>
+
+<div class="frame">
+	<div class="host" bind:this={host}></div>
+	{#if projection && selected}<CloudView
+			{cloud}
+			overlay={projection}
+			heading={selected.headingDeg}
+		/>{/if}
+	<div class="buttons">
+		<button
+			onclick={() => {
+				if (!map || !L) return;
+				if (points.length)
+					map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), {
+						padding: [28, 28],
+						maxZoom: 19
+					});
+				else map.setView([37.79, -122.425], 13);
+			}}
+		>
+			Fit route
+		</button>
+		<label><input type="checkbox" bind:checked={project} /> Project scan</label>
+	</div>
+	{#if !selected}<div class="guide">Click to place the sensor at this time</div>{/if}
+</div>
+<div class="sources">
+	{#if locations.length}
+		<select
+			aria-label="Pan to a located clip"
+			onchange={(e) => {
+				const loc = locations[+e.currentTarget.value];
+				if (loc) map?.setView([loc.lat, loc.lon], 18);
+				e.currentTarget.value = '';
+			}}
+		>
+			<option value="">Pan to a located clip</option>
+			{#each locations as loc, i (loc)}<option value={i}>{loc.name}</option>{/each}
+		</select>
+	{/if}
+	<label class="file">
+		Load local streets<input
+			type="file"
+			multiple
+			accept=".json"
+			onchange={(e) => {
+				void streets(e.currentTarget.files);
+			}}
+		/>
+	</label>
+	<label>
+		<input type="checkbox" bind:checked={online} /> Send map area to OpenStreetMap for tiles
+	</label>
+	{#if crossings.length}
+		<input
+			class="search"
+			type="search"
+			bind:value={search}
+			placeholder="Find among {crossings.length} intersections"
+			aria-label="Find intersection"
+		/>
+		{#each results as c (c)}
+			<button
+				onclick={() => {
+					pick(c.lat, c.lon, c.street_1 + ' × ' + c.street_2);
+					search = '';
+				}}
+			>
+				{c.street_1} × {c.street_2}
+			</button>
+		{/each}
+	{/if}
+	{#if message}<span role="status">{message}</span>{/if}
+</div>
+
+<style>
+	.frame {
+		height: var(--pane-height);
+		position: relative;
+		isolation: isolate;
+	}
+	.host {
+		height: 100%;
+		background: #d1e8f0;
+	}
+	.host :global(.route-pin) {
+		border-radius: 100%;
+		border: 3px solid #be3653;
+		box-shadow: 0 0 0 2px white;
+		background: #ffffff22;
+	}
+	.buttons,
+	.guide {
+		position: absolute;
+		z-index: 450;
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		right: 12px;
+		top: 12px;
+	}
+	.buttons > *,
+	.guide,
+	.file,
+	.sources button {
+		border: 1px solid #c5d1de;
+		color: #1a3a52;
+		background: white;
+		border-radius: 6px;
+		padding: 5px 8px;
+		cursor: pointer;
+		font-weight: 550;
+		font-size: 12px;
+	}
+	.guide {
+		top: auto;
+		bottom: 30px;
+		pointer-events: none;
+		left: 50%;
+		right: auto;
+		transform: translateX(-50%);
+		white-space: nowrap;
+		box-shadow: 0 2px 8px #18253022;
+	}
+	.sources {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+		padding: 9px 13px;
+		font-size: 12px;
+	}
+	select {
+		max-width: 100%;
+		border: 1px solid #c5d1de;
+		border-radius: 6px;
+		padding: 5px;
+	}
+	.file {
+		position: relative;
+		overflow: hidden;
+	}
+	.file:focus-within {
+		outline: 2px solid teal;
+	}
+	.file input {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		width: 100%;
+		cursor: pointer;
+	}
+	.search {
+		flex: 1 1 100%;
+		border: 1px solid #91a9bb;
+		border-radius: 6px;
+		padding: 6px;
+	}
+	input {
+		vertical-align: middle;
+		accent-color: #087574;
+	}
+</style>
