@@ -209,8 +209,8 @@ has no installation. Use a common Git path without spaces for the Make includes.
 The Make profile checks its explicit goal lists before parallel prerequisites. Its
 default estimate is 12 GiB internally, including 2 GiB in a linked checkout. Increase
 `AGENT_INTERNAL_GIB` and `AGENT_LINKED_GIB` for larger jobs. Declare `AGENT_LIDAR_GIB` for
-direct evidence goals. Those goals have an admission check only: the managed
-launcher rejects `dev-go`, `dev-go-lidar`, `dev-go-lidar-trace`, `dev-go-lidar-both`,
+direct LiDAR and scene goals, which have admission checks only. The ordinary
+unwrapped `dev-go` is not checked. The managed launcher rejects `dev-go`, `dev-go-lidar`, `dev-go-lidar-trace`, `dev-go-lidar-both`,
 `scene-assets` and `scene-variants`. The server targets detach the actual writer,
 and the scene targets ask a separate server to replay; pausing the launcher
 would not pause those writes. Do not treat an admission-only run as supervised.
@@ -226,7 +226,8 @@ The macOS profile and the launcher reuse the account's Go build and module cache
 pnpm store and pip download cache. A central `~/.cache/velocity-report/agent-build/`
 directory holds Go temporary files and checkout-specific native products. The checkout
 path determines the native slot. macOS builds, macOS tests and both iOS projects have
-separate directories. Older Makefiles with literal Xcode paths still use their original
+separate directories. `make dev-mac` builds and runs the Debug product in the
+configured visualiser directory. Older Makefiles with literal Xcode paths still use their original
 directories. Avoid concurrent writers to a slot. Keep old caches and outputs until
 reviewed. A changed destination saves future duplication without reclaiming old bytes.
 

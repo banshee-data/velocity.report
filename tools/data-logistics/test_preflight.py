@@ -243,6 +243,39 @@ class PreflightTests(unittest.TestCase):
                 self.assertNotEqual(run.returncode, 0)
                 self.assertIn("cannot supervise the evidence writer", run.stderr)
 
+    def test_dev_mac_launches_the_configured_debug_product(self):
+        makefile = Path(__file__).resolve().parents[2] / "Makefile"
+        cache_dir = self.root / "agent-build/native/test-key/visualiser"
+        for configured, expected in (
+            ([], "tools/visualiser-macos/build"),
+            ([f"VISUALISER_BUILD_DIR={cache_dir}"], str(cache_dir)),
+        ):
+            with self.subTest(configured=configured):
+                # -n prints the launch recipe without stopping or opening an
+                # app; MAKE=: prevents recursion into the Xcode build.
+                run = subprocess.run(
+                    [
+                        "make",
+                        "-n",
+                        "-f",
+                        str(makefile),
+                        "dev-mac",
+                        "MAKE=:",
+                        "MAC_CONFIG=Release",
+                        *configured,
+                    ],
+                    cwd=self.root,
+                    capture_output=True,
+                    text=True,
+                    env={"PATH": "/usr/bin:/bin", "HOME": str(self.root)},
+                )
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn(": build-mac MAC_CONFIG=Debug", run.stdout)
+                self.assertEqual(
+                    run.stdout.strip().splitlines()[-1],
+                    f'"{expected}/Build/Products/Debug/VelocityVisualiser.app/Contents/MacOS/VelocityVisualiser"',
+                )
+
     def test_lock_contention_and_low_disk_never_launch(self):
         with patch.object(
             pf.watch, "supervise", return_value=0

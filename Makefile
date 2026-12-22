@@ -1068,7 +1068,7 @@ dev-mac:
 	@$(MAKE) proto-gen-swift
 	@$(MAKE) build-mac MAC_CONFIG=Debug
 	@echo "Starting visualiser (Debug — stdout logging enabled)..."
-	@$(VISUALISER_DIR)/build/Build/Products/Debug/VelocityVisualiser.app/Contents/MacOS/VelocityVisualiser
+	@"$(VISUALISER_BUILD_DIR)/Build/Products/Debug/VelocityVisualiser.app/Contents/MacOS/VelocityVisualiser"
 
 dmg-mac:
 	@if [ ! -d "$(VISUALISER_APP)" ]; then \
