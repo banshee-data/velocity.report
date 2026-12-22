@@ -48,6 +48,10 @@ class PreflightTests(unittest.TestCase):
         self.stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         self.stack.enter_context(patch.object(pf, "LIDAR", self.root))
         self.stack.enter_context(patch.object(pf, "STATE", self.root))
+        # Model the intended internal checkout independently of the host mount layout.
+        self.stack.enter_context(
+            patch.object(pf, "external_checkout", return_value=False)
+        )
         self.usage = self.stack.enter_context(patch.object(pf.shutil, "disk_usage"))
         self.usage.return_value.free = 52 * pf.GIB
 
