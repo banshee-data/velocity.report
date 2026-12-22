@@ -20,6 +20,13 @@ This plan evaluates joining track fragments across occlusion using lane and temp
   lane map C2 and C3 ask for, and the street painter its authoring tool)
 - **Canonical:** [Dong2026 review](../lidar/operations/dong2026-lane-stitching-review.md)
 
+## Offline comparison
+
+The [Marina intersection audit](../lidar/operations/marina-intersection-movements.md)
+supplies a geometry-only comparison for the lane-constrained experiment. Run it on the
+same full-rate part and review every proposed join alongside the raw IDs. It leaves
+the lane-constrained design and its adoption criteria open.
+
 ## Motivation
 
 A vehicle hidden behind another vehicle stops returning points, its track coasts and expires,

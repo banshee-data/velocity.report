@@ -8,6 +8,13 @@ the existing 3D view and replay timeline.
 - **Prototype:** [Run comparison mock-up source](../ui/design/lidar-run-comparison.html)
 - **Related:** [Visualiser workflow audit](../ui/visualiser/workspace-ux-audit.md), [immutable run configs](../lidar/operations/immutable-run-config.md) and [tracker update index](../lidar/operations/tracker-update-index.md)
 
+## Reviewing identity breaks
+
+The [Marina split review](../lidar/operations/marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser)
+uses this browser and playhead to inspect offline link decisions, compare possible
+successors and check whether a candidate run retains one observed ID. Reviewers can
+export the evidence for a case or apply the same Swift scan to a recording in batch.
+
 ## Workspace
 
 Use the existing main Metal view and playback controls as the comparison workspace. **Compare**

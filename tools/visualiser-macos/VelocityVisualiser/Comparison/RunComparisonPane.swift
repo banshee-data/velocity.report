@@ -83,6 +83,9 @@ struct RunComparisonPane: View {
 
                     Divider()
 
+                    SplitReviewPane(comparison: comparison)
+                    Divider()
+
                     if comparison.mode == .delta {
                         RunComparisonVariables(comparison: comparison)
                         Divider()

@@ -38,6 +38,7 @@ func TestDispatchRouting(t *testing.T) {
 		{"no args prints help", "velocity", nil, 0},
 		{"help", "velocity", []string{"help"}, 0},
 		{"help flag", "velocity", []string{"--help"}, 0},
+		{"scene movement help", "velocity", []string{"scene", "movements", "--help"}, 0},
 		{"version", "velocity", []string{"version"}, 0},
 		{"version flag", "velocity", []string{"--version"}, 0},
 		{"short version flag", "velocity", []string{"-v"}, 0},
@@ -63,7 +64,7 @@ func TestDispatchRouting(t *testing.T) {
 
 func TestDispatchHelpMentionsNamespaces(t *testing.T) {
 	_, stdout, _ := runDispatch(t, "velocity", nil)
-	for _, ns := range []string{"serve", "device", "lidar", "data", "report", "tune", "experiments", "version"} {
+	for _, ns := range []string{"serve", "device", "lidar", "data", "report", "tune", "experiments", "scene", "movements", "version"} {
 		if !strings.Contains(stdout, ns) {
 			t.Errorf("top-level help missing namespace %q\nhelp:\n%s", ns, stdout)
 		}

@@ -73,6 +73,15 @@ geometry. In **Delta**, select an A track and confirm a B candidate in
 to reverse the signed difference. The browser explains gaps and unavailable
 pairings. [Position and jitter definitions](../../docs/plans/lidar-visualiser-run-comparison-plan.md#native-delta-and-variables).
 
+### Investigating split tracks
+
+In **Compare → Split review**, open an A movement audit or scan the local filter
+record. Inspect rejected links and nearby alternatives, then jump to the last and
+first observed rotations on the shared timeline. Load reconstructed counts to
+filter by loss and recovery of returns. Compare B's observed identities with its
+offline decision. The [Marina workflow and batch commands](../../docs/lidar/operations/marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser)
+use the same checks as the viewer.
+
 ### Labelling tracks
 
 1. Click on a track in the 3D view to select it

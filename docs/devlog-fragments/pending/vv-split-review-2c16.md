@@ -1,0 +1,1 @@
+- Added split review to VelocityVisualiser and shared its scanner with a batch command. The [Marina comparison](../../lidar/operations/marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser) reproduced 250 cluster observations and found that five rejected pairs also showed a sharp loss and recovery of returns.
