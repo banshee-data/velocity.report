@@ -105,7 +105,8 @@ def broadway(config, root, prior):
 def chart(groups, cfg, destination):
     from matplotlib import pyplot as plt
 
-    fig, axes = plt.subplots(len(groups), 1, figsize=(12, 9.4))
+    fig, axes = plt.subplots(len(groups), 1, figsize=(12, 9.4), squeeze=False)
+    axes = axes[:, 0]
     fig.subplots_adjust(left=0.20, bottom=0.12, top=0.84, right=0.96, hspace=0.34)
     fig.text(
         0.04,
@@ -117,7 +118,8 @@ def chart(groups, cfg, destination):
     fig.text(
         0.04,
         0.895,
-        "Each mark is one visit, in capture order. The height shows the share of test points within 50 cm of a wall.",
+        "Each mark is one visit, in capture order. Height shows the share of test points within 50 cm of a wall.\n"
+        "Crosses above the plot indicate visits without a fine-grid score.",
         size=11,
     )
     labels = [
@@ -127,8 +129,13 @@ def chart(groups, cfg, destination):
     ]
     hues = ["#9aafbb", "#2663a0", "#008257"]
     for ax, (key, rows) in zip(axes, groups.items(), strict=True):
+        scored = [
+            i
+            for i, row in enumerate(rows)
+            if row["arms"].get("fine", {}).get("held") is not None
+        ]
         for j, label in enumerate(labels):
-            ids = [i for i, r in enumerate(rows) if sum(screened(r["arms"], cfg)) == j]
+            ids = [i for i in scored if sum(screened(rows[i]["arms"], cfg)) == j]
             ax.scatter(
                 np.array(ids) + 1,
                 [rows[i]["arms"]["fine"]["held"] * 100 for i in ids],
@@ -140,6 +147,21 @@ def chart(groups, cfg, destination):
                 linewidths=0.65,
                 zorder=3,
             )
+        # Missing scores have no position on the percentage scale. Put them
+        # just above it in axis-relative coordinates, retaining visit indices.
+        unscored = [i for i in range(len(rows)) if i not in scored]
+        ax.scatter(
+            np.array(unscored) + 1,
+            np.full(len(unscored), 1.04),
+            transform=ax.get_xaxis_transform(),
+            clip_on=False,
+            s=44,
+            c="#64747c",
+            marker="x",
+            label="Unattempted / no fine-grid score",
+            linewidths=1.3,
+            zorder=3,
+        )
         ax.set_xlim(0.5, max(map(len, groups.values())) + 0.5)
         ax.set_ylim(0, 100)
         ax.set_yticks([0, 50, 100], ["0", "50", "100%"])
@@ -164,9 +186,8 @@ def chart(groups, cfg, destination):
         if ax != axes[-1]:
             ax.tick_params(labelbottom=False)
     axes[-1].set_xlabel("Visit number within source")
-    axes[-1].legend(
-        loc="upper center", ncol=3, bbox_to_anchor=(0.4, -0.94), frameon=False
-    )
+    handles, legend_labels = axes[-1].get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="lower center", ncol=4, frameon=False)
     with destination.open("xb") as f:
         fig.savefig(f, format="png", dpi=160)
     plt.close(fig)

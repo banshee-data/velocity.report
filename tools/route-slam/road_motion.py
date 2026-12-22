@@ -8,8 +8,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from probe import fit_plane
-from replay import digest, require_digest
-from stream import points
+from replay import digest
+from stream import points, require_replay_receipt
 
 
 def level(up):
@@ -102,8 +102,7 @@ def direction_check(t, f, r, axis, side):
 
 
 def assess(path, cfg, output):
-    receipt = json.loads(path.with_suffix(".json").read_text())
-    require_digest(path, receipt["poses_sha256"])
+    receipt = require_replay_receipt(path)
     with np.load(path) as z:
         data = dict(z)
     axis, count = floor_axis(data, cfg)

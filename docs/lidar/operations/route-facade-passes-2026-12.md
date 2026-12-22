@@ -181,6 +181,9 @@ Fit packet time against unwrapped angle, iterating a median-based outlier cut. R
 settled fit, at least 75% retained, 98–102 ms period and ≤0.5 ms retained RMS. Apply the
 repository angle and firetime corrections. This is an independent diagnostic reader with
 stricter continuity tests than the LAS export. It neither repairs packets nor fills poses.
+Subsequent raw-sample readers require the cached pose/sample file and both decoder calibration
+file hashes to match the review receipt; a changed table requires regeneration instead of mixing
+points decoded with different calibrations.
 
 KISS-ICP uses a 2.5–60 m range, 60 cm map voxels, every fifth block for pose estimation and
 per-return deskew. Repeat backwards with reversed firing phase. Reset the local map after

@@ -19,7 +19,16 @@ from probe import (
     sample_cloud,
 )
 from replay import command, digest
-from stream import BLOCK, PACKET, batches, clock, points, predict_skips, rotations
+from stream import (
+    BLOCK,
+    PACKET,
+    batches,
+    clock,
+    points,
+    predict_skips,
+    require_replay_receipt,
+    rotations,
+)
 
 CONFIG = Path(__file__).resolve().parents[2] / "config/experiments/route-slam"
 SETTINGS = json.loads((CONFIG / "local-walls.json").read_text())
@@ -51,6 +60,43 @@ def test_pinned_export_and_parked_intervals(tmp_path):
     cmd = command("gerardus", tmp_path, "lombard", case, tmp_path / "out", terrain)
     assert cmd.index("--trees-endpoint") < cmd.index("slam")
     assert cmd[cmd.index("--trees-endpoint") + 1] == ""
+
+
+def test_raw_replay_rejects_changed_decoder_calibration(tmp_path, monkeypatch):
+    import stream
+    from links import raw_scans
+    from road_motion import assess
+
+    path = tmp_path / "raw.npz"
+    path.write_bytes(b"cached raw samples")
+    angles, firetime = tmp_path / "angles.csv", tmp_path / "firetime.csv"
+    angles.write_text("original angles")
+    firetime.write_text("original firetime")
+    monkeypatch.setattr(stream, "ANGLES", angles)
+    monkeypatch.setattr(stream, "FIRE", firetime)
+    receipt = dict(
+        review_only=True,
+        poses_sha256=digest(path),
+        angles=digest(angles),
+        firetime=digest(firetime),
+    )
+    path.with_suffix(".json").write_text(json.dumps(receipt))
+    assert require_replay_receipt(path) == receipt
+    angles.write_text("changed angles")
+    with pytest.raises(ValueError, match="fingerprint"):
+        require_replay_receipt(path)
+    # These entry points used to decode the cache under the new table.
+    with pytest.raises(ValueError, match="fingerprint"):
+        list(raw_scans(tmp_path, ["raw"], {}, 0.35))
+    with pytest.raises(ValueError, match="fingerprint"):
+        assess(path, {}, tmp_path)
+    angles.write_text("original angles")
+    firetime.write_text("changed firetime")
+    with pytest.raises(ValueError, match="fingerprint"):
+        require_replay_receipt(path)
+    firetime.write_text("original firetime")
+    with pytest.raises(ValueError, match="review-only"):
+        require_replay_receipt(path, receipt | {"review_only": False})
 
 
 def test_packet_layout_and_firing_time(tmp_path):
@@ -368,9 +414,10 @@ def test_joint_gate_fails_closed_and_counts_visits_once_per_node():
     assert screened(arms, cfg) == (False, False)
 
 
-def test_visit_table_indexes_chart_and_keeps_empty_search(tmp_path):
+def test_visit_table_indexes_chart_and_keeps_empty_search(tmp_path, monkeypatch):
     import csv
-    from audit import visit_table
+    from matplotlib import pyplot as plt
+    from audit import chart, visit_table
 
     cfg = recipe("intersections")
     arm = dict(passed=True, pose=[1, 2, 3], held=0.5, separation=1.5, kerb=None)
@@ -384,11 +431,38 @@ def test_visit_table_indexes_chart_and_keeps_empty_search(tmp_path):
         test_n=100,
         low_n=0,
     )
-    groups = {"example": [row, dict(row, arms=dict(medium=arm, fine=arm))]}
+    failed = dict(arm, passed=False, held=0)
+    groups = {
+        "example": [
+            row,
+            dict(row, arms=dict(medium=arm, fine=arm)),
+            dict(row, arms=dict(medium=failed, fine=failed)),
+        ]
+    }
+    figures = []
+    subplots = plt.subplots
+
+    def remember(*args, **kwargs):
+        fig, axes = subplots(*args, **kwargs)
+        figures.append(fig)
+        return fig, axes
+
+    monkeypatch.setattr(plt, "subplots", remember)
+    image = tmp_path / "visits.png"
+    chart(groups, cfg, image)
+    assert image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    (ax,) = figures[0].axes
+    failed_marks, agreed_marks, _, missing_marks = ax.collections
+    np.testing.assert_allclose(failed_marks.get_offsets(), [[3, 0]])
+    np.testing.assert_allclose(agreed_marks.get_offsets(), [[2, 50]])
+    np.testing.assert_allclose(missing_marks.get_offsets(), [[1, 1.04]])
+    assert missing_marks.get_offset_transform() == ax.get_xaxis_transform()
+    assert missing_marks.get_offset_transform() != ax.transData
+    assert "Unattempted" in missing_marks.get_label()
     path = tmp_path / "visits.csv"
     visit_table(groups, cfg, path)
     with path.open() as stream:
-        first, second = csv.DictReader(stream)
+        first, second, third = csv.DictReader(stream)
     assert (
         first["visit"] == "1"
         and first["fine_held"] == ""
@@ -396,6 +470,7 @@ def test_visit_table_indexes_chart_and_keeps_empty_search(tmp_path):
     )
     assert second["visit"] == "2" and second["fine_yaw_deg"] == "3"
     assert second["two_grids"] == "True" and second["kerb_control"] == "False"
+    assert third["visit"] == "3" and third["fine_held"] == "0"
     with pytest.raises(FileExistsError):
         visit_table(groups, cfg, path)
 

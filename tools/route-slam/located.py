@@ -11,6 +11,7 @@ from native import run, site
 from probe import sample_cloud
 from replay import digest, require_digest
 from road_motion import level
+from stream import require_replay_receipt
 
 
 def agreement(fits, cfg):
@@ -107,8 +108,11 @@ def visits(name, end, city, cfg, settings, raw, root, variant=None):
     road = read(root / "road-check" / (name + ".json"))
     centre, yaw = placement(link, native, cfg, road["normal"], settings["origin"])
     index = link["source"]["frame"]
-    require_digest(raw / (name + ".npz"), road["source_sha256"])
-    if link["source"]["source"] != road["source_sha256"]:
+    receipt = require_replay_receipt(raw / (name + ".npz"))
+    if (
+        receipt["poses_sha256"] != road["source_sha256"]
+        or link["source"]["source"] != road["source_sha256"]
+    ):
         raise ValueError("Endpoint and road poses use different odometry")
     with np.load(raw / (name + ".npz")) as data:
         d = dict(data)

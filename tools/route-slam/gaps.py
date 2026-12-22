@@ -14,7 +14,7 @@ from junctions import read
 from links import compare, raised, surfaces
 from probe import sample_cloud
 from replay import digest, require_digest
-from stream import accepted
+from stream import accepted, require_replay_receipt
 
 
 def sides(t, gap, cfg):
@@ -105,9 +105,8 @@ def run(recipe, captures, root, alternatives=None):
     grid = recipe.with_name(cfg["grid"] + ".json")
     name = cfg["session"]
     source = root / cfg["grid"] / (name + ".npz")
-    receipt = read(source.with_suffix(".json"))
+    receipt = require_replay_receipt(source)
     require_digest(grid, receipt["config_sha256"])
-    require_digest(source, receipt["poses_sha256"])
     with np.load(source) as z:
         poses, times = z["forward"], z["times"]
     groups = list(

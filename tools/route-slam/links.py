@@ -13,7 +13,7 @@ from junctions import different, lattice, proposals, read, stationary, station_p
 from probe import fit_plane, sample_cloud
 from replay import digest, require_digest
 from road_motion import level
-from stream import points
+from stream import points, require_replay_receipt
 
 
 def raised(cloud, cfg, plane=None):
@@ -194,9 +194,8 @@ def archived(volume, settings, manifest):
 
 def raw_scans(raw, sessions, cfg, gap):
     for name in sessions:
-        sha = read(raw / (name + ".json"))["poses_sha256"]
         file = raw / (name + ".npz")
-        require_digest(file, sha)
+        sha = require_replay_receipt(file)["poses_sha256"]
         with np.load(file) as z:
             d = dict(z)
         saved = d["saved"]

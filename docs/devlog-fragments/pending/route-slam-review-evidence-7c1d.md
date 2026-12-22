@@ -1,0 +1,1 @@
+- Require replay and decoder-table fingerprints in downstream route review, and show unattempted intersection visits without assigning a fine-grid score. Added synthetic regressions without changing published geometry or the archived measurements.

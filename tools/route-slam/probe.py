@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 
 from facades import score_cells
-from replay import digest, require_digest
-from stream import ANGLES, FIRE, accepted, points
+from replay import digest
+from stream import accepted, points, require_replay_receipt
 
 
 def fit_plane(xyz, rng, up=None):
@@ -266,10 +266,7 @@ def closer_views(data, directory, source, name, receipt, step):
 
 
 def probe(path, config, source_sha, close=None):
-    receipt = json.loads(path.with_suffix(".json").read_text())
-    require_digest(path, receipt["poses_sha256"])
-    require_digest(ANGLES, receipt["angles"])
-    require_digest(FIRE, receipt["firetime"])
+    receipt = require_replay_receipt(path)
     if receipt["config_sha256"] != source_sha:
         raise ValueError("Wrong input recipe")
     with np.load(path, allow_pickle=False) as z:

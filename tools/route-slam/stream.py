@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from replay import digest
+from replay import digest, require_digest
 
 CAL = (
     Path(__file__).resolve().parents[2]
@@ -32,6 +32,18 @@ PACKET = np.dtype(
 BLOCK = np.dtype(
     [("mark", "<u2"), ("az", "<u2"), ("channel", [("d", "<u2"), ("i", "u1")], 40)]
 )
+
+
+def require_replay_receipt(path, receipt=None):
+    """Validate cached raw samples and the decoder calibration before reuse."""
+    if receipt is None:
+        receipt = json.loads(path.with_suffix(".json").read_text())
+    if not receipt.get("review_only"):
+        raise ValueError("Expected review-only replay")
+    require_digest(path, receipt["poses_sha256"])
+    require_digest(ANGLES, receipt["angles"])
+    require_digest(FIRE, receipt["firetime"])
+    return receipt
 
 
 def batches(files, hashes):

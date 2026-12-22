@@ -9,9 +9,9 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 from junctions import read
-from replay import digest, require_digest
+from replay import digest
 from road_motion import level
-from stream import points
+from stream import points, require_replay_receipt
 
 
 def estimate(cloud, axis, cfg):
@@ -165,8 +165,7 @@ if __name__ == "__main__":
     source = args.raw if args.grid == "raw" else args.root / args.grid
     for name in cfg["sessions"]:
         path = source / (name + ".npz")
-        receipt = read(path.with_suffix(".json"))
-        require_digest(path, receipt["poses_sha256"])
+        receipt = require_replay_receipt(path)
         baseline = read(args.raw / (name + ".json"))
         if any(
             receipt[k] != baseline[k]

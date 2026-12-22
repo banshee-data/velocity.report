@@ -9,13 +9,14 @@ from scipy.spatial import cKDTree
 
 from links import compare, raised, surfaces
 from junctions import read
-from replay import digest, require_digest
+from replay import digest
 from probe import sample_cloud
+from stream import require_replay_receipt
 
 
 def scenes(root, raw, name, cfg, settings):
     path = raw / (name + ".npz")
-    require_digest(path, read(path.with_suffix(".json"))["poses_sha256"])
+    require_replay_receipt(path)
     with np.load(path) as z:
         data = dict(z)
     saved, times = data["saved"], data["times"]
