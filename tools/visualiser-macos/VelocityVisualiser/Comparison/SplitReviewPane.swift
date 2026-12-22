@@ -164,6 +164,19 @@ struct SplitReviewPane: View {
                 Text("Recovery · " + shadow.reason.replacingOccurrences(of: "_", with: " ")).bold()
                     .foregroundStyle(.purple).accessibilityIdentifier("split-shadow")
                 if let projection = item.projection { Text(projection) }
+                if let method = shadow.method {
+                    Text(method == "curve" ? "Curved path" : "Body continuity")
+                    if let reverse = shadow.reverse {
+                        Text(
+                            String(
+                                format: "Forward %.2f m · reverse %.2f m", shadow.original, reverse)
+                        )
+                    }
+                    if let bend = shadow.bend { Text(String(format: "Local bend %+.1f°", bend)) }
+                    if let radius = shadow.radius {
+                        Text(String(format: "Estimated radius %.1f m", radius))
+                    }
+                }
                 if let settled = shadow.settled {
                     Text(
                         String(

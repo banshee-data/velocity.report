@@ -3,7 +3,7 @@ import Foundation
 // Compact display keys are local to a scene. Resolve them from the observed
 // lifetime and handoff distance only after checking the source fingerprint.
 struct SplitAudit: Decodable, Sendable {
-    struct Header: Decodable {
+    struct Header: Decodable, Equatable, Sendable {
         private enum CodingKeys: String, CodingKey {
             case startNs = "start_ns"
             case sourceVrlogSha256 = "source_vrlog_sha256"
@@ -18,7 +18,10 @@ struct SplitAudit: Decodable, Sendable {
     }
     struct Shadow: Codable, Sendable {
         private enum CodingKeys: String, CodingKey {
-            case reason
+            case reason, method
+            case reverse = "reverse_error_m"
+            case bend = "bend_deg"
+            case radius = "radius_m"
             case original = "original_error_m"
             case settled = "settled_error_m"
             case lateral = "lateral_error_m"
@@ -26,6 +29,8 @@ struct SplitAudit: Decodable, Sendable {
             case progress = "early_progress_ratio"
         }
         let reason: String
+        let method: String?
+        let reverse, bend, radius: Double?
         let original: Double
         let settled, lateral, area, progress: Double?
     }
@@ -52,7 +57,7 @@ struct SplitAudit: Decodable, Sendable {
         var shadow: Shadow? = nil
         var competitor: Competitor? = nil
     }
-    struct Raw: Decodable, Sendable {
+    struct Raw: Decodable, Sendable, Equatable {
         private enum CodingKeys: String, CodingKey {
             case ids
             case startS = "start_s"
@@ -83,6 +88,7 @@ struct SplitAudit: Decodable, Sendable {
     let raw, passages: [Raw]
     let candidates: [Decision]
     var projections: [Raw] = []
+    var arm: String? = nil
 
     static func open(_ url: URL, recording: ComparisonRecording) throws -> Self {
         let scope = url.startAccessingSecurityScopedResource()
@@ -105,12 +111,13 @@ extension SplitAudit {
     // Go emits null for empty slices. Require the keys so a truncated
     // report cannot turn missing decisions into apparent rejections.
     private enum Keys: String, CodingKey {
-        case method, intersection, header, raw, passages, candidates
+        case arm, method, intersection, header, raw, passages, candidates
         case projections = "shadow_passages"
     }
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Keys.self)
         method = try box.decode(String.self, forKey: .method)
+        arm = try box.decodeIfPresent(String.self, forKey: .arm)
         intersection = try box.decode(Junction.self, forKey: .intersection)
         header = try box.decode(Header.self, forKey: .header)
         raw = try box.decode([Raw]?.self, forKey: .raw) ?? []
@@ -513,6 +520,45 @@ enum SplitFilter: String, CaseIterable {
         case .linked: return item.reason == "linked"
         case .missed: return item.reason == "not_screened"
         case .all: return true
+        }
+    }
+}
+
+// All arms must describe the same frames, fragments and baseline edges.
+// This permits one native binding pass even on large filter records.
+extension SplitAudit {
+    static let studyArms = ["baseline", "recovery_competitor", "body", "curve"]
+    func validateStudyArm(_ other: Self, named expected: String) throws {
+        guard arm == "baseline", other.arm == expected, header == other.header,
+            intersection == other.intersection, raw == other.raw, passages == other.passages,
+            candidates.count == other.candidates.count,
+            zip(candidates, other.candidates).allSatisfy({ a, b in
+                a.from == b.from && a.to == b.to && a.decision == b.decision && a.atS == b.atS
+                    && a.gapS == b.gapS && a.distanceM == b.distanceM
+            })
+        else { throw SplitIssue.wrongAudit }
+    }
+
+    struct StudyRow: Encodable {
+        let arm, from, to, baseline: String
+        let linked, bound: Bool
+        let movement: String?
+        let shadow: Shadow?
+        let competitor: Competitor?
+    }
+
+    func studyRows(bound: Set<[String]>) throws -> [StudyRow] {
+        guard let arm else { throw SplitIssue.wrongAudit }
+        var movement: [String: String] = [:]
+        for m in passages + projections { for id in m.ids { movement[id] = m.label } }
+        return candidates.compactMap { c in
+            let selected = c.decision == "linked" || c.shadow?.reason == "would_link"
+            guard selected || c.competitor != nil else { return nil }
+            let linked = selected && c.competitor == nil
+            return StudyRow(
+                arm: arm, from: c.from, to: c.to, baseline: c.decision, linked: linked,
+                bound: bound.contains([c.from, c.to]), movement: linked ? movement[c.from] : nil,
+                shadow: c.shadow, competitor: c.competitor)
         }
     }
 }

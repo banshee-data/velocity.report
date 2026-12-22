@@ -8,7 +8,7 @@ import Foundation
         do { try await review() } catch {
             let message =
                 error is Failure
-                ? "Usage: vv-splits A [--audit FILE] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
+                ? "Usage: vv-splits A [--study DIR | --audit FILE] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
                 : error.localizedDescription
             FileHandle.standardError.write(Data((message + "\n").utf8))
             exit(1)
@@ -21,6 +21,7 @@ import Foundation
             return URL(fileURLWithPath: value)
         }
         var audit: URL?
+        var study: URL?
         var folder: URL?
         var other: URL?
         var counts: URL?
@@ -30,6 +31,7 @@ import Foundation
         let directory = try next()
         while let flag = args.popFirst() {
             switch flag {
+            case "--study": study = try next()
             case "--audit": audit = try next()
             case "--b": folder = try next()
             case "--b-audit": other = try next()
@@ -50,6 +52,30 @@ import Foundation
         func scan(_ url: URL, report: URL?) throws -> SplitScan {
             let a = try ComparisonRecording(directory: url)
             return try SplitScan.read(directory: url, headerSHA: a.headerSHA, report: report)
+        }
+        if let study {
+            guard audit == nil, folder == nil, counts == nil, !requests, filter == .priority else {
+                throw Failure.usage
+            }
+            let recording = try ComparisonRecording(directory: directory)
+            func path(_ arm: String) -> URL { study.appendingPathComponent(arm + ".json") }
+            let base = try SplitAudit.open(path("baseline"), recording: recording)
+            let native = try scan(directory, report: path("baseline"))
+            let bound = Set(
+                native.cases.compactMap { item in item.decision.map { [$0.from, $0.to] } })
+            var rows = [SplitAudit.StudyRow]()
+            for arm in SplitAudit.studyArms {
+                let report = try SplitAudit.open(path(arm), recording: recording)
+                try base.validateStudyArm(report, named: arm)
+                rows += try report.studyRows(bound: bound)
+            }
+            let controls = study.appendingPathComponent("controls.json")
+            let unresolved = try await recording.checkControls(controls, baseline: base)
+            FileHandle.standardError.write(Data("Unresolved turn examples: \(unresolved)\n".utf8))
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            for row in rows { print(String(decoding: try encoder.encode(row), as: UTF8.self)) }
+            return
         }
         let a = try scan(directory, report: audit)
         let rows = a.cases.filter(filter.includes)

@@ -168,7 +168,7 @@ func TestMovementReader(t *testing.T) {
 	j := l8analytics.Intersection{Radius: 13}
 	invalid := func() {
 		t.Helper()
-		if err := movementReport(dir, j, io.Discard, ""); err == nil {
+		if err := movementReport(dir, j, io.Discard, "", "", l5tracks.TurnPolicy{}); err == nil {
 			t.Fatal("partial report accepted")
 		}
 	}
@@ -282,6 +282,40 @@ func TestShadowCommand(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"decision":"linked","recording":"`+h.SourceVRLOGSHA256+`"}`), 0600); err != nil || run() != 0 {
 		t.Fatal("shadow", err)
 	}
+	config := "../../../config/experiments/passage/study.json"
+	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "bogus"} {
+		args := []string{"--x", "0", "--y", "0", "--passage-study", config, "--arm", arm}
+		var out bytes.Buffer
+		if arm != "baseline" {
+			if movementsMain(append(args, part), io.Discard) != 2 {
+				t.Fatal("accepted missing evidence")
+			}
+			args = append(args, "--shadow-splits", path)
+		}
+		code := movementsMain(append(args, part), &out)
+		if arm == "bogus" {
+			if code != 2 {
+				t.Fatal(arm)
+			}
+			continue
+		}
+		var report movementEnvelope
+		if code != 0 || json.Unmarshal(out.Bytes(), &report) != nil || report.Arm != arm {
+			t.Fatal(arm, code)
+		}
+	}
+	if movementsMain([]string{"--x", "0", "--y", "0", "--passage-study", part + "/missing", part}, io.Discard) != 1 {
+		t.Fatal("missing policy")
+	}
+	for _, bad := range []string{"{}", "{", "{} {}"} {
+		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadPassageStudy(path); err == nil {
+			t.Fatal("bad config")
+		}
+	}
+
 }
 
 func shadowControlTracks(t *testing.T) []l5tracks.PassageFragment {
@@ -310,91 +344,63 @@ func shadowControlTracks(t *testing.T) []l5tracks.PassageFragment {
 // Each side keeps its own measured positions, times and dimensions.
 func TestShadowCoexistence(t *testing.T) {
 	tracks := shadowControlTracks(t)
-	type sample struct{ track, index int }
-	byTime := map[float64][]sample{}
-	for k, a := range tracks {
-		for i, p := range a.Observed {
-			if p.Class == "car" && math.Hypot(p.X, p.Y) < 60 {
-				byTime[p.T] = append(byTime[p.T], sample{k, i})
-			}
-		}
-	}
 	visible, blocked := 0, 0
 	n, failed, base, extra, masked := 0, 0, 0, 0, 0
 	seen, original, added := map[[2]int]bool{}, map[[2]int]bool{}, map[[2]int]bool{}
-	for k, track := range tracks {
-		p := track.Observed
-		for i := 11; i+5 < len(p); i++ {
-			if p[i].Class != "car" || p[i+5].T-p[i].T > .6 {
-				continue
+	visitCoexisting(tracks, func(k, r, i, j int) {
+		track := tracks[k]
+		p, q := track.Observed, tracks[r].Observed
+		key := [2]int{k, r}
+		legs := []l5tracks.PassageFragment{
+			{ID: "a", Observed: p[i-11 : i+1], End: p[i+5].T},
+			{ID: "b", Observed: q[j+5 : j+17], End: q[j+16].T},
+		}
+		links := l5tracks.PassageLinks(legs, 0, 0, 30)
+		if len(links) != 1 || links[0].From != "a" || links[0].Decision == "weak_body" {
+			return
+		}
+		seen[key] = true
+		n++
+		if links[0].Decision == "linked" {
+			base++
+			original[key] = true
+			// Compare a blind cut with a cut retaining the other vehicle's
+			// observed approach as a separate, expired identity. Never
+			// supply its future observations or a truth label to the rule.
+			blind := l5tracks.ShadowPassages(legs, links, nil)
+			if blind[0].Competitor != nil {
+				t.Fatal("invented competitor")
 			}
-			for _, r := range byTime[p[i].T] {
-				q, j := tracks[r.track].Observed, r.index
-				key := [2]int{k, r.track}
-				if k == r.track || j+16 >= len(q) || q[j+5].T != p[i+5].T {
-					continue
-				}
-				separate := true
-				for m := 0; m <= 5; m++ {
-					if p[i+m].T != q[j+m].T || math.Hypot(p[i+m].X-q[j+m].X, p[i+m].Y-q[j+m].Y) < 2.5 {
-						separate = false
-					}
-				}
-				if !separate {
-					continue
-				}
-				legs := []l5tracks.PassageFragment{
-					{ID: "a", Observed: p[i-11 : i+1], End: p[i+5].T},
-					{ID: "b", Observed: q[j+5 : j+17], End: q[j+16].T},
-				}
-				links := l5tracks.PassageLinks(legs, 0, 0, 30)
-				if len(links) != 1 || links[0].From != "a" || links[0].Decision == "weak_body" {
-					continue
-				}
-				seen[key] = true
-				n++
-				if links[0].Decision == "linked" {
-					base++
-					original[key] = true
-					// Compare a blind cut with a cut retaining the other vehicle's
-					// observed approach as a separate, expired identity. Never
-					// supply its future observations or a truth label to the rule.
-					blind := l5tracks.ShadowPassages(legs, links, nil)
-					if blind[0].Competitor != nil {
-						t.Fatal("invented competitor")
-					}
-					if j >= 2 {
-						prefix := l5tracks.PassageFragment{ID: "c", Observed: q[max(0, j-11) : j+1], End: q[j].T}
-						context := append(legs, prefix)
-						with := l5tracks.ShadowPassages(context, links, nil)
-						visible++
-						if with[0].Competitor != nil {
-							blocked++
-						}
-					}
-				}
-				if links[0].Decision != "too_far" {
-					continue
-				}
-				failed++
-				out := l5tracks.ShadowPassages(legs, links, map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}})
-				// Stress the early motion check even if the first footprint
-				// also looks partial. Preserve the original survey geometry.
-				legs[1].Observed = slices.Clone(legs[1].Observed)
-				legs[1].Observed[0].Width *= .25
-				altered := l5tracks.ShadowPassages(legs, links, map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}})
-				if altered[0].Shadow != nil && altered[0].Shadow.Reason == "would_link" {
-					t.Log("masked collision", track.ID, tracks[r.track].ID, p[i].T)
-					masked++
-				}
-				if out[0].Shadow.Reason == "would_link" {
-					t.Log("false join", track.ID, tracks[r.track].ID, p[i].T)
-					extra++
-					added[key] = true
+			if j >= 2 {
+				prefix := l5tracks.PassageFragment{ID: "c", Observed: q[max(0, j-11) : j+1], End: q[j].T}
+				context := append(legs, prefix)
+				with := l5tracks.ShadowPassages(context, links, nil)
+				visible++
+				if with[0].Competitor != nil {
+					blocked++
 				}
 			}
 		}
-	}
+		if links[0].Decision != "too_far" {
+			return
+		}
+		failed++
+		out := l5tracks.ShadowPassages(legs, links, map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}})
+		// Stress the early motion check even if the first footprint
+		// also looks partial. Preserve the original survey geometry.
+		legs[1].Observed = slices.Clone(legs[1].Observed)
+		legs[1].Observed[0].Width *= .25
+		altered := l5tracks.ShadowPassages(legs, links, map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}})
+		if altered[0].Shadow != nil && altered[0].Shadow.Reason == "would_link" {
+			t.Log("masked collision", track.ID, tracks[r].ID, p[i].T)
+			masked++
+		}
+		if out[0].Shadow.Reason == "would_link" {
+			t.Log("false join", track.ID, tracks[r].ID, p[i].T)
+			extra++
+			added[key] = true
+		}
+	})
 	t.Logf("distinct pairs %d original %d added %d", len(seen), len(original), len(added))
 	t.Logf("control windows %d distance failures %d baseline links %d added links %d", n, failed, base, extra)
 	t.Log("masked links", masked)
@@ -412,20 +418,85 @@ func TestShadowTurnContinuations(t *testing.T) {
 	if _, err := fmt.Sscan(os.Getenv("SHADOW_JUNCTION"), &j.X, &j.Y, &j.Radius); err != nil || j.Radius <= 0 {
 		t.Fatal("set SHADOW_JUNCTION to x y radius")
 	}
+	total, links, lost, turns, eligible := 0, 0, 0, 0, 0
+	seen := map[string]bool{}
+	visitTurnCuts(j, tracks, func(id string, nearby, parts []l5tracks.PassageFragment, edges []l5tracks.PassageLink) {
+		total++
+		if _, ok := seen[id]; !ok {
+			turns++
+			seen[id] = false
+		}
+		if len(edges) != 1 || edges[0].Decision != "linked" {
+			return
+		}
+		if !seen[id] {
+			eligible++
+			seen[id] = true
+		}
+		links++
+		out := l5tracks.ShadowPassages(append(nearby, parts...), edges, nil)
+		if c := out[0].Competitor; c != nil {
+			lost++
+			t.Log("turn veto", id, edges[0].At, *c)
+		}
+	})
+	t.Logf("turns %d eligible %d cuts %d linked %d withheld %d", turns, eligible, total, links, lost)
+	if links == 0 || lost != 0 {
+		t.Fatal("no accepted turn controls or a lost continuation")
+	}
+}
+
+func visitCoexisting(tracks []l5tracks.PassageFragment, visit func(k, r, i, j int)) {
+	type sample struct{ track, index int }
+	byTime := map[float64][]sample{}
+	for k, a := range tracks {
+		for i, p := range a.Observed {
+			if p.Class == "car" && math.Hypot(p.X, p.Y) < 60 {
+				byTime[p.T] = append(byTime[p.T], sample{k, i})
+			}
+		}
+	}
+	for k, track := range tracks {
+		p := track.Observed
+		for i := 11; i+5 < len(p); i++ {
+			if p[i].Class != "car" || p[i+5].T-p[i].T > .6 {
+				continue
+			}
+			for _, r := range byTime[p[i].T] {
+				q, j := tracks[r.track].Observed, r.index
+
+				if k == r.track || j+16 >= len(q) || q[j+5].T != p[i+5].T {
+					continue
+				}
+				separate := true
+				for m := 0; m <= 5; m++ {
+					if p[i+m].T != q[j+m].T || math.Hypot(p[i+m].X-q[j+m].X, p[i+m].Y-q[j+m].Y) < 2.5 {
+						separate = false
+					}
+				}
+				if !separate {
+					continue
+				}
+				visit(k, r.track, i, j)
+			}
+		}
+	}
+}
+
+func visitTurnCuts(j l8analytics.Intersection, tracks []l5tracks.PassageFragment, visit func(string, []l5tracks.PassageFragment, []l5tracks.PassageFragment, []l5tracks.PassageLink)) {
 	audit := j.Audit(tracks)
 	byID := map[string]int{}
 	for i, track := range tracks {
 		byID[track.ID] = i
 	}
-	total, links, lost, turns, eligible := 0, 0, 0, 0, 0
 	for _, m := range audit.Passages {
 		if len(m.IDs) != 1 || m.Cohort != "car" || (m.Kind != "left" && m.Kind != "right") {
 			continue
 		}
-		turns++
+
 		k := byID[m.IDs[0]]
 		p := tracks[k].Observed
-		accepted := 0
+
 		var nearby []l5tracks.PassageFragment
 		for n, track := range tracks {
 			if k != n && len(track.Observed) > 0 && track.End >= p[0].T && track.Observed[0].T <= p[len(p)-1].T {
@@ -438,27 +509,11 @@ func TestShadowTurnContinuations(t *testing.T) {
 				if p[b].T-p[i].T > .6 || math.Hypot(p[i].X-j.X, p[i].Y-j.Y) > j.Radius {
 					continue
 				}
-				total++
+
 				parts := []l5tracks.PassageFragment{{ID: "cut-a", Observed: p[:i+1], End: p[b].T}, {ID: "cut-b", Observed: p[b:], End: tracks[k].End}}
 				edges := l5tracks.PassageLinks(parts, j.X, j.Y, j.Radius)
-				if len(edges) != 1 || edges[0].Decision != "linked" {
-					continue
-				}
-				accepted++
-				out := l5tracks.ShadowPassages(append(nearby, parts...), edges, nil)
-				if c := out[0].Competitor; c != nil {
-					lost++
-					t.Log("turn veto", m.IDs[0], p[i].T, *c)
-				}
+				visit(m.IDs[0], nearby, parts, edges)
 			}
 		}
-		if accepted > 0 {
-			eligible++
-		}
-		links += accepted
-	}
-	t.Logf("turns %d eligible %d cuts %d linked %d withheld %d", turns, eligible, total, links, lost)
-	if links == 0 || lost != 0 {
-		t.Fatal("no accepted turn controls or a lost continuation")
 	}
 }

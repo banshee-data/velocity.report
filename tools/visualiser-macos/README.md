@@ -88,6 +88,8 @@ includes the audit commands and false-join controls.
 Select **Competitor vetoes** or use `--competitors` to see which links a rival
 would block. The [competitor review](../../docs/lidar/operations/intersection-split-shadow.md#competitor-guard-on-five-additional-junctions)
 explains the shared observations and prediction errors behind each decision.
+Use `vv-splits A --study DIR` for the [four-arm turn comparison](../../docs/lidar/operations/passage-turn-comparison.md).
+Open an individual arm in Split review to inspect paired motion errors, bend and radius.
 
 ### Labelling tracks
 

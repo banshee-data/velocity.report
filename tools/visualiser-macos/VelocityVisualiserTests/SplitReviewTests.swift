@@ -33,6 +33,51 @@ final class SplitReviewTests: XCTestCase {
             } ?? [])
     }
 
+    func testTurnControlUsesSceneMicroseconds() throws {
+        let json = """
+            {"ID":"test-id","Arm":"body","From":{"T":10.123456,"X":1.5,"Y":2.5},"To":{"T":10.223456,"X":1.8,"Y":2.8}}
+            """
+        let c = try JSONDecoder().decode(
+            ComparisonRecording.TurnControl.self, from: Data(json.utf8))
+        XCTAssertEqual(c.from.micros, 10_123_456)
+        XCTAssertEqual(c.to.micros, 10_223_456)
+        XCTAssertEqual(c.id, "test-id")
+        XCTAssertEqual(c.arm, "body")
+    }
+
+    func testStudyRequiresMatchingSourceAndUnchangedBaseline() throws {
+        var base = audit("direction")
+        base.arm = "baseline"
+        var other = audit("direction")
+        other.arm = "curve"
+        try base.validateStudyArm(other, named: "curve")
+        XCTAssertThrowsError(try base.validateStudyArm(other, named: "body"))
+        var changed = audit("linked")
+        changed.arm = "curve"
+        XCTAssertThrowsError(try base.validateStudyArm(changed, named: "curve"))
+        let rows = try changed.studyRows(bound: [["1", "2"]])
+        XCTAssertEqual(rows.first?.bound, true)
+        XCTAssertEqual(rows.first?.linked, true)
+        XCTAssertTrue(try other.studyRows(bound: []).isEmpty)
+        XCTAssertThrowsError(try audit(nil).studyRows(bound: []))
+        let text = """
+            {"from":"1","to":"2","at_s":0.7,"gap_s":0.2,"distance_m":2,"decision":"direction",
+            "shadow":{"method":"curve","reason":"would_link","original_error_m":0.2,
+            "reverse_error_m":0.25,"radius_m":5.2,"bend_deg":-47}}
+            """
+        let decision = try JSONDecoder().decode(SplitAudit.Decision.self, from: Data(text.utf8))
+        let projected = SplitAudit(
+            method: other.method, intersection: other.intersection, header: other.header,
+            raw: other.raw, passages: [], candidates: [decision], arm: "curve")
+        try base.validateStudyArm(projected, named: "curve")
+        let row = try XCTUnwrap(projected.studyRows(bound: []).first)
+        XCTAssertEqual(row.shadow?.bend, -47)
+        XCTAssertEqual(row.shadow?.radius, 5.2)
+        XCTAssertEqual(row.shadow?.reverse, 0.25)
+        XCTAssertFalse(row.bound)
+        XCTAssertTrue(row.linked)
+    }
+
     func testCompetitorWithholdsProposalAndPreservesOriginalDecision() throws {
         let json = """
             {"from":"1","to":"2","at_s":0.7,"gap_s":0.2,"distance_m":2,"decision":"too_far",

@@ -1,0 +1,258 @@
+package scene
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
+	"github.com/banshee-data/velocity.report/internal/lidar/l8analytics"
+	sceneexport "github.com/banshee-data/velocity.report/internal/scene"
+)
+
+func readStudy(t *testing.T) passageStudy {
+	t.Helper()
+	study, err := loadPassageStudy("../../../config/experiments/passage/study.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return study
+}
+
+func TestPassageStudyManifest(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range readStudy(t).Sites {
+		if seen[s.Name] || !filepath.IsLocal(s.Name) || filepath.Base(s.Name) != s.Name || s.Name == "." || s.Junction[2] <= 0 || len(s.SHA256) != 64 {
+			t.Fatal(s)
+		}
+		seen[s.Name] = true
+	}
+}
+
+// TestPassageStudy is an opt-in batch entry point for the Mac and Linux
+// worker. Pin both the complete scene part and the VV observations before
+// scoring. Each output directory is write-once and local to the run.
+func TestPassageStudy(t *testing.T) {
+	name := os.Getenv("PASSAGE_SITE")
+	if name == "" {
+		t.Skip("requires recorded passage study inputs")
+	}
+	study := readStudy(t)
+	dir, cases, dest := os.Getenv("SHADOW_CONTROL_PART"), os.Getenv("PASSAGE_CASES"), os.Getenv("PASSAGE_OUTPUT")
+	if !filepath.IsAbs(dir) || !filepath.IsAbs(cases) || !filepath.IsAbs(dest) {
+		t.Fatal("expected absolute input and output paths")
+	}
+	var j l8analytics.Intersection
+	var digest string
+	for _, s := range study.Sites {
+		if s.Name == name {
+			j = l8analytics.Intersection{X: s.Junction[0], Y: s.Junction[1], Radius: s.Junction[2]}
+			digest = s.SHA256
+		}
+	}
+	chunks, err := filepath.Glob(filepath.Join(dir, "frames", "chunk_*.ndjson.gz"))
+	if err != nil || len(chunks) == 0 {
+		t.Fatal("missing frames", err)
+	}
+	hash := sha256.New()
+	var h sceneexport.Header
+	files := append([]string{filepath.Join(dir, "header.json"), filepath.Join(dir, "index.json")}, chunks...)
+	for i, path := range append(files, cases) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			if err = json.Unmarshal(data, &h); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sum := sha256.Sum256(data)
+		hash.Write(sum[:])
+	}
+	if fmt.Sprintf("%x", hash.Sum(nil)) != digest {
+		t.Fatal("unknown site or changed inputs", name)
+	}
+	tracks := shadowControlTracks(t)
+	f, err := os.Open(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	counts, err := readSplitWindows(f, h, tracks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(dest, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, arm := range study.Arms {
+		audit := projectArm(j, tracks, counts, arm, study.TurnPolicy)
+		data, err := json.Marshal(movementEnvelope{"intersection_v1", arm, h, j, audit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(dest, arm+".json"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	studyControls(t, study.TurnPolicy, j, tracks)
+}
+
+// Check the same candidate in four arms. Separate an unavailable rival
+// from an observed one. Both control families preserve observation times.
+func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragment, edges []l5tracks.PassageLink, adverse bool) [4]bool {
+	if len(edges) != 1 {
+		return [4]bool{}
+	}
+	var counts map[[2]string][10]int
+	if adverse && edges[0].Decision == "too_far" {
+		counts = map[[2]string][10]int{{"a", "b"}: {100, 75, 50, 20, 10, 20, 30, 40, 50, 60}}
+	}
+	b := l5tracks.ShadowPassages(tracks, edges, counts)
+	accepted := func(edge l5tracks.PassageLink) bool {
+		return edge.Competitor == nil && (edge.Decision == "linked" || edge.Shadow != nil && edge.Shadow.Reason == "would_link")
+	}
+	verdict := [4]bool{accepted(edges[0]), accepted(b[0]), accepted(b[0]), accepted(b[0])}
+	if edges[0].Decision != "linked" && b[0].Shadow == nil {
+		verdict[2] = accepted(policy.TurnPassages(tracks, b, false)[0])
+		verdict[3] = accepted(policy.TurnPassages(tracks, b, true)[0])
+	}
+	return verdict
+}
+
+func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Intersection, tracks []l5tracks.PassageFragment) {
+	var good, blind, visible, lost, added, distinct [4]int
+	var cuts, negative, withContext int
+	ids := map[string][4]bool{}
+	gains := map[string][4]int{}
+	type sample struct {
+		ID, Arm  string
+		From, To l5tracks.PassagePoint
+	}
+	examples := map[string]sample{}
+
+	visitTurnCuts(j, tracks, func(id string, near, parts []l5tracks.PassageFragment, edges []l5tracks.PassageLink) {
+		cuts++
+		ok := studyDecisions(policy, append(near, parts...), edges, false)
+		seen := ids[id]
+		if !ok[1] && ok[3] {
+			arm := "curve"
+			if ok[2] {
+				arm = "body"
+			}
+			key := arm + "-" + id
+			if _, found := examples[key]; !found {
+				before := parts[0].Observed
+				examples[key] = sample{id, arm, before[len(before)-1], parts[1].Observed[0]}
+			}
+			g := gains[id]
+			if ok[2] {
+				g[2]++
+			}
+			g[3]++
+			gains[id] = g
+		}
+		for i, v := range ok {
+			if v {
+				good[i]++
+				seen[i] = true
+			}
+			if !v && ok[0] {
+				lost[i]++
+			}
+		}
+		ids[id] = seen
+	})
+	for id, g := range gains {
+		if !ids[id][0] {
+			t.Logf("new coverage %s body %d curve %d", id, g[2], g[3])
+		}
+	}
+	data, err := json.Marshal(examples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(os.Getenv("PASSAGE_OUTPUT"), "controls.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, seen := range ids {
+		for i, v := range seen {
+			if v {
+				distinct[i]++
+			}
+		}
+	}
+	// Include weak bodies and short gaps excluded from the original
+	// five-interval challenge. Two co-visible IDs are a negative proxy.
+	visitCoexisting(tracks, func(k, r, i, j int) {
+		p, q := tracks[k].Observed, tracks[r].Observed
+		for step := 1; step <= 5; step++ {
+			parts := []l5tracks.PassageFragment{{ID: "a", Observed: p[i-11 : i+1], End: p[i+step].T}, {ID: "b", Observed: q[j+step : j+step+12], End: q[j+step+11].T}}
+			edges := l5tracks.PassageLinks(parts, 0, 0, 30)
+			if len(edges) != 1 || edges[0].From != "a" {
+				continue
+			}
+			negative++
+			raw := studyDecisions(policy, parts, edges, true)
+			for n, v := range raw {
+				if v {
+					blind[n]++
+					if !raw[0] {
+						added[n]++
+					}
+				}
+			}
+			if j < 2 {
+				continue
+			}
+			withContext++
+			if !raw[0] && !raw[1] && !raw[2] && !raw[3] {
+				continue
+			}
+			rival := l5tracks.PassageFragment{ID: "c", Observed: q[max(0, j-11) : j+1], End: q[j].T}
+			for n, v := range studyDecisions(policy, append(parts, rival), edges, true) {
+				if v {
+					visible[n]++
+				}
+			}
+		}
+	})
+	t.Logf("turn cuts %d accepted %v lost %v tracks %d represented %v", cuts, good, lost, len(ids), distinct)
+	t.Logf("negative %d blind %v added %v with-context %d visible %v", negative, blind, added, withContext, visible)
+	if added[2] > 0 || added[3] > 0 || lost[2] > 0 || lost[3] > 0 {
+		t.Error("study added a false join or withheld an accepted turn")
+	}
+	if cuts == 0 || negative == 0 {
+		t.Fatal("empty control cohort")
+	}
+}
+
+// TestAllPassageSites runs one site at a time from a worker-local staging
+// directory. Reuse TestPassageStudy's digest and output checks for each.
+func TestAllPassageSites(t *testing.T) {
+	root, output := os.Getenv("PASSAGE_ROOT"), os.Getenv("PASSAGE_OUTPUT")
+	if root == "" {
+		t.Skip("requires staged passage study inputs")
+	}
+	if !filepath.IsAbs(root) || !filepath.IsAbs(output) {
+		t.Fatal("expected absolute study directories")
+	}
+	if err := os.Mkdir(output, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range readStudy(t).Sites {
+		if !t.Run(s.Name, func(t *testing.T) {
+			t.Setenv("PASSAGE_SITE", s.Name)
+			t.Setenv("SHADOW_CONTROL_PART", filepath.Join(root, s.Name, "part"))
+			t.Setenv("PASSAGE_CASES", filepath.Join(root, s.Name, "cases.ndjson"))
+			t.Setenv("PASSAGE_OUTPUT", filepath.Join(output, s.Name))
+			TestPassageStudy(t)
+		}) {
+			t.FailNow()
+		}
+	}
+}

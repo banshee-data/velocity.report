@@ -2,6 +2,7 @@ package scene
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"flag"
@@ -10,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
@@ -19,7 +21,9 @@ import (
 
 func movementsMain(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("velocity scene movements", flag.ContinueOnError)
-	shadow := fs.String("shadow-splits", "", "VV case NDJSON for distance-gate shadow diagnostics only")
+	shadow := fs.String("shadow-splits", "", "VV case NDJSON for offline shadow diagnostics only")
+	study := fs.String("passage-study", "", "offline passage study policy JSON")
+	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body or curve")
 	var j l8analytics.Intersection
 	fs.Float64Var(&j.X, "x", math.NaN(), "Junction centre X in sensor metres")
 	fs.Float64Var(&j.Y, "y", math.NaN(), "Junction centre Y in sensor metres")
@@ -34,14 +38,27 @@ func movementsMain(args []string, out io.Writer) int {
 		fs.Usage()
 		return 2
 	}
-	if err := movementReport(fs.Arg(0), j, out, *shadow); err != nil {
+	var policy l5tracks.TurnPolicy
+	if *study != "" || *arm != "" {
+		config, err := loadPassageStudy(*study)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if !slices.Contains(config.Arms, *arm) || (*arm == "baseline") != (*shadow == "") {
+			fs.Usage()
+			return 2
+		}
+		policy = config.TurnPolicy
+	}
+	if err := movementReport(fs.Arg(0), j, out, *shadow, *arm, policy); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return 0
 }
 
-func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shadow string) error {
+func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shadow, arm string, policy l5tracks.TurnPolicy) error {
 	var h sceneexport.Header
 	var index sceneexport.ChunkIndex
 	for name, dst := range map[string]any{"header.json": &h, "index.json": &index} {
@@ -60,27 +77,69 @@ func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shado
 	if err != nil {
 		return err
 	}
-	var audit l8analytics.MovementAudit
-	if shadow == "" {
-		audit = j.Audit(tracks)
-	} else {
+	var windows map[[2]string][10]int
+	if shadow != "" {
 		f, err := os.Open(shadow)
 		if err != nil {
 			return err
 		}
 		defer f.Close()
-		windows, err := readSplitWindows(f, h, tracks)
+		windows, err = readSplitWindows(f, h, tracks)
 		if err != nil {
 			return err
 		}
-		audit = j.ShadowAudit(tracks, windows)
 	}
-	return json.NewEncoder(out).Encode(struct {
-		Version  string                   `json:"method"`
-		Header   sceneexport.Header       `json:"header"`
-		Junction l8analytics.Intersection `json:"intersection"`
-		l8analytics.MovementAudit
-	}{"intersection_v1", h, j, audit})
+	if arm == "" && shadow != "" {
+		// Preserve the original audit schema for callers outside the study.
+		return json.NewEncoder(out).Encode(movementEnvelope{"intersection_v1", "", h, j, j.ShadowAudit(tracks, windows)})
+	}
+	return json.NewEncoder(out).Encode(movementEnvelope{"intersection_v1", arm, h, j, projectArm(j, tracks, windows, arm, policy)})
+}
+
+type movementEnvelope struct {
+	Version  string                   `json:"method"`
+	Arm      string                   `json:"arm,omitempty"`
+	Header   sceneexport.Header       `json:"header"`
+	Junction l8analytics.Intersection `json:"intersection"`
+	l8analytics.MovementAudit
+}
+
+type passageStudy struct {
+	l5tracks.TurnPolicy
+	Arms  []string `json:"arms"`
+	Sites []struct {
+		Name     string
+		SHA256   string
+		Junction [3]float64
+	}
+}
+
+func loadPassageStudy(path string) (passageStudy, error) {
+	var study passageStudy
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return study, err
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err = d.Decode(&study); err != nil {
+		return study, err
+	}
+	if d.Decode(new(any)) != io.EOF || !slices.Equal(study.Arms, []string{"baseline", "recovery_competitor", "body", "curve"}) || len(study.Sites) == 0 || study.MaxGap <= 0 || study.MaxGap > .8 || study.MaxError <= 0 || study.MinRadius <= 0 || study.MaxBend <= 15 || study.MaxBend >= 180 {
+		return study, fmt.Errorf("invalid passage study")
+	}
+	return study, nil
+}
+
+func projectArm(j l8analytics.Intersection, tracks []l5tracks.PassageFragment, windows map[[2]string][10]int, arm string, policy l5tracks.TurnPolicy) l8analytics.MovementAudit {
+	switch arm {
+	case "recovery_competitor":
+		return j.ShadowAudit(tracks, windows)
+	case "body", "curve":
+		return j.TurnAudit(tracks, windows, policy, arm == "curve")
+	default:
+		return j.Audit(tracks)
+	}
 }
 
 func movementTracks(dir string, h sceneexport.Header, index sceneexport.ChunkIndex) ([]l5tracks.PassageFragment, error) {

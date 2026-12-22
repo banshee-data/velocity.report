@@ -1,0 +1,1 @@
+- Added shadow checks for body continuity and curved paths, with a four-arm comparison in VelocityVisualiser. The [eleven-site study](../../lidar/operations/passage-turn-comparison.md) recovered 5,465 more simulated turn cuts and added no false joins in the controls. The new arms left every original recording’s projected links unchanged from the recovery and competitor arm.

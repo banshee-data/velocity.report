@@ -19,6 +19,9 @@ shows how to compare a proposed chain with the original decision and check for
 false joins using vehicles observed together.
 The [competitor check](../lidar/operations/intersection-split-shadow.md#competitor-guard-on-five-additional-junctions)
 adds a separate veto queue and tests whether accepted turns survive.
+The [four-arm study](../lidar/operations/passage-turn-comparison.md) compares
+body and curve proposals against the same recording and verifies sampled cuts
+on native rotations.
 
 ## Workspace
 
