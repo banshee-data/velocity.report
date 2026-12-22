@@ -4,7 +4,7 @@
 #
 #    pip-compile --output-file=requirements.txt requirements.in
 #
-black==26.10.1
+black==26.12.0
     # via -r requirements.in
 certifi==2026.10.19
     # via requests
@@ -46,7 +46,7 @@ packaging==25.0
     #   black
     #   matplotlib
     #   pytest
-pandas==3.1.1
+pandas==3.1.2
     # via -r requirements.in
 pathspec==1.0.4
     # via black
@@ -76,17 +76,17 @@ python-dateutil==2.9.0.post0
     #   pandas
 pytokens==0.4.1
     # via black
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via -r requirements.in
 requests==2.34.2
     # via -r requirements.in
-ruff==0.17.6
+ruff==0.17.8
     # via -r requirements.in
 scipy==1.17.1
     # via -r requirements.in
 six==1.17.0
     # via python-dateutil
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   -r requirements.in
     #   requests
