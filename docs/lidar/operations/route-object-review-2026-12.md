@@ -29,7 +29,11 @@ For a quick check start with Marina, then compare the two December files around
   footprint, sweep count, observation span and centre movement. The inventory
   filter shows nearby records. Species, support type and sign codes describe
   those records. Compare the count with the four 8 m translations before
-  inferring identity. Parked-car candidates have no inventory match.
+  inferring identity. The matcher considers only each candidate's nearest
+  inventory record, assigning each record at most once. When nearby candidates
+  compete for one record, an unlinked candidate may still have another record
+  within range. Counts are screening evidence, not estimates of recall.
+  Parked-car candidates have no inventory match.
 
 ## Inputs and measurements
 

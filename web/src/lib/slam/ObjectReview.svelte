@@ -247,15 +247,16 @@
 				{/each}
 			</div>
 			<label class="text-sm">
-				<input type="checkbox" bind:checked={linked} onchange={() => (selected = undefined)} /> With inventory
-				match only
+				<input type="checkbox" bind:checked={linked} onchange={() => (selected = undefined)} /> With assigned
+				nearby records only
 			</label>
 			<p class="text-sm">{visible.length} in this submap · {objects.length} across the pass</p>
 			{#if shifts}
 				<p class="text-sm">
 					{objects.filter((o) => o.reference).length} nearby records · 8 m shifts E/W/N/S
 					{shifts.east}/{shifts.west}/{shifts.north}/{shifts.south}. Proximity alone cannot verify
-					identity.
+					identity. An unlinked candidate may have another nearby record; this is not a recall
+					measure.
 				</p>
 			{/if}
 			{#if selected}
