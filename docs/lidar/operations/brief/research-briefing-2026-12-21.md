@@ -50,10 +50,11 @@ fatal-rate entry should name the forthcoming paper as the document that reopens 
 Blanco-Claraco shows that on six public datasets the published point clouds behave as if every beam
 elevation were off by a constant of the unit, 0.075 to 0.24 degrees, so flat ground at horizontal
 distance x appears raised by about x times the offset. For a fixed roadside sensor there is no
-odometry to accumulate the error; it appears as a static, azimuth-invariant cone of about 9 to 21
-cm at 50 m. The background model learns the same cone, so foreground extraction and planar speed
-are unaffected to first order. Absolute heights in the sensor frame and any ground surface fitted
-over range are not. The ground-plane design's calibration section names pitch, roll and yaw only.
+odometry to accumulate the error; it could appear as a static, azimuth-invariant cone of about
+6.5 to 20.9 cm at 50 m. A consistent distortion may be partly absorbed by the background model,
+but foreground extraction and planar speed are not proven invariant. Absolute heights and fitted
+ground surfaces can also change. None of the corrected units is a Pandar40P. The ground-plane
+design's calibration section names pitch, roll and yaw only.
 Q1 asks whether it should name the elevation offset as a separate term.
 
 ## Genuinely new this week
@@ -204,27 +205,32 @@ moves a point by r(sin(θ + δ) − sin θ) ≈ r cos θ · δ vertically, so a 
 horizontal distance x is raised by about xδ. Table 3's corrections are medians of five nulls and
 reproduce: Odyssey's +0.102, +0.101, +0.088, +0.098 and +0.107 sort to a median of +0.101; MCD's
 −0.238, −0.265, −0.238, −0.240 and −0.236 give −0.238. The abstract's 0.075 to 0.24 degree range is
-the span of the magnitudes of the six resolved units' corrections. On KITTI's HDL-64E the procedure
+the span of the magnitudes of the seven units' corrections. On KITTI's HDL-64E the procedure
 gives +0.202 ± 0.014 degrees against the 0.205 to 0.22 degrees earlier work applies. The Hesai XT32
 correction, −0.075 ± 0.056, is the least certain of the seven, with one method's null at −0.190. At
-0.1 degrees the rise is 1.7 cm at 10 m, 3.5 cm at 20 m and 8.7 cm at 50 m; at 0.24 degrees it is 21
-cm at 50 m.
+0.1 degrees the vertical displacement is about 1.7 cm at 10 m, 3.5 cm at 20 m and 8.7 cm at 50 m.
+At 50 m, 0.075 to 0.24 degrees corresponds to about 6.5 to 20.9 cm in magnitude.
 
 **What the sensor can and cannot observe.** The project's Pandar40P is fixed, so there is no
 odometry and no bend that grows with travel. A constant offset instead appears as a static cone,
-the same at every azimuth. The L3 background model learns the cone along with the road, so
-foreground masks are unaffected. A vehicle and the road beneath it at the same range are raised
-alike, so height above local ground changes by the difference in elevation angle, a few
-millimetres. The horizontal coordinates scale by cos(θ + δ) / cos θ, a relative change of about δ
-tan θ, under 0.1% for the Pandar40P's elevations and offsets of this size, so planar speed is
-unaffected. What is affected: heights in the sensor frame, the fixed height band
+the same at every azimuth. The L3 background model may learn the cone along with the road, but
+range/height gates and
+assignment to background cells can change. Nearby vehicle and road points may share much of the
+vertical bias; the residual depends on their individual ranges and elevations. The horizontal
+coordinates scale by cos(θ + δ) / cos θ, a relative change of approximately −δ tan θ (δ in
+radians). For illustration, a 50 m slant range at −10 degrees and a +0.24-degree offset changes
+horizontal range by about +3.6 cm and height by +20.6 cm. This is not a measured speed error;
+changes in range, view angle or cluster membership mean the derived speed need not be invariant.
+What can also change: heights in the sensor frame, the fixed height band
 (`height_band_floor` −2.8 m against a road near −2.3 m at the deployed mount, per
-[CONFIG.md](../../../../config/CONFIG.md)), whose 0.5 m margin an offset of this size does not
-reach within 50 m, and any ground surface fitted across range, whose tiles would each carry a
-radial slope of δ. A pitch or roll tilt varies with azimuth as a sinusoid; a uniform elevation
-offset does not, so the two are separable over ground that is planar. Road crown and camber are not
-planar, and a site would need a surveyed level patch or an external level to tell them apart.
-Whether the project's units carry such an offset is not known.
+[CONFIG.md](../../../../config/CONFIG.md)), whose nominal 0.5 m margin is greater than this
+illustrative displacement within 50 m (not a
+guarantee for every observed point), and any ground surface fitted across range. On level ground,
+pitch or roll tilt varies sinusoidally with azimuth, whereas the ideal uniform offset does not.
+Matched-radius opposing-sector means cancel first-order tilt, while differences retain it. Road
+crown, camber and a narrow street sector can confound the fit. An independent surveyed height or
+level reference, observations across ranges and sectors, and held-out checks are needed to
+separate the effects. Whether the project's units carry such an offset is not known.
 
 **Where it lands.** Grep finds no mention of a uniform elevation offset. The
 [ground-plane design](../../architecture/ground-plane-extraction.md), under "Sensor mount
@@ -246,11 +252,14 @@ would carry the cone into any height they publish.
 reproduced. The correction tool (github.com/MOLAorg/lidar_bag_correction) and the per-run results
 (Zenodo 10.5281/zenodo.25377795) carry licences that were not read.
 
-**What a survey could give back.** A testable hypothesis: on a settled background from a kirk0
-capture, fit the ground heights in a road patch as a + bx + cy + δr, where r is horizontal range.
-If δ differs from zero by more than its standard error across several azimuth sectors with
-different road geometry, the unit carries a constant elevation offset of that size. A research note
-could report δ with its interval; it needs no new data, only an existing capture.
+**What a survey could give back.** A screening hypothesis: on a settled background from a kirk0
+capture, fit ground heights as a + bx + cy + δr, where r is horizontal range. Check matched-radius,
+opposing sectors and hold out road patches. A nonzero fitted δ is evidence of an apparent radial
+shape, not identification of a hardware error; a single road patch or same-LiDAR labels cannot
+supply independent height truth. First compare the replay's actual per-channel elevation table
+with the factory correction export if the sensor-to-capture identity is established. Keep apparent
+bias, factory table provenance and independent reference evidence separate. A research note can
+report the screened fit and its uncertainty; do not change the parser or tracker defaults.
 
 ## What changes
 
@@ -265,9 +274,10 @@ that published clouds from seven units of four makes, a Hesai among them, behave
 elevation were off by 0.075 to 0.24 degrees, which turns level ground into a cone. Should the
 ground-plane design's "Sensor mount calibration" section name this as a fourth term, separate from
 pitch, roll and yaw, and should a one-off research note fit it on an existing kirk0 capture as
-described above? If yes, the design gains one paragraph and the note one fit; if the fitted offset
-is below 0.05 degrees (4 cm at 50 m), the paragraph records that and nothing else follows. If no,
-nothing changes. Reopened by any ground-surface or published-height work that compares heights
+described above? If yes, the design and note should distinguish a screen from calibrated
+correction; 0.05 degrees is about 4.4 cm at 50 m, not an adopted threshold. No correction follows
+from a fit alone. If no, nothing changes. Reopened by any ground-surface or published-height work
+that compares heights
 across ranges beyond 30 m.
 
 **Q2. A reopening trigger on the crash-data plan's fatal-rate entry.** Waymo's hub removed its "Any
