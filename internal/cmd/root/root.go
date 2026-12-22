@@ -57,7 +57,7 @@ Namespaces:
   lidar     LiDAR capture diagnostics: pcap-split, settling-eval
   data      Database operations: migrate, transits, sql
   report    Generate PDF reports: pdf, headway
-  scene     Export a recorded VRLOG as static web assets: export
+  scene     Export or analyse recorded scenes: export, movements, vantages
   tune      Parameter tuning: sweep
   worker    Run analysis jobs submitted to this host's API, one at a time
   jobs      Submit, watch and fetch jobs on a worker: status, submit, list, show, log, fetch, wait
