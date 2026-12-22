@@ -27,6 +27,10 @@ The city tiles carry measured spatial data: the City's building footprints with 
 time. They give context for the traffic and are not a plan, survey or specification of any street.
 See [Geometry priors: data purpose](../geometry-priors-data-purpose.md).
 
+The [private coverage explorer](../ui/city-view.md#private-intersection-coverage) reviews
+moving visits in the Svelte app. Its candidate locations remain separate from published
+scenes and accepted site placements.
+
 ## Motivation
 
 The project now records across San Francisco, not at one junction. Both clients are still built
