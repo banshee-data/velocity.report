@@ -172,8 +172,9 @@ def stop_pass(zone, frames, policy, contains):
                         slow_run.clear()
                     speeds.append(dist / (t - previous[0]) * MPH)
         history.append((t, p))
-        # Use the shortest full dwell window ending at this rotation.
-        while len(history) > 1 and t - history[1][0] >= policy["dwell_s"]:
+        # Use the shortest full dwell window ending at this rotation, retaining
+        # at least three observations even when the chosen dwell is short.
+        while len(history) > 3 and t - history[1][0] >= policy["dwell_s"]:
             history.pop(0)
         if t - history[0][0] >= policy["dwell_s"]:
             if len(history) >= 3 and rest_window(
@@ -194,6 +195,25 @@ def stop_pass(zone, frames, policy, contains):
     return "roll", min(speeds), None, None
 
 
+def footprint_hull(a, b):
+    """Conservative envelope of two observed convex footprints, for exclusion only."""
+    points = sorted(set(a + b))
+
+    def half(vertices):
+        result = []
+        for p in vertices:
+            while len(result) >= 2:
+                u, v = result[-2:]
+                cross = (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])
+                if cross > 0:
+                    break
+                result.pop()
+            result.append(p)
+        return result
+
+    return half(points)[:-1] + half(reversed(points))[:-1]
+
+
 def entry_speed(frames, ring, error):
     """First observed footprint contact; speed over the bracketing native interval."""
     prev = None
@@ -207,12 +227,27 @@ def entry_speed(frames, ring, error):
             if prev is None:
                 return None, "entry_left_censored"
             return math.dist(p, prev[1]) / (f["t"] - prev[0]) * MPH, None
-        prev = f["t"], p
+        # Both endpoints are certainly outside. If their envelope intersects
+        # the crossing, traversal may have happened between native rotations.
+        # Do not infer that traversal, or credit a later contact as first entry.
+        if (
+            prev is not None
+            and overlap(footprint_hull(prev[2], foot), ring, error) is not False
+        ):
+            return None, "entry_unobserved_traversal"
+        prev = f["t"], p, foot
     return None, "no_observed_traversal"
 
 
 def occupancy(frames, role, cell, error):
-    flags = [overlap(polygon(f[role]["footprint"]), cell, error) for f in frames]
+    return occupancy_bracket(frames, occupancy_flags(frames, role, cell, error))
+
+
+def occupancy_flags(frames, role, cell, error):
+    return [overlap(polygon(f[role]["footprint"]), cell, error) for f in frames]
+
+
+def occupancy_bracket(frames, flags):
     indexes = [i for i, flag in enumerate(flags) if flag]
     if not indexes:
         return None
@@ -234,8 +269,14 @@ def encounter(frames, cell, period, error):
         reason = valid_track(frames, role, period)
         if reason:
             return reason
-    v = occupancy(frames, "vehicle", cell, error)
-    p = occupancy(frames, "pedestrian", cell, error)
+    # A simultaneous observation establishes overlap even if occupancy began
+    # before the packet or ends after it. Brackets are required only for PET.
+    v_flags = occupancy_flags(frames, "vehicle", cell, error)
+    p_flags = occupancy_flags(frames, "pedestrian", cell, error)
+    if any(v is True and p is True for v, p in zip(v_flags, p_flags)):
+        return "overlap"
+    v = occupancy_bracket(frames, v_flags)
+    p = occupancy_bracket(frames, p_flags)
     if v is None or p is None:
         return "unbracketed_occupancy"
     first, second = sorted((v, p), key=lambda a: a[1])

@@ -102,6 +102,31 @@ class NativeApproachReview(unittest.TestCase):
             r["crossing_entries"]["far"]["median_mph"], 4.4 * 2.2369362920544
         )
 
+    def test_short_dwell_still_requires_three_observations(self):
+        z = zone()
+        for dwell in (0.125, 0.25):
+            with self.subTest(dwell=dwell):
+                p = packet(z, [passage([-5, -3, -2, -2, -2, -2, 0, 2])])
+                p["policy"]["dwell_s"] = dwell
+                self.assertEqual(review(z, p)["rows"][0]["stop_count"], 1)
+                p["passes"] = [passage([-5, -3, -2, -2, 0, 2])]
+                self.assertEqual(review(z, p)["rows"][0]["stop_count"], 0)
+
+    def test_reentry_after_entirely_unobserved_crossing_stays_unknown(self):
+        result = row(passage([-5, -4, -3, -2, -1, 0, 4, 4, 2]))
+        near = result["crossing_entries"]["near"]
+        self.assertEqual(near["n"], 0)
+        self.assertEqual(near["unknown_reasons"], {"entry_unobserved_traversal": 1})
+
+    def test_move_past_crossing_without_contact_does_not_hide_later_entry(self):
+        p = passage([-5, -4, -3, -2, -1, 0, 4, 4, 2])
+        for i in range(5, 8):
+            p["frames"][i]["vehicle"]["footprint"] = box(0 if i == 5 else 4, 3)
+        # Both endpoints of the 0→4 interval are beside the crossing; the
+        # conservative footprint envelope does not intersect it.
+        result = row(p)
+        self.assertEqual(result["crossing_entries"]["near"]["n"], 1)
+
     def test_resolved_creep_rounded_zero_and_upstream_queue(self):
         r = row(passage([-5, -5, -5, -4, -3.97, -3.94, -3.91, -3, -2, -1, 0, 2]))
         self.assertEqual(r["roll_count"], 1)
@@ -169,6 +194,21 @@ class NativeApproachReview(unittest.TestCase):
                 self.assertEqual(
                     r["overlap_per_100"], 100 if expected == "overlap" else 0
                 )
+
+    def test_overlap_with_censored_occupancy(self):
+        xs = [-5, -3, -2, -2, -2, 0, 2, 4, 6]
+        for py in ([0] * 9, [2] * 5 + [0] * 4, [0] * 7 + [2] * 2):
+            with self.subTest(pedestrian=py):
+                result = row(passage(xs, ped=py))
+                self.assertEqual(result["encounter_counts"], {"overlap": 1})
+                self.assertEqual(result["observable_encounters"], 1)
+                self.assertEqual(result["overlap_per_100"], 100)
+
+    def test_censored_occupancy_without_overlap_stays_unknown(self):
+        xs = [-5, -3, -2, -2, -2, 0, 2, 4, 6]
+        result = row(passage(xs, ped=[0] * 3 + [2] * 6))
+        self.assertEqual(result["encounter_counts"], {"unbracketed_occupancy": 1})
+        self.assertEqual(result["observable_encounters"], 0)
 
     def test_accelerates_before_vs_after_pedestrian_clears(self):
         for end, expected in [(6, "overlap"), (3, "short")]:
