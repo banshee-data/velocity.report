@@ -16,11 +16,14 @@ import (
 
 const usage = `Usage:
   velocity scene export   --vrlog DIR --out DIR [options]
+  velocity scene movements --x X --y Y [--radius M] PART
   velocity scene vantages FILE
 
 export   Write a static, browser-servable JSON view of a recorded VRLOG. The
          recorded VRLOG remains the source of truth; an export is a derived
          view of it.
+
+movements  Audit raw and linked intersection passages in a tracks part.
 
 vantages Check a scene's vantages.json before publishing it. Vantages live in
          that one file at the scene root, beside manifest.json — an export
@@ -36,6 +39,8 @@ func Main(args []string) int {
 		return 2
 	}
 	switch args[0] {
+	case "movements":
+		return movementsMain(args[1:], os.Stdout)
 	case "export":
 		return exportMain(args[1:])
 	case "vantages":

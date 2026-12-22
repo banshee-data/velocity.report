@@ -1,0 +1,110 @@
+package l8analytics
+
+import (
+	"math"
+	"testing"
+
+	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
+)
+
+func movementFixture(id string, angle, rotation float64) l5tracks.PassageFragment {
+	var p []observedPoint
+	for i := -24; i <= 24; i++ {
+		a := rotation
+		if i > 0 {
+			a += angle
+		}
+		s, c := math.Sincos(a * math.Pi / 180)
+		p = append(p, observedPoint{T: float64(i+24) / 10, X: 7 + float64(i)*c, Y: 14 + float64(i)*s, Length: 4, Width: 2, Height: 1.5, Class: "car"})
+	}
+	return l5tracks.PassageFragment{ID: id, Observed: p, End: 5}
+}
+
+func TestIntersectionMovement(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	for _, tc := range []struct {
+		angle float64
+		kind  string
+	}{{0, "straight"}, {18, "straight"}, {90, "left"}, {-75, "right"}, {36, "unknown"}, {180, "unknown"}} {
+		for _, rotation := range []float64{0, 112, 179, -173} {
+			a := movementFixture("a", tc.angle, rotation)
+			m := j.classify([]string{"a"}, a.Observed)
+			if m.Kind != tc.kind || m.Degrees == nil || math.Abs(math.Abs(*m.Degrees)-math.Abs(tc.angle)) > 1e-6 {
+				t.Fatalf("%g at %g: %+v", tc.angle, rotation, m)
+			}
+		}
+	}
+}
+
+func TestIntersectionAbstains(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	for _, tc := range []struct {
+		reason string
+		change func([]observedPoint) []observedPoint
+	}{
+		{"no_observations", func(p []observedPoint) []observedPoint { return nil }},
+		{"outside", func(p []observedPoint) []observedPoint { return p[:6] }},
+		{"partial", func(p []observedPoint) []observedPoint { return p[:25] }},
+		{"partial", func(p []observedPoint) []observedPoint { return p[10:] }},
+		{"gap", func(p []observedPoint) []observedPoint { return append(p[:20], p[31:]...) }},
+		{"multiple_visits", func(p []observedPoint) []observedPoint { p[24].X = 40; return p }},
+		{"class", func(p []observedPoint) []observedPoint {
+			for i := range p {
+				p[i].Class = "cyclist"
+				p[i].Width = .6
+			}
+			return p
+		}},
+	} {
+		p := tc.change(movementFixture("a", 90, 12).Observed)
+		if m := j.classify(nil, p); m.Kind != "unknown" || m.Reason != tc.reason {
+			t.Errorf("want %s got %+v", tc.reason, m)
+		}
+	}
+	for class, want := range map[string]string{"dynamic": "vehicle_like", "pedestrian": "conflicting_class"} {
+		p := movementFixture("a", 90, 0).Observed
+		for i := range p {
+			p[i].Class = class
+		}
+		if m := j.classify(nil, p); m.Cohort != want || m.Kind != "left" {
+			t.Fatal(m)
+		}
+	}
+}
+
+func TestTurnHandoffAndReview(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	for _, angle := range []float64{-90, 90} {
+		p := movementFixture("a", angle, 37).Observed
+		a := l5tracks.PassageFragment{ID: "a", End: 2.4, Observed: p[:15]}
+		b := l5tracks.PassageFragment{ID: "b", End: 5, Observed: p[17:]}
+		report := j.Audit([]l5tracks.PassageFragment{b, a})
+		if len(report.Raw) != 2 || report.Raw[0].Kind != "unknown" || report.Raw[1].Kind != "unknown" || len(report.Passages) != 1 || len(report.Checks) != 1 || report.CheckShortfall != 4 {
+			t.Fatal(report)
+		}
+		m := report.Passages[0]
+		if m.IDs[0] != "a" || m.IDs[1] != "b" || math.Abs(*m.Degrees-angle) > .01 || report.Counts["car"][m.Kind] != 1 {
+			t.Fatal(m)
+		}
+	}
+	// A single-class site still needs five distinct checks.
+	var tracks []l5tracks.PassageFragment
+	for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
+		tracks = append(tracks, movementFixture(id, 0, 0))
+	}
+	report := j.Audit(tracks)
+	if report.CheckShortfall != 0 || len(report.Checks) != 5 || report.Counts["car"]["straight"] != 6 {
+		t.Fatal(report)
+	}
+}
+
+func TestIntersectionRejectsRemoteLeg(t *testing.T) {
+	j := Intersection{X: 7, Y: 14, Radius: 13}
+	p := movementFixture("remote", 0, 0).Observed
+	for i := range p[:10] {
+		p[i].X -= 50
+	}
+	if m := j.classify(nil, p); m.Reason != "partial" {
+		t.Fatal(m)
+	}
+}
