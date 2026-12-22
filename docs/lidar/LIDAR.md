@@ -7,6 +7,8 @@ status, and literature alignment all live in
 file is just the index — start there for any layer detail.
 
 The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-validation.md) records capture-time prediction, support and expiry through empty and unavailable frames.
+The [four-pass motion review](operations/route-object-review-2026-12.md) explains the sensor angle,
+competing street placements and roadside candidates in the SLAM debugger.
 
 ## Folder structure
 

@@ -40,6 +40,38 @@ func (d drive) along(t float64) (s, v, a float64) {
 	}
 }
 
+func TestBodyCourseAccountsForTiltWrapAndAmbiguity(t *testing.T) {
+	tr := drive{heading: 0, rate: 10}.trajectory(7)
+	for i := range tr.Samples {
+		tr.Samples[i].Q = quat(math.Pi/2, 0, 0.17)
+	}
+	sum, _, err := Analyse(tr, nil, Options{})
+	if err != nil || sum.StraightBodyCourse == nil || math.Abs(sum.StraightBodyCourse.MeanDeg+90) > 0.01 {
+		t.Fatalf("rotated drive: %+v, %v", sum.StraightBodyCourse, err)
+	}
+	var track []Kinematics
+	for i := range 20 {
+		tr.Samples[i].Q = quat(0, 0, 0)
+		track = append(track, Kinematics{Valid: true, HeadingValid: true, Speed: 5, Vel: [3]float64{-5, 0.05 * float64(2*(i%2)-1), 0}})
+	}
+	got := straightCourse(tr, track)
+	if got == nil || math.Abs(math.Abs(got.MeanDeg)-180) > 0.01 || math.Abs(got.MedianDeviationDeg-0.573) > 0.01 {
+		t.Fatalf("wrap: %+v", got)
+	}
+	for i := range 10 {
+		track[i].Vel[0] = 5
+	}
+	if straightCourse(tr, track) != nil {
+		t.Fatal("opposed courses have no reliable mean")
+	}
+	for i := range track {
+		track[i].Vel = [3]float64{0, 0, 5}
+	}
+	if straightCourse(tr, track) != nil {
+		t.Fatal("vertical movement has no horizontal course")
+	}
+}
+
 func quat(yaw, pitch, roll float64) [4]float64 {
 	cy, sy := math.Cos(yaw/2), math.Sin(yaw/2)
 	cp, sp := math.Cos(pitch/2), math.Sin(pitch/2)
