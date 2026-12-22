@@ -1,0 +1,36 @@
+{
+  "library_sha256": "c23977c143bc2448c60f9eb06df09c6f71b2d055f877cd6685610abb529a9dce",
+  "odometry": {
+    "marina": "56a26378b6352c101f18b440930c48768589f915870187b9f219c10c42063924",
+    "lombard": "e113fda7cae5c3c0d532ebefe70a0af8ef1a7f8206674e75c69f2d8e8a4cbeae",
+    "broadway": "24484a8419f8d28cfdb9316b25f8dd79786a554869bfacd08d8242ef63fa481e"
+  },
+  "routes": ["marina-end", "lombard-start", "lombard-end", "broadway-end"],
+  "rotations": 50,
+  "arms": {
+    "base": {"voxel": 0.1, "radius": 4, "step": 1, "yaw": 5, "candidates": 5},
+    "extended": {"voxel": 0.1, "radius": 12, "step": 1, "yaw": 5, "candidates": 8},
+    "fine": {"voxel": 0.08, "radius": 6, "step": 0.5, "yaw": 2.5, "candidates": 8},
+    "coarse": {"voxel": 0.2, "radius": 6, "step": 1, "yaw": 5, "candidates": 8}
+  },
+  "direct": {
+    "base": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 1},
+    "fine": {"scan": 0.1, "reference": 0.1, "radius": 30, "gate": 0.75},
+    "coarse": {"scan": 0.25, "reference": 0.25, "radius": 30, "gate": 1.5}
+  },
+  "epoch": 2026.9,
+  "sites": {
+    "broadway-franklin": "808580c27",
+    "laguna-eddy": "808580bc5",
+    "marina-webster-beach": "80858127f",
+    "lombard-laguna": "808580dbb",
+    "columbus-north-point": "808580e3f",
+    "polk-jackson": "808580ea3",
+    "scott-caly": "808580ced",
+    "california-steiner": "808580c89",
+    "broadway-steiner": "808580cf9",
+    "union-webster": "808580dab"
+  },
+  "december_bundle": "work/survey-registration-review-20261214/gerardus-offline",
+  "september_bundle": "gerardus-local/slam-dev/evidence/20261130-facades"
+}

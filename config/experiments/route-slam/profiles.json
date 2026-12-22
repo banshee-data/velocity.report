@@ -1,0 +1,6 @@
+{
+  "selection_grid_m": 0.25,
+  "grid_m": [0.5, 0.25, 0.125],
+  "height_separation_m": 1.5,
+  "minimum_shared_sweeps": 3
+}

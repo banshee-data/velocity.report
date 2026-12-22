@@ -40,6 +40,7 @@ numpy==2.5.5
     #   contourpy
     #   matplotlib
     #   pandas
+    #   scipy
 packaging==25.0
     # via
     #   black
@@ -80,6 +81,8 @@ pyyaml==6.0.4
 requests==2.34.2
     # via -r requirements.in
 ruff==0.17.6
+    # via -r requirements.in
+scipy==1.17.1
     # via -r requirements.in
 six==1.17.0
     # via python-dateutil

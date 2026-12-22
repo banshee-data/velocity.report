@@ -18,6 +18,12 @@ The [empty-frame lifecycle validation](operations/empty-frame-lifecycle-cloud-va
 
 ## Quick links
 
+The [IMU-free façade study](operations/route-facade-passes-2026-12.md) compares the
+Gerardus route solves and the tilted December drive. It measures the wall area that
+successive sweeps support and defines the next repeat-pass test.
+The [intersection registration trials](operations/route-intersections-2026-12.md)
+check the ten fixed sites, moving visits and alternatives to the original odometry grid.
+
 The [track reconciliation investigation](operations/track-reconciliation-2026-12.md)
 reproduces discrepancies between SQLite summaries and VRLOG playback. The
 [recording and export plan](../plans/lidar-track-projection-plan.md) and

@@ -1,0 +1,8 @@
+{
+  "session": "last",
+  "grid": "grid-85",
+  "pairs": 3,
+  "max_spin_s": 0.15,
+  "max_spread_m": 0.25,
+  "max_spread_deg": 1.0
+}

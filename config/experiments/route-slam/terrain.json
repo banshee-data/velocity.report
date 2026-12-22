@@ -1,0 +1,8 @@
+{
+  "disabled_endpoints": ["footprints", "streets", "kerbs", "lane-markings", "street-furniture", "trees"],
+  "anchors_sha256": {
+    "marina": "bb549b8903bed960b52fbb4cdc4a642675f49a1f3e5c398eab490650d6c47131",
+    "broadway": "b51f8c9828741dc147cfd5c2aa2d6a0134b85394f385f57444fb88486c8b9cac",
+    "lombard": "69241e6ab7140977cb9bd8a2fb624adb8614e72aac0f846776b0a9425274a830"
+  }
+}

@@ -1,0 +1,1 @@
+- Checked [intersection registration](../../lidar/operations/route-intersections-2026-12.md) at ten fixed sites and 101 moving visits. Found the Lombard departure before its nominated start, tested Union at Fillmore against the Webster label and compared odometry grids with local vertical estimates on the tilted drive. Kept the candidate poses separate from accepted geometry.

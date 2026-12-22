@@ -1,0 +1,11 @@
+{
+  "endpoints": {"steiner": "end"},
+  "base": "fillmore.json",
+  "paths": {
+    "road-60": null,
+    "walls-40": ["grid-40", "walls-10"],
+    "walls-60": ["raw", "walls-10"],
+    "walls-85": ["grid-85", "walls-10"],
+    "walls-115": ["grid-115", "walls-10"]
+  }
+}

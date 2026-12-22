@@ -1,0 +1,41 @@
+{
+  "gerardus_sha256": "a4d5939d1a383b3c0209f8c4354cb9d62f762d5905496125a89c7332398104ce",
+  "grid_m": [1, 0.5, 0.25, 0.125],
+  "wall_tolerance_m": 0.5,
+  "view_baseline_m": 2,
+  "minimum_sweeps": 3,
+  "height_m": [3, 6],
+  "passes": {
+    "steiner": {
+      "export": "gerardus-local/slam-dev/evidence/20261217-motion/steiner-export",
+      "run_sha256": "d5e2b9cf718a9a94d5c8286a1d3239c449da910ac2b476cd74a3a12db2c47dba",
+      "review": "december-steiner",
+      "samples_sha256": "6e9c7682bf8ea6dc638ff70b924d904f0ad366c6e313b28c27cdf946182dfedc"
+    },
+    "marina": {
+      "export": "evidence/route-slam-pr1056/out/marina-webster-beach--lombard-laguna/export-stride4-v2",
+      "run_sha256": "df6410bd8005b3b34b193dceeb98bcce5870d1b5b75c0b364556a6a3c4420816",
+      "window": "38,453",
+      "end_parked": "440,453",
+      "review": "marina-end",
+      "samples_sha256": "858428b74e666cf06567ed84ed36e602b1c1866db49410316b27ab9cccfe37c0"
+    },
+    "broadway": {
+      "export": "evidence/route-slam-pr1056/out/broadway-franklin--laguna-eddy/export-stride4-v2",
+      "run_sha256": "e595dd62e606e19314cd680d86ff8d7a224554173f85a49db102ba594a521f77",
+      "window": "27,833",
+      "end_parked": "820,833",
+      "review": "broadway-end",
+      "samples_sha256": "16c81d4ef8c3e2587a52469eb67469c7932023efc086915748b1e7825e228068"
+    },
+    "lombard": {
+      "export": "evidence/route-slam-pr1056/out/lombard-laguna--columbus-north-point/export-stride4-final",
+      "run_sha256": "789762ca88327a36c4352fe8cf691166fc0e84290b8bfe7a303a108cd5379c8f",
+      "window": "57,833",
+      "start_parked": "57,82",
+      "end_parked": "820,833",
+      "review": "lombard-end",
+      "samples_sha256": "d1e73df2445e9c4044695ae6e983e9ea309a8045f8d1f8071b89c677a5288e5b"
+    }
+  }
+}

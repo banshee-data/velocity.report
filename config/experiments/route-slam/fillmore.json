@@ -1,0 +1,11 @@
+{
+  "endpoints": {"preceding": "start"},
+  "site": "union-webster",
+  "folder": "located",
+  "arm": "coarse",
+  "repeats": 2,
+  "window_m": 36,
+  "max_offset_m": 0.5,
+  "max_yaw_deg": 1,
+  "min_direct": 3
+}

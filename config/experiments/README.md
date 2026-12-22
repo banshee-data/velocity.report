@@ -1,6 +1,6 @@
 # Experiment parameter sets
 
-Each file here is a complete tuning config for one experiment arm: the
+Each top-level JSON file here is a complete tuning config for one experiment arm: the
 whole schema, loadable on its own, checked in so a later run can name
 exactly what an earlier one ran. Each is
 [tuning.defaults.json](../tuning.defaults.json) with the arm's changes, and
@@ -15,6 +15,50 @@ declared before a later run.
 The unchanged [weekend baseline](weekend-following-baseline.json) also underpins the
 [fresh calibration/window rerun](../../docs/lidar/operations/following-identity-rerun-2026-11.md)
 and the [three-site full-capture review](../../docs/lidar/operations/lifecycle-following-three-sites-2026-11.md).
+
+### Offline route measurements
+
+The [IMU-free drive study](../../docs/lidar/operations/route-facade-passes-2026-12.md) runs
+outside the perception server. Its recipes have no changed perception tuning keys and use a
+separate subdirectory. Only the offline tools read them.
+
+| Recipe                                           | Inputs and settings                                                                                                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Mapped faces](route-slam/facade-passes.json)    | `gerardus_sha256`, `passes` including export and sample hashes, parked intervals and windows, `grid_m`, `wall_tolerance_m`, `view_baseline_m`, `minimum_sweeps`, `height_m` |
+| [Height profiles](route-slam/profiles.json)      | `selection_grid_m`, `grid_m`, `height_separation_m`, `minimum_shared_sweeps`                                                                                                |
+| [Terrain handovers](route-slam/terrain.json)     | `disabled_endpoints`, `anchors_sha256`                                                                                                                                      |
+| [December replay](route-slam/december.json)      | `sessions`, `stride`, `save_every`, `kiss_icp` data, mapping, registration and adaptive threshold                                                                           |
+| [Polk tail](route-slam/polk-tail.json)           | Same solver and sampling settings as December, `sessions` restricted to the end of part seven                                                                               |
+| [Local wall strips](route-slam/local-walls.json) | `seed`, `strides`, `grid_m`, `minimum_sweeps`, `view_baseline_m`, `height_m`, `extra_bands`, `width_m`, `wall_tolerance_m`, `reverse_limit_m`                               |
+| [Shorter intervals](route-slam/close.json)       | `step_sweeps`, `sessions` on the same December poses and local wall strips                                                                                                  |
+| [Grid origin](route-slam/phase.json)             | `step_sweeps`, `sessions`, `test_half_cell_shifts`                                                                                                                          |
+| [Missed sweeps](route-slam/prediction.json)      | Same solver and sampling settings as December, `sessions` restricted to the last run and `advance_skipped_spins` enabled                                                    |
+
+The [intersection registration trials](../../docs/lidar/operations/route-intersections-2026-12.md)
+use the same offline convention and preserve the original route recipes.
+
+| Recipe                                                                                                 | Offline settings                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Crossings](route-slam/intersections.json)                                                             | `origin`, `reference`, `review_root`, `tiles`, `parked`, `routes`, `capture_fractions`, `seed`, `approach_m`, `window_m`, `max_range_m`, `arm`, yaw spans and steps, station radius, wall and agreement thresholds |
+| [40 cm](route-slam/grid-40.json), [85 cm](route-slam/grid-85.json), [115 cm](route-slam/grid-115.json) | December `kiss_icp.mapping.voxel_size` with `sessions` restricted to Steiner and the last drive                                                                                                                    |
+| [Road motion](route-slam/road-motion.json)                                                             | `sessions`, `floor_step`, `gap_s`, `seed`, `models`                                                                                                                                                                |
+| [Vertical](route-slam/vertical.json)                                                                   | `sessions`, `grid`, `range_m`, `points`, `neighbours`, normal support and angle limits, `gap_s`, `settings`                                                                                                        |
+| [Street search](route-slam/corridors.json)                                                             | Minimum length and turn, pivot count, yaw offsets, raster grid and smoothing, sampling, shortlist and ambiguity limits, window length                                                                              |
+| [Endpoint matches](route-slam/links.json)                                                              | Road fit, spatial and angular sampling, search radius, range and height, voxel, peak count, ICP widths, iterations, minimum support and separation, `extra_legs`                                                   |
+| [Native registration](route-slam/native.json)                                                          | Library, odometry and bundle references, `routes`, `rotations`, handover `arms`, `direct` aerial settings, `epoch`, `sites`                                                                                        |
+| [Manual starts](route-slam/starts.json)                                                                | `cell`, `record`, `sha256` and `interval` for Broadway and Marina                                                                                                                                                  |
+| [Located legs](route-slam/located.json)                                                                | `window_m`, `endpoints`, `max_offset_m`, `max_yaw_deg`, `min_direct`, `alternate`                                                                                                                                  |
+| [Station repeats](route-slam/recheck.json)                                                             | `fractions`, `trials` referencing the earlier fixed settings                                                                                                                                                       |
+| [Fillmore follow-up](route-slam/fillmore.json)                                                         | `endpoints`, `site`, `folder`, `arm`, `repeats`, `window_m`, `max_offset_m`, `max_yaw_deg`, `min_direct`                                                                                                           |
+| [Cross-date checks](route-slam/shared.json)                                                            | `legs`, `max_time_s`, `distance_m` with the endpoint match settings                                                                                                                                                |
+| [Omitted crossings](route-slam/interpolation.json)                                                     | `max_span_m`, `exclude_m`, `minimum_improvement_m`                                                                                                                                                                 |
+| [Steiner return](route-slam/steiner-tie.json)                                                          | `endpoints`, `base`, `paths` for the Fillmore end tie on the road and four wall variants                                                                                                                           |
+| [Clock gaps](route-slam/gaps.json)                                                                     | `session`, `grid`, `pairs`, `max_spin_s`, `max_spread_m`, `max_spread_deg`                                                                                                                                         |
+| [Gap grids](route-slam/gap-grids.json)                                                                 | `peaks` alone, then `peaks`, `coarse_m`, `smooth_m`, `yaw_step_deg`, `voxel_m`, `train_max`, `iterations`, `widths_m` together                                                                                     |
+| [Lombard approach](route-slam/lombard-start.json)                                                      | `route`, `reference`, `segment`, `first_frame`, `last_frame`, `stride`                                                                                                                                             |
+| [Recovery](route-slam/recovery.json)                                                                   | Lombard `window`, `start`, `end`, `range_m`, `grid_m`, `candidates`, `direct`. Marina `registration`, `point_block_sha256`, `token`, `direct`                                                                      |
+
+### Perception tuning
 
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).

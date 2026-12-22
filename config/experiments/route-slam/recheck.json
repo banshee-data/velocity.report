@@ -1,0 +1,11 @@
+{
+  "fractions": [0.55, 0.72],
+  "trials": [
+    ["union-webster", "located", "coarse"],
+    ["union-webster", "native", "coarse"],
+    ["broadway-franklin", "native", "base"],
+    ["broadway-steiner", "native", "base"],
+    ["lombard-laguna", "native", "coarse"],
+    ["columbus-north-point", "native", "coarse"]
+  ]
+}

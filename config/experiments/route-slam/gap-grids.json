@@ -1,0 +1,8 @@
+{
+  "more": {"peaks": 12},
+  "dense": {
+    "peaks": 12, "coarse_m": 0.5, "smooth_m": 0.65, "yaw_step_deg": 2,
+    "voxel_m": 0.1, "train_max": 4500, "iterations": 8,
+    "widths_m": [2, 1.2, 0.75, 0.5, 0.35, 0.25]
+  }
+}

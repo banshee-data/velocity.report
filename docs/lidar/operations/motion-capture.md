@@ -38,6 +38,11 @@ and a re-export under the tightened gate is pending.
 The [offline motion replay](offline-motion-tracking.md) consumes the azimuth-clock export and its
 Gerardus poses. It records world-frame centre tracks and the rotations that lacked time or pose support.
 
+The [IMU-free drive study](route-facade-passes-2026-12.md) reports fresh local solves,
+the limits of the parked alignments and the repeat coverage of mapped and local wall strips.
+Its [field target](../../plans/lidar-route-capture-plan.md#repeat-passes-on-the-same-walls)
+requires independent checks before assigning detail to a building.
+
 The [portable timing design](../architecture/portable-capture-timing.md) specifies a costed
 GNSS PPS/MCU/IMU prototype, measured fallbacks, and acquisition-time quality gates. Current point
 timestamps and replay precedence need work before deskew; an IMU does not make correction exact.

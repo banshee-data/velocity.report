@@ -1,0 +1,23 @@
+{
+  "lombard": {
+    "window": [0, 833],
+    "start": [0, 27],
+    "end": [820, 833],
+    "range_m": 45,
+    "grid_m": 0.1,
+    "candidates": 8,
+    "direct": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 1}
+  },
+  "marina": {
+    "registration": "gms:01MAE6HN2KA8E28R7TYKR20Q44",
+    "point_block_sha256": "80a0d917e971f7ad236d1d9e28af30fd8e3ff325e5d075236554b92fb2f15bd0",
+    "token": "808580dbb",
+    "direct": {
+      "baseline": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 1, "range": 60},
+      "near": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 1, "range": 30},
+      "middle": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 1, "range": 45},
+      "far": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 1, "range": 80},
+      "tight": {"scan": 0.15, "reference": 0.15, "radius": 30, "gate": 0.4, "range": 60}
+    }
+  }
+}

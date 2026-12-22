@@ -325,6 +325,38 @@ Bike additions:
 - The sensor and IMU share one rigid plate on a post above the cargo box; no soft mount between
   them, per the priors review.
 
+### Repeat passes on the same walls
+
+The [IMU-free drive study](../lidar/operations/route-facade-passes-2026-12.md) found no
+eligible mapped face shared by its four route reviews. The next collection has one goal.
+Find the finest grid at which a second visit independently confirms the same exposed surface.
+
+Use the [intersection checks](../lidar/operations/route-intersections-2026-12.md)
+before assigning observations to a building. Record the stop, lift, departure and arrival
+times explicitly. Verify each corner by geometry, including the adjacent block as a control.
+The first Lombard interval selected a stop after departure. Keep the original clip name and
+the inferred intersection in separate fields until review.
+
+1. Select a short frontage with stable wall planes, recesses, projections and blank controls.
+   Measure independent check points, step depths, edges and heights. Include targets at 10, 20
+   and 40 m at near-normal and oblique incidence. Record which areas are actually exposed.
+2. Traverse it four times with the same sensor, two directions at each of level and the measured
+   angled setting (about 22° to the road in the last drive). Record the surveyed mount, lever
+   arm, speed, range, clock and parked intervals at both ends. Keep speed and offset comparable.
+   Treat a 45° walk as a separate experiment. Repeat on another day with independent control.
+3. Freeze the first three traversals before opening the fourth. Reserve whole buildings and
+   independent control points from fitting. Keep pass identities and solve each direction
+   separately. Compare native and every-fourth-block returns on fixed poses. Report incremental
+   coverage, overlap and disagreement after each addition, including lost and ambiguous areas.
+4. Test 1 m through 3.125 cm by halving the pitch. Require the bridge and independent map checks
+   first. As a proposed field target, require at least 90% of the known exposed test area to
+   have patches on two separate visits including the hold-out. Require the 95th percentile
+   absolute errors along the wall, vertically and in depth each to be at most half a cell,
+   capped at 25 cm. Verify feature boundaries and signed steps against the controls. Reject
+   duplicate assignments and any proposed opening on a blank control. Report failures by
+   range, tilt, direction and occlusion. If a finer scale fails, retain the coarser result or
+   mark the area unknown.
+
 ### The PCAP bundle
 
 One capture is a PCAP bundle with five-minute rotation and a versioned session manifest. Extra

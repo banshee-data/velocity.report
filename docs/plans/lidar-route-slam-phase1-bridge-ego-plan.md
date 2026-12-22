@@ -9,8 +9,11 @@ already exist and ends in one evaluation on hydra that decides whether phase 2 s
   [reconciliation](../research/lidar-route-slam-oracle-comparison.md) of two independent oracle
   runs ([A](../research/lidar-route-slam-oracle-response-fable.md),
   [B](../research/lidar-route-slam-oracle-response-opus.md)). The owner pinned the gates and
-  decisions at the reconciled defaults on 2026-11-17. Nothing here is built beyond the first-pass
-  tools in #1056
+  decisions at the reconciled defaults on 2026-11-17. The
+  [IMU-free drive study](../lidar/operations/route-facade-passes-2026-12.md) has since run local
+  odometry and tested parked handovers. The [intersection trials](../lidar/operations/route-intersections-2026-12.md)
+  revisit the parked windows, competing alignment hypotheses and odometry settings.
+  Gate 1 remains open.
 - **Decisions:** D-36 (Gerardus owns registration; v0.6.0–v0.6.4 is the SLAM/mobile series), D-38
   (priors are measured spatial data)
 - **Layers:** offline tooling over L1 decode and L2 rotations (`internal/lidar/motionexport`),
@@ -39,8 +42,8 @@ independent before any number is read as evidence.
 
 - **Built (#1056):** `lidar-motion-export` (LAS 1.4, azimuth clock, `run.json`, `frames.csv`,
   `-keep-every-rotation`) and `lidar-ego-track` (local cubic kinematics with σ, stops, vibration
-  spectrum, end anchors). `lidar-ego-track` is tested on synthetic data only, since no
-  trajectory exists yet. `lidar-motion-export` has now run on real drives (next bullet).
+  spectrum, end anchors). The drive study does not validate `lidar-ego-track` on a real route.
+  `lidar-motion-export` has run on real drives (next bullet).
 - **First real exports (hydra, owner, `7cfe581`):** three September drives, 28,050 rotations,
   exported at `-azimuth-stride 4`.
   - **Defect found:** the first-pass azimuth clock ordered a rotation's blocks by mean point time

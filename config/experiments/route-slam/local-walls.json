@@ -1,0 +1,12 @@
+{
+  "seed": 2212,
+  "strides": [1, 4],
+  "grid_m": [1, 0.5, 0.25, 0.125, 0.0625, 0.03125],
+  "minimum_sweeps": 3,
+  "view_baseline_m": 2,
+  "height_m": [3, 6],
+  "extra_bands": 1,
+  "width_m": 6,
+  "wall_tolerance_m": 0.5,
+  "reverse_limit_m": 0.25
+}
