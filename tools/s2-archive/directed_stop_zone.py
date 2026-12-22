@@ -201,7 +201,11 @@ if __name__ == "__main__":
     cli.add_argument("collection", type=Path)
     cli.add_argument("zone_id")
     cli.add_argument("placement", type=Path)
-    cli.add_argument(
+    inputs = cli.add_mutually_exclusive_group()
+    inputs.add_argument(
+        "--review", type=Path, help="Native-cadence approach review packet"
+    )
+    inputs.add_argument(
         "--observations",
         type=Path,
         help="One directed pass of timestamped site-frame front-bumper observations (JSON array)",
@@ -219,7 +223,17 @@ if __name__ == "__main__":
         args.zone_id,
         json.loads(args.placement.read_text()),
     )
-    if args.observations:
+    if args.review:
+        from approach_review import review
+
+        print(
+            json.dumps(
+                review(zone, json.loads(args.review.read_text())),
+                indent=2,
+                allow_nan=False,
+            )
+        )
+    elif args.observations:
         evidence = observed_pass(
             zone, json.loads(args.observations.read_text()), args.max_gap_s
         )
