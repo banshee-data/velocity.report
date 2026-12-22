@@ -244,8 +244,9 @@ recording is only needed to check what another tracker actually emitted.
 
 ## Competitor guard on five additional junctions
 
-**Keep both guards in shadow.** The competitor check withheld 2,155 of 2,394
-deliberately wrong links when a competing approach remained visible. It withheld
+**Keep both guards in shadow.** In the original implementation, the competitor
+check withheld 2,155 of 2,394 deliberately wrong links when a competing approach
+remained visible. It withheld
 none of 17,709 accepted cuts of continuous turns. On the unmodified recordings it
 never fired. This is useful evidence about the mechanism, with no measured reduction
 in natural false joins yet. Both new recovery proposals have conflicting object labels.
@@ -259,8 +260,12 @@ recovery check so a veto cannot turn another candidate into a unique match.
 For a proposed A → B, a third ID can approach alongside A and disappear before B,
 or start after A and depart alongside B. Require three common observed timestamps
 at the boundary, steps of at most 0.2 s, and centres at least 2.5 m apart on each.
-A vehicle observed across both sides of the gap is ineligible. Compare the rival's
-median body on those scans with the opposite leg and require a car-sized match.
+Use the proposed identity's first or last three observed scans and match the
+rival on those exact timestamps, skipping any extra intervening rival observations.
+If any of the three timestamps is missing from the rival, withhold the veto for
+insufficient common support. A vehicle observed across both sides of the gap is
+ineligible. Compare the rival's median body on those scans with the opposite
+leg and require a car-sized match.
 Its velocity must align with that leg's direction (cosine above 0.8).
 
 Predict the opposite endpoint from both identities over exactly the same interval,
@@ -282,6 +287,10 @@ The inferred local review centres follow the observed traffic paths. I used the
 main direction of moving tracks, the transverse concentration of crossing traffic
 and the bends of slower vehicles at Webster and North Point. The areas are
 approximate. This is a test on different sites, with no new field collection.
+Columbus–North Point and Fulton–Divisadero are assigned to validation in the
+[cohort manifest](../../../config/cohorts/cohort-manifest.json). They have now
+been exposed to this shadow review; the fixed-threshold controls are not an
+untouched future validation set for the competitor rule.
 
 | Site                 | Centre (x, y), radius in m | Rotations |    IDs | Candidates / unbound in VV | Complete / priority windows | Existing links | Distance failures | Recovery / veto |
 | -------------------- | -------------------------- | --------: | -----: | -------------------------: | --------------------------: | -------------: | ----------------: | --------------: |
@@ -385,8 +394,13 @@ similar vehicles turning together before enforcement.
 
 ### Repeat the competitor comparison
 
-The base is `63cbde3f932a344b358b07c9462b892e49ddd3c8` plus the competitor
-implementation in this change. All five recordings used producer
+The recorded totals above use the initial competitor implementation
+(`11a2612b29b1b75638265cf4e739df9060cb8c18` on base
+`63cbde3f932a344b358b07c9462b892e49ddd3c8`). The subsequent timestamp-matching
+fix handles one identity missing an intervening observation, validated with
+synthetic regression tests in both directions. The archived eleven-site controls
+have not been rerun with that fix; do not attribute the original counts to
+the revised implementation. All five recordings used producer
 `42c8b39d909e4b077aa355e3cc7a8fae1df77f18` and recorded tuning hash
 `sha256:c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d`.
 I used the stamped exporter and test driver described above, the native VV batch

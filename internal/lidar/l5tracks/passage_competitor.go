@@ -54,22 +54,30 @@ func (c *PassageCompetitor) gain() float64 { return c.Original - c.Alternative }
 func competingLeg(t PassageFragment, shared, target []PassagePoint, before bool) *PassageCompetitor {
 	r := t.Observed
 	i := sort.Search(len(r), func(i int) bool { return r[i].T >= shared[0].T })
-	if i+3 > len(r) || !densePassage(shared) {
+	if !densePassage(shared) {
 		return nil
 	}
-	common := r[i : i+3]
+	// Match the boundary observations by timestamp, not by adjacent
+	// indices. The rival may be observed on an intervening scan where
+	// the proposed identity was not; that extra evidence is not a gap.
+	var common [3]PassagePoint
 	gap := math.Inf(1)
 	for k, p := range shared {
-		other := common[k]
-		if p.T != other.T {
+		for i < len(r) && r[i].T < p.T {
+			i++
+		}
+		if i == len(r) || r[i].T != p.T {
 			return nil
 		}
+		other := r[i]
+		common[k] = other
+		i++
 		gap = min(gap, math.Hypot(p.X-other.X, p.Y-other.Y))
 	}
 	if gap < 2.5 {
 		return nil
 	}
-	body, other := bodyOf(common), bodyOf(target)
+	body, other := bodyOf(common[:]), bodyOf(target)
 	if !body.carSized() || !sameDimensions(body, other) {
 		return nil
 	}
