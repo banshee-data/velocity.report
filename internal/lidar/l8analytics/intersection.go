@@ -2,6 +2,7 @@ package l8analytics
 
 import (
 	"math"
+	"slices"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
 )
@@ -21,6 +22,7 @@ type Movement struct {
 }
 
 type MovementAudit struct {
+	ShadowPassages []Movement                `json:"shadow_passages,omitempty"`
 	Links          []l5tracks.PassageLink    `json:"candidates"`
 	Raw            []Movement                `json:"raw"`
 	Passages       []Movement                `json:"passages"`
@@ -143,7 +145,34 @@ func (j Intersection) classify(ids []string, p []observedPoint) Movement {
 // Audit computes both raw and offline identities. No predicted points are
 // inserted at a link. IDs and observation order are scoped to this part.
 func (j Intersection) Audit(tracks []l5tracks.PassageFragment) MovementAudit {
-	a := MovementAudit{Links: l5tracks.PassageLinks(tracks, j.X, j.Y, j.Radius), Counts: map[string]map[string]int{}}
+	return j.auditLinks(tracks, l5tracks.PassageLinks(tracks, j.X, j.Y, j.Radius))
+}
+
+// ShadowAudit projects only the affected chains on a copy. Official
+// movements, counts, selected checks and baseline decisions stay identical.
+func (j Intersection) ShadowAudit(tracks []l5tracks.PassageFragment, windows map[[2]string][10]int) MovementAudit {
+	a := j.Audit(tracks)
+	a.Links = l5tracks.ShadowPassages(tracks, a.Links, windows)
+	projected := slices.Clone(a.Links)
+	changed := map[string]bool{}
+	for i, l := range projected {
+		if l.Shadow != nil && l.Shadow.Reason == "would_link" {
+			projected[i].Decision = "linked"
+			changed[l.To] = true
+		}
+	}
+	if len(changed) > 0 {
+		for _, m := range j.auditLinks(tracks, projected).Passages {
+			if slices.ContainsFunc(m.IDs, func(id string) bool { return changed[id] }) {
+				a.ShadowPassages = append(a.ShadowPassages, m)
+			}
+		}
+	}
+	return a
+}
+
+func (j Intersection) auditLinks(tracks []l5tracks.PassageFragment, links []l5tracks.PassageLink) MovementAudit {
+	a := MovementAudit{Links: links, Counts: map[string]map[string]int{}}
 	next, child := map[string]string{}, map[string]bool{}
 	for _, l := range a.Links {
 		if l.Decision == "linked" {

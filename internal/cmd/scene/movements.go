@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"bufio"
 	"compress/gzip"
 	"encoding/json"
 	"flag"
@@ -9,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
 	"github.com/banshee-data/velocity.report/internal/lidar/l8analytics"
@@ -17,6 +19,7 @@ import (
 
 func movementsMain(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("velocity scene movements", flag.ContinueOnError)
+	shadow := fs.String("shadow-splits", "", "VV case NDJSON for distance-gate shadow diagnostics only")
 	var j l8analytics.Intersection
 	fs.Float64Var(&j.X, "x", math.NaN(), "Junction centre X in sensor metres")
 	fs.Float64Var(&j.Y, "y", math.NaN(), "Junction centre Y in sensor metres")
@@ -31,14 +34,14 @@ func movementsMain(args []string, out io.Writer) int {
 		fs.Usage()
 		return 2
 	}
-	if err := movementReport(fs.Arg(0), j, out); err != nil {
+	if err := movementReport(fs.Arg(0), j, out, *shadow); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return 0
 }
 
-func movementReport(dir string, j l8analytics.Intersection, out io.Writer) error {
+func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shadow string) error {
 	var h sceneexport.Header
 	var index sceneexport.ChunkIndex
 	for name, dst := range map[string]any{"header.json": &h, "index.json": &index} {
@@ -57,12 +60,27 @@ func movementReport(dir string, j l8analytics.Intersection, out io.Writer) error
 	if err != nil {
 		return err
 	}
+	var audit l8analytics.MovementAudit
+	if shadow == "" {
+		audit = j.Audit(tracks)
+	} else {
+		f, err := os.Open(shadow)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		windows, err := readSplitWindows(f, h, tracks)
+		if err != nil {
+			return err
+		}
+		audit = j.ShadowAudit(tracks, windows)
+	}
 	return json.NewEncoder(out).Encode(struct {
 		Version  string                   `json:"method"`
 		Header   sceneexport.Header       `json:"header"`
 		Junction l8analytics.Intersection `json:"intersection"`
 		l8analytics.MovementAudit
-	}{"intersection_v1", h, j, j.Audit(tracks)})
+	}{"intersection_v1", h, j, audit})
 }
 
 func movementTracks(dir string, h sceneexport.Header, index sceneexport.ChunkIndex) ([]l5tracks.PassageFragment, error) {
@@ -132,4 +150,70 @@ func readMovementChunk(path string, visit func(sceneexport.Frame, int) error, ex
 			return err
 		}
 	}
+}
+
+// readSplitWindows consumes the native VV case export. Bind every count to
+// the matching source and measured scene state before it can support a link.
+func readSplitWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.PassageFragment) (map[[2]string][10]int, error) {
+	start, err := strconv.ParseInt(h.StartNs, 10, 64)
+	if err != nil || start < 0 || len(h.SourceVRLOGSHA256) != 64 || h.FrameStride != 1 || h.TrailEstimator != "cv_kf_v1/online" {
+		return nil, fmt.Errorf("split shadow requires a fingerprinted full-rate online part")
+	}
+	byID := map[string][]l5tracks.PassagePoint{}
+	for _, t := range tracks {
+		byID[t.ID] = t.Observed
+	}
+	windows := map[[2]string][10]int{}
+	scan := bufio.NewScanner(input)
+	for scan.Scan() {
+		var row struct {
+			Recording, From, To, Decision string
+			Evidence                      struct {
+				Boundary int
+				Samples  []struct {
+					Source        string
+					Time          int64
+					X, Y          *float64
+					Returns       int
+					Reconstructed bool
+				}
+			}
+		}
+		if err := json.Unmarshal(scan.Bytes(), &row); err != nil {
+			return nil, err
+		}
+		if row.Recording != h.SourceVRLOGSHA256 {
+			return nil, fmt.Errorf("VV split recording mismatch")
+		}
+		if row.Decision != "too_far" {
+			continue
+		}
+		key := [2]string{row.From, row.To}
+		p, q := byID[row.From], byID[row.To]
+		samples := row.Evidence.Samples
+		if _, dup := windows[key]; dup || len(p) < 4 || len(q) < 6 || row.Evidence.Boundary != 4 || len(samples) != 10 {
+			return nil, fmt.Errorf("invalid or repeated VV split %v", key)
+		}
+		var counts [10]int
+		for i, s := range samples {
+			var point l5tracks.PassagePoint
+			if i < 4 {
+				point = p[len(p)-4+i]
+			} else {
+				point = q[i-4]
+			}
+			sameTime := s.Time >= start && (s.Time-start)/1000 == int64(math.Round(point.T*1e6))
+			samePosition := s.X != nil && s.Y != nil && math.Hypot(*s.X-point.X, *s.Y-point.Y) <= .01
+			sameLeg := s.Source != "" && (s.Source == samples[0].Source) == (i < 4) &&
+				(i < 4 || s.Source == samples[4].Source)
+			if !sameTime || !samePosition || !sameLeg {
+				return nil, fmt.Errorf("VV split %v sample %d does not match the scene", key, i)
+			}
+			if s.Reconstructed {
+				counts[i] = s.Returns
+			}
+		}
+		windows[key] = counts
+	}
+	return windows, scan.Err()
 }

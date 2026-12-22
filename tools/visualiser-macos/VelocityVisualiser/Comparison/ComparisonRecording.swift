@@ -424,9 +424,23 @@ extension ComparisonRecording {
         var rows: [SplitDetail.Sample] = []
         for (point, id) in samples {
             try Task.checkCancellation()
-            guard let keys = rotations[point.time], keys.count == 1, let key = keys.first,
-                case .frame(let frame) = try indexedFrame(key)
-            else { throw SplitIssue.mismatchedState }
+            guard let keys = rotations[point.time], keys.count <= 8 else {
+                throw SplitIssue.mismatchedState
+            }
+            // Older recordings can index a background snapshot under another
+            // frame ID at the same time. Require exactly one foreground rotation.
+            var observed: Velocity_Visualiser_V1_FrameBundle?
+            for key in keys {
+                switch try indexedFrame(key) {
+                case .unavailable(.noRotation): continue
+                case .unavailable: throw SplitIssue.mismatchedState
+                case .frame(let frame):
+                    guard observed == nil else { throw SplitIssue.mismatchedState }
+                    observed = frame
+                }
+            }
+            guard let frame = observed else { throw SplitIssue.mismatchedState }
+            let key = ComparisonRotation(frameID: frame.frameID, timestampNanos: point.time)
             let matches = frame.tracks.tracks.filter { $0.trackID == id && $0.state != .deleted }
             guard matches.count == 1, let track = matches.first, track.misses == 0,
                 hypot(Double(track.x) - point.x, Double(track.y) - point.y) < 0.01
@@ -530,6 +544,8 @@ struct SplitDetail: Encodable, Sendable {
         struct Export: Encodable {
             let recording, decision, comparison: String
             let candidate, candidateDecision, from, to, movement: String?
+            let projection: String?
+            let shadow: SplitAudit.Shadow?
             let directionCosines: [Double?]
             let returnLossFraction, recoveryFactor, centreDistanceMetres,
                 searchRadiusMetres: Double?
@@ -543,6 +559,7 @@ struct SplitDetail: Encodable, Sendable {
             recording: fingerprint, decision: item.reason, comparison: outcome,
             candidate: candidate, candidateDecision: other.map { decision(in: $0) },
             from: item.decision?.from, to: item.decision?.to, movement: item.movement,
+            projection: item.projection, shadow: item.decision?.shadow,
             directionCosines: item.cosines, returnLossFraction: returnLoss,
             recoveryFactor: recovery, centreDistanceMetres: item.centreDistance,
             searchRadiusMetres: item.junction.map { 2 * $0.radius }, explanation: item.explanation,

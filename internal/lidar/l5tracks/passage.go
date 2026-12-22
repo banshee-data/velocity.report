@@ -23,12 +23,13 @@ type PassageFragment struct {
 // PassageLink is a diagnostic, never a replacement for a raw association.
 // An accepted edge connects identities only. It adds no intervening state.
 type PassageLink struct {
-	From     string  `json:"from"`
-	To       string  `json:"to"`
-	At       float64 `json:"at_s"`
-	Gap      float64 `json:"gap_s"`
-	Distance float64 `json:"distance_m"`
-	Decision string  `json:"decision"`
+	Shadow   *PassageShadow `json:"shadow,omitempty"`
+	From     string         `json:"from"`
+	To       string         `json:"to"`
+	At       float64        `json:"at_s"`
+	Gap      float64        `json:"gap_s"`
+	Distance float64        `json:"distance_m"`
+	Decision string         `json:"decision"`
 }
 
 type passageBody struct {
@@ -171,7 +172,7 @@ func PassageLinks(tracks []PassageFragment, x, y, radius float64) []PassageLink 
 				in[b.ID]++
 				out[a.ID]++
 			}
-			links = append(links, PassageLink{a.ID, b.ID, first.T, dt, distance, decision})
+			links = append(links, PassageLink{From: a.ID, To: b.ID, At: first.T, Gap: dt, Distance: distance, Decision: decision})
 		}
 	}
 	for i, l := range links {
