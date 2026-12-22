@@ -1794,6 +1794,11 @@ document, that is stated at the point of use.
   Nothing adopted. Open: Q1 (a sparsity diagnostic beside clustering results), Q2 (reference
   models in the crash-data plan) and Q3 (Vias motorway following times as an external
   distribution).
+- [December 21, 2026 research briefing](../lidar/operations/brief/research-briefing-2026-12-21.md):
+  a Waymo hub release that removes its fatal comparison pending a new methodology, and a
+  measurement of constant beam-elevation offsets that turn level ground into a cone in published
+  LiDAR recordings. Nothing adopted. Open: Q1 (an elevation-offset term in the ground-plane
+  calibration design) and Q2 (a reopening trigger on the crash-data plan's fatal-rate entry).
 
 **Roadside LiDAR perception**
 
