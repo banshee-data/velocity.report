@@ -1,0 +1,56 @@
+name: Set up capture eligibility
+description: Load the custody-approved CI snapshot and initialise a per-job use ledger
+inputs:
+  snapshot-repository:
+    description: Repository containing the CI-readable policy snapshot
+    required: true
+  snapshot-commit:
+    description: Current approved full commit SHA
+    required: true
+  velocity-binary:
+    description: Built velocity binary for migrations (defaults to go run)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        POLICY_REPO: ${{ inputs.snapshot-repository }}
+        POLICY_SHA: ${{ inputs.snapshot-commit }}
+      run: |
+        if [[ -z "$POLICY_REPO" || ! "$POLICY_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Configure VELOCITY_POLICY_REPOSITORY and VELOCITY_POLICY_COMMIT with the current approved capture policy snapshot."
+          exit 1
+        fi
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      with:
+        repository: ${{ inputs.snapshot-repository }}
+        ref: ${{ inputs.snapshot-commit }}
+        path: .capture-policy
+        persist-credentials: false
+        sparse-checkout: |
+          config/cohorts
+          annotations/splits
+    - shell: bash
+      env:
+        VELOCITY_BINARY: ${{ inputs.velocity-binary }}
+      run: |
+        policy="$GITHUB_WORKSPACE/.capture-policy"
+        manifest="$policy/config/cohorts/cohort-manifest.json"
+        annotations="$policy/annotations"
+        test -s "$manifest"
+        test -d "$annotations/splits"
+        ledger="$RUNNER_TEMP/capture-use.db"
+        if [[ -n "$VELOCITY_BINARY" ]]; then
+          ln -s "$(realpath "$VELOCITY_BINARY")" "$RUNNER_TEMP/velocity"
+          "$RUNNER_TEMP/velocity" data migrate --db-path "$ledger" up
+        else
+          ./scripts/ensure-web-stub.sh
+          ./scripts/ensure-docs-stub.sh
+          go run ./cmd/velocity data migrate --db-path "$ledger" up
+        fi
+        {
+          echo "VELOCITY_COHORT_MANIFEST=$manifest"
+          echo "VELOCITY_ANNOTATION_ROOT=$annotations"
+          echo "VELOCITY_ELIGIBILITY_DB=$ledger"
+        } >> "$GITHUB_ENV"

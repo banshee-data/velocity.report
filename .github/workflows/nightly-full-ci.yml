@@ -489,6 +489,12 @@ jobs:
       - name: Build lidar-bench
         run: go build -tags=pcap -o lidar-bench ./cmd/tools/lidar-bench
 
+      - name: Set up capture eligibility
+        uses: ./.github/actions/setup-capture-policy
+        with:
+          snapshot-repository: ${{ vars.VELOCITY_POLICY_REPOSITORY }}
+          snapshot-commit: ${{ vars.VELOCITY_POLICY_COMMIT }}
+
       - name: Run performance benchmark
         # Gates every profile in PERF_GATED_PROFILES (full, l3-only) and
         # reports all of them rather than stopping at the first failure:
@@ -496,6 +502,14 @@ jobs:
         # background-model regressions from clustering noise for ~5 s of
         # extra runtime.
         run: make test-perf-all
+
+      - name: Retain capture use ledger
+        if: ${{ always() && env.VELOCITY_ELIGIBILITY_DB != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: capture-use-ledger
+          path: ${{ env.VELOCITY_ELIGIBILITY_DB }}
+          if-no-files-found: error
 
       - name: Upload benchmark results
         if: always()
