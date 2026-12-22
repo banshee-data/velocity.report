@@ -29,9 +29,19 @@ struct SplitAudit: Decodable, Sendable {
         let original: Double
         let settled, lateral, area, progress: Double?
     }
+    struct Competitor: Codable, Sendable {
+        private enum CodingKeys: String, CodingKey {
+            case id, side
+            case separation = "min_separation_m"
+            case original = "original_error_m"
+            case alternative = "alternative_error_m"
+        }
+        let id, side: String
+        let separation, original, alternative: Double
+    }
     struct Decision: Decodable, Sendable {
         private enum CodingKeys: String, CodingKey {
-            case from, to, decision, shadow
+            case from, to, decision, shadow, competitor
             case atS = "at_s"
             case gapS = "gap_s"
             case distanceM = "distance_m"
@@ -40,6 +50,7 @@ struct SplitAudit: Decodable, Sendable {
         let from, to, decision: String
         let atS, gapS, distanceM: Double
         var shadow: Shadow? = nil
+        var competitor: Competitor? = nil
     }
     struct Raw: Decodable, Sendable {
         private enum CodingKeys: String, CodingKey {
@@ -375,7 +386,7 @@ struct SplitScan: Sendable {
                     }
                     if matches.count == 1, let match = matches.first {
                         item.decision = match
-                        if match.shadow?.reason == "would_link" {
+                        if match.competitor == nil, match.shadow?.reason == "would_link" {
                             item.projection = projections[match.from + "→" + match.to]
                         }
                         item.movement =
@@ -484,6 +495,7 @@ struct SplitWitness: Decodable, Sendable {
 enum SplitFilter: String, CaseIterable {
     case priority = "Priority"
     case proposed = "Shadow proposals"
+    case competitors = "Competitor vetoes"
     case refused = "Rejected"
     case linked = "Linked"
     case missed = "Outside audit"
@@ -494,7 +506,9 @@ enum SplitFilter: String, CaseIterable {
         case .priority:
             return item.reason == "linked" || item.reason == "ambiguous"
                 || (item.substantive && item.gap > 0 && item.gap <= 1 && item.residual <= 6)
-        case .proposed: return item.decision?.shadow?.reason == "would_link"
+        case .proposed:
+            return item.decision?.shadow?.reason == "would_link" && item.decision?.competitor == nil
+        case .competitors: return item.decision?.competitor != nil
         case .refused: return item.decision != nil && item.reason != "linked"
         case .linked: return item.reason == "linked"
         case .missed: return item.reason == "not_screened"

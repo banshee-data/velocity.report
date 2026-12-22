@@ -85,6 +85,9 @@ For a shadow audit, select **Shadow proposals** to inspect the projected passage
 position errors and change in visible footprint beside the original rejection.
 The [six-survey review](../../docs/lidar/operations/intersection-split-shadow.md)
 includes the audit commands and false-join controls.
+Select **Competitor vetoes** or use `--competitors` to see which links a rival
+would block. The [competitor review](../../docs/lidar/operations/intersection-split-shadow.md#competitor-guard-on-five-additional-junctions)
+explains the shared observations and prediction errors behind each decision.
 
 ### Labelling tracks
 

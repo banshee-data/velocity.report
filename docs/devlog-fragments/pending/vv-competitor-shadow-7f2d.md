@@ -1,0 +1,1 @@
+- Added a shadow check for competing tracks and exposed withheld joins in VelocityVisualiser. The [five-site review](../../lidar/operations/intersection-split-shadow.md#competitor-guard-on-five-additional-junctions) retained all three observed split turns and withheld 2,155 of 2,394 simulated wrong links with a visible competitor. No natural join triggered the guard.

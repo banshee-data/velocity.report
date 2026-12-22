@@ -149,8 +149,19 @@ struct SplitReviewPane: View {
             ).accessibilityIdentifier("split-reason")
             if let movement = item.movement { Text(movement) }
             Text(item.explanation)
+            if let rival = item.decision?.competitor {
+                Text("Shadow · withhold join").bold().foregroundStyle(.orange)
+                    .accessibilityIdentifier("split-competitor")
+                Text("Competing " + rival.side + " · " + rival.id)
+                Text(String(format: "Three shared scans · at least %.2f m apart", rival.separation))
+                Text(
+                    String(
+                        format: "Prediction error %.2f m · rival %.2f m", rival.original,
+                        rival.alternative))
+                Text("Diagnostic only. No identity is reassigned.").foregroundStyle(.secondary)
+            }
             if let shadow = item.decision?.shadow {
-                Text("Shadow · " + shadow.reason.replacingOccurrences(of: "_", with: " ")).bold()
+                Text("Recovery · " + shadow.reason.replacingOccurrences(of: "_", with: " ")).bold()
                     .foregroundStyle(.purple).accessibilityIdentifier("split-shadow")
                 if let projection = item.projection { Text(projection) }
                 if let settled = shadow.settled {

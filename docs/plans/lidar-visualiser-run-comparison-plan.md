@@ -17,6 +17,8 @@ export the evidence for a case or apply the same Swift scan to a recording in ba
 The [split shadow review](../lidar/operations/intersection-split-shadow.md)
 shows how to compare a proposed chain with the original decision and check for
 false joins using vehicles observed together.
+The [competitor check](../lidar/operations/intersection-split-shadow.md#competitor-guard-on-five-additional-junctions)
+adds a separate veto queue and tests whether accepted turns survive.
 
 ## Workspace
 

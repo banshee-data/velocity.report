@@ -546,6 +546,7 @@ struct SplitDetail: Encodable, Sendable {
             let candidate, candidateDecision, from, to, movement: String?
             let projection: String?
             let shadow: SplitAudit.Shadow?
+            let competitor: SplitAudit.Competitor?
             let directionCosines: [Double?]
             let returnLossFraction, recoveryFactor, centreDistanceMetres,
                 searchRadiusMetres: Double?
@@ -560,8 +561,9 @@ struct SplitDetail: Encodable, Sendable {
             candidate: candidate, candidateDecision: other.map { decision(in: $0) },
             from: item.decision?.from, to: item.decision?.to, movement: item.movement,
             projection: item.projection, shadow: item.decision?.shadow,
-            directionCosines: item.cosines, returnLossFraction: returnLoss,
-            recoveryFactor: recovery, centreDistanceMetres: item.centreDistance,
+            competitor: item.decision?.competitor, directionCosines: item.cosines,
+            returnLossFraction: returnLoss, recoveryFactor: recovery,
+            centreDistanceMetres: item.centreDistance,
             searchRadiusMetres: item.junction.map { 2 * $0.radius }, explanation: item.explanation,
             beforeObservations: item.before.observations,
             afterObservations: item.after.observations,

@@ -23,13 +23,14 @@ type PassageFragment struct {
 // PassageLink is a diagnostic, never a replacement for a raw association.
 // An accepted edge connects identities only. It adds no intervening state.
 type PassageLink struct {
-	Shadow   *PassageShadow `json:"shadow,omitempty"`
-	From     string         `json:"from"`
-	To       string         `json:"to"`
-	At       float64        `json:"at_s"`
-	Gap      float64        `json:"gap_s"`
-	Distance float64        `json:"distance_m"`
-	Decision string         `json:"decision"`
+	Competitor *PassageCompetitor `json:"competitor,omitempty"`
+	Shadow     *PassageShadow     `json:"shadow,omitempty"`
+	From       string             `json:"from"`
+	To         string             `json:"to"`
+	At         float64            `json:"at_s"`
+	Gap        float64            `json:"gap_s"`
+	Distance   float64            `json:"distance_m"`
+	Decision   string             `json:"decision"`
 }
 
 type passageBody struct {
