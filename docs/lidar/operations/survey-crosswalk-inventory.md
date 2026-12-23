@@ -2056,6 +2056,78 @@ The NOAA tile index, bounded point crops and transform receipts are under
 **work/survey-registration-review-20261214/city-survey-controls** on the LiDAR volume.
 The width and centres checks carry the original capture, profile and source fingerprints.
 
+## Assigned returns at the North Point and Lombard frontages
+
+The earlier footprint screen counted every point in a track box. This follow-up
+tested which returns the tracker used for four flagged tracks. It kept the two
+stride-one replays, calibrated sensor frames, accepted poses and original track
+assignments. Both captures used build `caa4b62dc2e64b50ee936a5b78a371aaca729594`
+and configuration fingerprint
+`sha256:247a4a648fa76ddd120d8a0a09a53bf5562571afb7c7777f133cc2121e9bd90b`.
+
+The Visualiser recordings emit cluster geometry for unassociated clusters. The
+tracker sidecars preserve the assigned cluster ID and measured XY centroid at
+the frame timestamp. To recover the assigned members, read the foreground
+return references in recorded order, join each one to the original capture by
+packet key, block and channel, and rerun the recorded L4 height band and DBSCAN
+on the double-precision coordinates. The packet join found 214,674 unique
+returns from 1,775 packets at North Point and 232,142 from 4,735 packets at
+Lombard. The restored coordinates differ from the recorded float32 coordinates
+by less than 0.008 mm.
+
+The assigned cluster ID had the only centroid within 0.001 m of the recorded
+sidecar measurement in all 80 selected observations. The largest centroid
+difference was 0.0021 mm. All 70 stored unassociated clusters in those frames
+reproduced their count, centroid and extents. All eight `1py` frames exceeded the
+8,000-point input cap. Using the recorded float32 coordinates alone changed the
+deterministic subsample and failed to reproduce those assignments.
+
+A return counts as deep at least 0.50 m inside the horizontal footprint and
+within the exported height bounds. Compare those members with settled returns
+from separate capture windows at the same pose. North Point uses 520, 780 and
+1,040 s, with recurrence in at least two windows. Lombard uses 520, 680, 850
+and 1,020 s, with recurrence in at least three. A repeat is within 0.20 m in 3D.
+Checks at 0.15 and 0.30 m give the sensitivity ranges below. The totals count
+each member in every frame in which it is assigned.
+
+| Site and native track | DataSF footprint | Reproduced assignments | Deep members | Deep members recurring at 0.20 m | Recurring at 0.15–0.30 m |
+| --------------------- | ---------------- | ---------------------: | -----------: | -------------------------------: | -----------------------: |
+| North Point `3`       | `201006.0004753` |                14 / 14 |           40 |                               40 |                       40 |
+| North Point `1py`     | `201006.0004753` |                  8 / 8 |          277 |                                0 |                        0 |
+| Lombard `8`           | `201006.0017670` |                53 / 53 |        2,211 |                            2,025 |              2,017–2,080 |
+| Lombard `f`           | `201006.0098105` |                  5 / 5 |           42 |                               13 |                    13–19 |
+
+North Point `3` used a mostly recurrent return set. All 40 deep returns and
+2,933 of 2,942 assigned points recur. Its assigned centroid shifted 0.005 m in
+plan over 1.300 s. This supports stationary structure entering the tracked
+measurement. In the eight `1py` frames, 277 of 343 assigned returns lie deep and
+none match the later windows even at 0.30 m. Its assigned centroid shifted
+0.450 m in plan over 0.700 s. This confirms a transient measurement at the
+frontage. Its physical source and the low wall or opening still need
+corroboration. The other four North Point observed cases retain their earlier
+dispositions.
+
+At 2525 Lombard, 2,025 of 2,211 deep members of track `8` recur at a 0.20 m
+tolerance over 53 observations. That identifies stationary returns in the
+actual assigned clusters, even though the assigned centroid moved as the
+cluster's membership changed. Track `f` has 29 of 42 deep members absent from
+the recurring set at that tolerance. The prior sightline check supports open
+space beneath the canopy. The readback leaves ownership of the transient
+returns at that station open.
+
+Recurrence supports stationary contamination in two tracker measurements.
+Transient support is insufficient to assign a moving vehicle or determine its
+clearance from a wall or column. Both web releases remain in review. The Arrow
+crossings, capture poses and public exports stayed unchanged.
+
+The sidecar joins, bounded member results and calculation are on the attached
+LiDAR volume under
+`work/survey-registration-review-20261214/assigned-frontage-readback-20261222`.
+The North Point VRLOG digest is
+`370cdb0d4bd111f4ba9bfb076b352bc1683defa3825529adea48939548cce6d0`.
+The Lombard–Broderick VRLOG digest is
+`181ecec0884536f98defaf116c97a2ebcbe47d64e9ee4eb73bd7f2445ca9151e`.
+
 ## Evidence and next checks
 
 The pinned source indices, native inspection records, 31 NOAA crops, the alternate Marina imagery, the NAIP crops, capture-era paint checks, and
