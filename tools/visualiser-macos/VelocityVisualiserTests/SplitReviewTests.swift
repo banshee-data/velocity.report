@@ -78,6 +78,20 @@ final class SplitReviewTests: XCTestCase {
         XCTAssertTrue(row.linked)
     }
 
+    func testFaceErrorsRetainOriginalMotionFailure() throws {
+        let text = """
+            {"method":"face","reason":"would_link","original_error_m":1.55,"reverse_error_m":1.35,
+            "face":{"side":"trailing","forward_m":0.19,"reverse_m":0.22,"drift_m":0.08}}
+            """
+        let shadow = try JSONDecoder().decode(SplitAudit.Shadow.self, from: Data(text.utf8))
+        XCTAssertEqual(shadow.original, 1.55)
+        XCTAssertEqual(shadow.reverse, 1.35)
+        XCTAssertEqual(shadow.face?.side, "trailing")
+        XCTAssertEqual(shadow.face?.forward, 0.19)
+        XCTAssertEqual(shadow.face?.reverse, 0.22)
+        XCTAssertEqual(shadow.face?.drift, 0.08)
+    }
+
     func testCompetitorWithholdsProposalAndPreservesOriginalDecision() throws {
         let json = """
             {"from":"1","to":"2","at_s":0.7,"gap_s":0.2,"distance_m":2,"decision":"too_far",

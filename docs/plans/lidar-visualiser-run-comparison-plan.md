@@ -21,7 +21,9 @@ The [competitor check](../lidar/operations/intersection-split-shadow.md#competit
 adds a separate veto queue and tests whether accepted turns survive.
 The [four-arm study](../lidar/operations/passage-turn-comparison.md) compares
 body and curve proposals against the same recording and verifies sampled cuts
-on native rotations.
+on native rotations. The [face comparison](../lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker)
+uses the same viewer to compare the filter centre and a consistent end of the
+published box across a break.
 
 ## Workspace
 

@@ -17,8 +17,19 @@ struct SplitAudit: Decodable, Sendable {
         let trailEstimator: String
     }
     struct Shadow: Codable, Sendable {
+        struct Face: Codable, Sendable {
+            private enum CodingKeys: String, CodingKey {
+                case side
+                case drift = "drift_m"
+                case forward = "forward_m"
+                case reverse = "reverse_m"
+            }
+            let side: String
+            let drift, forward, reverse: Double
+        }
+        var face: Face? = nil
         private enum CodingKeys: String, CodingKey {
-            case reason, method
+            case reason, method, face
             case reverse = "reverse_error_m"
             case bend = "bend_deg"
             case radius = "radius_m"

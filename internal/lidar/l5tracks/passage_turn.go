@@ -8,16 +8,26 @@ import (
 // TurnPolicy applies only to offline projections. Both extensions need
 // observations on each side and may never pre-empt an existing continuation.
 type TurnPolicy struct {
-	MaxGap    float64 `json:"max_gap_s"`
-	MaxError  float64 `json:"max_error_m"`
-	MinRadius float64 `json:"min_radius_m"`
-	MaxBend   float64 `json:"max_bend_deg"`
+	Face      *FacePolicy `json:"face,omitempty"`
+	MaxGap    float64     `json:"max_gap_s"`
+	MaxError  float64     `json:"max_error_m"`
+	MinRadius float64     `json:"min_radius_m"`
+	MaxBend   float64     `json:"max_bend_deg"`
 }
 
 // TurnPassages extends the recovery and competitor projection. Reserve
 // existing or ambiguous endpoints, including proposals withheld by a rival.
 // Additional competitors can veto a proposal but cannot create uniqueness.
 func (policy TurnPolicy) TurnPassages(tracks []PassageFragment, prior []PassageLink, curves bool) []PassageLink {
+	out := policy.projectTurns(tracks, prior, curves, nil)
+	if curves && policy.Face != nil {
+		// Reserve every prior decision before considering face recoveries.
+		out = policy.projectTurns(tracks, out, curves, prior)
+	}
+	return out
+}
+
+func (policy TurnPolicy) projectTurns(tracks []PassageFragment, prior []PassageLink, curves bool, original []PassageLink) []PassageLink {
 	out := slices.Clone(prior)
 	byID := map[string]PassageFragment{}
 	for _, t := range tracks {
@@ -28,10 +38,19 @@ func (policy TurnPolicy) TurnPassages(tracks []PassageFragment, prior []PassageL
 	for i, l := range out {
 		switch {
 		case l.Decision == "linked" || l.Decision == "ambiguous":
+		case original != nil && original[i].Shadow == nil && l.Shadow != nil && l.Shadow.Method == "body" && l.Shadow.Reason == "motion":
+			check := policy.compareFaces(byID[l.From], byID[l.To], *l.Shadow)
+			out[i].Shadow = &check
+			if check.Reason != "would_link" {
+				continue
+			}
+			eligible = append(eligible, i)
 		case l.Shadow != nil:
 			if l.Shadow.Reason != "would_link" && l.Shadow.Reason != "competing" {
 				continue
 			}
+		case original != nil:
+			continue
 		case l.Decision == "weak_body" || l.Decision == "different_body" || l.Decision == "direction" && curves:
 			a, b := byID[l.From], byID[l.To]
 			check := policy.checkTurn(a, b, curves)
@@ -139,5 +158,104 @@ func (policy TurnPolicy) checkTurn(a, b PassageFragment, curves bool) PassageSha
 		return s
 	}
 	s.Reason = "would_link"
+	return s
+}
+
+// FacePolicy is used only by the additional offline face arm.
+type FacePolicy struct {
+	MaxGap       float64 `json:"max_gap_s"`
+	MinAlignment float64 `json:"min_alignment"`
+	MaxDrift     float64 `json:"max_drift_m"`
+}
+
+// PassageBox is the centre and yaw of the published box. A missing box
+// must not silently substitute a filtered track position.
+type PassageBox struct{ X, Y, Yaw float64 }
+
+type FaceComparison struct {
+	Side    string  `json:"side"`
+	Drift   float64 `json:"drift_m"`
+	Forward float64 `json:"forward_m"`
+	Reverse float64 `json:"reverse_m"`
+}
+
+type facePoint struct{ x, y float64 }
+
+// Orient the long axis along travel. PCA yaw can flip by pi between scans.
+// Score each end using only the two within-leg fits, before seeing its
+// across-gap error. Both sides must support the same physical end.
+func (f FacePolicy) leg(p []PassagePoint, u, v, side float64) ([4]facePoint, float64, bool) {
+	var points [4]facePoint
+	for i, r := range p {
+		if r.Box == nil || r.Length < 2.5 || r.Length > 6.5 || math.Hypot(r.Box.X-r.X, r.Box.Y-r.Y) > r.Length/2 {
+			return points, 0, false
+		}
+		y, x := math.Sincos(r.Box.Yaw)
+		dot := x*u + y*v
+		if math.Abs(dot) < f.MinAlignment {
+			return points, 0, false
+		}
+		offset := side * math.Copysign(r.Length/2, dot)
+		points[i] = facePoint{r.Box.X + offset*x, r.Box.Y + offset*y}
+	}
+	a, b := points[0], points[3]
+	if (b.x-a.x)*u+(b.y-a.y)*v <= 0 {
+		return points, 0, false
+	}
+	var drift float64
+	for i := 1; i < 3; i++ {
+		fraction := (p[i].T - p[0].T) / (p[3].T - p[0].T)
+		drift = max(drift, math.Hypot(points[i].x-a.x-fraction*(b.x-a.x), points[i].y-a.y-fraction*(b.y-a.y)))
+	}
+	return points, drift, true
+}
+
+// Only motion failures with compatible bodies and dense support from
+// checkTurn reach here. Keep the original errors for the VV comparison.
+func (policy TurnPolicy) compareFaces(a, b PassageFragment, s PassageShadow) PassageShadow {
+	p, q := a.Observed, b.Observed
+	f := policy.Face
+	s.Method, s.Reason = "face", "face_direction"
+	u, v := approachVector(p, true)
+	w, z := approachVector(q, false)
+	p, q = p[len(p)-4:], q[:4]
+	dt := q[0].T - p[3].T
+	dx, dy := q[0].X-p[3].X, q[0].Y-p[3].Y
+	l, r := math.Hypot(u, v), math.Hypot(w, z)
+	// A motion rejection can also mean there was no measurable progress.
+	// A shifting box must never manufacture movement for a stopped object.
+	if math.Hypot(dx, dy) < .1 {
+		s.Reason = "face_stationary"
+		return s
+	}
+	if dt > f.MaxGap || l < 3 || r < 3 || u*w+v*z < f.MinAlignment*l*r || !aligned(u, v, dx, dy) || !aligned(dx, dy, w, z) {
+		return s
+	}
+	s.Reason = "face_support"
+	for _, side := range []float64{-1, 1} {
+		left, d1, ok := f.leg(p, u/l, v/l, side)
+		right, d2, valid := f.leg(q, w/r, z/r, side)
+		if !ok || !valid {
+			continue
+		}
+		drift := max(d1, d2)
+		if s.Face != nil && drift >= s.Face.Drift {
+			continue
+		}
+		name := "trailing"
+		if side > 0 {
+			name = "leading"
+		}
+		x, y := right[0].x-left[3].x, right[0].y-left[3].y
+		forward, reverse := dt/(p[3].T-p[0].T), dt/(q[3].T-q[0].T)
+		s.Face = &FaceComparison{Side: name, Drift: drift,
+			Forward: math.Hypot(x-forward*(left[3].x-left[0].x), y-forward*(left[3].y-left[0].y)),
+			Reverse: math.Hypot(x-reverse*(right[3].x-right[0].x), y-reverse*(right[3].y-right[0].y))}
+		if drift <= f.MaxDrift && math.Hypot(x, y) >= .1 && aligned(u, v, x, y) && aligned(x, y, w, z) && max(s.Face.Forward, s.Face.Reverse) <= policy.MaxError {
+			s.Reason = "would_link"
+		} else {
+			s.Reason = "face_motion"
+		}
+	}
 	return s
 }

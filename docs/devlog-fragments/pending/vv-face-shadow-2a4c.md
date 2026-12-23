@@ -1,0 +1,1 @@
+- Added a shadow comparison of vehicle faces across split tracks and exposed the evidence in VelocityVisualiser. The [eleven-site arrow-worker run](../../lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker) proposed one additional link at Bryant outside the junction. It recovered no additional turn and introduced no new wrong links in the control windows.

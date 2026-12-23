@@ -99,3 +99,86 @@ func TestSignedCurvedPassages(t *testing.T) {
 		}
 	}
 }
+
+func TestFaceShadow(t *testing.T) {
+	policy := TurnPolicy{MaxError: .65, MaxGap: .55, Face: &FacePolicy{MaxGap: .15, MinAlignment: .98, MaxDrift: .35}}
+	a, b := passageFixture("a", 0, 0, 0), passageFixture("b", .8, 5.5, 0)
+	// The vehicle advances half a metre. The reported filter centres
+	// switch from behind the box to ahead. The rear face stays stable.
+	for i := range a.Observed {
+		p, q := &a.Observed[i], &b.Observed[i]
+		p.Box = &PassageBox{X: p.X + .75}
+		q.Box = &PassageBox{X: q.X - .75, Yaw: math.Pi}
+		if i >= 3 {
+			p.Width = .4
+		}
+	}
+	a.Observed[5].Length -= .6
+	a.Observed[5].Box.X -= .3
+	tracks := []PassageFragment{a, b}
+	links := PassageLinks(tracks, 0, 0, 30)
+	old := policy
+	old.Face = nil
+	before := old.TurnPassages(tracks, links, true)[0]
+	if before.Shadow.Reason != "motion" {
+		t.Fatal(before)
+	}
+	run := func(want string) *PassageShadow {
+		t.Helper()
+		got := policy.TurnPassages(tracks, links, true)[0].Shadow
+		if got == nil || got.Reason != want || got.Original != old.TurnPassages(tracks, links, true)[0].Shadow.Original || got.Method != "face" {
+			t.Fatalf("want %s, got %+v", want, got)
+		}
+		return got
+	}
+	f := run("would_link").Face
+	if f.Side != "trailing" || f.Forward > 1e-6 || f.Reverse > 1e-6 {
+		t.Fatal(f)
+	}
+	if links[0].Shadow != nil {
+		t.Fatal("mutated original")
+	}
+	// A caller-supplied motion failure must not bypass support checks.
+	stale := PassageLink{From: "gone", To: "other", Shadow: &PassageShadow{Method: "body", Reason: "motion"}}
+	reserved := append(links, stale, PassageLink{From: "a", To: "missing", Decision: "outside_coast"})
+	if got := policy.TurnPassages(tracks, reserved, true); got[1].Shadow != stale.Shadow || got[2].Shadow != nil {
+		t.Fatal("reused an unverified audit")
+	}
+	extra := append(links, PassageLink{From: "a", To: "other", Decision: "linked"})
+	if policy.TurnPassages(tracks, extra, true)[0].Shadow.Reason != "competing" {
+		t.Fatal("stole a reserved endpoint")
+	}
+	a.Observed[5].Box.X += .6
+	if run("would_link").Face.Side != "leading" {
+		t.Fatal("changed end")
+	}
+	p := &b.Observed[0]
+	originalX := p.X
+	p.X = a.Observed[7].X + .08
+	run("face_stationary")
+	p.X = originalX
+	// A valid centre displacement cannot rescue a stationary face either.
+	for i := range b.Observed {
+		b.Observed[i].Box.X -= .45
+	}
+	run("face_motion")
+	for i := range b.Observed {
+		b.Observed[i].Box.X += .45
+	}
+	p.Box.Yaw = math.Pi / 2
+	run("face_support")
+	p.Box.Yaw = 0
+	p.Box.X += 1.6
+	run("face_support")
+	p.Box.X -= 1.6
+	for i := range b.Observed {
+		b.Observed[i].Box.Y = 1
+	}
+	run("face_motion")
+	p.Box.X -= 2
+	run("face_support")
+	p.Box = nil
+	run("face_support")
+	policy.Face.MaxGap = .05
+	run("face_direction")
+}

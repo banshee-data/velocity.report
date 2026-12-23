@@ -217,6 +217,10 @@ func TestMovementReader(t *testing.T) {
 	if err != nil || len(tracks) != 1 || len(tracks[0].Observed) != 1 || tracks[0].Observed[0].X != 1 || tracks[0].End != .1 {
 		t.Fatal(tracks, err)
 	}
+	tracks, err = testChunk(`{"t":0,"tr":[{"id":"a","x":1,"bx":0,"by":2,"bh":3}]}{"t":100000,"tr":[{"id":"a","x":2,"bx":1}]}`)
+	if err != nil || tracks[0].Observed[0].Box == nil || *tracks[0].Observed[0].Box != (l5tracks.PassageBox{X: 0, Y: 2, Yaw: 3}) || tracks[0].Observed[1].Box != nil {
+		t.Fatal("missing or partial box", err)
+	}
 	h.FrameCount = 3
 	if _, err = testChunk(""); err == nil {
 		t.Fatal("header mismatch")
@@ -283,8 +287,12 @@ func TestShadowCommand(t *testing.T) {
 		t.Fatal("shadow", err)
 	}
 	config := "../../../config/experiments/passage/study.json"
-	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "bogus"} {
-		args := []string{"--x", "0", "--y", "0", "--passage-study", config, "--arm", arm}
+	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "face", "bogus"} {
+		manifest := config
+		if arm == "face" {
+			manifest = "../../../config/experiments/passage/face.json"
+		}
+		args := []string{"--x", "0", "--y", "0", "--passage-study", manifest, "--arm", arm}
 		var out bytes.Buffer
 		if arm != "baseline" {
 			if movementsMain(append(args, part), io.Discard) != 2 {
@@ -307,7 +315,7 @@ func TestShadowCommand(t *testing.T) {
 	if movementsMain([]string{"--x", "0", "--y", "0", "--passage-study", part + "/missing", part}, io.Discard) != 1 {
 		t.Fatal("missing policy")
 	}
-	for _, bad := range []string{"{}", "{", "{} {}"} {
+	for _, bad := range []string{"{}", "{", "{} {}", `{"face":{"max_gap_s":1.5}}`} {
 		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
 			t.Fatal(err)
 		}

@@ -165,12 +165,23 @@ struct SplitReviewPane: View {
                     .foregroundStyle(.purple).accessibilityIdentifier("split-shadow")
                 if let projection = item.projection { Text(projection) }
                 if let method = shadow.method {
-                    Text(method == "curve" ? "Curved path" : "Body continuity")
+                    Text(
+                        method == "face"
+                            ? "Face comparison"
+                            : (method == "curve" ? "Curved path" : "Body continuity"))
+                    if let face = shadow.face {
+                        Text("Selected " + face.side + " face")
+                        Text(
+                            String(
+                                format: "Face forward %.2f m · reverse %.2f m", face.forward,
+                                face.reverse))
+                        Text(String(format: "Within-leg drift %.2f m", face.drift))
+                    }
                     if let reverse = shadow.reverse {
                         Text(
                             String(
-                                format: "Forward %.2f m · reverse %.2f m", shadow.original, reverse)
-                        )
+                                format: "Centre forward %.2f m · reverse %.2f m", shadow.original,
+                                reverse))
                     }
                     if let bend = shadow.bend { Text(String(format: "Local bend %+.1f°", bend)) }
                     if let radius = shadow.radius {

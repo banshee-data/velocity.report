@@ -90,6 +90,9 @@ would block. The [competitor review](../../docs/lidar/operations/intersection-sp
 explains the shared observations and prediction errors behind each decision.
 Use `vv-splits A --study DIR` for the [four-arm turn comparison](../../docs/lidar/operations/passage-turn-comparison.md).
 Open an individual arm in Split review to inspect paired motion errors, bend and radius.
+Use `--study DIR --face` for the [fifth arm](../../docs/lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker).
+Use `--audit FILE --pair FROM TO` to check one exact hand-off and inspect the
+selected face, drift and prediction errors alongside the original centre errors.
 
 ### Labelling tracks
 
