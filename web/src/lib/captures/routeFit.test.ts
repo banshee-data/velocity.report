@@ -127,3 +127,62 @@ it('levels the angled map projection while preserving the original sensor points
 	expect(level.xyz[5]).toBeCloseTo(0);
 	expect(scan.xyz[1]).toBe(0.6);
 });
+
+describe('Gerardus station overlay', () => {
+	const station = (ms: number, site: string, east: number, checkOnly = false) => ({
+		...mark(ms, east, 0, { label: site, kind: 'intersection' }),
+		site,
+		state: 4,
+		record: 'r',
+		support: 0.7,
+		leg: 1,
+		checkOnly,
+		useHeading: !checkOnly
+	});
+	const arm = {
+		recipe: 'stations',
+		sha256: 'c'.repeat(64),
+		sweeps: 40,
+		checked: 5,
+		repeated: 3,
+		rejected: [{ ms: 200, label: 'not placed', reason: 'Competing poses', support: 0.44 }]
+	};
+	const first = station(100, 'first', 0);
+	const middle = station(3100, 'middle', 35, true);
+	const last = station(6100, 'last', 60);
+	const parse = (anchors: unknown[], arms: unknown[] = [arm]) =>
+		readOdometry(
+			{ ...source, station_review: { references: 6, sites: 3, arms, anchors } },
+			session
+		);
+	it('keeps checked locations and rejected proposals out of the fit', () => {
+		const data = parse([first, middle, last]);
+		const solve = (d: typeof data) => reviewRoute(d, span, d.stations!.anchors, []).legs[0];
+		const leg = solve(data);
+		expect(leg.marks).toHaveLength(3);
+		expect(leg.residuals[1].metres).toBeCloseTo(5);
+		expect(leg.fit!.fitted).toEqual(
+			solve(parse([first, { ...middle, lat: 50 }, last])).fit!.fitted
+		);
+		expect(solve(parse([])).fit).toBeUndefined();
+		expect(odo.stations).toBeUndefined();
+	});
+	it('rejects duplicate sites, unplaced stations and observations outside the stated leg', () => {
+		for (const update of [
+			{ site: 'first' },
+			{ state: 0 },
+			{ ms: 7150 },
+			{ ms: 100 },
+			{ leg: 2 },
+			{ useHeading: true },
+			{ support: 1.1 },
+			{ lat: Infinity }
+		]) {
+			expect(() => parse([first, { ...middle, ...update }])).toThrow('station review');
+		}
+		expect(() => parse([], [{ ...arm, rejected: [{ ...arm.rejected[0], ms: 7777 }] }])).toThrow(
+			'station review'
+		);
+		expect(() => parse([], [])).toThrow('station review');
+	});
+});

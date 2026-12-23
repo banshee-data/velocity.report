@@ -4,12 +4,14 @@ import type { CaptureSession } from '#lib/types/captures.js';
 import type { Anchor, Span, Cloud } from './motion';
 import { segment, stamp } from './motion';
 import { distance, optimise, radians, rotate, type Control, type Step } from './poseGraph';
+import { readStations, type StationReview } from './stations';
 
 interface Track {
 	forward: Step[];
 	reverse: Step[];
 }
 export interface Odometry {
+	stations?: StationReview;
 	tracks: Track[];
 	normal: number[];
 	source: { start_ns: string; end_ns: string; captures: Record<string, string> };
@@ -44,6 +46,7 @@ export interface RouteLeg {
 export function readOdometry(value: unknown, session: CaptureSession): Odometry {
 	const d = value as {
 		format: string;
+		station_review?: unknown;
 		normal: number[];
 		start_ns: string;
 		end_ns: string;
@@ -116,7 +119,15 @@ export function readOdometry(value: unknown, session: CaptureSession): Odometry 
 		return { forward, reverse };
 	});
 	if (count !== d.accepted) throw invalid();
+	const stations =
+		d.station_review === undefined
+			? undefined
+			: readStations(
+					d.station_review,
+					new Map(tracks.flatMap((t, i) => t.forward.map((p) => [p.ms, i + 1] as const)))
+				);
 	return {
+		stations,
 		tracks,
 		normal: d.normal,
 		source: { start_ns: d.start_ns, end_ns: d.end_ns, captures: d.captures },

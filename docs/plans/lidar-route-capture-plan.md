@@ -338,6 +338,10 @@ The first Lombard interval selected a stop after departure. Keep the original cl
 the inferred intersection in separate fields until review.
 Use the [motion review fit](../lidar/operations/route-map-anchors-2026-12.md) to separate
 operator anchors from withheld crossings and report errors for each continuous leg.
+The [station search](../lidar/operations/route-station-checks.md) found no confirmed tie on
+the angled recording. At the next pass, record at least three recognisable station visits
+on one continuous leg. Reserve the middle crossing before fitting and check the measured
+offset to the moving sensor at that time.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence

@@ -91,6 +91,10 @@ mark two positions per leg and withhold another crossing for a check. See
 [fitting the route](../docs/lidar/operations/motion-capture.md#fitting-the-route) and the
 [angled capture replay](../docs/lidar/operations/route-map-anchors-2026-12.md).
 
+A [station review](../docs/lidar/operations/motion-capture.md#gerardus-stations) can also supply
+matched Gerardus scans and withheld sites. Expand **Session search results** to jump to a rejected
+match. A rejected location never enters the fit.
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

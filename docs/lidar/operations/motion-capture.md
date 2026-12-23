@@ -128,6 +128,25 @@ the two marks before adjusting the poses. The initial orientation can already de
 those marks. **After fit** gives distance to the saved location. Small residuals on
 anchors can occur by construction. Compare them with the withheld checks.
 
+### Gerardus stations
+
+Open the compact file from the [station search](route-station-checks.md#reproduction)
+with **Load odometry**, or set the server's `VELOCITY_MOTION_REVIEW` to that file.
+The offline search runs once against the local station catalogue. The web page reads
+its results without access to the registration databases.
+
+**Gerardus stations** shows the number of placed sites and reference scans. Expand
+**Session search results** to jump to a rejected proposal. The name describes the
+candidate scan. Only repeated, distinct matches can supply positions and bearings.
+The reported percentage counts scoring points within 40 cm of a reference.
+
+With an empty draft, matched stations appear automatically. With existing picks, choose
+**Use station matches**. Each station button identifies the source placement and its
+role. Select a withheld station to see the distance to the fitted route in **Route &
+drift**. A range can contain just the check and leave its anchors outside. Reset the
+range to recover them. Choose **Show my draft** to return to manual positions. The
+two fits stay separate. No station locations are written back to Gerardus.
+
 ### Evidence and limits
 
 **Export JSON** preserves operator picks, the session and range, millisecond offsets,

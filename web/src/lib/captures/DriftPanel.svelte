@@ -4,6 +4,7 @@
 	import type { Step } from './poseGraph';
 
 	let {
+		automatic,
 		legs,
 		ms,
 		unmatched,
@@ -11,6 +12,7 @@
 		refit,
 		odometry
 	}: {
+		automatic: boolean;
 		legs: RouteLeg[];
 		ms: number;
 		unmatched: Anchor[];
@@ -74,7 +76,8 @@
 			new Blob(
 				[
 					JSON.stringify({
-						status: 'manual-unverified',
+						status: automatic ? 'station-review-only' : 'manual-unverified',
+						stationChecks: automatic ? odometry.stations?.arms : undefined,
 						clock: 'session milliseconds',
 						source: odometry.source,
 						voxel_m: odometry.voxel,

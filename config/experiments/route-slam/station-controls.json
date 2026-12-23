@@ -1,0 +1,6 @@
+{
+  "routes": ["marina", "broadway"],
+  "fit": "start",
+  "withhold": "end",
+  "stations": "ecace746d58e568349797317a6fa396cef4b7d62ed80aaae7275843e7e9a658a"
+}

@@ -17,6 +17,7 @@
 		type Cloud,
 		type Span
 	} from './motion';
+	import { inRange } from './stations';
 	import RouteTimeline from './RouteTimeline.svelte';
 	import CloudView from './CloudView.svelte';
 	import { levelPreview, reviewRoute, type Odometry } from './routeFit';
@@ -56,6 +57,10 @@
 	let dirty = $state(false),
 		notice = $state(''),
 		storageIssue = $state('');
+	let showStations = $state<boolean>();
+	const stations = $derived(inRange(odometry?.stations, span));
+	const automatic = $derived(stations.length > 0 && (showStations ?? (!points.length && !dirty)));
+	const displayed = $derived(automatic ? stations : points);
 	let mode = $state('auto'),
 		scan = $state.raw<Cloud>(),
 		error = $state(''),
@@ -67,7 +72,7 @@
 		void revision;
 		if (!odometry) return;
 		try {
-			return { ...reviewRoute(odometry, span, points, stops), error: '' };
+			return { ...reviewRoute(odometry, span, displayed, stops), error: '' };
 		} catch (e) {
 			return {
 				legs: [],
@@ -141,6 +146,10 @@
 		notice = '';
 	}
 	function pick(y: number, x: number, name?: string) {
+		if (automatic) {
+			showStations = false;
+			seek(ms);
+		}
 		if (!dirty && !current) kind = defaultKind;
 		lat = +y.toFixed(7);
 		lon = +x.toFixed(7);
@@ -190,6 +199,7 @@
 				!window.confirm('Replace the current draft with these positions?')
 			)
 				return;
+			showStations = false;
 			persist(loaded);
 			seek(loaded[0]?.ms ?? span.start);
 		} catch (e) {
@@ -267,8 +277,77 @@
 			<span>Each range has its own draft. Export to keep a copy.</span>
 		</div>
 	{/if}
-	<RouteTimeline legs={result?.legs} {span} {data} {points} {stops} {ms} {seek} />
+	<RouteTimeline legs={result?.legs} {span} {data} points={displayed} {stops} {ms} {seek} />
 </section>
+{#if odometry?.stations}
+	{@const review = odometry.stations}
+	<section class="card station-summary">
+		<div class="row">
+			<h2>Gerardus stations</h2>
+			<span>
+				{review.references} reference scans · {review.sites} placed sites · {review.arms.length} searches
+			</span>
+			<span class="push"></span>
+			{#if stations.length}
+				<b>
+					{stations.filter((p) => !p.checkOnly).length} anchors · {stations.filter(
+						(p) => p.checkOnly
+					).length} withheld
+				</b>
+				<button
+					disabled={dirty}
+					onclick={() => {
+						showStations = !automatic;
+						seek(ms);
+					}}
+				>
+					{automatic ? 'Show my draft' : 'Use station matches'}
+				</button>
+			{:else}
+				<b>No confirmed stations in this range</b>
+			{/if}
+		</div>
+		{#if automatic}
+			<div class="row">
+				{#each stations as p (p.site)}
+					<button onclick={() => seek(p.ms)}>
+						{stamp(p.ms)} · {p.label} · {p.state === 4 ? 'Registered' : 'Manual placement'} · {p.checkOnly
+							? 'Withheld'
+							: 'Anchor'}
+					</button>
+				{/each}
+			</div>
+		{/if}
+		<details>
+			<summary>Session search results · rejected matches stay off the map</summary>
+			{#each review.arms as arm (arm)}
+				<div class="row">
+					<b>{arm.recipe === 'stations-high' ? 'High returns' : 'Above road'}</b>
+					<span>
+						{arm.sweeps} sweeps · {arm.checked} rechecked against all scans · {arm.repeated} repeated
+						sites
+					</span>
+				</div>
+				{#each arm.rejected as lead (lead)}
+					<div class="row">
+						<button
+							disabled={lead.ms < span.start || lead.ms > span.end}
+							onclick={() => seek(lead.ms)}
+						>
+							{stamp(lead.ms)}
+						</button>
+						<span>
+							{lead.label} · {(lead.support * 100).toFixed(1)}% point support · {lead.reason ===
+							'Weak second direction'
+								? 'Most surfaces face the same way'
+								: lead.reason}
+						</span>
+					</div>
+				{/each}
+			{/each}
+		</details>
+	</section>
+{/if}
 <div class="panes">
 	<section class="card">
 		<div class="row head">
@@ -316,91 +395,103 @@
 				{result?.legs.some((l) => l.fit) ? 'Anchored · review only' : 'Manual · unverified'}
 			</span>
 		</div>
-		<RouteMap legs={result?.legs} {ms} {points} selected={pose} cloud={mapped} {pick} {seek} />
-		<form
-			onsubmit={(e) => {
-				e.preventDefault();
-				save();
-			}}
-			oninput={() => {
-				if (!dirty && !current) kind = defaultKind;
-				dirty = true;
-			}}
-		>
-			{#if pose}
-				<div class="constraints">
-					<label>
-						<input type="checkbox" bind:checked={useHeading} disabled={checkOnly} /> Use known bearing
+		<RouteMap
+			legs={result?.legs}
+			{ms}
+			points={displayed}
+			selected={automatic ? undefined : pose}
+			cloud={mapped}
+			{pick}
+			{seek}
+		/>
+		{#if automatic}
+			<p>Gerardus stations · Select a map location to switch to your manual draft.</p>
+		{:else}
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					save();
+				}}
+				oninput={() => {
+					if (!dirty && !current) kind = defaultKind;
+					dirty = true;
+				}}
+			>
+				{#if pose}
+					<div class="constraints">
+						<label>
+							<input type="checkbox" bind:checked={useHeading} disabled={checkOnly} /> Use known bearing
+						</label>
+						<label><input type="checkbox" bind:checked={checkOnly} /> Withhold for check</label>
+					</div>
+					<label class="bearing">
+						Rotate scan<input
+							aria-label="Sensor bearing"
+							type="range"
+							min="0"
+							max="359.9"
+							step="0.1"
+							value={pose.headingDeg}
+							oninput={(e) => (heading = e.currentTarget.valueAsNumber)}
+						/>
+						{pose.headingDeg.toFixed(1)}°
 					</label>
-					<label><input type="checkbox" bind:checked={checkOnly} /> Withhold for check</label>
-				</div>
-				<label class="bearing">
-					Rotate scan<input
-						aria-label="Sensor bearing"
-						type="range"
-						min="0"
-						max="359.9"
-						step="0.1"
-						value={pose.headingDeg}
-						oninput={(e) => (heading = e.currentTarget.valueAsNumber)}
+				{/if}
+				<label>
+					Latitude<input
+						type="number"
+						step="any"
+						min="-85"
+						max="85"
+						placeholder="Click map"
+						bind:value={lat}
 					/>
-					{pose.headingDeg.toFixed(1)}°
 				</label>
-			{/if}
-			<label>
-				Latitude<input
-					type="number"
-					step="any"
-					min="-85"
-					max="85"
-					placeholder="Click map"
-					bind:value={lat}
+				<label>
+					Longitude<input
+						type="number"
+						step="any"
+						min="-180"
+						max="180"
+						placeholder="Click map"
+						bind:value={lon}
+					/>
+				</label>
+				<label title="Sensor +Y clockwise from north">
+					Heading °<input type="number" step="any" bind:value={heading} />
+				</label>
+				<label>
+					Mark as<select
+						value={displayKind}
+						onchange={(e) => {
+							kind = e.currentTarget.value as Anchor['kind'];
+							dirty = true;
+						}}
+					>
+						<option value="position">Position</option><option value="intersection">
+							Intersection
+						</option><option value="stop">Stop</option>
+					</select>
+				</label>
+				<input
+					class="name"
+					placeholder="Street or note"
+					aria-label="Street or note"
+					maxlength="100"
+					bind:value={label}
 				/>
-			</label>
-			<label>
-				Longitude<input
-					type="number"
-					step="any"
-					min="-180"
-					max="180"
-					placeholder="Click map"
-					bind:value={lon}
-				/>
-			</label>
-			<label title="Sensor +Y clockwise from north">
-				Heading °<input type="number" step="any" bind:value={heading} />
-			</label>
-			<label>
-				Mark as<select
-					value={displayKind}
-					onchange={(e) => {
-						kind = e.currentTarget.value as Anchor['kind'];
-						dirty = true;
-					}}
-				>
-					<option value="position">Position</option><option value="intersection">
-						Intersection
-					</option><option value="stop">Stop</option>
-				</select>
-			</label>
-			<input
-				class="name"
-				placeholder="Street or note"
-				aria-label="Street or note"
-				maxlength="100"
-				bind:value={label}
-			/>
-			<button class="primary" disabled={!pose}>
-				{current ? 'Update' : 'Save'}
-				{role(ms).toLowerCase() || 'point'}
-			</button>
-		</form>
+				<button class="primary" disabled={!pose}>
+					{current ? 'Update' : 'Save'}
+					{role(ms).toLowerCase() || 'point'}
+				</button>
+			</form>{/if}
 		{#if dirty}<p>Unsaved placement. Save before moving to another time.</p>{/if}
 	</section>
 </div>
 {#if result?.error}<p role="alert">{result.error}</p>
 {:else if odometry && result}
 	<DriftPanel
+		{automatic}
 		{odometry}
 		{ms}
 		{seek}
@@ -430,13 +521,19 @@
 	<div class="row picks">
 		{#each points as p, i (p.ms)}
 			<div class="pair" class:active={ms === p.ms}>
-				<button onclick={() => seek(p.ms)}>
+				<button
+					onclick={() => {
+						showStations = false;
+						seek(p.ms);
+					}}
+				>
 					{i + 1} · {stamp(p.ms)} · {role(p.ms) || p.kind}{p.label ? ' / ' + p.label : ''}
 				</button>
 				<button
 					aria-label={'Remove point ' + (i + 1)}
 					onclick={() => {
 						persist(points.filter((a) => a.ms !== p.ms));
+						showStations = false;
 						if (ms === p.ms) seek(ms);
 					}}
 				>
@@ -453,6 +550,27 @@
 </section>
 
 <style>
+	.station-summary {
+		margin-top: 14px;
+		font-size: 12px;
+		color: #425672;
+	}
+	.station-summary summary {
+		cursor: pointer;
+		margin-top: 6px;
+	}
+	.station-summary details .row {
+		margin-top: 6px;
+	}
+	.station-summary details button {
+		font-variant-numeric: tabular-nums;
+		min-width: 72px;
+		color: #086467;
+	}
+	.station-summary details .row:has(b) {
+		border-top: 1px solid #e3eaf2;
+		padding-top: 8px;
+	}
 	.card {
 		background: white;
 		border: 1px solid #d6e0e9;
@@ -490,6 +608,7 @@
 		font-size: 15px;
 	}
 	.review,
+	.station-summary,
 	.draft {
 		padding: 12px 16px;
 	}
@@ -676,6 +795,7 @@
 			grid-template-columns: 1fr;
 		}
 		.review,
+		.station-summary,
 		.draft {
 			padding: 10px;
 		}
