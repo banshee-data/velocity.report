@@ -88,8 +88,9 @@ for a field session. See [Apple's supported Ethernet adaptors](https://support.a
    You can also copy it directly from the dated folder in Files under **On My iPhone** or
    **On My iPad** → **p-Capture**.
 4. Replay the file in velocity.report on the matching UDP port. Headers are reconstructed
-   Ethernet/IPv4/UDP. The PCAP records userspace receive times and preserves UDP payloads,
-   including sensor timestamps and optional sequence bytes.
+   Ethernet/IPv4/UDP. Each PCAP record uses the kernel's socket timestamp when available.
+   Otherwise the app records the time it read the datagram. The UDP payload retains the
+   sensor's own timestamp and optional sequence bytes.
 
 ## Transfer and delete captures by date
 
@@ -149,6 +150,32 @@ recorder accepted a packet. **Steady traffic** tracks a stretch of accepted pack
 shorter than five seconds. When you see **No matching packets in the last 5 seconds**, the next
 accepted packet starts a new stretch.
 On wider iPad layouts, capture controls and live readings appear side by side.
+
+### Distinguish a late read from missing packets
+
+Open **Current run → Timing and buffer** while recording or after stopping.
+
+- **Write buffer** shows how many bytes are waiting for the writer, including work in
+  progress. **Peak buffered** retains the highest reading, even after the writer catches
+  up. The socket reader continues during file changes and storage flushes. If the queue
+  fills, recording stops with a warning and the writer drains the accepted records.
+- **Longest receive gap** measures the longest interval between reads of accepted
+  datagrams. A quiet sensor can cause a long gap. **Longest socket delay** measures the
+  longest wait between a kernel timestamp and the app reading that packet. The latter
+  requires kernel timestamps and can be affected by a device clock adjustment.
+- **Arrival jitter** smooths the absolute difference between successive arrival
+  intervals. It starts after three packets and restarts if the timestamp source changes
+  or the clock steps backwards. **Kernel timestamps** and **App timestamps** count
+  records from each source. Classic PCAP has no per-record flag to distinguish them.
+- **Estimated missing packets** counts skipped Pandar sequence numbers and gives
+  credit for late packets up to 4,096 positions behind the highest sequence reached.
+  **Forward sequence gaps** counts all skipped numbers, including those later received.
+  **Non-forward sequences** includes both duplicates and late arrivals.
+
+For example, receiving 10, 12, 11 gives one forward gap and zero estimated missing
+packets. A sensor restart or a very late arrival can distort the estimate. A gap in
+receive times alone cannot establish packet loss. For an independent check, use the
+[mirror procedure](#prove-packet-delivery-on-the-bench).
 
 ## Copy finished parts during a recording
 
@@ -212,8 +239,8 @@ at least 3 GB per run. Confirm zero reference-kernel drops and continuous mirror
 numbers before treating the Mac trace as a reference. Compare the app and mirror over the
 same first-to-last sequence span: count missing, duplicate and out-of-order packets and
 compare UDP payload bytes for matched sequences. Do not line up on host timestamps.
-The app's forward-gap counter is a live hint, not a reconciled loss measure; duplicate and
-late packets both increment the non-forward counter. Unnumbered packets cannot prove delivery.
+Check the live estimate against the complete sequence comparison. Unnumbered packets
+cannot prove delivery.
 Include an interrupted run on each device and adaptor combination you plan to use in the field.
 Compare the last checkpoint shown on screen, the
 recovered packet count and final timestamp against the mirror. Record the interruption method

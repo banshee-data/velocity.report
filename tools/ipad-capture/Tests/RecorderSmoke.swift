@@ -17,12 +17,16 @@ enum RecorderSmoke {
             withExtendedLifetime(recorder) { dispatchMain() }
         }
 
+        try packetReceiptSmoke()
+        try RecorderBufferSmoke.run()
+
         var sequence = SequenceStats()
         let observations: [UInt32?] = [UInt32.max - 1, UInt32.max, 1, 0, 1, nil, 2]
         for value in observations {
             sequence.observe(value)
         }
         precondition(sequence.numbered == 6 && sequence.forwardGaps == 1 && sequence.nonForward == 2)
+        precondition(sequence.missing == 0)
         validateFieldControls()
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -67,6 +71,9 @@ enum RecorderSmoke {
             case .finished(let stats, let output, let error):
                 precondition(error == nil, error ?? "")
                 precondition(stats.written == payloads.count && stats.sequence.forwardGaps == 1)
+                precondition(stats.sequence.missing == 1 && stats.bufferedBytes == 0)
+                precondition(stats.timing.kernelPackets == payloads.count && stats.timing.fallbackPackets == 0)
+                precondition(stats.timing.maxReceiveGap != nil && stats.timing.jitter != nil)
                 let data = try! Data(contentsOf: output!)
                 let summary = try! PCAP.inspect(output!)
                 precondition(summary.packetCount == payloads.count && !summary.hasIncompleteTail)
@@ -594,7 +601,7 @@ enum RecorderSmoke {
         preconditionFailure("Could not reserve adjacent loopback ports")
     }
 
-    private static func bindLoopback(port: UInt16) -> (fd: Int32, port: UInt16)? {
+    static func bindLoopback(port: UInt16) -> (fd: Int32, port: UInt16)? {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard fd >= 0 else { return nil }
         var endpoint = loopbackEndpoint(port: port)
@@ -611,7 +618,7 @@ enum RecorderSmoke {
         return (fd, UInt16(bigEndian: endpoint.sin_port))
     }
 
-    private static func loopbackEndpoint(port: UInt16) -> sockaddr_in {
+    static func loopbackEndpoint(port: UInt16) -> sockaddr_in {
         var endpoint = sockaddr_in()
         endpoint.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         endpoint.sin_family = sa_family_t(AF_INET)
@@ -894,7 +901,7 @@ enum RecorderSmoke {
         }
     }
 
-    private static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
+    static func send(_ packet: [UInt8], to destination: inout sockaddr_in, on peer: Int32) {
         let sent = withUnsafePointer(to: &destination) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
                 packet.withUnsafeBytes {
