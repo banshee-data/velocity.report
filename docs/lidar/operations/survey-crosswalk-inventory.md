@@ -2104,8 +2104,14 @@ measurement. In the eight `1py` frames, 277 of 343 assigned returns lie deep and
 none match the later windows even at 0.30 m. Its assigned centroid shifted
 0.450 m in plan over 0.700 s. This confirms a transient measurement at the
 frontage. Its physical source and the low wall or opening still need
-corroboration. The other four North Point observed cases retain their earlier
-dispositions.
+corroboration.
+
+A second packet readback reproduced five observations centred on each of the
+other four North Point peak-overlap frames. The overlap for `4q` contained
+5 deep assigned returns across those five frames. The corresponding counts
+were 262 for `9i`, 134 for `fj` and 172 for `11k`. None of those deep members
+recur even at 0.30 m. The larger three cases require ground-level frontage
+evidence. This check covers the peak and its immediate neighbours.
 
 At 2525 Lombard, 2,025 of 2,211 deep members of track `8` recur at a 0.20 m
 tolerance over 53 observations. That identifies stationary returns in the
@@ -2115,7 +2121,14 @@ the recurring set at that tolerance. The prior sightline check supports open
 space beneath the canopy. The readback leaves ownership of the transient
 returns at that station open.
 
-Recurrence supports stationary contamination in two tracker measurements.
+At 2505 Lombard, the packet readback reproduced all 51 observed assignments
+for native track `3`. None of its 7,219 assigned members reached the 0.50 m
+interior. At 0.20 m, 7,019 recur across separate settled windows. The flagged
+estimated box therefore overstates the interior overlap of its measured
+support.
+
+Across both passes, the packet readback reproduced 151 observations.
+Recurrence supports stationary contamination in several tracker measurements.
 Transient support is insufficient to assign a moving vehicle or determine its
 clearance from a wall or column. Both web releases remain in review. The Arrow
 crossings, capture poses and public exports stayed unchanged.
