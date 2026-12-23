@@ -344,6 +344,14 @@ while missing the approach path by more than the 0.65 m allowance. None of
 the co-visible controls reached that decision. We need cases that can expose
 a mistaken join before changing live association.
 
+The [first surface comparison](../lidar/operations/passage-turn-comparison.md#surface-continuity-and-delayed-negative-controls)
+kept both Howard cases unresolved. None of the masked co-visible pairs reached
+the delayed check. The next collection should target overlapping paths in the
+same lane, including a queue starting to move. Check that two distinct bodies
+are visible together before the break. Record how many pairs pass the lateral
+gate with the rival hidden, then how many reach the motion test. Keep the
+blinded review and the advancement criteria below open.
+
 ### First establish what was visible
 
 Use VV's existing split browser, main view and common timeline. Hide the

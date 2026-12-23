@@ -55,8 +55,24 @@ struct SplitAudit: Decodable, Sendable {
             let forward, reverse: [Double]
         }
         var delay: Delay? = nil
+        struct Surface: Codable, Sendable {
+            private enum CodingKeys: String, CodingKey {
+                case end, errors
+                case cosine = "min_abs_cosine"
+                case counts = "end_counts"
+                case width = "min_width_m"
+                case height = "min_height_m"
+                case drift = "lateral_drift_m"
+            }
+            let end: String
+            let cosine: Double
+            let counts: [Int]
+            let width, height, drift: Double?
+            let errors: Delay?
+        }
+        var surface: Surface? = nil
         private enum CodingKeys: String, CodingKey {
-            case reason, method, face, visibility, delay
+            case reason, method, face, visibility, delay, surface
             case reverse = "reverse_error_m"
             case bend = "bend_deg"
             case radius = "radius_m"

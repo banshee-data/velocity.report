@@ -7,6 +7,8 @@ import "math"
 type VisibleSpan struct {
 	Rear, Front, Side float64
 	Count             int
+	Centre            *[2]float64  `json:"-"`
+	Points            [][3]float64 `json:"-"`
 }
 
 type PartialPolicy struct {

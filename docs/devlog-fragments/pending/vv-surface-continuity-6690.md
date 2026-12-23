@@ -1,0 +1,1 @@
+- Tested [surface continuity and delayed negative controls](../../lidar/operations/passage-turn-comparison.md#surface-continuity-and-delayed-negative-controls) on arrow-worker. VV gained end counts and spread measurements. Neither Howard pair had enough support for a join. All 68 existing links and proposals survived across seven surveys.

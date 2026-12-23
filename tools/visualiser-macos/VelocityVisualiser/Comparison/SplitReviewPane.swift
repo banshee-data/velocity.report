@@ -11,6 +11,31 @@ struct SplitReviewPane: View {
     @State private var notice = ""
     @State private var open = false
 
+    private static let methodNames = [
+        "surface": "Surface continuity", "delayed": "Delayed return recovery",
+        "partial": "Partial visibility", "face": "Face comparison", "curve": "Curved path",
+        "body": "Body continuity",
+    ]
+
+    @ViewBuilder private func surfaceSummary(_ surface: SplitAudit.Shadow.Surface) -> some View {
+        if !surface.end.isEmpty {
+            Text("Selected end · " + surface.end).accessibilityIdentifier("split-surface")
+        }
+        if surface.counts.contains(where: { $0 > 0 }) {
+            Text(String(format: "Minimum |cos| %.3f", surface.cosine))
+            Text("End returns · " + surface.counts.map { String($0) }.joined(separator: " / "))
+            if let width = surface.width, let height = surface.height {
+                Text(String(format: "Minimum width %.2f m · height %.2f m", width, height))
+            }
+        }
+        if let drift = surface.drift { Text(String(format: "Lateral drift %.2f m", drift)) }
+        if let pair = surface.errors, pair.forward.count == 2, pair.reverse.count == 2 {
+            Text(String(format: "Surface forward %.2f / %.2f m", pair.forward[0], pair.forward[1]))
+            Text(String(format: "Surface reverse %.2f / %.2f m", pair.reverse[0], pair.reverse[1]))
+            Text(String(format: "Surface step error %.2f m", pair.follow))
+        }
+    }
+
     var body: some View {
         DisclosureGroup("Split review", isExpanded: $open) {
             VStack(alignment: .leading, spacing: 7) {
@@ -165,14 +190,11 @@ struct SplitReviewPane: View {
                     .foregroundStyle(.purple).accessibilityIdentifier("split-shadow")
                 if let projection = item.projection { Text(projection) }
                 if let method = shadow.method {
-                    Text(
-                        method == "delayed"
-                            ? "Delayed return recovery"
-                            : method == "partial"
-                                ? "Partial visibility"
-                                : method == "face"
-                                    ? "Face comparison"
-                                    : (method == "curve" ? "Curved path" : "Body continuity"))
+                    Text(Self.methodNames[method] ?? method)
+                    if let surface = shadow.surface {
+                        surfaceSummary(surface)
+                        Text("Delayed return comparison").bold()
+                    }
                     if let pair = shadow.delay, pair.forward.count == 2, pair.reverse.count == 2 {
                         Text(
                             String(

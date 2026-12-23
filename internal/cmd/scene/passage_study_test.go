@@ -27,6 +27,9 @@ func readStudy(t *testing.T) passageStudy {
 	if os.Getenv("PASSAGE_DELAYED") == "1" {
 		name = "delayed"
 	}
+	if os.Getenv("PASSAGE_SURFACE") == "1" {
+		name = "surface"
+	}
 	study, err := loadPassageStudy("../../../config/experiments/passage/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +38,7 @@ func readStudy(t *testing.T) passageStudy {
 }
 
 func TestDelayedManifest(t *testing.T) {
+	t.Setenv("PASSAGE_SURFACE", "")
 	t.Setenv("PASSAGE_PARTIAL", "1")
 	t.Setenv("PASSAGE_DELAYED", "")
 	a := readStudy(t)
@@ -60,7 +64,9 @@ func TestDelayedManifest(t *testing.T) {
 		t.Fatal("delayed arm changed earlier thresholds")
 	}
 }
+
 func TestFaceManifest(t *testing.T) {
+	t.Setenv("PASSAGE_SURFACE", "")
 	t.Setenv("PASSAGE_DELAYED", "")
 	t.Setenv("PASSAGE_PARTIAL", "")
 	t.Setenv("PASSAGE_FACE", "")
@@ -138,7 +144,14 @@ func TestPassageStudy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	counts, err := readPassageWindows(f, h, tracks, study.Partial)
+	var members surfaceIndex
+	if study.Surface != nil {
+		members, err = readSurfaceIndex(witnessPath(t, study, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	counts, err := readPassageWindows(f, h, tracks, study.Partial, members)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,6 +439,10 @@ func checkNegativeReturns(t *testing.T, policy l5tracks.TurnPolicy, probes []vis
 	if json.Unmarshal(data, &rows) != nil || len(rows) != len(probes) {
 		t.Fatal("invalid control set")
 	}
+	study := readStudy(t)
+	if policy.Surface != nil {
+		probeMembers(t, study, probes, rows)
+	}
 	for i, r := range probes {
 		if len(rows[i]) != 10 {
 			t.Fatal("invalid control window")
@@ -436,6 +453,9 @@ func checkNegativeReturns(t *testing.T, policy l5tracks.TurnPolicy, probes []vis
 		parts := []l5tracks.PassageFragment{{ID: "a", Observed: r.Before, End: r.End}, {ID: "b", Observed: r.After, End: r.After[len(r.After)-1].T}}
 		edges := l5tracks.PassageLinks(parts, 0, 0, 30)
 		rival := l5tracks.PassageFragment{ID: "c", Observed: r.Rival, End: r.Rival[len(r.Rival)-1].T}
+		if policy.Surface != nil {
+			delayedControls(t, policy, r, parts, rival, study.MaskReturns)
+		}
 		for _, tracks := range [][]l5tracks.PassageFragment{parts, append(parts, rival)} {
 			prior := l5tracks.ShadowPassages(tracks, edges, nil)
 			got := policy.TurnPassages(tracks, prior, true)
