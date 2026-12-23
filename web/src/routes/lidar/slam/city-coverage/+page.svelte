@@ -86,7 +86,11 @@
 		<div>
 			<a href={resolve('/lidar/slam')}>← SLAM route debug</a>
 			<h1>{planning ? 'Next pass planner' : 'Citywide coverage'}</h1>
-			<p>San Francisco · Private review · Offline localisation untested</p>
+			<p>
+				San Francisco · Private review · {planning
+					? 'Local files only'
+					: 'Offline localisation untested'}
+			</p>
 		</div>
 		<input
 			hidden

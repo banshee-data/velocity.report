@@ -111,6 +111,77 @@ excluding transfers. Check access and direction separately. The audit can contai
 several sources from a single recording. Confirm distinct acquisitions, wall
 support and pose accuracy separately before relying on the map for localisation.
 
+### Compare planned and actual passes
+
+Choose **Planned vs actual** in the planner. The plan forecasts how many crossings
+would gain a second source. You can also set minimum improvements for each pass in
+centimetres and percentage points (pp). Leave these targets blank unless you have
+a reason to choose them. Confirm the registration controls, wall mask and offline
+test set before setting out.
+
+1. **Save plan** downloads a local `velocity/pass-plan/v1` file. It records the audit
+   digest, street tiles, conditional policy, ordered extents, crossing forecasts
+   and optional targets. To resume, open the original audit, choose **Plan next
+   passes → Planned vs actual → Restore plan** and select that file. A changed
+   baseline or forecast requires a fresh plan.
+2. **Open later audit** takes another Gerardus intersection coverage v1 file from
+   the same street cache. Supply the new drives together, with or without the old
+   ones. Give each capture a stable, distinct source ID. A renamed copy would look
+   like a new drive. The original audit remains the baseline.
+3. Match one new source to each surveyed street **in capture order**. The numbered
+   cards retain the planned order. Expand a card to see missed crossings, wall
+   agreements and kerb leads. Visits outside the extent, excluded conditional
+   visits and repeated visits at the same crossing cannot inflate the count. An
+   unmatched pass has no result. A matched pass can reach zero planned crossings.
+4. Choose **Save evaluation template** after matching. Fill it from the independent
+   tests described below and choose **Open evaluations**. Keep all review files
+   local. Changing a match clears the evaluations. Returning to the planner clears
+   the comparison. Reopen the files to repeat it.
+
+To try the comparison with the [December audit](../lidar/operations/route-intersections-2026-12.md),
+leave the default extents and conditional policy in place. Choose **Replay an
+existing source**, select `broadway` and match it to Gough. The planner removes
+that source before forecasting. The recorded drive reached eight of the 16 Gough
+crossings between Broadway and Eddy. It added one of three possible new pairs and
+six first visits. Three crossings had wall agreement. This replay checks the
+counting method. It cannot establish a quality gain.
+
+#### Evaluate successive maps
+
+Keep the template's `velocity/pass-outcomes/v1` header and ordered passes. For
+each pass, supply `before_map_sha256` and `after_map_sha256` as lower-case hex
+digests of the actual map snapshots. The next pass starts with the previous
+pass's after map. Change only the capture being evaluated. A different solver,
+street reference or mask can change the answer on its own.
+
+The three measures are independent. Keep any missing measure as JSON `null`.
+The intersection audit alone supplies none of them.
+
+- **Registration** uses `registration.held_out_source` and `registration.pairs`.
+  Each pair has a unique `id` and horizontal errors `before_m` and `after_m` in
+  metres against the same independent control. Use controls withheld from both
+  fits. Report the nearest-rank 95th percentile on each map in centimetres.
+  A reduction is an improvement. A fitted correction or residual cannot serve as
+  independent truth.
+- **Façade coverage** uses a fixed eligible surface. Set `facade.mask_sha256` to the
+  digest of the common mask including face and cell identities, eligibility rules
+  and grid origin. Set `cell_m` to 0.5, `height_datum` to `mapped-ground` and
+  `edges_m` to `[-3, 0, 3, 6, 9, 12, 15]`. Supply eight `bands` from below −3 m
+  through 15 m and above. Each holds `eligible_m2` and supported areas `before_m2`
+  and `after_m2`. Divide summed supported area by summed eligible area. Never sum
+  overlapping observations of one cell. A band with no eligible area has no rate.
+  Two separate drive reports may describe different walls even at the same pitch.
+- **Offline localisation** uses `offline.held_out_source`, a positive `radius_m`
+  and the same `pairs` format as registration. Test independent queries offline
+  against both maps with identical starting conditions and reference positions.
+  A fix succeeds at or inside the radius. Record a failed fix as `null` in that
+  error field. Keep every attempt in both denominators.
+
+The tab checks identifiers, consecutive maps, shared cases and arithmetic. It
+cannot verify survey independence, recompute map digests or run the tests. Keep
+the source records for those checks. A percentage-point change compares two
+shares directly. For example, 40% to 45% is a gain of five percentage points.
+
 ## Files it reads
 
 Everything is static, and there are no city-view endpoints:
