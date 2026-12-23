@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import PassPlanner from '#lib/slam/PassPlanner.svelte';
 	import CityCoverageMap from '#lib/slam/CityCoverageMap.svelte';
 	import {
 		byNode,
@@ -17,6 +18,7 @@
 	let fileName = $state('');
 	let error = $state('');
 	let busy = $state(false);
+	let planning = $state(false);
 	let conditional = $state(true);
 	let links = $state(true);
 	let gaps = $state(false);
@@ -83,7 +85,7 @@
 	<header>
 		<div>
 			<a href={resolve('/lidar/slam')}>← SLAM route debug</a>
-			<h1>Citywide coverage</h1>
+			<h1>{planning ? 'Next pass planner' : 'Citywide coverage'}</h1>
 			<p>San Francisco · Private review · Offline localisation untested</p>
 		</div>
 		<input
@@ -94,9 +96,16 @@
 			bind:this={input}
 			onchange={load}
 		/>
-		<button class="primary" disabled={busy} onclick={() => input.click()}>
-			{busy ? 'Opening…' : atlas ? 'Change file' : 'Open coverage file'}
-		</button>
+		<div class="actions">
+			{#if atlas}
+				<button class="primary" onclick={() => (planning = !planning)}>
+					{planning ? 'Back to coverage' : 'Plan next passes'}
+				</button>
+			{/if}
+			<button class:primary={!atlas} disabled={busy} onclick={() => input.click()}>
+				{busy ? 'Opening…' : atlas ? 'Change file' : 'Open coverage file'}
+			</button>
+		</div>
 	</header>
 	{#if error}<p class="error" role="alert">
 			{error}
@@ -110,9 +119,12 @@
 				to a local street map. The file stays in this tab.
 			</p>
 			<p>
-				Inspect each pass, compare wall and kerb checks, and find places that need another visit.
+				Inspect each pass, compare wall and kerb checks, and plan repeat passes on Broadway, Gough
+				and Lombard.
 			</p>
 		</section>
+	{:else if planning}
+		{#key atlas}<PassPlanner {atlas} />{/key}
 	{:else}
 		<section class="panel">
 			<div class="filters">
@@ -306,6 +318,7 @@
 		grid-auto-rows: max-content;
 		font-size: 0.875rem;
 	}
+	.actions,
 	header,
 	.filters,
 	.legend,

@@ -2,6 +2,7 @@
 	import 'leaflet/dist/leaflet.css';
 	import { onMount } from 'svelte';
 	import type { Map as StreetMap } from 'leaflet';
+	import { categories, type Projection, type Street } from './pass-planner.js';
 	import { evidence, sequences, type Atlas, type Stop, type Visit } from './city-coverage.js';
 
 	let {
@@ -11,7 +12,8 @@
 		selected,
 		links,
 		gaps,
-		select
+		select,
+		plan
 	}: {
 		atlas: Atlas;
 		stops: Stop[];
@@ -20,6 +22,7 @@
 		links: boolean;
 		gaps: boolean;
 		select: (id: string) => void;
+		plan?: { steps: Projection[]; active: Street; pick: (street: Street, id: string) => void };
 	} = $props();
 
 	const fills = ['#a1aec2', '#4fd5d1', '#ffbf55'];
@@ -32,9 +35,15 @@
 		return Object.entries(atlas.nodes).filter(([id]) => !seen.has(id));
 	});
 
-	function fit(city: boolean) {
+	function fit(city: boolean, focus = false) {
 		if (!map || !L) return;
-		const points = city ? Object.values(atlas.nodes) : stops;
+		const points = city
+			? Object.values(atlas.nodes)
+			: plan
+				? plan.steps
+						.filter((s) => !focus || s.pass.street === plan?.active)
+						.flatMap((s) => s.pass.ids.map((id) => atlas.nodes[id]))
+				: stops;
 		if (points.length)
 			map.fitBounds(L.latLngBounds(points.map((p) => p.at)), {
 				padding: [42, 42],
@@ -64,7 +73,7 @@
 				});
 				L = lib;
 				map = instance;
-				fit(!stops.length);
+				fit(!plan && !stops.length);
 				lib.control.scale({ imperial: false }).addTo(instance);
 				lib
 					.polyline(atlas.lines, {
@@ -121,6 +130,56 @@
 			lib = L;
 		if (!m || !lib) return;
 		const group = lib.layerGroup().addTo(m);
+		if (plan) {
+			const { active, steps, pick } = plan;
+			const ordered = steps
+				.slice()
+				.sort((a, b) => Number(a.pass.street === active) - Number(b.pass.street === active));
+			for (const { pass, targets } of ordered) {
+				const current = pass.street === active;
+				lib
+					.polyline(
+						pass.ids.map((id) => atlas.nodes[id].at),
+						{
+							color: current ? '#ffffff' : '#a6b7cc',
+							weight: current ? 4 : 2,
+							dashArray: current ? undefined : '5 5',
+							opacity: current ? 0.85 : 0.65,
+							interactive: false
+						}
+					)
+					.addTo(group);
+				const mid = pass.ids[Math.floor((pass.ids.length - 1) / 2)];
+				const vertical = pass.street === 'Gough';
+				lib
+					.tooltip({
+						permanent: true,
+						direction: vertical ? 'right' : 'bottom',
+						offset: vertical ? [10, 0] : [0, 9],
+						className: 'corridor-label'
+					})
+					.setLatLng(atlas.nodes[mid].at)
+					.setContent(plainLabel(pass.street))
+					.addTo(group);
+				for (const { id, gain } of targets) {
+					const node = atlas.nodes[id];
+					lib
+						.circleMarker(node.at, {
+							radius: current ? 7 : 5,
+							fillColor: categories[gain].color,
+							fillOpacity: current ? 1 : 0.75,
+							color: '#101e2b',
+							weight: 1.5
+						})
+						.bindTooltip(plainLabel(node.name + ' · ' + categories[gain].label))
+						.on('click', () => pick(pass.street, id))
+						.addTo(group);
+				}
+			}
+			return () => {
+				group.remove();
+			};
+		}
 		if (links) {
 			const segments = sequences(visits, atlas.nodes);
 			if (segments.length)
@@ -184,11 +243,17 @@
 	<div
 		bind:this={element}
 		class="street-map"
+		class:planning={!!plan}
 		role="region"
 		aria-label="Offline street and intersection map"
 	></div>
 	<div class="fit">
-		<button onclick={() => fit(false)} disabled={!stops.length}>Fit visits</button>
+		{#if plan}
+			<button onclick={() => fit(false, true)}>Fit {plan.active}</button>
+			<button onclick={() => fit(false)}>Fit plan</button>
+		{:else}
+			<button onclick={() => fit(false)} disabled={!stops.length}>Fit visits</button>
+		{/if}
 		<button onclick={() => fit(true)}>Whole city</button>
 	</div>
 	<span class="credit">Streets © City and County of San Francisco</span>
@@ -206,6 +271,19 @@
 	.street-map {
 		height: clamp(26rem, 55vh, 45rem);
 		background: #101e2b;
+	}
+	.street-map.planning {
+		height: clamp(24rem, 46vh, 32rem);
+	}
+	.frame :global(.leaflet-tooltip.corridor-label) {
+		border: 0;
+		box-shadow: none;
+		background: #10283e;
+		color: #f7fbff;
+		padding: 0.15rem 0.4rem;
+	}
+	.frame :global(.corridor-label::before) {
+		display: none;
 	}
 	.fit,
 	.credit {
@@ -226,6 +304,17 @@
 		font-size: 0.78rem;
 		font-weight: 600;
 		padding: 0.45rem 0.75rem;
+	}
+	@media (max-width: 520px) {
+		.fit button {
+			font-size: 0.7rem;
+			padding: 0.4rem 0.45rem;
+		}
+		.fit {
+			max-width: calc(100% - 3.7rem);
+			flex-wrap: wrap;
+			justify-content: end;
+		}
 	}
 	.fit button:disabled {
 		opacity: 0.6;
