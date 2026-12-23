@@ -28,8 +28,22 @@ struct SplitAudit: Decodable, Sendable {
             let drift, forward, reverse: Double
         }
         var face: Face? = nil
+        struct Visibility: Codable, Sendable {
+            private enum CodingKeys: String, CodingKey {
+                case neighbour, nearest, loss
+                case growth = "growth_m"
+                case lateral = "lateral_m"
+                case step = "step_m"
+                case forward = "forward_m"
+                case reverse = "reverse_m"
+                case follow = "follow_m"
+            }
+            let neighbour: String?
+            let nearest, loss, growth, lateral, step, forward, reverse, follow: Double?
+        }
+        var visibility: Visibility? = nil
         private enum CodingKeys: String, CodingKey {
-            case reason, method, face
+            case reason, method, face, visibility
             case reverse = "reverse_error_m"
             case bend = "bend_deg"
             case radius = "radius_m"
@@ -438,7 +452,34 @@ struct SplitScan: Sendable {
 }
 
 struct SplitWitness: Decodable, Sendable {
+    struct Member: Decodable, Sendable { let xyz: [Double] }
+    var members: [Member]? = nil
+    struct Span: Encodable, Sendable { let rear, front, side: Double }
+
+    // Use one axis for the whole ten-scan window. The moving cluster mean
+    // is not a fixed point on the body. Keep the actual support separate.
+    func span(from a: SplitObservation, to b: SplitObservation) -> Span? {
+        let length = a.distance(to: b)
+        guard length >= 1, let members, members.count == Int(count), count >= 20,
+            members.allSatisfy({ $0.xyz.count == 3 && $0.xyz.allSatisfy(\.isFinite) })
+        else { return nil }
+        let u = (b.x - a.x) / length
+        let v = (b.y - a.y) / length
+        var along = [Double]()
+        var across = [Double]()
+        for m in members {
+            let x = m.xyz[0] - a.x
+            let y = m.xyz[1] - a.y
+            along.append(u * x + v * y)
+            across.append(u * y - v * x)
+        }
+        along.sort()
+        across.sort()
+        let n = along.count - 1
+        return Span(rear: along[n / 20], front: along[n * 19 / 20], side: across[n / 2])
+    }
     private enum CodingKeys: String, CodingKey {
+        case members
         case timeNs = "time_ns"
         case rotation
         case clusterId = "cluster_id"

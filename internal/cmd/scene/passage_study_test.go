@@ -20,6 +20,9 @@ func readStudy(t *testing.T) passageStudy {
 	if os.Getenv("PASSAGE_FACE") == "1" {
 		name = "face"
 	}
+	if os.Getenv("PASSAGE_PARTIAL") == "1" {
+		name = "partial"
+	}
 	study, err := loadPassageStudy("../../../config/experiments/passage/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +31,7 @@ func readStudy(t *testing.T) passageStudy {
 }
 
 func TestFaceManifest(t *testing.T) {
+	t.Setenv("PASSAGE_PARTIAL", "")
 	t.Setenv("PASSAGE_FACE", "")
 	original := readStudy(t)
 	t.Setenv("PASSAGE_FACE", "1")
@@ -66,10 +70,12 @@ func TestPassageStudy(t *testing.T) {
 	}
 	var j l8analytics.Intersection
 	var digest string
+	var noTurns bool
 	for _, s := range study.Sites {
 		if s.Name == name {
 			j = l8analytics.Intersection{X: s.Junction[0], Y: s.Junction[1], Radius: s.Junction[2]}
 			digest = s.SHA256
+			noTurns = s.NoTurnControls
 		}
 	}
 	chunks, err := filepath.Glob(filepath.Join(dir, "frames", "chunk_*.ndjson.gz"))
@@ -101,7 +107,7 @@ func TestPassageStudy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	counts, err := readSplitWindows(f, h, tracks)
+	counts, err := readPassageWindows(f, h, tracks, study.Partial)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,14 +124,18 @@ func TestPassageStudy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	studyControls(t, study.TurnPolicy, j, tracks)
+	studyControls(t, study.TurnPolicy, j, tracks, noTurns)
 }
 
 // Check the same candidate in each arm. Separate an unavailable rival
 // from an observed one. Both control families preserve observation times.
-func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragment, edges []l5tracks.PassageLink, adverse bool) [5]bool {
+func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragment, edges []l5tracks.PassageLink, adverse bool) [7]bool {
+	// Indices 5 and 6 are diagnostic bounds. Masked breaks have no native
+	// pair witness. Never count an invented return window as a recovered turn.
+	partial := policy.Partial
+	policy.Partial = nil
 	if len(edges) != 1 {
-		return [5]bool{}
+		return [7]bool{}
 	}
 	var counts map[[2]string][10]int
 	if adverse && edges[0].Decision == "too_far" {
@@ -135,7 +145,7 @@ func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragmen
 	accepted := func(edge l5tracks.PassageLink) bool {
 		return edge.Competitor == nil && (edge.Decision == "linked" || edge.Shadow != nil && edge.Shadow.Reason == "would_link")
 	}
-	verdict := [5]bool{accepted(edges[0]), accepted(b[0]), accepted(b[0]), accepted(b[0]), accepted(b[0])}
+	verdict := [7]bool{accepted(edges[0]), accepted(b[0]), accepted(b[0]), accepted(b[0]), accepted(b[0])}
 	if edges[0].Decision != "linked" && b[0].Shadow == nil {
 		verdict[2] = accepted(policy.TurnPassages(tracks, b, false)[0])
 		base := policy
@@ -143,13 +153,34 @@ func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragmen
 		verdict[3] = accepted(base.TurnPassages(tracks, b, true)[0])
 		verdict[4] = verdict[3]
 		if policy.Face != nil && !verdict[3] {
-			verdict[4] = accepted(policy.TurnPassages(tracks, b, true)[0])
+			face := policy.TurnPassages(tracks, b, true)[0]
+			verdict[4] = accepted(face)
+			if partial != nil && face.Shadow != nil && (face.Shadow.Reason == "face_support" || face.Shadow.Reason == "face_motion") {
+				verdict[5] = true
+				if adverse {
+					// Challenge every eligible false pair with a favourable collapse.
+					// This only bounds what the missing observations could permit.
+					injected := *partial
+					var spans [10]l5tracks.VisibleSpan
+					for i := range spans {
+						x := float64(i) * .5
+						spans[i] = l5tracks.VisibleSpan{Rear: x, Front: x + 4, Count: 100}
+					}
+					spans[3].Front -= 1.5
+					spans[3].Count = 20
+					injected.Windows = map[[2]string][10]l5tracks.VisibleSpan{{"a", "b"}: spans}
+					policy.Partial = &injected
+					verdict[6] = accepted(policy.TurnPassages(tracks, b, true)[0])
+				}
+			}
 		}
 	}
 	return verdict
 }
 
-func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Intersection, tracks []l5tracks.PassageFragment) {
+func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Intersection, tracks []l5tracks.PassageFragment, noTurns bool) {
+	var turnEligible, negativeEligible, stressBlind, stressVisible int
+	var probes []visibilityProbe
 	var good, blind, visible, lost, added, distinct [5]int
 	var cuts, negative, withContext, faceLost, faceBlind, faceVisible int
 	nArms := 4
@@ -167,6 +198,9 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 	visitTurnCuts(j, tracks, func(id string, near, parts []l5tracks.PassageFragment, edges []l5tracks.PassageLink) {
 		cuts++
 		ok := studyDecisions(policy, append(near, parts...), edges, false)
+		if ok[5] {
+			turnEligible++
+		}
 		seen := ids[id]
 		if ok[3] && !ok[4] {
 			faceLost++
@@ -194,7 +228,7 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			g[4]++
 			gains[id] = g
 		}
-		for i, v := range ok {
+		for i, v := range ok[:5] {
 			if v {
 				good[i]++
 				seen[i] = true
@@ -239,7 +273,15 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			if raw[4] && !raw[3] {
 				faceBlind++
 			}
-			for n, v := range raw {
+			if raw[5] {
+				negativeEligible++
+				probes = append(probes, visibilityProbe{From: tracks[k].ID, To: tracks[r].ID,
+					Before: parts[0].Observed, After: parts[1].Observed, Rival: q[max(0, j-11) : j+1]})
+			}
+			if raw[6] {
+				stressBlind++
+			}
+			for n, v := range raw[:5] {
 				if v {
 					blind[n]++
 					if !raw[0] {
@@ -251,7 +293,7 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 				continue
 			}
 			withContext++
-			if !raw[0] && !raw[1] && !raw[2] && !raw[3] && !raw[4] {
+			if !raw[0] && !raw[1] && !raw[2] && !raw[3] && !raw[4] && !raw[5] {
 				continue
 			}
 			rival := l5tracks.PassageFragment{ID: "c", Observed: q[max(0, j-11) : j+1], End: q[j].T}
@@ -259,7 +301,10 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			if context[4] && !context[3] {
 				faceVisible++
 			}
-			for n, v := range context {
+			if context[6] {
+				stressVisible++
+			}
+			for n, v := range context[:5] {
 				if v {
 					visible[n]++
 				}
@@ -274,11 +319,21 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			t.Error("face regression against curve")
 		}
 	}
+	if policy.Partial != nil {
+		data, err := json.Marshal(probes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(os.Getenv("PASSAGE_OUTPUT"), "negative.json"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("partial eligible turns %d negatives %d synthetic collapse blind %d visible %d", turnEligible, negativeEligible, stressBlind, stressVisible)
+	}
 	if added[2] > 0 || added[3] > 0 || lost[2] > 0 || lost[3] > 0 {
 		t.Error("study added a false join or withheld an accepted turn")
 	}
-	if cuts == 0 || negative == 0 {
-		t.Fatal("empty control cohort")
+	if (cuts == 0) != noTurns || negative == 0 {
+		t.Fatal("unexpected control cohort")
 	}
 }
 
@@ -306,4 +361,11 @@ func TestAllPassageSites(t *testing.T) {
 			t.FailNow()
 		}
 	}
+}
+
+// visibilityProbe retains the two legs and the other vehicle's approach
+// so VV can query the original measurements of a masked negative pair.
+type visibilityProbe struct {
+	From, To             string
+	Before, After, Rival []l5tracks.PassagePoint
 }

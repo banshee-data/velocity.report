@@ -23,7 +23,10 @@ The [four-arm study](../lidar/operations/passage-turn-comparison.md) compares
 body and curve proposals against the same recording and verifies sampled cuts
 on native rotations. The [face comparison](../lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker)
 uses the same viewer to compare the filter centre and a consistent end of the
-published box across a break.
+published box across a break. The [partial visibility study](../lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys)
+compares the extent of the measured returns across that break. Split review
+shows return loss, changes in extent, motion errors and any nearby track that
+vetoed a proposed link.
 
 ## Workspace
 

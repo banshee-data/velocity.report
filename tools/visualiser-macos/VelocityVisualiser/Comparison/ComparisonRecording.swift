@@ -456,6 +456,14 @@ extension ComparisonRecording {
             let verified = SplitWitness.count(
                 witnesses[point.time] ?? [], at: point, rotation: key.frameID)
             let conflict = count != nil && verified != nil && count != verified
+            var support: SplitWitness.Span?
+            if !conflict, verified != nil, samples.count == 10 {
+                let match = witnesses[point.time]?.first {
+                    $0.timeNs == point.time && $0.rotation == key.frameID
+                        && $0.clusterId == point.cluster
+                }
+                support = match?.span(from: samples[0].0, to: samples[9].0)
+            }
             let identity = ComparisonSourceFrame(recorded: frame, headerSHA: headerSHA)
             var other: (String?, String?)?
             if let b {
@@ -471,7 +479,7 @@ extension ComparisonRecording {
                     reconstructed: !conflict && verified != nil, nis: point.nis,
                     length: track.bboxLength, width: track.bboxWidth, height: track.bboxHeight,
                     x: point.x, y: point.y, vx: point.vx, vy: point.vy, bID: other?.0,
-                    issue: other?.1))
+                    issue: other?.1, support: support))
         }
         return SplitDetail(samples: rows, boundary: item.before.tail.count, compared: b != nil)
     }
@@ -489,6 +497,7 @@ struct SplitDetail: Encodable, Sendable {
         let length, width, height: Float
         let x, y, vx, vy: Double
         let bID, issue: String?
+        var support: SplitWitness.Span? = nil
     }
     let samples: [Sample]
     let boundary: Int

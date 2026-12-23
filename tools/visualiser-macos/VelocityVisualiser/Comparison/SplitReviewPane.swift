@@ -166,9 +166,35 @@ struct SplitReviewPane: View {
                 if let projection = item.projection { Text(projection) }
                 if let method = shadow.method {
                     Text(
-                        method == "face"
-                            ? "Face comparison"
-                            : (method == "curve" ? "Curved path" : "Body continuity"))
+                        method == "partial"
+                            ? "Partial visibility"
+                            : method == "face"
+                                ? "Face comparison"
+                                : (method == "curve" ? "Curved path" : "Body continuity"))
+                    if let support = shadow.visibility {
+                        if let id = support.neighbour, let gap = support.nearest {
+                            Text(String(format: "Nearby %@ · %.2f m", id, gap))
+                        }
+                        if let loss = support.loss, let growth = support.growth {
+                            Text(
+                                String(
+                                    format: "Return loss %.0f%% · span growth %.2f m", 100 * loss,
+                                    growth))
+                        }
+                        if let step = support.step, let side = support.lateral {
+                            Text(
+                                String(
+                                    format: "Rear step %.2f m · lateral range %.2f m", step, side))
+                        }
+                        if let f = support.forward, let r = support.reverse,
+                            let follow = support.follow
+                        {
+                            Text(
+                                String(
+                                    format: "Return errors %.2f / %.2f m · next %.2f m", f, r,
+                                    follow))
+                        }
+                    }
                     if let face = shadow.face {
                         Text("Selected " + face.side + " face")
                         Text(
