@@ -5,6 +5,9 @@ split one drive into three legs. Did the Pandar40P miss the road, or did our clo
 discard observations we already had? The six original PCAPs contain every numbered
 packet between the first and last. Using elapsed sensor time recovered all 538 rejected
 rotations, including the three at each gap.
+We then matched all 15,047 rotations in both directions. The clock held throughout,
+but the two raw trajectories disagreed by 11.33 km at the far end. Keep the drive
+out of the map.
 
 ## What the packets say
 
@@ -52,10 +55,9 @@ Fit the clock against firing angle on each complete rotation. Retain the origina
 within-sweep firing times and the fitted start for motion. Split above 350 ms.
 For each leg compare the end of forward sweep i with the start of reverse sweep
 i + 1 where the starts are less than 150 ms apart. Align at the first such boundary
-and measure 3D separation at the last. The timing check fit elapsed times relative to the first sensor stamp.
-The control comes from the frozen 85 cm
-archive. The sensor review reads the original scans in each direction, checking each
-sampled scan against its initial fingerprint before matching.
+and measure 3D separation at the last. The control comes from the frozen 85 cm
+archive. The sensor review reads the original scans in each direction, checking
+each sampled scan against its initial fingerprint before matching.
 
 ## Timing and trajectory
 
@@ -69,16 +71,21 @@ sampled scan against its initial fingerprint before matching.
 | PCAP 1        |       411 |           350.22 |             2.11 |                     61.20 |
 | PCAP 2        |     2,366 |         1,940.01 |             2.46 |                  1,675.19 |
 | PCAP 3        |    11,732 |         9,138.99 |             3.21 |                  5,521.36 |
+| Pandar        |    15,047 |        11,440.60 |             1.64 |                 11,325.12 |
 
-The sensor clock fit passed over the whole drive. The bidirectional trajectory
-check is still running. The table above records the control alone.
+The sensor run covered rotation starts from 0.599215 to 1,505.199152 s. Both passes
+ran without a reset. Even with small individual steps, the two estimates ended
+almost a whole path length apart. The timing repair recovers observations. It
+leaves substantial disagreement in the accumulated motion. Neither arm in this
+table applies road or wall constraints, surveyed anchors or loop closure.
 
 The three control legs have separate origins. Their endpoint discrepancies cannot
 be added or compared directly with the discrepancy over a single continuous drive.
 The test measures internal agreement of two fits to the same returns. It provides
 no surveyed positions, independent orientation or height checks. Use the validated
-sensor clock for motion on this capture. Keep the old poses, scan indices and map
-anchors separate until matching and placement have been checked again.
+sensor clock for motion on this capture. Refit the [vertical constraints](route-intersections-2026-12.md#retaining-height)
+on the new sweep sequence and test against independent control points before
+placing the drive. Keep the old poses, scan indices and map anchors separate.
 
 ## Reproduction and provenance
 
