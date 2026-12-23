@@ -1,9 +1,8 @@
 # Unified backlog tags
 
-The canonical [BACKLOG](../BACKLOG.md) uses one leading tag list for all work,
-including closed work. It does not maintain parallel workstream, domain,
-maths/frontend or activity fields. Release slots and priority govern scheduling;
-tags are a way to find related work, not a second schedule.
+Every row in the canonical [BACKLOG](../BACKLOG.md) starts with one primary
+tag. Extra tags go at the end of the description, before any size or priority,
+and use the same vocabulary. Release slots and priority govern scheduling.
 
 - **Status:** Proposed for owner review. Supersedes the parked eleven-slug proposal and the initial domain-block trial.
 - **Layers:** Cross-cutting (documentation, backlog, CI)
@@ -11,16 +10,14 @@ tags are a way to find related work, not a second schedule.
 
 ## Format and assignment
 
-Use exactly one bracketed list immediately after the Markdown bullet. Each
-code is three to five uppercase letters, with the established VV exception.
-List the useful concrete subjects and action together in that same set.
-Order is for readability, not a primary/secondary classification; no separate
-field or mandatory pairing exists.
+Choose one bracketed primary tag for the main deliverable. Each code uses
+three to five uppercase letters, with the established VV exception. Put any
+other relevant tags in one bracketed list after the prose and links.
 
 ```text
-- [VV, REF, REV] [#123] (#45) Review shared samples: PLAN_LINK `M` **P1**
-- [TRACK, STATE, MATHS, RUN] Compare the identity split estimates: PLAN_LINK `S` **P0**
-- [MAP, VV, IMPL] [#456] Delivered the geometry editor.
+- [VV] [#123] (#45) Review shared samples: PLAN_LINK [REF, REV] `M` **P1**
+- [TRACK] Compare the identity split estimates: PLAN_LINK [STATE, MATHS, RUN] `S` **P0**
+- [MAP] [#456] Delivered the geometry editor. [VV, IMPL]
 ```
 
 Keep one deliverable per row. Include a tag only if the task's outcome is
@@ -28,16 +25,13 @@ actually about that subject or action. Dependencies, implementation languages,
 hosts and incidental tests do not all become tags. One specific tag is enough
 for an unambiguous task; use several where they make the item genuinely easier
 to find. Do not add a generic perception, frontend or engineering tag when
-more precise ones exist. Tags belong here and not in other metadata on the
-same row. Project-specific vocabularies can remain in their own plans and
-tools; they do not become a second global classification.
+more precise ones exist. Project-specific vocabularies can remain in their own plans and tools.
 
 In the examples, PLAN_LINK stands for the existing Markdown link relative to the backlog.
 Outstanding rows keep the original issue and PR references, deliverable, plan
-links, size and bold priority (last). Historic Complete rows receive the same
-leading list; retain the original prose, references, order and any original
-size. Do not fabricate a priority, PR reference, or an acceptance claim for
-history. [D-32 and D-37](../DECISIONS.md) still govern release caps and priority.
+links, size and bold priority (last). Historic Complete rows use the same tag
+format and retain the original prose, references, order and any original size.
+Keep historical priorities, PR references and acceptance claims as recorded. [D-32 and D-37](../DECISIONS.md) still govern release caps and priority.
 No row is moved, split, promoted or marked complete by this migration.
 
 ## Tag vocabulary
@@ -106,19 +100,19 @@ can be applied wherever mathematical or uncertainty work is actually owed.
 Likewise ARCH, LIFE, CONF, CLI, BUILD, INF, PERF, TELEM, API and STORE separate
 engineering outcomes instead of one catch-all ENG tag.
 
-| Work                                                  | Leading tags                      | Boundary                                                                         |
-| ----------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------- |
-| Compare two velocity curves around an identity split  | `[TRACK, STATE, RUN]`             | Identity and state estimates are both being compared.                            |
-| Add a face-aware inspector in Swift                   | `[VV, TRACK, IMPL]`               | Native control and track association, not generic frontend.                      |
-| Review a split with existing annotation controls      | `[REF, VV, REV]`                  | The reviewed evidence is the outcome.                                            |
-| Add Svelte route anchor fitting                       | `[WEB, POSE, IMPL]`               | An operator control for localisation. MOB if specifically a moving-sensor route. |
-| Verify a crossing geometry edit                       | `[MAP, REV]`                      | Street geometry, not sensor pose.                                                |
-| New portable reference capture                        | `[REF, RIG, MOB, FIELD]`          | Physical acquisition, not replay.                                                |
-| Repeat a pinned timing benchmark on Arrow             | `[PERF, RUN]`                     | Arrow is a host, not a tag.                                                      |
-| Update an integration receipt's source hash           | `[EVID, FIX]`                     | Evidence lineage, not new ground truth.                                          |
-| Calibrate adaptive covariance using frozen references | `[STATE, UNC, MATHS, REF, VALID]` | Each subject is part of the declared acceptance.                                 |
-| Pair radar and LiDAR observations                     | `[FUSE, IMPL]`                    | Cross-sensor matching, not both single-sensor tags by default.                   |
-| Build an iPad recorder                                | `[IOS, CAP, IMPL]`                | Native iOS, not macOS VV.                                                        |
+| Work                                                  | Primary and extra tags               | Boundary                                                                         |
+| ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
+| Compare two velocity curves around an identity split  | `[TRACK] … [STATE, RUN]`             | Identity and state estimates are both being compared.                            |
+| Add a face-aware inspector in Swift                   | `[VV] … [TRACK, IMPL]`               | Native control and track association, not generic frontend.                      |
+| Review a split with existing annotation controls      | `[REF] … [VV, REV]`                  | The reviewed evidence is the outcome.                                            |
+| Add Svelte route anchor fitting                       | `[WEB] … [POSE, IMPL]`               | An operator control for localisation. MOB if specifically a moving-sensor route. |
+| Verify a crossing geometry edit                       | `[MAP] … [REV]`                      | Street geometry, not sensor pose.                                                |
+| New portable reference capture                        | `[REF] … [RIG, MOB, FIELD]`          | Physical acquisition, not replay.                                                |
+| Repeat a pinned timing benchmark on Arrow             | `[PERF] … [RUN]`                     | Arrow is a host, not a tag.                                                      |
+| Update an integration receipt's source hash           | `[EVID] … [FIX]`                     | Evidence lineage, not new ground truth.                                          |
+| Calibrate adaptive covariance using frozen references | `[STATE] … [UNC, MATHS, REF, VALID]` | Each subject is part of the declared acceptance.                                 |
+| Pair radar and LiDAR observations                     | `[FUSE] … [IMPL]`                    | Cross-sensor matching, not both single-sensor tags by default.                   |
+| Build an iPad recorder                                | `[IOS] … [CAP, IMPL]`                | Native iOS, not macOS VV.                                                        |
 
 ## Migration from earlier labels
 
@@ -146,7 +140,7 @@ aliases.
 | S-PUBLISH                              | PUB, RPT, relevant underlying surface or content                                        |
 | S-PLATFORM                             | ARCH, LIFE, CONF, CLI, BUILD, INF, PERF, TELEM, API, STORE, EXP, DOCS as appropriate    |
 | Former maths marker                    | MATHS plus the specific scientific subject                                              |
-| Prior domain, kind and secondary block | All specific tags in the leading list, with duplicates removed                          |
+| Prior domain, kind and secondary block | Main deliverable first, other relevant tags at the end                                  |
 
 The previous digest-bound Complete index is unnecessary: the historical rows
 are directly tagged and remain readable in one place. Historical sections keep
@@ -214,7 +208,7 @@ Reconcile each to an existing plan before introducing any additional work.
 
 ## Filter and validate
 
-The same tag list and one standard-library parser power search, counts,
+One standard-library parser reads both tag positions for search, counts,
 validation and the existing D-32 release cap. There are no duplicate backlog
 files or historical indices to maintain.
 
@@ -238,9 +232,8 @@ make check-backlog-format
 ```
 
 Repeated `--tag` requires all tags; repeated `--any-tag` requires any selected
-tag. The groups can be combined without treating one tag type differently from
-another. The `--plans` view derives the set from matching backlog rows, not
-from duplicated plan metadata. Use `--state complete` for history; by default
+tag. Both options match tags in either position. The `--plans` view derives
+its tags from matching backlog rows. Use `--state complete` for history; by default
 only outstanding work is selected.
 
 Keep the vocabulary small by requiring a concrete distinction and an example

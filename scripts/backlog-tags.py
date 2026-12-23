@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and filter the canonical backlog's leading tag lists (D-32/D-37).
+"""Validate and filter the canonical backlog's primary and extra tags (D-32/D-37).
 
 Run from any directory: python3 scripts/backlog-tags.py --tag VV
 """
@@ -18,11 +18,12 @@ BACKLOG = ROOT / "docs" / "BACKLOG.md"
 PLAN = ROOT / "docs" / "plans" / "domain-tag-vocabulary-plan.md"
 
 CODE = r"(?:VV|[A-Z]{3,5})"
-TAG_LIST = re.compile(rf"^- \[({CODE}(?:, {CODE})*)\] (.+)$")
-SECOND_LIST = re.compile(rf"^\[{CODE}(?:, {CODE})*\] ")
+PRIMARY_TAG = re.compile(rf"^- \[({CODE})\] (.+)$")
+EXTRA_TAGS = re.compile(rf" \[({CODE}(?:, {CODE})*)\]$")
+MISPLACED_TAGS = re.compile(rf"(?<!\S)\[{CODE}(?:, *{CODE})*\](?!\S)")
 TAIL = re.compile(r" `(S|M|L|XL)` \*\*(P[012])\*\*$")
 SIZE = re.compile(r" `(S|M|L|XL)`$")
-LEGACY = re.compile(r"(?:\{(?:math|frontend)\}|\{d=| `S-[A-Z]+(?:-[A-Z]+)*`$)")
+LEGACY = re.compile(r"(?:\{(?:math|frontend)\}|\{d=|`S-[A-Z]+(?:-[A-Z]+)*`)")
 RELEASE = re.compile(r"^### (v\d+\.\d+\.\d+)\b")
 PLAN_LINK = re.compile(r"\]\((plans/[a-zA-Z0-9._/-]+\.md)(?:#[^)]*)?\)")
 STATES = ("scheduled", "parked", "external", "deferred", "complete")
@@ -106,32 +107,48 @@ def parse_rows(data: str, codes: dict[str, str]) -> tuple[list[Row], list[str]]:
         if release is not None and state == "scheduled":
             counts[release] = counts.get(release, 0) + 1
         try:
-            block = TAG_LIST.match(line)
-            if not block:
-                raise ValueError("expected one leading tag list, e.g. [VV, REF, REV]")
-            tags = tuple(block[1].split(", "))
-            body = block[2]
+            primary = PRIMARY_TAG.match(line)
+            if not primary:
+                raise ValueError("expected one primary tag at the start, e.g. [VV]")
+            body = primary[2]
+            tail = TAIL.search(body)
+            priority = tail[2] if tail else None
+            if state != "complete" and not tail:
+                raise ValueError("expected size and bold priority at the end")
+            size_match = tail or SIZE.search(body)
+            size = size_match[1] if size_match else None
+            deliverable = body[: size_match.start()] if size_match else body
+            extra = EXTRA_TAGS.search(deliverable)
+            tags = (primary[1],)
+            if extra:
+                tags += tuple(extra[1].split(", "))
+                deliverable = deliverable[: extra.start()]
+            if (
+                not deliverable.strip()
+                or MISPLACED_TAGS.search(deliverable)
+                or LEGACY.search(body)
+            ):
+                raise ValueError(
+                    "expected a deliverable followed by at most one extra tag list"
+                )
             if len(tags) != len(set(tags)):
-                raise ValueError("duplicate tags in leading list")
+                raise ValueError("duplicate tags")
             unknown = sorted(set(tags) - codes.keys())
             if unknown:
                 raise ValueError(f"unknown tags: {', '.join(unknown)}")
-            if SECOND_LIST.match(body) or LEGACY.search(body):
-                raise ValueError("use one leading tag list, not a second or legacy tag field")
-            tail = TAIL.search(body)
-            priority = tail[2] if tail else None
-            size = tail[1] if tail else None
-            if state != "complete":
-                if not tail:
-                    raise ValueError("expected size and bold priority at the end")
-                if re.search(r"\*\*P[012]\*\*", body[:tail.start()]):
-                    raise ValueError("priority must appear only at the end")
-            elif not tail:
-                old_size = SIZE.search(body)
-                size = old_size[1] if old_size else None
+            if state != "complete" and re.search(r"\*\*P[012]\*\*", deliverable):
+                raise ValueError("priority must appear only at the end")
             rows.append(
-                Row(n, line, section, state, tags, priority, size,
-                    tuple(dict.fromkeys(PLAN_LINK.findall(body))))
+                Row(
+                    n,
+                    line,
+                    section,
+                    state,
+                    tags,
+                    priority,
+                    size,
+                    tuple(dict.fromkeys(PLAN_LINK.findall(body))),
+                )
             )
         except ValueError as exc:
             problems.append(f"line {n}: {exc}")
@@ -146,7 +163,8 @@ def select(rows: list[Row], args: argparse.Namespace) -> list[Row]:
     if "all" in states:
         states = set(STATES)
     return [
-        row for row in rows
+        row
+        for row in rows
         if row.state in states
         and set(args.tag or ()).issubset(row.tags)
         and (not args.any_tag or bool(set(args.any_tag).intersection(row.tags)))
@@ -167,14 +185,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, default=BACKLOG)
     parser.add_argument("--vocabulary", type=Path, default=PLAN)
-    parser.add_argument("--tag", action="append", help="repeat to require all of these tags")
-    parser.add_argument("--any-tag", action="append", help="match at least one of these tags")
+    parser.add_argument(
+        "--tag", action="append", help="repeat to require all of these tags"
+    )
+    parser.add_argument(
+        "--any-tag", action="append", help="match at least one of these tags"
+    )
     parser.add_argument("--state", action="append", choices=(*STATES, "all"))
     parser.add_argument("--priority", action="append", choices=("P0", "P1", "P2"))
-    parser.add_argument("--plan", action="append", help="relative to docs/, e.g. plans/example.md")
-    parser.add_argument("--plans", action="store_true", help="derive tag sets per linked plan")
+    parser.add_argument(
+        "--plan", action="append", help="relative to docs/, e.g. plans/example.md"
+    )
+    parser.add_argument(
+        "--plans", action="store_true", help="derive tag sets per linked plan"
+    )
     parser.add_argument("--counts", action="store_true")
-    parser.add_argument("--check", action="store_true", help="validate all rows and release caps")
+    parser.add_argument(
+        "--check", action="store_true", help="validate all rows and release caps"
+    )
     args = parser.parse_args()
     try:
         codes = vocabulary(args.vocabulary.read_text(encoding="utf-8"))
@@ -189,7 +217,9 @@ def main() -> int:
         print(exc, file=sys.stderr)
         return 1
     if args.check:
-        print(f"Backlog tags, priority, size and release caps passed ({len(rows)} items).")
+        print(
+            f"Backlog tags, priority, size and release caps passed ({len(rows)} items)."
+        )
         return 0
     chosen = select(rows, args)
     if args.counts:

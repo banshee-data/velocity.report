@@ -14,17 +14,38 @@ MOD = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = MOD
 loader.exec_module(MOD)
 
-CODES = {"VV": "Native", "TRACK": "Association", "REF": "Reference",
-         "IMPL": "Build", "VALID": "Validate", "REV": "Review", "MATHS": "Mathematics"}
-PENDING = "- [VV, REF, IMPL] [#6] (#9) Native editor: [plan](plans/example.md) `M` **P1**"
-RELATED = "- [TRACK, VV, VALID] Association: `S` **P0**"
-PARKED = "- [REF, REV, MATHS] More review: `S` **P2**"
-HISTORICAL = "- [VV, IMPL] [#5] Native controls delivered, operator acceptance pending."
+CODES = {
+    "VV": "Native",
+    "TRACK": "Association",
+    "REF": "Reference",
+    "IMPL": "Build",
+    "VALID": "Validate",
+    "REV": "Review",
+    "MATHS": "Mathematics",
+}
+PENDING = (
+    "- [VV] [#6] (#9) Native editor: [plan](plans/example.md) [REF, IMPL] `M` **P1**"
+)
+RELATED = "- [TRACK] Association: [VV, VALID] `S` **P0**"
+PARKED = "- [REF] More review: [REV, MATHS] `S` **P2**"
+HISTORICAL = (
+    "- [VV] [#5] Native controls delivered, operator acceptance pending. [IMPL]"
+)
 
 
 def fixture():
-    return "\n".join(["## Next", "### v0.5.0", PENDING, RELATED,
-                      "## Parked", PARKED, "## Complete", HISTORICAL])
+    return "\n".join(
+        [
+            "## Next",
+            "### v0.5.0",
+            PENDING,
+            RELATED,
+            "## Parked",
+            PARKED,
+            "## Complete",
+            HISTORICAL,
+        ]
+    )
 
 
 def args(**updates):
@@ -57,10 +78,15 @@ def test_metadata_and_plan_filters():
 
 def test_reject_missing_unknown_duplicate_and_legacy_tags():
     for bad in (
-        PENDING.replace("[VV, REF, IMPL] ", ""),
-        PENDING.replace("VV,", "BAD,"),
-        PENDING.replace("REF,", "VV,"),
-        PENDING.replace("IMPL]", "IMPL] [REF]"),
+        PENDING.replace("[VV] ", ""),
+        PENDING.replace("[VV]", "[BAD]"),
+        PENDING.replace("[VV]", "[VV, REF]"),
+        PENDING.replace("[REF, IMPL]", "[BAD, IMPL]"),
+        PENDING.replace("[REF, IMPL]", "[VV, IMPL]"),
+        PENDING.replace("[REF, IMPL]", "[REF, REF]"),
+        PENDING.replace("[#6]", "[#6] [REF]"),
+        PENDING.replace("[REF, IMPL]", "[REF] [IMPL]"),
+        PENDING.replace(" `M`", " `S-UI` `M`"),
         PENDING.replace(" `M`", " {frontend} `M`"),
         PENDING.replace(" `M`", " {math} `M`"),
         PENDING.replace(" `M`", " {d=VV;k=REV} `M`"),
@@ -71,13 +97,15 @@ def test_reject_missing_unknown_duplicate_and_legacy_tags():
     ):
         _, problems = MOD.parse_rows(fixture().replace(PENDING, bad), CODES)
         assert problems, bad
-    _, problems = MOD.parse_rows(fixture().replace("[VV, IMPL] ", "", 1), CODES)
+    _, problems = MOD.parse_rows(fixture().replace("[VV] [#5]", "[#5]"), CODES)
     assert problems
 
 
 def test_cap_prose_and_wrapped_items():
     header = "## Next\n### v0.5.0"
-    data = "\n".join([header] + [PENDING.replace("Native editor", f"Editor {i}") for i in range(13)])
+    data = "\n".join(
+        [header] + [PENDING.replace("Native editor", f"Editor {i}") for i in range(13)]
+    )
     _, problems = MOD.parse_rows(data, CODES)
     assert problems == ["v0.5.0: 13 outstanding items, maximum 12"]
     data = header + "\nProse\n" + PENDING + "\n  wrapped prose\n"
@@ -85,11 +113,22 @@ def test_cap_prose_and_wrapped_items():
     assert len(problems) == 2 and all("milestone content" in p for p in problems)
 
 
+def test_primary_tag_without_extras():
+    item = "- [VV] Review samples `S` **P1**"
+    rows, problems = MOD.parse_rows(item, CODES)
+    assert not problems
+    assert rows[0].tags == ("VV",)
+
+
 def test_historical_prose_and_anchors():
-    data = fixture().replace("### v0.5.0", '### v0.5.0\n<a id="old"></a>\n<!-- Anchor retained. -->')
+    data = fixture().replace(
+        "### v0.5.0", '### v0.5.0\n<a id="old"></a>\n<!-- Anchor retained. -->'
+    )
     rows, problems = MOD.parse_rows(data, CODES)
     assert not problems and rows[-1].text == HISTORICAL
-    rows, problems = MOD.parse_rows(data.replace(HISTORICAL, HISTORICAL + " `S`"), CODES)
+    rows, problems = MOD.parse_rows(
+        data.replace(HISTORICAL, HISTORICAL + " `S`"), CODES
+    )
     assert not problems and rows[-1].size == "S"
 
 

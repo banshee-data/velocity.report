@@ -40,8 +40,8 @@ Parse the file into two logical regions:
 
 For every line in the Complete section:
 
-- **Has PR**: line carries `[#NNN]` immediately after its leading tag list where NNN is a positive integer. ✅
-- **Missing PR**: after the leading tag list an issue-only reference or no PR reference appears. ❌
+- **Has PR**: line carries `[#NNN]` immediately after its primary tag where NNN is a positive integer. ✅
+- **Missing PR**: after the primary tag an issue-only reference or no PR reference appears. ❌
 
 Collect all missing-PR items into a list.
 
@@ -88,7 +88,7 @@ For each release, extract:
 
 - The milestone title (e.g. `v0.5.2 - Data Contracts + Layer Foundations`)
 - The effort tags present: count of `XS`, `S`, `M`, `L`, `XL`
-- The topical tag spread: read the single leading tag list. Use the [unified tag vocabulary](../../../docs/plans/domain-tag-vocabulary-plan.md) to distinguish specific topics from action tags when judging theme. Run `make check-backlog-format` to validate every row first. A tag can overlap several rows; do not sum tag counts as task totals.
+- The topical tag spread: read the primary and extra tags. Use the [unified tag vocabulary](../../../docs/plans/domain-tag-vocabulary-plan.md) to distinguish specific topics from action tags when judging theme. Run `make check-backlog-format` to validate every row first. A tag can overlap several rows; do not sum tag counts as task totals.
 
 Assess each release against these questions:
 
