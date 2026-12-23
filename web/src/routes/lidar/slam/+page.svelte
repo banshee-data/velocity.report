@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { mdiFolderOpenOutline, mdiMapMarkerPath } from '@mdi/js';
 	import { Icon } from 'svelte-ux';
 	import RouteMap from '#lib/slam/RouteMap.svelte';
@@ -187,7 +188,7 @@
 
 <svelte:head><title>SLAM route debug · velocity.report</title></svelte:head>
 
-<div class="mx-auto max-w-[104rem] space-y-4 px-4 py-6 sm:px-6">
+<main id="main-content" class="mx-auto max-w-[104rem] space-y-4 px-4 py-6 sm:px-6">
 	<header class="flex flex-wrap items-start justify-between gap-4">
 		<div>
 			<div class="flex items-center gap-2">
@@ -202,6 +203,7 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2">
+			<a class="action" href={resolve('/lidar/slam/city-coverage')}>Citywide coverage</a>
 			<input
 				class="hidden"
 				type="file"
@@ -685,9 +687,14 @@
 			</section>
 		</div>
 	{/if}
-</div>
+</main>
 
 <style>
+	main {
+		height: calc(100dvh - var(--headerHeight));
+		overflow: auto;
+		align-content: start;
+	}
 	.workspace {
 		display: grid;
 		gap: 1rem;

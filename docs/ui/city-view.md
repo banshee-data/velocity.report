@@ -42,6 +42,34 @@ and moves to the next site with data while the city stays drawn around it.
 None of it is a plan, survey or specification of a street, and a feature that is not drawn is not
 asserted absent. See [Geometry priors: data purpose](../geometry-priors-data-purpose.md).
 
+## Private intersection coverage
+
+Open **SLAM route debug → Citywide coverage** at `/app/lidar/slam/city-coverage`.
+Choose the local JSON produced by the
+[Gerardus intersection exporter](https://github.com/banshee-data/gerardus/blob/1c99462bbe232b9119f32ead7ef02f3b6d30d8ac/docs/plans/ROUTE-BRIDGE.md#intersection-coverage-for-local-review).
+It joins the [intersection audit](../lidar/operations/route-intersections-2026-12.md)
+to the local street cache. The tab reads the file and draws its street lines without
+uploading the data or requesting map tiles. Close the tab to discard the review.
+
+- Select **Whole city** and **No audit visit** to see gaps in the supplied street cache.
+  Only nodes with no visit anywhere in the file count as gaps. A named node can be a path
+  or an alley. A gap says nothing about whether another survey covered it.
+- Choose a source and **Fit visits** to inspect a corridor. The dashed links connect
+  consecutive audit indices within that source. They do not establish the route taken.
+  **Revisited nodes** includes returns on the same recording.
+- Click a marker or search the visited list. Each marker shows the strongest visible check
+  and the panel retains each visit separately. Compare held point shares, east and north
+  shifts and yaw at 50 cm and 25 cm. The shares measure proximity to walls. Absolute
+  accuracy, exposed wall area and offline localisation success remain unknown.
+- Toggle **Include conditional visits** to test the proposed Union–Fillmore start. A kerb
+  lead has two agreeing wall searches and beats four shifted kerb controls at both scales.
+  Check these places independently before changing any site or building.
+
+The December export joined 101 visits at 87 nodes across nine sources. Of these visits,
+61 passed the paired wall check and 11 also beat the kerb shifts. Excluding the conditional
+group leaves 83 visits at 74 nodes, 47 wall agreements and seven kerb leads. Pine and Gough
+is a useful first comparison. Its three visits span all three levels of evidence.
+
 ## Files it reads
 
 Everything is static, and there are no city-view endpoints:
