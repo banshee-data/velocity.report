@@ -168,6 +168,29 @@ to stop after the current unit. Remove the pause to resume on the next tick.
 `status/heartbeat.json` describes the scheduling pass; `status/last-run.json`
 contains current progress, publication status and any publication error.
 
+### Worker monitoring
+
+The 30-minute timer starts a one-shot service. An inactive service between ticks
+is normal. The unit passes `-local-status /var/lib/velocity-harness/status` to
+record startup before evidence access and mirror status locally. While executing
+a spec the worker refreshes the heartbeat every minute. After a successful tick,
+a new commit or Go version triggers an offline build of all three tools in
+temporary storage. The service records the verified commit and Go version in
+`status/build-ready`. A build failure fails the unit.
+
+The separate five-minute timer checks local status, service and timer state,
+Git sync, failed runs and NAS mount sources and modes. It tolerates 45 minutes
+between idle or paused heartbeats and 15 minutes while checking or running.
+Mount checks read the kernel mount table so a stalled share cannot block the
+watchdog. They cannot prove the NAS is responding. A pulse shows worker liveness
+and does not measure progress within a replay.
+
+Failures go to the journal, active operator SSH terminals and a marker at
+`~/.local/state/velocity-harness/alert` for subsequent logins. Identical alerts
+repeat at most hourly. A healthy check clears the marker and reports recovery.
+Inspect `journalctl -u velocity-harness -u velocity-harness-watch -u velocity-harness-alert`.
+These local checks require a running host and systemd.
+
 ## Notes and connected publication
 
 A run note contains pinned provenance, arm fingerprints, named headline measures,
@@ -176,7 +199,9 @@ It is capped at 64 KiB and lives initially at
 `<evidence_root>/notes/<slug>/<run-id>.md`. It is a measurement record, never the
 experiment's interpretive report. Raw output remains under the evidence root.
 
-Configure `publish` in the host profile to use a repository-scoped GitHub App.
+Publication is disabled on arrow-worker. Keep `publish` absent and the service
+flag `-no-publish` in place. The following describes the optional code path.
+Review credential isolation and enforce the allowed PR operations before enabling it.
 The worker mints a short-lived installation token from the local RSA key. It
 creates a `harness/<slug>/<run-id>` branch at the pin and an initial draft PR as
 the visible claim. At step boundaries it updates only the one note under
@@ -187,11 +212,10 @@ tick without discarding local evidence.
 Once machine work is complete, the PR becomes ready. The worker waits across
 ticks for checks on the exact head SHA, at least one completed check, successful
 commit statuses, and a review query showing no unresolved thread or requested
-changes, with any required approval satisfied. More than 100 checks or review threads require operator handling. It
-then squash-merges with a `Harness-Run` and `Signed-off-by` trailer. A lost merge
-response is recovered from the existing merged PR before any branch is recreated.
-Failed and blocked runs retain their draft PR so recovery can update the same note.
-No report or adoption is merged by this mechanism.
+changes, with any required approval satisfied. More than 100 checks or review
+threads require operator handling. A green PR stays open for human review and
+merge. A later tick recognises a human merge. Failed and blocked runs retain
+their drafts for recovery.
 
 Without publication, copy a finished note into
 `data/experiments/runs/<slug>/<run-id>.md`, review it, run

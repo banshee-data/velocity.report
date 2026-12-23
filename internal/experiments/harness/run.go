@@ -18,12 +18,13 @@ import (
 
 // Options selects a local checkout and host. Empty Slug selects all ready specs.
 type Options struct {
-	Root        string
-	Host        Host
-	Slug        string
-	DryRun      bool
-	RetryFailed bool
-	buildTools  func(context.Context, string, string, string) (string, string, error)
+	LocalStatusDir string
+	Root           string
+	Host           Host
+	Slug           string
+	DryRun         bool
+	RetryFailed    bool
+	buildTools     func(context.Context, string, string, string) (string, string, error)
 }
 
 type Status struct {
@@ -71,6 +72,15 @@ func Tick(ctx context.Context, o Options) (status Status, err error) {
 		o.buildTools = build
 	}
 	h := o.Host
+	// Report startup even if opening the evidence share subsequently hangs.
+	if o.LocalStatusDir != "" {
+		if !outside(root, o.LocalStatusDir) {
+			return status, fmt.Errorf("local status directory must be outside checkout: %s", o.LocalStatusDir)
+		}
+		if e = atomicJSON(filepath.Join(o.LocalStatusDir, "heartbeat.json"), status); e != nil {
+			return status, e
+		}
+	}
 	for _, p := range []string{h.EvidenceRoot, h.StageDir} {
 		if !outside(root, p) {
 			return status, fmt.Errorf("raw state/output must be outside checkout: %s", p)
@@ -105,7 +115,7 @@ func Tick(ctx context.Context, o Options) (status Status, err error) {
 			status.State = "error"
 			status.Skipped["tick"] = err.Error()
 		}
-		if e := atomicJSON(filepath.Join(h.EvidenceRoot, "status", "heartbeat.json"), status); err == nil {
+		if e := o.heartbeat(status); err == nil {
 			err = e
 		}
 	}()
@@ -126,7 +136,7 @@ func Tick(ctx context.Context, o Options) (status Status, err error) {
 		}
 	}
 	status.Commit = sha
-	if e = atomicJSON(filepath.Join(h.EvidenceRoot, "status", "heartbeat.json"), status); e != nil {
+	if e = o.heartbeat(status); e != nil {
 		return status, e
 	}
 	if paused(root, state) {
@@ -200,10 +210,14 @@ func Tick(ctx context.Context, o Options) (status Status, err error) {
 			return status, nil
 		}
 		status.State = "running " + sp.ID
-		if e = atomicJSON(filepath.Join(h.EvidenceRoot, "status", "heartbeat.json"), status); e != nil {
+		if e = o.heartbeat(status); e != nil {
 			return status, e
 		}
+		stopPulse := o.startPulse(status, time.Minute)
 		runID, why, e := runSpec(ctx, o, sp, sha)
+		if pulseErr := stopPulse(); e == nil {
+			e = pulseErr
+		}
 		if e != nil {
 			return status, e
 		}
@@ -444,6 +458,11 @@ func runSpec(ctx context.Context, o Options, sp *experiments.Spec, sha string) (
 		if e := atomicJSON(active, r); e != nil {
 			return e
 		}
+		if o.LocalStatusDir != "" {
+			if e := atomicJSON(filepath.Join(o.LocalStatusDir, "last-run.json"), r); e != nil {
+				return e
+			}
+		}
 		if e := atomicJSON(filepath.Join(h.EvidenceRoot, "status", "last-run.json"), r); e != nil {
 			return e
 		}
@@ -472,7 +491,7 @@ func runSpec(ctx context.Context, o Options, sp *experiments.Spec, sha string) (
 		return r.ID, "", e
 	}
 	// Revalidate every completed unit before any network publication. A saved
-	// complete state alone is not evidence that a resumed run can be merged.
+	// complete state alone is not evidence that a resumed run is ready for review.
 	for _, st := range sp.Steps {
 		if experiments.ClassifyKind(st.Kind) == experiments.KindManual {
 			continue

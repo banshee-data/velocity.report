@@ -1,14 +1,13 @@
 # arrow-worker experiment harness
 
 The implementation and [operator runbook](../../docs/platform/operations/experiment-harness.md)
-cover the v0.5.2 mechanical runner. These files prepare a systemd installation;
-installing and enabling the timer and the week-long NAS soak remain deployment work.
+cover the v0.5.2 mechanical runner. The systemd deployment keeps publication disabled.
 
 Use a dedicated clone with local `main` checked out. Install a stamped `velocity`
 binary built through `make build-velocity`, Go at `go.mod`'s exact version, libpcap development
 headers and Git. The systemd unit sets `GOTOOLCHAIN=local`, so the distribution's Go is not
 enough when it is older: install the toolchain the module needs (on arrow-worker,
-`/usr/local/go-1.27.1`, copied from the module cache's `golang.org/toolchain@…` directory) and
+`/usr/local/go-1.27.4`, copied from the module cache's `golang.org/toolchain@…` directory) and
 put its `bin` first on the unit's `PATH`. Refresh it whenever `go.mod` raises its version. Populate the service user's Go module cache while connected. The
 per-commit tool build uses `GOPROXY=off` and `GOTOOLCHAIN=local`; it never downloads
 missing dependencies during a replay. The tool build uses embed stubs and does not
@@ -49,27 +48,45 @@ Installation, by an administrator on arrow-worker:
    manifest is the checked-in `config/cohorts/cohort-manifest.json`; development replays are
    refused for any capture it does not assign, and the S2 sites are unassigned until the
    owner assigns them.
-6. To publish, add a `publish` object shaped like `github-app.example.json` to
-   the host profile. Install the repository-scoped App with contents and pull-request
-   write, checks and commit-status read permissions. Give its RSA private key mode
-   `0600`, owned by `velocity-harness`. Replace both IDs and the bot identity.
-   No key, token or configured host profile belongs in Git.
-7. Run `velocity experiments tick -host /var/lib/velocity-harness/host.json
--root /var/lib/velocity-harness/repo -dry-run` as the service user, then run one
-   approved fixture with `-offline`. Review the output and its bounded note.
-8. After the deployment review, install the service and timer in
-   `/etc/systemd/system/`, run `systemctl daemon-reload`, and enable the timer
-   with `systemctl enable --now velocity-harness.timer`.
-9. Perform the acceptance soak: kill a replay through systemd, restart it, verify
-   that done units retain their attempt numbers, then follow one approved spec
-   through App-created draft, green checks, clear reviews and squash merge.
-   Observe the timer for a week before declaring H5 complete.
+6. Omit `publish` from the host profile and keep `-no-publish` in the unit.
+   Leave GitHub App keys and write credentials off the worker. Git fetch uses
+   read access. Keep the local disk floor at 22 GB plus each job's requirement.
+7. As the service user, run a dry tick with `-no-publish -dry-run`. Use a separate
+   evidence root and local status directory for an approved fixture. Run it with
+   `-offline -no-publish` and validate its note with `velocity experiments check-note`.
+8. From this directory, install the helpers and units as root. Review the alert
+   unit's operator account and the watchdog's mount sources on other hosts.
+
+   ```sh
+   install -d /usr/local/libexec
+   install -m 0755 check-build.sh /usr/local/libexec/velocity-harness-check-build
+   install -m 0755 watch.py /usr/local/libexec/velocity-harness-watch
+   install -m 0755 alert.py /usr/local/libexec/velocity-harness-alert
+   install -m 0644 velocity-harness*.service velocity-harness*.timer /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl enable --now velocity-harness.timer
+   systemctl start velocity-harness.service
+   systemctl enable --now velocity-harness-watch.timer
+   systemctl start velocity-harness-watch.service
+   ```
+
+9. Check both timers, the service journal and the local status files. Include
+   `if [ -s "$HOME/.local/state/velocity-harness/alert" ]; then cat "$HOME/.local/state/velocity-harness/alert" >&2; fi`
+   in the operator's interactive Bash startup for alerts across logins. Test
+   watchdog behaviour with `python3 -B -m unittest discover -s deploy/harness` from
+   the repository root. A week of observation and an interruption/resume drill
+   are separate acceptance work.
+
+For a Go update, use the service account with the unit's Go paths, a disposable
+copy of the tracked `go.mod` and `go.sum`, and a connected maintenance session.
+Run `go mod download` with the normal proxy and checksum verification enabled,
+check the module files for changes, then run `go mod verify` offline. After a
+cache repair, remove the service's `status/build-ready` stamp and start a tick to
+force a fresh offline build. Never clear the offline module cache during cleanup.
 
 The service opens no port, has no sudo access, reads captures read-only and kills
 its entire process group on stop. It can write its own clone, cache and evidence
-paths. App scope and the path guard constrain publication to the one repository's
-new run notes. This deployment checklist is preparation, not evidence of a live
-NAS installation or a completed security review.
+paths.
 
 For read-only storage surveys, verified NAS archival, and guarded retirement of old
 linked worktrees, see [worker storage hygiene](../../docs/platform/operations/worker-hygiene.md).
