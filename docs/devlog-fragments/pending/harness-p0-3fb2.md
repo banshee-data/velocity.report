@@ -1,0 +1,1 @@
+- Updated the [experiment harness](../../platform/operations/experiment-harness.md) to check offline builds with Go 1.27.4, mirror heartbeats locally and alert the operator on failures. Disabled publication on arrow-worker and removed automatic merging from the publisher.

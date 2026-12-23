@@ -3,7 +3,7 @@
 A design for a harness that runs the project's approved experiments on the NAS without an agent
 or a person steering it. Every 30 minutes it reads `main`, works out which approved experiments
 have machine work it can do, builds the code they need, runs their replays, evaluations and
-sweeps, and publishes what it measured as a pull request that it merges itself. An agent then
+sweeps, and records results for human review. Publication is disabled on arrow-worker. An agent then
 reads the merged results, writes the report and decides what runs next. The harness is the
 mechanical half of the experiment queue: it reuses the specs, units and job kinds that already
 exist and replaces the shell lanes that every unattended run has rebuilt by hand.
@@ -34,7 +34,7 @@ claims the held-out physical scoring gates passed.
 
 The owner asked for this on October 22, 2026. The harness runs on the NAS, reads the repository
 on a schedule, finds the work that approved experiments need (sweeps, parameter sets, builds),
-does it, and creates and merges a PR with what it found. It needs no agent: the agent reads the
+does it, and leaves its findings for human review. It needs no agent: the agent reads the
 results and decides which experiments come next. Experiments must keep running when no agent or
 person is steering them.
 
@@ -48,7 +48,7 @@ half and none of the judgement half:
 | Runs replays, evaluations, screens and sweep grids from checked-in parameter sets                         | Writes a parameter set or changes `config/tuning.defaults.json`     |
 | Keeps raw output on the NAS                                                                               | Commits raw output                                                  |
 | Writes a run note: provenance, per-arm and per-case headline measures, failures, mechanical rule verdicts | Writes the report's interpretation, limitations or recommendations  |
-| Opens, checks and merges a PR that adds only its run note                                                 | Closes a manual step, marks a spec `answered` or adopts a candidate |
+| When enabled, opens and checks a PR that adds only its run note                                           | Closes a manual step, marks a spec `answered` or adopts a candidate |
 
 So "without agent involvement" means that the NAS keeps working through every approved
 experiment's machine steps, end to end, while no one is watching. Judgement stays with the agent
@@ -139,7 +139,7 @@ flowchart TB
   B --> U["Run ready units one at a time<br/>disk gate, timeout, retry"]
   U --> N["Write run note, push to the draft PR"]
   N -->|machine steps left| U
-  N -->|no runnable units left| M["Ready the PR, wait for checks, squash-merge"]
+  N -->|no runnable units left| M["When enabled, ready the PR and wait for human review"]
   M --> S
 ```
 
@@ -180,10 +180,9 @@ flowchart TB
 
 7. **Note.** After each step finishes, the tick rewrites the run note (section 7) and pushes it to
    the draft PR. That is a handful of pushes per run, not one per unit.
-8. **Merge.** When the experiment has no runnable units left, the tick merges the PR:
-   - this happens whether the machine steps are done, the next step is manual, or a step failed;
-   - the tick marks the PR ready, waits for its checks, and squash-merges it;
-   - it then selects again within the same tick.
+8. **Review.** When publication is enabled, the tick marks a complete run's PR
+   ready and monitors checks. Failed and blocked runs remain drafts. Only a human
+   can decide to merge the note.
 
 ## 5. What it reads from Git
 
@@ -333,13 +332,8 @@ harness/` first. The skill's preflight already lists open PRs, so this is one mo
 
   The harness runs the same checks itself before it pushes.
 
-- **Merge.** The ruleset has no required checks, so auto-merge would land the PR immediately. The
-  harness therefore waits for the checks itself (`gh pr checks --watch`) and merges with
-  `gh pr merge --squash --delete-branch` only when they are all green and no review thread is
-  open. A Copilot comment leaves the PR open with a `harness-needs-review` label, and the harness
-  moves on to other experiments. An agent addresses the comment. If Copilot proves noisy on run
-  notes, the ruleset can exclude `data/experiments/runs/**` from its review; that is the owner's
-  setting.
+- **Merge.** The harness leaves the PR open for a human, including when all
+  checks pass and review threads are resolved.
 - **Shared files.** The harness edits no shared file. DEVLOG, spec status and `DEPENDENCIES.md`
   belong to the agent's report PR, so harness PRs cannot conflict with each other or with agents'
   branches. This is the bookkeeping-PR pattern from October 20.
@@ -418,7 +412,7 @@ Nothing in this section happens before H5, the last item of v0.5.2 (section 12).
 | H1    | `velocity experiments run <slug>`: the lane loop in Go, with the disk gate, timeout, retry, provenance and evidence move, for `state_estimation_baseline` and `box_eval`; a shared argument builder per kind; `make build-experiment-tools`; `OnMain` corrected; corpora checked in | M    | H0         | v0.5.2       |
 | H2    | `ground_truth_eval` and `corpus_screen` executors, with the named-measure registry that replaces the per-run Python screens                                                                                                                                                         | M    | H1         | v0.5.2       |
 | H3    | `velocity experiments tick`: the lock, fetch, select, pin and build steps, the run note and its check, `closed` on steps, `needs_runs`, `approved` kept with its new meaning, the AGENTS.md amendment; dry-run on the Mac with `-no-publish`                                        | M    | H1         | v0.5.2       |
-| H4    | Publishing: the App, the draft-PR claim, the `harness-pr.yml` guard, merge after checks, the review-thread hold                                                                                                                                                                     | S    | H3         | v0.5.2       |
+| H4    | Publishing: the App, the draft-PR claim, the `harness-pr.yml` guard, human merge after checks, the review-thread hold                                                                                                                                                               | S    | H3         | v0.5.2       |
 | H5    | Deployment: `deploy/harness/`, the host profile, Malory's review, then a week's soak on one approved spec from approval to merged note                                                                                                                                              | S    | H2, H4     | v0.5.2, last |
 | H6    | Continuation: mechanical rule clauses in the spec, with verdicts in the note; `bench_sweep` and its narrowing rounds (HINT's loop without the person)                                                                                                                               | M    | H5         | v0.5.3       |
 
@@ -432,21 +426,21 @@ numbers within the run-to-run band that the report states, with no scratch scrip
 **Acceptance for H3.** On the Mac, a dry run selects, pins, builds and runs an approved spec and
 writes a run note that passes the guard.
 
-**Acceptance for H5.** An approved spec merged on one day has a merged run note the next morning,
+**Acceptance for H5.** An approved spec merged on one day has a run note ready for review the next morning,
 with no agent session in between. A replay that is killed partway through resumes at the next
 tick without repeating its done units.
 
 ## 13. Decisions
 
 The owner accepted the recommended answer to all seven on October 22, 2026, in the review of
-this plan's PR.
+this plan's PR. The later human-only merge decision supersedes decision 4.
 
 | #   | Question                       | Decided                                                                                                                                                                                                         | Set aside                                                                  | Lands in |
 | --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------- |
 | 1   | The approval gate              | `approved` stays and means "may run unattended". This replaces the removal of `approved` that section 12 of the queue plan planned; that section's fingerprint rules stand                                      | Removing `approved` and gating on a separate field such as `harness: true` | H3       |
 | 2   | Jobs on the NAS before the hub | Allowed. The harness is one worker with its own state that accepts no other worker's results, so it is not the hub D-30 defers. The Mac and the cloud keep running lanes for experiments the harness cannot run | Waiting for the one-queue row                                              | H5       |
 | 3   | Run notes in Git               | AGENTS.md is amended to allow a bounded, generated, write-once run note under `data/experiments/runs/`. Raw output stays out of Git                                                                             | Everything on the NAS, with the numbers only in the PR body                | H3       |
-| 4   | Merge authority                | The harness merges its own run-note PRs once its guard and every check is green and no review thread is open                                                                                                    | Leaving each PR for the owner                                              | H4       |
+| 4   | Merge authority                | A human reviews and merges each run-note PR                                                                                                                                                                     | Automatic merge                                                            | H4       |
 | 5   | Identity                       | A GitHub App with contents and pull-request write access on this repository only                                                                                                                                | A fine-grained PAT under the owner's account                               | H4       |
 | 6   | Manual closures                | Recorded in the spec, in each step's `closed` field, and checked by the validator                                                                                                                               | A separate closures file                                                   | H3       |
 | 7   | Data-only chains               | `needs_runs` lets an experiment start once its predecessors' run notes are merged; adoption from a predecessor still waits for its report                                                                       | `answered` as the only way one experiment unblocks another                 | H3       |

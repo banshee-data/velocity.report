@@ -17,12 +17,12 @@ import (
 	"testing"
 )
 
-func TestPublisherMergesOnlyCheckedHeadWithClearReviews(t *testing.T) {
+func TestPublisherLeavesCheckedHeadForHumanReview(t *testing.T) {
 	for _, tc := range []struct {
 		name, check, review string
 		statusCount         int
 		status              string
-		want                bool
+		wantReady           bool
 	}{
 		{"green", "success", "clear", 0, "", true},
 		{"pending", "pending", "clear", 0, "", false},
@@ -44,13 +44,17 @@ func TestPublisherMergesOnlyCheckedHeadWithClearReviews(t *testing.T) {
 				t.Fatal(e)
 			}
 			head := strings.Repeat("a", 40)
-			merged := false
 			wrote := false
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 				if q.Header.Get("Authorization") != "Bearer installation-test" {
 					t.Error("missing installation auth")
 				}
 				w.Header().Set("Content-Type", "application/json")
+				if q.Method != http.MethodGet && q.URL.Path != "/graphql" {
+					t.Errorf("unexpected write %s %s", q.Method, q.URL)
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
 				switch {
 				case strings.HasSuffix(q.URL.Path, "/pulls") && q.Method == "GET":
 					fmt.Fprint(w, `[{"number":7,"node_id":"PR_7","draft":false,"state":"open","html_url":"https://github.com/owner/repo/pull/7"}]`)
@@ -74,6 +78,10 @@ func TestPublisherMergesOnlyCheckedHeadWithClearReviews(t *testing.T) {
 				case strings.HasSuffix(q.URL.Path, "/status"):
 					fmt.Fprintf(w, `{"total_count":%d,"state":%q}`, tc.statusCount, tc.status)
 				case q.URL.Path == "/graphql":
+					var body struct{ Query string }
+					if err := json.NewDecoder(q.Body).Decode(&body); err != nil || !strings.HasPrefix(body.Query, "query(") {
+						t.Error("expected a read-only review query")
+					}
 					if tc.review == "missing" {
 						fmt.Fprint(w, `{"data":{"repository":null}}`)
 						break
@@ -86,14 +94,6 @@ func TestPublisherMergesOnlyCheckedHeadWithClearReviews(t *testing.T) {
 						decision = "REVIEW_REQUIRED"
 					}
 					fmt.Fprintf(w, `{"data":{"repository":{"pullRequest":{"reviewDecision":%q,"reviewThreads":{"pageInfo":{"hasNextPage":false},"nodes":[{"isResolved":%t}]}}}}}`, decision, tc.review != "open")
-				case strings.HasSuffix(q.URL.Path, "/merge"):
-					var body map[string]any
-					json.NewDecoder(q.Body).Decode(&body)
-					if body["sha"] != head || body["merge_method"] != "squash" {
-						t.Error("merge did not pin checked head")
-					}
-					merged = true
-					fmt.Fprint(w, `{"merged":true}`)
 				default:
 					t.Errorf("unexpected %s %s", q.Method, q.URL)
 					w.WriteHeader(500)
@@ -110,8 +110,8 @@ func TestPublisherMergesOnlyCheckedHeadWithClearReviews(t *testing.T) {
 			} else if e != nil {
 				t.Fatal(e)
 			}
-			if merged != tc.want {
-				t.Errorf("merge=%v want %v", merged, tc.want)
+			if (r.PublishState == "awaiting human review") != tc.wantReady {
+				t.Errorf("unexpected publication state %q", r.PublishState)
 			}
 			if wrote {
 				t.Fatal("unchanged terminal note was pushed again, resetting CI")
@@ -188,7 +188,7 @@ func TestPublisherCreatesDraftClaimAndRecoversMergedPR(t *testing.T) {
 	recoverMerged = true
 	state, e = publishNote(context.Background(), g, p, &r, note)
 	if e != nil || state != "merged" {
-		t.Fatalf("lost merge response did not recover: %s %v", state, e)
+		t.Fatalf("human merge was not recognised: %s %v", state, e)
 	}
 }
 

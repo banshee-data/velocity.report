@@ -1,5 +1,6 @@
 [Unit]
 Description=Offline velocity experiment harness
+OnFailure=velocity-harness-alert.service
 RequiresMountsFor=/mnt/captures /mnt/results /var/lib/velocity-harness
 ConditionPathExists=/var/lib/velocity-harness/host.json
 
@@ -8,12 +9,14 @@ Type=oneshot
 User=velocity-harness
 Group=velocity-harness
 WorkingDirectory=/var/lib/velocity-harness/repo
-ExecStart=/usr/local/bin/velocity experiments tick -root /var/lib/velocity-harness/repo -host /var/lib/velocity-harness/host.json
-Environment=PATH=/usr/local/go-1.27.1/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/local/bin/velocity experiments tick -root /var/lib/velocity-harness/repo -host /var/lib/velocity-harness/host.json -no-publish -local-status /var/lib/velocity-harness/status
+ExecStartPost=/usr/local/libexec/velocity-harness-check-build
+Environment=PATH=/usr/local/go-1.27.4/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=HOME=/var/lib/velocity-harness
 Environment=GOPROXY=off
 Environment=GOSUMDB=off
 Environment=GOTOOLCHAIN=local
+Environment=GOMAXPROCS=3
 Environment=GOCACHE=/var/lib/velocity-harness/cache/go-build
 Environment=GOPATH=/var/lib/velocity-harness/cache/go
 Environment=TMPDIR=/var/lib/velocity-harness/stage

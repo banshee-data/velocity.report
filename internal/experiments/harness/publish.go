@@ -125,7 +125,7 @@ func appClient(ctx context.Context, p Publication) (githubClient, error) {
 }
 
 // publishNote changes only this run's note on its own draft branch. Complete
-// runs merge on a later tick once every check is green and no review is open.
+// runs wait for a human even after checks and reviews are clear.
 // Failed runs retain their draft claim so explicit recovery can update it.
 func publishNote(ctx context.Context, g githubClient, p Publication, r *Run, note []byte) (string, error) {
 	if _, e := CheckNote(note); e != nil {
@@ -288,17 +288,8 @@ func publishNote(ctx context.Context, g githubClient, p Publication, r *Run, not
 		r.PublishState = "needs review"
 		return r.PublishState, nil
 	}
-	var merged struct {
-		Merged bool `json:"merged"`
-	}
-	if e = g.call(ctx, "PUT", fmt.Sprintf("%s/pulls/%d/merge", repo, pr.Number), map[string]any{"merge_method": "squash", "sha": ref.Object.SHA, "commit_title": "[exe][docs] " + r.Slug + " run " + r.ID, "commit_message": "Harness-Run: " + r.ID + "\nSigned-off-by: " + p.BotName + " <" + p.BotEmail + ">"}, &merged); e != nil {
-		return "", e
-	}
-	if !merged.Merged {
-		return "", fmt.Errorf("GitHub did not merge the run note")
-	}
-	r.PublishState = "merged"
-	return "merged", nil
+	r.PublishState = "awaiting human review"
+	return r.PublishState, nil
 }
 
 func (g githubClient) graphql(ctx context.Context, input any, data any) error {

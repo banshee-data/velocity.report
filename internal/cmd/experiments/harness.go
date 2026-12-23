@@ -18,6 +18,7 @@ func harnessCommand(cmd string, args []string) int {
 	base := fs.String("base", "", "check-notes: Git base revision")
 	branch := fs.Bool("harness-branch", false, "check-notes: allow only added notes")
 	root := fs.String("root", ".", "clean local main checkout")
+	localStatus := fs.String("local-status", "", "mirror scheduler and run status to a local directory")
 	host := fs.String("host", "", "untracked host profile JSON (required)")
 	retry := fs.Bool("retry-failed", false, "allow three more attempts for exhausted failed units")
 	dry := fs.Bool("dry-run", false, "check selection without builds or replays")
@@ -97,7 +98,7 @@ func harnessCommand(cmd string, args []string) int {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	status, e := harness.Tick(ctx, harness.Options{Root: *root, Host: h, Slug: slug, DryRun: *dry, RetryFailed: *retry})
+	status, e := harness.Tick(ctx, harness.Options{LocalStatusDir: *localStatus, Root: *root, Host: h, Slug: slug, DryRun: *dry, RetryFailed: *retry})
 	b, _ := json.MarshalIndent(status, "", "  ")
 	fmt.Println(string(b))
 	if e != nil {

@@ -10,7 +10,7 @@
   "stage_attempts": true,
   "capture_root": "/mnt/captures/lidar",
   "capture_subdir": "s2",
-  "disk_floor_gb": 3,
+  "disk_floor_gb": 22,
   "daily_hours": 18,
   "reclaim": true,
   "corpora": {

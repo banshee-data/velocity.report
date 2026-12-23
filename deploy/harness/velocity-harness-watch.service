@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the local Velocity harness heartbeat and timer
+OnFailure=velocity-harness-alert.service
+OnSuccess=velocity-harness-alert.service
+
+[Service]
+Type=oneshot
+User=velocity-harness
+Environment=HOME=/var/lib/velocity-harness
+ExecStart=/usr/local/libexec/velocity-harness-watch
+NoNewPrivileges=yes
+TimeoutStartSec=30

@@ -1,0 +1,9 @@
+[Unit]
+Description=Deliver Velocity harness alerts to the local operator
+
+[Service]
+Type=oneshot
+User=banshee
+ExecStart=/usr/local/libexec/velocity-harness-alert
+NoNewPrivileges=yes
+TimeoutStartSec=20
