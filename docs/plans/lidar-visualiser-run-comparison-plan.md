@@ -26,7 +26,9 @@ uses the same viewer to compare the filter centre and a consistent end of the
 published box across a break. The [partial visibility study](../lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys)
 compares the extent of the measured returns across that break. Split review
 shows return loss, changes in extent, motion errors and any nearby track that
-vetoed a proposed link.
+vetoed a proposed link. The [Howard comparison](../lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard)
+adds the time to the first recovered observation, both prediction errors for
+each observation and the error in the step between them.
 
 ## Workspace
 

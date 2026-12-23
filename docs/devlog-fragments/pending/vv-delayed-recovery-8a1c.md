@@ -1,0 +1,1 @@
+- Tested [delayed return recovery at Howard](../../lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard) on arrow-worker and exposed the paired errors in VV. Both local steps passed while the positions missed the approach path. The shadow check changed no links across seven surveys.

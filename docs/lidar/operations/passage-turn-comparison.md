@@ -7,6 +7,8 @@ The [subsequent face comparison](#face-comparison-on-arrow-worker) added one
 possible continuation outside the junction and no new turn.
 The [partial visibility study](#partial-visibility-on-five-fresh-surveys) found
 one plausible continuation at Lombard and no additional links at five fresh sites.
+The [delayed return check](#delayed-return-recovery-at-howard) found two
+apparently stable steps at Howard that still missed the approach path.
 
 ## Question and decision
 
@@ -659,3 +661,156 @@ surveys. Test whether two consecutive stable surfaces after a delayed return
 can support the same motion limit. Keep the existing rejection when the
 visible end changes, and check the effect of waiting on live latency before
 considering promotion.
+
+## Delayed return recovery at Howard
+
+**Keep the original splits.** In both measurable cases two recovered observations
+moved consistently with one another, yet both were too far along the path for
+the approach and departure estimates. A check on the local step alone would
+have missed that discrepancy. The third pair had too few verified returns at
+birth. We still need independent evidence of identity for all three.
+
+### What changed in the seventh arm
+
+Can the tracker recover a continuation if the visible length and return count
+recover a rotation or two after birth? The [delayed manifest](../../../config/experiments/passage/delayed.json)
+retains the six preceding arms and their exact input pins. G, `delayed`, adds
+one offline pass after F. Keep every earlier accepted or ambiguous endpoint
+reserved. Require F's ten measured spans, at least 50% loss, at most 0.35 m of
+lateral variation and the same neighbour and competitor safeguards. Only
+consider cases where the birth count did not exceed the last approach count.
+No face or approach gate is relaxed.
+
+For the ten observations, number the four approach samples 0–3 and the six
+departure samples 4–9. Sample 4 is the new track's birth.
+
+1. Require consecutive measurements. Reject a leg with an interval above
+   0.15 s at the recorded 10 Hz rate. F already checks the break itself.
+2. Take the **first** qualifying pair, either 5–6 or 6–7. Each count must
+   exceed the count at 3 and each visible length must exceed the length at
+   3 by at least 0.75 m. A failed motion test ends the attempt. Never choose
+   a later pair on the strength of its smaller error.
+3. Estimate approach velocity from the visible rear at 0 and 3. Estimate
+   departure velocity from the visible front at 8 and 9. The last two
+   observations are held out of the selection. Require positive velocities
+   and at least 0.10 m of rear progress to the first observation and then
+   between the two.
+4. For each selected observation, compare its rear displacement from sample
+   3 with both velocities times the actual elapsed time. Also compare the
+   local rear step with the departure velocity times the pair interval.
+   All five absolute errors must be at most **0.65 m**.
+
+The [Go check](../../../internal/lidar/l5tracks/passage_delay.go) uses measured
+times throughout. VV shows the selected observations, elapsed time to the
+first, both sets of errors, the local step error and the immediate birth
+diagnostics. The decision needs the sixth departure observation, around
+0.50 s after birth here. The displayed 0.20 s wait is the time to the first
+recovered observation. It is not the decision latency.
+
+### What the pairs tell us
+
+| Howard–6th pair | Birth rotation | Recovered rotations | Returns at last approach, birth and pair | Forward errors (m) | Reverse errors (m) | Local step error (m) |
+| --------------- | -------------: | ------------------- | ---------------------------------------- | ------------------ | ------------------ | -------------------: |
+| `16p → 16s`     |         128627 | 128629–128630       | 39, 24, 55, 93                           | 1.652, 1.219       | 1.402, 0.886       |                0.517 |
+| `19q → 19v`     |         128884 | 128886–128887       | 43, 23, 66, 90                           | 1.412, 0.980       | 1.767, 1.454       |                0.313 |
+| `17n → 1cj`     |         129237 | None eligible       | 40, 8, then 18 at the next rotation      | —                  | —                  |                    — |
+
+The first two entered `delayed_motion`. Their counts rebounded after
+0.200007 and 0.199844 s respectively. Every prediction across the break
+still failed. The last stayed at F's `missing_support` because two rotations
+fell below 20 returns. No unmeasured interval acquired a position.
+
+As a diagnostic, take the displacement from sample 3 to each selected rear,
+allow ±0.65 m, divide by elapsed time and intersect the two resulting intervals.
+This gives the range of constant longitudinal velocities consistent with both
+observations under our choice of reference point.
+
+| Pair        | Approach rear (m/s) | Departure front (m/s) | Required range (m/s) |
+| ----------- | ------------------: | --------------------: | -------------------: |
+| `16p → 16s` |                6.56 |                  7.39 |           9.90–11.23 |
+| `19q → 19v` |                7.99 |                  6.80 |          10.53–12.07 |
+
+Neither estimate lies in the corresponding range. These are velocities of
+visible extents. A change of visible surface can move either estimate. The
+difference does not establish physical acceleration, a wrong identity or a
+particular occluder. It gives us a reason to check which surface supplied
+each measurement before trying another timing rule.
+
+### Survey and control comparison
+
+I ran all seven arms on arrow-worker using the same seven recordings as the
+[partial comparison](#partial-visibility-on-five-fresh-surveys). All are now
+development data. The comparison covers 96,668 native rotations.
+
+| Survey              | Candidate decisions | Links F → G | New delayed checks |
+| ------------------- | ------------------: | ----------- | -----------------: |
+| Lombard–Laguna      |              14,360 | 26 → 26     |                  0 |
+| Third–Folsom        |               4,926 | 14 → 14     |                  0 |
+| Laguna–Eddy         |               1,997 | 2 → 2       |                  0 |
+| Haight–Divisadero   |               1,323 | 0 → 0       |                  0 |
+| Howard–6th          |               3,948 | 12 → 12     |                  2 |
+| Bush–Powell         |               4,863 | 4 → 4       |                  0 |
+| Van Ness–Sacramento |               6,792 | 10 → 10     |                  0 |
+| **Total**           |          **38,209** | **68 → 68** |              **2** |
+
+The only differences among the candidate records were the two new Howard
+diagnostics. All passage chains and movement labels matched F, including
+Bush's left turn and Lombard's proposed continuation of unknown movement.
+Third's neighbouring track still blocked the proposal.
+
+No simulated cut among 55,584 on continuous turning tracks reached the
+partial check. Of 399,308 co-visible negative windows, 20 reached F.
+I reran those 20 with the saved measured spans on the worker. With the rival
+hidden, 16 failed the collapse and rebound check and four lacked support.
+With it visible, 15 failed that check, four lacked support and one had a
+nearby track. **None reached G.** There was no additional control error,
+but these controls cannot estimate the false-join rate of the new rule.
+The inherited errors in the preceding study remain.
+
+Synthetic regressions exercise one and two rotations of delay, a stable pair
+displaced by 1.5 m, a misleading first pair, missing or skipped observations,
+a nearby vehicle and competing endpoints. A passing synthetic continuation
+shows the branch is reachable. It supplies no independent vehicle identity.
+
+### Repeating the delayed comparison
+
+The worker used the source from `260c503f6791c14626e8694eef12d0e502247658`
+with the changed Go files and manifest verified by SHA-256. The manifest digest
+is `24fb0faa9ab5cf02e93ae84eded84b65318d2acca92ef5c103704c93e380d613`.
+Use the preceding input pins and the same worker environment. No packet
+reprocessing or live association took place.
+
+The worker run is `vv-delayed-1514-260c503f6`. The repeat with the skipped
+observation check has suffix `-final`. Private files are retained under
+`work/vv-delayed-1514` on the attached volume. For each site with eligible
+negatives, `controls/<site>.json` contains the ordered ten-span windows from
+the preceding VV control review. The `negative_sha256` pin covers the exact
+bytes of the regenerated `negative.json` followed by those of the span file.
+Changed legs or reordered spans stop the comparison. The harness also stops
+if a new cut requires a measured turn witness.
+
+```sh
+set -eu
+: "${run:?set an absolute worker-local run directory}"
+export PASSAGE_DELAYED=1 PASSAGE_ROOT="$run/inputs"
+export PASSAGE_OUTPUT="$run/audits" PASSAGE_NEGATIVES="$run/controls"
+GOMAXPROCS=4 GOPROXY=off go test -tags=pcap ./internal/cmd/scene ./internal/lidar/l5tracks \
+  -count=1 -timeout 1h -run '^Test(AllPassageSites|PassageStudyManifest|FaceManifest|DelayedManifest|DelayedRecovery|PartialVisibility|VVSplitEvidence|ShadowCommand)$' \
+  -v > "$run/study.log" 2>&1
+```
+
+Verify the audit hashes before inspection. Use the [native reader](marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser)
+on the Mac, with the corresponding Howard recording and full cluster witnesses
+for the second command.
+
+```sh
+/tmp/vv-splits "$A" --study "$run/audits/$site" --delayed > "$run/$site-vv.ndjson"
+/tmp/vv-splits "$A" --audit "$run/audits/howard/delayed.json" \
+  --counts "$counts" --pair 16p 16s > "$run/howard-16p.ndjson"
+```
+
+The repeat matched all 63 files by SHA-256, covering 49 natural audits,
+seven turn example files and seven negative window files. The first six
+arms and turn examples also matched the preceding study byte for byte.
+Keep G in shadow. The next useful measurement is whether the same surface
+remained visible through each break.

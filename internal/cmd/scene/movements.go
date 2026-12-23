@@ -23,7 +23,7 @@ func movementsMain(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("velocity scene movements", flag.ContinueOnError)
 	shadow := fs.String("shadow-splits", "", "VV case NDJSON for offline shadow diagnostics only")
 	study := fs.String("passage-study", "", "offline passage study policy JSON")
-	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve, face or partial")
+	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve, face, partial or delayed")
 	var j l8analytics.Intersection
 	fs.Float64Var(&j.X, "x", math.NaN(), "Junction centre X in sensor metres")
 	fs.Float64Var(&j.Y, "y", math.NaN(), "Junction centre Y in sensor metres")
@@ -106,8 +106,9 @@ type movementEnvelope struct {
 
 type passageStudy struct {
 	l5tracks.TurnPolicy
-	Arms  []string `json:"arms"`
-	Sites []struct {
+	NegativeSHA map[string]string `json:"negative_sha256,omitempty"`
+	Arms        []string          `json:"arms"`
+	Sites       []struct {
 		Name           string
 		SHA256         string
 		Junction       [3]float64
@@ -139,6 +140,12 @@ func loadPassageStudy(path string) (passageStudy, error) {
 		}
 		arms = append(arms, "partial")
 	}
+	if v := study.Delayed; v != nil {
+		if study.Partial == nil || v.MaxWait < 1 || v.MaxWait > 2 {
+			return study, fmt.Errorf("invalid delayed visibility policy")
+		}
+		arms = append(arms, "delayed")
+	}
 	if d.Decode(new(any)) != io.EOF || !slices.Equal(study.Arms, arms) || len(study.Sites) == 0 || study.MaxGap <= 0 || study.MaxGap > .8 || study.MaxError <= 0 || study.MinRadius <= 0 || study.MaxBend <= 15 || study.MaxBend >= 180 {
 		return study, fmt.Errorf("invalid passage study")
 	}
@@ -146,13 +153,16 @@ func loadPassageStudy(path string) (passageStudy, error) {
 }
 
 func projectArm(j l8analytics.Intersection, tracks []l5tracks.PassageFragment, windows map[[2]string][10]int, arm string, policy l5tracks.TurnPolicy) l8analytics.MovementAudit {
-	if arm != "partial" {
+	if arm != "delayed" {
+		policy.Delayed = nil
+	}
+	if arm != "partial" && arm != "delayed" {
 		policy.Partial = nil
 	}
 	switch arm {
 	case "recovery_competitor":
 		return j.ShadowAudit(tracks, windows)
-	case "face", "partial":
+	case "face", "partial", "delayed":
 		return j.TurnAudit(tracks, windows, policy, true)
 	case "body", "curve":
 		policy.Face = nil

@@ -42,8 +42,21 @@ struct SplitAudit: Decodable, Sendable {
             let nearest, loss, growth, lateral, step, forward, reverse, follow: Double?
         }
         var visibility: Visibility? = nil
+        struct Delay: Codable, Sendable {
+            private enum CodingKeys: String, CodingKey {
+                case wait = "wait_rotations"
+                case elapsed = "elapsed_s"
+                case forward = "forward_m"
+                case reverse = "reverse_m"
+                case follow = "follow_m"
+            }
+            let wait: Int
+            let elapsed, follow: Double
+            let forward, reverse: [Double]
+        }
+        var delay: Delay? = nil
         private enum CodingKeys: String, CodingKey {
-            case reason, method, face, visibility
+            case reason, method, face, visibility, delay
             case reverse = "reverse_error_m"
             case bend = "bend_deg"
             case radius = "radius_m"

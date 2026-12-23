@@ -8,7 +8,7 @@ import Foundation
         do { try await review() } catch {
             let message =
                 error is Failure
-                ? "Usage: vv-splits A [--study DIR [--face | --partial] | --audit FILE [--pair FROM TO]] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
+                ? "Usage: vv-splits A [--study DIR [--face | --partial | --delayed] | --audit FILE [--pair FROM TO]] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
                 : error.localizedDescription
             FileHandle.standardError.write(Data((message + "\n").utf8))
             exit(1)
@@ -22,8 +22,7 @@ import Foundation
         }
         var audit: URL?
         var study: URL?
-        var face = false
-        var partial = false
+        var extensionArms = [String]()
         var pair: (String, String)?
         var folder: URL?
         var other: URL?
@@ -34,8 +33,11 @@ import Foundation
         let directory = try next()
         while let flag = args.popFirst() {
             switch flag {
-            case "--face": face = true
-            case "--partial": partial = true
+            case "--face", "--partial", "--delayed":
+                guard extensionArms.isEmpty else { throw Failure.usage }
+                extensionArms = ["face"]
+                if flag != "--face" { extensionArms.append("partial") }
+                if flag == "--delayed" { extensionArms.append("delayed") }
             case "--pair":
                 guard let from = args.popFirst(), let to = args.popFirst() else {
                     throw Failure.usage
@@ -56,7 +58,7 @@ import Foundation
             default: throw Failure.usage
             }
         }
-        guard !face || !partial, (!face && !partial) || study != nil, pair == nil || audit != nil,
+        guard extensionArms.isEmpty || study != nil, pair == nil || audit != nil,
             !drops || (counts != nil && !requests), other == nil || folder != nil,
             (filter != .proposed && filter != .competitors) || audit != nil
         else { throw Failure.usage }
@@ -75,8 +77,7 @@ import Foundation
             let bound = Set(
                 native.cases.compactMap { item in item.decision.map { [$0.from, $0.to] } })
             var rows = [SplitAudit.StudyRow]()
-            let extras = partial ? ["face", "partial"] : (face ? ["face"] : [])
-            for arm in SplitAudit.studyArms + extras {
+            for arm in SplitAudit.studyArms + extensionArms {
                 let report = try SplitAudit.open(path(arm), recording: recording)
                 try base.validateStudyArm(report, named: arm)
                 rows += try report.studyRows(bound: bound)
