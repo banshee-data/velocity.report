@@ -291,13 +291,49 @@ struct CaptureScreen: View {
             LabeledContent("Ignored datagrams", value: model.stats.ignored.formatted())
             if (model.runMode ?? payloadMode) == .pandar40P {
                 LabeledContent(
+                    "Estimated missing packets",
+                    value: model.stats.sequence.numbered == 0 ? "Unavailable" : model.stats.sequence.missing.formatted()
+                )
+                LabeledContent(
                     "Forward sequence gaps",
                     value: model.stats.sequence.numbered == 0 ? "Unavailable" : model.stats.sequence.forwardGaps.formatted()
                 )
                 LabeledContent("Numbered packets", value: model.stats.sequence.numbered.formatted())
                 LabeledContent("Non-forward sequences", value: model.stats.sequence.nonForward.formatted())
             }
+            if model.stats.bufferCapacityBytes > 0 {
+                receiptDiagnostics
+            }
         }
+    }
+
+    private var receiptDiagnostics: some View {
+        let stats = model.stats
+        let timing = stats.timing
+        return DisclosureGroup("Timing and buffer") {
+            ProgressView(
+                value: Double(stats.bufferedBytes), total: Double(stats.bufferCapacityBytes)
+            ) {
+                LabeledContent(
+                    "Write buffer",
+                    value: "\(storageSize(UInt64(stats.bufferedBytes))) / \(storageSize(UInt64(stats.bufferCapacityBytes)))"
+                )
+            }
+            LabeledContent("Peak buffered", value: storageSize(UInt64(stats.peakBufferedBytes)))
+            LabeledContent("Longest receive gap", value: milliseconds(timing.maxReceiveGap))
+            LabeledContent("Longest socket delay", value: milliseconds(timing.maxDequeueDelay))
+            LabeledContent("Arrival jitter", value: milliseconds(timing.jitter))
+            LabeledContent("Kernel timestamps", value: timing.kernelPackets.formatted())
+            LabeledContent("App timestamps", value: timing.fallbackPackets.formatted())
+            Text("A receive gap can include quiet periods. Socket delay measures the wait from kernel arrival until the app reads a packet.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("capture-timing")
+    }
+
+    private func milliseconds(_ seconds: TimeInterval?) -> String {
+        guard let seconds else { return "—" }
+        return (seconds * 1_000).formatted(.number.precision(.fractionLength(3))) + " ms"
     }
 
     private var librarySection: some View {

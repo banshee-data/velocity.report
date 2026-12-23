@@ -65,6 +65,18 @@ final class CaptureExportUITests: XCTestCase {
             XCTAssertTrue(row.exists, app.debugDescription)
         }
 
+        let diagnostics = app.buttons["capture-timing"].firstMatch
+        XCTAssertTrue(diagnostics.waitForExistence(timeout: 10), app.debugDescription)
+        diagnostics.tap()
+        for title in [
+            "Peak buffered", "Longest receive gap", "Longest socket delay",
+            "Arrival jitter", "Kernel timestamps", "App timestamps",
+        ] {
+            let row = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", title))
+                .firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        }
+
         XCUIDevice.shared.press(.home)
         let backgrounded = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in app.state != .runningForeground }, object: nil)

@@ -36,8 +36,13 @@ enum Pandar40P {
 struct SequenceStats {
     private(set) var numbered = 0
     private(set) var forwardGaps: UInt64 = 0
+    private(set) var missing: UInt64 = 0
     private(set) var nonForward = 0
     private var last: UInt32?
+    // Missing IDs in the 4096 positions immediately before the high-water
+    // mark. The power-of-two ring also spans UInt32 sequence rollover.
+    private static let window: UInt32 = 4096
+    private var holes = [Bool](repeating: false, count: Int(window))
 
     mutating func observe(_ value: UInt32?) {
         guard let value else { return }
@@ -46,9 +51,24 @@ struct SequenceStats {
             let step = value &- last
             guard step > 0 && step < 0x8000_0000 else {
                 nonForward += 1
+                if step != 0, last &- value <= Self.window {
+                    let slot = Int(value % Self.window)
+                    if holes[slot] {
+                        holes[slot] = false
+                        missing -= 1
+                    }
+                }
                 return
             }
             forwardGaps += UInt64(step - 1)
+            missing += UInt64(step - 1)
+            // The previous high-water ID was seen. All intervening IDs are
+            // holes, and gaps older than the window remain in the estimate.
+            for distance in 1...min(step, Self.window) {
+                let slot = Int((value &- distance) % Self.window)
+                let absent = distance < step
+                if holes[slot] != absent { holes[slot] = absent }
+            }
         }
         last = value
     }
