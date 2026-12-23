@@ -8,7 +8,7 @@ import Foundation
         do { try await review() } catch {
             let message =
                 error is Failure
-                ? "Usage: vv-splits A [--study DIR [--face | --partial | --delayed] | --audit FILE [--pair FROM TO]] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
+                ? "Usage: vv-splits A [--study DIR [--face | --partial | --delayed | --surface] | --audit FILE [--pair FROM TO]] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
                 : error.localizedDescription
             FileHandle.standardError.write(Data((message + "\n").utf8))
             exit(1)
@@ -33,11 +33,12 @@ import Foundation
         let directory = try next()
         while let flag = args.popFirst() {
             switch flag {
-            case "--face", "--partial", "--delayed":
+            case "--face", "--partial", "--delayed", "--surface":
                 guard extensionArms.isEmpty else { throw Failure.usage }
                 extensionArms = ["face"]
                 if flag != "--face" { extensionArms.append("partial") }
-                if flag == "--delayed" { extensionArms.append("delayed") }
+                if flag == "--delayed" || flag == "--surface" { extensionArms.append("delayed") }
+                if flag == "--surface" { extensionArms.append("surface") }
             case "--pair":
                 guard let from = args.popFirst(), let to = args.popFirst() else {
                     throw Failure.usage

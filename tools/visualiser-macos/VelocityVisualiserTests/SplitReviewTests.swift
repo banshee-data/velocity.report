@@ -116,6 +116,29 @@ final class SplitReviewTests: XCTestCase {
         XCTAssertEqual(shadow.delay?.forward, [1.6, 1.2])
         XCTAssertEqual(shadow.delay?.reverse, [1.5, 1.1])
         XCTAssertEqual(shadow.delay?.follow, 0.4)
+        XCTAssertNil(shadow.surface)
+    }
+
+    func testSurfacePreservesOriginalDelayAndMissingMeasurements() throws {
+        let text = """
+            {"method":"surface","reason":"surface_support","original_error_m":2.2,
+             "delay":{"wait_rotations":1,"elapsed_s":0.1,"forward_m":[1,2],"reverse_m":[3,4],"follow_m":0.5},
+             "surface":{"end":"front","min_abs_cosine":0.109,"end_counts":[19,12,7,10,13,11],
+             "min_width_m":0.35,"min_height_m":0.3}}
+            """
+        let decoder = JSONDecoder()
+        let shadow = try decoder.decode(SplitAudit.Shadow.self, from: Data(text.utf8))
+        let encoded = try JSONEncoder().encode(shadow)
+        let row = try decoder.decode(SplitAudit.Shadow.self, from: encoded)
+        XCTAssertEqual(row.delay?.reverse, [3, 4])
+        let surface = try XCTUnwrap(row.surface)
+        XCTAssertEqual(surface.end, "front")
+        XCTAssertEqual(surface.counts, [19, 12, 7, 10, 13, 11])
+        XCTAssertEqual(surface.cosine, 0.109)
+        XCTAssertEqual(surface.width, 0.35)
+        XCTAssertEqual(surface.height, 0.3)
+        XCTAssertNil(surface.drift)
+        XCTAssertNil(surface.errors)
     }
 
     func testFaceErrorsRetainOriginalMotionFailure() throws {

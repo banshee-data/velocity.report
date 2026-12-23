@@ -9,6 +9,8 @@ The [partial visibility study](#partial-visibility-on-five-fresh-surveys) found
 one plausible continuation at Lombard and no additional links at five fresh sites.
 The [delayed return check](#delayed-return-recovery-at-howard) found two
 apparently stable steps at Howard that still missed the approach path.
+The [surface comparison](#surface-continuity-and-delayed-negative-controls)
+found too little evidence of a consistent rear surface in both cases.
 
 ## Question and decision
 
@@ -814,3 +816,164 @@ seven turn example files and seven negative window files. The first six
 arms and turn examples also matched the preceding study byte for byte.
 Keep G in shadow. The next useful measurement is whether the same surface
 remained visible through each break.
+
+## Surface continuity and delayed negative controls
+
+**Keep H in shadow.** A cluster can regain many returns while the small part
+of it we need for motion remains poorly observed. At Howard neither candidate
+had enough evidence to compare the same end across the break. The tracker
+still has two identities in each case. The evidence cannot tell us whether
+either pair belongs to one vehicle.
+
+### What H measures
+
+The [surface policy](../../../config/experiments/passage/surface.json) adds
+one offline arm to the previous seven. H only reconsiders a `delayed_motion`
+failure from G. It keeps G's first qualifying pair, the loss and growth
+requirements, timing, nearby-track and competition checks. It cannot displace
+an accepted link or change a recorded ID.
+
+1. Match VV's observed samples to the L4 cluster by time, rotation, cluster
+   ID and return count. Require distinct packet and firing pairs. Keep the
+   original observed positions for the projection. The rounded scene
+   coordinates can shift the edge of a narrow band.
+2. Use the line between the first and last observed centres as the common
+   direction. A receding track selects the rear, an approaching track the
+   front. Withhold if the sign changes or the smallest absolute cosine
+   between the sensor ray and travel falls below 0.10. This is a viewing
+   angle proxy. It does not measure a surface normal.
+3. At the first and last approach scans, the two delayed observations and
+   the final two scans, take returns within 0.25 m of the selected fifth or
+   95th longitudinal percentile. Each band needs eight returns, 0.40 m of
+   width and 0.35 m of height between the tenth and 90th percentiles.
+   Limit the range of lateral medians to 0.35 m. No search over ends or times.
+4. Use the median position along the path in each band. Estimate approach
+   speed from the first two selected scans and departure speed from the last
+   two. Both must be positive. Require at least 0.10 m of progress to and
+   within the delayed pair. Keep the **0.65 m** limit on both forward errors,
+   both reverse errors and the local step error. Never fill in missing scans.
+
+### Howard at native cadence
+
+Both cases selected the rear and waited two rotations. Counts below follow
+the six-scan order in step 3. Minimum width and height can occur on different
+scans.
+
+| Pair        | Wait (s) | Minimum absolute cosine | End returns           | Minimum width (m) | Minimum height (m) |
+| ----------- | -------: | ----------------------: | --------------------- | ----------------: | -----------------: |
+| `16p → 16s` | 0.200007 |                   0.109 | 19, 12, 7, 10, 13, 11 |             0.210 |              0.171 |
+| `19q → 19v` | 0.199844 |                   0.187 | 16, 13, 10, 11, 13, 9 |             0.182 |              0.222 |
+
+At rotation 128629 the first cluster had 55 returns, only seven in the
+rear band. At 128887 the second had 90 returns and eleven at the rear,
+yet those eleven spanned only 0.182 m across the path. On both tracks
+the height also fell short on the scans reserved for departure speed.
+H withheld both before measuring motion. G's local errors of 0.517 and
+0.313 m remain visible in VV. Neither is a surface error.
+
+A separate calculation from the original VV coordinates and firing positions
+caught two counts of 14 that should have been 13 at rotations 128883 and 128888. Using the original projection in H corrected both. A boundary test
+places a point 0.251 m from the end and shifts the scene origin by 0.002 m.
+The point stays outside the band.
+
+### Seven surveys and adverse cases
+
+The same 96,668 recorded rotations gave identical G and H chains, movements
+and selected edges. Only the two Howard explanations changed. The last
+three columns describe negative controls. A distinct pair is counted once
+per site even if several cuts use it.
+
+| Survey    | Candidates | Selected G → H | Co-visible windows (pairs) | Usable windows (pairs) | Masks failing spread or count / end switch / drift |
+| --------- | ---------: | -------------- | -------------------------: | ---------------------: | -------------------------------------------------- |
+| Lombard   |     14,360 | 26 → 26        |                      8 (4) |                  7 (3) | 12 / 2 / 0                                         |
+| Third     |      4,926 | 14 → 14        |                      4 (1) |                  4 (1) | 6 / 2 / 0                                          |
+| Laguna    |      1,997 | 2 → 2          |                          0 |                      0 | —                                                  |
+| Haight    |      1,323 | 0 → 0          |                          0 |                      0 | —                                                  |
+| Howard    |      3,948 | 12 → 12        |                      2 (1) |                  2 (1) | 2 / 2 / 0                                          |
+| Bush      |      4,863 | 4 → 4          |                      3 (2) |                  3 (2) | 0 / 4 / 2                                          |
+| Van Ness  |      6,792 | 10 → 10        |                      3 (3) |                      0 | —                                                  |
+| **Total** | **38,209** | **68 → 68**    |                **20 (11)** |             **16 (7)** | **20 / 10 / 2**                                    |
+
+I checked the [same five VV pairs per site](#a-sample-from-every-survey)
+against the cluster time, rotation, ID and member count. All 350 observations
+matched. Howard `17n → 1cj` still lacked support. Lombard
+`2bs → 2by` remained a proposal of unknown movement. Third `292 → 297`
+retained its nearby-track veto and Bush `1jr → 1kh` its 85° left turn.
+This was a programmatic check of saved VV cases. No independent reviewer
+established vehicle identity or which surface was visible.
+
+**Original windows.** None of 55,584 simulated turn cuts reached F. Only
+20 of 399,308 co-visible challenges reached F and none reached G. The
+inherited adverse decisions from earlier arms remain. The total of 68
+includes existing links and unvetoed proposals.
+
+**Delayed masks.** We removed returns from those 20 measured windows without
+moving points or changing times. Four windows lacked 20 returns on at least
+one scan. On each remaining window we kept the 20 returns closest along the
+path to the last approach centre. We kept 20 evenly ranked along the first
+departure cluster and, for the two-rotation variant, the following cluster.
+The harness recomputed the affected spans. These are simulated delays on
+measured points. A mask does not guarantee a qualifying rebound.
+
+The 32 variants ran with the rival both hidden and visible. With it hidden,
+all 32 stopped at `no_collapse`. Their lateral ranges were 1.230–1.955 m,
+well above the 0.35 m gate for entering G. With it visible, 30 stopped there
+and two hit `nearby_track`. G and H agreed throughout. The last column above
+shows a separate diagnostic that imposed the delay and applied the surface
+test directly to each variant. Even there none reached the final motion test.
+The 64 runs share seven source pairs. **No measured negative reached H
+through the complete decision path.** We cannot estimate its false-join rate.
+
+**Directed regressions.** For each delay, a synthetic receding vehicle
+with a consistent rear and a displaced leading extent passed H. Shifting
+the departure by 0.75 or 1.50 m preserved its local velocity. All four
+wrong joins reached the motion test and failed it despite zero local step
+error. A nearby rival blocked every variant. These examples exercise the
+decision path without identifying any vehicle in the surveys.
+
+### Repeating the surface comparison
+
+Use the seven frozen inputs and negative span files from G. The worker
+directory was `vv-surface-1520-66907be2` on arrow-worker. The runs
+`precise` and `final` used Go 1.26.5 on Linux amd64, base
+`9a6e1271e8bb68293290f4514bf705ad7b17c484` and the Go changes in this PR.
+The worker verified the following SHA-256 fingerprints.
+
+| Item                                                             | Digest                                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `config/experiments/passage/surface.json`                        | `5220402063f771abb2d96121634427bc7a4403340b4834ffa6ff7e7d5d3c0aa9` |
+| Ordered manifest of the policy and changed Go files, `files.sha` | `f2f0f8f8f32ed7bd3cfda1c50423bb9565bd6c823bbd5d0cbe898bbe92d64d9b` |
+| `witnesses/sha256`, 17 input files                               | `9dbdb0a110282391216f2acc3c02f4bf9eac58c8d9251ac83818dd2f80045914` |
+| `audit.sha`, 70 output files                                     | `b34ba5635c4a5a2c269f8217bad576f682b4ac4ccb5bc99f5ebe1b5e94850d54` |
+
+Under the attached volume's `work` directory, `vv-partial-1511` holds five
+`<site>-members.ndjson` files and the `probes` pairs of `<site>-p.json`
+and `<site>-l4.ndjson` for sites with negative windows. The other two full
+membership files are `vv-competitors-1502/{lombard,third}-counts.ndjson`.
+Keep these private. Use the pinned witness manifest to check their copies
+before running. Set `run` to the absolute worker directory and `out` to a
+fresh private output directory.
+
+```sh
+set -eu
+export PASSAGE_SURFACE=1 PASSAGE_ROOT="$run/inputs"
+export PASSAGE_WITNESSES="$run/witnesses" PASSAGE_NEGATIVES="$run/controls"
+export PASSAGE_OUTPUT="$out/audits"
+GOMAXPROCS=4 GOPROXY=off go test -tags=pcap ./internal/cmd/scene ./internal/lidar/l5tracks \
+  -count=1 -timeout 1h -run '^Test(AllPassageSites|PassageStudyManifest|SurfaceManifest|DelayedManifest|FaceManifest|Surface.*|ShadowCommand|VVSplitEvidence)$' \
+  -v > "$out/study.log" 2>&1
+(cd "$out" && sha256sum audits/*/*.json > audit.sha)
+```
+
+Both runs matched all 63 previous files. The repeat matched all 70,
+including the seven surface audits. For [VV review](../../../tools/visualiser-macos/README.md),
+use `vv-splits "$A" --study "$out/audits/$site" --surface` or open
+`surface.json` in Split review. The earlier delayed measurements remain
+available alongside the band counts and support decision.
+
+**Next experiment.** Follow the [blinded review plan](../../plans/lidar-visualiser-run-comparison-plan.md#experiments-after-delayed-recovery)
+on fresh recordings. Prioritise two distinct vehicles sharing the same path
+as a queue moves off. Confirm separate bodies before hiding the rival and
+look for a real loss and delayed return that passes the lateral gate. Keep
+the error limit fixed. Require exposure to a labelled negative and recovery
+of a labelled continuation before considering any live change.

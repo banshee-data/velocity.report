@@ -75,6 +75,10 @@ It sets `partial.min_return_loss`, `partial.min_span_growth_m` and
 The [seventh arm](passage/delayed.json) appends `delayed` to `arms`, sets
 `delayed.max_wait_rotations` and pins measured controls in `negative_sha256`
 for the [Howard comparison](../../docs/lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard).
+The [eighth arm](passage/surface.json) appends `surface` to `arms` and sets
+`surface.end_band_m`, `surface.min_points`, `surface.min_width_m`,
+`surface.min_height_m`, `surface.min_abs_cosine`, `mask_returns` and
+`witness_sha256` for the [surface comparison](../../docs/lidar/operations/passage-turn-comparison.md#surface-continuity-and-delayed-negative-controls).
 
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).

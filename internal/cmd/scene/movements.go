@@ -23,7 +23,8 @@ func movementsMain(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("velocity scene movements", flag.ContinueOnError)
 	shadow := fs.String("shadow-splits", "", "VV case NDJSON for offline shadow diagnostics only")
 	study := fs.String("passage-study", "", "offline passage study policy JSON")
-	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve, face, partial or delayed")
+	members := fs.String("surface-witness", "", "Full matched L4 witnesses for the surface arm")
+	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve, face, partial, delayed or surface")
 	var j l8analytics.Intersection
 	fs.Float64Var(&j.X, "x", math.NaN(), "Junction centre X in sensor metres")
 	fs.Float64Var(&j.Y, "y", math.NaN(), "Junction centre Y in sensor metres")
@@ -51,14 +52,18 @@ func movementsMain(args []string, out io.Writer) int {
 		}
 		policy = config.TurnPolicy
 	}
-	if err := movementReport(fs.Arg(0), j, out, *shadow, *arm, policy); err != nil {
+	if (*arm == "surface") != (*members != "") {
+		fs.Usage()
+		return 2
+	}
+	if err := movementReport(fs.Arg(0), j, out, *shadow, *arm, policy, *members); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return 0
 }
 
-func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shadow, arm string, policy l5tracks.TurnPolicy) error {
+func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shadow, arm string, policy l5tracks.TurnPolicy, members string) error {
 	var h sceneexport.Header
 	var index sceneexport.ChunkIndex
 	for name, dst := range map[string]any{"header.json": &h, "index.json": &index} {
@@ -84,7 +89,14 @@ func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shado
 			return err
 		}
 		defer f.Close()
-		windows, err = readPassageWindows(f, h, tracks, policy.Partial)
+		var index surfaceIndex
+		if members != "" {
+			index, err = readSurfaceIndex(members)
+			if err != nil {
+				return err
+			}
+		}
+		windows, err = readPassageWindows(f, h, tracks, policy.Partial, index)
 		if err != nil {
 			return err
 		}
@@ -106,6 +118,8 @@ type movementEnvelope struct {
 
 type passageStudy struct {
 	l5tracks.TurnPolicy
+	WitnessSHA  string            `json:"witness_sha256,omitempty"`
+	MaskReturns int               `json:"mask_returns,omitempty"`
 	NegativeSHA map[string]string `json:"negative_sha256,omitempty"`
 	Arms        []string          `json:"arms"`
 	Sites       []struct {
@@ -146,6 +160,12 @@ func loadPassageStudy(path string) (passageStudy, error) {
 		}
 		arms = append(arms, "delayed")
 	}
+	if v := study.Surface; v != nil {
+		if study.Delayed == nil || v.Band <= 0 || v.MinPoints < 3 || v.Width <= 0 || v.Height <= 0 || v.Incidence <= 0 || v.Incidence > 1 || study.MaskReturns < 20 || len(study.WitnessSHA) != 64 {
+			return study, fmt.Errorf("invalid surface policy")
+		}
+		arms = append(arms, "surface")
+	}
 	if d.Decode(new(any)) != io.EOF || !slices.Equal(study.Arms, arms) || len(study.Sites) == 0 || study.MaxGap <= 0 || study.MaxGap > .8 || study.MaxError <= 0 || study.MinRadius <= 0 || study.MaxBend <= 15 || study.MaxBend >= 180 {
 		return study, fmt.Errorf("invalid passage study")
 	}
@@ -153,16 +173,19 @@ func loadPassageStudy(path string) (passageStudy, error) {
 }
 
 func projectArm(j l8analytics.Intersection, tracks []l5tracks.PassageFragment, windows map[[2]string][10]int, arm string, policy l5tracks.TurnPolicy) l8analytics.MovementAudit {
-	if arm != "delayed" {
+	if arm != "surface" {
+		policy.Surface = nil
+	}
+	if policy.Surface == nil && arm != "delayed" {
 		policy.Delayed = nil
 	}
-	if arm != "partial" && arm != "delayed" {
+	if arm != "partial" && policy.Delayed == nil {
 		policy.Partial = nil
 	}
 	switch arm {
 	case "recovery_competitor":
 		return j.ShadowAudit(tracks, windows)
-	case "face", "partial", "delayed":
+	case "face", "partial", "delayed", "surface":
 		return j.TurnAudit(tracks, windows, policy, true)
 	case "body", "curve":
 		policy.Face = nil
@@ -248,10 +271,10 @@ func readMovementChunk(path string, visit func(sceneexport.Frame, int) error, ex
 // readSplitWindows consumes the native VV case export. Bind every count to
 // the matching source and measured scene state before it can support a link.
 func readSplitWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.PassageFragment) (map[[2]string][10]int, error) {
-	return readPassageWindows(input, h, tracks, nil)
+	return readPassageWindows(input, h, tracks, nil, nil)
 }
 
-func readPassageWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.PassageFragment, partial *l5tracks.PartialPolicy) (map[[2]string][10]int, error) {
+func readPassageWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.PassageFragment, partial *l5tracks.PartialPolicy, index surfaceIndex) (map[[2]string][10]int, error) {
 	if partial != nil {
 		partial.Windows = make(map[[2]string][10]l5tracks.VisibleSpan)
 	}
@@ -272,6 +295,8 @@ func readPassageWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks
 				Boundary int
 				Samples  []struct {
 					Source        string
+					Cluster       *int64
+					Rotation      *uint64
 					Time          int64
 					X, Y          *float64
 					Returns       int
@@ -321,6 +346,13 @@ func readPassageWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks
 				counts[i] = s.Returns
 				if v := s.Support; isTurn && v != nil && v.Front != nil && v.Rear != nil && v.Side != nil {
 					spans[i] = l5tracks.VisibleSpan{Rear: *v.Rear, Front: *v.Front, Side: *v.Side, Count: s.Returns}
+					if index != nil && s.Cluster != nil && s.Rotation != nil {
+						members, ok := index[memberKey{s.Time, *s.Cluster}]
+						if ok && members.rotation == *s.Rotation && len(members.points) == s.Returns {
+							spans[i].Centre = &[2]float64{*s.X, *s.Y}
+							spans[i].Points = members.points
+						}
+					}
 				}
 			}
 		}

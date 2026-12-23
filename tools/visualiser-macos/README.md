@@ -101,6 +101,13 @@ rotation's error and the nearest track that blocked a link.
 Use `--study DIR --delayed` for the [seven-arm comparison](../../docs/lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard).
 Open `delayed.json` to compare each recovered position against the approach
 and departure predictions. The local step can pass while both positions fail.
+Use `--study DIR --surface` for the [eight-arm comparison](../../docs/lidar/operations/passage-turn-comparison.md#surface-continuity-and-delayed-negative-controls).
+Pass the same full cluster file used for `--counts` to `velocity scene movements`
+with `--arm surface --surface-witness FILE`. Open `surface.json` in Split review.
+The six end counts cover the first and last approach scans, the delayed pair
+and the final two scans. Compare the narrowest width and height with the
+support limits. If support fails, the delayed errors remain visible and the
+surface motion errors stay blank.
 
 ### Labelling tracks
 

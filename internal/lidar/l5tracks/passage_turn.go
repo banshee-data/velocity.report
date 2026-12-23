@@ -8,6 +8,7 @@ import (
 // TurnPolicy applies only to offline projections. Both extensions need
 // observations on each side and may never pre-empt an existing continuation.
 type TurnPolicy struct {
+	Surface   *SurfacePolicy `json:"surface,omitempty"`
 	Delayed   *DelayPolicy   `json:"delayed,omitempty"`
 	Partial   *PartialPolicy `json:"partial,omitempty"`
 	Face      *FacePolicy    `json:"face,omitempty"`
@@ -29,6 +30,9 @@ func (policy TurnPolicy) TurnPassages(tracks []PassageFragment, prior []PassageL
 			out = policy.projectTurns(tracks, out, curves, prior, "partial")
 			if policy.Delayed != nil {
 				out = policy.projectTurns(tracks, out, curves, prior, "delayed")
+				if policy.Surface != nil {
+					out = policy.projectTurns(tracks, out, curves, prior, "surface")
+				}
 			}
 		}
 	}
@@ -36,6 +40,9 @@ func (policy TurnPolicy) TurnPassages(tracks []PassageFragment, prior []PassageL
 }
 
 func (policy TurnPolicy) recheck(s PassageShadow, stage string) bool {
+	if stage == "surface" {
+		return s.Method == "delayed" && s.Reason == "delayed_motion" && s.Delay != nil
+	}
 	if stage == "delayed" {
 		return s.Method == "partial" && s.Reason == "no_collapse" && s.Visibility != nil && s.Visibility.Loss >= policy.Partial.MinLoss && s.Visibility.Lateral <= policy.Face.MaxDrift
 	}
@@ -58,7 +65,9 @@ func (policy TurnPolicy) projectTurns(tracks []PassageFragment, prior []PassageL
 		case l.Decision == "linked" || l.Decision == "ambiguous":
 		case original != nil && original[i].Shadow == nil && l.Shadow != nil && policy.recheck(*l.Shadow, stage):
 			var check PassageShadow
-			if stage == "delayed" {
+			if stage == "surface" {
+				check = policy.compareSurface(byID[l.From], byID[l.To], *l.Shadow)
+			} else if stage == "delayed" {
 				check = policy.compareDelayed(byID[l.From], byID[l.To], *l.Shadow)
 			} else if stage == "partial" {
 				check = policy.comparePartial(tracks, byID[l.From], byID[l.To], *l.Shadow)
