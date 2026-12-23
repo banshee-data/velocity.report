@@ -352,6 +352,14 @@ are visible together before the break. Record how many pairs pass the lateral
 gate with the rival hidden, then how many reach the motion test. Keep the
 blinded review and the advancement criteria below open.
 
+The [queue and shared-path study](../lidar/operations/passage-queue-controls.md)
+checked 126 disjoint track pairs, including 15 moving-off followers.
+Eight of those followers needed more than twelve observations to measure
+a 3 m approach. Compare a longer observation window on both sides of
+each cut before considering any change to the direction threshold.
+Preserve the original boxes and timing, report extra decision delay and
+score every adverse direction again. Reserve fresh sites for confirmation.
+
 ### First establish what was visible
 
 Use VV's existing split browser, main view and common timeline. Hide the

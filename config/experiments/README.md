@@ -79,6 +79,13 @@ The [eighth arm](passage/surface.json) appends `surface` to `arms` and sets
 `surface.end_band_m`, `surface.min_points`, `surface.min_width_m`,
 `surface.min_height_m`, `surface.min_abs_cosine`, `mask_returns` and
 `witness_sha256` for the [surface comparison](../../docs/lidar/operations/passage-turn-comparison.md#surface-continuity-and-delayed-negative-controls).
+The [queue controls](passage/queue-controls.json) retain the surface policy
+by `surface_sha256` and pin the `sites`, frame manifests and `metadata_sha256`.
+The [comparison](../../docs/lidar/operations/passage-queue-controls.md) uses
+`hidden_scans` for the two cuts, `slow_mps`, `moving_mps`, `slow_seconds`,
+`lookback_s` and `reach_s` for movement, `min_gap_m`, `max_gap_m`, `max_side_m`
+and `min_cos` for shared paths, and `clear_m`, `min_returns`, `body_step_m`,
+`overlap_m` and `min_overlap` for the evidence checks.
 
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).

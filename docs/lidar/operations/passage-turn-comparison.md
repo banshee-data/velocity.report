@@ -11,6 +11,8 @@ The [delayed return check](#delayed-return-recovery-at-howard) found two
 apparently stable steps at Howard that still missed the approach path.
 The [surface comparison](#surface-continuity-and-delayed-negative-controls)
 found too little evidence of a consistent rear surface in both cases.
+The [queue and shared-path controls](passage-queue-controls.md) test
+the same policy on three further recordings with separate membership checks.
 
 ## Question and decision
 

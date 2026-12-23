@@ -1,0 +1,33 @@
+{
+  "surface_sha256": "5220402063f771abb2d96121634427bc7a4403340b4834ffa6ff7e7d5d3c0aa9",
+  "metadata_sha256": "613d2e5fa7a3cc0f7b23747a4a91d3f7d362bc5494794b83d595a2c15e3b2765",
+  "sites": {
+    "franklin": {
+      "dir": "archived-worker0/vrlog/5baf2b62-e071-4474-a32d-7a71650151a6",
+      "frames": "a1349c1b2b313ea2e99efd0dcbdc03fc975bee04474263a4fca6942c7bf06d6f"
+    },
+    "hyde": {
+      "dir": "archived-worker0/vrlog/23a169e3-a152-4776-82e4-135325e11a63",
+      "frames": "fee99b2040cdc2c1ffbd0e140b3311b57009de3790953994b09317619dfcf90e"
+    },
+    "mission": {
+      "dir": "archived-worker1/vrlog/d5cfe9d9-2b96-4e35-ba4c-70147adbb826",
+      "frames": "8374ee9ed57656222c10c6c7fde9a8982bda22f7202dd3001dad0cc2b33a66e6"
+    }
+  },
+  "hidden_scans": [2, 0],
+  "slow_mps": 0.7,
+  "moving_mps": 2,
+  "slow_seconds": 0.5,
+  "lookback_s": 8,
+  "reach_s": 5,
+  "min_gap_m": 4.5,
+  "max_gap_m": 14,
+  "max_side_m": 1.1,
+  "min_cos": 0.95,
+  "clear_m": 0.75,
+  "min_returns": 20,
+  "body_step_m": 2.2,
+  "overlap_m": 0.35,
+  "min_overlap": 0.25
+}
