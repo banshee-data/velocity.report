@@ -8,6 +8,7 @@ import (
 // TurnPolicy applies only to offline projections. Both extensions need
 // observations on each side and may never pre-empt an existing continuation.
 type TurnPolicy struct {
+	Delayed   *DelayPolicy   `json:"delayed,omitempty"`
 	Partial   *PartialPolicy `json:"partial,omitempty"`
 	Face      *FacePolicy    `json:"face,omitempty"`
 	MaxGap    float64        `json:"max_gap_s"`
@@ -20,25 +21,31 @@ type TurnPolicy struct {
 // existing or ambiguous endpoints, including proposals withheld by a rival.
 // Additional competitors can veto a proposal but cannot create uniqueness.
 func (policy TurnPolicy) TurnPassages(tracks []PassageFragment, prior []PassageLink, curves bool) []PassageLink {
-	out := policy.projectTurns(tracks, prior, curves, nil, false)
+	out := policy.projectTurns(tracks, prior, curves, nil, "")
 	if curves && policy.Face != nil {
 		// Reserve every prior decision before considering face recoveries.
-		out = policy.projectTurns(tracks, out, curves, prior, false)
+		out = policy.projectTurns(tracks, out, curves, prior, "face")
 		if policy.Partial != nil {
-			out = policy.projectTurns(tracks, out, curves, prior, true)
+			out = policy.projectTurns(tracks, out, curves, prior, "partial")
+			if policy.Delayed != nil {
+				out = policy.projectTurns(tracks, out, curves, prior, "delayed")
+			}
 		}
 	}
 	return out
 }
 
-func (policy TurnPolicy) recheck(s PassageShadow, partial bool) bool {
-	if partial {
+func (policy TurnPolicy) recheck(s PassageShadow, stage string) bool {
+	if stage == "delayed" {
+		return s.Method == "partial" && s.Reason == "no_collapse" && s.Visibility != nil && s.Visibility.Loss >= policy.Partial.MinLoss && s.Visibility.Lateral <= policy.Face.MaxDrift
+	}
+	if stage == "partial" {
 		return s.Method == "face" && (s.Reason == "face_motion" || s.Reason == "face_support")
 	}
 	return s.Method == "body" && s.Reason == "motion"
 }
 
-func (policy TurnPolicy) projectTurns(tracks []PassageFragment, prior []PassageLink, curves bool, original []PassageLink, partial bool) []PassageLink {
+func (policy TurnPolicy) projectTurns(tracks []PassageFragment, prior []PassageLink, curves bool, original []PassageLink, stage string) []PassageLink {
 	out := slices.Clone(prior)
 	byID := map[string]PassageFragment{}
 	for _, t := range tracks {
@@ -49,9 +56,11 @@ func (policy TurnPolicy) projectTurns(tracks []PassageFragment, prior []PassageL
 	for i, l := range out {
 		switch {
 		case l.Decision == "linked" || l.Decision == "ambiguous":
-		case original != nil && original[i].Shadow == nil && l.Shadow != nil && policy.recheck(*l.Shadow, partial):
+		case original != nil && original[i].Shadow == nil && l.Shadow != nil && policy.recheck(*l.Shadow, stage):
 			var check PassageShadow
-			if partial {
+			if stage == "delayed" {
+				check = policy.compareDelayed(byID[l.From], byID[l.To], *l.Shadow)
+			} else if stage == "partial" {
 				check = policy.comparePartial(tracks, byID[l.From], byID[l.To], *l.Shadow)
 			} else {
 				check = policy.compareFaces(byID[l.From], byID[l.To], *l.Shadow)

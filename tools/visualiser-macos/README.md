@@ -98,6 +98,9 @@ Supply the full cluster witness file to `--counts` when preparing the cases.
 Counts alone cannot describe which part of the vehicle was visible.
 Open `partial.json` in Split review to inspect the measured span, the next
 rotation's error and the nearest track that blocked a link.
+Use `--study DIR --delayed` for the [seven-arm comparison](../../docs/lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard).
+Open `delayed.json` to compare each recovered position against the approach
+and departure predictions. The local step can pass while both positions fail.
 
 ### Labelling tracks
 

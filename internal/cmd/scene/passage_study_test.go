@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -23,6 +24,9 @@ func readStudy(t *testing.T) passageStudy {
 	if os.Getenv("PASSAGE_PARTIAL") == "1" {
 		name = "partial"
 	}
+	if os.Getenv("PASSAGE_DELAYED") == "1" {
+		name = "delayed"
+	}
 	study, err := loadPassageStudy("../../../config/experiments/passage/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +34,34 @@ func readStudy(t *testing.T) passageStudy {
 	return study
 }
 
+func TestDelayedManifest(t *testing.T) {
+	t.Setenv("PASSAGE_PARTIAL", "1")
+	t.Setenv("PASSAGE_DELAYED", "")
+	a := readStudy(t)
+	t.Setenv("PASSAGE_DELAYED", "1")
+	b := readStudy(t)
+	for _, wait := range []int{0, 3} {
+		bad := b
+		bad.Delayed = &l5tracks.DelayPolicy{MaxWait: wait}
+		path := filepath.Join(t.TempDir(), "bad.json")
+		data, err := json.Marshal(bad)
+		if err != nil || os.WriteFile(path, data, 0600) != nil {
+			t.Fatal("write invalid policy fixture")
+		}
+		if _, err := loadPassageStudy(path); err == nil || err.Error() != "invalid delayed visibility policy" {
+			t.Fatalf("accepted invalid wait or wrong failure: %v", err)
+		}
+	}
+	if b.Delayed == nil || b.Delayed.MaxWait != 2 || !slices.Equal(a.Sites, b.Sites) || !slices.Equal(append(a.Arms, "delayed"), b.Arms) {
+		t.Fatal("delayed inputs or arms changed")
+	}
+	b.Delayed = nil
+	if !reflect.DeepEqual(a.TurnPolicy, b.TurnPolicy) {
+		t.Fatal("delayed arm changed earlier thresholds")
+	}
+}
 func TestFaceManifest(t *testing.T) {
+	t.Setenv("PASSAGE_DELAYED", "")
 	t.Setenv("PASSAGE_PARTIAL", "")
 	t.Setenv("PASSAGE_FACE", "")
 	original := readStudy(t)
@@ -124,7 +155,7 @@ func TestPassageStudy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	studyControls(t, study.TurnPolicy, j, tracks, noTurns)
+	studyControls(t, study.TurnPolicy, j, tracks, noTurns, study.NegativeSHA[name])
 }
 
 // Check the same candidate in each arm. Separate an unavailable rival
@@ -178,7 +209,7 @@ func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragmen
 	return verdict
 }
 
-func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Intersection, tracks []l5tracks.PassageFragment, noTurns bool) {
+func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Intersection, tracks []l5tracks.PassageFragment, noTurns bool, negativeSHA string) {
 	var turnEligible, negativeEligible, stressBlind, stressVisible int
 	var probes []visibilityProbe
 	var good, blind, visible, lost, added, distinct [5]int
@@ -276,7 +307,7 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			if raw[5] {
 				negativeEligible++
 				probes = append(probes, visibilityProbe{From: tracks[k].ID, To: tracks[r].ID,
-					Before: parts[0].Observed, After: parts[1].Observed, Rival: q[max(0, j-11) : j+1]})
+					End: parts[0].End, Before: parts[0].Observed, After: parts[1].Observed, Rival: q[max(0, j-11) : j+1]})
 			}
 			if raw[6] {
 				stressBlind++
@@ -327,6 +358,14 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 		if err = os.WriteFile(filepath.Join(os.Getenv("PASSAGE_OUTPUT"), "negative.json"), data, 0600); err != nil {
 			t.Fatal(err)
 		}
+		if policy.Delayed != nil {
+			if turnEligible != 0 {
+				t.Fatal("new turn windows require bound witnesses")
+			}
+			if len(probes) > 0 || negativeSHA != "" {
+				checkNegativeReturns(t, policy, probes, data, negativeSHA)
+			}
+		}
 		t.Logf("partial eligible turns %d negatives %d synthetic collapse blind %d visible %d", turnEligible, negativeEligible, stressBlind, stressVisible)
 	}
 	if added[2] > 0 || added[3] > 0 || lost[2] > 0 || lost[3] > 0 {
@@ -366,6 +405,48 @@ func TestAllPassageSites(t *testing.T) {
 // visibilityProbe retains the two legs and the other vehicle's approach
 // so VV can query the original measurements of a masked negative pair.
 type visibilityProbe struct {
+	End                  float64 `json:"-"`
 	From, To             string
 	Before, After, Rival []l5tracks.PassagePoint
+}
+
+// Bind the archived VV spans to the exact ordered legs before using them.
+// A stale or permuted control set must never look like zero adverse joins.
+func checkNegativeReturns(t *testing.T, policy l5tracks.TurnPolicy, probes []visibilityProbe, legs []byte, digest string) {
+	t.Helper()
+	root := os.Getenv("PASSAGE_NEGATIVES")
+	if !filepath.IsAbs(root) {
+		t.Fatal("need absolute PASSAGE_NEGATIVES")
+	}
+	data, err := os.ReadFile(filepath.Join(root, os.Getenv("PASSAGE_SITE")+".json"))
+	if err != nil || fmt.Sprintf("%x", sha256.Sum256(append(legs, data...))) != digest {
+		t.Fatal("negative window fingerprint mismatch", err)
+	}
+	var rows [][]l5tracks.VisibleSpan
+	if json.Unmarshal(data, &rows) != nil || len(rows) != len(probes) {
+		t.Fatal("invalid control set")
+	}
+	for i, r := range probes {
+		if len(rows[i]) != 10 {
+			t.Fatal("invalid control window")
+		}
+		partial := *policy.Partial
+		partial.Windows = map[[2]string][10]l5tracks.VisibleSpan{{"a", "b"}: [10]l5tracks.VisibleSpan(rows[i])}
+		policy.Partial = &partial
+		parts := []l5tracks.PassageFragment{{ID: "a", Observed: r.Before, End: r.End}, {ID: "b", Observed: r.After, End: r.After[len(r.After)-1].T}}
+		edges := l5tracks.PassageLinks(parts, 0, 0, 30)
+		rival := l5tracks.PassageFragment{ID: "c", Observed: r.Rival, End: r.Rival[len(r.Rival)-1].T}
+		for _, tracks := range [][]l5tracks.PassageFragment{parts, append(parts, rival)} {
+			prior := l5tracks.ShadowPassages(tracks, edges, nil)
+			got := policy.TurnPassages(tracks, prior, true)
+			if len(got) != 1 || got[0].Shadow == nil {
+				t.Fatal("unresolved negative", i)
+			}
+			s := got[0].Shadow
+			t.Logf("negative witness %s/%s %.6f rival=%t %s %s", r.From, r.To, r.After[0].T, len(tracks) > 2, s.Method, s.Reason)
+			if s.Reason == "would_link" && got[0].Competitor == nil {
+				t.Error("accepted negative witness", i)
+			}
+		}
+	}
 }

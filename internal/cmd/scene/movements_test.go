@@ -298,9 +298,9 @@ func TestShadowCommand(t *testing.T) {
 		t.Fatal("shadow", err)
 	}
 	config := "../../../config/experiments/passage/study.json"
-	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "face", "partial", "bogus"} {
+	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "face", "partial", "delayed", "bogus"} {
 		manifest := config
-		if arm == "face" || arm == "partial" {
+		if arm == "face" || arm == "partial" || arm == "delayed" {
 			manifest = "../../../config/experiments/passage/" + arm + ".json"
 		}
 		args := []string{"--x", "0", "--y", "0", "--passage-study", manifest, "--arm", arm}

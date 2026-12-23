@@ -166,11 +166,27 @@ struct SplitReviewPane: View {
                 if let projection = item.projection { Text(projection) }
                 if let method = shadow.method {
                     Text(
-                        method == "partial"
-                            ? "Partial visibility"
-                            : method == "face"
-                                ? "Face comparison"
-                                : (method == "curve" ? "Curved path" : "Body continuity"))
+                        method == "delayed"
+                            ? "Delayed return recovery"
+                            : method == "partial"
+                                ? "Partial visibility"
+                                : method == "face"
+                                    ? "Face comparison"
+                                    : (method == "curve" ? "Curved path" : "Body continuity"))
+                    if let pair = shadow.delay, pair.forward.count == 2, pair.reverse.count == 2 {
+                        Text(
+                            String(
+                                format: "Observations %d and %d · first at +%.3f s", pair.wait + 1,
+                                pair.wait + 2, pair.elapsed))
+                        Text(
+                            String(
+                                format: "Forward %.2f / %.2f m", pair.forward[0], pair.forward[1]))
+                        Text(
+                            String(
+                                format: "Reverse %.2f / %.2f m", pair.reverse[0], pair.reverse[1]))
+                        Text(String(format: "Step error %.2f m", pair.follow))
+                        Text("At birth").bold()
+                    }
                     if let support = shadow.visibility {
                         if let id = support.neighbour, let gap = support.nearest {
                             Text(String(format: "Nearby %@ · %.2f m", id, gap))

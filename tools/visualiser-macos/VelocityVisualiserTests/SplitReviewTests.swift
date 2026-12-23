@@ -105,6 +105,19 @@ final class SplitReviewTests: XCTestCase {
         XCTAssertEqual(shadow.visibility?.follow, 2.1)
     }
 
+    func testDelayedErrorsKeepTheBirthComparison() throws {
+        let data = Data(
+            #"{"method":"delayed","reason":"delayed_motion","original_error_m":2.2,"visibility":{"step_m":1.7},"delay":{"wait_rotations":2,"elapsed_s":0.2,"forward_m":[1.6,1.2],"reverse_m":[1.5,1.1],"follow_m":0.4}}"#
+                .utf8)
+        let shadow = try JSONDecoder().decode(SplitAudit.Shadow.self, from: data)
+        XCTAssertEqual(shadow.visibility?.step, 1.7)
+        XCTAssertEqual(shadow.delay?.wait, 2)
+        XCTAssertEqual(shadow.delay?.elapsed, 0.2)
+        XCTAssertEqual(shadow.delay?.forward, [1.6, 1.2])
+        XCTAssertEqual(shadow.delay?.reverse, [1.5, 1.1])
+        XCTAssertEqual(shadow.delay?.follow, 0.4)
+    }
+
     func testFaceErrorsRetainOriginalMotionFailure() throws {
         let text = """
             {"method":"face","reason":"would_link","original_error_m":1.55,"reverse_error_m":1.35,

@@ -7,6 +7,7 @@ import (
 
 // PassageShadow is diagnostic only. It never changes a track or an accepted link.
 type PassageShadow struct {
+	Delay         *DelayCheck      `json:"delay,omitempty"`
 	Visibility    *VisibilityCheck `json:"visibility,omitempty"`
 	Face          *FaceComparison  `json:"face,omitempty"`
 	Method        string           `json:"method,omitempty"`

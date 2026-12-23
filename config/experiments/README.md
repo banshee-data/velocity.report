@@ -72,6 +72,9 @@ The [sixth arm](passage/partial.json) appends `partial` to `arms`, selects seven
 `sites` with new input hashes and declares `no_turn_controls` for Haight.
 It sets `partial.min_return_loss`, `partial.min_span_growth_m` and
 `partial.clearance_m` for the [partial visibility study](../../docs/lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys).
+The [seventh arm](passage/delayed.json) appends `delayed` to `arms`, sets
+`delayed.max_wait_rotations` and pins measured controls in `negative_sha256`
+for the [Howard comparison](../../docs/lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard).
 
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).
