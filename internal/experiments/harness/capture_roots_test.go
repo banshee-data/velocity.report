@@ -42,7 +42,7 @@ func TestCorpusCaptureRoots(t *testing.T) {
 func TestCorpusRootExecutorAndIdentity(t *testing.T) {
 	o, bin := fixture(t)
 	mount := filepath.Join(t.TempDir(), "mounted-captures")
-	put(t, mount, "kirk0.pcapng", "capture on another mount")
+	put(t, mount, "kirk0.pcapng", testPCAP)
 	c := o.Host.Corpora["kirk0"]
 	c.CaptureRoot = mount
 	o.Host.Corpora["kirk0"] = c
@@ -70,7 +70,7 @@ printf '%s\n' '{"cases":[{"first_run_frames":20,"duration_seconds":2,"continuity
 		t.Fatalf("%+v", first)
 	}
 	c.CaptureRoot = filepath.Join(t.TempDir(), "second-mount")
-	put(t, c.CaptureRoot, "kirk0.pcapng", "capture on another mount")
+	put(t, c.CaptureRoot, "kirk0.pcapng", testPCAP)
 	o.Host.Corpora["kirk0"] = c
 	if _, err := Tick(context.Background(), o); err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestCorpusRootBoxExecutor(t *testing.T) {
 	gitTest(t, o.Root, "add", ".")
 	gitTest(t, o.Root, "commit", "-m", "box fixture")
 	mount := filepath.Join(t.TempDir(), "box-captures")
-	put(t, mount, "kirk0.pcapng", "capture on box mount")
+	put(t, mount, "kirk0.pcapng", testPCAP)
 	c := o.Host.Corpora["kirk0"]
 	c.CaptureRoot = mount
 	o.Host.Corpora["kirk0"] = c

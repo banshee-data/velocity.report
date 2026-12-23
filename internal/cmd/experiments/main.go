@@ -9,6 +9,8 @@
 //	experiments new <area>            the next free slug in an area
 //	experiments pin <slug>... | -open record each arm's tuning fingerprint in open specs
 //
+//	experiments verify-captures -host FILE [-compare RECEIPT]   verify portable inputs without replay
+//
 // Progress, kept in a state directory outside the checkout (-state, or
 // $VELOCITY_EXPERIMENT_STATE, or ~/.local/state/velocity-report/experiments):
 //
@@ -48,7 +50,7 @@ func run(args []string) int {
 	}
 	if len(args) > 0 {
 		switch args[0] {
-		case "run", "tick", "harness-status", "check-note", "check-notes":
+		case "run", "tick", "verify-captures", "harness-status", "check-note", "check-notes":
 			return harnessCommand(args[0], args[1:])
 		}
 	}

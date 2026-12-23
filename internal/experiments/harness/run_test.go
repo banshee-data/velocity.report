@@ -31,6 +31,9 @@ func gitTest(t *testing.T, root string, args ...string) string {
 	}
 	return s
 }
+
+const testPCAP = "\x0a\x0d\x0d\x0a\x1c\x00\x00\x00\x4d\x3c\x2b\x1a\x01\x00\x00\x00\xff\xff\xff\xff\xff\xff\xff\xff\x1c\x00\x00\x00"
+
 func fixture(t *testing.T) (Options, string) {
 	t.Helper()
 	base := t.TempDir()
@@ -74,10 +77,13 @@ steps:
 	put(t, root, "data/experiments/host/host0001.md", spec)
 	put(t, root, "corpus.json", `{"cases":[{"id":"kirk0","expected_capture_count":1}]}`)
 	put(t, root, "index.json", `[{"id":"kirk0","captures":["kirk0.pcapng"]}]`)
+	if err := atomicJSON(filepath.Join(root, cataloguePath), catalogue{Version: 1, Captures: []capture{{Corpus: "kirk0", CaseID: "kirk0", CaptureID: "kirk0", Filename: "kirk0.pcapng", Bytes: int64(len(testPCAP)), SHA256: digest([]byte(testPCAP))}}}); err != nil {
+		t.Fatal(err)
+	}
 	gitTest(t, root, "add", ".")
 	gitTest(t, root, "commit", "-m", "fixture")
 	h := Host{Worker: "arrow-worker", Class: "arrow", Cores: 8, EvidenceRoot: filepath.Join(base, "evidence"), StageDir: filepath.Join(base, "stage"), CaptureRoot: filepath.Join(base, "captures"), DailyHours: 24, Reclaim: true, Corpora: map[string]Corpus{"kirk0": {Corpus: "corpus.json", Index: "index.json"}}}
-	put(t, h.CaptureRoot, "kirk0.pcapng", "fixture capture")
+	put(t, h.CaptureRoot, "kirk0.pcapng", testPCAP)
 	bin := filepath.Join(base, "bin")
 	put(t, bin, "lidar-state-estimation-baseline", `#!/bin/sh
 while [ "$#" -gt 0 ]; do

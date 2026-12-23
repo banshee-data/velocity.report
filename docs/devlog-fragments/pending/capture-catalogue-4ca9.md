@@ -1,0 +1,1 @@
+- Pinned the [23 first segments and Kirk0](../../../data/experiments/corpora/README.md) by byte count and SHA-256, resolved Arrow’s Ashbury link stub and added portable verification receipts. Made the D2 selection explicit in l5id0011 and blocked mismatched captures before a baseline or box replay could consume a retry.

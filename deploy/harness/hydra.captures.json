@@ -1,0 +1,16 @@
+{
+  "worker": "hydra",
+  "capture_root": "/Volumes/lidar/lidar/pcaps",
+  "capture_subdir": "s2",
+  "corpora": {
+    "d2-first-segment": {
+      "corpus": "data/experiments/corpora/first-segment-corpus.json",
+      "index": "data/experiments/corpora/first-segment-site-index.json"
+    },
+    "kirk-labelled": {
+      "corpus": "data/experiments/corpora/kirk-labelled-corpus.json",
+      "index": "data/experiments/corpora/kirk-labelled-site-index.json",
+      "capture_root": "/Volumes/lidar/lidar/pcaps"
+    }
+  }
+}
