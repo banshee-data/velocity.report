@@ -70,6 +70,47 @@ The December export joined 101 visits at 87 nodes across nine sources. Of these 
 group leaves 83 visits at 74 nodes, 47 wall agreements and seven kerb leads. Pine and Gough
 is a useful first comparison. Its three visits span all three levels of evidence.
 
+### Plan the next passes
+
+Choose **Plan next passes** after loading the review. Pick one of three extents per
+street, or skip a street. The planner uses the full audit even if the inspection
+view is filtered. Its default excludes the 18 conditional visits. Select a pass
+to highlight it and inspect the contribution of each crossing. **Fit plan** restores
+the overview. **Use shorter pass** offers the largest single reduction in survey
+distance that preserves the same newly paired nodes with the current choices.
+
+A node becomes paired when two distinct sources cover it. Two visits in one source
+count once. Each proposed pass adds one hypothetical source at each named node.
+The planner picks the largest number of new pairs, then repeats the calculation
+with that pass included. Ties favour more existing kerb leads, then more wall
+agreements and finally less distance. **Solo** gives the gain without earlier
+passes. At a shared crossing the map shows the selected pass's contribution.
+A first visit means there was no entry anywhere in this audit. A conditional-only
+node already has an entry whose placement is in doubt.
+
+For the [December audit](../lidar/operations/route-intersections-2026-12.md), the
+default plan gives these opportunities if every crossing yields a usable observation.
+
+| Corridor                              | Approximate length | New pairs alone | New pairs in order | First visits |
+| ------------------------------------- | -----------------: | --------------: | -----------------: | -----------: |
+| Gough between Broadway and Eddy       |            1.44 km |               9 |                  9 |            0 |
+| Broadway between Steiner and Franklin |            1.03 km |               2 |                  3 |            0 |
+| Lombard between Buchanan and Van Ness |            0.73 km |               2 |                  2 |            4 |
+
+The Broadway–Gough crossing would gain its first counted source on Gough and its
+second on Broadway. In total, 3 paired nodes could become 17. Of the 15 nodes added to
+the 74 with a counted source, 11 had only conditional evidence and four had none.
+Ending the Lombard survey at Laguna instead saves about 590 m and keeps the
+14 new pairs, giving up all four first visits. Counting the conditional group
+changes the full plan from 7 paired nodes to a possible 28.
+
+The map connects named crossings in survey order. Each pair needs a cached street
+line whose endpoints match within one metre in either order. Missing or ambiguous
+crossings disable that extent. Lengths sum straight distances between nodes,
+excluding transfers. Check access and direction separately. The audit can contain
+several sources from a single recording. Confirm distinct acquisitions, wall
+support and pose accuracy separately before relying on the map for localisation.
+
 ## Files it reads
 
 Everything is static, and there are no city-view endpoints:

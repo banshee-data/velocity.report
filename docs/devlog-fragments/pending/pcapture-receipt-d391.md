@@ -1,0 +1,1 @@
+- Separated [p-Capture socket reads and file writes](../../../tools/ipad-capture/README.md#distinguish-a-late-read-from-missing-packets) so a storage flush or five-minute file change could run while packets arrived. Added kernel arrival timestamps with a per-packet fallback, buffer and timing readings, and a missing-packet estimate that accounts for late arrivals.

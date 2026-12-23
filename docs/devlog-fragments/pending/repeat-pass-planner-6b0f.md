@@ -1,0 +1,1 @@
+- Added a [next pass planner](../../ui/city-view.md#plan-the-next-passes) to the private SLAM coverage map. Compare repeat opportunities on Gough, Broadway and Lombard, inspect the effect of uncertain visits and shorten a pass while retaining its repeat targets.

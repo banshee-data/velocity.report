@@ -337,6 +337,10 @@ times explicitly. Verify each corner by geometry, including the adjacent block a
 The first Lombard interval selected a stop after departure. Keep the original clip name and
 the inferred intersection in separate fields until review.
 
+The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
+angled drive's two apparent breaks. Check the packet sequence and sensor cadence
+before fitting motion, and retain receipt times to diagnose transport delays.
+
 1. Select a short frontage with stable wall planes, recesses, projections and blank controls.
    Measure independent check points, step depths, edges and heights. Include targets at 10, 20
    and 40 m at near-normal and oblique incidence. Record which areas are actually exposed.

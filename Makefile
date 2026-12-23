@@ -897,7 +897,8 @@ test-ios:
 	@set -eu; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
 		xcrun swiftc -swift-version 5 -O $(IOS_DIR)/App/PCAP.swift $(IOS_DIR)/App/PCAPNG.swift \
 			$(IOS_DIR)/App/CaptureStorage.swift $(IOS_DIR)/App/CaptureNetwork.swift $(IOS_DIR)/App/UDPRecorder.swift \
-			$(IOS_DIR)/App/PacketMonitor.swift \
+			$(IOS_DIR)/App/PacketMonitor.swift $(IOS_DIR)/App/PacketReceipt.swift \
+			$(IOS_DIR)/Tests/PacketReceiptSmoke.swift $(IOS_DIR)/Tests/RecorderBufferSmoke.swift \
 			$(IOS_DIR)/Tests/RecorderSmoke.swift $(IOS_DIR)/Tests/PCAPNGSmoke.swift \
 			-o "$$scratch/recorder-smoke"; "$$scratch/recorder-smoke"
 
@@ -1269,6 +1270,7 @@ PYTHON_TEST_PATHS = \
 	scripts/test_verify_embedded_docs_server.py \
 	scripts/test_update_packaging.py \
 	tools/route-slam/test_route_slam.py \
+	tools/route-slam/test_sensor_clock.py \
 	tools/s2-archive/test_audit_survey_boxes.py \
 	tools/s2-archive/test_backfill_track_peaks.py \
 	tools/s2-archive/test_export_static_pcaps.py \

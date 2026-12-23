@@ -15,6 +15,10 @@ struct CaptureStats {
     var writableBytes: UInt64?
     var timeToStop: TimeInterval?
     var sequence = SequenceStats()
+    var timing = ReceiptTiming()
+    var bufferedBytes = 0
+    var peakBufferedBytes = 0
+    var bufferCapacityBytes = 4 * 1024 * 1024
     var monitor = PacketMonitor()
     var discovery = CaptureDiscovery()
     var boundPorts: [UInt16] = []
@@ -36,20 +40,17 @@ enum CaptureUpdate {
     case finished(CaptureStats, URL?, String?)
 }
 
-/// One foreground run. All socket, file and counter access happens on one serial queue.
+/// The socket queue owns admission, counters and timing. Only the file queue
+/// touches CaptureWriter's file handles. Neither queue waits for the other.
 final class UDPRecorder {
-    private struct OpenPart {
-        let handle: FileHandle
-        let url: URL
-        let openedAt: UInt64
-        let writtenBefore: Int
-        let bytesBefore: Int
-    }
-
+    // Bound both the PCAP bytes and the per-batch dispatch overhead for tiny UDP payloads.
+    private static let maximumBatches = 4096
     private static let splitIntervalNanoseconds: UInt64 = 5 * 60 * 1_000_000_000
     private static let storageStop = "Capture stopped at the storage reserve."
     private static let batchLimit = 256 * 1024
     private let queue = DispatchQueue(label: "report.velocity.udp-capture", qos: .userInitiated)
+    private let files = DispatchQueue(label: "report.velocity.capture-files", qos: .userInitiated)
+    private let write: (FileHandle, Data) throws -> Void
     private let storageQueue = DispatchQueue(label: "report.velocity.capture-capacity", qos: .utility)
     private let socketClosures = DispatchGroup()
     private let trafficReport: ((PacketMonitor) -> Void)?
@@ -63,25 +64,23 @@ final class UDPRecorder {
     private var singleListeningPort: UInt16?
     private var timer: DispatchSourceTimer?
     private var trafficTimer: DispatchSourceTimer?
-    private var directory: URL?
-    private var run: CaptureRunName?
+    private var writer: CaptureWriter?
     private var runStartedAt: UInt64 = 0
     private var splitFiles = true
-    private var part: OpenPart?
-    private var unfinishedFile: URL?
-    private var latestSaved: URL?
+    private var openedAt: UInt64?
+    private var outstandingBatches = 0
+    private var checkpointPending = false
     private var stats = CaptureStats()
     private var lastSample = DispatchTime.now().uptimeNanoseconds
     private var lastCount = 0
     private var lastBytes = 0
     private var budget: UInt64 = 0
-    private var storageQueryPending = false
+    private var pendingCapacityCharge: UInt64?
     private var allocatedBytes: UInt64 = 0
     private var filter: CaptureFilter
     private var mode: CapturePayloadMode = .pandar40P
     private var recordingStream: CaptureStream?
     private var buffer = [UInt8](repeating: 0, count: PCAP.maximumUDPPayload)
-    private var batch = Data()
     private var finished = false
 
     private var minimumRecordBytes: UInt64 {
@@ -96,6 +95,8 @@ final class UDPRecorder {
         uptime: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
         wallTime: @escaping () -> Date = Date.init,
         timeZone: TimeZone = .autoupdatingCurrent,
+        bufferCapacityBytes: Int = 4 * 1024 * 1024,
+        write: @escaping (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) },
         initialFilter: CaptureFilter = CaptureFilter(),
         trafficReport: ((PacketMonitor) -> Void)? = nil,
         sealedPartReport: ((SealedCapturePart) -> Void)? = nil,
@@ -111,7 +112,8 @@ final class UDPRecorder {
         self.sealedPartReport = sealedPartReport
         stats.monitor = monitor
         stats.discovery = discovery
-        batch.reserveCapacity(Self.batchLimit)
+        stats.bufferCapacityBytes = bufferCapacityBytes
+        self.write = write
     }
 
     deinit {
@@ -151,7 +153,7 @@ final class UDPRecorder {
 
     func setPreviewFilter(_ filter: CaptureFilter) {
         queue.async {
-            guard !self.finished, self.run == nil else { return }
+            guard !self.finished, self.writer == nil else { return }
             self.applyFilter(filter)
             if !self.readers.isEmpty { self.report(.preview(self.stats)) }
         }
@@ -170,7 +172,7 @@ final class UDPRecorder {
         mode: CapturePayloadMode = .pandar40P
     ) {
         queue.async {
-            guard !self.finished, !self.readers.isEmpty, self.run == nil else { return }
+            guard !self.finished, !self.readers.isEmpty, self.writer == nil else { return }
             do { try self.prepareCapture(directory, splitFiles: splitFiles, filter: filter, mode: mode) }
             catch { self.finish(failure: error.localizedDescription) }
         }
@@ -242,6 +244,7 @@ final class UDPRecorder {
             throw CaptureError.system("Set nonblocking mode")
         }
 
+        PacketReceipt.enableTimestamps(fd: fd)
         // Darwin may cap SO_RCVBUF. Try progressively smaller grants; disk stalls
         // can still overflow the kernel buffer, so the mirrored comparison is required.
         for capacity: Int32 in [1024 * 1024, 512 * 1024, 256 * 1024] {
@@ -275,168 +278,167 @@ final class UDPRecorder {
         }
         self.mode = mode
         applyFilter(CaptureFilter(port: port, source: filter.source))
-        try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
-        stats.updateStorage(try capacity(documents))
-        budget = stats.writableBytes ?? 0
-        guard budget >= UInt64(PCAP.header.count) + minimumRecordBytes else {
-            throw CaptureError("Free more device storage before starting a capture.")
-        }
-        let now = uptime()
         let run = CaptureRunName(startedAt: wallTime(), mode: mode)
         let directory = CaptureStorage.dayDirectory(for: run.startedAt, in: documents, timeZone: timeZone)
-        try CaptureStorage.prepare(directory)
-        self.run = run
-        self.runStartedAt = now
-        self.directory = directory
+        let writer = CaptureWriter(
+            run: run, directory: directory, mode: mode, sealedPartReport: sealedPartReport, write: write
+        )
+        self.writer = writer
         self.splitFiles = splitFiles
-        try openPart(run.part(1, in: directory), at: now)
-        stats.recordingStartedAt = run.startedAt
-        lastBytes = stats.bytes
-        lastSample = DispatchTime.now().uptimeNanoseconds
-        report(.listening(stats))
-    }
-
-    private func openPart(_ temp: URL, at now: UInt64) throws {
-        let header = mode == .pandar40P ? PCAP.header : PCAP.udpHeader
-        let bytesBefore = stats.bytes
-        try header.write(to: temp, options: .withoutOverwriting)
-        unfinishedFile = temp
-        accountForWrite(PCAP.header.count)
-        let handle = try FileHandle(forWritingTo: temp)
-        part = OpenPart(handle: handle, url: temp, openedAt: now, writtenBefore: stats.written, bytesBefore: bytesBefore)
-        try handle.seekToEnd()
-        try CaptureStorage.checkpoint(handle)
-        try CaptureStorage.syncDirectory(temp.deletingLastPathComponent())
+        let required = UInt64(PCAP.header.count) + minimumRecordBytes
+        // Remain in preview until the initial header has been made durable.
+        files.async {
+            var reading: CaptureCapacity?
+            let progress = writer.perform { file in
+                try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+                let space = try self.capacity(documents)
+                reading = space
+                guard CaptureStorage.usableBytes(space.recordingBytes) >= required else {
+                    throw CaptureError("Free more device storage before starting a capture.")
+                }
+                try CaptureStorage.prepare(directory)
+                try file.openPart()
+            }
+            self.queue.async { [reading] in
+                guard !self.finished else { return }
+                self.stats.updateStorage(reading)
+                self.apply(progress)
+                guard !self.finished else { return }
+                self.budget = self.stats.writableBytes ?? 0
+                self.reserve(PCAP.header.count)
+                self.runStartedAt = self.uptime()
+                self.openedAt = self.runStartedAt
+                self.stats.recordingStartedAt = self.wallTime()
+                self.lastBytes = self.stats.bytes
+                self.lastSample = DispatchTime.now().uptimeNanoseconds
+                self.report(.listening(self.stats))
+            }
+        }
     }
 
     private func reachedBoundary(at now: UInt64) -> Bool {
-        guard splitFiles, let part else { return false }
-        return now - part.openedAt >= Self.splitIntervalNanoseconds
-    }
-
-    private func closePart(preservingPartial: Bool = false) throws {
-        guard let part else { return }
-        self.part = nil
-        do { try CaptureStorage.checkpoint(part.handle) }
-        catch {
-            try? part.handle.close()
-            throw error
-        }
-        stats.checkpointed = stats.written
-        try part.handle.close()
-        if preservingPartial { return }
-        let packetCount = stats.written - part.writtenBefore
-        let sealed: SealedCapturePart?
-        if packetCount > 0 {
-            let saved = part.url.deletingPathExtension().appendingPathExtension("pcap")
-            try FileManager.default.moveItem(at: part.url, to: saved)
-            latestSaved = saved
-            stats.completedParts += 1
-            sealed = SealedCapturePart(url: saved, byteCount: UInt64(stats.bytes - part.bytesBefore), packetCount: packetCount)
-        } else {
-            try FileManager.default.removeItem(at: part.url)
-            stats.bytes -= PCAP.header.count
-            budget += UInt64(PCAP.header.count)
-            stats.availableToRecordBytes = stats.availableToRecordBytes.map { $0 + UInt64(PCAP.header.count) }
-            stats.writableBytes = budget
-            sealed = nil
-        }
-        unfinishedFile = nil
-        try CaptureStorage.syncDirectory(part.url.deletingLastPathComponent())
-        if let sealed { sealedPartReport?(sealed) }
+        guard splitFiles, let openedAt else { return false }
+        return now - openedAt >= Self.splitIntervalNanoseconds
     }
 
     private func receive(fd: Int32, destination: UInt32, port: UInt16) {
         guard !finished else { return }
+        var batch = Data()
         var pending = 0
-        do {
-            for _ in 0..<128 {
-                var sender = sockaddr_in()
-                var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-                let size = withUnsafeMutablePointer(to: &sender) { senderPointer in
-                    senderPointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
-                        buffer.withUnsafeMutableBytes {
-                            recvfrom(fd, $0.baseAddress, $0.count, 0, socketAddress, &length)
-                        }
-                    }
-                }
-                if size < 0 {
-                    if errno == EINTR { continue }
-                    if errno != EAGAIN && errno != EWOULDBLOCK {
-                        let error = CaptureError.system("Receive UDP")
-                        try writeBatch(&pending)
-                        throw error
-                    }
-                    break
-                }
-                let timestamp = Date()
-                let stream = CaptureStream(source: UInt32(bigEndian: sender.sin_addr.s_addr), port: port)
-                stats.discovery.observe(stream, at: timestamp)
-                let selected = filter.matches(stream) && (recordingStream == nil || recordingStream == stream)
-                if selected { stats.monitor.observe(bytes: size, at: timestamp, recording: run != nil) }
-                guard let run, let directory else { continue }
-                guard selected, mode == .udp || Pandar40P.isPointPacket(buffer, count: size)
-                else {
-                    stats.ignored += 1
-                    continue
-                }
-                let now = uptime()
-                if reachedBoundary(at: now) {
-                    try writeBatch(&pending)
-                    try closePart()
-                }
-                if part == nil {
-                    guard budget >= UInt64(PCAP.header.count) + minimumRecordBytes else {
-                        finish(note: Self.storageStop)
-                        return
-                    }
-                    try openPart(run.part(stats.completedParts + 1, in: directory), at: now)
-                }
-                let recordLength = PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + size
-                if batch.count + recordLength > Self.batchLimit { try writeBatch(&pending) }
-                guard budget >= UInt64(batch.count) + UInt64(recordLength) else {
-                    try writeBatch(&pending)
-                    finish(note: Self.storageStop)
+        for _ in 0..<128 {
+            let receipt = PacketReceipt.receive(fd: fd, buffer: &buffer)
+            let size = receipt.size
+            if size < 0 {
+                if receipt.error == EINTR { continue }
+                if receipt.error != EAGAIN && receipt.error != EWOULDBLOCK {
+                    let error = CaptureError("Receive UDP: \(String(cString: strerror(receipt.error)))")
+                    submit(batch, count: pending)
+                    finish(failure: error.localizedDescription)
                     return
                 }
-                recordingStream = stream
-                stats.received += 1
-                stats.health.observe(at: timestamp)
-                if mode == .pandar40P { stats.sequence.observe(Pandar40P.sequence(buffer, count: size)) }
-                let epoch = timestamp.timeIntervalSince1970
-                let seconds = epoch.rounded(.down)
-                PCAP.append(
-                    to: &batch, payload: buffer[..<size],
-                    seconds: UInt32(clamping: Int64(seconds)), micros: UInt32((epoch - seconds) * 1_000_000),
-                    source: stream.source, destination: destination,
-                    sourcePort: UInt16(bigEndian: sender.sin_port), destinationPort: port
-                )
-                pending += 1
+                break
             }
-            try writeBatch(&pending)
-            if run != nil && budget < minimumRecordBytes {
+            let timestamp = receipt.dequeued
+            let stream = CaptureStream(source: UInt32(bigEndian: receipt.sender.sin_addr.s_addr), port: port)
+            stats.discovery.observe(stream, at: timestamp)
+            let selected = filter.matches(stream) && (recordingStream == nil || recordingStream == stream)
+            let recording = stats.recordingStartedAt != nil
+            if selected { stats.monitor.observe(bytes: size, at: timestamp, recording: recording) }
+            guard recording, let writer else { continue }
+            guard selected, mode == .udp || Pandar40P.isPointPacket(buffer, count: size)
+            else {
+                stats.ignored += 1
+                continue
+            }
+            let now = uptime()
+            let recordLength = PCAP.recordHeaderSize + PCAP.ethernetUDPHeaderSize + size
+            let split = reachedBoundary(at: now)
+            if split || batch.count + recordLength > Self.batchLimit {
+                submit(batch, count: pending)
+                batch = Data()
+                pending = 0
+            }
+            if split { seal(writer) }
+
+            // Reserve the header and whole record before admission. Backlog
+            // includes the batch being assembled and the write in progress.
+            let needed = recordLength + (openedAt == nil ? PCAP.header.count : 0)
+            guard budget >= UInt64(needed) else {
+                submit(batch, count: pending)
                 finish(note: Self.storageStop)
+                return
             }
-        } catch {
-            finish(failure: error.localizedDescription)
+            guard stats.bufferedBytes + recordLength <= stats.bufferCapacityBytes,
+                outstandingBatches < Self.maximumBatches
+            else {
+                submit(batch, count: pending)
+                finish(note: "Capture stopped because the write buffer filled.")
+                return
+            }
+            if openedAt == nil { openedAt = now }
+            reserve(needed)
+            stats.bufferedBytes += recordLength
+            stats.peakBufferedBytes = max(stats.peakBufferedBytes, stats.bufferedBytes)
+            recordingStream = stream
+            stats.received += 1
+            stats.timing.observe(receipt)
+            stats.health.observe(at: timestamp)
+            if mode == .pandar40P { stats.sequence.observe(Pandar40P.sequence(buffer, count: size)) }
+            PCAP.append(
+                to: &batch, payload: buffer[..<size],
+                seconds: receipt.seconds, micros: receipt.micros,
+                source: stream.source, destination: destination,
+                sourcePort: UInt16(bigEndian: receipt.sender.sin_port), destinationPort: port
+            )
+            pending += 1
+        }
+        submit(batch, count: pending)
+        if stats.recordingStartedAt != nil && budget < minimumRecordBytes { finish(note: Self.storageStop) }
+    }
+
+    private func submit(_ batch: Data, count: Int) {
+        guard let writer, count > 0 else { return }
+        outstandingBatches += 1
+        let bytes = batch.count
+        files.async {
+            let progress = writer.perform { try $0.append(batch, count: count) }
+            self.queue.async {
+                self.outstandingBatches -= 1
+                self.stats.bufferedBytes -= bytes
+                self.apply(progress)
+            }
         }
     }
 
-    private func writeBatch(_ pending: inout Int) throws {
-        guard let part, pending > 0 else { return }
-        do { try part.handle.write(contentsOf: batch) }
-        catch { throw CaptureError("Write failed: \(error.localizedDescription)") }
-        accountForWrite(batch.count)
-        stats.written += pending
-        pending = 0
-        batch.removeAll(keepingCapacity: true)
+    private func seal(_ writer: CaptureWriter) {
+        openedAt = nil
+        files.async {
+            let progress = writer.perform { try $0.closePart() }
+            self.queue.async { self.apply(progress) }
+        }
     }
 
-    private func accountForWrite(_ bytes: Int) {
+    private func apply(_ progress: CaptureWriter.Progress) {
+        // The first part can expire empty. Closing it returns its header.
+        if progress.bytes < stats.bytes, stats.recordingStartedAt != nil {
+            let refund = UInt64(stats.bytes - progress.bytes)
+            allocatedBytes -= refund
+            budget += refund
+            stats.availableToRecordBytes = stats.availableToRecordBytes.map { $0 + refund }
+            stats.writableBytes = budget
+        }
+        stats.bytes = progress.bytes
+        stats.written = progress.written
+        stats.checkpointed = progress.checkpointed
+        stats.completedParts = progress.completedParts
+        if let problem = progress.failure { finish(failure: problem) }
+    }
+
+    private func reserve(_ bytes: Int) {
         budget -= UInt64(bytes)
         allocatedBytes += UInt64(bytes)
+        pendingCapacityCharge? += UInt64(bytes)
         stats.availableToRecordBytes = stats.availableToRecordBytes.map { $0 - min($0, UInt64(bytes)) }
-        stats.bytes += bytes
         stats.writableBytes = budget
     }
 
@@ -445,21 +447,12 @@ final class UDPRecorder {
         let wallTime = Date()
         stats.monitor.advance(to: wallTime)
         stats.discovery.expire(at: wallTime)
-        guard run != nil, let directory else {
-            report(.preview(stats))
+        guard let writer, stats.recordingStartedAt != nil else {
+            if writer == nil { report(.preview(stats)) }
             return
         }
-        do {
-            if reachedBoundary(at: uptime()) { try closePart() }
-            if let part, stats.written != stats.checkpointed {
-                try CaptureStorage.checkpoint(part.handle)
-                stats.checkpointed = stats.written
-            }
-        } catch {
-            finish(failure: error.localizedDescription)
-            return
-        }
-        refreshCapacity(in: directory)
+        if reachedBoundary(at: uptime()) { seal(writer) }
+        refreshCapacity(in: writer.directory)
         let now = DispatchTime.now().uptimeNanoseconds
         let seconds = Double(now - lastSample) / 1_000_000_000
         let bytesPerSecond = Double(max(0, stats.bytes - lastBytes)) / seconds
@@ -473,23 +466,36 @@ final class UDPRecorder {
             finish(note: Self.storageStop)
             return
         }
-        report(.statistics(stats))
+        // A stalled writer must not accumulate an unbounded timer backlog.
+        if checkpointPending {
+            report(.statistics(stats))
+            return
+        }
+        checkpointPending = true
+        files.async {
+            let progress = writer.perform { try $0.checkpoint() }
+            self.queue.async {
+                self.checkpointPending = false
+                self.apply(progress)
+                if !self.finished { self.report(.statistics(self.stats)) }
+            }
+        }
     }
 
     private func refreshCapacity(in directory: URL) {
-        guard !storageQueryPending else { return }
-        storageQueryPending = true
-        let allocatedBeforeQuery = allocatedBytes
+        guard pendingCapacityCharge == nil else { return }
+        // Debit outstanding reservations and anything admitted during the
+        // query. A concurrent header refund must not cancel a later charge.
+        pendingCapacityCharge = allocatedBytes - UInt64(stats.bytes)
         // The system capacity query can block. Keep it off the socket queue.
         storageQueue.async { [weak self, capacity] in
             let result = Result { try capacity(directory) }
             self?.queue.async { [weak self] in
-                guard let self, !self.finished else { return }
-                self.storageQueryPending = false
+                guard let self, !self.finished, let reserved = self.pendingCapacityCharge else { return }
+                self.pendingCapacityCharge = nil
                 switch result {
                 case .success(let reading):
-                    // Charge subsequent writes even if the reading already includes some of them.
-                    self.stats.updateStorage(reading, bytesWrittenSinceQuery: self.allocatedBytes - allocatedBeforeQuery)
+                    self.stats.updateStorage(reading, bytesWrittenSinceQuery: reserved)
                     self.budget = self.stats.writableBytes ?? 0
                     if self.budget < self.minimumRecordBytes { self.finish(note: Self.storageStop) }
                 case .failure(let error):
@@ -507,28 +513,154 @@ final class UDPRecorder {
         trafficTimer?.cancel()
         trafficTimer = nil
         stats.monitor.pause(at: Date())
-
-        let stoppedAt = uptime()
-        var problem = failure
-        do { try closePart(preservingPartial: failure != nil) }
-        catch { problem = problem ?? "Could not finalise file: \(error.localizedDescription)" }
-        let output = unfinishedFile ?? latestSaved
-        if let run, let directory, output != nil {
-            let parts = stats.completedParts + (unfinishedFile == nil ? 0 : 1)
-            do {
-                try run.saveSummary(elapsed: Double(stoppedAt - runStartedAt) / 1_000_000_000, parts: parts, in: directory)
-            } catch {
-                problem = problem ?? "Could not save the run duration. The PCAP files are in Captures."
-            }
-        } else if run != nil && problem == nil {
-            problem = mode == .pandar40P ? "No Hesai point packets received." : "No matching UDP datagrams received."
-        }
-        if let directory, output == nil { try? CaptureStorage.removeEmptyDay(directory) }
-        stats.packetsPerSecond = 0
-        stats.timeToStop = nil
-        let result = CaptureUpdate.finished(stats, output, problem ?? note)
         readers.forEach { $0.cancel() }
         readers.removeAll()
+        guard let writer else {
+            publishFinish(output: nil, message: failure ?? note)
+            return
+        }
+        // Commit the duration at stop, before draining the FIFO. The final
+        // callback follows all progress updates, even after a write failure.
+        let elapsed = stats.recordingStartedAt == nil ? 0 : Double(uptime() - runStartedAt) / 1_000_000_000
+        files.async {
+            let (progress, output) = writer.finish(elapsed: elapsed, failure: failure)
+            self.queue.async {
+                self.apply(progress)
+                self.publishFinish(output: output, message: progress.failure ?? note)
+            }
+        }
+    }
+
+    private func publishFinish(output: URL?, message: String?) {
+        stats.packetsPerSecond = 0
+        stats.timeToStop = nil
+        let result = CaptureUpdate.finished(stats, output, message)
         socketClosures.notify(queue: queue) { [report] in report(result) }
+    }
+}
+
+/// Mutable only on the FIFO file queue. Its progress goes back to the socket
+/// queue by value. A failed write permanently fences off all subsequent batches.
+private final class CaptureWriter {
+    struct Progress {
+        var written = 0
+        var bytes = 0
+        var checkpointed = 0
+        var completedParts = 0
+        var failure: String?
+    }
+
+    private struct OpenPart {
+        let handle: FileHandle
+        let url: URL
+        let writtenBefore: Int
+        let bytesBefore: Int
+    }
+
+    let run: CaptureRunName
+    let directory: URL
+    private let mode: CapturePayloadMode
+    private let sealedPartReport: ((SealedCapturePart) -> Void)?
+    private let write: (FileHandle, Data) throws -> Void
+    private var part: OpenPart?
+    private var unfinishedFile: URL?
+    private var latestSaved: URL?
+    private(set) var progress = Progress()
+
+    init(
+        run: CaptureRunName, directory: URL, mode: CapturePayloadMode,
+        sealedPartReport: ((SealedCapturePart) -> Void)?,
+        write: @escaping (FileHandle, Data) throws -> Void
+    ) {
+        self.run = run
+        self.directory = directory
+        self.mode = mode
+        self.sealedPartReport = sealedPartReport
+        self.write = write
+    }
+
+    func perform(_ operation: (CaptureWriter) throws -> Void) -> Progress {
+        if progress.failure == nil {
+            do { try operation(self) }
+            catch { progress.failure = error.localizedDescription }
+        }
+        return progress
+    }
+
+    func openPart() throws {
+        let temp = run.part(progress.completedParts + 1, in: directory)
+        let header = mode == .pandar40P ? PCAP.header : PCAP.udpHeader
+        let bytesBefore = progress.bytes
+        try header.write(to: temp, options: .withoutOverwriting)
+        unfinishedFile = temp
+        progress.bytes += header.count
+        let handle = try FileHandle(forWritingTo: temp)
+        part = OpenPart(handle: handle, url: temp, writtenBefore: progress.written, bytesBefore: bytesBefore)
+        try handle.seekToEnd()
+        try CaptureStorage.checkpoint(handle)
+        try CaptureStorage.syncDirectory(directory)
+    }
+
+    func append(_ batch: Data, count: Int) throws {
+        if part == nil { try openPart() }
+        guard let part else { throw CaptureError("No open capture file.") }
+        do { try write(part.handle, batch) }
+        catch { throw CaptureError("Write failed: \(error.localizedDescription)") }
+        progress.bytes += batch.count
+        progress.written += count
+    }
+
+    func checkpoint() throws {
+        if let part, progress.written != progress.checkpointed {
+            try CaptureStorage.checkpoint(part.handle)
+            progress.checkpointed = progress.written
+        }
+    }
+
+    func closePart(preservingPartial: Bool = false) throws {
+        guard let part else { return }
+        self.part = nil
+        do { try CaptureStorage.checkpoint(part.handle) }
+        catch {
+            try? part.handle.close()
+            throw error
+        }
+        progress.checkpointed = progress.written
+        try part.handle.close()
+        if preservingPartial { return }
+        let packetCount = progress.written - part.writtenBefore
+        let sealed: SealedCapturePart?
+        if packetCount > 0 {
+            let saved = part.url.deletingPathExtension().appendingPathExtension("pcap")
+            try FileManager.default.moveItem(at: part.url, to: saved)
+            latestSaved = saved
+            progress.completedParts += 1
+            sealed = SealedCapturePart(url: saved, byteCount: UInt64(progress.bytes - part.bytesBefore), packetCount: packetCount)
+        } else {
+            try FileManager.default.removeItem(at: part.url)
+            progress.bytes -= PCAP.header.count
+            sealed = nil
+        }
+        unfinishedFile = nil
+        try CaptureStorage.syncDirectory(directory)
+        if let sealed { sealedPartReport?(sealed) }
+    }
+
+    func finish(elapsed: TimeInterval, failure: String?) -> (Progress, URL?) {
+        progress.failure = progress.failure ?? failure
+        do { try closePart(preservingPartial: progress.failure != nil) }
+        catch { progress.failure = progress.failure ?? "Could not finalise file: \(error.localizedDescription)" }
+        let output = unfinishedFile ?? latestSaved
+        if output != nil {
+            let parts = progress.completedParts + (unfinishedFile == nil ? 0 : 1)
+            do { try run.saveSummary(elapsed: elapsed, parts: parts, in: directory) }
+            catch { progress.failure = progress.failure ?? "Could not save the run duration. The PCAP files are in Captures." }
+        } else {
+            if progress.failure == nil {
+                progress.failure = mode == .pandar40P ? "No Hesai point packets received." : "No matching UDP datagrams received."
+            }
+            try? CaptureStorage.removeEmptyDay(directory)
+        }
+        return (progress, output)
     }
 }

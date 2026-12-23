@@ -183,6 +183,8 @@ The [IMU-free drive study](docs/lidar/operations/route-facade-passes-2026-12.md)
 repeatable façade coverage at several grid sizes and includes the angled Pandar40P recording.
 The [intersection follow-up](docs/lidar/operations/route-intersections-2026-12.md)
 checks the parked intervals, street identities and motion estimates behind those measurements.
+The [sensor clock review](docs/lidar/operations/route-sensor-clock.md) traces two apparent
+breaks in the drive to the timing test and recovers 538 rotations.
 
 ## Quick start
 

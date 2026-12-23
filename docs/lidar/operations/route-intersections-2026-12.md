@@ -414,6 +414,9 @@ five LAS visits. Keep the street identity provisional.
 
 ### Across the two clock gaps
 
+The [sensor clock follow-up](route-sensor-clock.md) recovered the intervening
+rotations in both cases. The trials below retain the original arrival clock.
+
 Return to the six original files. Both resets span 0.40 s, after indices 410 and 2,776.
 Use three disjoint pairs of nearby rotations, from nearest to furthest, with an adjacent
 previous rotation for deskew within each leg. Compute each relative transform in both
