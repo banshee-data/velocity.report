@@ -12,25 +12,41 @@ from replay import digest
 from road_motion import integrate
 
 
-def street_lines(directory, origin):
+def street_records(directory, layers):
     lines, hashes = {}, {}
     for path in sorted(directory.glob("*.json")):
         hashes[path.name] = digest(path)
         for segment in read(path)["segments"]:
-            if segment["active"] and segment["layer"] == "STREETS":
-                lines[segment["cnn"]] = segment["lines"]
-    roads = []
-    for rings in lines.values():
+            if segment["active"] and segment["layer"] in layers:
+                lines[segment["cnn"]] = segment
+    return lines, hashes
+
+
+def local_roads(lines, origin):
+    return {
+        key: (
+            segment.get("streetname", ""),
+            [xy(ring, origin) for ring in segment["lines"] if len(ring) >= 2],
+        )
+        for key, segment in lines.items()
+    }
+
+
+def road_segments(records):
+    roads, labels = [], []
+    for name, rings in records.values():
         for ring in rings:
-            if len(ring) < 2:
-                continue
-            p = xy(ring, origin)
-            roads.extend(zip(p[:-1], p[1:]))
-    segments = np.array(roads)
-    return (
-        segments[np.linalg.norm(segments[:, 0] - segments[:, 1], axis=1) > 0.1],
-        hashes,
-    )
+            roads.extend(zip(ring[:-1], ring[1:]))
+            labels.extend([name] * (len(ring) - 1))
+    segments = np.asarray(roads).reshape(-1, 2, 2)
+    keep = np.linalg.norm(segments[:, 0] - segments[:, 1], axis=1) > 0.1
+    return segments[keep], np.asarray(labels)[keep]
+
+
+def street_lines(directory, origin, layers=("STREETS",)):
+    lines, hashes = street_records(directory, layers)
+    roads, _ = road_segments(local_roads(lines, origin))
+    return roads, hashes
 
 
 class Network:
@@ -238,7 +254,9 @@ if __name__ == "__main__":
     settings = read(a.config.with_name("intersections.json"))
     cfg = read(a.config)
     roads, hashes = street_lines(
-        a.volume / settings["reference"] / "streets/l13", settings["origin"]
+        a.volume / settings["reference"] / "streets/l13",
+        settings["origin"],
+        cfg.get("layers", ["STREETS"]),
     )
     print(len(roads), len(hashes), flush=True)
     net = Network(roads, cfg)

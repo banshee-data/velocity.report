@@ -181,6 +181,8 @@ The [angled replay](docs/lidar/operations/route-map-anchors-2026-12.md) uses the
 as optional map constraints and checks the resulting route at withheld crossings.
 The [station search](docs/lidar/operations/route-station-checks.md) compares moving scans
 with placed Gerardus captures and keeps rejected locations off the map.
+The [JFK and Sunset check](docs/lidar/operations/route-park-check.md) compares the
+recorded turns with the park roads and shows how far the fit holds.
 The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
 Gerardus trajectories, handovers and mapped wall coverage by height.
 The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed

@@ -1,0 +1,17 @@
+{
+  "layers": ["STREETS", "PARKS"],
+  "min_path_m": 80,
+  "turn_deg": 40,
+  "max_pivots": 3,
+  "yaw_errors_deg": [-6, -4, -2, -1, 0, 1, 2, 4, 6],
+  "coarse_samples": 60,
+  "grid_m": 4,
+  "sigma_m": 9,
+  "keep": 60,
+  "sample_m": 8,
+  "max_distance_m": 10,
+  "min_fraction": 0.85,
+  "min_margin": 0.15,
+  "split_m": 1500,
+  "max_difference_m": 20
+}

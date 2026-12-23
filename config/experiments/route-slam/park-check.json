@@ -1,0 +1,14 @@
+{
+  "review_sha256": "1835c0e33ba82cf7a87b1bbeb0b6d4ee4cd024cbae7bc7e23d6f36bb74db000b",
+  "leg": 3,
+  "turn_s": [857, 1120, 1181, 1246],
+  "jfk": [7541000, 7542000, 1798000, 12983000, 1800000, 7544000],
+  "chain": [3883000, 3884000, 3885000],
+  "mlk": [-11995000, -11994000],
+  "roads": ["JOHN F KENNEDY DR", "SUNSET BLVD"],
+  "spacing_m": 8,
+  "trim_m": 25,
+  "near_m": 250,
+  "radius_m": 10,
+  "blind_s": [1018, 1330]
+}

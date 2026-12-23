@@ -342,6 +342,9 @@ The [station search](../lidar/operations/route-station-checks.md) found no confi
 the angled recording. At the next pass, record at least three recognisable station visits
 on one continuous leg. Reserve the middle crossing before fitting and check the measured
 offset to the moving sensor at that time.
+The [JFK and Sunset check](../lidar/operations/route-park-check.md) suggests where
+to collect these observations. Check the western park turns against controls at
+Transverse and farther down Sunset before accepting a location.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence
