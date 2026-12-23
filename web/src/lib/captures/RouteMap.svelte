@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { getLocatedClips } from '#lib/api.js';
 	import type * as Leaflet from 'leaflet';
@@ -11,25 +11,30 @@
 	import { geographic, interpolate, type RouteLeg } from './routeFit';
 	import type { Pose } from '#lib/align/pose.js';
 	import type { CrossingReview } from './crossings';
+	import { layers } from './outlines';
 
 	let {
 		ms,
 		legs,
 		baseline,
+		roadFit,
 		crossingsReview,
 		points,
 		selected,
 		cloud,
+		sensorHeight,
 		pick,
 		seek
 	}: {
 		ms: number;
 		legs?: RouteLeg[];
-		baseline?: RouteLeg;
+		baseline?: RouteLeg[];
+		roadFit: boolean;
 		crossingsReview?: CrossingReview;
 		points: Anchor[];
 		selected?: Pose;
 		cloud?: Cloud;
+		sensorHeight?: number;
 		pick: (lat: number, lon: number, label?: string) => void;
 		seek: (ms: number) => void;
 	} = $props();
@@ -199,7 +204,7 @@
 		for (const leg of legs ?? []) {
 			const fit = leg.fit;
 			if (!fit) continue;
-			const reference = baseline?.number === leg.number ? baseline.fit : undefined;
+			const reference = baseline?.find((b) => b.number === leg.number)?.fit;
 			const layers = [
 				...(baseline && !reference
 					? []
@@ -209,7 +214,7 @@
 								origin: reference?.origin ?? fit.origin,
 								color: '#bb550c',
 								dashArray: '7 6',
-								label: reference ? 'Crossings only' : 'Before fit'
+								label: reference ? (roadFit ? 'Outlines' : 'Crossings only') : 'Before fit'
 							}
 						]),
 				{
@@ -217,7 +222,7 @@
 					origin: fit.origin,
 					color: '#00796e',
 					dashArray: undefined,
-					label: baseline ? 'With outlines' : 'Anchored'
+					label: roadFit ? 'Outlines + edges' : baseline ? 'With outlines' : 'Anchored'
 				}
 			];
 			for (const layer of layers) {
@@ -274,9 +279,13 @@
 				color: 'white',
 				fillColor: p.checkOnly
 					? '#be3653'
-					: crossingsReview && p.kind === 'position'
-						? '#8144ad'
-						: '#174d96',
+					: crossingsReview && 'counts' in p
+						? 'halfWidth' in p
+							? '#9e5a07'
+							: '#087c93'
+						: crossingsReview && p.kind === 'position'
+							? '#8144ad'
+							: '#174d96',
 				weight: 2,
 				fillOpacity: 1,
 				bubblingMouseEvents: false
@@ -313,6 +322,27 @@
 		};
 	});
 	const drawBuildings = $derived(buildings && zoom >= 16);
+	let boundaries = $state(true);
+	const drawEdges = $derived(boundaries && zoom >= 16);
+	$effect(() => {
+		const edges = crossingsReview?.outlines?.edges;
+		if (!map || !L || !edges || !drawEdges) return;
+		const group = L.layerGroup().addTo(map);
+		for (const key of layers) {
+			if (!edges.lines[key].length) continue;
+			L.polyline(edges.lines[key], {
+				color: key === 'ISLANDS' ? '#9c6b12' : '#08829d',
+				weight: 1.6,
+				opacity: 0.85,
+				dashArray: key === 'CURBS_ALT' ? '4 3' : undefined,
+				interactive: false,
+				pane: 'footprints'
+			}).addTo(group);
+		}
+		return () => {
+			group.remove();
+		};
+	});
 	$effect(() => {
 		if (!map || !L || !drawBuildings || !crossingsReview?.outlines?.buildings.length) return;
 		const footprints = L.polyline(crossingsReview.outlines.buildings, {
@@ -328,15 +358,22 @@
 	});
 	const placed = $derived(legs?.filter((l) => l.fit) ?? []);
 	$effect(() => {
-		if (!map || !L || !crossingsReview || !points.length) return;
-		focusCrossings(points);
+		if (!map || !L || !crossingsReview) return;
+		// A link to an exact crossing should open at street scale. Keep the
+		// operator's zoom and position when switching the fit at that time.
+		untrack(() => {
+			const current = points.find((p) => p.ms === ms);
+			if (points.length) focusCrossings(current ? [current] : points);
+		});
 	});
 	$effect(() => {
 		if (!map || !L || !crossingsReview) return;
 		const p = points.find((p) => p.ms === ms);
 		if (!p) return;
 		const r = placed.flatMap((l) => l.residuals).find((r) => r.pick.ms === p.ms);
-		const original = baseline?.residuals.find((e) => e.pick.ms === ms && e.pick.checkOnly);
+		const original = baseline
+			?.flatMap((b) => b.residuals)
+			.find((e) => e.pick.ms === ms && e.pick.checkOnly);
 		const title =
 			p.label +
 			(r
@@ -485,7 +522,7 @@
 	<div class="host" bind:this={host}></div>
 	{#if map && projection && projected}
 		<div class="scan" use:scanLayer={map}>
-			<CloudView {cloud} overlay={projection} heading={projected.headingDeg} />
+			<CloudView {cloud} {sensorHeight} overlay={projection} heading={projected.headingDeg} />
 		</div>{/if}
 	<div class="buttons">
 		<button
@@ -512,13 +549,24 @@
 		<label><input type="checkbox" bind:checked={project} /> Project scan</label>
 	</div>
 	{#if placed.length}<div class="guide trace">
-			━ {baseline ? 'With outlines' : 'Anchored'} · Click line to seek
+			━ {roadFit ? 'Outlines + edges' : baseline ? 'With outlines' : 'Anchored'} · Click line to seek
 		</div>{:else if !selected}<div class="guide">Click to place the sensor at this time</div>{/if}
 </div>
 <div class="sources">
 	{#if placed.length}<label class="raw">
-			<input type="checkbox" bind:checked={before} /> ┅ {baseline ? 'Crossings only' : 'Before fit'}
+			<input type="checkbox" bind:checked={before} /> ┅ {roadFit
+				? 'Outlines'
+				: baseline
+					? 'Crossings only'
+					: 'Before fit'}
 		</label>{/if}
+	{#if crossingsReview?.outlines?.edges}
+		<label>
+			<input type="checkbox" bind:checked={boundaries} /> Kerbs & islands{zoom < 16
+				? ' · Zoom in'
+				: ''}
+		</label>
+	{/if}
 	{#if crossingsReview?.outlines?.buildings.length}
 		<label>
 			<input type="checkbox" bind:checked={buildings} /> Building outlines{zoom < 16

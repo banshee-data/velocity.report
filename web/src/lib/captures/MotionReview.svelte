@@ -18,12 +18,14 @@
 		type Span
 	} from './motion';
 	import { inRange } from './stations';
-	import { outlinePicks, compareChecks, type CrossingMode } from './outlines';
+	import { outlinePicks, compareChecks, withEdges, type CrossingMode } from './outlines';
 	import { crossingPicks } from './crossings';
 	import CrossingPanel from './CrossingPanel.svelte';
 	import RouteTimeline from './RouteTimeline.svelte';
 	import CloudView from './CloudView.svelte';
-	import { levelPreview, reviewRoute, type Odometry } from './routeFit';
+	import { reviewRoute, type Odometry } from './routeFit';
+	import GroundPanel from './GroundPanel.svelte';
+	import { angledMount, detectGround, displayCloud, normal, type Mount } from './ground';
 	import DriftPanel from './DriftPanel.svelte';
 	import RouteMap from './RouteMap.svelte';
 
@@ -63,11 +65,23 @@
 	let source = $state<'draft' | 'stations' | 'crossings'>();
 	let modeChoice = $state<CrossingMode>();
 	const outlineReview = $derived(odometry?.crossings?.outlines);
-	const fitMode = $derived(
-		!outlineReview && modeChoice !== 'park'
-			? 'base'
-			: (modeChoice ?? (outlineReview?.strong.length ? 'strong' : 'base'))
-	);
+	const fitMode = $derived.by((): CrossingMode => {
+		if (modeChoice === 'park' || modeChoice === 'base') return modeChoice;
+		if (!outlineReview) return 'base';
+		if (
+			modeChoice &&
+			(!withEdges(modeChoice) ||
+				(modeChoice === 'inferred' ? outlineReview.edges?.model : outlineReview.edges))
+		)
+			return modeChoice;
+		if (outlineReview.edges?.model?.pins.length) return 'inferred';
+		return outlineReview.edges?.combined.length
+			? 'combined'
+			: outlineReview.strong.length
+				? 'strong'
+				: 'base';
+	});
+	const roadFit = $derived(withEdges(fitMode));
 	const parkOnly = $derived(fitMode === 'park');
 	const outlines = $derived(outlinePicks(outlineReview, span, fitMode));
 	let routeMap: RouteMap;
@@ -88,9 +102,14 @@
 	const available = $derived(
 		crossings.length > 0 ||
 			(!!outlineReview &&
-				[outlineReview.strong, outlineReview.strict, outlineReview.exploratory].some((set) =>
-					set.some((p) => p.ms >= span.start && p.ms <= span.end)
-				))
+				[
+					outlineReview.strong,
+					outlineReview.strict,
+					outlineReview.exploratory,
+					outlineReview.edges?.combined ?? [],
+					outlineReview.edges?.conservative ?? [],
+					outlineReview.edges?.model?.pins ?? []
+				].some((set) => set.some((p) => p.ms >= span.start && p.ms <= span.end)))
 	);
 	const streets = $derived(available && suggestion === 'crossings');
 	const automatic = $derived(stations.length > 0 && suggestion === 'stations');
@@ -106,24 +125,39 @@
 		error = $state(''),
 		retry = $state(0);
 	let level = $state(true);
-	const mapped = $derived(odometry && level && scan ? levelPreview(scan, odometry.normal) : scan);
+	let saved = $state<Mount>();
+	const ground = $derived(scan && detectGround(scan));
+	const locked = $derived(angledMount(odometry?.normal, ground));
+	const calibration = $derived(!locked && saved ? saved : undefined);
+	const up = $derived(calibration ? normal(calibration) : odometry?.normal);
+	const height = $derived(level && up ? (calibration?.height ?? ground?.height) : undefined);
+	const mapped = $derived(level && up && scan ? displayCloud(scan, up, height ?? 0) : scan);
 	const stops = $derived(findStops(data, span));
 	const result = $derived.by(() => {
 		void revision;
 		if (!odometry) return;
 		try {
 			const fit = reviewRoute(odometry, span, displayed, stops);
-			const baseline =
+			const original =
 				streets && outlineReview && fitMode !== 'base' && !parkOnly
-					? reviewRoute(odometry, span, crossings, stops).legs.find(
-							(l) => l.number === odometry?.crossings?.leg
-						)
+					? reviewRoute(odometry, span, crossings, stops).legs
 					: undefined;
-			return { ...fit, baseline, error: '' };
+			const reference = (mode: 'strong' | 'combined') =>
+				reviewRoute(
+					odometry,
+					span,
+					[...crossings, ...outlinePicks(outlineReview, span, mode)].sort((a, b) => a.ms - b.ms),
+					stops
+				).legs;
+			const baseline = original && roadFit ? reference('strong') : original;
+			const mappedEdges = original && fitMode === 'inferred' ? reference('combined') : undefined;
+			return { ...fit, baseline, mappedEdges, original: roadFit ? original : undefined, error: '' };
 		} catch (e) {
 			return {
 				legs: [],
 				baseline: undefined,
+				original: undefined,
+				mappedEdges: undefined,
 				unmatched: [],
 				error: e instanceof Error ? e.message : 'Route fit failed.'
 			};
@@ -132,7 +166,13 @@
 	const crossingLeg = $derived(result?.legs.find((l) => l.number === odometry?.crossings?.leg));
 	const pairs = $derived(
 		odometry?.crossings && result?.baseline
-			? compareChecks(odometry.crossings, result.baseline, crossingLeg)
+			? compareChecks(
+					odometry.crossings,
+					result.baseline.find((l) => l.number === odometry?.crossings?.leg),
+					crossingLeg,
+					result.original?.find((l) => l.number === odometry?.crossings?.leg),
+					result.mappedEdges?.find((l) => l.number === odometry?.crossings?.leg)
+				)
 			: []
 	);
 	const stop = $derived(stops.find((s) => ms >= s.start && ms < s.end));
@@ -449,7 +489,7 @@
 			</select>
 		</div>
 		<div class="viewport">
-			<CloudView cloud={scan} />
+			<CloudView cloud={mapped} sensorHeight={height} />
 			{#if !scan || !scan.xyz.length}
 				<div class="status" role="status">
 					{error ||
@@ -468,16 +508,21 @@
 			<span>{scan?.packets.toLocaleString() ?? '—'} packets</span>
 			<span class="push"></span><span>{frame.start / 1000}–{frame.end / 1000} s</span>
 		</div>
-		<p>
-			Auto combines up to one second at a possible stop. Moving scans can smear. The view uses
-			sensor axes without motion or tilt correction.
-		</p>
+		<GroundPanel
+			{ground}
+			bind:saved
+			{locked}
+			up={odometry?.normal}
+			storageKey={`motion-mount-v1:${session.session_id}:${session.start_ns}`}
+			bind:enabled={level}
+		/>
+		<p>Auto combines up to one second at a possible stop. Motion can smear the preview.</p>
 	</section>
 	<section class="card">
 		<div class="row head">
 			<h2>Route map</h2>
-			{#if odometry}<label
-					title="Project using the median road normal. Local slopes and deskew remain uncertain."
+			{#if up}<label
+					title="Apply the session correction to both previews. Local slopes and motion remain uncertain."
 				>
 					<input type="checkbox" bind:checked={level} /> Level scan
 				</label>{/if}
@@ -492,8 +537,10 @@
 			points={displayed}
 			selected={automatic || streets ? undefined : pose}
 			baseline={result?.baseline}
+			roadFit={streets && roadFit}
 			crossingsReview={streets ? odometry?.crossings : undefined}
 			cloud={mapped}
+			sensorHeight={height}
 			{pick}
 			{seek}
 		/>

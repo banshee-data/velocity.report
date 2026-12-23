@@ -356,6 +356,10 @@ The [building outline comparison](../lidar/operations/route-outlines.md) reduced
 root mean square miss from 8.95 to 8.01 m. Only 12 of 25 checks improved. Keep the
 original crossing fit for comparison. On the next pass, time the Fulton turn and
 locate independent checks on both earlier legs and between Fulton and Sunset.
+The [road edge comparison](../lidar/operations/route-edges.md) found no reliable kerb tie at
+Fulton. Inferred widths raised the miss there by 4.04 m. Keep the outline fit for review.
+Measure both road boundaries, island tips, crossing times and the sensor height above level
+ground on a repeat pass. Reserve independent checks along JFK before testing more widths.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence

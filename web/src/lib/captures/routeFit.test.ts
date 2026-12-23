@@ -242,6 +242,73 @@ describe('street crossing review', () => {
 		strict: [],
 		exploratory: []
 	};
+	const kerb = { ...wall, ms: 4100, counts: { CURBS: 10, ISLANDS: 3 } };
+	const inferred = { ...wall, ms: 5100, counts: { MODEL: 52 }, halfWidth: 7 };
+	const model = { recipe: outlines.recipe, scores: outlines.scores, windows: 4, pins: [inferred] };
+	const edges = {
+		recipe: outlines.recipe,
+		extraction: outlines.search,
+		scores: outlines.scores,
+		windows: [7, 1],
+		lines: { CURBS: map.lines, CURBS_ALT: [], ISLANDS: [] },
+		combined: [kerb],
+		conservative: [],
+		model
+	};
+	it('keeps inferred widths separate from mapped road edges and pairs four held-out residuals', () => {
+		const review = parse({ outlines: { ...outlines, edges } })!;
+		const controls = crossingPicks(review, span);
+		const legs = (['base', 'strong', 'combined', 'conservative', 'inferred'] as const).map(
+			(mode) => {
+				const pins = outlinePicks(review.outlines, span, mode);
+				const picks = [...controls, ...pins].sort((a, b) => a.ms - b.ms);
+				const leg = run(picks).legs[0];
+				expect(run(picks.filter((p) => !p.checkOnly)).legs[0].fit!.fitted).toEqual(leg.fit!.fitted);
+				return leg;
+			}
+		);
+		const [base, strong, combined, strict, trial] = legs;
+		expect(strong.fit!.fitted).toEqual(strict.fit!.fitted);
+		expect(outlinePicks(review.outlines, span, 'inferred').map((p) => p.ms)).toEqual([
+			2100, 4100, 5100
+		]);
+		expect(outlinePicks(review.outlines, span, 'combined').map((p) => p.ms)).toEqual([2100, 4100]);
+		const [pair] = compareChecks(review, strong, trial, base, combined);
+		expect(pair.ms).toBe(opening.ms);
+		expect(pair.crossings).toBeCloseTo(5);
+		expect(pair.mappedEdges).toBeCloseTo(compareChecks(review, strong, combined)[0].after);
+		expect(pair.after).not.toEqual(pair.mappedEdges);
+	});
+	it('rejects ambiguous layers, bad geometry, repeated controls and check reuse', () => {
+		for (const invalid of [
+			{ windows: [1] },
+			{ lines: { ...edges.lines, ISLANDS: [[[70, 150]]] } },
+			{
+				lines: {
+					...edges.lines,
+					CURBS_ALT: [
+						[
+							[70, 150],
+							[40, 300]
+						]
+					]
+				}
+			},
+			{ recipe: 'test' },
+			{ combined: [{ ...kerb, ms: opening.ms }] },
+			{ combined: [{ ...kerb, ms: wall.ms }] },
+			{ combined: [{ ...kerb, counts: { MODEL: 1 } }] },
+			{ combined: [{ ...kerb, counts: { CURBS: 0 } }] },
+			{ model: { ...model, windows: 0 } },
+			{ model: { ...model, recipe: 'bad' } },
+			...[{ ms: kerb.ms }, { halfWidth: 0 }, { counts: { CURBS: 3 } }].map((change) => ({
+				model: { ...model, pins: [{ ...inferred, ...change }] }
+			}))
+		])
+			expect(() => parse({ outlines: { ...outlines, edges: { ...edges, ...invalid } } })).toThrow(
+				'outline review'
+			);
+	});
 	it('adds only position constraints and pairs the same withheld crossings in both fits', () => {
 		const review = parse({ outlines })!;
 		const controls = crossingPicks(review, span);

@@ -85,6 +85,8 @@
 			class:compact={points.length > 12 && width < 760}
 			class:held={p.checkOnly}
 			class:outline={p.kind === 'position' && 'support' in p}
+			class:edge={'counts' in p}
+			class:model={'halfWidth' in p}
 			style:left={fraction(p.ms) * 100 + '%'}
 		>
 			<button
@@ -226,6 +228,14 @@
 	.outline,
 	.outline .marker {
 		background: #8144ad;
+	}
+	.edge,
+	.edge .marker {
+		background: #087c93;
+	}
+	.model,
+	.model .marker {
+		background: #9e5a07;
 	}
 	.held,
 	.held .marker {

@@ -1,0 +1,1 @@
+- Compared [road edges and inferred park boundaries](../../lidar/operations/route-edges.md) at the same 25 withheld crossings. Neither trial improved on the outline fit. Captures shows all four distances, estimates the local road height and lets operators adjust tilt on near-level scans, pan in three dimensions and zoom around the pointer.

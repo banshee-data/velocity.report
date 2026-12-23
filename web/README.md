@@ -102,6 +102,11 @@ any timed intersection to see its scan and map separation. Load the
 building matches against the same withheld crossings. Expand **Compare** to jump to a check, or
 select a violet anchor to inspect the nearby footprints.
 
+The [road edge comparison](../docs/lidar/operations/route-edges.md) adds mapped kerbs, islands and a
+separate park trial using assumed widths. The table keeps all four distances for each check.
+[Road level and height](../docs/lidar/operations/motion-capture.md#road-level-and-height) lets you
+inspect the detected plane and save a local adjustment for a near-level recording.
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

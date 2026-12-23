@@ -5,9 +5,16 @@
 
 	let {
 		pairs,
+		roadFit,
 		ms,
 		seek
-	}: { pairs: PairedCheck[]; ms: number; seek: (t: number, group?: string) => void } = $props();
+	}: {
+		pairs: PairedCheck[];
+		roadFit: boolean;
+		ms: number;
+		seek: (t: number, group?: string) => void;
+	} = $props();
+	const inferred = $derived(pairs.some((p) => p.mappedEdges !== undefined));
 	const sections = $derived([
 		{ title: 'All checks', items: pairs },
 		{ title: 'Before park', items: pairs.filter((p) => p.group === 'approach') },
@@ -15,7 +22,7 @@
 	]);
 	const format = (v?: number) => (v === undefined ? '—' : v.toFixed(2));
 	const delta = (v: number) =>
-		(v > 0.005 ? '+' : '') + (Math.abs(v) < 0.005 ? '0.00' : v.toFixed(2)) + ' m';
+		(v > 0.005 ? '+' : '') + (Math.abs(v) <= 0.005 ? '0.00' : v.toFixed(2)) + ' m';
 </script>
 
 {#if pairs.length}
@@ -24,30 +31,54 @@
 			{#if s.items.length}
 				{@const from = s.items.map((p) => p.before)}
 				{@const to = s.items.map((p) => p.after)}
+				{@const original = s.items.flatMap((p) => (p.crossings === undefined ? [] : [p.crossings]))}
 				<div class="metric">
 					<span><b>{s.title}</b> · {s.items.length} withheld</span>
 					<strong><span>{format(rms(from))}</span> → {format(rms(to))} m <small>RMS</small></strong>
+					{#if inferred}
+						<span>
+							Mapped edges · {format(
+								rms(s.items.flatMap((p) => (p.mappedEdges === undefined ? [] : [p.mappedEdges])))
+							)} m RMS
+						</span>
+					{/if}
 					<span>Median {format(median(from))} → {format(median(to))} m</span>
+					{#if roadFit && original.length === from.length}<span>
+							Crossings only · {format(rms(original))} m RMS
+						</span>{/if}
 				</div>
 			{/if}
 		{/each}
 	</div>
 	<details>
 		<summary>
-			Compare {pairs.length} withheld crossings · {pairs.filter((p) => p.after < p.before).length} improved
-			· crossings only → with outlines
+			Compare {pairs.length} withheld crossings · {pairs.filter((p) => p.change < -0.005).length} improved
+			· {pairs.filter((p) => p.change > 0.005).length} worse · {pairs.filter(
+				(p) => Math.abs(p.change) <= 0.005
+			).length} within 5 mm · {inferred
+				? 'outlines → roads + park model'
+				: roadFit
+					? 'outlines → outlines + road edges'
+					: 'crossings only → with outlines'}
 		</summary>
 		<div class="scroll">
 			<table>
 				<thead>
-					<tr><th>Jump to scan</th><th>Crossings</th><th>+ Outlines</th><th>Change</th></tr>
+					<tr>
+						<th>Jump to scan</th><th>Crossings</th><th>+ Outlines</th>{#if roadFit}<th>
+								+ Road edges
+							</th>{/if}{#if inferred}<th>+ Park model</th>{/if}<th>Change</th>
+					</tr>
 				</thead>
 				<tbody>
 					{#each pairs as row (row.ms)}
 						<tr class:here={row.ms === ms}>
 							<td><button onclick={() => seek(row.ms)}>{row.label} · {stamp(row.ms)}</button></td>
+							{#if roadFit}<td>
+									{row.crossings === undefined ? '—' : format(row.crossings) + ' m'}
+								</td>{/if}
 							<td>{format(row.before)} m</td>
-							<td>{format(row.after)} m</td>
+							{#if inferred}<td>{format(row.mappedEdges)} m</td>{/if}<td>{format(row.after)} m</td>
 							<td class:worse={row.change > 0.005} class:better={row.change < -0.005}>
 								{delta(row.change)}
 							</td>
@@ -57,7 +88,8 @@
 			</table>
 		</div>
 		<p>
-			Negative changes mean a smaller miss. RMS gives larger errors more weight. Each check compares
+			Changes compare the last column of distances with {roadFit ? 'outlines' : 'crossings only'}.
+			Negative values mean a smaller miss. RMS gives larger errors more weight. Each check compares
 			the sensor with a mapped junction, including lane offset and timing uncertainty.
 		</p>
 	</details>

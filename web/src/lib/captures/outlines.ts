@@ -4,7 +4,22 @@ import type { RouteLeg } from './routeFit';
 
 export const sets = ['strong', 'strict', 'exploratory'] as const;
 export type OutlineSet = (typeof sets)[number];
-export type CrossingMode = 'base' | 'park' | OutlineSet;
+export const edgeSets = ['combined', 'conservative'] as const;
+type EdgeSet = (typeof edgeSets)[number] | 'inferred';
+export type CrossingMode = 'base' | 'park' | OutlineSet | EdgeSet;
+export function withEdges(mode: CrossingMode): mode is EdgeSet {
+	return mode === 'inferred' || mode === 'combined' || mode === 'conservative';
+}
+export const layers = ['CURBS', 'CURBS_ALT', 'ISLANDS'] as const;
+type Layer = (typeof layers)[number];
+type RoadReview = Record<(typeof edgeSets)[number], OutlinePick[]> & {
+	model?: { recipe: string; scores: string; windows: number; pins: OutlinePick[] };
+	recipe: string;
+	extraction: string;
+	scores: string;
+	windows: number[];
+	lines: Record<Layer, [number, number][][]>;
+};
 
 export interface OutlinePick {
 	leg: number;
@@ -17,6 +32,8 @@ export interface OutlinePick {
 	cross: number;
 	sweeps: number;
 	strictPair?: boolean;
+	counts?: Partial<Record<Layer | 'MODEL', number>>;
+	halfWidth?: number;
 }
 export type OutlineReview = Record<OutlineSet, OutlinePick[]> & {
 	recipe: string;
@@ -24,6 +41,7 @@ export type OutlineReview = Record<OutlineSet, OutlinePick[]> & {
 	scores: string;
 	windows: number[];
 	buildings: [number, number][][];
+	edges?: RoadReview;
 };
 
 export function validateOutlines(review: CrossingReview, times: Map<number, number>) {
@@ -53,13 +71,15 @@ export function validateOutlines(review: CrossingReview, times: Map<number, numb
 			throw invalid();
 	}
 	const reserved = new Set(review.anchors.map((p) => p.ms));
-	for (const key of sets) {
-		const picks = o[key];
+	function validateSet(picks: OutlinePick[], road: boolean, model = false) {
 		if (!Array.isArray(picks) || picks.length > 500) throw invalid();
 		let last = -1;
 		for (const p of picks) {
 			if (
 				!p ||
+				(model
+					? !(p.halfWidth && p.halfWidth > 0 && p.halfWidth < 50 && Number.isFinite(p.halfWidth))
+					: p.halfWidth !== undefined) ||
 				!Number.isSafeInteger(p.leg) ||
 				times.get(p.ms) !== p.leg ||
 				p.ms <= last ||
@@ -79,8 +99,68 @@ export function validateOutlines(review: CrossingReview, times: Map<number, numb
 				p.separation < 1
 			)
 				throw invalid();
+			if (road) {
+				if (
+					!p.counts ||
+					typeof p.counts !== 'object' ||
+					Array.isArray(p.counts) ||
+					!Object.keys(p.counts).length ||
+					Object.entries(p.counts).some(
+						([k, v]) =>
+							(model ? k !== 'MODEL' : !layers.includes(k as Layer)) ||
+							!Number.isSafeInteger(v) ||
+							v < 1
+					)
+				)
+					throw invalid();
+			} else if (p.counts !== undefined) throw invalid();
 			last = p.ms;
 		}
+	}
+	for (const key of sets) validateSet(o[key], false);
+	const e = o.edges;
+	if (e === undefined) return;
+	if (
+		!e ||
+		![e.recipe, e.extraction, e.scores].every(
+			(h) => typeof h === 'string' && /^[a-f0-9]{64}$/.test(h)
+		) ||
+		!Array.isArray(e.windows) ||
+		e.windows.length !== o.windows.length ||
+		!e.windows.every((n) => Number.isSafeInteger(n) && n >= 0) ||
+		!e.lines
+	)
+		throw invalid();
+	let vertices = 0;
+	for (const key of layers) {
+		const paths = e.lines[key];
+		if (!Array.isArray(paths) || paths.length > 15000) throw invalid();
+		for (const path of paths) {
+			if (
+				!Array.isArray(path) ||
+				path.length < 2 ||
+				(vertices += path.length) > 200000 ||
+				!path.every((p) => Array.isArray(p) && p.length === 2 && validPosition(p[0], p[1]))
+			)
+				throw invalid();
+		}
+	}
+	for (const p of o.strong) reserved.add(p.ms);
+	for (const key of edgeSets) validateSet(e[key], true);
+	const model = e.model;
+	if (model !== undefined) {
+		if (
+			!model ||
+			![model.recipe, model.scores].every(
+				(h) => typeof h === 'string' && /^[a-f0-9]{64}$/.test(h)
+			) ||
+			!Number.isSafeInteger(model.windows) ||
+			model.windows < 0
+		)
+			throw invalid();
+		for (const p of e.combined) reserved.add(p.ms);
+		validateSet(model.pins, true, true);
+		if (model.pins.length > model.windows) throw invalid();
 	}
 }
 
@@ -90,7 +170,14 @@ export function outlinePicks(
 	mode: CrossingMode
 ): (Anchor & OutlinePick)[] {
 	if (!o || mode === 'base' || mode === 'park') return [];
-	return o[mode]
+	const selected = withEdges(mode)
+		? [
+				...o.strong,
+				...(o.edges?.[mode === 'inferred' ? 'combined' : mode] ?? []),
+				...(mode === 'inferred' ? (o.edges?.model?.pins ?? []) : [])
+			].sort((a, b) => a.ms - b.ms)
+		: o[mode];
+	return selected
 		.filter((p) => p.ms >= span.start && p.ms <= span.end)
 		.map((p) => ({
 			...p,
@@ -103,16 +190,35 @@ export function outlinePicks(
 
 // Only the original withheld crossings enter the paired comparison. Ignore
 // missing pairs, including legs that lack enough controls in a partial review.
-export function compareChecks(review: CrossingReview, before?: RouteLeg, after?: RouteLeg) {
+export function compareChecks(
+	review: CrossingReview,
+	before?: RouteLeg,
+	after?: RouteLeg,
+	original?: RouteLeg,
+	mappedEdges?: RouteLeg
+) {
 	const errors = (leg?: RouteLeg) =>
 		new Map(leg?.residuals.filter((r) => r.pick.checkOnly).map((r) => [r.pick.ms, r.metres]));
-	const base = errors(before),
+	const crossings = errors(original),
+		mapped = errors(mappedEdges),
+		base = errors(before),
 		trial = errors(after);
 	return review.anchors.flatMap((p) => {
 		const a = base.get(p.ms),
 			b = trial.get(p.ms);
 		return p.checkOnly && a !== undefined && b !== undefined
-			? [{ ms: p.ms, label: p.label, group: p.group, before: a, after: b, change: b - a }]
+			? [
+					{
+						ms: p.ms,
+						label: p.label,
+						group: p.group,
+						before: a,
+						after: b,
+						change: b - a,
+						crossings: crossings.get(p.ms),
+						mappedEdges: mapped.get(p.ms)
+					}
+				]
 			: [];
 	});
 }

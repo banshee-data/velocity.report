@@ -1,0 +1,15 @@
+{
+  "review_sha256": "64b210cfdbc5ca329d1606bd8e4ae2285e5b7c6aa8d01ea94588ea1ca4df06ca",
+  "fit_sha256": "a076eddf37b241cf7769ec283e02517b362936779df08bd90c469be02a895b05",
+  "stride": 3,
+  "exclude_ms": 2000,
+  "max_gap_ms": 150,
+  "near_m": 2.5,
+  "far_m": 24,
+  "floor_range_m": 11,
+  "min_up": 0.97,
+  "floor_band_m": 0.35,
+  "step_m": [0.065, 0.235],
+  "max_width_m": 0.35,
+  "voxel_m": 0.12
+}

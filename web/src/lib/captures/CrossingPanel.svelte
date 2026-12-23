@@ -1,6 +1,6 @@
 <script lang="ts">
 	import OutlineComparison from './OutlineComparison.svelte';
-	import { type CrossingMode, type PairedCheck, type OutlinePick } from './outlines';
+	import { withEdges, type CrossingMode, type PairedCheck, type OutlinePick } from './outlines';
 	import { stamp, type Span } from './motion';
 	import { median, type CrossingReview } from './crossings';
 	import type { RouteLeg } from './routeFit';
@@ -29,6 +29,9 @@
 		pairs: PairedCheck[];
 	} = $props();
 	const parkOnly = $derived(fitMode === 'park');
+	const roadFit = $derived(withEdges(fitMode));
+	const roads = $derived(outlines.filter((p) => p.counts));
+	const walls = $derived(outlines.filter((p) => !p.counts));
 	const checking = $derived(review.outlines && !parkOnly && fitMode !== 'base');
 	const changes = $derived(new Map(pairs.map((r) => [r.ms, r])));
 	const groups = { approach: 'Before park', park: 'Park turns', sunset: 'Sunset' };
@@ -68,6 +71,13 @@
 				onchange={(e) => changeFit(e.currentTarget.value as CrossingMode)}
 			>
 				{#if review.outlines}
+					{#if review.outlines.edges}
+						{#if review.outlines.edges.model}
+							<option value="inferred">Road edges + park model (trial)</option>
+						{/if}
+						<option value="combined">Outlines + road edges</option>
+						<option value="conservative">Outlines + strict road edges</option>
+					{/if}
 					<option value="strong">Crossings + strongest outlines</option>
 					<option value="strict">Crossings + strict outlines</option>
 					<option value="exploratory">Crossings + broader outlines</option>
@@ -81,10 +91,51 @@
 		<button onclick={draft}>Show my draft</button>
 	</div>
 	{#if checking && review.outlines}
-		<OutlineComparison {pairs} {ms} {seek} />
+		<OutlineComparison {pairs} {roadFit} {ms} {seek} />
+		{#if roadFit && review.outlines.edges}
+			{@const model = fitMode === 'inferred' ? review.outlines.edges.model : undefined}
+			{#if model}<p>
+					{roads.filter((p) => p.halfWidth).length} of {roads.length} road anchors in range use assumed
+					widths near Fulton and through the park. Brown markers show these estimates. No checks lie inside
+					the park. Treat this fit as experimental.
+				</p>{/if}
+			<details>
+				<summary>
+					{roads.length} road anchors in range · {review.outlines.edges.windows.reduce(
+						(a, b) => a + b,
+						0
+					)} mapped windows{model ? ' + ' + model.windows + ' model windows' : ''} across the recording
+				</summary>
+				<p>
+					Blue-green lines mark kerbs and road edges. Gold lines mark islands, including medians.
+					Select a match to see its scan. Percentages show the least support across the four trials.
+					The map has gaps. There are no withheld checks inside the park.
+				</p>
+				{#each review.outlines.edges.windows as count, i (i)}
+					<div class="wallrow roads">
+						<b>Leg {i + 1} · {count} windows</b>
+						{#each roads.filter((p) => p.leg === i + 1) as pin (pin.ms)}
+							<button
+								class:active={pin.ms === ms}
+								onclick={() => seek(pin.ms)}
+								title={pin.halfWidth
+									? `${pin.sweeps} sweeps · ${pin.counts?.MODEL} samples near inferred edges`
+									: `${pin.sweeps} sweeps · ${(pin.counts?.CURBS ?? 0) + (pin.counts?.CURBS_ALT ?? 0)} kerb samples · ${pin.counts?.ISLANDS ?? 0} island samples`}
+							>
+								{stamp(pin.ms)} · {(pin.support * 100).toFixed(0)}%{pin.halfWidth
+									? ' · model ±' + pin.halfWidth + ' m'
+									: pin.counts?.ISLANDS
+										? ' · island'
+										: ''}
+							</button>
+						{:else}<span>No anchor in range</span>{/each}
+					</div>
+				{/each}
+			</details>
+		{/if}
 		<details>
 			<summary>
-				{outlines.length} outline anchors in range · {review.outlines.windows.reduce(
+				{walls.length} outline anchors in range · {review.outlines.windows.reduce(
 					(a, b) => a + b,
 					0
 				)} windows searched across the recording
@@ -102,7 +153,7 @@
 				</p>
 			{/if}
 			{#each review.outlines.windows as count, i (i)}
-				{@const pins = outlines.filter((p) => p.leg === i + 1)}
+				{@const pins = walls.filter((p) => p.leg === i + 1)}
 				<div class="wallrow">
 					<b>Leg {i + 1} · {count} windows</b>
 					{#each pins as pin (pin.ms)}
@@ -117,7 +168,8 @@
 	<div class="stats">
 		<b>{leg?.marks.filter((m) => !m.pick.checkOnly).length ?? 0} controls on leg {review.leg}</b>
 		{#if checking}<strong>
-				{outlines.length} outline anchors across visible legs
+				{walls.length} outlines{roadFit ? ' + ' + roads.length + ' road anchors' : ''} across visible
+				legs
 			</strong>{:else if summary !== undefined}
 			<strong>{groups[group]} · {held.length} withheld · {summary.toFixed(1)} m median miss</strong>
 		{:else if !leg?.fit}
@@ -125,7 +177,9 @@
 		{/if}
 		<span>
 			Blue controls · Rose checks · {checking
-				? 'Violet outlines · Crossings only → with outlines'
+				? roadFit
+					? 'Violet outlines · Blue-green road anchors · Outlines → with roads'
+					: 'Violet outlines · Crossings only → with outlines'
 				: 'Distance from fitted path to mapped crossing at scan time'}
 		</span>
 	</div>
@@ -180,6 +234,13 @@
 	}
 	.wallrow button.active {
 		background: #f1e9fa;
+	}
+	.roads button {
+		color: #01637a;
+		border-color: #a1ccd5;
+	}
+	.roads button.active {
+		background: #d5f2f3;
 	}
 	em {
 		font-style: normal;

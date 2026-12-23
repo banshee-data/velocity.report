@@ -61,7 +61,9 @@ gives each amber motion period its own link. Static periods keep their
 2. Select **Start**, **End**, a possible stop or any time on the strip. Use the arrows for
    100 ms steps, the second buttons for larger steps, or enter the time in seconds.
    The optional `t` query parameter also takes session seconds.
-3. Drag the point cloud to turn or tilt it. Shift-drag to pan and scroll to zoom. **Top**
+3. Drag sideways to turn the cloud or down to tilt it. Shift-drag, right-drag or choose
+   **Pan** to move the view. Scroll to zoom around the pointer. On a touch screen use two
+   fingers to pan and pinch to zoom. **Tilt** starts an oblique view and **Top**
    restores the sensor view. Both panes show the same packet window. Auto uses 100 ms in
    motion and up to one second at a possible stop, bounded by that stop. Compare the two
    windows manually to check whether the extra points sharpen a corner or smear it.
@@ -187,15 +189,53 @@ competing fit. All three compare against **Crossings only** in the selected time
 - **Export fitted route** includes the fitted legs, choice of controls and paired
   distances. Keep the original motion review file to switch fits when reopening the drive.
 
+### Road edges
+
+Load `angled.park-edges.motion.json` for the [whole drive comparison](route-edges.md).
+**Road edges + park model (trial)** opens the four distances side by side under **Compare**.
+Each row gives the miss with crossings, then with outlines, mapped edges and finally inferred
+edges. The change is relative to the outline fit. Smaller is better. The three cards give
+root mean square misses over the whole selection, the approach and Sunset.
+
+- Select **Outlines + road edges** to leave out the assumed road widths. The strict setting
+  accepted no extra positions on this drive. Switch back to **Crossings + strongest outlines**
+  for the best overall fit observed here.
+- Choose a check or road anchor to seek and zoom. The dashed orange route uses the outlines
+  in both road trials. The green line includes the selected road positions. At zoom 16 or
+  closer **Kerbs & islands** shows the available reference lines, including unmatched ones.
+  Brown markers use the indicated distance on either side of a mapped street centreline.
+  The approach and Sunset checks cannot establish accuracy inside the park.
+- **Export fitted route** includes the selection, recipe fingerprints and paired distances.
+  The road trials keep the original crossing distance in `crossings`, the outline fit in
+  `before` and the selected fit in `after`. The park trial also records `mappedEdges`.
+
+### Road level and height
+
+Expand **Road level & height** below the point cloud. Choose a clear, level patch of road
+at a stop. Compare several nearby scans. A slope, the vehicle's attitude and the mounting
+angle all contribute to the detected roll and pitch. Height is the perpendicular distance
+from the sensor to the local plane. The percentage and root mean square residual describe
+the support and scatter of the fit. Neither measures absolute accuracy.
+
+On a near-level recording choose **Use detected**, check or edit all three values, then
+**Apply to session**. The browser remembers this correction for that recording across
+ranges. **Reset** removes it. If detection fails, move to another scan or enter known
+values. Both panes use one correction. **Level scan** switches it off to inspect the
+sensor axes. Without a saved adjustment, a loaded trajectory supplies the recorded
+normal and the current scan supplies the height when a plane is available.
+**Road height** sets zero at the road. **Sensor Z** indicates a sensor-relative origin.
+
+Recorded or detected tilt above 12° disables additional correction. The angled drive
+keeps its recorded normal. Applying offsets changes the previews only. It leaves packets,
+odometry, fitted positions, controls and exports unchanged.
+
 ### Evidence and limits
 
 **Export JSON** preserves operator picks, the session and range, millisecond offsets,
 UTC times, coordinates, headings and labels. **Import** checks the session and bounds before
 replacing that browser's draft. To reopen a custom range, use its `segment_ms` values divided
-by 1,000. Without odometry the dashed lines show the order of observations. **Level scan**
-uses the median road normal for the map projection. Slopes, changes of attitude and
-motion within the preview window still affect the display. The left pane stays in sensor
-axes. Drafts neither change clip locations nor register buildings in Gerardus.
+by 1,000. Without odometry the dashed lines show the order of observations.
+Drafts neither change clip locations nor register buildings in Gerardus.
 See the [intersection checks](route-intersections-2026-12.md) before using a pick as control.
 
 The read-only `GET /api/lidar/capture/motion?session_id=…` scans up to 24 hours of indexed
