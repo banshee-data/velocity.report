@@ -1,0 +1,13 @@
+{
+  "fit_sha256": "c9bd156b008e0241dc50c552f649529d25c39bff7c7fbc25c49cda74ebd548f3",
+  "leg": 3,
+  "windows_s": {
+    "Fulton": [720, 765],
+    "South of Ortega": [1425.889, 1505]
+  },
+  "radius_m": 250,
+  "searches": {
+    "stations": "0898e93c2b012592889568dd813d3227101e5ce60cc2d3525191fccf45aef087",
+    "stations-high": "eb1aaaf9ab215408b9251ab85555bc6bf02f8b3321acd741619db43f064127b9"
+  }
+}

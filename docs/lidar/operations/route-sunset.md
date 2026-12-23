@@ -7,6 +7,8 @@ How well do they predict the intersections before the park and down Sunset Boule
 with four park controls. Adding approach turns and four Sunset controls reduced that
 to 4.4 m.** The last two checks still missed by 13.3 and 21.4 m. These are distances
 to inferred street nodes at scan times. They include lane offsets and timing error.
+The [follow-up search](route-station-corridor.md) checked for overlapping stationary
+scans and tested the effect of ambiguous wall positions separately.
 
 ## What Captures shows
 

@@ -348,6 +348,10 @@ Transverse and farther down Sunset before accepting a location.
 The [Sunset crossing replay](../lidar/operations/route-sunset.md) found the largest
 withheld misses at Fulton and Santiago. Measure these two crossings separately and
 check the one-sided openings at Pacheco and Quintara on a return visit.
+The [station coverage check](../lidar/operations/route-station-corridor.md) found
+no overlapping placed station. Collect independently located scans between Cabrillo
+and Fulton and near Pacheco and Quintara. Keep the existing checks at Fulton, Rivera
+and Santiago out of the fit.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence

@@ -29,6 +29,22 @@ def current(db):
     )
 
 
+def read_block(root, blob, count, key):
+    from gerardus.align.v1alpha1 import align_pb2 as pb
+
+    h = blob.removeprefix("sha256:")
+    if len(h) != 64 or any(x not in "0123456789abcdef" for x in h):
+        raise ValueError("Invalid blob ID")
+    data = (root / "blobs/sha256" / h[:2] / h).read_bytes()
+    if hashlib.sha256(data).hexdigest() != h:
+        raise ValueError("Changed scan " + key)
+    block = pb.PointBlock.FromString(data)
+    cloud = np.column_stack((block.x, block.y, block.z))
+    if len(cloud) != count or not np.isfinite(cloud).all():
+        raise ValueError("Invalid scan " + key)
+    return cloud, h
+
+
 def catalogue(volume, cfg, city):
     # Generate the Python module from the vendored schema (see the runbook).
     from gerardus.align.v1alpha1 import align_pb2 as pb
@@ -47,16 +63,7 @@ def catalogue(volume, cfg, city):
                     or not pose.HasField("orientation")
                 ):
                     raise ValueError(f"Inconsistent registration {key}")
-                h = blob.removeprefix("sha256:")
-                if len(h) != 64 or any(x not in "0123456789abcdef" for x in h):
-                    raise ValueError("Invalid blob ID")
-                data = (root / "blobs/sha256" / h[:2] / h).read_bytes()
-                if hashlib.sha256(data).hexdigest() != h:
-                    raise ValueError("Changed scan " + key)
-                block = pb.PointBlock.FromString(data)
-                cloud = np.column_stack((block.x, block.y, block.z))
-                if len(cloud) != count or not np.isfinite(cloud).all():
-                    raise ValueError("Invalid scan " + key)
+                cloud, h = read_block(root, blob, count, key)
                 yield cloud, dict(
                     site=token,
                     label=labels.get(token, token),
