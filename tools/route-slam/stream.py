@@ -22,9 +22,9 @@ EL, AZ = np.radians(np.loadtxt(ANGLES, delimiter=",", skiprows=1)[:, 1:].T)
 DT = np.loadtxt(FIRE, delimiter=",", skiprows=1)[:, 1] * 1e-6
 PACKET = np.dtype(
     dict(
-        names="sec us cap size eth port rpm mode seq".split(),
-        formats=["<u4"] * 4 + [">u2", ">u2", "<u2", "u1", "<u4"],
-        offsets=[0, 4, 8, 12, 28, 52, 1306, 1312, 1320],
+        names="sec us cap size eth port rpm mode seq tick calendar".split(),
+        formats=["<u4"] * 4 + [">u2", ">u2", "<u2", "u1", "<u4", "<u4", "6u1"],
+        offsets=[0, 4, 8, 12, 28, 52, 1306, 1312, 1320, 1308, 1314],
         itemsize=1324,
     )
 )
@@ -34,7 +34,71 @@ BLOCK = np.dtype(
 )
 
 
-def batches(files, hashes):
+class SensorClock:
+    """Anchor elapsed sensor time once. The sensor calendar need not agree with UTC."""
+
+    def __init__(self):
+        self.packets = 0
+        self.max_arrival_us = 0
+        self.min_sensor_us = 1000000
+        self.max_sensor_us = 0
+
+    def read(self, rows):
+        # Decode once per distinct whole second. Validate dates at rollover too.
+        calendar = rows["calendar"]
+        starts = np.r_[
+            0, np.flatnonzero(np.any(calendar[1:] != calendar[:-1], axis=1)) + 1
+        ]
+        seconds = [
+            int(
+                datetime(
+                    2000 + int(y),
+                    int(m),
+                    int(d),
+                    int(h),
+                    int(n),
+                    int(s),
+                    tzinfo=timezone.utc,
+                ).timestamp()
+            )
+            for y, m, d, h, n, s in calendar[starts]
+        ]
+        if (rows["tick"] >= 1000000).any():
+            raise ValueError("Invalid Pandar microseconds")
+        sensor = (
+            np.repeat(seconds, np.diff(np.r_[starts, len(rows)])) * 1000000
+            + rows["tick"]
+        )
+        arrival = rows["sec"].astype(np.int64) * 1000000 + rows["us"]
+        seq = rows["seq"]
+        if not self.packets:
+            self.anchor = arrival[0] - sensor[0]
+            self.first_seq = int(seq[0])
+        expected = np.arange(self.packets, self.packets + len(seq)) + self.first_seq
+        if not np.array_equal(seq, expected % 2**32):
+            raise ValueError("Discontinuous Pandar sequence")
+        ds = np.diff(np.r_[self.last_sensor, sensor] if self.packets else sensor)
+        da = np.diff(np.r_[self.last_arrival, arrival] if self.packets else arrival)
+        # December 600 rpm, ten single-return firing blocks per packet, ~556 us.
+        if np.any((ds < 500) | (ds > 610)):
+            raise ValueError("Discontinuous Pandar clock")
+        self.min_sensor_us = int(ds.min(initial=self.min_sensor_us))
+        self.max_sensor_us = int(ds.max(initial=self.max_sensor_us))
+        self.max_arrival_us = int(da.max(initial=self.max_arrival_us))
+        self.last_sensor, self.last_arrival = sensor[-1], arrival[-1]
+        self.packets += len(rows)
+        return (sensor + self.anchor) * 1e-6, expected
+
+    def summary(self):
+        return dict(
+            packets=self.packets,
+            min_sensor_us=self.min_sensor_us,
+            max_sensor_us=self.max_sensor_us,
+            max_arrival_us=self.max_arrival_us,
+        )
+
+
+def batches(files, hashes, sensor=None):
     for path in files:
         sha = hashlib.sha256()
         with path.open("rb") as stream:
@@ -60,12 +124,16 @@ def batches(files, hashes):
                 blocks = np.ndarray((len(rows), 10), BLOCK, raw, 58, (1324, 124))
                 if not np.all((blocks["mark"] == 0xEEFF) & (blocks["az"] < 36000)):
                     raise ValueError("Bad block")
+                if sensor is None:
+                    times = rows["sec"] + rows["us"] * 1e-6
+                    order = rows["seq"].astype(np.int64)
+                else:
+                    times, order = sensor.read(rows)
                 yield (
                     blocks["az"].reshape(-1).astype(int),
                     blocks["channel"]["d"].reshape(-1, 40),
-                    np.repeat(rows["sec"] + rows["us"] * 1e-6, 10),
-                    np.repeat(rows["seq"].astype(np.int64) * 10, 10)
-                    + np.tile(np.arange(10), len(rows)),
+                    np.repeat(times, 10),
+                    np.repeat(order * 10, 10) + np.tile(np.arange(10), len(rows)),
                     np.repeat(rows["rpm"], 10),
                 )
         hashes[path.name] = sha.hexdigest()
@@ -74,14 +142,17 @@ def batches(files, hashes):
 def rotations(chunks):
     # A rotation can cross both a read boundary and a file boundary.
     tail = None
+    last_az = None
     for chunk in chunks:
         if tail is not None:
             chunk = tuple(
                 np.concatenate(pair) for pair in zip(tail, chunk, strict=True)
             )
         cuts = np.flatnonzero(np.diff(chunk[0]) < -18000) + 1
-        if tail is not None:
+        # A very short first part can end immediately before the first wrap.
+        if tail is not None or (last_az is not None and last_az - chunk[0][0] > 18000):
             cuts = np.r_[0, cuts]
+        last_az = int(chunk[0][-1])
         for a, b in zip(cuts, cuts[1:]):
             yield tuple(v[a:b] for v in chunk)
         if len(cuts):
@@ -153,7 +224,7 @@ def solve(scans, times, params, reverse=False, compensate=False):
     return poses
 
 
-def accepted(directory, config, name, hashes, drops):
+def accepted(directory, config, name, hashes, drops, *, timing=None, indexed=False):
     stamp, first, last, start, end = config["sessions"][name]
     epoch = (
         datetime.strptime(stamp, "%Y-%m-%dT%H%M%SZ")
@@ -168,7 +239,11 @@ def accepted(directory, config, name, hashes, drops):
         raise ValueError("Mixed capture sessions")
     stride = config["stride"]
     previous = -np.inf
-    for az, ranges, ts, order, rpm in rotations(batches(files, hashes)):
+    source = config.get("motion_clock", "pcap")
+    if source not in ("pcap", "pandar") or (indexed and source != "pandar"):
+        raise ValueError("Invalid motion clock for this replay")
+    sensor = SensorClock() if source == "pandar" else None
+    for az, ranges, ts, order, rpm in rotations(batches(files, hashes, sensor)):
         if not start <= ts[0] - epoch < end:
             continue
         if (
@@ -191,7 +266,14 @@ def accepted(directory, config, name, hashes, drops):
             drops["sparse"] += 1
             continue
         previous = t - epoch
-        yield previous, period, az, rpm, ranges
+        if indexed:
+            yield previous, period, az, rpm, ranges, int(
+                order[0]
+            ) - sensor.first_seq * 10
+        else:
+            yield previous, period, az, rpm, ranges
+    if sensor and timing is not None:
+        timing.update(sensor.summary())
 
 
 def process(directory, config, name, out, recipe):
@@ -199,7 +281,10 @@ def process(directory, config, name, out, recipe):
         raise FileExistsError(name)
     stride = config["stride"]
     hashes, drops, scans, times, saved, dense = {}, Counter(), [], [], [], []
-    for t, period, az, rpm, ranges in accepted(directory, config, name, hashes, drops):
+    timing = {}
+    for t, period, az, rpm, ranges in accepted(
+        directory, config, name, hashes, drops, timing=timing
+    ):
         if len(scans) % config["save_every"] == 0:
             saved.append(len(scans))
             dense.append(np.column_stack([az, rpm, ranges]).astype("<u2"))
@@ -228,6 +313,8 @@ def process(directory, config, name, out, recipe):
         dropped=drops,
         accepted=len(times),
     )
+    if timing:
+        report["pandar_timing"] = timing
     with (out / f"{name}.npz").open("xb") as f:
         np.savez_compressed(
             f,

@@ -1,0 +1,1 @@
+- [Replayed the angled drive on the Pandar clock](../../lidar/operations/route-sensor-clock.md). The six PCAPs held a continuous numbered sequence. All 15,047 rotations passed the timing check, recovering 538 that the arrival clock had excluded. The recording still lacks an independent check on the path.

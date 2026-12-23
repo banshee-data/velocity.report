@@ -25,6 +25,8 @@ Gerardus route solves and the tilted December drive. It measures the wall area t
 successive sweeps support and defines the next repeat-pass test.
 The [intersection registration trials](operations/route-intersections-2026-12.md)
 check the ten fixed sites, moving visits and alternatives to the original odometry grid.
+The [sensor clock review](operations/route-sensor-clock.md) separates packet arrival
+delays from missing observations on the angled drive.
 
 The [track reconciliation investigation](operations/track-reconciliation-2026-12.md)
 reproduces discrepancies between SQLite summaries and VRLOG playback. The
