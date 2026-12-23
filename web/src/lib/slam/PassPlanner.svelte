@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PassComparison from './PassComparison.svelte';
+	import type { Survey } from './pass-comparison.js';
 	import CityCoverageMap from './CityCoverageMap.svelte';
 	import { sourceName, type Atlas } from './city-coverage.js';
 	import {
@@ -12,6 +14,7 @@
 
 	let { atlas }: { atlas: Atlas } = $props();
 	const routes = $derived(surveyOptions(atlas));
+	let comparing = $state(false);
 	let include = $state(false);
 	let choices = $state<Partial<Record<Street, number>>>({});
 	let active = $state<Street>('Gough');
@@ -50,189 +53,219 @@
 	function solo(pass: Proposal) {
 		return plan.solo.find((p) => p.pass.street === pass.street)?.gains.second;
 	}
+	function restore(survey: Survey) {
+		include = survey.include;
+		choices = Object.fromEntries(
+			routes.map((route) => [
+				route.street,
+				route.choices.findIndex((c) =>
+					survey.passes.some((p) => p.street === route.street && p.extent === c.extent)
+				)
+			])
+		);
+		chosen = '';
+	}
 </script>
 
-<section aria-label="Choose survey corridors" class="controls panel">
-	{#each routes as route (route.street)}
-		{@const index = choices[route.street] ?? 0}
-		<label>
-			{route.street}
-			<select
-				aria-label={route.street + ' extent'}
-				value={index}
-				onchange={(e) => choose(route.street, Number(e.currentTarget.value))}
-			>
-				{#each route.choices as option, i (option.extent)}
-					<option value={i}>{option.extent}{option.issue ? ' (unavailable)' : ''}</option>
-				{/each}
-				<option value={-1}>Skip this pass</option>
-			</select>
-			{#if route.choices[index]?.issue}<span role="status">{route.choices[index].issue}</span>{/if}
-		</label>
-	{/each}
-	<button onclick={reset}>Reset plan</button>
-	<div class="policy">
-		{#if conditional}
-			<label>
-				<input type="checkbox" bind:checked={include} /> Count conditional visits ({conditional})
-			</label>
-		{/if}
-		<span>Full audit · One new source per pass · Coverage estimates only</span>
-	</div>
-</section>
-{#if focus}
-	<section aria-label="Projected coverage" class="panel summary" aria-live="polite">
-		<div>
-			Nodes with 2+ sources
-			<strong>{baseline.repeat} → {after.repeat} <em>+{after.repeat - baseline.repeat}</em></strong>
-		</div>
-		<div>
-			Nodes with 1+ source
-			<strong>
-				{baseline.covered} → {after.covered} <em>+{after.covered - baseline.covered}</em>
-			</strong>
-		</div>
-		<div>New to this audit<strong>+{first}</strong></div>
-		<div>Survey length<strong>≈ {distance(length)}</strong></div>
-	</section>
-	{#if shortcut && after.repeat > baseline.repeat}
-		{@const alt = shortcut}
-		<div class="shortcut panel">
-			<p>
-				<b>Same repeat targets, {distance(alt.saved)} shorter.</b>
-				{alt.street} · {alt.extent}
-				{#if alt.fewer}
-					· {alt.fewer} fewer nodes reached{/if}
-			</p>
-			<button onclick={() => choose(alt.street, alt.index)}> Use shorter pass </button>
-		</div>
-	{/if}
-	<div class="layout">
-		<section class="panel">
-			<div class="title">
-				<h2>Suggested order</h2>
-				<span>Gain after earlier passes</span>
-			</div>
-			{#each steps as step, i (step.pass.street)}
-				{@const street = step.pass.street}
-				<button
-					class="pass"
-					aria-pressed={street === focus.pass.street}
-					onclick={() => pick(street)}
-				>
-					<span class="number">{i + 1}</span>
-					<span>
-						<b>{street} <small>· {distance(step.pass.metres)}</small></b>
-						<span class="extent">{step.pass.extent}</span>
-					</span>
-					<span class="gain"><b>+{step.gains.second}</b> newly paired</span>
-					<span class="breakdown">
-						<span>+{step.gains.first} first visits</span>
-						<span>{step.gains.conditional} conditional only</span>
-						<span>{step.gains.again} already 2+</span>
-					</span>
-					<span class="bar">
-						{#each step.targets as t (t.id)}
-							<i style:background={categories[t.gain].color}></i>
-						{/each}
-					</span>
-					<span class="foot">
-						Solo +{solo(step.pass)} · Prior wall matches {step.wallTargets} · Kerb leads {step.kerbTargets}
-					</span>
-				</button>
-			{/each}
-		</section>
-		<section class="panel map">
-			<CityCoverageMap
-				{atlas}
-				stops={[]}
-				visits={[]}
-				selected={point?.id ?? ''}
-				links={false}
-				gaps={false}
-				select={(id) => (chosen = id)}
-				plan={mapPlan}
-			/>
-			<div class="legend">
-				{#each Object.values(categories) as category (category.label)}
-					<span><i style:background={category.color}></i>{category.label}</span>
-				{/each}
-			</div>
-		</section>
-	</div>
-	<section class="panel detail">
-		<div class="title">
-			<h2>{focus.pass.street} · {focus.targets.length} crossings</h2>
-			<span>Choose a crossing to locate it on the map</span>
-		</div>
-		{#if point}
-			<p aria-live="polite">
-				<b>{atlas.nodes[point.id].name}</b> · {categories[point.gain].label} · {point.before} → {point.before +
-					1} sources
-			</p>
-		{/if}
-		<div class="scroll">
-			<table>
-				<thead>
-					<tr>
-						<th>Crossing</th><th>Audit sources counted</th><th>Earlier pass</th><th>Sources</th><th>
-							Opportunity
-						</th><th>Prior evidence</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each focus.targets as t (t.id)}
-						<tr class:selected={point?.id === t.id}>
-							<td>
-								<button onclick={() => pick(focus.pass.street, t.id)}>
-									{atlas.nodes[t.id].name}
-								</button>
-							</td>
-							<td>{t.sources.map(sourceName).join(', ') || '—'}</td>
-							<td>{t.prior.join(', ') || '—'}</td>
-							<td>{t.before} → {t.before + 1}</td>
-							<td><i style:background={categories[t.gain].color}></i>{categories[t.gain].label}</td>
-							<td>
-								{t.kerb
-									? 'Kerb lead'
-									: t.walls
-										? 'Wall agreement'
-										: t.sources.length
-											? 'Unconfirmed'
-											: '—'}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
+{#if comparing}
+	<PassComparison {atlas} {passes} {include} {restore} close={() => (comparing = false)} />
 {:else}
-	<p role="status">
-		Select an available corridor. Each pass needs all named crossings and a street line between each
-		pair.
-	</p>
+	<section aria-label="Choose survey corridors" class="controls panel">
+		{#each routes as route (route.street)}
+			{@const index = choices[route.street] ?? 0}
+			<label>
+				{route.street}
+				<select
+					aria-label={route.street + ' extent'}
+					value={index}
+					onchange={(e) => choose(route.street, Number(e.currentTarget.value))}
+				>
+					{#each route.choices as option, i (option.extent)}
+						<option value={i}>{option.extent}{option.issue ? ' (unavailable)' : ''}</option>
+					{/each}
+					<option value={-1}>Skip this pass</option>
+				</select>
+				{#if route.choices[index]?.issue}<span role="status">
+						{route.choices[index].issue}
+					</span>{/if}
+			</label>
+		{/each}
+		<button onclick={reset}>Reset plan</button>
+		<button class="compare" disabled={!focus} onclick={() => (comparing = true)}>
+			Planned vs actual →
+		</button>
+		<div class="policy">
+			{#if conditional}
+				<label>
+					<input type="checkbox" bind:checked={include} /> Count conditional visits ({conditional})
+				</label>
+			{/if}
+			<span>Full audit · One new source per pass · Coverage estimates only</span>
+		</div>
+	</section>
+	{#if focus}
+		<section aria-label="Projected coverage" class="panel summary" aria-live="polite">
+			<div>
+				Nodes with 2+ sources
+				<strong>
+					{baseline.repeat} → {after.repeat} <em>+{after.repeat - baseline.repeat}</em>
+				</strong>
+			</div>
+			<div>
+				Nodes with 1+ source
+				<strong>
+					{baseline.covered} → {after.covered} <em>+{after.covered - baseline.covered}</em>
+				</strong>
+			</div>
+			<div>New to this audit<strong>+{first}</strong></div>
+			<div>Survey length<strong>≈ {distance(length)}</strong></div>
+		</section>
+		{#if shortcut && after.repeat > baseline.repeat}
+			{@const alt = shortcut}
+			<div class="shortcut panel">
+				<p>
+					<b>Same repeat targets, {distance(alt.saved)} shorter.</b>
+					{alt.street} · {alt.extent}
+					{#if alt.fewer}
+						· {alt.fewer} fewer nodes reached{/if}
+				</p>
+				<button onclick={() => choose(alt.street, alt.index)}> Use shorter pass </button>
+			</div>
+		{/if}
+		<div class="layout">
+			<section class="panel">
+				<div class="title">
+					<h2>Suggested order</h2>
+					<span>Gain after earlier passes</span>
+				</div>
+				{#each steps as step, i (step.pass.street)}
+					{@const street = step.pass.street}
+					<button
+						class="pass"
+						aria-pressed={street === focus.pass.street}
+						onclick={() => pick(street)}
+					>
+						<span class="number">{i + 1}</span>
+						<span>
+							<b>{street} <small>· {distance(step.pass.metres)}</small></b>
+							<span class="extent">{step.pass.extent}</span>
+						</span>
+						<span class="gain"><b>+{step.gains.second}</b> newly paired</span>
+						<span class="breakdown">
+							<span>+{step.gains.first} first visits</span>
+							<span>{step.gains.conditional} conditional only</span>
+							<span>{step.gains.again} already 2+</span>
+						</span>
+						<span class="bar">
+							{#each step.targets as t (t.id)}
+								<i style:background={categories[t.gain].color}></i>
+							{/each}
+						</span>
+						<span class="foot">
+							Solo +{solo(step.pass)} · Prior wall matches {step.wallTargets} · Kerb leads {step.kerbTargets}
+						</span>
+					</button>
+				{/each}
+			</section>
+			<section class="panel map">
+				<CityCoverageMap
+					{atlas}
+					stops={[]}
+					visits={[]}
+					selected={point?.id ?? ''}
+					links={false}
+					gaps={false}
+					select={(id) => (chosen = id)}
+					plan={mapPlan}
+				/>
+				<div class="legend">
+					{#each Object.values(categories) as category (category.label)}
+						<span><i style:background={category.color}></i>{category.label}</span>
+					{/each}
+				</div>
+			</section>
+		</div>
+		<section class="panel detail">
+			<div class="title">
+				<h2>{focus.pass.street} · {focus.targets.length} crossings</h2>
+				<span>Choose a crossing to locate it on the map</span>
+			</div>
+			{#if point}
+				<p aria-live="polite">
+					<b>{atlas.nodes[point.id].name}</b> · {categories[point.gain].label} · {point.before} → {point.before +
+						1} sources
+				</p>
+			{/if}
+			<div class="scroll">
+				<table>
+					<thead>
+						<tr>
+							<th>Crossing</th><th>Audit sources counted</th><th>Earlier pass</th><th>
+								Sources
+							</th><th> Opportunity </th><th>Prior evidence</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each focus.targets as t (t.id)}
+							<tr class:selected={point?.id === t.id}>
+								<td>
+									<button onclick={() => pick(focus.pass.street, t.id)}>
+										{atlas.nodes[t.id].name}
+									</button>
+								</td>
+								<td>{t.sources.map(sourceName).join(', ') || '—'}</td>
+								<td>{t.prior.join(', ') || '—'}</td>
+								<td>{t.before} → {t.before + 1}</td>
+								<td>
+									<i style:background={categories[t.gain].color}></i>{categories[t.gain].label}
+								</td>
+								<td>
+									{t.kerb
+										? 'Kerb lead'
+										: t.walls
+											? 'Wall agreement'
+											: t.sources.length
+												? 'Unconfirmed'
+												: '—'}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	{:else}
+		<p role="status">
+			Select an available corridor. Each pass needs all named crossings and a street line between
+			each pair.
+		</p>
+	{/if}
+	<section class="notes">
+		<h2>What the gains mean</h2>
+		<p>
+			Each proposed pass assumes a usable observation at every listed crossing. The order maximises
+			newly paired nodes at each step. Ties favour existing kerb leads, then wall matches and then
+			shorter distance. Multiple visits from one audit source count once.
+		</p>
+		<p>
+			Conditional visits depend on the Union–Fillmore start. Excluding them leaves those crossings
+			separate from first visits. A shared node can gain its second source only once. The map
+			colours shared nodes for the selected pass.
+		</p>
+		<p>
+			Distances follow the junctions and exclude transfers. These are survey corridors. Check access
+			and direction separately. Additional sources give a chance to test agreement. They do not
+			establish independent captures, wall coverage, positional accuracy or successful localisation.
+		</p>
+	</section>
 {/if}
-<section class="notes">
-	<h2>What the gains mean</h2>
-	<p>
-		Each proposed pass assumes a usable observation at every listed crossing. The order maximises
-		newly paired nodes at each step. Ties favour existing kerb leads, then wall matches and then
-		shorter distance. Multiple visits from one audit source count once.
-	</p>
-	<p>
-		Conditional visits depend on the Union–Fillmore start. Excluding them leaves those crossings
-		separate from first visits. A shared node can gain its second source only once. The map colours
-		shared nodes for the selected pass.
-	</p>
-	<p>
-		Distances follow the junctions and exclude transfers. These are survey corridors. Check access
-		and direction separately. Additional sources give a chance to test agreement. They do not
-		establish independent captures, wall coverage, positional accuracy or successful localisation.
-	</p>
-</section>
 
 <style>
+	.controls .compare {
+		background: #15665f;
+		color: white;
+		font-weight: 600;
+	}
 	.panel {
 		border: 1px solid var(--edge);
 		border-radius: 0.65rem;
