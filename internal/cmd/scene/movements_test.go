@@ -248,6 +248,17 @@ func TestVVSplitEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := string(data)
+	partial := &l5tracks.PartialPolicy{}
+	sample := strings.Replace(raw, "too_far", "weak_body", 1)
+	sample = strings.ReplaceAll(sample, `"returns":4`, `"support":{"rear":1,"front":5,"side":0},"returns":40`)
+	w, err := readPassageWindows(strings.NewReader(sample), h, tracks, partial)
+	spans := partial.Windows[[2]string{"a", "b"}]
+	if err != nil || len(w) != 0 || spans[0].Count != 40 || spans[0].Front != 5 || spans[3].Count != 0 {
+		t.Fatal("unverified membership", err, spans)
+	}
+	if _, err = readPassageWindows(strings.NewReader(sample+"\n"+sample), h, tracks, partial); err == nil {
+		t.Fatal("duplicate partial")
+	}
 	windows, err := readSplitWindows(strings.NewReader(raw), h, tracks)
 	if err != nil || windows[[2]string{"a", "b"}] != [10]int{4, 4, 4, 0, 4, 4, 4, 4, 4, 4} {
 		t.Fatal(err, windows)
@@ -287,10 +298,10 @@ func TestShadowCommand(t *testing.T) {
 		t.Fatal("shadow", err)
 	}
 	config := "../../../config/experiments/passage/study.json"
-	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "face", "bogus"} {
+	for _, arm := range []string{"baseline", "recovery_competitor", "body", "curve", "face", "partial", "bogus"} {
 		manifest := config
-		if arm == "face" {
-			manifest = "../../../config/experiments/passage/face.json"
+		if arm == "face" || arm == "partial" {
+			manifest = "../../../config/experiments/passage/" + arm + ".json"
 		}
 		args := []string{"--x", "0", "--y", "0", "--passage-study", manifest, "--arm", arm}
 		var out bytes.Buffer
@@ -315,7 +326,7 @@ func TestShadowCommand(t *testing.T) {
 	if movementsMain([]string{"--x", "0", "--y", "0", "--passage-study", part + "/missing", part}, io.Discard) != 1 {
 		t.Fatal("missing policy")
 	}
-	for _, bad := range []string{"{}", "{", "{} {}", `{"face":{"max_gap_s":1.5}}`} {
+	for _, bad := range []string{"{}", "{", "{} {}", `{"face":{"max_gap_s":1.5}}`, `{"partial":{"min_return_loss":0.5}}`} {
 		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
 			t.Fatal(err)
 		}

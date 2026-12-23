@@ -23,7 +23,7 @@ func movementsMain(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("velocity scene movements", flag.ContinueOnError)
 	shadow := fs.String("shadow-splits", "", "VV case NDJSON for offline shadow diagnostics only")
 	study := fs.String("passage-study", "", "offline passage study policy JSON")
-	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve or face")
+	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve, face or partial")
 	var j l8analytics.Intersection
 	fs.Float64Var(&j.X, "x", math.NaN(), "Junction centre X in sensor metres")
 	fs.Float64Var(&j.Y, "y", math.NaN(), "Junction centre Y in sensor metres")
@@ -84,7 +84,7 @@ func movementReport(dir string, j l8analytics.Intersection, out io.Writer, shado
 			return err
 		}
 		defer f.Close()
-		windows, err = readSplitWindows(f, h, tracks)
+		windows, err = readPassageWindows(f, h, tracks, policy.Partial)
 		if err != nil {
 			return err
 		}
@@ -108,9 +108,10 @@ type passageStudy struct {
 	l5tracks.TurnPolicy
 	Arms  []string `json:"arms"`
 	Sites []struct {
-		Name     string
-		SHA256   string
-		Junction [3]float64
+		Name           string
+		SHA256         string
+		Junction       [3]float64
+		NoTurnControls bool `json:"no_turn_controls,omitempty"`
 	}
 }
 
@@ -132,6 +133,12 @@ func loadPassageStudy(path string) (passageStudy, error) {
 		}
 		arms = append(arms, "face")
 	}
+	if v := study.Partial; v != nil {
+		if study.Face == nil || v.MinLoss <= 0 || v.MinLoss >= 1 || v.MinGrowth <= 0 || v.Clearance <= 0 {
+			return study, fmt.Errorf("invalid partial visibility policy")
+		}
+		arms = append(arms, "partial")
+	}
 	if d.Decode(new(any)) != io.EOF || !slices.Equal(study.Arms, arms) || len(study.Sites) == 0 || study.MaxGap <= 0 || study.MaxGap > .8 || study.MaxError <= 0 || study.MinRadius <= 0 || study.MaxBend <= 15 || study.MaxBend >= 180 {
 		return study, fmt.Errorf("invalid passage study")
 	}
@@ -139,10 +146,13 @@ func loadPassageStudy(path string) (passageStudy, error) {
 }
 
 func projectArm(j l8analytics.Intersection, tracks []l5tracks.PassageFragment, windows map[[2]string][10]int, arm string, policy l5tracks.TurnPolicy) l8analytics.MovementAudit {
+	if arm != "partial" {
+		policy.Partial = nil
+	}
 	switch arm {
 	case "recovery_competitor":
 		return j.ShadowAudit(tracks, windows)
-	case "face":
+	case "face", "partial":
 		return j.TurnAudit(tracks, windows, policy, true)
 	case "body", "curve":
 		policy.Face = nil
@@ -228,6 +238,13 @@ func readMovementChunk(path string, visit func(sceneexport.Frame, int) error, ex
 // readSplitWindows consumes the native VV case export. Bind every count to
 // the matching source and measured scene state before it can support a link.
 func readSplitWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.PassageFragment) (map[[2]string][10]int, error) {
+	return readPassageWindows(input, h, tracks, nil)
+}
+
+func readPassageWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.PassageFragment, partial *l5tracks.PartialPolicy) (map[[2]string][10]int, error) {
+	if partial != nil {
+		partial.Windows = make(map[[2]string][10]l5tracks.VisibleSpan)
+	}
 	start, err := strconv.ParseInt(h.StartNs, 10, 64)
 	if err != nil || start < 0 || len(h.SourceVRLOGSHA256) != 64 || h.FrameStride != 1 || h.TrailEstimator != "cv_kf_v1/online" {
 		return nil, fmt.Errorf("split shadow requires a fingerprinted full-rate online part")
@@ -249,6 +266,7 @@ func readSplitWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.P
 					X, Y          *float64
 					Returns       int
 					Reconstructed bool
+					Support       *struct{ Rear, Front, Side *float64 }
 				}
 			}
 		}
@@ -258,16 +276,23 @@ func readSplitWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.P
 		if row.Recording != h.SourceVRLOGSHA256 {
 			return nil, fmt.Errorf("VV split recording mismatch")
 		}
-		if row.Decision != "too_far" {
+		isTurn := partial != nil && (row.Decision == "weak_body" || row.Decision == "different_body" || row.Decision == "direction")
+		if row.Decision != "too_far" && !isTurn {
 			continue
 		}
 		key := [2]string{row.From, row.To}
 		p, q := byID[row.From], byID[row.To]
 		samples := row.Evidence.Samples
+		if isTurn {
+			if _, exists := partial.Windows[key]; exists {
+				return nil, fmt.Errorf("duplicate visibility window %v", key)
+			}
+		}
 		if _, dup := windows[key]; dup || len(p) < 4 || len(q) < 6 || row.Evidence.Boundary != 4 || len(samples) != 10 {
 			return nil, fmt.Errorf("invalid or repeated VV split %v", key)
 		}
 		var counts [10]int
+		var spans [10]l5tracks.VisibleSpan
 		for i, s := range samples {
 			var point l5tracks.PassagePoint
 			if i < 4 {
@@ -284,9 +309,16 @@ func readSplitWindows(input io.Reader, h sceneexport.Header, tracks []l5tracks.P
 			}
 			if s.Reconstructed {
 				counts[i] = s.Returns
+				if v := s.Support; isTurn && v != nil && v.Front != nil && v.Rear != nil && v.Side != nil {
+					spans[i] = l5tracks.VisibleSpan{Rear: *v.Rear, Front: *v.Front, Side: *v.Side, Count: s.Returns}
+				}
 			}
 		}
-		windows[key] = counts
+		if isTurn {
+			partial.Windows[key] = spans
+		} else {
+			windows[key] = counts
+		}
 	}
 	return windows, scan.Err()
 }

@@ -67,6 +67,10 @@ It scores retained tracks without changing any replay tuning key.
 The [fifth arm](passage/face.json) appends `face` to `arms` and sets
 `face.max_gap_s`, `face.min_alignment` and `face.max_drift_m` for the
 [arrow-worker comparison](../../docs/lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker).
+The [sixth arm](passage/partial.json) appends `partial` to `arms`, selects seven
+`sites` with new input hashes and declares `no_turn_controls` for Haight.
+It sets `partial.min_return_loss`, `partial.min_span_growth_m` and
+`partial.clearance_m` for the [partial visibility study](../../docs/lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys).
 
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).

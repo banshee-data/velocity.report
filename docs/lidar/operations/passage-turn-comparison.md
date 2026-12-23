@@ -5,6 +5,8 @@ continuous turning tracks. Neither changed a join on the original recordings.
 That difference matters more than the improvement on the controls.
 The [subsequent face comparison](#face-comparison-on-arrow-worker) added one
 possible continuation outside the junction and no new turn.
+The [partial visibility study](#partial-visibility-on-five-fresh-surveys) found
+one plausible continuation at Lombard and no additional links at five fresh sites.
 
 ## Question and decision
 
@@ -449,3 +451,211 @@ cohort. Keep at least five individual checks per site, including rejected links.
 An independent review should resolve vehicle identity and junction movement
 separately. There is no evidence here to change the live tracker or increase its
 distance tolerance.
+
+## Partial visibility on five fresh surveys
+
+**Keep the check in shadow.** At Lombard the rear of the visible cluster moved
+consistently while the front disappeared and returned. This supports one possible
+continuation. At Third the next rotation contradicted an apparently good match.
+Neither case establishes a recovered turn. The five additional surveys supplied
+no new link and no evidence for relaxing the motion tolerance.
+
+### What VV measured
+
+Can the visible part of a cluster explain a sudden jump of the estimated centre?
+I used VV's native Split review reader at stride one. I matched filter observations
+to the recorded foreground returns using the cluster ID, rotation, timestamp and
+reconstructed mean. I examined four measured rotations before each break and
+six after it. These are observed extents along a shared direction of travel.
+A moving end of the visible surface can differ from the physical bumper.
+
+| Site and pair              | Last and first rotation | Returns at first, last, birth and sixth | Span growth (m) | Rear step (m) | Forward / reverse / next errors (m) | Shadow decision           |
+| -------------------------- | ----------------------- | --------------------------------------- | --------------: | ------------: | ----------------------------------- | ------------------------- |
+| Lombard–Laguna `2bs → 2by` | 77606 → 77607           | 244, 61, 169, 602                       |           0.960 |         0.885 | 0.287 / 0.386 / 0.228               | Propose, movement unknown |
+| Third–Folsom `292 → 297`   | 167787 → 167788         | 36, 25, 43, 68                          |           1.501 |         0.825 | 0.154 / 0.065 / 2.185               | Withhold, nearby track    |
+| Third–Folsom `2rk → 2rx`   | 169516 → 169517         | 37, 15, 16, 55                          |               — |             — | —                                   | Insufficient returns      |
+| Howard–6th `16p → 16s`     | 128626 → 128627         | 148, 39, 24, 127                        |           0.804 |         1.702 | 1.045 / 0.893 / 0.414               | No immediate rebound      |
+| Howard–6th `19q → 19v`     | 128883 → 128884         | 159, 43, 23, 87                         |           0.733 |         1.934 | 1.136 / 1.245 / 0.135               | No immediate rebound      |
+| Howard–6th `17n → 1cj`     | 129236 → 129237         | 216, 40, 8, 83                          |               — |             — | —                                   | Insufficient returns      |
+
+Lombard's centre missed by 1.656 m forward and 1.800 m in reverse. The leading
+box face still missed by 0.704 m forward. The cluster lost 75% of its returns
+while its reported box length held at 3.80 m for the last two rotations.
+Its lateral median varied by just 0.145 m over the window. The measured rear
+passed all three motion checks without increasing the 0.65 m tolerance.
+
+At Third, `28c` remained visible only 2.908 m away. That observation is consistent
+with an obstruction, though it does not establish who occluded whom. The return
+loss was only 30.6%. Even without a neighbour veto, the following rear position
+missed by more than two metres. An algorithm that used the two predictions at
+the break alone would miss that warning. The length dropped from 5.64 m to
+3.58 m on that next rotation. Both sites informed the design.
+
+### The sixth arm
+
+The [partial policy](../../../config/experiments/passage/partial.json) keeps
+A–E and adds F, `partial`. It only reconsiders E's `face_motion` and
+`face_support` decisions. The original time, movement, body, direction,
+uniqueness and competitor checks still apply. Existing links retain priority.
+The [offline check](../../../internal/lidar/l5tracks/passage_visibility.go)
+requires all of the following.
+
+1. Bind the ten observations to the same full-rate recording and their respective
+   legs. Use all matched cluster members, at least 20 per rotation. Project onto
+   the chord from the first to the last centre, at least 1 m long. Use the fifth
+   and 95th percentiles for rear and front and the median lateral position.
+   VV takes the lower order statistic at each fraction of the last array index.
+   Require the filter position to agree with the extent and lateral median
+   within 0.65 m. Missing or conflicting evidence cannot support a link.
+2. Require a fall of at least 50% from the highest count on approach to the
+   last count before the break. Require an immediate rise in count and at least
+   0.75 m of visible length regained. Limit lateral variation to 0.35 m.
+3. Require positive approach rear and departure front velocities and at least
+   0.10 m of rear progress across the break. Use actual elapsed times. Compare
+   that step with both predictions and the following rear step with the
+   departure prediction. Limit each error to 0.65 m.
+4. Withhold if another identity was observed within 3.5 m at any of the ten
+   timestamps. This conservative proximity test can withhold genuine neighbours
+   in adjacent lanes. It cannot determine line of sight.
+
+F is a retrospective passage projection. It changes no raw ID, observation,
+live association, public export, speed or movement count. It needs future
+observations. No coast was filled.
+
+### Worker comparison and controls
+
+The five survey names below were absent from the eleven-site comparison.
+They are archived recordings from September 2026, processed in November,
+with 61,376 native rotations altogether. They are fresh to this comparison.
+I estimated junction centres from the observed traffic paths and fixed them in
+the manifest. Haight had mainly longitudinal traffic and a short cross-flow.
+Its declared empty turn cohort gives no measure of turn retention.
+
+| Site                 |  Rotations | Natural links E → F | Simulated turn cuts accepted by E / tested | Co-visible tests | E wrong with rival / hidden | Eligible for F |
+| -------------------- | ---------: | ------------------- | -----------------------------------------: | ---------------: | --------------------------: | -------------: |
+| Laguna–Eddy          |     13,108 | 2 → 2               |                              4,320 / 5,359 |            2,210 |                       0 / 0 |              0 |
+| Haight–Divisadero    |     11,549 | 0 → 0               |                                      0 / 0 |            3,054 |                       0 / 0 |              0 |
+| Howard–6th           |     12,015 | 12 → 12             |                              1,612 / 2,199 |           44,428 |                    36 / 145 |              2 |
+| Bush–Powell          |     12,018 | 4 → 4               |                             6,941 / 10,250 |           64,481 |                  65 / 1,207 |              3 |
+| Van Ness–Sacramento  |     12,686 | 10 → 10             |                            16,498 / 19,990 |           69,012 |                 210 / 1,767 |              3 |
+| **Five fresh sites** | **61,376** | **28 → 28**         |                        **29,371 / 37,798** |      **183,185** |             **311 / 3,119** |          **8** |
+| Lombard development  |     23,276 | 25 → 26             |                            11,339 / 16,969 |          166,022 |                 388 / 4,233 |              8 |
+| Third development    |     12,016 | 14 → 14             |                                  596 / 817 |           50,101 |                  61 / 1,294 |              4 |
+
+All six arms retained the same 28 links at the five fresh sites. VV confirmed
+the same 85° left turn at Bush (`1jr → 1kh`). Only the three Howard cases in the
+first table reached F on those original recordings. None passed. At Howard the
+new fragment sometimes began before its returns recovered. Waiting for more
+returns might help, but both measurable breaks also exceeded the motion limit.
+
+For artificial cuts on continuous turning tracks, the first five arms accepted
+26,977, 26,977, 29,024, 29,371 and 29,371 cuts respectively across the fresh
+sites. No cut qualified for F, so none could gain or lose a link there. These
+overlapping cuts represent 82 source tracks. The fifth arm accepted at least
+one cut on 79. These are classifier-selected turns, without independent labels.
+
+Co-visible controls pair two different simultaneous IDs, then hide the
+continuation of one to simulate a tempting join. The table gives errors
+inherited from E with the rival visible and hidden. Windows overlap and
+different IDs can describe one object. Treat the counts as challenges to
+the rule, never as a physical false-join rate.
+
+The worker exported all 20 eligible negative windows. Its synthetic stress
+check assigned each a short, moving span with a single collapse and recovery.
+None passed, but one artificial shape cannot bound all possible returns.
+
+I therefore checked the actual rotations separately on the Mac. A temporary
+driver matched each leg to a single observed filter ID by time and position
+(within 1 cm), required distinct IDs and queried the recorded cluster means
+and firing members. I applied VV's `SplitWitness.span` and the Go
+`comparePartial` check to these masked windows, with and without the rival.
+This second check is a diagnostic on the exported legs, separate from the
+worker's six natural projections.
+
+- The eight fresh windows covered six ID pairs. Both Howard windows
+  (`wo → wg`) and three Bush windows (`14r → 13s` and twice `1f0 → 1f6`)
+  lacked the collapse and rebound pattern. One Bush window also had a
+  nearby rival. At Van Ness `84 → 8c` fell to 15 returns. Neither
+  `55 → 5i` nor `4gj → 4ge` reproduced the recorded cluster means or
+  counts reliably. All three lacked usable support.
+- Seven Lombard and four Third windows lacked the pattern. Lombard
+  `170 → 15y` reproduced only three of ten clusters. Missing support
+  prevented a link there as well.
+
+No control gained a false join in either context. Only five fresh windows
+had sufficient verified returns to test the geometry. A missing witness is
+an abstention and supplies no evidence that the geometry was correct.
+
+### A sample from every survey
+
+I prioritised face failures, then existing links and substantial losses of
+returns. Each of the following five pairs per survey had ten reconstructed
+cluster counts. A verified small count can still be too sparse to estimate an
+extent. These targeted checks cannot estimate prevalence.
+
+| Survey   | VV pairs                                              | Observation                                                                                             |
+| -------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Lombard  | `2bs→2by`, `5vi→5vo`, `65q→65s`, `2fo→2ft`, `5tw→5u1` | Only the first changed. Four existing links survived.                                                   |
+| Third    | `292→297`, `2rk→2rx`, `ye→yh`, `xu→yu`, `185→18u`     | The two rejections remained separate. Three links survived.                                             |
+| Laguna   | `127→12b`, `rz→sk`, `8m→93`, `170→17d`, `17r→186`     | Two existing links. The last pair fell from 180 to 62 returns, then to 32, with incompatible direction. |
+| Haight   | `os→ot`, `i6→iy`, `ht→io`, `oy→p6`, `64→6w`           | All withheld. Even a rise from 24 to 321 returns on the first pair was insufficient.                    |
+| Howard   | `16p→16s`, `19q→19v`, `17n→1cj`, `1us→1uz`, `6→1c`    | Three failed checks above and two retained links.                                                       |
+| Bush     | `2hc→2hr`, `js→jv`, `1jr→1kh`, `1my→1pi`, `p0→pg`     | The left turn stayed linked across 0.3 s despite only 17 returns at birth.                              |
+| Van Ness | `2id→2ik`, `307→32o`, `3t8→3z9`, `4bw→4dx`, `2b0→2bw` | Five links survived, including the last with only 11 returns at birth.                                  |
+
+### Repeating the partial comparison
+
+I used the archived stride-one VRLOGs built from
+`42c8b39d909e4b077aa355e3cc7a8fae1df77f18` and the online filter record.
+The recording directory prefixes in manifest order were `ad42d43`, `87bdb61`,
+`146ebd8`, `766ca4c`, `a810861`, `ddd141a` and `6311df3`. The manifest fixes
+a SHA-256 over the binary digests of the header, index, ordered frame chunks
+and VV case file for each site. Its own SHA-256 is
+`810c8a6c4d3f2b14229c309982d7d86f09290fce874b74e1ae7b6447baf9d30f`.
+
+I staged the Go source from `0c594ad3a5c7acf61af6303ab804894e8fa02c2a`
+plus the checked changes in this revision. I verified the eight changed worker
+files by SHA-256. The check ran on arrow-worker with Linux amd64, Go 1.27.4,
+libpcap 1.10.5 and four Go execution threads. The worker run was
+`vv-partial-1511-0c594ad3`. Its `probes` repeat added the negative windows
+and reproduced all 42 audits and seven turn example files byte for byte.
+Private evidence stays under `work/vv-partial-1511` on the attached volume.
+
+Follow the [worker hand-off](#worker-hand-off) with the partial manifest.
+Use a tracks export at stride one. Prepare the VV case file with full
+`members` from `scripts/lidar_track_defect_clusters.go` as the `--counts`
+input. A count-only witness cannot provide a visible extent. Keep the
+original input files for byte-for-byte repeats. Use a new manifest for
+regenerated exports, which can differ in metadata.
+
+```sh
+set -eu
+: "${run:?set an absolute worker-local run directory}"
+export PASSAGE_PARTIAL=1 PASSAGE_ROOT="$run/inputs" PASSAGE_OUTPUT="$run/audits"
+GOMAXPROCS=4 GOPROXY=off go test -tags=pcap ./internal/cmd/scene -count=1 -timeout 1h \
+  -run '^Test(AllPassageSites|PassageStudyManifest|FaceManifest)$' -v > "$run/study.log" 2>&1
+```
+
+After checking the audit digests on the Mac, run the first command for each
+VRLOG and corresponding site. For the second, use the Third recording and
+its full witness file.
+
+```sh
+/tmp/vv-splits "$A" --study "$run/audits/$site" --partial > "$run/$site-vv.ndjson"
+/tmp/vv-splits "$A" --audit "$run/audits/third/partial.json" \
+  --counts "$counts" --pair 292 297 > "$run/third-check.ndjson"
+```
+
+The VV batch reader bound all 402 selected arm rows and resolved all 87
+sampled turn examples. This does not cover every rejection. The individual
+scans also reported unbound baseline decisions, including 73 at Lombard,
+three at Third and four at Howard. This was a comparison of retained
+observations. It did not rerun packet ingestion or exercise interactive
+Metal rendering.
+
+**Next experiment.** Independently label Lombard and Third first. Collect
+delayed recoveries like Howard and stopped or adjacent vehicles on additional
+surveys. Test whether two consecutive stable surfaces after a delayed return
+can support the same motion limit. Keep the existing rejection when the
+visible end changes, and check the effect of waiting on live latency before
+considering promotion.

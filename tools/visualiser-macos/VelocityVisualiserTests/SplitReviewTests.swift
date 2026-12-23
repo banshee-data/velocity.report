@@ -78,6 +78,33 @@ final class SplitReviewTests: XCTestCase {
         XCTAssertTrue(row.linked)
     }
 
+    func testVisibleSpanNeedsCompleteMembershipAndTravel() throws {
+        let a = SplitObservation(time: 0, x: 1, y: 2, vx: 0, vy: 1, cluster: 1, meanX: 0, meanY: 0)
+        let b = SplitObservation(time: 1, x: 1, y: 5, vx: 0, vy: 1, cluster: 1, meanX: 0, meanY: 0)
+        var w = SplitWitness(
+            timeNs: 0, rotation: 1, clusterId: 1, count: 21, matchesObservation: true,
+            reconstructedMean: [0, 0])
+        XCTAssertNil(w.span(from: a, to: b))
+        w.members = (0...20).map { .init(xyz: [0, Double($0) + 2, 0]) }
+        let span = try XCTUnwrap(w.span(from: a, to: b))
+        XCTAssertEqual(span.rear, 1)
+        XCTAssertEqual(span.front, 19)
+        XCTAssertEqual(span.side, 1)
+        XCTAssertNil(w.span(from: a, to: a))
+        w.members?[0] = .init(xyz: [0])
+        XCTAssertNil(w.span(from: a, to: b))
+        w.members?.removeLast()
+        XCTAssertNil(w.span(from: a, to: b))
+        let data = Data(
+            #"{"method":"partial","reason":"nearby_track","original_error_m":1.51,"visibility":{"nearest":2.91,"neighbour":"28c","step_m":0.82,"follow_m":2.1}}"#
+                .utf8)
+        let shadow = try JSONDecoder().decode(SplitAudit.Shadow.self, from: data)
+        XCTAssertEqual(shadow.visibility?.neighbour, "28c")
+        XCTAssertEqual(shadow.visibility?.nearest, 2.91)
+        XCTAssertEqual(shadow.visibility?.step, 0.82)
+        XCTAssertEqual(shadow.visibility?.follow, 2.1)
+    }
+
     func testFaceErrorsRetainOriginalMotionFailure() throws {
         let text = """
             {"method":"face","reason":"would_link","original_error_m":1.55,"reverse_error_m":1.35,

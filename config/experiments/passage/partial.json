@@ -1,0 +1,90 @@
+{
+  "arms": [
+    "baseline",
+    "recovery_competitor",
+    "body",
+    "curve",
+    "face",
+    "partial"
+  ],
+  "max_gap_s": 0.55,
+  "max_error_m": 0.65,
+  "min_radius_m": 3,
+  "max_bend_deg": 85,
+  "face": {
+    "max_gap_s": 0.15,
+    "min_alignment": 0.98,
+    "max_drift_m": 0.35
+  },
+  "sites": [
+    {
+      "name": "lombard",
+      "sha256": "d99d7804043ebcd18050d755714bd8c1c1bb6c33e2bf5d4ff9ad359b8f7e3362",
+      "junction": [
+        10,
+        -15,
+        17
+      ]
+    },
+    {
+      "name": "third",
+      "sha256": "39af40324d00e359b252f7404f48435b432fcfcab6724c73b9f477dfa2da4ffc",
+      "junction": [
+        -9,
+        38,
+        16
+      ]
+    },
+    {
+      "name": "laguna",
+      "sha256": "4f9ba01417c236ddc293230246939861ac4ca6865ac36c5237d893bc017c5926",
+      "junction": [
+        -4,
+        14,
+        13
+      ]
+    },
+    {
+      "name": "haight",
+      "sha256": "232b6197a9b793b07d76c391392bfcf76aee435753aca4bc82081360a494682d",
+      "junction": [
+        -5,
+        21,
+        13
+      ],
+      "no_turn_controls": true
+    },
+    {
+      "name": "howard",
+      "sha256": "bf9aab26fd4836d7ab8652a5861e870b629c1feaa6a9291c2a6b78c8e2d70ed0",
+      "junction": [
+        5,
+        34,
+        18
+      ]
+    },
+    {
+      "name": "bush",
+      "sha256": "dd63d39ca2c4b7486060aaf8ab10ab57fa4e16327a6472ae88103a4e4ce642d2",
+      "junction": [
+        -5,
+        14,
+        15
+      ]
+    },
+    {
+      "name": "vanness",
+      "sha256": "5190add96d16dac6ec183ea450e3e34ea6dcd9139d67c4a3ebc7fe743bd3e97f",
+      "junction": [
+        0,
+        -7,
+        18
+      ]
+    }
+  ],
+  "partial": {
+    "min_return_loss": 0.5,
+    "min_span_growth_m": 0.75,
+    "clearance_m": 3.5
+  }
+}

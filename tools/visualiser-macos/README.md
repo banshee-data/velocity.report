@@ -93,6 +93,11 @@ Open an individual arm in Split review to inspect paired motion errors, bend and
 Use `--study DIR --face` for the [fifth arm](../../docs/lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker).
 Use `--audit FILE --pair FROM TO` to check one exact hand-off and inspect the
 selected face, drift and prediction errors alongside the original centre errors.
+Use `--study DIR --partial` for the [six-arm comparison](../../docs/lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys).
+Supply the full cluster witness file to `--counts` when preparing the cases.
+Counts alone cannot describe which part of the vehicle was visible.
+Open `partial.json` in Split review to inspect the measured span, the next
+rotation's error and the nearest track that blocked a link.
 
 ### Labelling tracks
 

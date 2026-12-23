@@ -1,0 +1,1 @@
+- Added a [partial visibility check](../../lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys) to offline split review in VV. Measured returns supported one possible continuation at Lombard. The check withheld Third and changed no links on five fresh surveys. Live tracking stayed unchanged.
