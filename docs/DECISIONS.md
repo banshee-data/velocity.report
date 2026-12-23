@@ -240,9 +240,11 @@ Kept by: layer-boundary reviews, preserved migration inventory and scientific ga
 
 <a id="d-37--unified-leading-backlog-tags-and-trailing-priority"></a>
 
-### D-37 — Primary backlog tag and trailing priority
+<a id="d-37--primary-backlog-tag-and-trailing-priority"></a>
 
-Outstanding BACKLOG items start with one primary tag, followed by optional PR and issue, one deliverable and its plan link, an optional extra tag list, the existing backtick-wrapped S/M/L/XL estimate and bold P0/P1/P2 last. A row looks like `- [VV] [#PR] (#issue) deliverable: [design](plans/lidar-state-estimation-plan.md) [REF, REV] SIZE PRIORITY`. P0 blocks the first qualified static measurement, P1 is next product or operational work, and P2 is research/polish/parked. The vocabulary and assignment rules are in the [unified backlog tag plan](plans/domain-tag-vocabulary-plan.md); both positions use the same vocabulary. Historic Complete items use the same tag format and retain their original prose, links, size (where recorded) and historical status; do not invent priorities or delete agreed work. Each release slot stays within D-32's twelve-item cap. This classification does not change the release or scientific acceptance gates. Source: [BACKLOG](BACKLOG.md).
+### D-37 — Backlog references, priority and tags
+
+Outstanding BACKLOG items start with any existing PR and issue references, then bold priority and one primary tag in braces. The deliverable and its links are followed by optional extra tags in braces and the existing size. A row looks like `- [#123] (#45) **P1** {VV} deliverable: [design](plans/lidar-state-estimation-plan.md) {REF, REV} SIZE`. P0 blocks the first qualified static measurement, P1 is next product or operational work, and P2 is research/polish/parked. The vocabulary and assignment rules are in the [unified backlog tag plan](plans/domain-tag-vocabulary-plan.md); both positions use the same vocabulary. Historic Complete items use the same tag format and retain their original prose, links, size (where recorded), historical status and any recorded priority. Each release slot stays within D-32's twelve-item cap. This classification does not change the release or scientific acceptance gates. Source: [BACKLOG](BACKLOG.md).
 
 Kept by: `make check-backlog-format` in `lint-docs`, using the same parser as the tag filter, and the preserved-item migration audit.
 

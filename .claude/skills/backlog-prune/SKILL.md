@@ -40,8 +40,8 @@ Parse the file into two logical regions:
 
 For every line in the Complete section:
 
-- **Has PR**: line carries `[#NNN]` immediately after its primary tag where NNN is a positive integer. ✅
-- **Missing PR**: after the primary tag an issue-only reference or no PR reference appears. ❌
+- **Has PR**: line begins with `[#NNN]` where NNN is a positive integer. ✅
+- **Missing PR**: the line starts with an issue reference, priority or primary tag. ❌
 
 Collect all missing-PR items into a list.
 

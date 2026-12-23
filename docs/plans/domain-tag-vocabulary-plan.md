@@ -1,8 +1,9 @@
 # Unified backlog tags
 
-Every row in the canonical [BACKLOG](../BACKLOG.md) starts with one primary
-tag. Extra tags go at the end of the description, before any size or priority,
-and use the same vocabulary. Release slots and priority govern scheduling.
+The canonical [BACKLOG](../BACKLOG.md) puts existing PR and issue references
+first, then priority if recorded and one primary tag in braces. Extra tags
+from the same vocabulary follow the deliverable and links, before size.
+Release slots and priority govern scheduling.
 
 - **Status:** Proposed for owner review. Supersedes the parked eleven-slug proposal and the initial domain-block trial.
 - **Layers:** Cross-cutting (documentation, backlog, CI)
@@ -10,14 +11,14 @@ and use the same vocabulary. Release slots and priority govern scheduling.
 
 ## Format and assignment
 
-Choose one bracketed primary tag for the main deliverable. Each code uses
+Choose one primary tag in braces for the main deliverable. Each code uses
 three to five uppercase letters, with the established VV exception. Put any
-other relevant tags in one bracketed list after the prose and links.
+other relevant tags in one list in braces after the prose and links.
 
 ```text
-- [VV] [#123] (#45) Review shared samples: PLAN_LINK [REF, REV] `M` **P1**
-- [TRACK] Compare the identity split estimates: PLAN_LINK [STATE, MATHS, RUN] `S` **P0**
-- [MAP] [#456] Delivered the geometry editor. [VV, IMPL]
+- [#123] (#45) **P1** {VV} Review shared samples: PLAN_LINK {REF, REV} `M`
+- **P0** {TRACK} Compare the identity split estimates: PLAN_LINK {STATE, MATHS, RUN} `S`
+- [#456] {MAP} Delivered the geometry editor. {VV, IMPL}
 ```
 
 Keep one deliverable per row. Include a tag only if the task's outcome is
@@ -29,7 +30,7 @@ more precise ones exist. Project-specific vocabularies can remain in their own p
 
 In the examples, PLAN_LINK stands for the existing Markdown link relative to the backlog.
 Outstanding rows keep the original issue and PR references, deliverable, plan
-links, size and bold priority (last). Historic Complete rows use the same tag
+links, size and bold priority (after the references). Historic Complete rows use the same tag
 format and retain the original prose, references, order and any original size.
 Keep historical priorities, PR references and acceptance claims as recorded. [D-32 and D-37](../DECISIONS.md) still govern release caps and priority.
 No row is moved, split, promoted or marked complete by this migration.
@@ -102,17 +103,17 @@ engineering outcomes instead of one catch-all ENG tag.
 
 | Work                                                  | Primary and extra tags               | Boundary                                                                         |
 | ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
-| Compare two velocity curves around an identity split  | `[TRACK] … [STATE, RUN]`             | Identity and state estimates are both being compared.                            |
-| Add a face-aware inspector in Swift                   | `[VV] … [TRACK, IMPL]`               | Native control and track association, not generic frontend.                      |
-| Review a split with existing annotation controls      | `[REF] … [VV, REV]`                  | The reviewed evidence is the outcome.                                            |
-| Add Svelte route anchor fitting                       | `[WEB] … [POSE, IMPL]`               | An operator control for localisation. MOB if specifically a moving-sensor route. |
-| Verify a crossing geometry edit                       | `[MAP] … [REV]`                      | Street geometry, not sensor pose.                                                |
-| New portable reference capture                        | `[REF] … [RIG, MOB, FIELD]`          | Physical acquisition, not replay.                                                |
-| Repeat a pinned timing benchmark on Arrow             | `[PERF] … [RUN]`                     | Arrow is a host, not a tag.                                                      |
-| Update an integration receipt's source hash           | `[EVID] … [FIX]`                     | Evidence lineage, not new ground truth.                                          |
-| Calibrate adaptive covariance using frozen references | `[STATE] … [UNC, MATHS, REF, VALID]` | Each subject is part of the declared acceptance.                                 |
-| Pair radar and LiDAR observations                     | `[FUSE] … [IMPL]`                    | Cross-sensor matching, not both single-sensor tags by default.                   |
-| Build an iPad recorder                                | `[IOS] … [CAP, IMPL]`                | Native iOS, not macOS VV.                                                        |
+| Compare two velocity curves around an identity split  | `{TRACK} … {STATE, RUN}`             | Identity and state estimates are both being compared.                            |
+| Add a face-aware inspector in Swift                   | `{VV} … {TRACK, IMPL}`               | Native control and track association, not generic frontend.                      |
+| Review a split with existing annotation controls      | `{REF} … {VV, REV}`                  | The reviewed evidence is the outcome.                                            |
+| Add Svelte route anchor fitting                       | `{WEB} … {POSE, IMPL}`               | An operator control for localisation. MOB if specifically a moving-sensor route. |
+| Verify a crossing geometry edit                       | `{MAP} … {REV}`                      | Street geometry, not sensor pose.                                                |
+| New portable reference capture                        | `{REF} … {RIG, MOB, FIELD}`          | Physical acquisition, not replay.                                                |
+| Repeat a pinned timing benchmark on Arrow             | `{PERF} … {RUN}`                     | Arrow is a host, not a tag.                                                      |
+| Update an integration receipt's source hash           | `{EVID} … {FIX}`                     | Evidence lineage, not new ground truth.                                          |
+| Calibrate adaptive covariance using frozen references | `{STATE} … {UNC, MATHS, REF, VALID}` | Each subject is part of the declared acceptance.                                 |
+| Pair radar and LiDAR observations                     | `{FUSE} … {IMPL}`                    | Cross-sensor matching, not both single-sensor tags by default.                   |
+| Build an iPad recorder                                | `{IOS} … {CAP, IMPL}`                | Native iOS, not macOS VV.                                                        |
 
 ## Migration from earlier labels
 
@@ -140,7 +141,7 @@ aliases.
 | S-PUBLISH                              | PUB, RPT, relevant underlying surface or content                                        |
 | S-PLATFORM                             | ARCH, LIFE, CONF, CLI, BUILD, INF, PERF, TELEM, API, STORE, EXP, DOCS as appropriate    |
 | Former maths marker                    | MATHS plus the specific scientific subject                                              |
-| Prior domain, kind and secondary block | Main deliverable first, other relevant tags at the end                                  |
+| Prior domain, kind and secondary block | Primary tag before prose, extra tags after links                                        |
 
 The previous digest-bound Complete index is unnecessary: the historical rows
 are directly tagged and remain readable in one place. Historical sections keep

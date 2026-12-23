@@ -24,12 +24,12 @@ CODES = {
     "MATHS": "Mathematics",
 }
 PENDING = (
-    "- [VV] [#6] (#9) Native editor: [plan](plans/example.md) [REF, IMPL] `M` **P1**"
+    "- [#6] (#9) **P1** {VV} Native editor: [plan](plans/example.md) {REF, IMPL} `M`"
 )
-RELATED = "- [TRACK] Association: [VV, VALID] `S` **P0**"
-PARKED = "- [REF] More review: [REV, MATHS] `S` **P2**"
+RELATED = "- **P0** {TRACK} Association: {VV, VALID} `S`"
+PARKED = "- **P2** {REF} More review: {REV, MATHS} `S`"
 HISTORICAL = (
-    "- [VV] [#5] Native controls delivered, operator acceptance pending. [IMPL]"
+    "- [#5] {VV} Native controls delivered, operator acceptance pending. {IMPL}"
 )
 
 
@@ -78,14 +78,14 @@ def test_metadata_and_plan_filters():
 
 def test_reject_missing_unknown_duplicate_and_legacy_tags():
     for bad in (
-        PENDING.replace("[VV] ", ""),
-        PENDING.replace("[VV]", "[BAD]"),
-        PENDING.replace("[VV]", "[VV, REF]"),
-        PENDING.replace("[REF, IMPL]", "[BAD, IMPL]"),
-        PENDING.replace("[REF, IMPL]", "[VV, IMPL]"),
-        PENDING.replace("[REF, IMPL]", "[REF, REF]"),
-        PENDING.replace("[#6]", "[#6] [REF]"),
-        PENDING.replace("[REF, IMPL]", "[REF] [IMPL]"),
+        PENDING.replace("{VV} ", ""),
+        PENDING.replace("{VV}", "{BAD}"),
+        PENDING.replace("{VV}", "{VV, REF}"),
+        PENDING.replace("{REF, IMPL}", "{BAD, IMPL}"),
+        PENDING.replace("{REF, IMPL}", "{VV, IMPL}"),
+        PENDING.replace("{REF, IMPL}", "{REF, REF}"),
+        PENDING.replace("[#6]", "[#6] {REF}"),
+        PENDING.replace("{REF, IMPL}", "{REF} {IMPL}"),
         PENDING.replace(" `M`", " `S-UI` `M`"),
         PENDING.replace(" `M`", " {frontend} `M`"),
         PENDING.replace(" `M`", " {math} `M`"),
@@ -93,11 +93,15 @@ def test_reject_missing_unknown_duplicate_and_legacy_tags():
         PENDING + " `S-UI`",
         PENDING.replace(" **P1**", ""),
         PENDING.replace(" `M`", ""),
+        PENDING.replace("{VV}", "[VV]"),
+        PENDING.replace("{REF, IMPL}", "[REF, IMPL]"),
+        PENDING.replace("[#6] (#9) **P1** {VV}", "**P1** {VV} [#6] (#9)"),
+        PENDING.replace(" **P1**", "") + " **P1**",
         PENDING.replace("Native editor", "**P0** Native editor"),
     ):
         _, problems = MOD.parse_rows(fixture().replace(PENDING, bad), CODES)
         assert problems, bad
-    _, problems = MOD.parse_rows(fixture().replace("[VV] [#5]", "[#5]"), CODES)
+    _, problems = MOD.parse_rows(fixture().replace("[#5] {VV}", "[#5]"), CODES)
     assert problems
 
 
@@ -114,7 +118,7 @@ def test_cap_prose_and_wrapped_items():
 
 
 def test_primary_tag_without_extras():
-    item = "- [VV] Review samples `S` **P1**"
+    item = "- **P1** {VV} Review samples `S`"
     rows, problems = MOD.parse_rows(item, CODES)
     assert not problems
     assert rows[0].tags == ("VV",)
@@ -130,6 +134,17 @@ def test_historical_prose_and_anchors():
         data.replace(HISTORICAL, HISTORICAL + " `S`"), CODES
     )
     assert not problems and rows[-1].size == "S"
+
+
+def test_historical_priority_and_multiple_references():
+    item = "- [#5] [#8] (#4) **P2** {VV} Delivered sampling tools. {IMPL} `S`"
+    rows, problems = MOD.parse_rows("## Complete\n" + item, CODES)
+    assert not problems
+    assert rows[0].text == item
+    assert rows[0].state == "complete"
+    assert rows[0].priority == "P2"
+    assert rows[0].size == "S"
+    assert rows[0].tags == ("VV", "IMPL")
 
 
 def test_real_backlog():

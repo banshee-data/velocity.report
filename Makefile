@@ -2329,7 +2329,7 @@ check-prose-width: ## Advisory: report prose lines over 99 columns (never fails 
 check-plan-hygiene: ## [gated] Check plan-file canonical-link hygiene (hard-fail)
 	@python3 scripts/check-plan-canonical-links.py --check
 
-check-backlog-format: ## [gated] Validate D-37 leading tags and trailing priority, and D-32 release caps
+check-backlog-format: ## [gated] Validate D-37 backlog item format and D-32 release caps
 	@python3 scripts/check-backlog-format.py
 
 check-agent-doc-links: ## [gated] Reject Markdown links to agent-native document storage (documents live in the repo)

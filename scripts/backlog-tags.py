@@ -18,12 +18,16 @@ BACKLOG = ROOT / "docs" / "BACKLOG.md"
 PLAN = ROOT / "docs" / "plans" / "domain-tag-vocabulary-plan.md"
 
 CODE = r"(?:VV|[A-Z]{3,5})"
-PRIMARY_TAG = re.compile(rf"^- \[({CODE})\] (.+)$")
-EXTRA_TAGS = re.compile(rf" \[({CODE}(?:, {CODE})*)\]$")
-MISPLACED_TAGS = re.compile(rf"(?<!\S)\[{CODE}(?:, *{CODE})*\](?!\S)")
-TAIL = re.compile(r" `(S|M|L|XL)` \*\*(P[012])\*\*$")
+ITEM = re.compile(
+    rf"^- (?:\[#\d+\] )*(?:\(#\d+\) )?(?:\*\*(P[012])\*\* )?" rf"\{{({CODE})\}} (.+)$"
+)
+EXTRA_TAGS = re.compile(rf" \{{({CODE}(?:, {CODE})*)\}}$")
+MISPLACED_TAGS = re.compile(
+    rf"(?<!\S)(?:\{{{CODE}(?:, *{CODE})*\}}|\[{CODE}(?:, *{CODE})*\])(?!\S)"
+)
 SIZE = re.compile(r" `(S|M|L|XL)`$")
 LEGACY = re.compile(r"(?:\{(?:math|frontend)\}|\{d=|`S-[A-Z]+(?:-[A-Z]+)*`)")
+MISPLACED_PREFIX = re.compile(r"^(?:\[#\d+\]|\(#\d+\))(?: |$)")
 RELEASE = re.compile(r"^### (v\d+\.\d+\.\d+)\b")
 PLAN_LINK = re.compile(r"\]\((plans/[a-zA-Z0-9._/-]+\.md)(?:#[^)]*)?\)")
 STATES = ("scheduled", "parked", "external", "deferred", "complete")
@@ -107,25 +111,28 @@ def parse_rows(data: str, codes: dict[str, str]) -> tuple[list[Row], list[str]]:
         if release is not None and state == "scheduled":
             counts[release] = counts.get(release, 0) + 1
         try:
-            primary = PRIMARY_TAG.match(line)
-            if not primary:
-                raise ValueError("expected one primary tag at the start, e.g. [VV]")
-            body = primary[2]
-            tail = TAIL.search(body)
-            priority = tail[2] if tail else None
-            if state != "complete" and not tail:
-                raise ValueError("expected size and bold priority at the end")
-            size_match = tail or SIZE.search(body)
+            item = ITEM.match(line)
+            if not item:
+                raise ValueError(
+                    "expected optional references and priority, then one primary tag {VV}"
+                )
+            priority, primary, body = item.groups()
+            size_match = SIZE.search(body)
             size = size_match[1] if size_match else None
+            if state != "complete" and (priority is None or size is None):
+                raise ValueError(
+                    "expected a bold priority before the primary tag and a size at the end"
+                )
             deliverable = body[: size_match.start()] if size_match else body
             extra = EXTRA_TAGS.search(deliverable)
-            tags = (primary[1],)
+            tags = (primary,)
             if extra:
                 tags += tuple(extra[1].split(", "))
                 deliverable = deliverable[: extra.start()]
             if (
                 not deliverable.strip()
                 or MISPLACED_TAGS.search(deliverable)
+                or MISPLACED_PREFIX.match(deliverable)
                 or LEGACY.search(body)
             ):
                 raise ValueError(
@@ -136,8 +143,8 @@ def parse_rows(data: str, codes: dict[str, str]) -> tuple[list[Row], list[str]]:
             unknown = sorted(set(tags) - codes.keys())
             if unknown:
                 raise ValueError(f"unknown tags: {', '.join(unknown)}")
-            if state != "complete" and re.search(r"\*\*P[012]\*\*", deliverable):
-                raise ValueError("priority must appear only at the end")
+            if re.search(r"\*\*P[012]\*\*", deliverable):
+                raise ValueError("priority must appear before the primary tag")
             rows.append(
                 Row(
                     n,
