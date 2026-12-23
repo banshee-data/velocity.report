@@ -80,8 +80,19 @@
 	{/each}
 	{#each points as p, i (p.ms)}
 		{@const name = [stamp(p.ms), p.kind, p.label].filter(Boolean).join(' · ')}
-		<div class="position" style:left={fraction(p.ms) * 100 + '%'}>
-			<button class="marker" title={name} aria-label={'Jump to ' + name} onclick={() => seek(p.ms)}>
+		<div
+			class="position"
+			class:compact={points.length > 12 && width < 760}
+			class:held={p.checkOnly}
+			style:left={fraction(p.ms) * 100 + '%'}
+		>
+			<button
+				class="marker"
+				style:top={points.length > 12 ? (i % 3) * 15 - 6 + 'px' : undefined}
+				title={name}
+				aria-label={'Jump to ' + name}
+				onclick={() => seek(p.ms)}
+			>
 				{i + 1}
 			</button>
 		</div>
@@ -210,6 +221,17 @@
 		color: white;
 		background: #163a7b;
 		border: 1px solid white;
+	}
+	.held,
+	.held .marker {
+		background: #be3653;
+	}
+	.compact .marker:not(:hover, :focus-visible) {
+		font-size: 0;
+		min-width: 8px;
+		padding: 0;
+		height: 10px;
+		width: 8px;
 	}
 	.marker:hover,
 	.marker:focus-visible {

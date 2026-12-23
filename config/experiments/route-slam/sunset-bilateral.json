@@ -1,0 +1,21 @@
+{
+  "park_review_sha256": "a5cdd8102201ee61ac0927bff45bbc09d3fb598825c789445ce181f8ac32fa7e",
+  "max_gap_m": 35,
+  "min_each_side": 1000,
+  "layers": ["STREETS", "PARKS"],
+  "turns": [
+    [318, "GEARY BLVD", "COLLINS ST"],
+    [577, "GEARY BLVD", "11TH AVE"],
+    [614, "11TH AVE", "ANZA ST"],
+    [672, "ANZA ST", "PARK PRESIDIO BLVD"],
+    [826, "CROSSOVER DR", "TRANSVERSE DR"]
+  ],
+  "sections": [
+    ["GEARY BLVD", "COLLINS ST", "11TH AVE", 318, 577],
+    ["ANZA ST", "11TH AVE", "PARK PRESIDIO BLVD", 614, 672],
+    ["PARK PRESIDIO BLVD", "ANZA ST", "FULTON ST", 672, 745],
+    ["SUNSET BLVD", "MARTIN LUTHER KING JR DR", "TARAVAL ST", 1246, 1505]
+  ],
+  "sunset_anchors": ["IRVING ST", "KIRKHAM ST", "MORAGA ST", "ORTEGA ST", "QUINTARA ST"],
+  "road_buffer_m": 175
+}

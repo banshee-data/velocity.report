@@ -147,6 +147,30 @@ drift**. A range can contain just the check and leave its anchors outside. Reset
 range to recover them. Choose **Show my draft** to return to manual positions. The
 two fits stay separate. No station locations are written back to Gerardus.
 
+### Street crossings
+
+Open the [Sunset crossing replay](route-sunset.md) with **Load odometry** or point
+`VELOCITY_MOTION_REVIEW` at the combined review file. A saved draft takes precedence.
+Choose **Use map crossings** to inspect the provisional street fit. **Show my draft**
+returns to the saved positions. Neither choice edits a clip or the station catalogue.
+
+1. Choose **Before park**, **Park turns** or **Sunset**. Each frames that section
+   and seeks to its first timed crossing. Select a card to zoom to the intersection
+   and see the scan. **Fit route** returns to the whole fitted track.
+2. Compare **Park turns only** with **Turns + selected openings**. The second fit
+   adds the approach turns and selected Sunset crossings. The cards report the
+   distance between the fitted sensor and the mapped junction at the observed time.
+   The group median always uses the original withheld set. An unused control is
+   excluded from that median. A grey map-only point has no accepted crossing time.
+3. Use **Route & drift** for interval distances, raw displacement differences and
+   forward/reverse disagreement. **Export fitted route** preserves the fit choice,
+   controls and checks. Short ranges refit using only their own controls. Widen a
+   range if it lacks two well separated positions on the same leg.
+
+The openings were timed from the scan and assigned names using the proposed route
+and approximate travel distance. These checks include lane position, timing and map
+uncertainty. They cannot establish the location of a surveyed point.
+
 ### Evidence and limits
 
 **Export JSON** preserves operator picks, the session and range, millisecond offsets,

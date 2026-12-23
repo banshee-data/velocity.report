@@ -5,12 +5,14 @@ import type { Anchor, Span, Cloud } from './motion';
 import { segment, stamp } from './motion';
 import { distance, optimise, radians, rotate, type Control, type Step } from './poseGraph';
 import { readStations, type StationReview } from './stations';
+import { readCrossings, type CrossingReview } from './crossings';
 
 interface Track {
 	forward: Step[];
 	reverse: Step[];
 }
 export interface Odometry {
+	crossings?: CrossingReview;
 	stations?: StationReview;
 	tracks: Track[];
 	normal: number[];
@@ -47,6 +49,7 @@ export function readOdometry(value: unknown, session: CaptureSession): Odometry 
 	const d = value as {
 		format: string;
 		station_review?: unknown;
+		crossing_review?: unknown;
 		normal: number[];
 		start_ns: string;
 		end_ns: string;
@@ -119,15 +122,14 @@ export function readOdometry(value: unknown, session: CaptureSession): Odometry 
 		return { forward, reverse };
 	});
 	if (count !== d.accepted) throw invalid();
+	const times = new Map(tracks.flatMap((t, i) => t.forward.map((p) => [p.ms, i + 1] as const)));
 	const stations =
-		d.station_review === undefined
-			? undefined
-			: readStations(
-					d.station_review,
-					new Map(tracks.flatMap((t, i) => t.forward.map((p) => [p.ms, i + 1] as const)))
-				);
+		d.station_review === undefined ? undefined : readStations(d.station_review, times);
+	const crossings =
+		d.crossing_review === undefined ? undefined : readCrossings(d.crossing_review, times);
 	return {
 		stations,
+		crossings,
 		tracks,
 		normal: d.normal,
 		source: { start_ns: d.start_ns, end_ns: d.end_ns, captures: d.captures },

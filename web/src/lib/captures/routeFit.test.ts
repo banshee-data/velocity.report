@@ -1,3 +1,4 @@
+import { crossingPicks, median } from './crossings';
 import { fromLocal } from '#lib/align/pose.js';
 import type { CaptureSession } from '#lib/types/captures.js';
 import { type Anchor, segment, readDraft, serialise } from './motion';
@@ -184,5 +185,105 @@ describe('Gerardus station overlay', () => {
 			'station review'
 		);
 		expect(() => parse([], [])).toThrow('station review');
+	});
+});
+
+describe('street crossing review', () => {
+	const turn = (ms: number, east: number) => ({
+		...mark(ms, east),
+		group: 'park',
+		source: 'turn',
+		label: 'Turn ' + ms,
+		checkOnly: false
+	});
+	const opening = {
+		...turn(3100, 35),
+		group: 'sunset',
+		source: 'opening',
+		sweeps: 20,
+		rays: 1200,
+		left: 620,
+		offset_m: -10,
+		checkOnly: true
+	};
+	const map = {
+		leg: 1,
+		recipe: 'a'.repeat(64),
+		park: 'b'.repeat(64),
+		openings: 'c'.repeat(64),
+		anchors: [turn(100, 0), opening, turn(6100, 60)],
+		lines: [
+			[
+				[37, -122],
+				[37, -122.001]
+			]
+		],
+		missed: [{ ...origin, label: 'Map only' }]
+	};
+	const parse = (fields: object = {}) =>
+		readOdometry({ ...source, crossing_review: { ...map, ...fields } }, session).crossings;
+	it('measures held-out drift without moving the trajectory or creating an edge', () => {
+		const review = parse();
+		const controls = crossingPicks(review, span);
+		const leg = run(controls).legs[0];
+		expect(leg.marks).toHaveLength(3);
+		expect(leg.residuals[1].metres).toBeCloseTo(5);
+		expect(leg.fit!.fitted).toEqual(run(controls.filter((p) => !p.checkOnly)).legs[0].fit!.fitted);
+		expect(leg.fit!.fitted).toEqual(
+			run(controls.map((p) => (p.checkOnly ? { ...p, lat: 40 } : p))).legs[0].fit!.fitted
+		);
+		expect(crossingPicks(review, { start: 200, end: 5000 })).toEqual([controls[1]]);
+		expect(crossingPicks(odo.crossings, span)).toEqual([]);
+	});
+	it('can use just the park while preserving the original reserved set', () => {
+		const review = parse({
+			anchors: [...map.anchors, { ...opening, ms: 6400, checkOnly: false, useHeading: true }]
+		});
+		const park = crossingPicks(review, span, true);
+		expect(park.map((p) => p.checkOnly)).toEqual([false, true, false, true]);
+		expect(crossingPicks(review, span).map((p) => p.checkOnly)).toEqual([
+			false,
+			true,
+			false,
+			false
+		]);
+		expect(park.some((p) => p.useHeading)).toBe(false);
+		expect(median([12, 3, 5, 1])).toBe(4);
+		expect(median([9, 3, 5])).toBe(5);
+		expect(median([])).toBeUndefined();
+	});
+	it('rejects unknown roles, repeated times, gaps and unsafe overlay geometry', () => {
+		for (const change of [
+			{ ms: 105 },
+			{ ms: 7100 },
+			{ ms: 8500 },
+			{ ms: 100 },
+			{ checkOnly: undefined },
+			{ sweeps: 0 },
+			{ left: 1300 },
+			{ source: 'other' },
+			{ group: 'ghost' },
+			{ lon: 190 }
+		]) {
+			expect(() => parse({ anchors: [map.anchors[0], { ...opening, ...change }] })).toThrow(
+				'crossing review'
+			);
+		}
+		for (const fields of [
+			{ leg: 2 },
+			{
+				lines: [
+					[
+						[34, -122],
+						[34, Infinity]
+					]
+				]
+			},
+			{ missed: [null] },
+			{ anchors: [] },
+			{ recipe: 'x' }
+		]) {
+			expect(() => parse(fields)).toThrow('crossing review');
+		}
 	});
 });

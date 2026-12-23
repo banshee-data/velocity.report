@@ -345,6 +345,9 @@ offset to the moving sensor at that time.
 The [JFK and Sunset check](../lidar/operations/route-park-check.md) suggests where
 to collect these observations. Check the western park turns against controls at
 Transverse and farther down Sunset before accepting a location.
+The [Sunset crossing replay](../lidar/operations/route-sunset.md) found the largest
+withheld misses at Fulton and Santiago. Measure these two crossings separately and
+check the one-sided openings at Pacheco and Quintara on a return visit.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence

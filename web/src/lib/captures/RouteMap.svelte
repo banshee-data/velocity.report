@@ -10,10 +10,12 @@
 	import { stamp, validPosition, type Anchor, type Cloud } from './motion';
 	import { geographic, interpolate, type RouteLeg } from './routeFit';
 	import type { Pose } from '#lib/align/pose.js';
+	import type { CrossingReview } from './crossings';
 
 	let {
 		ms,
 		legs,
+		crossingsReview,
 		points,
 		selected,
 		cloud,
@@ -22,6 +24,7 @@
 	}: {
 		ms: number;
 		legs?: RouteLeg[];
+		crossingsReview?: CrossingReview;
 		points: Anchor[];
 		selected?: Pose;
 		cloud?: Cloud;
@@ -152,8 +155,37 @@
 		};
 	});
 	$effect(() => {
+		if (!map || !L || !crossingsReview) return;
+		const streets = L.polyline(crossingsReview.lines, {
+			pane: 'overview',
+			interactive: false,
+			color: '#8d9eac',
+			weight: 1.5
+		}).addTo(map);
+		const group = L.layerGroup().addTo(map);
+		for (const p of crossingsReview.missed) {
+			L.circleMarker([p.lat, p.lon], {
+				color: '#677586',
+				weight: 2,
+				fillColor: 'white',
+				fillOpacity: 1,
+				radius: 4,
+				bubblingMouseEvents: false
+			})
+				.bindTooltip(node(p.label + ' · Map only'))
+				.addTo(group);
+		}
+		return () => {
+			streets.remove();
+			group.remove();
+		};
+	});
+	$effect(() => {
 		if (!map || !L) return;
 		const group = L.layerGroup().addTo(map);
+		const errors = new Map(
+			legs?.flatMap((l) => l.residuals.map((r) => [r.pick.ms, r.metres] as const))
+		);
 		if (!legs)
 			L.polyline(
 				points.map((p) => [p.lat, p.lon]),
@@ -205,6 +237,16 @@
 			}
 		}
 		for (const [index, p] of points.entries()) {
+			const residual = errors.get(p.ms);
+			const description = [
+				index + 1,
+				stamp(p.ms),
+				p.label || p.kind,
+				p.checkOnly ? 'Check' : 'Control',
+				residual === undefined ? '' : residual.toFixed(1) + ' m'
+			]
+				.filter(Boolean)
+				.join(' · ');
 			L.circleMarker([p.lat, p.lon], {
 				radius: 7,
 				color: 'white',
@@ -213,7 +255,7 @@
 				fillOpacity: 1,
 				bubblingMouseEvents: false
 			})
-				.bindTooltip(node(index + 1 + ' · ' + stamp(p.ms) + ' ' + (p.label || p.kind)))
+				.bindTooltip(node(description))
 				.on('click', () => seek(p.ms))
 				.addTo(group);
 		}
@@ -221,8 +263,35 @@
 			group.remove();
 		};
 	});
+	export function focusCrossings(area: { lat: number; lon: number }[]) {
+		if (!map || !L || !area.length) return;
+		map.fitBounds(L.latLngBounds(area.map((p) => [p.lat, p.lon])), {
+			padding: [45, 65],
+			maxZoom: 18,
+			animate: false
+		});
+	}
 	let before = $state(true);
 	const placed = $derived(legs?.filter((l) => l.fit) ?? []);
+	$effect(() => {
+		if (!map || !L || !crossingsReview || !points.length) return;
+		focusCrossings(points);
+	});
+	$effect(() => {
+		if (!map || !L || !crossingsReview) return;
+		const p = points.find((p) => p.ms === ms);
+		if (!p) return;
+		const r = placed.flatMap((l) => l.residuals).find((r) => r.pick.ms === p.ms);
+		const title = p.label + (r ? ' · ' + r.metres.toFixed(1) + ' m' : '');
+		const marker = L.tooltip({ permanent: true, direction: 'top', offset: [0, -10] })
+			.setLatLng([p.lat, p.lon])
+			.setContent(node(title))
+			.addTo(map);
+		map.panInside([p.lat, p.lon], { padding: [65, 60], animate: false });
+		return () => {
+			marker.remove();
+		};
+	});
 	const live = $derived.by(() => {
 		const fit = placed.find((l) => ms >= l.start && ms <= l.end)?.fit;
 		return fit ? geographic(fit.origin, interpolate(fit.fitted, ms)) : undefined;

@@ -95,6 +95,10 @@ A [station review](../docs/lidar/operations/motion-capture.md#gerardus-stations)
 matched Gerardus scans and withheld sites. Expand **Session search results** to jump to a rejected
 match. A rejected location never enters the fit.
 
+The [street crossing review](../docs/lidar/operations/motion-capture.md#street-crossings) compares a
+fit to the park turns with one that also uses approach turns and selected Sunset crossings. Select
+any timed intersection to see its scan and map separation.
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

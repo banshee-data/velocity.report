@@ -18,6 +18,8 @@
 		type Span
 	} from './motion';
 	import { inRange } from './stations';
+	import { crossingPicks } from './crossings';
+	import CrossingPanel from './CrossingPanel.svelte';
 	import RouteTimeline from './RouteTimeline.svelte';
 	import CloudView from './CloudView.svelte';
 	import { levelPreview, reviewRoute, type Odometry } from './routeFit';
@@ -57,10 +59,24 @@
 	let dirty = $state(false),
 		notice = $state(''),
 		storageIssue = $state('');
-	let showStations = $state<boolean>();
+	let source = $state<'draft' | 'stations' | 'crossings'>();
+	let parkOnly = $state(false);
+	let routeMap: RouteMap;
+	function seekCrossing(t: number, group?: string) {
+		seek(t);
+		const area = odometry?.crossings?.anchors.filter(
+			(a) => a.ms >= span.start && a.ms <= span.end && (group ? a.group === group : a.ms === t)
+		);
+		if (area?.length) routeMap.focusCrossings(area);
+	}
+	const crossings = $derived(crossingPicks(odometry?.crossings, span, parkOnly));
 	const stations = $derived(inRange(odometry?.stations, span));
-	const automatic = $derived(stations.length > 0 && (showStations ?? (!points.length && !dirty)));
-	const displayed = $derived(automatic ? stations : points);
+	const suggestion = $derived(
+		source ?? (points.length || dirty ? 'draft' : stations.length ? 'stations' : 'crossings')
+	);
+	const streets = $derived(crossings.length > 0 && suggestion === 'crossings');
+	const automatic = $derived(stations.length > 0 && suggestion === 'stations');
+	const displayed = $derived(automatic ? stations : streets ? crossings : points);
 	let mode = $state('auto'),
 		scan = $state.raw<Cloud>(),
 		error = $state(''),
@@ -114,12 +130,12 @@
 	$effect(() => {
 		const controller = new AbortController();
 		const windowMs = frame,
-			source = session.session_id;
+			sessionId = session.session_id;
 		scan = undefined;
 		error = '';
 		void retry;
 		const timer = setTimeout(() => {
-			void cloud(source, windowMs, controller.signal)
+			void cloud(sessionId, windowMs, controller.signal)
 				.then((value) => {
 					if (!controller.signal.aborted) scan = value;
 				})
@@ -146,8 +162,8 @@
 		notice = '';
 	}
 	function pick(y: number, x: number, name?: string) {
-		if (automatic) {
-			showStations = false;
+		if (automatic || streets) {
+			source = 'draft';
 			seek(ms);
 		}
 		if (!dirty && !current) kind = defaultKind;
@@ -199,7 +215,7 @@
 				!window.confirm('Replace the current draft with these positions?')
 			)
 				return;
-			showStations = false;
+			source = 'draft';
 			persist(loaded);
 			seek(loaded[0]?.ms ?? span.start);
 		} catch (e) {
@@ -279,74 +295,105 @@
 	{/if}
 	<RouteTimeline legs={result?.legs} {span} {data} points={displayed} {stops} {ms} {seek} />
 </section>
-{#if odometry?.stations}
-	{@const review = odometry.stations}
-	<section class="card station-summary">
-		<div class="row">
-			<h2>Gerardus stations</h2>
-			<span>
-				{review.references} reference scans · {review.sites} placed sites · {review.arms.length} searches
-			</span>
-			<span class="push"></span>
-			{#if stations.length}
-				<b>
-					{stations.filter((p) => !p.checkOnly).length} anchors · {stations.filter(
-						(p) => p.checkOnly
-					).length} withheld
-				</b>
-				<button
-					disabled={dirty}
-					onclick={() => {
-						showStations = !automatic;
-						seek(ms);
-					}}
-				>
-					{automatic ? 'Show my draft' : 'Use station matches'}
-				</button>
-			{:else}
-				<b>No confirmed stations in this range</b>
-			{/if}
-		</div>
-		{#if automatic}
+{#snippet stationReview()}
+	{#if odometry?.stations}
+		{@const review = odometry.stations}
+		<section class="card station-summary">
 			<div class="row">
-				{#each stations as p (p.site)}
-					<button onclick={() => seek(p.ms)}>
-						{stamp(p.ms)} · {p.label} · {p.state === 4 ? 'Registered' : 'Manual placement'} · {p.checkOnly
-							? 'Withheld'
-							: 'Anchor'}
+				<h2>Gerardus stations</h2>
+				<span>
+					{review.references} reference scans · {review.sites} placed sites · {review.arms.length} searches
+				</span>
+				<span class="push"></span>
+				{#if stations.length}
+					<b>
+						{stations.filter((p) => !p.checkOnly).length} anchors · {stations.filter(
+							(p) => p.checkOnly
+						).length} withheld
+					</b>
+					<button
+						disabled={dirty}
+						onclick={() => {
+							source = automatic ? 'draft' : 'stations';
+							seek(ms);
+						}}
+					>
+						{automatic ? 'Show my draft' : 'Use station matches'}
 					</button>
-				{/each}
+				{:else}
+					<b>No confirmed stations in this range</b>
+				{/if}
 			</div>
-		{/if}
-		<details>
-			<summary>Session search results · rejected matches stay off the map</summary>
-			{#each review.arms as arm (arm)}
+			{#if automatic}
 				<div class="row">
-					<b>{arm.recipe === 'stations-high' ? 'High returns' : 'Above road'}</b>
-					<span>
-						{arm.sweeps} sweeps · {arm.checked} rechecked against all scans · {arm.repeated} repeated
-						sites
-					</span>
-				</div>
-				{#each arm.rejected as lead (lead)}
-					<div class="row">
-						<button
-							disabled={lead.ms < span.start || lead.ms > span.end}
-							onclick={() => seek(lead.ms)}
-						>
-							{stamp(lead.ms)}
+					{#each stations as p (p.site)}
+						<button onclick={() => seek(p.ms)}>
+							{stamp(p.ms)} · {p.label} · {p.state === 4 ? 'Registered' : 'Manual placement'} · {p.checkOnly
+								? 'Withheld'
+								: 'Anchor'}
 						</button>
+					{/each}
+				</div>
+			{/if}
+			<details>
+				<summary>Session search results · rejected matches stay off the map</summary>
+				{#each review.arms as arm (arm)}
+					<div class="row">
+						<b>{arm.recipe === 'stations-high' ? 'High returns' : 'Above road'}</b>
 						<span>
-							{lead.label} · {(lead.support * 100).toFixed(1)}% point support · {lead.reason ===
-							'Weak second direction'
-								? 'Most surfaces face the same way'
-								: lead.reason}
+							{arm.sweeps} sweeps · {arm.checked} rechecked against all scans · {arm.repeated} repeated
+							sites
 						</span>
 					</div>
+					{#each arm.rejected as lead (lead)}
+						<div class="row">
+							<button
+								disabled={lead.ms < span.start || lead.ms > span.end}
+								onclick={() => seek(lead.ms)}
+							>
+								{stamp(lead.ms)}
+							</button>
+							<span>
+								{lead.label} · {(lead.support * 100).toFixed(1)}% point support · {lead.reason ===
+								'Weak second direction'
+									? 'Most surfaces face the same way'
+									: lead.reason}
+							</span>
+						</div>
+					{/each}
 				{/each}
-			{/each}
-		</details>
-	</section>
+			</details>
+		</section>
+	{/if}
+{/snippet}
+{#if !streets}{@render stationReview()}{/if}
+{#if odometry?.crossings && crossings.length}
+	{#if !streets}<div class="row switch">
+			<b>Map crossings · review only</b>
+			<button
+				disabled={dirty}
+				onclick={() => {
+					source = 'crossings';
+					seek(ms);
+				}}
+			>
+				Use map crossings
+			</button>
+		</div>
+	{:else}
+		<CrossingPanel
+			review={odometry.crossings}
+			{span}
+			leg={result?.legs.find((l) => l.number === odometry?.crossings?.leg)}
+			{ms}
+			seek={seekCrossing}
+			draft={() => {
+				source = 'draft';
+				seek(ms);
+			}}
+			bind:parkOnly
+		/>
+	{/if}
 {/if}
 <div class="panes">
 	<section class="card">
@@ -396,16 +443,21 @@
 			</span>
 		</div>
 		<RouteMap
+			bind:this={routeMap}
 			legs={result?.legs}
 			{ms}
 			points={displayed}
-			selected={automatic ? undefined : pose}
+			selected={automatic || streets ? undefined : pose}
+			crossingsReview={streets ? odometry?.crossings : undefined}
 			cloud={mapped}
 			{pick}
 			{seek}
 		/>
-		{#if automatic}
-			<p>Gerardus stations · Select a map location to switch to your manual draft.</p>
+		{#if automatic || streets}
+			<p>
+				{streets ? 'Provisional crossings' : 'Gerardus stations'} · Select a map location to switch to
+				your manual draft.
+			</p>
 		{:else}
 			<form
 				onsubmit={(e) => {
@@ -488,9 +540,12 @@
 		{#if dirty}<p>Unsaved placement. Save before moving to another time.</p>{/if}
 	</section>
 </div>
+{#if streets}{@render stationReview()}{/if}
 {#if result?.error}<p role="alert">{result.error}</p>
 {:else if odometry && result}
 	<DriftPanel
+		{streets}
+		{parkOnly}
 		{automatic}
 		{odometry}
 		{ms}
@@ -523,7 +578,7 @@
 			<div class="pair" class:active={ms === p.ms}>
 				<button
 					onclick={() => {
-						showStations = false;
+						source = 'draft';
 						seek(p.ms);
 					}}
 				>
@@ -533,7 +588,7 @@
 					aria-label={'Remove point ' + (i + 1)}
 					onclick={() => {
 						persist(points.filter((a) => a.ms !== p.ms));
-						showStations = false;
+						source = 'draft';
 						if (ms === p.ms) seek(ms);
 					}}
 				>
@@ -550,6 +605,9 @@
 </section>
 
 <style>
+	.switch {
+		margin-top: 12px;
+	}
 	.station-summary {
 		margin-top: 14px;
 		font-size: 12px;

@@ -4,6 +4,8 @@
 	import type { Step } from './poseGraph';
 
 	let {
+		streets,
+		parkOnly,
 		automatic,
 		legs,
 		ms,
@@ -12,6 +14,8 @@
 		refit,
 		odometry
 	}: {
+		streets: boolean;
+		parkOnly: boolean;
 		automatic: boolean;
 		legs: RouteLeg[];
 		ms: number;
@@ -76,7 +80,20 @@
 			new Blob(
 				[
 					JSON.stringify({
-						status: automatic ? 'station-review-only' : 'manual-unverified',
+						status: streets
+							? 'provisional-crossings'
+							: automatic
+								? 'station-review-only'
+								: 'manual-unverified',
+						crossingReview: streets
+							? {
+									recipe: odometry.crossings?.recipe,
+									park: odometry.crossings?.park,
+									openings: odometry.crossings?.openings,
+									parkOnly,
+									missed: odometry.crossings?.missed
+								}
+							: undefined,
 						stationChecks: automatic ? odometry.stations?.arms : undefined,
 						clock: 'session milliseconds',
 						source: odometry.source,
@@ -208,8 +225,9 @@
 				{/if}
 				<p>
 					Forward/reverse disagreement compares two LiDAR passes through the same data. Map miss
-					compares the original displacement with the map picks before adjustment. Only withheld
-					picks test the fit independently. A question mark indicates a possible stop.
+					compares the original displacement with the map picks before adjustment. Withheld picks do
+					not constrain the fit. {#if streets}The street names are inferred. Checks include timing
+						and lane offsets.{/if} A question mark indicates a possible stop.
 				</p>
 			</div>
 		</div>
@@ -330,14 +348,17 @@
 	.residuals {
 		margin-top: 10px;
 	}
-	.warn,
-	.held {
+	.warn {
 		color: #954019;
 		background: #fff4d9;
 	}
+	.held {
+		color: #9e2948;
+		background: #fff6f8;
+	}
 	@media (max-width: 970px) {
 		.grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>
