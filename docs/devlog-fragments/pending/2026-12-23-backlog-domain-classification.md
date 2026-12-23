@@ -1,0 +1,1 @@
+- Proposed compact domain and work-kind metadata for all 398 outstanding and 233 historical backlog rows, with distinct perception and engineering ownership boundaries, a read-only filter, immutable-history digest bindings, and validation. [Classification review](../../plans/domain-tag-vocabulary-plan.md)

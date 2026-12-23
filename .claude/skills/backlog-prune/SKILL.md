@@ -88,18 +88,7 @@ For each release, extract:
 
 - The milestone title (e.g. `v0.5.2 - Data Contracts + Layer Foundations`)
 - The effort tags present: count of `XS`, `S`, `M`, `L`, `XL`
-- The domain spread: infer domains from item wording and linked plan docs. Use these canonical domain labels:
-  - `go-structure`: god-file splits, package hygiene, SQL boundary, context propagation
-  - `go-lidar`: LiDAR pipeline layers L1–L9, perception, clustering, tracking
-  - `go-radar`: radar ingest, transit worker, serial config
-  - `data-schema`: migrations, schema changes, SQLite model
-  - `web-ui`: Svelte frontend, charts, design system
-  - `mac-visualiser`: Swift/Metal macOS app
-  - `platform-infra`: deploy, packaging, CI, RPi image, scripts
-  - `observability`: logging, metrics, performance harness, profiling
-  - `docs-plans`: documentation, plan hygiene, canonical files
-  - `algorithm`: maths proposals, perception algorithm changes, Kalman, DBSCAN
-  - `api-contract`: HTTP API shape, proto contract, type safety, naming
+- The domain spread: use explicit primary tags in the domain blocks, optionally itemising secondary tags. Read the [domain vocabulary plan](../../../docs/plans/domain-tag-vocabulary-plan.md) for definitions and decision boundaries. Run `python3 scripts/backlog-domains.py --check` to validate every row first. If any row is unclassified, report it as a review finding rather than silently inferring a domain from prose. Do not count work kinds or `S-*` workstreams as domains.
 
 Assess each release against these questions:
 
@@ -123,21 +112,21 @@ Present drift proposals as suggestions only: do not modify the backlog. Use this
 ## Theme Coherence
 
 ### v0.5.2 - Data Contracts + Layer Foundations
-Primary domains: go-structure, data-schema, go-lidar
+Primary domains: ARCH, STORE, CLUST
 Effort distribution: XS×0 S×2 M×5 L×1 XL×0
 
 Theme fit: ✅ Items are consistent with "data contracts + layer foundations"
 
 ### v0.5.3 - Replay/Runtime Stabilisation
-Primary domains: go-lidar, mac-visualiser, go-structure
+Primary domains: CLUST, VV, LIFE
 Effort distribution: S×4 M×4 L×0 XL×0
 
 Theme fit: ⚠️ 2 items appear drifted:
   - "Database SQL boundary consolidation" [go-structure / data-schema]
     → Better fit: v0.5.2 (Data Contracts) — depends on #406 which already landed there
     Proposed move: v0.5.2 or standalone v0.5.x cleanup item
-  - "Frontend background debug surfaces" [web-ui / mac-visualiser]
-    → Theme is mac-visualiser but item is web-specific; consider splitting into
+  - "Frontend background debug surfaces" [VV / WEB]
+    → Theme is VV but item is web-specific; consider splitting into
       two items: one Mac (`S`) and one Web (`S`)
 ```
 
