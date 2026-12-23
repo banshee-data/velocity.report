@@ -77,9 +77,10 @@ the canonical BibTeX keys; adding a bibliography entry verifies source identity,
 the bibliography and checks their explicit reference keys. Author-only mentions still require the
 [reference audit](../../lidar/operations/brief/reference-audit.md).
 
-The backlog keeps one outstanding outcome per line with priority, size, and workstream. Milestone
-prose, wrapped items, delivery history, and acceptance rationale belong in the linked plan;
-`make check-backlog-format` rejects prose that bypasses that format. Completed history is preserved.
+The backlog keeps one outstanding outcome per line with one leading tag list and trailing size
+and priority. Milestone prose, wrapped items, delivery history and acceptance rationale belong in
+the linked plan; `make check-backlog-format` rejects prose that bypasses that format. Completed
+history retains its original claims, links and status, with the same leading list.
 
 ## Line-Width standard: 100 columns
 

@@ -40,8 +40,8 @@ Parse the file into two logical regions:
 
 For every line in the Complete section:
 
-- **Has PR**: line begins with `[#NNN]` where NNN is a positive integer. ✅
-- **Missing PR**: line begins with `(#NNN)` (issue-only), `-` with no bracket reference, or any other format. ❌
+- **Has PR**: line carries `[#NNN]` immediately after its leading tag list where NNN is a positive integer. ✅
+- **Missing PR**: after the leading tag list an issue-only reference or no PR reference appears. ❌
 
 Collect all missing-PR items into a list.
 
@@ -88,7 +88,7 @@ For each release, extract:
 
 - The milestone title (e.g. `v0.5.2 - Data Contracts + Layer Foundations`)
 - The effort tags present: count of `XS`, `S`, `M`, `L`, `XL`
-- The domain spread: use explicit primary tags in the domain blocks, optionally itemising secondary tags. Read the [domain vocabulary plan](../../../docs/plans/domain-tag-vocabulary-plan.md) for definitions and decision boundaries. Run `python3 scripts/backlog-domains.py --check` to validate every row first. If any row is unclassified, report it as a review finding rather than silently inferring a domain from prose. Do not count work kinds or `S-*` workstreams as domains.
+- The topical tag spread: read the single leading tag list. Use the [unified tag vocabulary](../../../docs/plans/domain-tag-vocabulary-plan.md) to distinguish specific topics from action tags when judging theme. Run `make check-backlog-format` to validate every row first. A tag can overlap several rows; do not sum tag counts as task totals.
 
 Assess each release against these questions:
 
@@ -101,7 +101,7 @@ Assess each release against these questions:
 
 Compare the inferred domain/theme of each item against the milestone's stated theme. An item is **drifted** if:
 
-- Its domain does not match any of the milestone's primary domains (the 2–3 most common in that release), AND
+- None of its topical tags matches the milestone’s two or three most common topics, AND
 - It has no explicit dependency note explaining why it is placed there
 
 Collect drifted items. For each, propose a better home (a different existing milestone, or a note that it should become its own milestone entry).
@@ -112,20 +112,20 @@ Present drift proposals as suggestions only: do not modify the backlog. Use this
 ## Theme Coherence
 
 ### v0.5.2 - Data Contracts + Layer Foundations
-Primary domains: ARCH, STORE, CLUST
+Common topics: ARCH, STORE, CLUST
 Effort distribution: XS×0 S×2 M×5 L×1 XL×0
 
 Theme fit: ✅ Items are consistent with "data contracts + layer foundations"
 
 ### v0.5.3 - Replay/Runtime Stabilisation
-Primary domains: CLUST, VV, LIFE
+Common topics: CLUST, VV, LIFE
 Effort distribution: S×4 M×4 L×0 XL×0
 
 Theme fit: ⚠️ 2 items appear drifted:
-  - "Database SQL boundary consolidation" [go-structure / data-schema]
+  - "Database SQL boundary consolidation" [ARCH, STORE]
     → Better fit: v0.5.2 (Data Contracts) — depends on #406 which already landed there
     Proposed move: v0.5.2 or standalone v0.5.x cleanup item
-  - "Frontend background debug surfaces" [VV / WEB]
+  - "Frontend background debug surfaces" [VV, WEB]
     → Theme is VV but item is web-specific; consider splitting into
       two items: one Mac (`S`) and one Web (`S`)
 ```

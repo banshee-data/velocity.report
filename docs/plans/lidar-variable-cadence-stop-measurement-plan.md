@@ -50,8 +50,9 @@ setpoints capability-driven. [Hesai Pandar40P manual, sections 3.1 and 4.2](http
 
 **Approve the 0.5.3 evidence work.** The decision this release can support is whether
 each approach has enough time, motion and line-position evidence to estimate minimum
-speed and stationary duration. Use the existing S-MET workstream for the joint result,
-with S-OBS owning the observation audit and S-REF owning reference admission.
+speed and stationary duration. The local package names S-MET (joint result), S-OBS (observation audit) and S-REF
+(reference admission) below preserve this plan’s handoff boundaries. Use the unified
+backlog tags MET, CAP/EVID and REF for their specific deliverables under D-37.
 Without that audit, a 20 Hz sensor can appear to give a precise stop time even when
 the tracker misses every other scan. The three deliverables below are proposed P1
 work within the physical evidence release. Public intersection reporting and Go

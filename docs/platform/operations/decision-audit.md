@@ -90,6 +90,8 @@ otherwise. The older audit's milestone evidence is a dated October 20 snapshot.
 **D-37 — Kept in the backlog:** outstanding items carry priorities and workstream tags,
 and `make check-backlog-format` verifies the metadata, known vocabulary and twelve-item
 release cap. The completed ledger stays historical. Scientific gate validation remains separate.
+The later D-37 revision replaces the historical workstream suffix with the unified leading list;
+see [current D-37](../../DECISIONS.md#d-37--unified-leading-backlog-tags-and-trailing-priority).
 
 ## October 27 decision (D-38)
 

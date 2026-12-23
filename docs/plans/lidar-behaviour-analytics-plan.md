@@ -897,7 +897,7 @@ the geometry and the outcome; let a human apply the law.
 
 ### 8.11 Stop behaviour
 
-The 0.5.3 S-MET prototype pairs minimum ground speed with contiguous stationary dwell for
+The 0.5.3 MET-tagged prototype pairs minimum ground speed with contiguous stationary dwell for
 one directed approach. Geometry, cadence, censoring and release acceptance are specified in the
 [LiDAR variable cadence and stop measurement plan](lidar-variable-cadence-stop-measurement-plan.md).
 

@@ -7,7 +7,7 @@ This plan separates development, validation, and blind qualification populations
   assignments, access controls and the remaining loaders are outstanding
 - **Target:** v0.5.4
 - **Priority:** P0
-- **Workstream:** S-PLATFORM (Ops / Pipeline)
+- **Backlog scope:** REF, EVID (see the canonical backlog for item-level tags)
 - **Estimate:** M, approximately 4–7 engineering days, subject to loader audit
 - **Backlog:** [v0.5.4](../BACKLOG.md#v054---post-encroachment-time--behaviour-metrics-054)
 - **Canonical:** [point annotation tool](../lidar/operations/point-annotation-tool.md) (the frozen splits this eligibility layer sits above)
