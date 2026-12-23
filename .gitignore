@@ -231,6 +231,7 @@ data/**/*.csv
 data/**/*.db
 data/**/*.json
 # Checked-in harness input definitions, not generated run output.
+!data/experiments/corpora/capture-catalogue.json
 !data/experiments/corpora/first-segment-corpus.json
 !data/experiments/corpora/following-baseline-development-prefixes.json
 !data/experiments/corpora/first-segment-site-index.json

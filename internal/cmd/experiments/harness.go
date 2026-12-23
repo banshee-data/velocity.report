@@ -15,6 +15,10 @@ import (
 
 func harnessCommand(cmd string, args []string) int {
 	fs := flag.NewFlagSet("experiments "+cmd, flag.ContinueOnError)
+	var compare string
+	if cmd == "verify-captures" {
+		fs.StringVar(&compare, "compare", "", "receipt from another worker")
+	}
 	base := fs.String("base", "", "check-notes: Git base revision")
 	branch := fs.Bool("harness-branch", false, "check-notes: allow only added notes")
 	root := fs.String("root", ".", "clean local main checkout")
@@ -56,6 +60,20 @@ func harnessCommand(cmd string, args []string) int {
 	if *host == "" {
 		fmt.Fprintln(os.Stderr, "-host profile.json is required")
 		return 2
+	}
+	if cmd == "verify-captures" {
+		if len(rest) != 0 {
+			return 2
+		}
+		receipt, err := harness.VerifyCaptures(*root, *host, compare)
+		if err == nil {
+			err = json.NewEncoder(os.Stdout).Encode(receipt)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
 	}
 	h, e := harness.ReadHost(*host)
 	if e != nil {

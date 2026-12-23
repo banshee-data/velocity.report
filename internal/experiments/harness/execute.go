@@ -159,7 +159,7 @@ func lastLine(p string) string {
 	return s
 }
 
-func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec, st experiments.Step, u experiments.Unit, out string, recs map[string]experiments.UnitRecord, r *Run, save func() error) (namedMeasures map[string]float64, payload []byte, runErr error) {
+func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec, st experiments.Step, u experiments.Unit, out string, verified verifiedCapture, recs map[string]experiments.UnitRecord, r *Run, save func() error) (namedMeasures map[string]float64, payload []byte, runErr error) {
 	p, e := params(st)
 	if e != nil {
 		return nil, nil, e
@@ -190,33 +190,11 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 	var args []string
 	switch st.Kind {
 	case "state_estimation_baseline", "box_eval":
-		corpus, ok := h.Corpora[sp.CasesName()]
-		if !ok {
-			return nil, nil, fmt.Errorf("host has no corpus mapping for %s", sp.CasesName())
-		}
-		h = captureHost(h, corpus)
-		caseID := u.Case
-		if caseID == "" {
-			ids := sp.CaseIDs()
-			if len(ids) != 1 {
-				return nil, nil, fmt.Errorf("%s needs an explicit single case", u.ID())
-			}
-			caseID = ids[0]
-		}
-		captures, e := caseCaptures(src, corpus, h, caseID)
-		if e != nil {
-			return nil, nil, e
-		}
-		for _, path := range captures {
-			sum, e := hashFile(path)
-			if e != nil {
-				return nil, nil, e
-			}
-			if old, ok := r.Sources[path]; ok && old != sum {
-				return nil, nil, fmt.Errorf("capture changed since pin: %s", path)
-			}
-			r.Sources[path] = sum
-		}
+		corpus := h.Corpora[sp.CasesName()]
+		caseID := verified.CaseID
+		h.CaptureRoot, h.CaptureSubdir = verified.root, verified.subdir
+		captures := []string{verified.path}
+		r.Sources[verified.path] = verified.SHA256
 		if e = save(); e != nil {
 			return nil, nil, e
 		}
@@ -314,7 +292,13 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 	default:
 		return nil, nil, fmt.Errorf("unsupported executor %s", st.Kind)
 	}
+	if e = verified.unchanged(); e != nil {
+		return nil, nil, e
+	}
 	if e = command(ctx, src, filepath.Join(bin, tool), out, args); e != nil {
+		return nil, nil, e
+	}
+	if e = verified.unchanged(); e != nil {
 		return nil, nil, e
 	}
 	if p.Retention && st.Kind == "ground_truth_eval" {
@@ -391,7 +375,10 @@ func hashFile(path string) (string, error) {
 }
 
 func caseCaptures(src string, c Corpus, h Host, id string) ([]string, error) {
-	h = captureHost(h, c)
+	h = caseHost(h, c, id)
+	if !filepath.IsLocal(c.Corpus) || !filepath.IsLocal(c.Index) {
+		return nil, fmt.Errorf("corpus and index must be relative to checkout")
+	}
 	var corpus struct {
 		Cases []struct {
 			ID    string `json:"id"`
@@ -402,8 +389,13 @@ func caseCaptures(src string, c Corpus, h Host, id string) ([]string, error) {
 		return nil, e
 	}
 	count := 0
+	found := false
 	for _, x := range corpus.Cases {
 		if x.ID == id {
+			if found {
+				return nil, fmt.Errorf("duplicate corpus case %s", id)
+			}
+			found = true
 			count = x.Count
 		}
 	}
@@ -422,13 +414,16 @@ func caseCaptures(src string, c Corpus, h Host, id string) ([]string, error) {
 		if entry.ID != id {
 			continue
 		}
+		if len(paths) > 0 {
+			return nil, fmt.Errorf("duplicate index case %s", id)
+		}
 		if len(entry.Captures) != count {
 			return nil, fmt.Errorf("case %s: corpus expects %d captures, index has %d", id, count, len(entry.Captures))
 		}
 		for _, p := range entry.Captures {
 			base := filepath.Join(h.CaptureRoot, h.CaptureSubdir)
 			path := filepath.Join(base, p)
-			if filepath.IsAbs(p) || outside(base, path) || path == base {
+			if !filepath.IsLocal(p) || filepath.Clean(p) != p || outside(base, path) || path == base {
 				return nil, fmt.Errorf("capture path escapes configured root: %s", p)
 			}
 			paths = append(paths, path)

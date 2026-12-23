@@ -31,9 +31,10 @@ type Host struct {
 }
 
 type Corpus struct {
-	Corpus      string `json:"corpus"`
-	Index       string `json:"index"`
-	CaptureRoot string `json:"capture_root,omitempty"`
+	CaseSubdirs map[string]string `json:"case_subdirs,omitempty"`
+	Corpus      string            `json:"corpus"`
+	Index       string            `json:"index"`
+	CaptureRoot string            `json:"capture_root,omitempty"`
 }
 
 type Reference struct {
@@ -44,7 +45,8 @@ type Reference struct {
 	BDB      string `json:"b_db"`
 }
 
-func ReadHost(path string) (Host, error) {
+// readProfile also accepts a verification-only profile without scheduler paths.
+func readProfile(path string) (Host, error) {
 	var h Host
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -55,24 +57,40 @@ func ReadHost(path string) (Host, error) {
 	if err := dec.Decode(&h); err != nil {
 		return h, err
 	}
-	if h.Worker == "" || h.Class != "arrow" && h.Class != "m1pro" && h.Class != "swan" {
+	if h.Worker == "" || !filepath.IsAbs(h.CaptureRoot) || (h.CaptureSubdir != "" && !filepath.IsLocal(h.CaptureSubdir)) {
+		return h, fmt.Errorf("need worker, absolute capture_root and local capture_subdir")
+	}
+	for name, c := range h.Corpora {
+		for id, dir := range c.CaseSubdirs {
+			if !filepath.IsLocal(dir) {
+				return h, fmt.Errorf("%s/%s: case_subdirs must stay within capture_root", name, id)
+			}
+		}
+		if c.CaptureRoot != "" && !filepath.IsAbs(c.CaptureRoot) {
+			return h, fmt.Errorf("corpus %s capture_root must be absolute", name)
+		}
+	}
+	return h, nil
+}
+
+func ReadHost(path string) (Host, error) {
+	h, err := readProfile(path)
+	if err != nil {
+		return h, err
+	}
+	if h.Class != "arrow" && h.Class != "m1pro" && h.Class != "swan" {
 		return h, fmt.Errorf("host needs a worker and class arrow, m1pro or swan")
 	}
 	if h.Cores < 1 || h.DiskFloorGB < 0 || h.DailyHours <= 0 || h.DailyHours > 24 {
 		return h, fmt.Errorf("host needs cores >= 1, nonnegative disk floor and daily_hours in (0,24]")
 	}
-	for _, p := range []string{h.EvidenceRoot, h.StageDir, h.CaptureRoot} {
+	for _, p := range []string{h.EvidenceRoot, h.StageDir} {
 		if !filepath.IsAbs(p) {
 			return h, fmt.Errorf("host paths must be absolute: %q", p)
 		}
 	}
 	if h.BuildRoot != "" && !filepath.IsAbs(h.BuildRoot) {
 		return h, fmt.Errorf("host paths must be absolute: %q", h.BuildRoot)
-	}
-	for name, c := range h.Corpora {
-		if c.CaptureRoot != "" && !filepath.IsAbs(c.CaptureRoot) {
-			return h, fmt.Errorf("corpus %s capture_root must be absolute", name)
-		}
 	}
 	if e := validatePublication(h.Publish); e != nil {
 		return h, e

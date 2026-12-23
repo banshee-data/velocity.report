@@ -295,6 +295,14 @@ func eligible(ctx context.Context, root string, set *experiments.Set, sp *experi
 		if _, e := params(st); e != nil {
 			return e.Error()
 		}
+		if st.Kind == "state_estimation_baseline" || st.Kind == "box_eval" {
+			if sp.Cases == nil || len(sp.Cases.Sites) == 0 {
+				return "capture wait: explicit case sites required"
+			}
+			if _, ok := h.Corpora[sp.CasesName()]; !ok {
+				return "capture wait: missing corpus mapping for " + sp.CasesName()
+			}
+		}
 		if st.Kind == "ground_truth_eval" {
 			for _, u := range sp.Units(st) {
 				ref, err := h.scoringReference(sp.ID, st.ID, u.Arm)
@@ -359,6 +367,20 @@ func runSpec(ctx context.Context, o Options, sp *experiments.Spec, sha string) (
 				corpora[sp.CasesName()] = c
 			}
 		}
+	}
+	var cat catalogue
+	if len(corpora) > 0 {
+		cat, e = loadCatalogue(o.Root)
+		if e != nil {
+			return "", "capture wait: " + e.Error(), nil
+		}
+		// A catalogue update for a different corpus must not invalidate this run.
+		cat.Captures = slices.DeleteFunc(cat.Captures, func(c capture) bool { return c.Corpus != sp.CasesName() })
+		rawCatalogue, err := jsonBytes(cat)
+		if err != nil {
+			return "", "", err
+		}
+		inputs = append(inputs, digest(rawCatalogue))
 	}
 	for key, ref := range h.References {
 		if strings.HasPrefix(key, sp.ID+"/") {
@@ -620,6 +642,22 @@ func runSpec(ctx context.Context, o Options, sp *experiments.Spec, sha string) (
 					}
 					return r.ID, e.Error(), nil
 				}
+				// Resolve against the clean checkout before building or using a retry.
+				var verified verifiedCapture
+				if st.Kind == "state_estimation_baseline" || st.Kind == "box_eval" {
+					id := u.Case
+					if id == "" && len(sp.CaseIDs()) == 1 {
+						id = sp.CaseIDs()[0]
+					}
+					verified, e = cat.check(o.Root, h, sp.CasesName(), id)
+					if e != nil {
+						r.State = "capture wait"
+						if se := save(); se != nil {
+							return r.ID, "", se
+						}
+						return r.ID, "capture wait: " + e.Error(), nil
+					}
+				}
 				if bin == "" {
 					buildCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 					src, bin, e = o.buildTools(buildCtx, o.Root, h.BuildBase(), r.Commit)
@@ -627,6 +665,9 @@ func runSpec(ctx context.Context, o Options, sp *experiments.Spec, sha string) (
 					if e != nil {
 						return r.ID, "", e
 					}
+				}
+				if err := verified.unchanged(); err != nil {
+					return r.ID, "capture wait: " + err.Error(), nil
 				}
 				attempt := recs[u.ID()].Attempt + 1
 				out := filepath.Join(h.EvidenceRoot, "runs", sp.ID, r.ID, filepath.FromSlash(u.ID()), fmt.Sprintf("attempt-%d", attempt))
@@ -662,7 +703,7 @@ func runSpec(ctx context.Context, o Options, sp *experiments.Spec, sha string) (
 						return r.ID, "", e
 					}
 				}
-				measures, summary, execErr := execute(unitCtx, src, bin, h, sp, st, u, work, recs, &r, func() error { return save() })
+				measures, summary, execErr := execute(unitCtx, src, bin, h, sp, st, u, work, verified, recs, &r, func() error { return save() })
 				cancel()
 				if work != out {
 					if e = archiveStage(work, out); e != nil {

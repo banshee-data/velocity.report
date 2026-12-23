@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "captures": [
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "ashbury-downey",
+      "capture_id": "ashbury-downey-full-20260901",
+      "filename": "s2-sf-0.pcapng",
+      "bytes": 2960366452,
+      "sha256": "sha256:2eec35d381fa4c4ba5a6bf1218982c76e53749287d53691115261f14d8aefbed"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "haight-divisadero",
+      "capture_id": "haight-divisadero",
+      "filename": "s2-1_20260901125845_00003.pcap",
+      "bytes": 724259732,
+      "sha256": "sha256:3e92f3723bd8131d6e0c6865d00517df7c2f634856f2ac0cd2c8fd2fd463bb28"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "pierce-haight",
+      "capture_id": "pierce-haight",
+      "filename": "s2-1_20260901132347_00008.pcap",
+      "bytes": 724627620,
+      "sha256": "sha256:c9b3b0f8d58807fdf7fbd7e6212bf0e758646dcdca406146754d5863e8e70b6f"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "fulton-divisadero",
+      "capture_id": "fulton-divisadero",
+      "filename": "s2-1_20260901135850_00015.pcap",
+      "bytes": 724800648,
+      "sha256": "sha256:9ae37cfd7a00343c35d86014131c68abae7950283154f43485dea798a372c870"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "california-leon-baker",
+      "capture_id": "california-leon-baker",
+      "filename": "s2-1_20260901142853_00021.pcap",
+      "bytes": 724797352,
+      "sha256": "sha256:6ba305456f6be0fae61f63e9b303cb80e0ac2e5bf1f605a46e3086552d0cafb8"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "broadway-franklin",
+      "capture_id": "broadway-franklin",
+      "filename": "s2-1_20260901150856_00029.pcap",
+      "bytes": 724925276,
+      "sha256": "sha256:30ca5559051e291e1a73a6bd22a69316fb4bf3172bf662064655eb7ef42fc9db"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "laguna-eddy",
+      "capture_id": "laguna-eddy",
+      "filename": "s2-1_20260901154400_00036.pcap",
+      "bytes": 724778364,
+      "sha256": "sha256:d08c66075818462dd641ddead01eeacfa9199599fc63bcf6e23c25c784b29a53"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "lombard-broderick",
+      "capture_id": "lombard-broderick",
+      "filename": "s2_sf_2_20260902093822_00003.pcap",
+      "bytes": 724508296,
+      "sha256": "sha256:05ba919df8d00872adac04ca09b5c6c29f42c1975b9aa2bc5dad57f612a903e5"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "marina-broderick",
+      "capture_id": "marina-broderick",
+      "filename": "s2_sf_2_20260902100324_00008.pcap",
+      "bytes": 725093604,
+      "sha256": "sha256:2c47606887cf5d89a1f909d1a5e6eb47e105242c3e0b657cb64e216d803df611"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "marina-webster-beach",
+      "capture_id": "marina-webster-beach",
+      "filename": "s2_sf_2_20260902102827_00013.pcap",
+      "bytes": 724728396,
+      "sha256": "sha256:698d2bcd123707097ed0105ee48456b81c77ba3ecceaf39e688547bcb875767e"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "lombard-laguna",
+      "capture_id": "lombard-laguna",
+      "filename": "s2_sf_2_20260902105830_00019.pcap",
+      "bytes": 724219092,
+      "sha256": "sha256:7f76cb4a1e38c62a44200b9ca915633b1d74f530b75b6ca591ceaeabf4c02999"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "columbus-north-point",
+      "capture_id": "columbus-north-point",
+      "filename": "s2_sf_2_20260902115334_00030.pcap",
+      "bytes": 724682368,
+      "sha256": "sha256:35f520e2232732a6b227dc6b676865a403fd4f7e0c6874c6d9ea040cebad9a87"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "embarcadero-bay",
+      "capture_id": "embarcadero-bay",
+      "filename": "s2_sf_2_20260902123517_00002.pcap",
+      "bytes": 724363296,
+      "sha256": "sha256:cd4811a1246fefd1e3acc51b3d01e771c7121c0b8ee08122b35e1ec049e0e9da"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "columbus-broadway",
+      "capture_id": "columbus-broadway",
+      "filename": "s2_sf_3_20260902132037_00002.pcap",
+      "bytes": 724578312,
+      "sha256": "sha256:135bf02a909df5eeee1f2e526914d975e52cdb562781729174082e7fd6b5e6f0"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "van-ness-sacramento",
+      "capture_id": "van-ness-sacramento",
+      "filename": "s2_sf_4_20260902142714_00001.pcap",
+      "bytes": 723706648,
+      "sha256": "sha256:19a42e6d2a12d9cb261079e88d76a0c7ac6a5a6ff3e8e90fad3c62980d212e27"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "embarcadero-broadway",
+      "capture_id": "embarcadero-broadway",
+      "filename": "s2_sf_4_20260902152249_00001.pcap",
+      "bytes": 724071136,
+      "sha256": "sha256:57a73964321e905a94d290aaf8c97a3b1e6975f64ab12f4622049a13b1347d4a"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "franklin-mcallister",
+      "capture_id": "franklin-mcallister",
+      "filename": "s2_sf_6_20260903103552_00008.pcap",
+      "bytes": 724816376,
+      "sha256": "sha256:cc8709a8862b42d34e4838772f4ae92c9a7f8fa0f73f9d08689937eb38e0962d"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "hyde-ofarrell",
+      "capture_id": "hyde-ofarrell",
+      "filename": "s2_sf_6_20260903110555_00014.pcap",
+      "bytes": 724227824,
+      "sha256": "sha256:9d86ffa150130ad2490d90bf45b01f42ec3609b222745c1cd39b5d9ca251aee7"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "bush-powell",
+      "capture_id": "bush-powell",
+      "filename": "s2_sf_6_20260903113556_00020.pcap",
+      "bytes": 724455352,
+      "sha256": "sha256:19d49af8a0498d700c383a851bc512b7423a1388969663b27b12d9e23de97d7c"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "1st-mission",
+      "capture_id": "1st-mission",
+      "filename": "s2_sf_8_20260903141035_00005.pcap",
+      "bytes": 724589236,
+      "sha256": "sha256:cfa3a235463bbe3a89895c85c2cef4fc138996d6447eebddaac7eb38b78a3c11"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "embarcadero-bryant",
+      "capture_id": "embarcadero-bryant",
+      "filename": "s2_sf_8_20260903144037_00011.pcap",
+      "bytes": 724995832,
+      "sha256": "sha256:3c55a2292c59ee964927f38689e29ac46cbfd2790880f317e295db5f47c29c33"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "3rd-folsom",
+      "capture_id": "3rd-folsom",
+      "filename": "s2_sf_8_20260903152041_00019.pcap",
+      "bytes": 724693212,
+      "sha256": "sha256:1d19feceed93820cc4b20de2bd4cb4a94da08012466499cf86309f689131531f"
+    },
+    {
+      "corpus": "d2-first-segment",
+      "case_id": "howard-6th",
+      "capture_id": "howard-6th",
+      "filename": "s2_sf_8_20260903155043_00025.pcap",
+      "bytes": 724276884,
+      "sha256": "sha256:f1430cebc207062edba56c8f3d4e594ccc3f5a2ec3481af58ba2e5aa0390d25d"
+    },
+    {
+      "corpus": "kirk-labelled",
+      "case_id": "kirk0",
+      "capture_id": "kirk0",
+      "filename": "kirk0.pcapng",
+      "bytes": 200657872,
+      "sha256": "sha256:2864ebde38e736b496d33361e9bcdc9246aa5147459ec48aee0f8f11f1f58b9a"
+    }
+  ]
+}

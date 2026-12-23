@@ -84,10 +84,16 @@ makes that note available to the next scheduling pass.
 
 ## Executors and parameters
 
+Use the [portable capture verification procedure](../../../data/experiments/corpora/README.md#verify-the-portable-catalogue)
+before enabling a worker. The service checks the selected case against its
+catalogue before building or starting a baseline or box replay. Missing files,
+invalid PCAPNG section headers, link stubs and size or SHA-256 mismatches block
+that spec without spending a replay attempt. The verifier itself is read-only.
+
 Each host maps portable corpus/index files to its own absolute capture directory.
 A corpus entry's optional `capture_root` overrides the global `capture_root` and
 `capture_subdir` together. For example, bind `kirk-labelled` to
-`/mnt/captures/lidar` on Linux or `/Volumes/captures/lidar` on macOS, while
+`/mnt/captures/lidar` on Linux or `/Volumes/lidar/lidar/pcaps` on Hydra, while
 retaining the legacy `s2` subdirectory for the first-segment corpus. Both replay
 executors use the same effective directory. Directory bindings participate in
 the run identity. Capture names remain relative and cannot escape that directory.

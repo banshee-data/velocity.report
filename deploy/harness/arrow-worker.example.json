@@ -16,7 +16,8 @@
   "corpora": {
     "d2-first-segment": {
       "corpus": "data/experiments/corpora/first-segment-corpus.json",
-      "index": "data/experiments/corpora/first-segment-site-index.json"
+      "index": "data/experiments/corpora/first-segment-site-index.json",
+      "case_subdirs": {"ashbury-downey": "."}
     },
     "kirk-labelled": {
       "corpus": "data/experiments/corpora/kirk-labelled-corpus.json",
