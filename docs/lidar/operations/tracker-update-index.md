@@ -3,7 +3,8 @@
 Find when tracker behaviour changed, what evidence supported the change, and which recording
 actually used it. The [implementation history](#implementation-history) reaches the original
 foreground tracker. The [logging proposal](#logging-proposal) connects the existing Git,
-experiment and replay records.
+experiment and replay records. The [surface continuity experiments](../../plans/lidar-visualiser-run-comparison-plan.md#experiments-after-delayed-recovery)
+describe the proposed evidence for the next split recovery comparison.
 
 ## Tracker milestones
 
