@@ -8,6 +8,8 @@ the existing 3D view and replay timeline.
 - **Prototype:** [Run comparison mock-up source](../ui/design/lidar-run-comparison.html)
 - **Related:** [Visualiser workflow audit](../ui/visualiser/workspace-ux-audit.md), [immutable run configs](../lidar/operations/immutable-run-config.md) and [tracker update index](../lidar/operations/tracker-update-index.md)
 
+See the [next experiments on surface continuity](#experiments-after-delayed-recovery) for the proposed review and validation procedure.
+
 ## Reviewing identity breaks
 
 The [Marina split review](../lidar/operations/marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser)
@@ -331,3 +333,98 @@ After design approval:
 | Linked Overlap and Diff              | Compare exact A/B box edges and trail segments in the main renderer and show recording spans and diagnostic flags under the transport. Reproduce the Marina cluster-merge and long-vehicle flags at their recorded rotations. Exercise one-sided geometry, duplicates and missing evidence. |
 | Delta and evidence browser           | Validate position and jitter in the native viewer. Extend Variables to lateral rate, width, speed and support, and add join and split evidence once the corresponding definitions are available.                                                                                            |
 | Wider workflow                       | Add candidate matching, enriched sidecars or more file adapters once the comparison contract holds. Trial a capture beyond Marina and measure time to a defensible return-level finding with and without comparison.                                                                        |
+
+## Experiments after delayed recovery
+
+Can we tell when a different part of a vehicle becomes visible, and can we
+use that evidence to keep one identity through a turn? The
+[Howard comparison](https://github.com/banshee-data/velocity.report/blob/fce8c1c4d3bcb2840cf84f86b4fa8a02c5bcc9ba/docs/lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard)
+gives us a useful failure case. Two pairs moved consistently over one step
+while missing the approach path by more than the 0.65 m allowance. None of
+the co-visible controls reached that decision. We need cases that can expose
+a mistaken join before changing live association.
+
+### First establish what was visible
+
+Use VV's existing split browser, main view and common timeline. Hide the
+proposed join and arm name during the first review. Inspect the foreground
+returns, membership of each cluster, adjacent identities and coasts before
+revealing the decision. Keep the recorded timestamps and original IDs.
+Review the approach and departure outside the junction as well as the break.
+
+Record three judgements independently. An unknown in one column must never
+supply a positive label in another.
+
+| Question                       | Allowed judgements                                   | Evidence to record                                                                              |
+| ------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Did the same object continue?  | Same, different, unresolved                          | Two observed legs, any competing continuation, overlap in time and evidence of separate bodies  |
+| What remained visible?         | Same surface, changed surface, insufficient evidence | Visible end and side, member distribution, missing returns, angular overlap with nearer objects |
+| How did it cross the junction? | Left, right, straight, other, unknown                | Approach and departure outside the core, signed displacement and uncertainty                    |
+
+Use the following development cases to check the procedure. Resolve disputes
+with a second review while the proposed outcome is hidden. Leave disagreement
+unresolved and count it separately. Neither the existing ID nor an arm's
+decision is a truth label.
+
+| Case                               | What would change the interpretation                                                                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Howard `16p → 16s` and `19q → 19v` | A different visible end at recovery would explain why local motion and absolute position disagree. Check the same side over several rotations. |
+| Howard `17n → 1cj`                 | Eight returns at birth cannot establish an extent. Keep an explicit insufficient-evidence case even if later observations are dense.           |
+| Lombard `2bs → 2by`                | Check whether the measured rear belongs to one continuous surface and whether a second vehicle can account for the recovery.                   |
+| Third `292 → 297`                  | Check whether `28c` actually obstructed the line of sight. Distance alone cannot answer this.                                                  |
+| Bush `1jr → 1kh`                   | Retain the existing left turn as a regression case, subject to the same independent identity review.                                           |
+
+### Proposed comparisons on arrow-worker
+
+Run these in order. A result that cannot be distinguished with the available
+evidence is a reason to collect a better sample. Keep the live tracker and
+published exports unchanged throughout.
+
+| Stage                          | Measurement or comparison                                                                                                                                                                                                                                                              | Advance when                                                                                                                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Surface continuity          | From sensor-relative bearings and ranges, compare the distribution of measured points along and across the path. Mark the supported face, incidence angle, lateral spread and change in visible length each rotation. Compare alternative explanations against blinded surface labels. | We can distinguish a change of surface from a displaced body on labelled examples. Missing or disputed membership still yields unknown.                                                           |
+| 2. Delayed negative controls   | Find co-visible vehicles with compatible direction, body size and a genuine loss followed by a delayed return. Mask each rival in turn and retain the actual measured spans. Include adjacent lanes, queues and stopped vehicles.                                                      | At least one independently different pair reaches the proposed test with the rival hidden. Show counts by site, unique pair and rejection stage. A zero exposure count leaves safety untested.    |
+| 3. Same-surface motion         | Compare the frozen immediate and delayed arms with a shadow candidate that uses a consistent measured surface. Choose the surface from predeclared support criteria before looking at residuals. Abstain on a switch, uncertain ownership or a tie.                                    | At least one independently labelled continuation is recovered on an unseen recording, with no lost verified turn and no added verified false join. Report uncertainty even if this screen passes. |
+| 4. Timing and wider validation | Repeat at native cadence on an untouched cohort. Estimate the wait until the last input becomes available, then benchmark actual processing delay separately. Check adjacent traffic and different approaches within each site.                                                        | The gain repeats across sites, the adverse cases reach the rule and the measured delay fits the intended use. A live change requires a separate review.                                           |
+
+Retain the 0.65 m limit in both directions. Preserve competing endpoints,
+the nearby-track veto, observation density and the original timestamps.
+Do not search across surfaces or times for the smallest error. The controls
+must include a translated pair whose local step is correct, an immediate
+rebound, a stopped vehicle and a missing rotation. Synthetic cases test
+the implementation. Only labelled recordings can support a claim about
+vehicle identity.
+
+### Sampling and reporting
+
+1. Freeze the code revision, survey membership, junctions, eligibility rules
+   and hand-authored arm files in `config/experiments/` before scoring.
+   Separate development sites, repeat visits and unseen sites. Keep every
+   window from the same physical encounter in one partition. Record the
+   recording fingerprint, filter build, input digest and manifest digest.
+2. Run the [worker procedure](../lidar/operations/passage-turn-comparison.md#worker-hand-off)
+   in a fresh directory. Verify inputs, repeat the baseline and retain counts
+   at each rejection stage. Transfer the audit checksums and verify selected
+   pairs with the native VV reader. Keep raw evidence on the attached volume.
+3. Review **at least five distinct encounters per site** and every changed
+   join. Include a turning continuation, a straight passage, a competing
+   vehicle, a rejection and a sparse observation when available. Use a
+   reproducible sample of remaining encounters to fill missing categories.
+   Report absent categories and sites with fewer than five encounters. Keep
+   those sites outside the qualification count. Reviewers can spot-check
+   labels. The application must make each decision programmatically.
+4. Report per-site and pooled counts of eligible, attempted, accepted and
+   unresolved encounters. Distinguish recoveries of confirmed splits, lost
+   continuations and new joins of different vehicles. Show the movement
+   confusion table separately. Give uncertainty by independent encounter,
+   with site-level variation. Repeated masks or rotations cannot increase
+   the number of vehicles tested.
+5. Compare signed along-path and lateral residuals, jitter, membership changes,
+   gap duration, coverage and decision latency before and after each proposed
+   join. Break these out by movement and visibility class. Keep unknowns in
+   the denominator for coverage. Do not interpolate through a coast or infer
+   a speed from a change of identity.
+
+Record each run in an authored results PR with its frozen settings, per-case
+exceptions and decision. Keep model selection separate from the final unseen
+survey evaluation.
