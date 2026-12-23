@@ -1,4 +1,5 @@
 import { crossingPicks, median } from './crossings';
+import { compareChecks, outlinePicks, rms } from './outlines';
 import { fromLocal } from '#lib/align/pose.js';
 import type { CaptureSession } from '#lib/types/captures.js';
 import { type Anchor, segment, readDraft, serialise } from './motion';
@@ -222,6 +223,84 @@ describe('street crossing review', () => {
 	};
 	const parse = (fields: object = {}) =>
 		readOdometry({ ...source, crossing_review: { ...map, ...fields } }, session).crossings;
+	const wall = {
+		...mark(2100, 24),
+		leg: 1,
+		label: 'Wall',
+		sweeps: 20,
+		support: 0.6,
+		separation: 1.4,
+		cross: 0.2
+	};
+	const outlines = {
+		recipe: 'a'.repeat(64),
+		search: 'b'.repeat(64),
+		scores: 'c'.repeat(64),
+		windows: [2, 3],
+		buildings: [],
+		strong: [wall],
+		strict: [],
+		exploratory: []
+	};
+	it('adds only position constraints and pairs the same withheld crossings in both fits', () => {
+		const review = parse({ outlines })!;
+		const controls = crossingPicks(review, span);
+		const extra = outlinePicks(review.outlines, span, 'strong');
+		expect(extra[0]).toMatchObject({ kind: 'position', checkOnly: false, useHeading: false });
+		const before = run(controls).legs[0];
+		const marks = [...controls, ...extra].sort((a, b) => a.ms - b.ms);
+		const after = run(marks).legs[0];
+		expect(run(marks.filter((p) => !p.checkOnly)).legs[0].fit!.fitted).toEqual(after.fit!.fitted);
+		const pairs = compareChecks(review, before, after);
+		expect(pairs).toHaveLength(1);
+		expect(pairs[0].ms).toBe(opening.ms);
+		expect(pairs[0].before).toBeCloseTo(5);
+		expect(pairs[0].change).toBeLessThan(0);
+		expect(pairs[0].after).toBeCloseTo(pairs[0].before + pairs[0].change);
+		expect(rms([3, 4])).toBeCloseTo(Math.sqrt(12.5));
+	});
+	it('omits unpaired crossings, clipped anchors and disabled sets', () => {
+		const review = parse({ outlines })!;
+		const leg = run(crossingPicks(review, span)).legs[0];
+		expect(compareChecks(review, leg)).toEqual([]);
+		expect(compareChecks(review, undefined, leg)).toEqual([]);
+		expect(rms([])).toBeUndefined();
+		expect(outlinePicks(review.outlines, { start: 2200, end: 3000 }, 'strong')).toEqual([]);
+		expect(outlinePicks(undefined, span, 'strong')).toEqual([]);
+		for (const mode of ['strict', 'park', 'base'] as const)
+			expect(outlinePicks(review.outlines, span, mode)).toEqual([]);
+	});
+	it('rejects outline times at crossings, gaps, repeats, incorrect legs and malformed geometry', () => {
+		for (const changed of [
+			{ ms: 3100 },
+			{ ms: 100 },
+			{ ms: 7200 },
+			{ leg: 2 },
+			{ lon: 200 },
+			{ cross: NaN },
+			{ support: 1.1 },
+			{ separation: 0.5 },
+			{ strictPair: 'false' }
+		])
+			expect(() => parse({ outlines: { ...outlines, strong: [{ ...wall, ...changed }] } })).toThrow(
+				'outline review'
+			);
+		for (const change of [
+			{ windows: [3] },
+			{ scores: '' },
+			{
+				buildings: [
+					[
+						[37, -122],
+						[38, -121],
+						[40, 190]
+					]
+				]
+			},
+			{ strict: [wall, wall] }
+		])
+			expect(() => parse({ outlines: { ...outlines, ...change } })).toThrow('outline review');
+	});
 	it('measures held-out drift without moving the trajectory or creating an edge', () => {
 		const review = parse();
 		const controls = crossingPicks(review, span);

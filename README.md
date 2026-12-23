@@ -187,6 +187,8 @@ The [Sunset replay](docs/lidar/operations/route-sunset.md) adds timed crossings 
 Captures and compares drift at withheld intersections before and after the park.
 The [station coverage check](docs/lidar/operations/route-station-corridor.md) tests
 the fitted route near Fulton and south of Ortega, with a separate wall comparison.
+The [building outline comparison](docs/lidar/operations/route-outlines.md) covers all three
+legs of the angled drive and shows where the extra anchors helped or hurt at 25 crossings.
 The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
 Gerardus trajectories, handovers and mapped wall coverage by height.
 The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed

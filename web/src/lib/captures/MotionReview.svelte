@@ -18,6 +18,7 @@
 		type Span
 	} from './motion';
 	import { inRange } from './stations';
+	import { outlinePicks, compareChecks, type CrossingMode } from './outlines';
 	import { crossingPicks } from './crossings';
 	import CrossingPanel from './CrossingPanel.svelte';
 	import RouteTimeline from './RouteTimeline.svelte';
@@ -60,23 +61,46 @@
 		notice = $state(''),
 		storageIssue = $state('');
 	let source = $state<'draft' | 'stations' | 'crossings'>();
-	let parkOnly = $state(false);
+	let modeChoice = $state<CrossingMode>();
+	const outlineReview = $derived(odometry?.crossings?.outlines);
+	const fitMode = $derived(
+		!outlineReview && modeChoice !== 'park'
+			? 'base'
+			: (modeChoice ?? (outlineReview?.strong.length ? 'strong' : 'base'))
+	);
+	const parkOnly = $derived(fitMode === 'park');
+	const outlines = $derived(outlinePicks(outlineReview, span, fitMode));
 	let routeMap: RouteMap;
 	function seekCrossing(t: number, group?: string) {
 		seek(t);
 		const area = odometry?.crossings?.anchors.filter(
 			(a) => a.ms >= span.start && a.ms <= span.end && (group ? a.group === group : a.ms === t)
 		);
-		if (area?.length) routeMap.focusCrossings(area);
+		const wall = outlines.find((p) => p.ms === t);
+		if (wall) routeMap.focusCrossings([wall]);
+		else if (area?.length) routeMap.focusCrossings(area);
 	}
 	const crossings = $derived(crossingPicks(odometry?.crossings, span, parkOnly));
 	const stations = $derived(inRange(odometry?.stations, span));
 	const suggestion = $derived(
 		source ?? (points.length || dirty ? 'draft' : stations.length ? 'stations' : 'crossings')
 	);
-	const streets = $derived(crossings.length > 0 && suggestion === 'crossings');
+	const available = $derived(
+		crossings.length > 0 ||
+			(!!outlineReview &&
+				[outlineReview.strong, outlineReview.strict, outlineReview.exploratory].some((set) =>
+					set.some((p) => p.ms >= span.start && p.ms <= span.end)
+				))
+	);
+	const streets = $derived(available && suggestion === 'crossings');
 	const automatic = $derived(stations.length > 0 && suggestion === 'stations');
-	const displayed = $derived(automatic ? stations : streets ? crossings : points);
+	const displayed = $derived(
+		automatic
+			? stations
+			: streets
+				? [...crossings, ...outlines].sort((a, b) => a.ms - b.ms)
+				: points
+	);
 	let mode = $state('auto'),
 		scan = $state.raw<Cloud>(),
 		error = $state(''),
@@ -88,15 +112,29 @@
 		void revision;
 		if (!odometry) return;
 		try {
-			return { ...reviewRoute(odometry, span, displayed, stops), error: '' };
+			const fit = reviewRoute(odometry, span, displayed, stops);
+			const baseline =
+				streets && outlineReview && fitMode !== 'base' && !parkOnly
+					? reviewRoute(odometry, span, crossings, stops).legs.find(
+							(l) => l.number === odometry?.crossings?.leg
+						)
+					: undefined;
+			return { ...fit, baseline, error: '' };
 		} catch (e) {
 			return {
 				legs: [],
+				baseline: undefined,
 				unmatched: [],
 				error: e instanceof Error ? e.message : 'Route fit failed.'
 			};
 		}
 	});
+	const crossingLeg = $derived(result?.legs.find((l) => l.number === odometry?.crossings?.leg));
+	const pairs = $derived(
+		odometry?.crossings && result?.baseline
+			? compareChecks(odometry.crossings, result.baseline, crossingLeg)
+			: []
+	);
 	const stop = $derived(stops.find((s) => ms >= s.start && ms < s.end));
 	const at = $derived(data[Math.floor(ms / 1000)]);
 	const frame = $derived(
@@ -367,7 +405,7 @@
 	{/if}
 {/snippet}
 {#if !streets}{@render stationReview()}{/if}
-{#if odometry?.crossings && crossings.length}
+{#if odometry?.crossings && available}
 	{#if !streets}<div class="row switch">
 			<b>Map crossings · review only</b>
 			<button
@@ -384,14 +422,19 @@
 		<CrossingPanel
 			review={odometry.crossings}
 			{span}
-			leg={result?.legs.find((l) => l.number === odometry?.crossings?.leg)}
+			leg={crossingLeg}
+			{pairs}
+			{outlines}
 			{ms}
 			seek={seekCrossing}
 			draft={() => {
 				source = 'draft';
 				seek(ms);
 			}}
-			bind:parkOnly
+			{fitMode}
+			changeFit={(choice) => {
+				modeChoice = choice;
+			}}
 		/>
 	{/if}
 {/if}
@@ -448,6 +491,7 @@
 			{ms}
 			points={displayed}
 			selected={automatic || streets ? undefined : pose}
+			baseline={result?.baseline}
 			crossingsReview={streets ? odometry?.crossings : undefined}
 			cloud={mapped}
 			{pick}
@@ -546,6 +590,8 @@
 	<DriftPanel
 		{streets}
 		{parkOnly}
+		{fitMode}
+		{pairs}
 		{automatic}
 		{odometry}
 		{ms}

@@ -84,6 +84,7 @@
 			class="position"
 			class:compact={points.length > 12 && width < 760}
 			class:held={p.checkOnly}
+			class:outline={p.kind === 'position' && 'support' in p}
 			style:left={fraction(p.ms) * 100 + '%'}
 		>
 			<button
@@ -221,6 +222,10 @@
 		color: white;
 		background: #163a7b;
 		border: 1px solid white;
+	}
+	.outline,
+	.outline .marker {
+		background: #8144ad;
 	}
 	.held,
 	.held .marker {

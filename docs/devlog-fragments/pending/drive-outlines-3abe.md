@@ -1,0 +1,1 @@
+- Compared [building outlines along the angled drive](../../lidar/operations/route-outlines.md) in Captures. The strongest set of 24 anchors reduced the root mean square miss from 8.95 to 8.01 m across 25 withheld crossings. Twelve improved and thirteen got worse. Captures now shows both routes and a change in metres for each check.

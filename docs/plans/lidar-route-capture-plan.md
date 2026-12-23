@@ -352,6 +352,10 @@ The [station coverage check](../lidar/operations/route-station-corridor.md) foun
 no overlapping placed station. Collect independently located scans between Cabrillo
 and Fulton and near Pacheco and Quintara. Keep the existing checks at Fulton, Rivera
 and Santiago out of the fit.
+The [building outline comparison](../lidar/operations/route-outlines.md) reduced the
+root mean square miss from 8.95 to 8.01 m. Only 12 of 25 checks improved. Keep the
+original crossing fit for comparison. On the next pass, time the Fulton turn and
+locate independent checks on both earlier legs and between Fulton and Sunset.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence

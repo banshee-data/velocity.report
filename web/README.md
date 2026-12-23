@@ -97,7 +97,10 @@ match. A rejected location never enters the fit.
 
 The [street crossing review](../docs/lidar/operations/motion-capture.md#street-crossings) compares a
 fit to the park turns with one that also uses approach turns and selected Sunset crossings. Select
-any timed intersection to see its scan and map separation.
+any timed intersection to see its scan and map separation. Load the
+[building outline review](../docs/lidar/operations/route-outlines.md) to compare three selections of
+building matches against the same withheld crossings. Expand **Compare** to jump to a check, or
+select a violet anchor to inspect the nearby footprints.
 
 ### SLAM route debug
 

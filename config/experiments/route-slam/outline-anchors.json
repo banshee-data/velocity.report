@@ -1,0 +1,9 @@
+{
+  "min_spacing_m": 160,
+  "early_slip_m": 5,
+  "early_slip_fraction": 0.08,
+  "map_radius_m": 105,
+  "max_yaw_deg": 6,
+  "strong": {"min_test_fraction": 0.4, "min_separation": 1.03},
+  "exploratory": {"min_test_fraction": 0.3, "min_separation": 1.0}
+}

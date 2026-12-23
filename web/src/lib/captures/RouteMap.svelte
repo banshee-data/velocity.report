@@ -15,6 +15,7 @@
 	let {
 		ms,
 		legs,
+		baseline,
 		crossingsReview,
 		points,
 		selected,
@@ -24,6 +25,7 @@
 	}: {
 		ms: number;
 		legs?: RouteLeg[];
+		baseline?: RouteLeg;
 		crossingsReview?: CrossingReview;
 		points: Anchor[];
 		selected?: Pose;
@@ -88,6 +90,9 @@
 				const background = m.createPane('overview');
 				background.style.zIndex = '150';
 				background.style.pointerEvents = 'none';
+				const footprintPane = m.createPane('footprints');
+				footprintPane.style.zIndex = '300';
+				footprintPane.style.pointerEvents = 'none';
 				L.geoJSON(JSON.parse(coast), {
 					pane: 'overview',
 					interactive: false,
@@ -194,14 +199,31 @@
 		for (const leg of legs ?? []) {
 			const fit = leg.fit;
 			if (!fit) continue;
+			const reference = baseline?.number === leg.number ? baseline.fit : undefined;
 			const layers = [
-				{ path: fit.raw, color: '#bb550c', dashArray: '7 6', label: 'Before fit' },
-				{ path: fit.fitted, color: '#00796e', dashArray: undefined, label: 'Anchored' }
+				...(baseline && !reference
+					? []
+					: [
+							{
+								path: reference?.fitted ?? fit.raw,
+								origin: reference?.origin ?? fit.origin,
+								color: '#bb550c',
+								dashArray: '7 6',
+								label: reference ? 'Crossings only' : 'Before fit'
+							}
+						]),
+				{
+					path: fit.fitted,
+					origin: fit.origin,
+					color: '#00796e',
+					dashArray: undefined,
+					label: baseline ? 'With outlines' : 'Anchored'
+				}
 			];
 			for (const layer of layers) {
 				if (!before && layer.dashArray) continue;
 				const path = layer.path.map((p) => {
-					const v = geographic(fit.origin, p);
+					const v = geographic(layer.origin, p);
 					return L!.latLng(v.lat, v.lon);
 				});
 				L.polyline(path, {
@@ -250,7 +272,11 @@
 			L.circleMarker([p.lat, p.lon], {
 				radius: 7,
 				color: 'white',
-				fillColor: p.checkOnly ? '#be3653' : '#174d96',
+				fillColor: p.checkOnly
+					? '#be3653'
+					: crossingsReview && p.kind === 'position'
+						? '#8144ad'
+						: '#174d96',
 				weight: 2,
 				fillOpacity: 1,
 				bubblingMouseEvents: false
@@ -272,6 +298,34 @@
 		});
 	}
 	let before = $state(true);
+	let buildings = $state(true);
+	let zoom = $state(0);
+	$effect(() => {
+		const m = map;
+		if (!m) return;
+		const update = () => {
+			zoom = m.getZoom();
+		};
+		update();
+		m.on('zoomend', update);
+		return () => {
+			m.off('zoomend', update);
+		};
+	});
+	const drawBuildings = $derived(buildings && zoom >= 16);
+	$effect(() => {
+		if (!map || !L || !drawBuildings || !crossingsReview?.outlines?.buildings.length) return;
+		const footprints = L.polyline(crossingsReview.outlines.buildings, {
+			color: '#79598c',
+			opacity: 0.72,
+			weight: 1.3,
+			interactive: false,
+			pane: 'footprints'
+		}).addTo(map);
+		return () => {
+			footprints.remove();
+		};
+	});
 	const placed = $derived(legs?.filter((l) => l.fit) ?? []);
 	$effect(() => {
 		if (!map || !L || !crossingsReview || !points.length) return;
@@ -282,7 +336,12 @@
 		const p = points.find((p) => p.ms === ms);
 		if (!p) return;
 		const r = placed.flatMap((l) => l.residuals).find((r) => r.pick.ms === p.ms);
-		const title = p.label + (r ? ' · ' + r.metres.toFixed(1) + ' m' : '');
+		const original = baseline?.residuals.find((e) => e.pick.ms === ms && e.pick.checkOnly);
+		const title =
+			p.label +
+			(r
+				? ' · ' + (original ? original.metres.toFixed(2) + ' → ' : '') + r.metres.toFixed(2) + ' m'
+				: '');
 		const marker = L.tooltip({ permanent: true, direction: 'top', offset: [0, -10] })
 			.setLatLng([p.lat, p.lon])
 			.setContent(node(title))
@@ -329,6 +388,26 @@
 			pin.remove();
 		};
 	});
+	// Place the projected scan between the tiles and route. Leaflet translates
+	// the whole pane when panning, so keep the canvas aligned to the viewport.
+	function scanLayer(element: HTMLDivElement, m: Leaflet.Map) {
+		const align = () => {
+			const origin = m.containerPointToLayerPoint([0, 0]);
+			const size = m.getSize();
+			element.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
+			element.style.width = size.x + 'px';
+			element.style.height = size.y + 'px';
+		};
+		m.getPane('mapPane')!.appendChild(element);
+		align();
+		m.on('move resize zoom', align);
+		return {
+			destroy() {
+				m.off('move resize zoom', align);
+				element.remove();
+			}
+		};
+	}
 	const projection = $derived.by(() => {
 		void revision;
 		if (!map || !projected || !project) return;
@@ -404,11 +483,10 @@
 
 <div class="frame" id="motion-map">
 	<div class="host" bind:this={host}></div>
-	{#if projection && projected}<CloudView
-			{cloud}
-			overlay={projection}
-			heading={projected.headingDeg}
-		/>{/if}
+	{#if map && projection && projected}
+		<div class="scan" use:scanLayer={map}>
+			<CloudView {cloud} overlay={projection} heading={projected.headingDeg} />
+		</div>{/if}
 	<div class="buttons">
 		<button
 			onclick={() => {
@@ -434,13 +512,20 @@
 		<label><input type="checkbox" bind:checked={project} /> Project scan</label>
 	</div>
 	{#if placed.length}<div class="guide trace">
-			━ Anchored · Click line to seek
+			━ {baseline ? 'With outlines' : 'Anchored'} · Click line to seek
 		</div>{:else if !selected}<div class="guide">Click to place the sensor at this time</div>{/if}
 </div>
 <div class="sources">
 	{#if placed.length}<label class="raw">
-			<input type="checkbox" bind:checked={before} /> ┅ Before fit
+			<input type="checkbox" bind:checked={before} /> ┅ {baseline ? 'Crossings only' : 'Before fit'}
 		</label>{/if}
+	{#if crossingsReview?.outlines?.buildings.length}
+		<label>
+			<input type="checkbox" bind:checked={buildings} /> Building outlines{zoom < 16
+				? ' · Zoom in'
+				: ''}
+		</label>
+	{/if}
 	{#if locations.length}
 		<select
 			aria-label="Pan to a located clip"
@@ -504,6 +589,13 @@
 	.host {
 		height: 100%;
 		background: #d1e8f0;
+	}
+	.scan {
+		position: absolute;
+		left: 0;
+		top: 0;
+		z-index: 350;
+		pointer-events: none;
 	}
 	.host :global(.route-pin) {
 		border-radius: 100%;

@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { stamp, type Anchor } from './motion';
 	import { geographic, interpolate, type RouteLeg, type Odometry } from './routeFit';
+	import type { CrossingMode, PairedCheck } from './outlines';
 	import type { Step } from './poseGraph';
 
 	let {
 		streets,
 		parkOnly,
+		fitMode,
+		pairs,
 		automatic,
 		legs,
 		ms,
@@ -16,6 +19,8 @@
 	}: {
 		streets: boolean;
 		parkOnly: boolean;
+		fitMode: CrossingMode;
+		pairs: PairedCheck[];
 		automatic: boolean;
 		legs: RouteLeg[];
 		ms: number;
@@ -81,7 +86,9 @@
 				[
 					JSON.stringify({
 						status: streets
-							? 'provisional-crossings'
+							? odometry.crossings?.outlines && fitMode !== 'base' && !parkOnly
+								? 'provisional-outlines'
+								: 'provisional-crossings'
 							: automatic
 								? 'station-review-only'
 								: 'manual-unverified',
@@ -91,6 +98,14 @@
 									park: odometry.crossings?.park,
 									openings: odometry.crossings?.openings,
 									parkOnly,
+									...(odometry.crossings?.outlines
+										? {
+												fitMode,
+												outlineRecipe: odometry.crossings.outlines.recipe,
+												outlineScores: odometry.crossings.outlines.scores,
+												comparison: pairs
+											}
+										: {}),
 									missed: odometry.crossings?.missed
 								}
 							: undefined,

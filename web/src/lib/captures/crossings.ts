@@ -1,3 +1,4 @@
+import { validateOutlines, type OutlineReview } from './outlines';
 import { validPosition, type Anchor, type Span } from './motion';
 
 export type CrossingGroup = 'approach' | 'park' | 'sunset';
@@ -10,6 +11,7 @@ export type Crossing = Pick<Anchor, 'ms' | 'label' | 'lat' | 'lon'> & {
 	);
 
 export interface CrossingReview {
+	outlines?: OutlineReview;
 	leg: number;
 	recipe: string;
 	park: string;
@@ -81,6 +83,7 @@ export function readCrossings(value: unknown, times: Map<number, number>): Cross
 			throw invalid();
 		last = p.ms;
 	}
+	validateOutlines(review, times);
 	return review;
 }
 

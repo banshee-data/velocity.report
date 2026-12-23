@@ -171,6 +171,22 @@ The openings were timed from the scan and assigned names using the proposed rout
 and approximate travel distance. These checks include lane position, timing and map
 uncertainty. They cannot establish the location of a surveyed point.
 
+### Building outlines
+
+With the [outline review](route-outlines.md) loaded, **Crossings + strongest outlines**
+adds selected building matches. **Crossings only** restores the same controls used in
+the Sunset replay. The other two outline choices vary support and separation from a
+competing fit. All three compare against **Crossings only** in the selected time range.
+
+- Expand **Compare** to see the change in metres at each paired check. Select its name to
+  seek and zoom. The dashed orange track uses the original crossings. The solid green
+  track includes outlines. Only leg three has crossing checks on this drive.
+- Expand **outline anchors in range** to see the support for each violet marker. Select
+  one to inspect the scan and nearby building outlines at zoom 16 or closer. An asterisk
+  identifies the separately selected pair on the short first leg.
+- **Export fitted route** includes the fitted legs, choice of controls and paired
+  distances. Keep the original motion review file to switch fits when reopening the drive.
+
 ### Evidence and limits
 
 **Export JSON** preserves operator picks, the session and range, millisecond offsets,
