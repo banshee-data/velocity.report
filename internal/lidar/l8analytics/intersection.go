@@ -153,6 +153,18 @@ func (j Intersection) Audit(tracks []l5tracks.PassageFragment) MovementAudit {
 func (j Intersection) ShadowAudit(tracks []l5tracks.PassageFragment, windows map[[2]string][10]int) MovementAudit {
 	a := j.Audit(tracks)
 	a.Links = l5tracks.ShadowPassages(tracks, a.Links, windows)
+	return j.project(tracks, a)
+}
+
+// TurnAudit keeps the baseline intact and evaluates an additional policy
+// after the recovery and competitor checks.
+func (j Intersection) TurnAudit(tracks []l5tracks.PassageFragment, windows map[[2]string][10]int, policy l5tracks.TurnPolicy, curves bool) MovementAudit {
+	a := j.Audit(tracks)
+	a.Links = policy.TurnPassages(tracks, l5tracks.ShadowPassages(tracks, a.Links, windows), curves)
+	return j.project(tracks, a)
+}
+
+func (j Intersection) project(tracks []l5tracks.PassageFragment, a MovementAudit) MovementAudit {
 	projected := slices.Clone(a.Links)
 	changed := map[string]bool{}
 	for i, l := range projected {

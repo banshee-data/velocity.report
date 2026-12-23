@@ -457,3 +457,7 @@ correlated synthetic interventions, not new independent labels. The natural
 link audits and the VV reconstruction report above have not been regenerated
 after the timestamp fix. No PCAP replay, configuration adoption, new field
 capture or public export took place. Keep the guard in shadow.
+
+The [four-arm follow-up](passage-turn-comparison.md) repeated the natural link
+audits with timestamp matching and checked the body and curve extensions on
+the same eleven recordings.

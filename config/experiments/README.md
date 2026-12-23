@@ -60,6 +60,11 @@ use the same offline convention and preserve the original route recipes.
 
 ### Perception tuning
 
+The [offline passage study](passage/study.json) fixes the four projection arms,
+gap and position tolerances, bend and radius limits, junctions and input hashes
+for the [turn comparison](../../docs/lidar/operations/passage-turn-comparison.md).
+It scores retained tracks without changing any replay tuning key.
+
 How to run one, build a new one and map replay experiment names to keys:
 [CONFIG.md](../CONFIG.md#experiment-parameter-sets).
 

@@ -200,3 +200,22 @@ func TestCompetitorCanVetoRecoveredLink(t *testing.T) {
 	}
 	t.Fatal("rival must withhold only the projected link", audit.Links)
 }
+
+func TestTurnAuditPreservesOfficialPassage(t *testing.T) {
+	j := Intersection{7, 14, 13}
+	p := movementFixture("car", 90, 0).Observed
+	for i := 3; i < 9; i++ {
+		p[i].Width = .2
+	}
+	tracks := []l5tracks.PassageFragment{{ID: "a", Observed: p[:9], End: 1}, {ID: "b", Observed: p[9:], End: 5}}
+	base := j.Audit(tracks)
+	audit := j.TurnAudit(tracks, nil, l5tracks.TurnPolicy{MaxGap: .55, MaxError: .65, MinRadius: 3, MaxBend: 85}, true)
+	if len(audit.ShadowPassages) != 1 || audit.ShadowPassages[0].Kind != "left" {
+		t.Fatal(audit)
+	}
+	audit.ShadowPassages = nil
+	audit.Links[0].Shadow = nil
+	if !reflect.DeepEqual(audit, base) {
+		t.Fatal("changed original decision")
+	}
+}

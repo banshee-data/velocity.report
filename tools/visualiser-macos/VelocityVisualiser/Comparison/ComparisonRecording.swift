@@ -575,3 +575,74 @@ struct SplitDetail: Encodable, Sendable {
         return String(decoding: try encoder.encode(report), as: UTF8.self)
     }
 }
+
+extension ComparisonRecording {
+    struct TurnControl: Decodable {
+        struct Point: Decodable {
+            enum CodingKeys: String, CodingKey {
+                case time = "T"
+                case x = "X"
+                case y = "Y"
+            }
+            let time, x, y: Double
+            var micros: Int64? { Int64(exactly: (time * 1e6).rounded()) }
+        }
+        enum CodingKeys: String, CodingKey {
+            case id = "ID"
+            case arm = "Arm"
+            case from = "From"
+            case to = "To"
+        }
+        let id, arm: String
+        let from, to: Point
+    }
+
+    // Bind the two measured endpoints directly to foreground rotations.
+    // A masked positive example must have the same unique observed native
+    // identity at both ends, regardless of the compact scene key.
+    func checkControls(_ url: URL, baseline: SplitAudit) throws -> [String] {
+        let attributes = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard attributes.isRegularFile == true, let size = attributes.fileSize, size <= 4 << 20
+        else { throw SplitIssue.wrongAudit }
+        let cuts = try JSONDecoder().decode([String: TurnControl].self, from: Data(contentsOf: url))
+        guard cuts.count <= 4096, baseline.header.sourceVrlogSha256 == sceneFingerprint else {
+            throw SplitIssue.wrongAudit
+        }
+        let frames = Dictionary(
+            grouping: index.keys.filter { $0.timestampNanos >= info.startNanos },
+            by: { ($0.timestampNanos - info.startNanos) / 1000 })
+        func identity(_ p: TurnControl.Point) throws -> String? {
+            guard let us = p.micros, let keys = frames[us], keys.count <= 8 else { return nil }
+            var observed: String?
+            for key in keys {
+                switch try indexedFrame(key) {
+                case .unavailable(.noRotation): continue
+                case .unavailable: return nil
+                case .frame(let frame):
+                    let matches = frame.tracks.tracks.filter {
+                        $0.misses == 0 && $0.state != .deleted
+                            && hypot(Double($0.x) - p.x, Double($0.y) - p.y) <= 0.01
+                    }
+                    guard observed == nil, matches.count == 1, let id = matches.first?.trackID,
+                        !id.isEmpty
+                    else { return nil }
+                    observed = id
+                }
+            }
+            return observed
+        }
+        var missing = [String]()
+        for (key, c) in cuts {
+            try Task.checkCancellation()
+            guard key == c.arm + "-" + c.id, c.from.time < c.to.time,
+                baseline.raw.contains(where: {
+                    $0.ids == [c.id] && $0.startS <= c.from.time && $0.endS >= c.to.time
+                }), let a = try identity(c.from), let b = try identity(c.to), a == b
+            else {
+                missing.append(key)
+                continue
+            }
+        }
+        return missing.sorted()
+    }
+}
