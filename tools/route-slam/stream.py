@@ -276,9 +276,8 @@ def accepted(directory, config, name, hashes, drops, *, timing=None, indexed=Fal
         timing.update(sensor.summary())
 
 
-def process(directory, config, name, out, recipe):
-    if any((out / f"{name}.{ext}").exists() for ext in ("npz", "json")):
-        raise FileExistsError(name)
+def track(directory, config, name, recipe):
+    """Solve in memory so compact review exports need no intermediate archive."""
     stride = config["stride"]
     hashes, drops, scans, times, saved, dense = {}, Counter(), [], [], [], []
     timing = {}
@@ -315,17 +314,23 @@ def process(directory, config, name, out, recipe):
     )
     if timing:
         report["pandar_timing"] = timing
+    return report, dict(
+        times=times,
+        forward=fwd,
+        reverse=rev,
+        periods=np.array([s[3] for s in scans]),
+        saved=np.array(saved),
+        dense=np.concatenate(dense),
+        offsets=np.cumsum([0] + list(map(len, dense))),
+    )
+
+
+def process(directory, config, name, out, recipe):
+    if any((out / f"{name}.{ext}").exists() for ext in ("npz", "json")):
+        raise FileExistsError(name)
+    report, data = track(directory, config, name, recipe)
     with (out / f"{name}.npz").open("xb") as f:
-        np.savez_compressed(
-            f,
-            times=times,
-            forward=fwd,
-            reverse=rev,
-            periods=[s[3] for s in scans],
-            saved=saved,
-            dense=np.concatenate(dense),
-            offsets=np.cumsum([0] + list(map(len, dense))),
-        )
+        np.savez_compressed(f, **data)
     report["poses_sha256"] = digest(out / f"{name}.npz")
     with (out / f"{name}.json").open("x") as f:
         json.dump(report, f, indent=2, allow_nan=False)

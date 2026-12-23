@@ -7,6 +7,9 @@
 	import { activity, segment, stamp, type Activity } from '#lib/captures/motion.js';
 	import MotionReview from '#lib/captures/MotionReview.svelte';
 
+	import OdometryPicker from '#lib/captures/OdometryPicker.svelte';
+	import type { Odometry } from '#lib/captures/routeFit.js';
+	let odometry = $state.raw<Odometry>();
 	let session = $state.raw<CaptureSession>();
 	let periods = $state.raw<MotionPeriod[]>([]);
 	let data = $state.raw<Activity[]>([]);
@@ -92,6 +95,7 @@
 			</div>
 			{#if problem}<p role="alert">{problem}</p>
 			{:else if session}
+				<OdometryPicker {session} bind:value={odometry} />
 				{#if period && !selected}
 					<p role="alert">
 						This period has changed. Select the whole session or another motion segment.
@@ -109,6 +113,7 @@
 							</p>{/if}
 						{#key session.session_id + ':' + period + ':' + span.start + ':' + span.end}
 							<MotionReview
+								{odometry}
 								{session}
 								{span}
 								{data}

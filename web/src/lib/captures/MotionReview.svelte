@@ -19,9 +19,12 @@
 	} from './motion';
 	import RouteTimeline from './RouteTimeline.svelte';
 	import CloudView from './CloudView.svelte';
+	import { levelPreview, reviewRoute, type Odometry } from './routeFit';
+	import DriftPanel from './DriftPanel.svelte';
 	import RouteMap from './RouteMap.svelte';
 
 	let {
+		odometry,
 		session,
 		span,
 		data,
@@ -29,6 +32,7 @@
 		limited,
 		changeRange
 	}: {
+		odometry?: Odometry;
 		limited: boolean;
 		changeRange: (value?: Span) => void;
 		session: CaptureSession;
@@ -40,6 +44,9 @@
 	let editRange = $state(false);
 	let start = $state(untrack(() => span.start / 1000)),
 		end = $state(untrack(() => span.end / 1000));
+	let checkOnly = $state(false),
+		useHeading = $state(false),
+		revision = $state(0);
 	let points = $state.raw<Anchor[]>([]);
 	let lat = $state<number>(),
 		lon = $state<number>(),
@@ -53,7 +60,22 @@
 		scan = $state.raw<Cloud>(),
 		error = $state(''),
 		retry = $state(0);
+	let level = $state(true);
+	const mapped = $derived(odometry && level && scan ? levelPreview(scan, odometry.normal) : scan);
 	const stops = $derived(findStops(data, span));
+	const result = $derived.by(() => {
+		void revision;
+		if (!odometry) return;
+		try {
+			return { ...reviewRoute(odometry, span, points, stops), error: '' };
+		} catch (e) {
+			return {
+				legs: [],
+				unmatched: [],
+				error: e instanceof Error ? e.message : 'Route fit failed.'
+			};
+		}
+	});
 	const stop = $derived(stops.find((s) => ms >= s.start && ms < s.end));
 	const at = $derived(data[Math.floor(ms / 1000)]);
 	const frame = $derived(
@@ -108,6 +130,8 @@
 	function seek(t: number) {
 		ms = clamp(t, span);
 		const saved = points.find((p) => p.ms === ms);
+		checkOnly = saved?.checkOnly ?? false;
+		useHeading = saved?.useHeading ?? false;
 		lat = saved?.lat;
 		lon = saved?.lon;
 		label = saved?.label ?? '';
@@ -137,7 +161,14 @@
 	}
 	function save() {
 		if (!pose) return;
-		const next = { ...pose, ms, label: label.trim(), kind: displayKind };
+		const next = {
+			...pose,
+			ms,
+			label: label.trim(),
+			kind: displayKind,
+			checkOnly,
+			useHeading: useHeading && !checkOnly
+		};
 		persist([...points.filter((p) => p.ms !== ms), next].sort((a, b) => a.ms - b.ms));
 		seek(ms);
 	}
@@ -191,6 +222,11 @@
 				}}
 			/> s
 		</label>
+		{#if odometry}<button
+				onclick={() => document.getElementById('motion-drift')?.scrollIntoView({ block: 'start' })}
+			>
+				Route & drift ↓
+			</button>{/if}
 		<button aria-expanded={editRange} onclick={() => (editRange = !editRange)}>Set range</button>
 		{#if limited}<button onclick={() => changeRange()}>Reset range</button>{/if}
 		<span class="push"></span>
@@ -231,7 +267,7 @@
 			<span>Each range has its own draft. Export to keep a copy.</span>
 		</div>
 	{/if}
-	<RouteTimeline {span} {data} {points} {stops} {ms} {seek} />
+	<RouteTimeline legs={result?.legs} {span} {data} {points} {stops} {ms} {seek} />
 </section>
 <div class="panes">
 	<section class="card">
@@ -271,9 +307,16 @@
 	<section class="card">
 		<div class="row head">
 			<h2>Route map</h2>
-			<span class="push"></span><span class="tag">Manual · unverified</span>
+			{#if odometry}<label
+					title="Project using the median road normal. Local slopes and deskew remain uncertain."
+				>
+					<input type="checkbox" bind:checked={level} /> Level scan
+				</label>{/if}
+			<span class="push"></span><span class="tag">
+				{result?.legs.some((l) => l.fit) ? 'Anchored · review only' : 'Manual · unverified'}
+			</span>
 		</div>
-		<RouteMap {points} selected={pose} cloud={scan} {pick} {seek} />
+		<RouteMap legs={result?.legs} {ms} {points} selected={pose} cloud={mapped} {pick} {seek} />
 		<form
 			onsubmit={(e) => {
 				e.preventDefault();
@@ -285,6 +328,12 @@
 			}}
 		>
 			{#if pose}
+				<div class="constraints">
+					<label>
+						<input type="checkbox" bind:checked={useHeading} disabled={checkOnly} /> Use known bearing
+					</label>
+					<label><input type="checkbox" bind:checked={checkOnly} /> Withhold for check</label>
+				</div>
 				<label class="bearing">
 					Rotate scan<input
 						aria-label="Sensor bearing"
@@ -349,10 +398,21 @@
 		{#if dirty}<p>Unsaved placement. Save before moving to another time.</p>{/if}
 	</section>
 </div>
+{#if result?.error}<p role="alert">{result.error}</p>
+{:else if odometry && result}
+	<DriftPanel
+		{odometry}
+		{ms}
+		{seek}
+		legs={result.legs}
+		unmatched={result.unmatched}
+		refit={() => revision++}
+	/>
+{/if}
 <section class="card draft">
 	<div class="row">
 		<h2>Route draft · {points.length}</h2>
-		<span>Saved in this browser · Dashed lines join manual picks</span>
+		<span>Saved in this browser · Positions constrain SLAM unless withheld</span>
 		<span class="push"></span>
 		<label class="import">
 			Import<input
@@ -556,6 +616,21 @@
 	form select {
 		min-width: 0;
 		width: 100%;
+	}
+	.constraints {
+		grid-column: 1/-1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+	}
+	.constraints label {
+		width: auto;
+	}
+	.constraints input {
+		width: auto;
+		min-height: 0;
+		vertical-align: middle;
+		accent-color: #087875;
 	}
 	.bearing {
 		display: flex;

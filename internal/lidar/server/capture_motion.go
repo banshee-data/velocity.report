@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -87,6 +88,52 @@ func (ws *Server) reviewSources(store *sqlite.CaptureStore, rows []sqlite.Captur
 	return files, nil
 }
 
+// serveOdometry exposes only the operator-configured review export. No path
+// comes from the client. Bind it to the same indexed set as the cloud preview.
+func (ws *Server) serveOdometry(w http.ResponseWriter, files []capexport.ReviewFile) {
+	path := os.Getenv("VELOCITY_MOTION_REVIEW")
+	if path == "" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 16<<20 {
+		ws.writeJSONError(w, http.StatusConflict, "The configured motion review file is unavailable or larger than 16 MiB.")
+		return
+	}
+	data, err := os.ReadFile(path)
+	var src struct {
+		Format   string
+		Start    int64 `json:"start_ns,string"`
+		End      int64 `json:"end_ns,string"`
+		Size     int64 `json:"size_bytes"`
+		Captures map[string]string
+	}
+	if err != nil || json.Unmarshal(data, &src) != nil || src.Format != "motion-odometry-v1" {
+		ws.writeJSONError(w, http.StatusConflict, "Invalid motion review file.")
+		return
+	}
+	if src.Start != files[0].First || src.End != files[len(files)-1].Last {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	for _, file := range files {
+		name := filepath.Base(file.Path)
+		if len(src.Captures[name]) != 64 {
+			ws.writeJSONError(w, http.StatusConflict, "Recording names differ from the motion review.")
+			return
+		}
+		delete(src.Captures, name)
+		src.Size -= file.Size
+	}
+	if len(src.Captures) > 0 || src.Size != 0 {
+		ws.writeJSONError(w, http.StatusConflict, "Recording set differs from the motion review.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data)
+}
+
 // GET /api/lidar/capture/motion?session_id=… returns activity per second.
 // Supplying from_ms and to_ms instead returns a preview of at most one second.
 // Both offsets are relative to the session's first packet, across file seams.
@@ -118,6 +165,14 @@ func (ws *Server) handleCaptureMotion(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	cloud := q.Has("from_ms") || q.Has("to_ms")
+	if q.Has("odometry") {
+		if cloud || q.Get("odometry") != "1" {
+			ws.writeJSONError(w, http.StatusBadRequest, "Use odometry=1 without a preview window.")
+			return
+		}
+		ws.serveOdometry(w, files)
+		return
+	}
 	index, err := ws.motionReview.get(r.Context(), files, !cloud)
 	if err != nil {
 		ws.writeJSONError(w, 422, "Could not read motion activity. Check the indexed sensor port, capture files and 24-hour session limit.")

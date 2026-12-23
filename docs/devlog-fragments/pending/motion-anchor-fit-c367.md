@@ -1,0 +1,1 @@
+- Replayed the [angled drive](../../lidar/operations/route-map-anchors-2026-12.md) in both directions and added a pose graph to Motion review. Operators can fit each continuous leg to timed map picks, withhold a crossing and compare the original displacement error with the fitted residual.

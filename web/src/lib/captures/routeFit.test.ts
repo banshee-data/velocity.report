@@ -1,0 +1,129 @@
+import { fromLocal } from '#lib/align/pose.js';
+import type { CaptureSession } from '#lib/types/captures.js';
+import { type Anchor, segment, readDraft, serialise } from './motion';
+import { levelPreview, geographic, interpolate, readOdometry, reviewRoute } from './routeFit';
+
+const session = {
+	session_id: 'test',
+	start_ns: 1_800_000_000_000_000_000,
+	end_ns: 1_800_000_015_000_000_000,
+	size_bytes: 300,
+	file_count: 1
+} as CaptureSession;
+const span = segment(session);
+const origin = { lat: 37.8, lon: -122.44 };
+function mark(ms: number, east: number, north = 0, opts: Partial<Anchor> = {}): Anchor {
+	return {
+		ms,
+		...fromLocal(origin, { east, north }),
+		kind: 'intersection',
+		label: '',
+		headingDeg: 0,
+		...opts
+	};
+}
+// Both legs move at 10 m/s with different arbitrary reverse origins.
+const source = {
+	format: 'motion-odometry-v1',
+	start_ns: String(session.start_ns),
+	end_ns: String(session.end_ns),
+	size_bytes: 300,
+	normal: [0, 0, 1],
+	captures: { test: 'a'.repeat(64) },
+	accepted: 140,
+	voxel_m: 0.85,
+	setting: 'walls-30',
+	legs: [0, 8000].map((offset) => ({
+		samples: Array.from({ length: 70 }, (_, i) => [
+			offset + 100 * (i + 1),
+			i + 1,
+			0,
+			0,
+			offset + i * 100,
+			i + 75,
+			-4,
+			0
+		])
+	}))
+};
+const odo = readOdometry(source, session);
+const run = (points: Anchor[]) => reviewRoute(odo, span, points, []);
+describe('motion pose graph', () => {
+	it('keeps local tracks separate and leaves a time in a reset unmatched', () => {
+		const a = mark(7150, 5);
+		const { legs, unmatched } = run([mark(0, 0), a, mark(15000, 200)]);
+		expect(legs).toHaveLength(2);
+		expect(unmatched).toEqual([a]);
+		expect(legs.every((l) => !l.fit)).toBe(true);
+		expect(legs[0].marks[0].index).toBe(0);
+		expect(legs[0].drift[0].disagreement).toBeCloseTo(0);
+		expect(legs[0].drift[0].miss).toBeUndefined();
+		expect(legs[1].marks[0].index).toBe(69);
+	});
+	it('uses explicit +Y bearings clockwise from north and never infers a heading from a single pin', () => {
+		const [l] = run([mark(100, 0, 0, { useHeading: true, headingDeg: 90 })]).legs;
+		expect(l.fit!.fitted[10].y).toBeCloseTo(-10);
+		expect(geographic(l.fit!.origin, l.fit!.fitted[10]).headingDeg).toBeCloseTo(90);
+		expect(run([mark(100, 0), mark(500, 2)]).legs[0].fit).toBeUndefined();
+	});
+	it('uses an interpolated node, fits rotation and does not leak withheld positions into the fit', () => {
+		const ends = [mark(100, 0), mark(6100, 0, 60)];
+		const check = mark(3250, 3, 31.5, { checkOnly: true, useHeading: true, headingDeg: 270 });
+		const [l] = run([...ends, check]).legs;
+		expect(l.fit!.fitted[l.marks[1].index].y).toBeCloseTo(31.5, 5);
+		expect(l.residuals[1].metres).toBeCloseTo(3);
+		expect(l.drift[0].miss).toBeCloseTo(3);
+		expect(l.drift[0].percent).toBeCloseTo(300 / 31.5);
+		expect(l.drift[1].check).toBe(true);
+		const other = run([...ends, { ...check, lat: 38 }]).legs[0];
+		expect(other.fit!.fitted).toEqual(l.fit!.fitted);
+		expect(interpolate(l.path, 400).x).toBeCloseTo(4);
+	});
+	it('keeps the raw mismatch visible after soft constraints correct the trajectory', () => {
+		const [leg] = run([mark(100, 0, 0, { useHeading: true }), mark(6100, 65)]).legs;
+		expect(leg.drift[0].miss).toBeCloseTo(5);
+		expect(leg.residuals[1].metres).toBeGreaterThan(0);
+		expect(leg.residuals[1].metres).toBeLessThan(2.5);
+		expect(leg.fit!.fitted[60].x - leg.fit!.fitted[0].x).toBeGreaterThan(60);
+		expect(leg.fit!.raw[60].x).toBeCloseTo(60);
+	});
+	it('recalculates only the chosen range and preserves switches in the JSON draft', () => {
+		const marks = [mark(1250, 2, 0, { useHeading: true }), mark(4600, 36, 0, { checkOnly: true })];
+		expect(readDraft(serialise(session, span, marks), session, span)).toEqual(marks);
+		const result = reviewRoute(
+			odo,
+			{ start: 1200, end: 2900 },
+			[marks[0]],
+			[{ start: 1300, end: 2800 }]
+		);
+		expect(result.legs).toHaveLength(1);
+		expect(result.legs[0].drift[0].to).toBe('Stop 1?');
+		expect(result.legs[0].path[0].ms).toBe(1200);
+		expect(result.legs[0].path.at(-1)?.ms).toBe(2900);
+	});
+	it('refuses changed clocks, wrong lengths, misordered rows, hidden gaps and duplicate end picks', () => {
+		for (const mutation of [
+			{ start_ns: '1' },
+			{ size_bytes: 10 },
+			{ accepted: 12 },
+			{ legs: [] },
+			{ legs: [{ samples: [[0]] }] }
+		]) {
+			expect(() => readOdometry({ ...source, ...mutation }, session)).toThrow();
+		}
+		const broken = JSON.parse(JSON.stringify(source));
+		broken.legs[0].samples[2][0] = 666;
+		expect(() => readOdometry(broken, session)).toThrow();
+		expect(() => run([mark(0, 2), mark(50, 4)])).toThrow('same end sweep');
+	});
+});
+
+it('levels the angled map projection while preserving the original sensor points', () => {
+	const scan = { xyz: [0, 0.6, 0.8, 0, 0.8, -0.6], packets: 1, returns: 2 };
+	const level = levelPreview(scan, [0, 0.6, 0.8]);
+	expect(level.xyz[1]).toBeCloseTo(0);
+	expect(level.xyz[2]).toBeCloseTo(1);
+	expect(level.xyz[4]).toBeCloseTo(1);
+	expect(level.xyz[5]).toBeCloseTo(0);
+	expect(scan.xyz[1]).toBe(0.6);
+});

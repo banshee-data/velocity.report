@@ -94,14 +94,49 @@ and 300 occupied cells. Three consecutive comparisons at 80% or above suggest a 
 Shorter lulls remain visible. A steady scene can be ambiguous and passing traffic can hide
 a stop. Neither the suggestion nor a packet gap identifies an intersection.
 
+### Fitting the route
+
+The [angled replay and controls](route-map-anchors-2026-12.md) describe how to prepare
+the two odometry passes. Start the server with `VELOCITY_MOTION_REVIEW` set to that local
+JSON file, or choose **Load odometry** in Motion review. The **Import** button in
+**Route draft** takes the separate file of saved picks. A session, period and custom
+range each retain their own draft.
+
+1. Select **Route & drift** to see the forward and reverse traces in local coordinates.
+   A purple mark on the timeline starts a new leg after a clock break. Select a leg,
+   then choose **Back to map**. All positions on a leg use the same session clock.
+2. Place the sensor at two recognisable instants in the same leg. Separate them by at
+   least 10 m in both the scan and the map, preferably by several blocks. One position
+   with **Use known bearing** can orient a leg on its own. The bearing is the clockwise
+   azimuth of the sensor's levelled +Y axis. Leave the box clear for a guessed heading.
+3. Mark a further crossing **Withhold for check** before saving. It takes no part in
+   setting the initial orientation or fitting the trajectory. Use a crossing identified
+   independently of the trajectory for a meaningful check.
+4. Save the position and choose **Fit route** to frame the route. Green shows the fitted
+   path and dashed orange the original odometry in the initial map frame. A red line
+   joins each fitted position to its pick. Selecting a route line seeks the nearest
+   recorded position. The red cursor follows time. A saved pin takes precedence over the
+   fitted pose when projecting a scan for editing.
+5. Saving, updating or removing a pick repeats the fit. **Rerun fit** repeats the same
+   calculation on the loaded LiDAR increments. Replaying the packets is a separate,
+   slower step. **Export fitted route** includes the placed legs, clocks, input hashes,
+   controls, checks and interval errors. Keep the original draft for further editing.
+
+**Forward/reverse** compares horizontal displacements after aligning the two passes at
+the start of each interval. **Map miss** measures the original displacement error against
+the two marks before adjusting the poses. The initial orientation can already depend on
+those marks. **After fit** gives distance to the saved location. Small residuals on
+anchors can occur by construction. Compare them with the withheld checks.
+
 ### Evidence and limits
 
 **Export JSON** preserves operator picks, the session and range, millisecond offsets,
 UTC times, coordinates, headings and labels. **Import** checks the session and bounds before
 replacing that browser's draft. To reopen a custom range, use its `segment_ms` values divided
-by 1,000. The dashed lines show the order of observations. The browser does no odometry,
-deskew, roll or pitch compensation. The angled run especially needs an independent check
-of sensor attitude. Drafts neither change clip locations nor register buildings in Gerardus.
+by 1,000. Without odometry the dashed lines show the order of observations. **Level scan**
+uses the median road normal for the map projection. Slopes, changes of attitude and
+motion within the preview window still affect the display. The left pane stays in sensor
+axes. Drafts neither change clip locations nor register buildings in Gerardus.
 See the [intersection checks](route-intersections-2026-12.md) before using a pick as control.
 
 The read-only `GET /api/lidar/capture/motion?session_id=…` scans up to 24 hours of indexed

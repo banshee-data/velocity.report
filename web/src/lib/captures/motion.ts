@@ -19,6 +19,8 @@ export interface Anchor extends Pose {
 	ms: number;
 	kind: 'position' | 'stop' | 'intersection';
 	label: string;
+	useHeading?: boolean;
+	checkOnly?: boolean;
 }
 
 export function segment(s: CaptureSession, p?: MotionPeriod): Span {
@@ -114,12 +116,23 @@ export function readDraft(json: string, s: CaptureSession, span: Span): Anchor[]
 				a.headingDeg >= 360 ||
 				!['position', 'stop', 'intersection'].includes(a.kind) ||
 				typeof a.label !== 'string' ||
-				a.label.length > 100
+				a.label.length > 100 ||
+				(a.useHeading !== undefined && typeof a.useHeading !== 'boolean') ||
+				(a.checkOnly !== undefined && typeof a.checkOnly !== 'boolean')
 			)
 				throw new Error('Invalid or duplicate route position.');
 			times.add(a.ms);
 			const { ms, lat, lon, headingDeg, label, kind } = a;
-			return { ms, lat, lon, headingDeg, label, kind };
+			return {
+				ms,
+				lat,
+				lon,
+				headingDeg,
+				label,
+				kind,
+				...(a.checkOnly ? { checkOnly: true } : {}),
+				...(a.useHeading ? { useHeading: true } : {})
+			};
 		})
 		.sort((a: Anchor, b: Anchor) => a.ms - b.ms);
 }

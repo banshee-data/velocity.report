@@ -86,6 +86,11 @@ Gerardus street tiles from `data/streets/l13`. The built-in overview needs no ne
 [reviewing a moving capture](../docs/lidar/operations/motion-capture.md#reviewing-a-moving-capture)
 for how the timeline works and what an exported draft can establish.
 
+**Route & drift** compares the forward and reverse LiDAR traces. Load the local odometry export,
+mark two positions per leg and withhold another crossing for a check. See
+[fitting the route](../docs/lidar/operations/motion-capture.md#fitting-the-route) and the
+[angled capture replay](../docs/lidar/operations/route-map-anchors-2026-12.md).
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

@@ -8,15 +8,20 @@
 	import coast from '../../../../public_html/src/geo/sf-coastline.geojson?raw';
 	import CloudView from './CloudView.svelte';
 	import { stamp, validPosition, type Anchor, type Cloud } from './motion';
+	import { geographic, interpolate, type RouteLeg } from './routeFit';
 	import type { Pose } from '#lib/align/pose.js';
 
 	let {
+		ms,
+		legs,
 		points,
 		selected,
 		cloud,
 		pick,
 		seek
 	}: {
+		ms: number;
+		legs?: RouteLeg[];
 		points: Anchor[];
 		selected?: Pose;
 		cloud?: Cloud;
@@ -149,15 +154,61 @@
 	$effect(() => {
 		if (!map || !L) return;
 		const group = L.layerGroup().addTo(map);
-		L.polyline(
-			points.map((p) => [p.lat, p.lon]),
-			{ color: '#164b94', weight: 3, dashArray: '6 7', interactive: false }
-		).addTo(group);
+		if (!legs)
+			L.polyline(
+				points.map((p) => [p.lat, p.lon]),
+				{ color: '#164b94', weight: 3, dashArray: '6 7', interactive: false }
+			).addTo(group);
+		for (const leg of legs ?? []) {
+			const fit = leg.fit;
+			if (!fit) continue;
+			const layers = [
+				{ path: fit.raw, color: '#bb550c', dashArray: '7 6', label: 'Before fit' },
+				{ path: fit.fitted, color: '#00796e', dashArray: undefined, label: 'Anchored' }
+			];
+			for (const layer of layers) {
+				if (!before && layer.dashArray) continue;
+				const path = layer.path.map((p) => {
+					const v = geographic(fit.origin, p);
+					return L!.latLng(v.lat, v.lon);
+				});
+				L.polyline(path, {
+					color: layer.color,
+					weight: layer.dashArray ? 3 : 4,
+					dashArray: layer.dashArray,
+					bubblingMouseEvents: false
+				})
+					.bindTooltip(node(layer.label + ' · leg ' + leg.number + ' · click to seek'))
+					.on('click', (event) => {
+						let best = Infinity,
+							index = 0;
+						for (const [j, q] of path.entries()) {
+							const d = q.distanceTo(event.latlng);
+							if (d < best) {
+								best = d;
+								index = j;
+							}
+						}
+						seek(layer.path[index].ms);
+					})
+					.addTo(group);
+			}
+			for (const { pick: p, index } of leg.marks) {
+				const v = geographic(fit.origin, fit.fitted[index]);
+				L.polyline(
+					[
+						[v.lat, v.lon],
+						[p.lat, p.lon]
+					],
+					{ color: '#be3653', weight: 2, interactive: false }
+				).addTo(group);
+			}
+		}
 		for (const [index, p] of points.entries()) {
 			L.circleMarker([p.lat, p.lon], {
 				radius: 7,
 				color: 'white',
-				fillColor: '#174d96',
+				fillColor: p.checkOnly ? '#be3653' : '#174d96',
 				weight: 2,
 				fillOpacity: 1,
 				bubblingMouseEvents: false
@@ -168,6 +219,27 @@
 		}
 		return () => {
 			group.remove();
+		};
+	});
+	let before = $state(true);
+	const placed = $derived(legs?.filter((l) => l.fit) ?? []);
+	const live = $derived.by(() => {
+		const fit = placed.find((l) => ms >= l.start && ms <= l.end)?.fit;
+		return fit ? geographic(fit.origin, interpolate(fit.fitted, ms)) : undefined;
+	});
+	const projected = $derived(selected ?? live);
+	$effect(() => {
+		if (!map || !L || !live) return;
+		const dot = L.circleMarker([live.lat, live.lon], {
+			radius: 6,
+			weight: 2,
+			color: 'white',
+			fillColor: '#dc274d',
+			fillOpacity: 1,
+			interactive: false
+		}).addTo(map);
+		return () => {
+			dot.remove();
 		};
 	});
 	$effect(() => {
@@ -190,14 +262,14 @@
 	});
 	const projection = $derived.by(() => {
 		void revision;
-		if (!map || !selected || !project) return;
-		const { x, y } = map.latLngToContainerPoint([selected.lat, selected.lon]);
+		if (!map || !projected || !project) return;
+		const { x, y } = map.latLngToContainerPoint([projected.lat, projected.lon]);
 		return {
 			x,
 			y,
 			scale:
 				map.options.crs!.scale(map.getZoom()) /
-				(40075016.686 * Math.cos((selected.lat * Math.PI) / 180))
+				(40075016.686 * Math.cos((projected.lat * Math.PI) / 180))
 		};
 	});
 	async function streets(files: FileList | null) {
@@ -261,19 +333,27 @@
 	}
 </script>
 
-<div class="frame">
+<div class="frame" id="motion-map">
 	<div class="host" bind:this={host}></div>
-	{#if projection && selected}<CloudView
+	{#if projection && projected}<CloudView
 			{cloud}
 			overlay={projection}
-			heading={selected.headingDeg}
+			heading={projected.headingDeg}
 		/>{/if}
 	<div class="buttons">
 		<button
 			onclick={() => {
 				if (!map || !L) return;
-				if (points.length)
-					map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), {
+				const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lon]));
+				for (const leg of placed) {
+					const fit = leg.fit!;
+					for (const p of fit.fitted) {
+						const v = geographic(fit.origin, p);
+						bounds.extend([v.lat, v.lon]);
+					}
+				}
+				if (bounds.isValid())
+					map.fitBounds(bounds, {
 						padding: [28, 28],
 						maxZoom: 19
 					});
@@ -284,9 +364,14 @@
 		</button>
 		<label><input type="checkbox" bind:checked={project} /> Project scan</label>
 	</div>
-	{#if !selected}<div class="guide">Click to place the sensor at this time</div>{/if}
+	{#if placed.length}<div class="guide trace">
+			━ Anchored · Click line to seek
+		</div>{:else if !selected}<div class="guide">Click to place the sensor at this time</div>{/if}
 </div>
 <div class="sources">
+	{#if placed.length}<label class="raw">
+			<input type="checkbox" bind:checked={before} /> ┅ Before fit
+		</label>{/if}
 	{#if locations.length}
 		<select
 			aria-label="Pan to a located clip"
@@ -336,6 +421,12 @@
 </div>
 
 <style>
+	.raw {
+		color: #a74b0f;
+	}
+	.guide.trace {
+		color: #00796e;
+	}
 	.frame {
 		height: var(--pane-height);
 		position: relative;

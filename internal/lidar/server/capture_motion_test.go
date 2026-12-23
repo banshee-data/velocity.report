@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -65,6 +66,50 @@ func TestCaptureMotionAPI(t *testing.T) {
 		} else if !strings.Contains(rec.Body.String(), `"packets":1`) {
 			t.Fatal("missing timeline")
 		}
+	}
+}
+
+func TestConfiguredMotionReview(t *testing.T) {
+	ws, id := scannedSession(t, "a.pcap")
+	target := "/api/lidar/capture/motion?session_id=" + id + "&odometry=1"
+	get := func(url string, want int) string {
+		t.Helper()
+		rec := periodRequest(ws, "GET", url, "", ws.handleCaptureMotion)
+		if rec.Code != want {
+			t.Fatalf("status %d, want %d: %s", rec.Code, want, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	t.Setenv("VELOCITY_MOTION_REVIEW", "")
+	get(target, 204)
+	get(target+"&from_ms=0&to_ms=50", 400)
+	path := filepath.Join(t.TempDir(), "review.json")
+	t.Setenv("VELOCITY_MOTION_REVIEW", path)
+	get(target, 409)
+	store, _ := ws.captureStore()
+	rows, err := store.SessionFiles(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := rows[0]
+	valid := fmt.Sprintf(`{"format":"motion-odometry-v1","start_ns":"%d","end_ns":"%d","size_bytes":%d,"captures":{"a.pcap":"%s"}}`, *row.FirstPacketNs, *row.LastPacketNs, row.SizeBytes, strings.Repeat("a", 64))
+	put := func(data string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("bad")
+	get(target, 409)
+	put(strings.Replace(valid, "start_ns", "other", 1))
+	get(target, 204)
+	put(strings.Replace(valid, "a.pcap", "b.pcap", 1))
+	get(target, 409)
+	put(strings.Replace(valid, "size_bytes", "wrong", 1))
+	get(target, 409)
+	put(valid)
+	if got := get(target, 200); got != valid {
+		t.Fatal(got)
 	}
 }
 

@@ -36,6 +36,8 @@ separate subdirectory. Only the offline tools read them.
 
 The [intersection registration trials](../../docs/lidar/operations/route-intersections-2026-12.md)
 use the same offline convention and preserve the original route recipes.
+The [map anchor replay](../../docs/lidar/operations/route-map-anchors-2026-12.md)
+adds weights and clock limits for the browser fit.
 
 | Recipe                                                                                                 | Offline settings                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -57,6 +59,7 @@ use the same offline convention and preserve the original route recipes.
 | [Clock gaps](route-slam/gaps.json)                                                                     | `session`, `grid`, `pairs`, `max_spin_s`, `max_spread_m`, `max_spread_deg`                                                                                                                                         |
 | [Gap grids](route-slam/gap-grids.json)                                                                 | `peaks` alone, then `peaks`, `coarse_m`, `smooth_m`, `yaw_step_deg`, `voxel_m`, `train_max`, `iterations`, `widths_m` together                                                                                     |
 | [Lombard approach](route-slam/lombard-start.json)                                                      | `route`, `reference`, `segment`, `first_frame`, `last_frame`, `stride`                                                                                                                                             |
+| [Map anchors](route-slam/anchor-fit.json)                                                              | `position_m`, `bearing_deg`, `translation_m_per_sqrt_m`, `yaw_deg_per_sqrt_m`, `min_step_m`, `min_baseline_m`, `iterations`, `endpoint_slack_ms`, `max_step_ms`                                                    |
 | [Recovery](route-slam/recovery.json)                                                                   | Lombard `window`, `start`, `end`, `range_m`, `grid_m`, `candidates`, `direct`. Marina `registration`, `point_block_sha256`, `token`, `direct`                                                                      |
 
 ### Perception tuning

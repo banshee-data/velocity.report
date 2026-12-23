@@ -336,6 +336,8 @@ before assigning observations to a building. Record the stop, lift, departure an
 times explicitly. Verify each corner by geometry, including the adjacent block as a control.
 The first Lombard interval selected a stop after departure. Keep the original clip name and
 the inferred intersection in separate fields until review.
+Use the [motion review fit](../lidar/operations/route-map-anchors-2026-12.md) to separate
+operator anchors from withheld crossings and report errors for each continuous leg.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence

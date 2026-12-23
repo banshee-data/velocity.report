@@ -177,6 +177,8 @@ The [full PDF is available at banshee-data.com](https://banshee-data.com/velocit
 
 In Captures, [review a motion segment](web/README.md#motion-review) alongside an offline map,
 inspect possible stops and save a draft of the route's ends and intermediate positions.
+The [angled replay](docs/lidar/operations/route-map-anchors-2026-12.md) uses these picks
+as optional map constraints and checks the resulting route at withheld crossings.
 The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
 Gerardus trajectories, handovers and mapped wall coverage by height.
 The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed

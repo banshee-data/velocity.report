@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { stamp, clamp, type Activity, type Span, type Anchor } from './motion';
 	let {
+		legs,
 		span,
 		data,
 		ms,
@@ -8,6 +9,7 @@
 		points,
 		seek
 	}: {
+		legs?: { start: number; end: number }[];
 		span: Span;
 		data: Activity[];
 		ms: number;
@@ -69,9 +71,13 @@
 	</span>
 	<span><i style="background:#f3c56a"></i> Possible stop</span>
 	<span><i style="background:#9aa5b2"></i> No packets</span>
+	{#if legs && legs.length > 1}<span><i style="background:#8d50aa"></i> SLAM reset</span>{/if}
 </div>
 <div class="timeline" bind:clientWidth={width}>
 	<canvas bind:this={graph} aria-hidden="true"></canvas>
+	{#each legs?.slice(1) ?? [] as leg (leg.start)}
+		<div class="reset" style:left={fraction(leg.start) * 100 + '%'}></div>
+	{/each}
 	{#each points as p, i (p.ms)}
 		{@const name = [stamp(p.ms), p.kind, p.label].filter(Boolean).join(' · ')}
 		<div class="position" style:left={fraction(p.ms) * 100 + '%'}>
@@ -117,6 +123,15 @@
 </div>
 
 <style>
+	.reset {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 3px;
+		background: #8d50aa;
+		border-inline: 1px solid white;
+		box-sizing: content-box;
+	}
 	.info,
 	.ticks,
 	.stops {
