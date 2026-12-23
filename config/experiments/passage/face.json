@@ -1,0 +1,119 @@
+{
+  "arms": [
+    "baseline",
+    "recovery_competitor",
+    "body",
+    "curve",
+    "face"
+  ],
+  "max_gap_s": 0.55,
+  "max_error_m": 0.65,
+  "min_radius_m": 3,
+  "max_bend_deg": 85,
+  "face": {
+    "max_gap_s": 0.15,
+    "min_alignment": 0.98,
+    "max_drift_m": 0.35
+  },
+  "sites": [
+    {
+      "name": "bay",
+      "sha256": "597d3470ea75874dc57325282182f92742803c214602052651d1eeb3cda0e015",
+      "junction": [
+        1,
+        -25,
+        22
+      ]
+    },
+    {
+      "name": "broadway",
+      "sha256": "466cd58c8491697a27f2b9bcfa8ff924453123de8ff547233a07c503976beb95",
+      "junction": [
+        -17,
+        0,
+        21
+      ]
+    },
+    {
+      "name": "bryant",
+      "sha256": "f6d6c859d8de766320619e91dfc8d79d5669663d6fee3a5c71b3590dccaaa7be",
+      "junction": [
+        -15,
+        -31,
+        22
+      ]
+    },
+    {
+      "name": "columbus",
+      "sha256": "b0b8ac3dfd1bdbe02f0c7a3fbae90e7a9b1fe5fe19d31f26e34ab933552f6106",
+      "junction": [
+        4,
+        -17,
+        15
+      ]
+    },
+    {
+      "name": "folsom",
+      "sha256": "456405381ad09967d900de23a44375f00c1c0b8ab69948be923f77834bce42dc",
+      "junction": [
+        2,
+        -18,
+        22
+      ]
+    },
+    {
+      "name": "fulton",
+      "sha256": "f4cda89e2e55336cc8c9b6021c13d5d54aef96715b07d8211337682ec6d6e5ea",
+      "junction": [
+        -6,
+        -15,
+        15
+      ]
+    },
+    {
+      "name": "lombard",
+      "sha256": "6687ba14e8ce36c1f83a6468c820837044f61b00c14154659fa961b13b342327",
+      "junction": [
+        10,
+        -15,
+        17
+      ]
+    },
+    {
+      "name": "marina",
+      "sha256": "e8f9fa96fb8258eb8d928606e4fb61fee92469be925b486f32c994f9d205a2d9",
+      "junction": [
+        7,
+        14,
+        13
+      ]
+    },
+    {
+      "name": "north",
+      "sha256": "9cadcd7f3cb8055feacca150564e4ce06be6318a89414dbdd091415e675c6056",
+      "junction": [
+        8,
+        -29,
+        16
+      ]
+    },
+    {
+      "name": "third",
+      "sha256": "2b5707fc048f8909183c5da3cf226fed26da2cbb2f8dee5dcb140e77e2b6460d",
+      "junction": [
+        -9,
+        38,
+        16
+      ]
+    },
+    {
+      "name": "webster",
+      "sha256": "397c4bf6785b79b1e3468f9677c435a8523e93d01ab9bee8d68afd3b5275c784",
+      "junction": [
+        4,
+        46,
+        14
+      ]
+    }
+  ]
+}

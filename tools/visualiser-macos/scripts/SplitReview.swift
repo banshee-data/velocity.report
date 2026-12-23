@@ -8,7 +8,7 @@ import Foundation
         do { try await review() } catch {
             let message =
                 error is Failure
-                ? "Usage: vv-splits A [--study DIR | --audit FILE] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
+                ? "Usage: vv-splits A [--study DIR [--face] | --audit FILE [--pair FROM TO]] [--b B [--b-audit FILE]] [--counts FILE [--drops]] [--requests] [--competitors | --proposed | --rejected | --outside | --all]"
                 : error.localizedDescription
             FileHandle.standardError.write(Data((message + "\n").utf8))
             exit(1)
@@ -22,6 +22,8 @@ import Foundation
         }
         var audit: URL?
         var study: URL?
+        var face = false
+        var pair: (String, String)?
         var folder: URL?
         var other: URL?
         var counts: URL?
@@ -31,6 +33,12 @@ import Foundation
         let directory = try next()
         while let flag = args.popFirst() {
             switch flag {
+            case "--face": face = true
+            case "--pair":
+                guard let from = args.popFirst(), let to = args.popFirst() else {
+                    throw Failure.usage
+                }
+                pair = (from, to)
             case "--study": study = try next()
             case "--audit": audit = try next()
             case "--b": folder = try next()
@@ -46,7 +54,8 @@ import Foundation
             default: throw Failure.usage
             }
         }
-        guard !drops || (counts != nil && !requests), other == nil || folder != nil,
+        guard !face || study != nil, pair == nil || audit != nil,
+            !drops || (counts != nil && !requests), other == nil || folder != nil,
             (filter != .proposed && filter != .competitors) || audit != nil
         else { throw Failure.usage }
         func scan(_ url: URL, report: URL?) throws -> SplitScan {
@@ -64,7 +73,7 @@ import Foundation
             let bound = Set(
                 native.cases.compactMap { item in item.decision.map { [$0.from, $0.to] } })
             var rows = [SplitAudit.StudyRow]()
-            for arm in SplitAudit.studyArms {
+            for arm in SplitAudit.studyArms + (face ? ["face"] : []) {
                 let report = try SplitAudit.open(path(arm), recording: recording)
                 try base.validateStudyArm(report, named: arm)
                 rows += try report.studyRows(bound: bound)
@@ -78,7 +87,14 @@ import Foundation
             return
         }
         let a = try scan(directory, report: audit)
-        let rows = a.cases.filter(filter.includes)
+        let rows: [SplitCase]
+        if let pair {
+            guard filter == .priority else { throw Failure.usage }
+            rows = a.cases.filter { $0.decision?.from == pair.0 && $0.decision?.to == pair.1 }
+            guard rows.count == 1 else { throw SplitIssue.mismatchedState }
+        } else {
+            rows = a.cases.filter(filter.includes)
+        }
         FileHandle.standardError.write(
             Data("\(rows.count) of \(a.cases.count) pairs, \(a.unbound) unbound A decisions\n".utf8)
         )

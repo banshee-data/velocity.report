@@ -9,6 +9,7 @@ import (
 // PassagePoint is an observed track state in local metres and capture seconds.
 // Exclude predictions before constructing a fragment. Keep their lifetime in End.
 type PassagePoint struct {
+	Box                                    *PassageBox `json:"-"`
 	T, X, Y, VX, VY, Length, Width, Height float64
 	Class                                  string
 }

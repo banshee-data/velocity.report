@@ -23,7 +23,7 @@ func movementsMain(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("velocity scene movements", flag.ContinueOnError)
 	shadow := fs.String("shadow-splits", "", "VV case NDJSON for offline shadow diagnostics only")
 	study := fs.String("passage-study", "", "offline passage study policy JSON")
-	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body or curve")
+	arm := fs.String("arm", "", "study arm: baseline, recovery_competitor, body, curve or face")
 	var j l8analytics.Intersection
 	fs.Float64Var(&j.X, "x", math.NaN(), "Junction centre X in sensor metres")
 	fs.Float64Var(&j.Y, "y", math.NaN(), "Junction centre Y in sensor metres")
@@ -125,7 +125,14 @@ func loadPassageStudy(path string) (passageStudy, error) {
 	if err = d.Decode(&study); err != nil {
 		return study, err
 	}
-	if d.Decode(new(any)) != io.EOF || !slices.Equal(study.Arms, []string{"baseline", "recovery_competitor", "body", "curve"}) || len(study.Sites) == 0 || study.MaxGap <= 0 || study.MaxGap > .8 || study.MaxError <= 0 || study.MinRadius <= 0 || study.MaxBend <= 15 || study.MaxBend >= 180 {
+	arms := []string{"baseline", "recovery_competitor", "body", "curve"}
+	if f := study.Face; f != nil {
+		if f.MaxGap <= 0 || f.MaxGap > study.MaxGap || f.MinAlignment <= .8 || f.MinAlignment > 1 || f.MaxDrift <= 0 || f.MaxDrift > study.MaxError {
+			return study, fmt.Errorf("invalid face policy")
+		}
+		arms = append(arms, "face")
+	}
+	if d.Decode(new(any)) != io.EOF || !slices.Equal(study.Arms, arms) || len(study.Sites) == 0 || study.MaxGap <= 0 || study.MaxGap > .8 || study.MaxError <= 0 || study.MinRadius <= 0 || study.MaxBend <= 15 || study.MaxBend >= 180 {
 		return study, fmt.Errorf("invalid passage study")
 	}
 	return study, nil
@@ -135,7 +142,10 @@ func projectArm(j l8analytics.Intersection, tracks []l5tracks.PassageFragment, w
 	switch arm {
 	case "recovery_competitor":
 		return j.ShadowAudit(tracks, windows)
+	case "face":
+		return j.TurnAudit(tracks, windows, policy, true)
 	case "body", "curve":
+		policy.Face = nil
 		return j.TurnAudit(tracks, windows, policy, arm == "curve")
 	default:
 		return j.Audit(tracks)
@@ -170,7 +180,11 @@ func movementTracks(dir string, h sceneexport.Header, index sceneexport.ChunkInd
 				}
 				tracks[k].End = t
 				if !r.Coasted {
-					tracks[k].Observed = append(tracks[k].Observed, l5tracks.PassagePoint{T: t, X: r.X, Y: r.Y, VX: r.VX, VY: r.VY, Length: r.Length, Width: r.Width, Height: r.Height, Class: r.Class})
+					var box *l5tracks.PassageBox
+					if r.BoxX != nil && r.BoxY != nil {
+						box = &l5tracks.PassageBox{X: *r.BoxX, Y: *r.BoxY, Yaw: r.BoxYaw}
+					}
+					tracks[k].Observed = append(tracks[k].Observed, l5tracks.PassagePoint{Box: box, T: t, X: r.X, Y: r.Y, VX: r.VX, VY: r.VY, Length: r.Length, Width: r.Width, Height: r.Height, Class: r.Class})
 				}
 			}
 			return nil

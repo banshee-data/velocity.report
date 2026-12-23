@@ -7,16 +7,17 @@ import (
 
 // PassageShadow is diagnostic only. It never changes a track or an accepted link.
 type PassageShadow struct {
-	Method        string  `json:"method,omitempty"`
-	Reverse       float64 `json:"reverse_error_m,omitempty"`
-	Bend          float64 `json:"bend_deg,omitempty"`
-	Radius        float64 `json:"radius_m,omitempty"`
-	Reason        string  `json:"reason"`
-	Original      float64 `json:"original_error_m"`
-	Settled       float64 `json:"settled_error_m,omitempty"`
-	Lateral       float64 `json:"lateral_error_m,omitempty"`
-	BirthFraction float64 `json:"birth_area_fraction,omitempty"`
-	ProgressRatio float64 `json:"early_progress_ratio,omitempty"`
+	Face          *FaceComparison `json:"face,omitempty"`
+	Method        string          `json:"method,omitempty"`
+	Reverse       float64         `json:"reverse_error_m,omitempty"`
+	Bend          float64         `json:"bend_deg,omitempty"`
+	Radius        float64         `json:"radius_m,omitempty"`
+	Reason        string          `json:"reason"`
+	Original      float64         `json:"original_error_m"`
+	Settled       float64         `json:"settled_error_m,omitempty"`
+	Lateral       float64         `json:"lateral_error_m,omitempty"`
+	BirthFraction float64         `json:"birth_area_fraction,omitempty"`
+	ProgressRatio float64         `json:"early_progress_ratio,omitempty"`
 }
 
 // ShadowPassages rechecks distance failures. Count windows contain the four

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l5tracks"
@@ -15,11 +16,29 @@ import (
 
 func readStudy(t *testing.T) passageStudy {
 	t.Helper()
-	study, err := loadPassageStudy("../../../config/experiments/passage/study.json")
+	name := "study"
+	if os.Getenv("PASSAGE_FACE") == "1" {
+		name = "face"
+	}
+	study, err := loadPassageStudy("../../../config/experiments/passage/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return study
+}
+
+func TestFaceManifest(t *testing.T) {
+	t.Setenv("PASSAGE_FACE", "")
+	original := readStudy(t)
+	t.Setenv("PASSAGE_FACE", "1")
+	face := readStudy(t)
+	if face.Face == nil || original.Face != nil || !slices.Equal(face.Sites, original.Sites) {
+		t.Fatal("face study must reuse the same inputs")
+	}
+	face.Face = nil
+	if face.TurnPolicy != original.TurnPolicy {
+		t.Fatal("changed base policy")
+	}
 }
 
 func TestPassageStudyManifest(t *testing.T) {
@@ -102,11 +121,11 @@ func TestPassageStudy(t *testing.T) {
 	studyControls(t, study.TurnPolicy, j, tracks)
 }
 
-// Check the same candidate in four arms. Separate an unavailable rival
+// Check the same candidate in each arm. Separate an unavailable rival
 // from an observed one. Both control families preserve observation times.
-func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragment, edges []l5tracks.PassageLink, adverse bool) [4]bool {
+func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragment, edges []l5tracks.PassageLink, adverse bool) [5]bool {
 	if len(edges) != 1 {
-		return [4]bool{}
+		return [5]bool{}
 	}
 	var counts map[[2]string][10]int
 	if adverse && edges[0].Decision == "too_far" {
@@ -116,19 +135,29 @@ func studyDecisions(policy l5tracks.TurnPolicy, tracks []l5tracks.PassageFragmen
 	accepted := func(edge l5tracks.PassageLink) bool {
 		return edge.Competitor == nil && (edge.Decision == "linked" || edge.Shadow != nil && edge.Shadow.Reason == "would_link")
 	}
-	verdict := [4]bool{accepted(edges[0]), accepted(b[0]), accepted(b[0]), accepted(b[0])}
+	verdict := [5]bool{accepted(edges[0]), accepted(b[0]), accepted(b[0]), accepted(b[0]), accepted(b[0])}
 	if edges[0].Decision != "linked" && b[0].Shadow == nil {
 		verdict[2] = accepted(policy.TurnPassages(tracks, b, false)[0])
-		verdict[3] = accepted(policy.TurnPassages(tracks, b, true)[0])
+		base := policy
+		base.Face = nil
+		verdict[3] = accepted(base.TurnPassages(tracks, b, true)[0])
+		verdict[4] = verdict[3]
+		if policy.Face != nil && !verdict[3] {
+			verdict[4] = accepted(policy.TurnPassages(tracks, b, true)[0])
+		}
 	}
 	return verdict
 }
 
 func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Intersection, tracks []l5tracks.PassageFragment) {
-	var good, blind, visible, lost, added, distinct [4]int
-	var cuts, negative, withContext int
-	ids := map[string][4]bool{}
-	gains := map[string][4]int{}
+	var good, blind, visible, lost, added, distinct [5]int
+	var cuts, negative, withContext, faceLost, faceBlind, faceVisible int
+	nArms := 4
+	if policy.Face != nil {
+		nArms++
+	}
+	ids := map[string][5]bool{}
+	gains := map[string][5]int{}
 	type sample struct {
 		ID, Arm  string
 		From, To l5tracks.PassagePoint
@@ -139,8 +168,14 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 		cuts++
 		ok := studyDecisions(policy, append(near, parts...), edges, false)
 		seen := ids[id]
-		if !ok[1] && ok[3] {
+		if ok[3] && !ok[4] {
+			faceLost++
+		}
+		if !ok[1] && ok[4] {
 			arm := "curve"
+			if !ok[3] {
+				arm = "face"
+			}
 			if ok[2] {
 				arm = "body"
 			}
@@ -153,7 +188,10 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			if ok[2] {
 				g[2]++
 			}
-			g[3]++
+			if ok[3] {
+				g[3]++
+			}
+			g[4]++
 			gains[id] = g
 		}
 		for i, v := range ok {
@@ -169,7 +207,7 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 	})
 	for id, g := range gains {
 		if !ids[id][0] {
-			t.Logf("new coverage %s body %d curve %d", id, g[2], g[3])
+			t.Logf("new coverage %s body %d curve %d face %d", id, g[2], g[3], g[4])
 		}
 	}
 	data, err := json.Marshal(examples)
@@ -198,6 +236,9 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 			}
 			negative++
 			raw := studyDecisions(policy, parts, edges, true)
+			if raw[4] && !raw[3] {
+				faceBlind++
+			}
 			for n, v := range raw {
 				if v {
 					blind[n]++
@@ -210,19 +251,29 @@ func studyControls(t *testing.T, policy l5tracks.TurnPolicy, j l8analytics.Inter
 				continue
 			}
 			withContext++
-			if !raw[0] && !raw[1] && !raw[2] && !raw[3] {
+			if !raw[0] && !raw[1] && !raw[2] && !raw[3] && !raw[4] {
 				continue
 			}
 			rival := l5tracks.PassageFragment{ID: "c", Observed: q[max(0, j-11) : j+1], End: q[j].T}
-			for n, v := range studyDecisions(policy, append(parts, rival), edges, true) {
+			context := studyDecisions(policy, append(parts, rival), edges, true)
+			if context[4] && !context[3] {
+				faceVisible++
+			}
+			for n, v := range context {
 				if v {
 					visible[n]++
 				}
 			}
 		}
 	})
-	t.Logf("turn cuts %d accepted %v lost %v tracks %d represented %v", cuts, good, lost, len(ids), distinct)
-	t.Logf("negative %d blind %v added %v with-context %d visible %v", negative, blind, added, withContext, visible)
+	t.Logf("turn cuts %d accepted %v lost %v tracks %d represented %v", cuts, good[:nArms], lost[:nArms], len(ids), distinct[:nArms])
+	t.Logf("negative %d blind %v added %v with-context %d visible %v", negative, blind[:nArms], added[:nArms], withContext, visible[:nArms])
+	if policy.Face != nil {
+		t.Logf("face vs curve lost %d extra blind %d extra visible %d", faceLost, faceBlind, faceVisible)
+		if faceLost+faceBlind+faceVisible != 0 {
+			t.Error("face regression against curve")
+		}
+	}
 	if added[2] > 0 || added[3] > 0 || lost[2] > 0 || lost[3] > 0 {
 		t.Error("study added a false join or withheld an accepted turn")
 	}

@@ -3,6 +3,8 @@
 **Keep both extensions in shadow.** They recovered 5,465 more simulated cuts on
 continuous turning tracks. Neither changed a join on the original recordings.
 That difference matters more than the improvement on the controls.
+The [subsequent face comparison](#face-comparison-on-arrow-worker) added one
+possible continuation outside the junction and no new turn.
 
 ## Question and decision
 
@@ -193,7 +195,7 @@ macOS. Its repeat produced 55 byte-identical local files, comprising four audits
 and one control sample file per site. The native VV comparison used cached Debug
 dependencies. No interactive Metal session or new PCAP replay was required.
 Evidence remains on the attached volume under `work/vv-four-passage-arms-1503`.
-The Linux run and worker-side publication are planned, not verified.
+The Linux run was pending at this stage. The follow-up below records its outcome.
 
 ### Worker hand-off
 
@@ -292,3 +294,158 @@ labels for natural splits, queues and adjacent turns. Prioritise a face-aware
 position comparison at the three nearest motion failures above, with the same
 false-join controls. The present results give no basis for widening the distance
 gate or changing live assignment.
+
+## Face comparison on arrow-worker
+
+Could an observed vehicle edge remain consistent across the filter jump? I
+reviewed the three closest failures above with VV, then ran the same eleven
+recordings and both sets of controls on arrow-worker. **Keep the face check in
+shadow.** It proposed one plausible continuation at Bryant, outside the junction
+core. It added no naturally split turn.
+
+### What moved at the break
+
+Each pair spans one rotation. VV matched all thirty samples to the original
+observed IDs and the previously reconstructed L4 clusters by recording, time,
+rotation, cluster ID and measured position. I projected the cluster members
+onto the direction from the first to the last observed position in each ten-scan
+window. The rear and front extents below are the minimum and maximum along that
+axis. Occlusion and changing point density can shift either extremum. They are
+evidence about the visible surface, without a fixed physical landmark.
+
+| Site and IDs                   | Last and first rotations | Returns  | Filter step | Rear / front step | Centre errors | Face errors   | Shadow result         |
+| ------------------------------ | ------------------------ | -------- | ----------: | ----------------- | ------------- | ------------- | --------------------- |
+| Third–Folsom `292 → 297`       | 167787 → 167788          | 25 → 43  |        2.22 | 0.45 / 1.86       | 1.518 / 1.398 | unavailable   | Insufficient support  |
+| Embarcadero–Bryant `5nk → 5nu` | 146334 → 146335          | 107 → 85 |        2.06 | 0.82 / 1.83       | 1.553 / 1.348 | 0.215 / 0.143 | Propose trailing face |
+| Lombard–Laguna `2bs → 2by`     | 77606 → 77607            | 61 → 169 |        2.21 | 0.93 / 1.84       | 1.656 / 1.800 | 0.704 / 0.529 | Withhold leading face |
+
+All distances are metres. Errors give forward then reverse prediction residuals
+over the measured time gap. The filter step uses the scene positions rounded to
+centimetres. The face comparison uses the published box, separately from the
+cluster-member check.
+
+- **Third**, at 663.865061 s. The rear extent moved 2.88 m on the next scan and
+  later moved backwards. The box axis on rotation 167784 had absolute alignment
+  0.9779 against a minimum of 0.98. There was another observed ID, `28c`, as
+  close as 2.91 m and present across the break. It warrants inspection for
+  occlusion. The evidence does not establish a shared detection.
+- **Bryant**, at 1082.629194 s. The rear extent advanced 0.57–0.73 m on the
+  neighbouring intervals, with 0.82 m across the break. The leading extent
+  jumped 1.83 m. Within-leg drift of the trailing box face was 0.057 m. No
+  other observed track centre came within 9 m across the ten scans. The incoming
+  class evidence conflicts. The projection is a car with unknown movement and
+  the break lies 31.37 m from the junction centre. This is consistent with
+  one vehicle whose visible surface changed. Independent identity remains open.
+- **Lombard**, at 609.365394 s. Returns fell from 244 to 61 before the break.
+  The front extent moved backwards by 0.13 m and then advanced 1.84 m.
+  The chosen face drifted 0.316 m within the legs and failed the forward test by
+  0.054 m. Keep it unresolved. Relaxing the gate on this example would use the
+  same observation for tuning and evaluation.
+
+### Fifth arm
+
+Arm E runs after D. It only reconsiders motion failures produced in the same
+audit, preserving linked, disputed and competitor-vetoed endpoints. Require a
+gap of at most 0.15 s and aligned 3 m approach and departure chords. Use the
+published box centre, length and yaw for four observed scans on each leg.
+Reject missing centres, lengths outside 2.5–6.5 m, offsets from the filter
+greater than half a length and axes with absolute alignment below 0.98.
+Resolve a yaw flip by orienting each box in the direction of travel.
+
+Compute the two longitudinal face midpoints. For each end, predict the two
+interior samples on each leg from its outer samples and actual times. Choose
+the end with the smallest worst error across the legs, breaking ties in favour
+of the trailing end. This choice uses no cross-gap error. Require positive
+progress on each leg, at most 0.35 m of within-leg drift, at least 0.10 m of
+movement across the break for both the filter and the chosen face, directional
+agreement and the existing 0.65 m bound on both predictions. Check uniqueness
+and competing tracks again. No face is substituted into a recorded track.
+
+### Results from the eleven recordings
+
+| Measure                           |      A |      B |      C |      D |      E |
+| --------------------------------- | -----: | -----: | -----: | -----: | -----: |
+| Projected links                   |    104 |    109 |    109 |    109 |    110 |
+| Original linked turns retained    |      9 |      9 |      9 |      9 |      9 |
+| Accepted simulated cuts of 58,217 | 42,153 | 42,153 | 47,395 | 47,618 | 47,618 |
+| Source turns represented of 208   |    192 |    192 |    199 |    199 |    199 |
+| Wrong links with rival visible    | 14,000 |    870 |    870 |    870 |    870 |
+| Wrong links with rival hidden     | 14,000 | 14,000 | 14,000 | 14,000 | 14,000 |
+
+Of D's 73 natural motion failures, 66 failed the time or direction requirements,
+five lacked face support, one exceeded the prediction tolerance and one passed.
+Only Bryant gained a link. The nine original turn links survived. The per-site
+control results for E exactly match D above. Testing each of the 611,612 negative
+windows found no additional false join against D with or without the rival.
+These are artificial challenges. Bryant is a new unlabelled link, so the change
+in physical false joins remains unknown.
+
+A development run accepted 12 more simulated cuts, all on North Point `14t`.
+In the first example at 780.573834–780.673736 s the filter moved only 0.078 m
+and both observations carried pedestrian labels, although the full passage
+was classified as a car. A motion rejection covers insufficient progress as well
+as excess prediction error. The first face check inadvertently allowed the former
+through. I restored the 0.10 m requirement for the filter and required the same
+progress from the selected face. Two regression cases cover those failures.
+The final worker repeat removed all twelve gains without changing a natural
+decision. No frame was filled and no original observation changed.
+
+The serial batch took 44.97 s on arrow-worker after setup. VV checked the
+transferred audits against the original recordings on macOS. All selected links
+bound to observations, as did all 106 control examples. The earlier four arms
+retained their decisions and classes across platforms. Small floating-point
+differences were below 0.00000001 in the reported units. This is a repeat on
+development data using the native batch reader. It gives no live latency,
+interactive rendering or independent physical validation.
+
+### Reproduce the worker run
+
+The worker ran the Go study on Linux amd64 using Go 1.27.4 and libpcap 1.10.5
+with four Go execution threads. I staged the required source directories from
+`c3f8d7e5b22eef5fa974684f5c678e536ba1ce78` and verified the changed Go sources,
+tests and configuration against the review branch by SHA-256. The
+[face manifest](../../../config/experiments/passage/face.json) has SHA-256
+`1353697028197ad481635829876f41eadbe578f9616880d7b6d5a4e9e4088d1e`.
+The [four-arm manifest](../../../config/experiments/passage/study.json) is
+unchanged. The new manifest appends `face` and adds `face.max_gap_s`,
+`face.min_alignment` and `face.max_drift_m`. A test requires identical junctions,
+input pins and original policy. The checked run is
+`vv-face-1509-c3f8d7e5b/minimum` under the worker evidence root. Its private
+audits and VV checks stay on the attached volume under `work/vv-face-1509/minimum`.
+
+Use the [worker hand-off](#worker-hand-off) above with a new output directory.
+After staging the pinned inputs and Go dependencies, run the following from the
+repository root on arrow-worker.
+
+```sh
+set -eu
+: "${run:?set an absolute worker-local run directory}"
+export PASSAGE_FACE=1 PASSAGE_ROOT="$run/inputs" PASSAGE_OUTPUT="$run/audits"
+GOMAXPROCS=4 GOPROXY=off go test -tags=pcap ./internal/cmd/scene -count=1 -timeout 1h \
+  -run '^Test(AllPassageSites|PassageStudyManifest|FaceManifest)$' -v > "$run/study.log" 2>&1
+```
+
+Verify the transferred audit checksums. On the Mac, use the same VV build for
+each recording. For the single-pair example set `A` to the Bryant VRLOG and
+`counts` to its L4 witness file. Replace the pair and site together to inspect
+the other two breaks. The pair command requires one uniquely bound decision.
+
+```sh
+/tmp/vv-splits "$A" --study "$run/audits/$site" --face > "$run/$site-vv.ndjson"
+/tmp/vv-splits "$A" --audit "$run/audits/bryant/face.json" \
+  --counts "$counts" --pair 5nk 5nu > "$run/bryant-face.ndjson"
+```
+
+For a new recording, use the single-arm command above with
+`--passage-study config/experiments/passage/face.json --arm face`.
+Load the resulting audit in **Compare → Split review** to see the chosen end,
+drift and both sets of prediction errors. Missing face measurements remain absent.
+
+### Recommendation
+
+Review Bryant against an independently labelled passage. Include stopped vehicles,
+adjacent traffic like Third and weakening returns like Lombard in the next unseen
+cohort. Keep at least five individual checks per site, including rejected links.
+An independent review should resolve vehicle identity and junction movement
+separately. There is no evidence here to change the live tracker or increase its
+distance tolerance.
