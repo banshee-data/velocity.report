@@ -232,15 +232,21 @@ Kept by: review only. `/plan-review` refuses a plan that proposes `pkg/tictactai
 
 ### D-36 — Physical-measurement qualification and Gerardus/L7 boundary
 
-Keep frozen L1–L10 layer identities. Gerardus owns the static street geometry and accepted registration; velocity.report L5 owns physical body estimates, L7 composes registered dynamic scene and spatial relations, and L8 alone owns physical interaction equations, uncertainty propagation, suppression, scoring and aggregation. L7 is neither a second body estimator nor a cross-visit reidentification service. Cross-layer S-REF, S-OBS, S-GEO, S-UNC, S-MET, S-SCENE and S-EVID workstreams organise 05x qualification. v0.5.3–v0.5.9 targets static qualification; v0.6.0–v0.6.4 is reserved for SLAM/mobile transfer; other features move to 07x or Parked. Passing a release milestone does not waive predeclared physical, coverage and calibration gates. Source: [BACKLOG](BACKLOG.md), [L7 plan](plans/lidar-l7-scene-plan.md), [state-estimation plan](plans/lidar-state-estimation-plan.md).
+Keep frozen L1–L10 layer identities. Gerardus owns the static street geometry and accepted registration; velocity.report L5 owns physical body estimates, L7 composes registered dynamic scene and spatial relations, and L8 alone owns physical interaction equations, uncertainty propagation, suppression, scoring and aggregation. L7 is neither a second body estimator nor a cross-visit reidentification service. Cross-layer reference, observation, geometry, uncertainty, metric, scene and evidence work organises 05x qualification; D-37 now expresses these concerns through one backlog tag vocabulary. v0.5.3–v0.5.9 targets static qualification; v0.6.0–v0.6.4 is reserved for SLAM/mobile transfer; other features move to 07x or Parked. Passing a release milestone does not waive predeclared physical, coverage and calibration gates. Source: [BACKLOG](BACKLOG.md), [L7 plan](plans/lidar-l7-scene-plan.md), [state-estimation plan](plans/lidar-state-estimation-plan.md).
 
 Kept by: layer-boundary reviews, preserved migration inventory and scientific gate ledgers; CI enforcement is planned.
 
-### D-37 — Priority-first, workstream-last backlog metadata
+<a id="d-37--priority-first-workstream-last-backlog-metadata"></a>
 
-Outstanding BACKLOG items use the one-line convention `- [#PR] **P0|P1|P2** (#issue) deliverable: [design](plans/lidar-state-estimation-plan.md) SIZE WORKSTREAM`, where SIZE is the original backtick-wrapped S/M/L/XL and WORKSTREAM is the final backtick-wrapped S-\* tag, after optional maths/frontend annotations. Optional PR precedes priority; issue remains after it. P0 blocks the first qualified static measurement, P1 is next product or operational work, and P2 is research/polish/parked. Do not drop agreed work or alter the historical Complete section. Each slot stays within D-32's twelve-item cap. Source: [BACKLOG](BACKLOG.md).
+<a id="d-37--unified-leading-backlog-tags-and-trailing-priority"></a>
 
-Kept by: `make check-backlog-format` in `lint-docs` and the preserved-item migration audit.
+<a id="d-37--primary-backlog-tag-and-trailing-priority"></a>
+
+### D-37 — Backlog references, priority and tags
+
+Outstanding BACKLOG items start with any existing PR and issue references, then bold priority and one primary tag in braces. The deliverable and its links are followed by the existing size and any extra tags in one final group in braces. A row looks like `- [#123] (#45) **P1** {VV} deliverable: [design](plans/lidar-state-estimation-plan.md) SIZE {REF, REV}`. P0 blocks the first qualified static measurement, P1 is next product or operational work, and P2 is research/polish/parked. The vocabulary and assignment rules are in the [unified backlog tag plan](plans/domain-tag-vocabulary-plan.md); both positions use the same vocabulary. The primary tag identifies the main subject. Related subjects and optional work qualifiers share the final group. Historic Complete items use the same tag format and retain their original prose, links, size (where recorded), historical status and any recorded priority. Each release slot stays within D-32's twelve-item cap. This classification does not change the release or scientific acceptance gates. Source: [BACKLOG](BACKLOG.md).
+
+Kept by: `make check-backlog-format` in `lint-docs`, using the same parser as the tag filter, and the preserved-item migration audit.
 
 ### D-38 — Geometry, scene and prior data is measured spatial data
 

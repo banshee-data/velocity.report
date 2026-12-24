@@ -494,7 +494,7 @@ packages define that boundary; the reference driver is not a runtime dependency.
 - **L7** combines those physical tracks with versioned, accepted Gerardus site registration and reference geometry. It exposes shared-path candidates, region occupancy, occlusion and coverage relations and, later, bounded multi-sensor handoff. Priors and proposed map features are never silently promoted to measured truth.
 - **L8** remains authoritative for following gap, time gap, passing clearance, PET, measurement uncertainty, suppression, validation and aggregation. The existing `l8behaviour` package is not reimplemented in L7.
 
-A dynamic scene object is **episode-scoped** (or associated across a demonstrated continuous sensor handoff), not a vehicle or person identity across disconnected visits. L7 does not own the cross-cutting S-REF, S-OBS, S-GEO, S-UNC or S-EVID programmes.
+A dynamic scene object is **episode-scoped** (or associated across a demonstrated continuous sensor handoff), not a vehicle or person identity across disconnected visits. L7 does not own the cross-cutting reference, observation, physical geometry, uncertainty or evidence lineage programmes.
 
 **What the static geometry is:** the registered reference geometry Gerardus supplies, and any
 relation L7 derives from it, is measured spatial data. Each feature is an observed or inferred

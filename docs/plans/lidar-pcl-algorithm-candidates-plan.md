@@ -46,13 +46,13 @@ work, which is what D-36 and the 05x rubric exist to prevent.
 
 ## Findings
 
-| Question | Answer from the review                                                                                            | Candidate experiment                                      | Workstream, gate      | Serves P0 rows in                          |
-| -------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------- | ------------------------------------------ |
-| Q0       | A constrained robust plane and a kerb split can tighten the runtime surface on graded sites; kerbs are Gerardus's | [ground0006](../../data/experiments/ground/ground0006.md) | `S-OBS`, G-OBS        | v0.5.4 ground rows                         |
-| Q1       | Fragmentation needs a joining rule, not a descriptor; descriptors wait on a class scorecard and labelled corpus   | [l4clus0005](../../data/experiments/l4clus/l4clus0005.md) | `S-OBS`, G-OBS        | v0.5.4 W3 fix                              |
-| Q2       | Measure the visible-support endpoint gain over the containing box before building                                 | [geom0013](../../data/experiments/geom/geom0013.md)       | `S-GEO`, G-GEO, G-MET | v0.5.5 W2, W4; v0.5.8 endpoints            |
-| Q3       | Gerardus's question; PCL offers ingredients for geometry diagnostics and alternative pose seeds                   | Recommendations to Gerardus                               | `S-SCENE`             | pose0001's follow-up, in Gerardus          |
-| Q4       | Border traits are candidate evidence for extent ends, coasting and return filtering                               | [l3bg0028](../../data/experiments/l3bg/l3bg0028.md)       | `S-GEO`, G-TEMP       | v0.5.6 occlusion continuity, reacquisition |
+| Question | Answer from the review                                                                                            | Candidate experiment                                      | Tags and gate                 | Serves P0 rows in                          |
+| -------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| Q0       | A constrained robust plane and a kerb split can tighten the runtime surface on graded sites; kerbs are Gerardus's | [ground0006](../../data/experiments/ground/ground0006.md) | GRND, RUN; G-OBS              | v0.5.4 ground rows                         |
+| Q1       | Fragmentation needs a joining rule, not a descriptor; descriptors wait on a class scorecard and labelled corpus   | [l4clus0005](../../data/experiments/l4clus/l4clus0005.md) | CLUST, RUN; G-OBS             | v0.5.4 W3 fix                              |
+| Q2       | Measure the visible-support endpoint gain over the containing box before building                                 | [geom0013](../../data/experiments/geom/geom0013.md)       | MEAS, BODY, RUN; G-GEO, G-MET | v0.5.5 W2, W4; v0.5.8 endpoints            |
+| Q3       | Gerardus's question; PCL offers ingredients for geometry diagnostics and alternative pose seeds                   | Recommendations to Gerardus                               | POSE, SCENE                   | pose0001's follow-up, in Gerardus          |
+| Q4       | Border traits are candidate evidence for extent ends, coasting and return filtering                               | [l3bg0028](../../data/experiments/l3bg/l3bg0028.md)       | TRACK, BGND, RUN; G-TEMP      | v0.5.6 occlusion continuity, reacquisition |
 
 ## Design / approach
 

@@ -1246,7 +1246,7 @@ PYTHON_TEST_PATHS = \
 	scripts/test_check_agent_doc_links.py \
 	scripts/test_check_british_spelling.py \
 	scripts/test_check_bibliography_budget.py \
-	scripts/test_check_backlog_format.py \
+	scripts/test_backlog_tags.py \
 	scripts/test_check_citation_coverage.py \
 	scripts/test_check_doc_structure.py \
 	scripts/test_lidar_following_windows.py \
@@ -2329,7 +2329,7 @@ check-prose-width: ## Advisory: report prose lines over 99 columns (never fails 
 check-plan-hygiene: ## [gated] Check plan-file canonical-link hygiene (hard-fail)
 	@python3 scripts/check-plan-canonical-links.py --check
 
-check-backlog-format: ## [gated] Validate D-37 priority/workstream format and D-32 release caps
+check-backlog-format: ## [gated] Validate D-37 backlog item format and D-32 release caps
 	@python3 scripts/check-backlog-format.py
 
 check-agent-doc-links: ## [gated] Reject Markdown links to agent-native document storage (documents live in the repo)

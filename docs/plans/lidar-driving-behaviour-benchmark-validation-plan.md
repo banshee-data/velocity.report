@@ -232,16 +232,16 @@ Francisco aggressiveness without comparable data.
 
 ## 4. Evidence, ownership and promotion
 
-| Package | Target      | Workstream | Deliverable                                               |
-| ------- | ----------- | ---------- | --------------------------------------------------------- |
-| B1      | 0.5.3       | S-REF      | Reference adapters, analytical fixtures, frozen protocol  |
-| B2      | 0.5.6       | S-REF      | Deterministic perturbation harness                        |
-| B3      | 0.5.7       | S-UNC      | Kinematic derivative evidence (extend Phase 6A)           |
-| B4      | 0.5.8       | S-MET      | Offline interaction sensitivity and denominator ledger    |
-| B5      | 0.5.9       | S-REF      | Existing RTK campaign with conditional secondary evidence |
-| B6      | 0.6.1       | S-MOBILE   | Ego-pose and timing perturbation                          |
-| B7      | 0.6.2–0.6.3 | S-MOBILE   | Backpack and bike paired-reference transfer               |
-| B8      | 0.6.4       | S-MET      | Intervention and matched benchmark pilot                  |
+| Package | Target      | Backlog tags         | Deliverable                                               |
+| ------- | ----------- | -------------------- | --------------------------------------------------------- |
+| B1      | 0.5.3       | REF, VALID           | Reference adapters, analytical fixtures, frozen protocol  |
+| B2      | 0.5.6       | REF, UNC             | Deterministic perturbation harness                        |
+| B3      | 0.5.7       | MET, UNC, VALID      | Kinematic derivative evidence (extend Phase 6A)           |
+| B4      | 0.5.8       | MET, EVID, RUN       | Offline interaction sensitivity and denominator ledger    |
+| B5      | 0.5.9       | REF, FIELD           | Existing RTK campaign with conditional secondary evidence |
+| B6      | 0.6.1       | MOB, POSE, UNC, RUN  | Ego-pose and timing perturbation                          |
+| B7      | 0.6.2–0.6.3 | MOB, REF, RIG, VALID | Backpack and bike paired-reference transfer               |
+| B8      | 0.6.4       | MET, REF, RUN        | Intervention and matched benchmark pilot                  |
 
 Each package records code SHA, source and split digests, criteria/configuration fingerprints,
 sampling/coordinate contracts, seed and estimate stage, admitted and refused counts, raw
