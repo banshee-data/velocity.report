@@ -1,8 +1,8 @@
 # Unified backlog tags
 
 The canonical [BACKLOG](../BACKLOG.md) puts existing PR and issue references
-first, then priority if recorded and one primary tag in braces. Extra tags
-from the same vocabulary follow the deliverable and links, before size.
+first, then priority if recorded and one primary tag in braces. The optional
+extra tag list comes last, after the deliverable, links and any size.
 Release slots and priority govern scheduling.
 
 - **Status:** Proposed for owner review. Supersedes the parked eleven-slug proposal and the initial domain-block trial.
@@ -12,13 +12,17 @@ Release slots and priority govern scheduling.
 ## Format and assignment
 
 Choose one primary tag in braces for the main deliverable. Each code uses
-three to five uppercase letters, with the established VV exception. Put any
-other relevant tags in one list in braces after the prose and links.
+three to five uppercase letters, with the established VV exception. Put
+related subjects and useful
+work qualifiers together in one final list in braces, after any size. Use BUG
+for an identified defect or regression. FIELD, REV, RUN, VALID, OPER, PLAN and
+WRITE help readers find specific kinds of work. Qualifiers are optional.
+Ordinary implementation is implicit.
 
 ```text
-- [#123] (#45) **P1** {VV} Review shared samples: PLAN_LINK {REF, REV} `M`
-- **P0** {TRACK} Compare the identity split estimates: PLAN_LINK {STATE, MATHS, RUN} `S`
-- [#456] {MAP} Delivered the geometry editor. {VV, IMPL}
+- [#123] (#45) **P1** {VV} Review shared samples: PLAN_LINK `M` {REF, REV}
+- **P0** {TRACK} Compare the identity split estimates: PLAN_LINK `S` {STATE, MATHS, RUN}
+- [#456] {MAP} Delivered the geometry editor. {VV}
 ```
 
 Keep one deliverable per row. Include a tag only if the task's outcome is
@@ -55,10 +59,9 @@ No row is moved, split, promoted or marked complete by this migration.
 | `EVID`  | Evidence lineage and integrity      | Capture/recording provenance, source binding, eligibility receipts, traceability, versioned evidence contracts and independent reproduction. REF is ground truth, scoring or qualification rather than the chain of custody.            |
 | `EXP`   | Experiment infrastructure           | Harness, job queue, tuning objectives, run comparison infrastructure, provenance of experiment specs. A particular experiment belongs to the question's domain with RUN.                                                                |
 | `FIELD` | Physical fieldwork                  | New physical acquisition, field survey, controlled probe/rig operation or physical-reference collection; reviewing already captured bytes is REV.                                                                                       |
-| `FIX`   | Defect or regression repair         | Repair an identified existing defect or regression. Not general implementation.                                                                                                                                                         |
+| `BUG`   | Defect or regression repair         | Repair an identified existing defect or regression. Not general implementation.                                                                                                                                                         |
 | `FUSE`  | Cross-sensor fusion                 | Synchronised radar/LiDAR pairing, fusion and cross-sensor observation association. Single sensor ingest/estimation belongs to RADAR, CAP or MEAS/BODY/STATE.                                                                            |
 | `GRND`  | Ground surface                      | Ground and road surface fitting, slope, terrain height and ground segmentation. Background occupancy and moving foreground are BGND; points clustered into objects are CLUST.                                                           |
-| `IMPL`  | Implementation                      | Deliver implementation or authored tool/contract capability. Incidental tests are part of delivery, not a second kind.                                                                                                                  |
 | `INF`   | Infrastructure and deployment       | Host provisioning, storage budgets, networking, operational security, device upgrades, deployment and release activation. Build scripts/CI/artifact generation BUILD; runtime composition LIFE.                                         |
 | `IOS`   | iPhone/iPad app                     | Native mobile Swift capture and analysis application; current iOS capture PR and future mobile product work. Physical rig RIG, core capture CAP, native macOS VV.                                                                       |
 | `LIFE`  | Runtime and lifecycle               | Concurrency, process supervision, capture/replay switching, async workers, state machine, clocks/deadlines and resource coordination. Domain-specific track birth/expiry is TRACK; host lifecycle/deployment is INF.                    |
@@ -67,7 +70,7 @@ No row is moved, split, promoted or marked complete by this migration.
 | `MEAS`  | Per-observation measurement         | Observed face/edge/centroid/medoid attribution, range/aspect observation model, measurement inputs and observation/reference transforms. Does not own temporal filtering or inferred full vehicle dimensions (STATE and BODY).          |
 | `MET`   | Traffic behaviour metrics           | Headway, DRAC, PET, stop compliance, speed, jerk, interaction measures and aggregation. Evidence/reference scoring is REF; reports consuming metrics are RPT.                                                                           |
 | `MOB`   | Mobile survey workflows             | Measurements with a moving or lifted sensor, backpack, bicycle or route capture, including motion-mode transfer. POSE is localisation at any sensor regime; RIG is physical instrumentation.                                            |
-| `OPER`  | Operations                          | Release, deploy, archive, or operate existing tooling; building tooling is IMPL.                                                                                                                                                        |
+| `OPER`  | Operations                          | Release, deploy, archive, or operate existing tooling; the subject identifies work to build tooling.                                                                                                                                    |
 | `PERF`  | Performance measurement             | Benchmark runtime, memory, throughput and budgets; performance regressions, baselines, and attribution. Structured telemetry and logging are TELEM; harness mechanics EXP.                                                              |
 | `PLAN`  | Planning and research               | Research/design/specification or decisions, before implementation/measurement.                                                                                                                                                          |
 | `POSE`  | Registration and localisation       | Static sensor pose, SLAM/odometry, trajectory alignment, reference anchors and location validation. Editing the road map belongs to MAP.                                                                                                |
@@ -104,16 +107,16 @@ engineering outcomes instead of one catch-all ENG tag.
 | Work                                                  | Primary and extra tags               | Boundary                                                                         |
 | ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
 | Compare two velocity curves around an identity split  | `{TRACK} … {STATE, RUN}`             | Identity and state estimates are both being compared.                            |
-| Add a face-aware inspector in Swift                   | `{VV} … {TRACK, IMPL}`               | Native control and track association, not generic frontend.                      |
+| Add a face-aware inspector in Swift                   | `{VV} … {TRACK}`                     | Native control and track association, not generic frontend.                      |
 | Review a split with existing annotation controls      | `{REF} … {VV, REV}`                  | The reviewed evidence is the outcome.                                            |
-| Add Svelte route anchor fitting                       | `{WEB} … {POSE, IMPL}`               | An operator control for localisation. MOB if specifically a moving-sensor route. |
+| Add Svelte route anchor fitting                       | `{WEB} … {POSE}`                     | An operator control for localisation. MOB if specifically a moving-sensor route. |
 | Verify a crossing geometry edit                       | `{MAP} … {REV}`                      | Street geometry, not sensor pose.                                                |
 | New portable reference capture                        | `{REF} … {RIG, MOB, FIELD}`          | Physical acquisition, not replay.                                                |
 | Repeat a pinned timing benchmark on Arrow             | `{PERF} … {RUN}`                     | Arrow is a host, not a tag.                                                      |
-| Update an integration receipt's source hash           | `{EVID} … {FIX}`                     | Evidence lineage, not new ground truth.                                          |
+| Repair a stale source hash in an integration receipt  | `{EVID} … {BUG}`                     | Evidence lineage, not new ground truth.                                          |
 | Calibrate adaptive covariance using frozen references | `{STATE} … {UNC, MATHS, REF, VALID}` | Each subject is part of the declared acceptance.                                 |
-| Pair radar and LiDAR observations                     | `{FUSE} … {IMPL}`                    | Cross-sensor matching, not both single-sensor tags by default.                   |
-| Build an iPad recorder                                | `{IOS} … {CAP, IMPL}`                | Native iOS, not macOS VV.                                                        |
+| Pair radar and LiDAR observations                     | `{FUSE}`                             | Cross-sensor matching, not both single-sensor tags by default.                   |
+| Build an iPad recorder                                | `{IOS} … {CAP}`                      | Native iOS, not macOS VV.                                                        |
 
 ## Migration from earlier labels
 
@@ -174,38 +177,38 @@ Three still-open PRs and a sample of 27 merged PRs reviewed on 23 December
 PRs, not new backlog entries or automatic evidence of a task's completion.
 Reconcile each to an existing plan before introducing any additional work.
 
-| PR                                                                 | Tags                | GitHub state at audit | Scope or caveat                                                                   |
-| ------------------------------------------------------------------ | ------------------- | --------------------- | --------------------------------------------------------------------------------- |
-| [#1511](https://github.com/banshee-data/velocity.report/pull/1511) | [TRACK, VV, RUN]    | Merged                | Face-aware shadow recovery; 11 Arrow runs, still needs interactive native review. |
-| [#1510](https://github.com/banshee-data/velocity.report/pull/1510) | [POSE, PLAN]        | Merged                | Repeat-survey route planning; not accepted placement.                             |
-| [#1507](https://github.com/banshee-data/velocity.report/pull/1507) | [WEB, POSE, IMPL]   | Draft                 | Captures route scrub and anchor fitting; no real accepted map anchors.            |
-| [#1160](https://github.com/banshee-data/velocity.report/pull/1160) | [REF, BUILD, IMPL]  | Open                  | Eligibility guard and CI capture access.                                          |
-| [#503](https://github.com/banshee-data/velocity.report/pull/503)   | [INF, API, IMPL]    | Open                  | Opt-in Tailscale access.                                                          |
-| [#1509](https://github.com/banshee-data/velocity.report/pull/1509) | [TRACK, VV, RUN]    | Merged                | Shadow rules; not production adoption.                                            |
-| [#1508](https://github.com/banshee-data/velocity.report/pull/1508) | [WEB, POSE, IMPL]   | Merged                | Citywide local coverage explorer; geometry provenance acceptance separate.        |
-| [#1500](https://github.com/banshee-data/velocity.report/pull/1500) | [BUILD, IMPL]       | Merged                | Dependency updates.                                                               |
-| [#1506](https://github.com/banshee-data/velocity.report/pull/1506) | [PUB, IMPL]         | Merged                | Public dependency update.                                                         |
-| [#1504](https://github.com/banshee-data/velocity.report/pull/1504) | [WEB, IMPL]         | Merged                | Svelte dependency update.                                                         |
-| [#1505](https://github.com/banshee-data/velocity.report/pull/1505) | [DOCS, IMPL]        | Merged                | Offline docs dependency update.                                                   |
-| [#1497](https://github.com/banshee-data/velocity.report/pull/1497) | [WEB, POSE, IMPL]   | Merged                | SLAM debugger; two-anchor acceptance separate.                                    |
-| [#1495](https://github.com/banshee-data/velocity.report/pull/1495) | [INF, IMPL]         | Merged                | Worktree and storage guard.                                                       |
-| [#1503](https://github.com/banshee-data/velocity.report/pull/1503) | [TRACK, VV, RUN]    | Merged                | Competitor veto in shadow.                                                        |
-| [#1499](https://github.com/banshee-data/velocity.report/pull/1499) | [POSE, RUN]         | Merged                | IMU-free route/facade study; no two qualified anchors.                            |
-| [#1493](https://github.com/banshee-data/velocity.report/pull/1493) | [VV, MAP, IMPL]     | Merged                | Street Painter synthetic pilot.                                                   |
-| [#1492](https://github.com/banshee-data/velocity.report/pull/1492) | [FUSE, STORE, IMPL] | Merged                | Offline sensor pairing spike.                                                     |
-| [#1498](https://github.com/banshee-data/velocity.report/pull/1498) | [MEAS, PLAN]        | Merged                | Research review, no adoption.                                                     |
-| [#1502](https://github.com/banshee-data/velocity.report/pull/1502) | [TRACK, VV, RUN]    | Merged                | Six-site shadow review.                                                           |
-| [#1501](https://github.com/banshee-data/velocity.report/pull/1501) | [VV, TRACK, IMPL]   | Merged                | Movement and split review; independent labels separate.                           |
-| [#1496](https://github.com/banshee-data/velocity.report/pull/1496) | [SIM, PUB, FIX]     | Merged                | Controller dropout diagnostic.                                                    |
-| [#1494](https://github.com/banshee-data/velocity.report/pull/1494) | [SCENE, PLAN]       | Merged                | Shared replay/browse/export calculation plan.                                     |
-| [#1491](https://github.com/banshee-data/velocity.report/pull/1491) | [MAP, REV]          | Merged                | Preserve crossing review evidence.                                                |
-| [#1457](https://github.com/banshee-data/velocity.report/pull/1457) | [PUB, MEAS, IMPL]   | Merged                | Observed bumper speeds on homepage replay.                                        |
-| [#1490](https://github.com/banshee-data/velocity.report/pull/1490) | [WEB, FIX]          | Merged                | Web dependency patch.                                                             |
-| [#1489](https://github.com/banshee-data/velocity.report/pull/1489) | [DOCS, PUB, IMPL]   | Merged                | Accessible backlog and decision links.                                            |
-| [#1471](https://github.com/banshee-data/velocity.report/pull/1471) | [CAP, PLAN]         | Merged                | LiDAR market review.                                                              |
-| [#1402](https://github.com/banshee-data/velocity.report/pull/1402) | [IOS, CAP, IMPL]    | Merged                | iPhone/iPad capture, field proof remains separate.                                |
-| [#1488](https://github.com/banshee-data/velocity.report/pull/1488) | [SIM, PUB, IMPL]    | Merged                | Race controls and offline updates.                                                |
-| [#1487](https://github.com/banshee-data/velocity.report/pull/1487) | [MAP, REV]          | Merged                | Crossing evidence review.                                                         |
+| PR                                                                 | Tags             | GitHub state at audit | Scope or caveat                                                                   |
+| ------------------------------------------------------------------ | ---------------- | --------------------- | --------------------------------------------------------------------------------- |
+| [#1511](https://github.com/banshee-data/velocity.report/pull/1511) | [TRACK, VV, RUN] | Merged                | Face-aware shadow recovery; 11 Arrow runs, still needs interactive native review. |
+| [#1510](https://github.com/banshee-data/velocity.report/pull/1510) | [POSE, PLAN]     | Merged                | Repeat-survey route planning; not accepted placement.                             |
+| [#1507](https://github.com/banshee-data/velocity.report/pull/1507) | [WEB, POSE]      | Draft                 | Captures route scrub and anchor fitting; no real accepted map anchors.            |
+| [#1160](https://github.com/banshee-data/velocity.report/pull/1160) | [REF, BUILD]     | Open                  | Eligibility guard and CI capture access.                                          |
+| [#503](https://github.com/banshee-data/velocity.report/pull/503)   | [INF, API]       | Open                  | Opt-in Tailscale access.                                                          |
+| [#1509](https://github.com/banshee-data/velocity.report/pull/1509) | [TRACK, VV, RUN] | Merged                | Shadow rules; not production adoption.                                            |
+| [#1508](https://github.com/banshee-data/velocity.report/pull/1508) | [WEB, POSE]      | Merged                | Citywide local coverage explorer; geometry provenance acceptance separate.        |
+| [#1500](https://github.com/banshee-data/velocity.report/pull/1500) | [BUILD]          | Merged                | Dependency updates.                                                               |
+| [#1506](https://github.com/banshee-data/velocity.report/pull/1506) | [PUB]            | Merged                | Public dependency update.                                                         |
+| [#1504](https://github.com/banshee-data/velocity.report/pull/1504) | [WEB]            | Merged                | Svelte dependency update.                                                         |
+| [#1505](https://github.com/banshee-data/velocity.report/pull/1505) | [DOCS]           | Merged                | Offline docs dependency update.                                                   |
+| [#1497](https://github.com/banshee-data/velocity.report/pull/1497) | [WEB, POSE]      | Merged                | SLAM debugger; two-anchor acceptance separate.                                    |
+| [#1495](https://github.com/banshee-data/velocity.report/pull/1495) | [INF]            | Merged                | Worktree and storage guard.                                                       |
+| [#1503](https://github.com/banshee-data/velocity.report/pull/1503) | [TRACK, VV, RUN] | Merged                | Competitor veto in shadow.                                                        |
+| [#1499](https://github.com/banshee-data/velocity.report/pull/1499) | [POSE, RUN]      | Merged                | IMU-free route/facade study; no two qualified anchors.                            |
+| [#1493](https://github.com/banshee-data/velocity.report/pull/1493) | [VV, MAP]        | Merged                | Street Painter synthetic pilot.                                                   |
+| [#1492](https://github.com/banshee-data/velocity.report/pull/1492) | [FUSE, STORE]    | Merged                | Offline sensor pairing spike.                                                     |
+| [#1498](https://github.com/banshee-data/velocity.report/pull/1498) | [MEAS, PLAN]     | Merged                | Research review, no adoption.                                                     |
+| [#1502](https://github.com/banshee-data/velocity.report/pull/1502) | [TRACK, VV, RUN] | Merged                | Six-site shadow review.                                                           |
+| [#1501](https://github.com/banshee-data/velocity.report/pull/1501) | [VV, TRACK]      | Merged                | Movement and split review; independent labels separate.                           |
+| [#1496](https://github.com/banshee-data/velocity.report/pull/1496) | [SIM, PUB, BUG]  | Merged                | Controller dropout diagnostic.                                                    |
+| [#1494](https://github.com/banshee-data/velocity.report/pull/1494) | [SCENE, PLAN]    | Merged                | Shared replay/browse/export calculation plan.                                     |
+| [#1491](https://github.com/banshee-data/velocity.report/pull/1491) | [MAP, REV]       | Merged                | Preserve crossing review evidence.                                                |
+| [#1457](https://github.com/banshee-data/velocity.report/pull/1457) | [PUB, MEAS]      | Merged                | Observed bumper speeds on homepage replay.                                        |
+| [#1490](https://github.com/banshee-data/velocity.report/pull/1490) | [WEB, BUG]       | Merged                | Web dependency patch.                                                             |
+| [#1489](https://github.com/banshee-data/velocity.report/pull/1489) | [DOCS, PUB]      | Merged                | Accessible backlog and decision links.                                            |
+| [#1471](https://github.com/banshee-data/velocity.report/pull/1471) | [CAP, PLAN]      | Merged                | LiDAR market review.                                                              |
+| [#1402](https://github.com/banshee-data/velocity.report/pull/1402) | [IOS, CAP]       | Merged                | iPhone/iPad capture, field proof remains separate.                                |
+| [#1488](https://github.com/banshee-data/velocity.report/pull/1488) | [SIM, PUB]       | Merged                | Race controls and offline updates.                                                |
+| [#1487](https://github.com/banshee-data/velocity.report/pull/1487) | [MAP, REV]       | Merged                | Crossing evidence review.                                                         |
 
 ## Filter and validate
 
@@ -216,6 +219,8 @@ files or historical indices to maintain.
 ```bash
 # Swift Visualiser work, including parked items
 python3 scripts/backlog-tags.py --tag VV
+# Outstanding defects in Swift Visualiser work
+python3 scripts/backlog-tags.py --tag VV --tag BUG
 # Scheduled Swift work needing acceptance
 python3 scripts/backlog-tags.py --tag VV --tag VALID --state scheduled
 # All frontend surfaces (any selected tag)
@@ -238,7 +243,7 @@ its tags from matching backlog rows. Use `--state complete` for history; by defa
 only outstanding work is selected.
 
 Keep the vocabulary small by requiring a concrete distinction and an example
-before adding a tag. It currently has 51 codes including actions and subjects,
+before adding a tag. It currently has 50 codes including subjects and optional work qualifiers,
 with no arbitrary hard cap. Review sparse tags for genuinely distinct meaning.
 No generated view is edited or made a second scheduling authority; the
 backlog and linked plans retain their respective roles.

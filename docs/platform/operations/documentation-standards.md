@@ -78,7 +78,7 @@ the bibliography and checks their explicit reference keys. Author-only mentions 
 [reference audit](../../lidar/operations/brief/reference-audit.md).
 
 Each outstanding backlog row puts existing PR and issue references first, followed by priority and
-one primary tag in braces. The description and links can be followed by extra tags, then size.
+one primary tag in braces. After the description and links, put size if recorded and any extra tags last.
 Milestone prose, wrapped items, delivery history and acceptance rationale belong in the linked plan.
 The `make check-backlog-format` target checks the row format. Completed history retains its
 original claims, links and status, with any recorded priority and size.

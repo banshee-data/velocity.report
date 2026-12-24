@@ -235,7 +235,7 @@ Francisco aggressiveness without comparable data.
 | Package | Target      | Backlog tags         | Deliverable                                               |
 | ------- | ----------- | -------------------- | --------------------------------------------------------- |
 | B1      | 0.5.3       | REF, VALID           | Reference adapters, analytical fixtures, frozen protocol  |
-| B2      | 0.5.6       | REF, UNC, IMPL       | Deterministic perturbation harness                        |
+| B2      | 0.5.6       | REF, UNC             | Deterministic perturbation harness                        |
 | B3      | 0.5.7       | MET, UNC, VALID      | Kinematic derivative evidence (extend Phase 6A)           |
 | B4      | 0.5.8       | MET, EVID, RUN       | Offline interaction sensitivity and denominator ledger    |
 | B5      | 0.5.9       | REF, FIELD           | Existing RTK campaign with conditional secondary evidence |

@@ -32,6 +32,9 @@ RELEASE = re.compile(r"^### (v\d+\.\d+\.\d+)\b")
 PLAN_LINK = re.compile(r"\]\((plans/[a-zA-Z0-9._/-]+\.md)(?:#[^)]*)?\)")
 STATES = ("scheduled", "parked", "external", "deferred", "complete")
 CAP = 12
+WORK_QUALIFIERS = frozenset(
+    {"BUG", "FIELD", "OPER", "PLAN", "REV", "RUN", "VALID", "WRITE"}
+)
 
 
 @dataclass(frozen=True)
@@ -117,18 +120,20 @@ def parse_rows(data: str, codes: dict[str, str]) -> tuple[list[Row], list[str]]:
                     "expected optional references and priority, then one primary tag {VV}"
                 )
             priority, primary, body = item.groups()
-            size_match = SIZE.search(body)
-            size = size_match[1] if size_match else None
-            if state != "complete" and (priority is None or size is None):
-                raise ValueError(
-                    "expected a bold priority before the primary tag and a size at the end"
-                )
-            deliverable = body[: size_match.start()] if size_match else body
-            extra = EXTRA_TAGS.search(deliverable)
+            if primary in WORK_QUALIFIERS:
+                raise ValueError("the primary tag must describe the main subject")
+            extra = EXTRA_TAGS.search(body)
             tags = (primary,)
             if extra:
                 tags += tuple(extra[1].split(", "))
-                deliverable = deliverable[: extra.start()]
+            untagged = body[: extra.start()] if extra else body
+            size_match = SIZE.search(untagged)
+            size = size_match[1] if size_match else None
+            if state != "complete" and (priority is None or size is None):
+                raise ValueError(
+                    "expected priority before the primary tag and size before any extra tags"
+                )
+            deliverable = untagged[: size_match.start()] if size_match else untagged
             if (
                 not deliverable.strip()
                 or MISPLACED_TAGS.search(deliverable)
