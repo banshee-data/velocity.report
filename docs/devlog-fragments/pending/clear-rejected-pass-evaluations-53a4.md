@@ -1,0 +1,1 @@
+- Cleared previous [pass measurements](../../ui/city-view.md#compare-planned-and-actual-passes) when a replacement file was chosen so a failed import could no longer leave stale results labelled as loaded. Kept the corridor matches for a retry.

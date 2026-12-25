@@ -135,7 +135,10 @@ test set before setting out.
    unmatched pass has no result. A matched pass can reach zero planned crossings.
 4. Choose **Save evaluation template** after matching. Fill it from the independent
    tests described below and choose **Open evaluations**. Keep all review files
-   local. Changing a match clears the evaluations. Returning to the planner clears
+   local. Opening a replacement evaluation clears the previous measurements.
+   If the file fails validation, correct it and reopen it with the same matches.
+   Cancelling the file picker keeps the current results. Changing a match clears
+   the evaluations. Returning to the planner clears
    the comparison. Reopen the files to repeat it.
 
 To try the comparison with the [December audit](../lidar/operations/route-intersections-2026-12.md),

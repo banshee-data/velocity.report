@@ -3,6 +3,7 @@
 	import type { Proposal, Street } from './pass-planner.js';
 	import {
 		comparePasses,
+		readComparisonFile,
 		readFollowUp,
 		restoreSurvey,
 		saveSurvey,
@@ -73,8 +74,10 @@
 		busy = true;
 		error = '';
 		try {
-			if (file.size > 32 * 1024 * 1024) throw new Error('Choose a JSON file up to 32 MiB.');
-			const data = JSON.parse(await file.text());
+			const data = await readComparisonFile(
+				file,
+				input === evalFile ? () => (results = undefined) : undefined
+			);
 			if (input === planFile) {
 				const restored = restoreSurvey(atlas, data);
 				clear();
