@@ -117,6 +117,17 @@ def digest(path, expected):
         return sha
 
 
+def check_name_collisions(source, names, directories):
+    # Directory aliases also matter when their descendant filenames differ.
+    paths = [*names, *(str(p.relative_to(source)) for p in directories if p != source)]
+    keys = set()
+    for path in sorted(paths):
+        decomposed = unicodedata.normalize("NFD", path)
+        key = unicodedata.normalize("NFD", decomposed.casefold())
+        require(key not in keys, f"source name collision: {path}")
+        keys.add(key)
+
+
 def review(plan, source, stage, now):
     require(
         source != stage and source not in stage.parents and stage not in source.parents,
@@ -139,10 +150,8 @@ def review(plan, source, stage, now):
     dst, dd = inventory(stage)
     names = {row["path"] for row in rows}
     require(all(isinstance(name, str) for name in names), "invalid name")
-    folded = {unicodedata.normalize("NFC", name).casefold() for name in names}
-    require(
-        len(folded) == len(rows) and names == src.keys(), "source set or name collision"
-    )
+    require(len(names) == len(rows) and names == src.keys(), "source set")
+    check_name_collisions(source, names, sd)
     require(dst.keys() <= names, "unexpected destination")
     require(
         all(any((source / name).is_relative_to(d) for name in names) for d in sd),

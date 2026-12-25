@@ -26,6 +26,12 @@ all three compiler caches would leave about **58.6 GiB** on lidar. Allow roughly
 larger directly attached SSD for retained data, the next campaign and migration overlap.
 Keep the old disk for rollback. Do not redirect active evidence to the NAS.
 
+For bounded SLAM scratch, a new 16 GiB APFS image on the directly attached WD_BLACK
+passed a synthetic SQLite WAL checkpoint, SHA-256 readback and symlink check after
+detaching and remounting it read-only. Recheck both the backing drive and the APFS
+volume identity and free space before using it. Limit it to disposable outputs that
+can be regenerated. This drill did not exercise a full replay or registration workload.
+
 ### Priorities and evidence
 
 1. Review the three November Xcode compilation caches first. The two earlier receipts
@@ -181,7 +187,10 @@ The Mac command assumes a read-only source and internal reporting. Include any a
 write targets and peak in the guard budget. On Linux use the distribution Python and
 the same script and arguments after worker preflight. A non-zero exit holds the batch.
 The script locks the local plan, reads both inventories, verifies SHA-256, rejects
-conflicts and checks identities again after the preview. `missing` lists proposed
+conflicts and checks identities again after the preview. It rejects file and
+directory paths that collide after Unicode normalisation and case folding.
+This also catches aliases between a file and a parent directory. Existing
+staged paths must match the source spelling and entry type exactly. `missing` lists proposed
 copies and `matching` lists existing stage files. Neither is an archive receipt.
 The script cannot infer ownership, absence of readers, available quota, a tested
 recipe or consent. Supply only closed, trusted batches. No automatic discovery of

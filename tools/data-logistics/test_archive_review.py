@@ -148,6 +148,55 @@ class Review(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "empty source"):
             self.check()
 
+    def test_case_insensitive_source_aliases(self):
+        # Describe a case-sensitive source even on a case-insensitive test host.
+        lookalikes = (
+            ("Run/first", "run/second"),
+            ("Run", "run/second"),
+            ("caf\u00e9/first", "cafe\u0301/second"),
+        )
+        entry = ar.identity(self.path.stat())
+        for paths in lookalikes:
+            with self.subTest(paths=paths):
+                self.plan["files"] = [dict(self.row, path=name) for name in paths]
+                src = {name: entry for name in paths}
+                dirs = {self.src: entry}
+                for name in paths:
+                    dirs[self.src / name.rpartition("/")[0]] = entry
+                with (
+                    patch.object(
+                        ar,
+                        "inventory",
+                        side_effect=lambda p: (
+                            (src, dirs) if p == self.src else ({}, {p: entry})
+                        ),
+                    ),
+                    patch.object(ar, "digest", return_value=self.row["sha256"]),
+                    self.assertRaisesRegex(ValueError, "name collision"),
+                ):
+                    self.check()
+                self.run.assert_not_called()
+
+    def test_destination_file_and_directory_conflicts(self):
+        (self.dst / self.path.name).mkdir()
+        with self.assertRaisesRegex(ValueError, "unexpected directory"):
+            self.check()
+        (self.dst / self.path.name).rmdir()
+        subdir = self.src / "nested"
+        subdir.mkdir()
+        self.path.rename(subdir / self.path.name)
+        self.row["path"] = f"nested/{self.path.name}"
+        (self.dst / subdir.name).touch()
+        with self.assertRaisesRegex(ValueError, "unexpected destination"):
+            self.check()
+        self.run.assert_not_called()
+
+    def test_destination_case_alias(self):
+        (self.dst / self.path.name.upper()).write_bytes(self.path.read_bytes())
+        with self.assertRaisesRegex(ValueError, "unexpected destination"):
+            self.check()
+        self.run.assert_not_called()
+
     def test_same_volume(self):
         self.volumes.side_effect = ["usb", "usb"]
         self.plan["stage"][1] = "usb"
