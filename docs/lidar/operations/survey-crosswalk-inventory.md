@@ -24,7 +24,7 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **twenty-one saved crossing spans with 186 uniform stripes across eight sites**.
+Arrow serves **twenty-two saved crossing spans with 192 uniform stripes across eight sites**.
 Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
 no saved crossing. Seven of the eight sites with saved spans still have approaches in
 review.
@@ -35,7 +35,7 @@ review.
 | Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                      |
 | Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                        |
 | Columbus–North Point |           2 |          13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
-| Embarcadero–Bryant   |           2 |          4 + 11 | Verify the inland and southeast bay-side spans and the waterfront access.                  |
+| Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Verify both inland spans and the waterfront access.                                        |
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
 | Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
 | Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
@@ -134,7 +134,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node. |
 | Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                  |
 | Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                 | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                   |
-| Embarcadero–Bryant · 23601000   | **NW bay-side Embarcadero and west Bryant saved.** N and S Embarcadero show divided paint. East waterfront access uncertain.                  | Check measured ends and capture-window placement.                                                                                                                                 |
+| Embarcadero–Bryant · 23601000   | **NW and SE bay-side Embarcadero and west Bryant saved.** Inland spans and east waterfront access are unresolved.                             | Check measured ends and capture-window placement.                                                                                                                                 |
 | Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                     | Verify the southeast inland and rail median independently. Keep the two carriageways separate when checking span boundaries.                                                      |
 | Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                        |
 | Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                               |
@@ -861,8 +861,46 @@ the corresponding crossing corridors. The browser inspected through and turn
 windows near 1:07, 3:49 and 8:39. The full-rate observed movement samples
 included `d9`, `1e7` and `2u9` on the two Embarcadero sides and the Bryant
 approach. Browser replay near 11:50 also exposed the edge around the last
-predicted case. The inland and southeast bay-side marking ends and waterfront
-access remain in the approach ledger.
+predicted case. Those checks covered the two earlier crossing groups.
+
+### Southeast Bryant bay-side crossing
+
+The April 2023 USGS 3DEP returns locate six stripe centres between two painted
+rails at node **23601000**. Independent comparisons with the August 2022 and
+February 2025 NOAA orthoimages held out this crossing and used five controls on
+the northwest bay-side span. The maximum stripe-centre differences were 0.097 m
+and 0.070 m. Rail differences reached 0.116 m and 0.214 m. The August 2025 NOAA
+Bay–Delta airborne returns corroborate the six central intensity peaks and give
+0.142 m ground p95 across 553 samples. The dated evidence supports historical
+display. The original roadside capture has sparse paint returns at the far end.
+[City striping sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/E_Streets/Embarcadero%2C%20The/The%20Embarcadero_str-7617.1%20%28Bryant%20to%20Washington%29.pdf),
+[NOAA airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+Four of six original 5.5-second packet windows supported the pavement at
+accepted record `gms:01M684AR57ZPDAHJKC6ZTABDS8`.
+
+| Window centre (s) | Returns | Ground p95 (m) |
+| ----------------- | ------- | -------------- |
+| 165               | 226     | 0.054          |
+| 172               | 1,669   | 2.361          |
+| 442               | 202     | 0.062          |
+| 524               | 4,035   | 2.776          |
+| 576               | 211     | 0.064          |
+| 1,018             | 271     | 0.053          |
+
+The two larger-error windows contain elevated returns. The fitted crossing
+uses 0.588 m stripes, 1.550 m perpendicular spacing and a 6.431 m common span.
+The disposable store and Arrow agreed at 1,743 pavement probes. The returned
+outline moved less than 0.001 m horizontally and up to 0.025 m vertically after
+draping. The footprint check passed after the save. Fresh gRPC and GeoJSON
+reads returned feature `gms:01M9X9X2GD5YHB6JT3Q7W13CH4` at revision `gms:01M9X9X2GGGZ404HVP61NA6XEW`.
+
+The export fingerprint is
+`66808926014c7c422f93d85d02c506aa1f2614b308a223d4f74bf307d53aca22`.
+A stride-one replay of 13,625 rotations and 69,207 observed vehicle samples
+reproduced the earlier three coast-only footprint overlaps. Zero observed
+boxes reached the 0.50 m interior allowance. The original two crossing
+groups and the decoded non-crosswalk vectors compare equal.
 
 ## Lombard–Broderick north crossing
 
