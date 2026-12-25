@@ -1451,6 +1451,44 @@ table dates its recorded changes. Both Arrow registrations remain pending.
 [SFMTA Broadway sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/B_Streets/Broadway/Broadway%20St_STR-8220.1%20%28Pierce%20St%20to%20Octavia%20St%29.pdf),
 [Public Works Union sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/U_Streets/Union%20st/Union%20St_Str-1574%20%28Lyon%20St%20to%20Buchannan%20St%29%20See%20Kristen%20Nugent%202026-03-20.pdf)
 
+### Competing Union and Broadway locations
+
+The [parked-sweep study](route-intersections-2026-12.md#aerial-and-parked-checks)
+tested the Union recording at Fillmore and Webster. Three Fillmore sweeps
+passed the 25 cm configuration with separation 1.364, 1.372 and 1.271.
+All three Webster sweeps failed. The Broadway–Steiner sweeps still missed the
+ground or separation gates, and shifting the location hint to Broadway–Fillmore
+did not produce a passing fit. The Union receipt's name and coordinates come
+from clip authoring. Keep them as source provenance while location is in review.
+
+A separate check compared the four frozen coarse candidates with the Public
+Works street-tree inventory. Use three existing scans per capture, the settled
+background and the 480 s and 960 s windows. In 0.35 m plan cells, count vertical
+return columns spanning at least 1.30 m over the local height baseline, with
+support in at least four height bins. Compare mapped tree points 6–42 m from the
+sensor with those columns. Require proximity in at least two of the three scans.
+Keep the published fit rotation and translation fixed. Shift the tree points
+by 4 m and 7 m in each cardinal direction to measure the chance proximity in
+the same street. Columns may be poles, walls or foliage. The inventory's
+coordinate precision varies.
+[Public Works street-tree inventory](https://data.sf.gov/City-Infrastructure/San-Francisco-Street-Tree-Inventory/tkzw-k3nq)
+
+| Candidate         | Tree points in range | Repeated at 1.0 m | Repeated at 1.5 m | Repeated at 2.0 m | Shifted at 1.5 m |
+| ----------------- | -------------------: | ----------------: | ----------------: | ----------------: | ---------------: |
+| Union–Fillmore    |                    9 |                 1 |                 4 |                 4 |              0–5 |
+| Union–Webster     |                   16 |                 1 |                 2 |                 3 |              0–4 |
+| Broadway–Steiner  |                   13 |                 0 |                 3 |                 4 |              0–2 |
+| Broadway–Fillmore |                   13 |                 0 |                 1 |                 1 |              0–2 |
+
+The Union fits are within their shifted control ranges. Broadway–Steiner has
+the higher count of the Broadway candidates and too few repeated columns to
+establish a placement. This screen corroborates neither a wall plane nor a
+road edge. Hold both placements until separated fixed controls discriminate
+the alternatives. Fresh Arrow readback returned zero accepted scans and zero
+crossing rows at Broadway–Steiner and Union–Webster. The comparison receipts,
+bounded tree extract and source fingerprints are on the attached LiDAR volume
+under `work/survey-registration-review-20261214/competing-site-controls-20261225`.
+
 ### Scott–Clay pre-bump check
 
 Scott–Clay's documented `scott-win.pcapng` matched SHA-256
