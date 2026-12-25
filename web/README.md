@@ -80,10 +80,10 @@ amber period opens that segment directly. **Set range** lets you choose your own
 seconds. **Start**, **End** and the stop buttons move both panes to the same time. Scrub the
 timeline or step through the cloud in 100 ms increments.
 
-The [review queue](../docs/lidar/operations/motion-capture.md#clocks-and-review-queue)
-links provisional ends, drift, checks and packet delays to the source scan. The strongest
-available outline set opens first in a fresh map fit. Select inferred edges explicitly.
-Receipt and validated sensor time keep distinct drafts and trajectories. See the
+The [review queue](../docs/lidar/operations/motion-capture.md#clocks-and-review-queue) links
+provisional ends, drift, checks and packet delays to the source scan. The strongest available
+outline set opens first in a fresh map fit. Select inferred edges explicitly. Receipt and validated
+sensor time keep distinct drafts and trajectories. See the
 [six-part browser check](../docs/lidar/operations/route-edges.md#reviewing-the-two-clocks).
 
 Click the map to place the sensor, set the bearing of +Y clockwise from north and save the point.
