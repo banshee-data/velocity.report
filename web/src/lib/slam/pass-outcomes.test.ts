@@ -1,5 +1,5 @@
 import type { Atlas } from '#lib/slam/city-coverage.js';
-import type { Survey, Assignment } from '#lib/slam/pass-comparison.js';
+import { readComparisonFile, type Survey, type Assignment } from '#lib/slam/pass-comparison.js';
 import { measurementTemplate, readOutcomes } from '#lib/slam/pass-outcomes.js';
 
 function atlas(source: string, letter: string): Atlas {
@@ -170,4 +170,34 @@ test('the same case and façade mask must agree at the shared snapshot, includin
 	b.offline = { ...held, radius_m: 1 };
 	expect(() => read(file)).toThrow(/conflicting errors/);
 	expect(() => read({ ...file, street_tiles: null })).toThrow(/match/);
+});
+
+test('a rejected replacement clears prior measurements and a valid retry restores them', async () => {
+	const valid = example();
+	valid.passes[0].facade = mask;
+	const wrong = example();
+	wrong.passes[1].before_map_sha256 = 'b'.repeat(64);
+	let displayed: ReturnType<typeof read> | undefined = read(valid);
+	const replace = async (text: () => Promise<string>, size = 10) => {
+		const data = await readComparisonFile({ size, text }, () => (displayed = undefined));
+		displayed = read(data);
+	};
+
+	for (const invalid of [
+		() => replace(async () => '{'),
+		() => replace(async () => JSON.stringify(wrong)),
+		() =>
+			replace(async () => {
+				throw new Error('read failed');
+			}),
+		() => replace(async () => '', 32 * 1024 * 1024 + 1)
+	]) {
+		expect(displayed?.get('Gough')?.facade?.overall?.after).toBe(75);
+		const pending = invalid();
+		expect(displayed).toBeUndefined();
+		await expect(pending).rejects.toThrow();
+		expect(displayed).toBeUndefined();
+		await replace(async () => JSON.stringify(valid));
+	}
+	expect(displayed?.get('Gough')?.facade?.overall?.after).toBe(75);
 });

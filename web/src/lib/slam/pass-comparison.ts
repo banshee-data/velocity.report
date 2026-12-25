@@ -5,6 +5,17 @@ export type Assignment = { street: Street; source: string };
 export type Goals = { reduction_cm?: number; coverage_pp?: number; localisation_pp?: number };
 export type Survey = { passes: Proposal[]; include: boolean; goals: Goals };
 
+// Only a replacement evaluation invalidates the displayed measurements before
+// parsing. A cancelled picker or rejected plan must leave the current comparison alone.
+export async function readComparisonFile(
+	file: Pick<File, 'size' | 'text'>,
+	clearEvaluations?: () => void
+): Promise<unknown> {
+	clearEvaluations?.();
+	if (file.size > 32 * 1024 * 1024) throw new Error('Choose a JSON file up to 32 MiB.');
+	return JSON.parse(await file.text());
+}
+
 export function sameTiles(a: Atlas['street_tiles'], b: unknown) {
 	return (
 		typeof b === 'object' &&
