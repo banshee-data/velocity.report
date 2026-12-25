@@ -1,4 +1,5 @@
-import type { CaptureSession, MotionPeriod } from '#lib/types/captures.js';
+import { type ReviewSession } from './motionSource';
+import type { MotionPeriod } from '#lib/types/captures.js';
 import {
 	activity,
 	cloud,
@@ -14,8 +15,25 @@ import {
 const session = {
 	session_id: 'a & b',
 	start_ns: 1800000000000000000,
-	end_ns: 1800000009123456000
-} as CaptureSession;
+	end_ns: 1800000009123456000,
+	size_bytes: 300,
+	file_count: 1,
+	root_id: 'r',
+	covered_ns: 0,
+	lost_ns: 0,
+	worst_seam: 'seamless',
+	derived_at_ns: 0,
+	binding: {
+		start_ns: '1800000000000000000',
+		end_ns: '1800000009123456000',
+		size_bytes: 300,
+		elapsed_ns: '9123456000',
+		parts: ['test'],
+		captures: { test: 'a'.repeat(64) },
+		motion_clock: 'pcap'
+	},
+	sourceID: 'a'.repeat(64)
+} satisfies ReviewSession;
 const span = segment(session);
 const mark: Anchor = {
 	ms: 4500,
@@ -54,6 +72,12 @@ describe('motion review', () => {
 			{ start: 5000, end: 9000 }
 		]);
 		expect(findStops(values, { start: 5, end: 7800 })).toEqual([]);
+		expect(
+			findStops(
+				values.map((a, i) => ({ ...a, gap: i === 2 || i === 6 })),
+				span
+			)
+		).toEqual([]);
 		values[5].packets = 0;
 		values[2].match = null;
 		expect(findStops(values, span)).toEqual([]);
@@ -67,7 +91,7 @@ describe('motion review', () => {
 		);
 		expect(readDraft(json, session, span)).toEqual([{ ...mark, ms: 0 }, mark]);
 		expect(draftKey(session, span)).not.toBe(
-			draftKey({ ...session, end_ns: session.end_ns + 1e6 }, span)
+			draftKey({ ...session, sourceID: 'b'.repeat(64) }, span)
 		);
 		expect(() => readDraft(json, { ...session, session_id: 'other' }, span)).toThrow();
 		expect(() => readDraft(json, session, { ...span, start: 1 })).toThrow();
@@ -97,10 +121,12 @@ describe('motion review', () => {
 		globalThis.fetch = fetch;
 		try {
 			const signal = new AbortController().signal;
-			expect(await activity(session.session_id, signal)).toEqual([]);
-			expect(await cloud(session.session_id, { start: 50, end: 150 }, signal)).toEqual({ xyz: [] });
+			expect(await activity(session.session_id, signal)).toEqual({ activity: [] });
+			expect(await cloud(session, { start: 50, end: 150 }, signal)).toEqual({ xyz: [] });
 			expect(fetch).toHaveBeenCalledWith(
-				'/api/lidar/capture/motion?session_id=a+%26+b&from_ms=50&to_ms=150',
+				'/api/lidar/capture/motion?session_id=a+%26+b&clock=pcap&source_id=' +
+					session.sourceID +
+					'&from_ms=50&to_ms=150',
 				{ signal }
 			);
 			await expect(activity(session.session_id, signal)).rejects.toThrow('Rescan');

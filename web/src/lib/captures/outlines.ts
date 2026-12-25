@@ -44,6 +44,18 @@ export type OutlineReview = Record<OutlineSet, OutlinePick[]> & {
 	edges?: RoadReview;
 };
 
+// Road models remain explicit trials even when the export includes their pins.
+export function chooseFit(o?: OutlineReview, choice?: CrossingMode, span?: Span): CrossingMode {
+	if (choice === 'base' || choice === 'park') return choice;
+	if (!o) return 'base';
+	if (choice && (!withEdges(choice) || (choice === 'inferred' ? o.edges?.model : o.edges)))
+		return choice;
+	return (
+		sets.find((key) => o[key].some((p) => !span || (p.ms >= span.start && p.ms <= span.end))) ??
+		'base'
+	);
+}
+
 export function validateOutlines(review: CrossingReview, times: Map<number, number>) {
 	const o = review.outlines;
 	if (o === undefined) return;

@@ -1,7 +1,8 @@
+import { bindSession, recipes, type ReviewSession } from './motionSource';
 import { crossingPicks, median } from './crossings';
-import { compareChecks, outlinePicks, rms } from './outlines';
+import { chooseFit, compareChecks, outlinePicks, rms } from './outlines';
 import { fromLocal } from '#lib/align/pose.js';
-import type { CaptureSession } from '#lib/types/captures.js';
+import { triage } from './triage';
 import { type Anchor, segment, readDraft, serialise } from './motion';
 import { levelPreview, geographic, interpolate, readOdometry, reviewRoute } from './routeFit';
 
@@ -10,8 +11,23 @@ const session = {
 	start_ns: 1_800_000_000_000_000_000,
 	end_ns: 1_800_000_015_000_000_000,
 	size_bytes: 300,
-	file_count: 1
-} as CaptureSession;
+	file_count: 1,
+	root_id: 'r',
+	covered_ns: 0,
+	lost_ns: 0,
+	worst_seam: 'seamless',
+	derived_at_ns: 0,
+	binding: {
+		start_ns: '1800000000000000000',
+		end_ns: '1800000015000000000',
+		size_bytes: 300,
+		elapsed_ns: '15000000000',
+		parts: ['test'],
+		captures: { test: 'a'.repeat(64) },
+		motion_clock: 'pcap'
+	},
+	sourceID: 'a'.repeat(64)
+} satisfies ReviewSession;
 const span = segment(session);
 const origin = { lat: 37.8, lon: -122.44 };
 function mark(ms: number, east: number, north = 0, opts: Partial<Anchor> = {}): Anchor {
@@ -27,6 +43,7 @@ function mark(ms: number, east: number, north = 0, opts: Partial<Anchor> = {}): 
 // Both legs move at 10 m/s with different arbitrary reverse origins.
 const source = {
 	format: 'motion-odometry-v1',
+	config_sha256: recipes.pcap,
 	start_ns: String(session.start_ns),
 	end_ns: String(session.end_ns),
 	size_bytes: 300,
@@ -258,6 +275,16 @@ describe('street crossing review', () => {
 	it('keeps inferred widths separate from mapped road edges and pairs four held-out residuals', () => {
 		const review = parse({ outlines: { ...outlines, edges } })!;
 		const controls = crossingPicks(review, span);
+		const o = review.outlines!;
+		expect(chooseFit(o)).toBe('strong');
+		expect(chooseFit(o, undefined, { start: 3000, end: 5000 })).toBe('base');
+		expect(chooseFit(o, 'inferred')).toBe('inferred');
+		expect(chooseFit(o, 'combined')).toBe('combined');
+		expect(chooseFit(o, 'base')).toBe('base');
+		expect(chooseFit({ ...o, edges: undefined }, 'inferred')).toBe('strong');
+		expect(chooseFit({ ...o, strong: [], strict: o.strong })).toBe('strict');
+		expect(chooseFit({ ...o, strong: [] })).toBe('base');
+		expect(chooseFit()).toBe('base');
 		const legs = (['base', 'strong', 'combined', 'conservative', 'inferred'] as const).map(
 			(mode) => {
 				const pins = outlinePicks(review.outlines, span, mode);
@@ -432,4 +459,92 @@ describe('street crossing review', () => {
 			expect(() => parse(fields)).toThrow('crossing review');
 		}
 	});
+});
+
+it('binds two clocks on the same bytes to distinct previews, poses and drafts', () => {
+	const timing = { packets: 2708485, min_sensor_us: 551, max_sensor_us: 561 };
+	const sensor = {
+		source: { ...session.binding, motion_clock: 'pandar' as const, elapsed_ns: '15000000001' },
+		source_id: 'b'.repeat(64),
+		activity: []
+	};
+	const index = {
+		source: session.binding,
+		source_id: session.sourceID,
+		sensor,
+		pandar_timing: timing,
+		activity: [],
+		gap_count: 0
+	};
+	const receipt = bindSession(session, index, 'pcap');
+	const bound = bindSession(session, index, 'pandar');
+	const v2 = {
+		...source,
+		...sensor.source,
+		format: 'motion-odometry-v2',
+		config_sha256: recipes.pandar,
+		pandar_timing: timing
+	};
+	expect(readOdometry(v2, bound).source).toEqual(sensor.source);
+	expect(() => readOdometry({ ...v2, crossing_review: {} }, bound)).toThrow(/receipt clock/);
+	expect(() => readOdometry({ ...v2, station_review: {} }, bound)).toThrow(/receipt clock/);
+	expect(() => readOdometry(v2, receipt)).toThrow();
+	expect(() => readOdometry(source, bound)).toThrow();
+	expect(() => bindSession(session, { ...index, sensor: undefined }, 'pandar')).toThrow();
+	expect(() => bindSession(session, { ...index, pandar_timing: undefined }, 'pandar')).toThrow();
+	for (const change of [
+		{ start_ns: '1800000000000000001' },
+		{ end_ns: '1800000015000000001' },
+		{ motion_clock: 'pcap' },
+		{ config_sha256: recipes.pcap },
+		{ elapsed_ns: '15000000000' },
+		{ captures: { test: 'b'.repeat(64) } },
+		{ parts: ['other'] },
+		{ pandar_timing: { ...timing, packets: 2 } }
+	])
+		expect(() => readOdometry({ ...v2, ...change }, bound)).toThrow();
+	for (const change of [
+		{ motion_clock: 'pandar' },
+		{ pandar_timing: timing },
+		{ config_sha256: recipes.pandar },
+		{ captures: { test: 'b'.repeat(64) } }
+	])
+		expect(() => readOdometry({ ...source, ...change }, receipt)).toThrow();
+	const draft = serialise(bound, span, [mark(1000, 0)]);
+	expect(JSON.parse(draft).anchors[0].utc).toBeUndefined();
+	expect(() => readDraft(draft, receipt, span)).toThrow();
+	expect(() => readDraft(draft.replace('15000000001', '15000000002'), bound, span)).toThrow();
+});
+
+it('queues unverified endpoints, disputed intervals, large misses, missing data and transport on the selected clock', () => {
+	const picks = [
+		mark(100, 0),
+		mark(1100, 11, 0, { checkOnly: true }),
+		mark(3100, 59, 0, { checkOnly: true }),
+		mark(6100, 60),
+		mark(7150, 72)
+	];
+	const { legs, unmatched } = run(picks);
+	const delays = [{ receipt_ms: 1111, sensor_ms: 888, delay_us: 260684 }];
+	const flags = triage(legs, unmatched, span, 'pcap', delays, [
+		{ match: null, packets: 0, cells: 0 }
+	]);
+	expect(flags.evidence.filter((e) => e.reason.includes('unverified'))).toHaveLength(4);
+	expect(flags.evidence.some((e) => e.ms === 7150)).toBe(true);
+	expect(flags.evidence.some((e) => e.reason.includes('forward/reverse'))).toBe(true);
+	expect(flags.drift.map((e) => e.ms)).toEqual([3100, 1100]);
+	expect(flags.timing.map((e) => e.ms)).toEqual([1111, 0]);
+	const other = triage([], [], { start: 800, end: 950 }, 'pandar', delays, []);
+	expect(other.evidence[0].label).toBe('No trajectory');
+	expect(other.timing[0].ms).toBe(888);
+});
+
+it('never splits a solver edge at a withheld time between two sweeps', () => {
+	const controls = [mark(100, 0), mark(6100, 69)];
+	const before = run(controls).legs[0].fit!;
+	const check = mark(1256, 10, 0, { checkOnly: true, useHeading: false });
+	const after = run([...controls, check]).legs[0].fit!;
+	expect(after.fitted.filter((p) => p.ms !== check.ms)).toEqual(before.fitted);
+	expect(after.raw.filter((p) => p.ms !== check.ms)).toEqual(before.raw);
+	expect(readDraft(serialise(session, span, [check]), session, span)).toStrictEqual([check]);
 });

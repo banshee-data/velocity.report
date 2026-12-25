@@ -1,7 +1,9 @@
 import type { Pose } from '#lib/align/pose.js';
 import type { CaptureSession, MotionPeriod } from '#lib/types/captures.js';
 
+import { reviewQuery, type ReviewSession, type MotionIndex } from './motionSource';
 export interface Activity {
+	gap?: boolean;
 	packets: number;
 	cells: number;
 	match: number | null;
@@ -23,8 +25,10 @@ export interface Anchor extends Pose {
 	checkOnly?: boolean;
 }
 
-export function segment(s: CaptureSession, p?: MotionPeriod): Span {
-	const duration = Math.floor((s.end_ns - s.start_ns) / 1e6);
+export function segment(s: CaptureSession | ReviewSession, p?: MotionPeriod): Span {
+	const duration = Math.floor(
+		('binding' in s ? Number(s.binding.elapsed_ns) : s.end_ns - s.start_ns) / 1e6
+	);
 	return p
 		? {
 				start: Math.max(0, Math.ceil((p.start_ns - s.start_ns) / 1e6)),
@@ -54,7 +58,14 @@ export function findStops(data: Activity[], span: Span) {
 	const end = Math.min(data.length, Math.floor(span.end / 1000));
 	for (let i = Math.ceil(span.start / 1000) + 1; i <= end; i++) {
 		const a = data[i];
-		if (i < end && a?.packets && data[i - 1]?.packets && (a.match ?? 0) >= 80) {
+		if (
+			i < end &&
+			a?.packets &&
+			!a.gap &&
+			data[i - 1]?.packets &&
+			!data[i - 1].gap &&
+			(a.match ?? 0) >= 80
+		) {
 			if (start < 0) start = i;
 		} else {
 			if (start >= 0 && i - start >= 3) stops.push({ start: start * 1000, end: i * 1000 });
@@ -78,29 +89,39 @@ export function validPosition(lat: number, lon: number) {
 	);
 }
 
-export function draftKey(s: CaptureSession, span: Span) {
-	return ['motion-v1', s.session_id, s.start_ns, s.end_ns, span.start, span.end].join(':');
+export function draftKey(s: ReviewSession, span: Span) {
+	return ['motion-v2', s.session_id, s.binding.motion_clock, s.sourceID, span.start, span.end].join(
+		':'
+	);
 }
 
-export function serialise(s: CaptureSession, span: Span, points: Anchor[]) {
+export function serialise(s: ReviewSession, span: Span, points: Anchor[]) {
 	const utc = (ms: number) => new Date(Math.floor(s.start_ns / 1e6) + ms).toISOString();
 	return JSON.stringify(
 		{
 			source: draftKey(s, span),
+			binding: s.binding,
 			session: s.session_id,
 			segment_ms: span,
 			origin_utc: utc(0),
 			status: 'manual-unverified',
-			anchors: points.map((a) => ({ ...a, utc: utc(a.ms) }))
+			anchors: points.map((a) => ({
+				...a,
+				utc: s.binding.motion_clock === 'pcap' ? utc(a.ms) : undefined
+			}))
 		},
 		null,
 		2
 	);
 }
 
-export function readDraft(json: string, s: CaptureSession, span: Span): Anchor[] {
+export function readDraft(json: string, s: ReviewSession, span: Span): Anchor[] {
 	const d = JSON.parse(json);
-	if (d?.source !== draftKey(s, span) || !Array.isArray(d.anchors))
+	if (
+		d?.source !== draftKey(s, span) ||
+		JSON.stringify(d.binding) !== JSON.stringify(s.binding) ||
+		!Array.isArray(d.anchors)
+	)
 		throw new Error('Choose a draft for this session and segment.');
 	const times = new Set<number>();
 	return d.anchors
@@ -130,15 +151,14 @@ export function readDraft(json: string, s: CaptureSession, span: Span): Anchor[]
 				headingDeg,
 				label,
 				kind,
-				...(a.checkOnly ? { checkOnly: true } : {}),
-				...(a.useHeading ? { useHeading: true } : {})
+				...(a.checkOnly !== undefined ? { checkOnly: a.checkOnly } : {}),
+				...(a.useHeading !== undefined ? { useHeading: a.useHeading } : {})
 			};
 		})
 		.sort((a: Anchor, b: Anchor) => a.ms - b.ms);
 }
 
-async function request(id: string, signal: AbortSignal, span?: Span) {
-	const q = new URLSearchParams({ session_id: id });
+async function request(q: URLSearchParams, signal: AbortSignal, span?: Span) {
 	if (span) {
 		q.set('from_ms', String(span.start));
 		q.set('to_ms', String(span.end));
@@ -151,9 +171,9 @@ async function request(id: string, signal: AbortSignal, span?: Span) {
 		);
 	return res.json();
 }
-export async function activity(id: string, signal: AbortSignal): Promise<Activity[]> {
-	return (await request(id, signal)).activity;
+export async function activity(id: string, signal: AbortSignal): Promise<MotionIndex> {
+	return request(new URLSearchParams({ session_id: id }), signal);
 }
-export function cloud(id: string, span: Span, signal: AbortSignal): Promise<Cloud> {
-	return request(id, signal, span);
+export function cloud(session: ReviewSession, span: Span, signal: AbortSignal): Promise<Cloud> {
+	return request(reviewQuery(session), signal, span);
 }

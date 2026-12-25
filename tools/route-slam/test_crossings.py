@@ -166,6 +166,8 @@ def test_replay_reuse_requires_identical_forward_track_and_both_clocks():
         with pytest.raises(ValueError, match="Forward poses"):
             check(i)
     check(6)
+    with pytest.raises(ValueError, match="motion_clock"):
+        verify(dict(ref, motion_clock="pandar"), station, obs, sha, "new")
     with pytest.raises(ValueError, match="another review"):
         verify(ref, station, dict(review="unrelated"), sha, "new")
     with pytest.raises(ValueError, match="normal"):

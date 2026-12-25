@@ -53,11 +53,14 @@ def legs(data, rows, traces, offset_s, setting):
     return result
 
 
-def replay(config_dir, directory, output):
-    grid = config_dir / "grid-85.json"
+def replay(config_dir, directory, output, clock=None):
+    # Keep the original call byte-stable for the frozen PCAP crossing study.
+    grid = config_dir / ("sensor-85.json" if clock == "pandar" else "grid-85.json")
     road = config_dir / "road-motion.json"
     vertical = config_dir / "vertical.json"
     params = read(grid)
+    if params.get("motion_clock", "pcap") != (clock or "pcap"):
+        raise ValueError("Wrong motion clock in review recipe")
     name, setting = "last", "walls-30"
     cfg = read(vertical)
     cfg["settings"] = {setting: cfg["settings"][setting]}
@@ -87,6 +90,18 @@ def replay(config_dir, directory, output):
         floor_count=count,
         legs=legs(data, rows, traces, offset, setting),
     )
+    if clock:
+        elapsed = (
+            report["pandar_timing"].pop("elapsed_ns")
+            if clock == "pandar"
+            else str(finish - start)
+        )
+        report.update(
+            format="motion-odometry-v2",
+            motion_clock=clock,
+            elapsed_ns=elapsed,
+            parts=list(report["captures"]),
+        )
     text = json.dumps(report, allow_nan=False, separators=(",", ":"))
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x") as f:
@@ -98,5 +113,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("config_dir", "directory", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument(
+        "--clock",
+        choices=("pcap", "pandar"),
+        help="Export v2 with an explicit time axis. Omit for the frozen grid-85 PCAP study.",
+    )
     args = parser.parse_args()
-    replay(args.config_dir, args.directory, args.output)
+    replay(args.config_dir, args.directory, args.output, args.clock)

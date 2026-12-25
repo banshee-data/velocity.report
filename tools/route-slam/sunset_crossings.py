@@ -223,6 +223,9 @@ def verify(m, ref, obs, expected, current):
     ):
         if m[key] != ref[key]:
             raise ValueError(f"Replay input changed: {key}")
+    for key in ("format", "motion_clock", "elapsed_ns", "parts", "pandar_timing"):
+        if m.get(key) != ref.get(key):
+            raise ValueError(f"Replay input changed: {key}")
     # Openings and station deskew depend only on forward poses, the two
     # sweep clocks and the road normal. Keep the fresh reverse path for drift.
     for old, new in zip(ref["legs"], m["legs"], strict=True):

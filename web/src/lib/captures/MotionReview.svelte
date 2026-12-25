@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import type { CaptureSession } from '#lib/types/captures.js';
+	import type { ReviewSession, Gap } from './motionSource';
 	import { wrapDegrees } from '#lib/align/pose.js';
 	import {
 		clamp,
@@ -18,9 +18,10 @@
 		type Span
 	} from './motion';
 	import { inRange } from './stations';
-	import { outlinePicks, compareChecks, withEdges, type CrossingMode } from './outlines';
+	import { chooseFit, outlinePicks, compareChecks, withEdges, type CrossingMode } from './outlines';
 	import { crossingPicks } from './crossings';
 	import CrossingPanel from './CrossingPanel.svelte';
+	import ReviewQueue from './ReviewQueue.svelte';
 	import RouteTimeline from './RouteTimeline.svelte';
 	import CloudView from './CloudView.svelte';
 	import { reviewRoute, type Odometry } from './routeFit';
@@ -32,6 +33,7 @@
 	let {
 		odometry,
 		session,
+		gaps,
 		span,
 		data,
 		initial,
@@ -41,7 +43,8 @@
 		odometry?: Odometry;
 		limited: boolean;
 		changeRange: (value?: Span) => void;
-		session: CaptureSession;
+		session: ReviewSession;
+		gaps: Gap[];
 		span: Span;
 		data: Activity[];
 		initial: number;
@@ -65,22 +68,7 @@
 	let source = $state<'draft' | 'stations' | 'crossings'>();
 	let modeChoice = $state<CrossingMode>();
 	const outlineReview = $derived(odometry?.crossings?.outlines);
-	const fitMode = $derived.by((): CrossingMode => {
-		if (modeChoice === 'park' || modeChoice === 'base') return modeChoice;
-		if (!outlineReview) return 'base';
-		if (
-			modeChoice &&
-			(!withEdges(modeChoice) ||
-				(modeChoice === 'inferred' ? outlineReview.edges?.model : outlineReview.edges))
-		)
-			return modeChoice;
-		if (outlineReview.edges?.model?.pins.length) return 'inferred';
-		return outlineReview.edges?.combined.length
-			? 'combined'
-			: outlineReview.strong.length
-				? 'strong'
-				: 'base';
-	});
+	const fitMode = $derived(chooseFit(outlineReview, modeChoice, span));
 	const roadFit = $derived(withEdges(fitMode));
 	const parkOnly = $derived(fitMode === 'park');
 	const outlines = $derived(outlinePicks(outlineReview, span, fitMode));
@@ -97,7 +85,12 @@
 	const crossings = $derived(crossingPicks(odometry?.crossings, span, parkOnly));
 	const stations = $derived(inRange(odometry?.stations, span));
 	const suggestion = $derived(
-		source ?? (points.length || dirty ? 'draft' : stations.length ? 'stations' : 'crossings')
+		source ??
+			(points.length || dirty
+				? 'draft'
+				: stations.length && chooseFit(outlineReview, undefined, span) === 'base'
+					? 'stations'
+					: 'crossings')
 	);
 	const available = $derived(
 		crossings.length > 0 ||
@@ -208,12 +201,12 @@
 	$effect(() => {
 		const controller = new AbortController();
 		const windowMs = frame,
-			sessionId = session.session_id;
+			capture = session;
 		scan = undefined;
 		error = '';
 		void retry;
 		const timer = setTimeout(() => {
-			void cloud(sessionId, windowMs, controller.signal)
+			void cloud(capture, windowMs, controller.signal)
 				.then((value) => {
 					if (!controller.signal.aborted) scan = value;
 				})
@@ -339,11 +332,13 @@
 			<span class="tag" class:stop={!!stop}>
 				{!at.packets
 					? 'No packets'
-					: stop
-						? 'Possible stop'
-						: at.match === null
-							? 'Insufficient data'
-							: 'In motion or changing'}
+					: at.gap
+						? 'PCAP receipt gap'
+						: stop
+							? 'Possible stop'
+							: at.match === null
+								? 'Insufficient data'
+								: 'In motion or changing'}
 			</span>
 			{#if at.match !== null}<span>{at.match}% stable</span>{/if}
 		{/if}
@@ -371,6 +366,18 @@
 			<span>Each range has its own draft. Export to keep a copy.</span>
 		</div>
 	{/if}
+	<ReviewQueue
+		{span}
+		{gaps}
+		{data}
+		legs={result?.legs ?? []}
+		unmatched={result?.unmatched ?? []}
+		clock={session.binding.motion_clock}
+		jump={(time) => {
+			seekCrossing(time);
+			document.getElementById('motion-cloud')?.scrollIntoView({ block: 'center' });
+		}}
+	/>
 	<RouteTimeline legs={result?.legs} {span} {data} points={displayed} {stops} {ms} {seek} />
 </section>
 {#snippet stationReview()}
@@ -481,7 +488,7 @@
 <div class="panes">
 	<section class="card">
 		<div class="row head">
-			<h2>Point cloud</h2>
+			<h2 id="motion-cloud">Point cloud</h2>
 			<span class="push"></span>
 			<select aria-label="Scan window" bind:value={mode}>
 				<option value="auto">Auto · {frame.end - frame.start} ms</option>
@@ -513,7 +520,7 @@
 			bind:saved
 			{locked}
 			up={odometry?.normal}
-			storageKey={`motion-mount-v1:${session.session_id}:${session.start_ns}`}
+			storageKey={`motion-mount-v2:${session.sourceID}`}
 			bind:enabled={level}
 		/>
 		<p>Auto combines up to one second at a possible stop. Motion can smear the preview.</p>

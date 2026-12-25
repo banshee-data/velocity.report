@@ -126,7 +126,8 @@
 								}
 							: undefined,
 						stationChecks: automatic ? odometry.stations?.arms : undefined,
-						clock: 'session milliseconds',
+						clock: odometry.source.motion_clock,
+						unit: 'elapsed ms',
 						source: odometry.source,
 						voxel_m: odometry.voxel,
 						setting: odometry.setting,

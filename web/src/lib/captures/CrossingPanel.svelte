@@ -71,6 +71,9 @@
 				onchange={(e) => changeFit(e.currentTarget.value as CrossingMode)}
 			>
 				{#if review.outlines}
+					<option value="strong">Crossings + strongest outlines</option>
+					<option value="strict">Crossings + strict outlines</option>
+					<option value="exploratory">Crossings + broader outlines</option>
 					{#if review.outlines.edges}
 						{#if review.outlines.edges.model}
 							<option value="inferred">Road edges + park model (trial)</option>
@@ -78,9 +81,6 @@
 						<option value="combined">Outlines + road edges</option>
 						<option value="conservative">Outlines + strict road edges</option>
 					{/if}
-					<option value="strong">Crossings + strongest outlines</option>
-					<option value="strict">Crossings + strict outlines</option>
-					<option value="exploratory">Crossings + broader outlines</option>
 				{/if}
 				<option value="base">
 					{review.outlines ? 'Crossings only' : 'Turns + selected openings'}

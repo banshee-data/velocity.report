@@ -83,11 +83,34 @@ The overview uses the City and County of San Francisco
 Street files stay in the browser. OpenStreetMap tiles are off by default. Enabling them
 discloses the viewed map area to the tile provider. Scans and notes stay local.
 
+### Clocks and review queue
+
+The first visit reads the files to check their hashes and build a seek index. **PCAP receipt**
+opens the historical fits. **Pandar elapsed** appears only when the whole recording passes
+the [December timing checks](route-sensor-clock.md#two-clocks-one-set-of-returns). Sensor
+time starts at the first packet and counts elapsed microseconds across file boundaries.
+The calendar in the angled recording is years out. Never use it for UTC. A clock switch
+opens the whole recording. Periods use receipt time. The `t` parameter uses the active clock.
+
+Expand **Review queue**. Choose a leg end, the interval with the largest forward/reverse
+disagreement on a leg, a withheld miss or a timing flag to open its scan. Each end remains
+unverified until we have independent observations. The queue distinguishes a single control,
+weak geometry, missing checks and picks outside pose coverage. Checks are ordered by miss.
+A check between sweeps is interpolated after fitting, so it cannot split a solver edge.
+
+The receipt diagnostic lists up to 128 of the largest intervals of at least 40 ms and
+backwards steps. The threshold is two fifths of a nominal 100 ms sweep. It is a review
+filter and says nothing about the number of missing returns. Select the same event on
+either clock to see the corresponding window. The 260.684 ms receipt delay in the angled
+recording leads to 41.977 s on the receipt axis and 41.758 s on the sensor axis.
+The sequence continued through the delay. A gap alone never qualifies as a stop.
+
 ### Reading the timeline
 
 The green trace shows change between consecutive seconds. The blue trace counts occupied
 range cells relative to the busiest second in view. It measures angular coverage. Façade resolution needs
-separate checks. Grey bands have no usable packets. With few samples the change is unknown.
+separate checks. Grey bands mark missing data or unreliable receipt timing. A flagged second and either
+comparison touching it cannot count towards a stop. With few samples the change is unknown.
 
 The comparison averages ranges beyond 5 m per non-negative elevation ring and 0.4° azimuth
 cell. A cell matches when both means exist and differ by at most 3 cm. Divide matches by
@@ -103,6 +126,22 @@ the two odometry passes. Start the server with `VELOCITY_MOTION_REVIEW` set to t
 JSON file, or choose **Load odometry** in Motion review. The **Import** button in
 **Route draft** takes the separate file of saved picks. A session, period and custom
 range each retain their own draft.
+
+Use `VELOCITY_PANDAR_MOTION_REVIEW` for an independently computed sensor-time trajectory.
+Without one the sensor view still shows scans, timings and a separate draft. The existing
+[one-leg replay](route-sensor-clock.md) recorded aggregate checks only. Its raw directions
+disagreed by 11,325.12 m. The three-leg controls and fitted paths belong to receipt time.
+Re-establish the observations on sensor sweeps before using them on a new trajectory.
+
+For a new compact export, select `--clock pandar` or `--clock pcap` with
+`tools/route-slam/motion_review.py`. These select `sensor-85.json` and `grid-85.json`
+respectively under `config/experiments/route-slam/`. The export requires a full offline
+solve and a fresh output path. Omitting the option preserves the original receipt study.
+Version two records the ordered filenames, SHA-256 of every part, total bytes, exact
+receipt bounds, elapsed nanoseconds, recipe fingerprint and clock. The sensor version
+also records packet count and cadence. The original version is restricted to the grid-85
+receipt recipe in filename order. A different clock, recording or hash invalidates the
+review, even if duration and file sizes happen to agree.
 
 1. Select **Route & drift** to see the forward and reverse traces in local coordinates.
    A purple mark on the timeline starts a new leg after a clock break. Select a leg,
@@ -142,7 +181,8 @@ its results without access to the registration databases.
 candidate scan. Only repeated, distinct matches can supply positions and bearings.
 The reported percentage counts scoring points within 40 cm of a reference.
 
-With an empty draft, matched stations appear automatically. With existing picks, choose
+With an empty draft, matched stations appear automatically when there are no outline
+matches in range. With existing picks, choose
 **Use station matches**. Each station button identifies the source placement and its
 role. Select a withheld station to see the distance to the fitted route in **Route &
 drift**. A range can contain just the check and leave its anchors outside. Reset the
@@ -175,7 +215,10 @@ uncertainty. They cannot establish the location of a surveyed point.
 
 ### Building outlines
 
-With the [outline review](route-outlines.md) loaded, **Crossings + strongest outlines**
+With the [outline review](route-outlines.md) loaded, a fresh map fit opens on the
+strongest available set in range. Strict and broader sets are fallbacks in that order.
+Road trials require an explicit selection, including when inferred widths are present.
+**Crossings + strongest outlines**
 adds selected building matches. **Crossings only** restores the same controls used in
 the Sunset replay. The other two outline choices vary support and separation from a
 competing fit. All three compare against **Crossings only** in the selected time range.
@@ -232,7 +275,9 @@ odometry, fitted positions, controls and exports unchanged.
 ### Evidence and limits
 
 **Export JSON** preserves operator picks, the session and range, millisecond offsets,
-UTC times, coordinates, headings and labels. **Import** checks the session and bounds before
+coordinates, headings and labels. Only receipt picks carry UTC times. Each clock and exact
+recording has separate browser drafts and mount adjustments. Older unbound drafts stay in
+browser storage and are never silently reused. **Import** checks the source and bounds before
 replacing that browser's draft. To reopen a custom range, use its `segment_ms` values divided
 by 1,000. Without odometry the dashed lines show the order of observations.
 Drafts neither change clip locations nor register buildings in Gerardus.
@@ -241,7 +286,8 @@ See the [intersection checks](route-intersections-2026-12.md) before using a pic
 The read-only `GET /api/lidar/capture/motion?session_id=…` scans up to 24 hours of indexed
 Pandar40P files for per-second activity. The first read can take a while. The server keeps the
 last session's activity and classic PCAP seek offsets in memory. PCAPNG reads start at the
-file header. Adding `from_ms` and `to_ms` selects a half-open window of up to 1,000 ms.
+file header. The browser supplies `clock=pcap` or `clock=pandar` and the matching
+`source_id` for previews and configured odometry. Adding `from_ms` and `to_ms` selects a half-open window of up to 1,000 ms.
 The preview counts returns from 1 to 100 m and displays at most 90,000, sampled across the
 window. Sensor coordinates are rounded to centimetres for display. Rounding is no guarantee
 of accuracy. If a file changes, rescan its volume.

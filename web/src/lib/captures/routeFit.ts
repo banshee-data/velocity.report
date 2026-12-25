@@ -1,6 +1,6 @@
 import settings from '../../../../config/experiments/route-slam/anchor-fit.json';
 import { fromLocal, toLocal, wrapDegrees } from '#lib/align/pose.js';
-import type { CaptureSession } from '#lib/types/captures.js';
+import { matchesSource, type ReviewSession, type MotionSource } from './motionSource';
 import type { Anchor, Span, Cloud } from './motion';
 import { segment, stamp } from './motion';
 import { distance, optimise, radians, rotate, type Control, type Step } from './poseGraph';
@@ -16,7 +16,7 @@ export interface Odometry {
 	stations?: StationReview;
 	tracks: Track[];
 	normal: number[];
-	source: { start_ns: string; end_ns: string; captures: Record<string, string> };
+	source: MotionSource;
 	count: number;
 	duration: number;
 	voxel: number;
@@ -45,9 +45,10 @@ export interface RouteLeg {
 	drift: Drift[];
 }
 
-export function readOdometry(value: unknown, session: CaptureSession): Odometry {
+export function readOdometry(value: unknown, session: ReviewSession): Odometry {
 	const d = value as {
 		format: string;
+		config_sha256: string;
 		station_review?: unknown;
 		crossing_review?: unknown;
 		normal: number[];
@@ -60,15 +61,15 @@ export function readOdometry(value: unknown, session: CaptureSession): Odometry 
 		accepted: number;
 		legs: { samples: number[][] }[];
 	};
-	if (
-		!d ||
-		d.format !== 'motion-odometry-v1' ||
-		Number(d.start_ns) !== session.start_ns ||
-		Number(d.end_ns) !== session.end_ns ||
-		d.size_bytes !== session.size_bytes ||
-		Object.keys(d.captures ?? {}).length !== session.file_count
-	)
+	if (!matchesSource(d, session))
 		throw Error('Choose odometry from this recording. The clock or file set differs.');
+	// The existing station and crossing observations were timed from
+	// receipt-clock sweeps. A v2 pose file alone cannot re-time those labels.
+	if (
+		session.binding.motion_clock === 'pandar' &&
+		(d.station_review !== undefined || d.crossing_review !== undefined)
+	)
+		throw Error('Station and crossing reviews require the original receipt clock.');
 	const duration = segment(session).end;
 	const invalid = () => new Error('Invalid odometry. Check timestamps, gaps and pose counts.');
 	if (
@@ -132,7 +133,7 @@ export function readOdometry(value: unknown, session: CaptureSession): Odometry 
 		crossings,
 		tracks,
 		normal: d.normal,
-		source: { start_ns: d.start_ns, end_ns: d.end_ns, captures: d.captures },
+		source: session.binding,
 		count,
 		duration,
 		voxel: d.voxel_m,
@@ -252,11 +253,15 @@ export function reviewRoute(odometry: Odometry, span: Span, picks: Anchor[], sto
 				: end;
 		const times = new Set([start, end]);
 		for (const p of track.forward) if (p.ms > start && p.ms < end) times.add(p.ms);
+		// A check between sweeps must not split an odometry factor. Insert
+		// that display point only after solving on the original graph.
+		const checks = new Set<number>();
 		const snapped = new Map<number, Anchor>();
 		for (const pick of picks) {
 			if (pick.ms < left || pick.ms > right) continue;
 			const t = Math.max(start, Math.min(end, pick.ms));
 			if (snapped.has(t)) throw Error('Two picks fall on the same end sweep. Keep only one.');
+			if (pick.checkOnly && !times.has(t)) checks.add(t);
 			times.add(t);
 			snapped.set(t, pick);
 		}
@@ -266,7 +271,24 @@ export function reviewRoute(odometry: Odometry, span: Span, picks: Anchor[], sto
 			const pick = snapped.get(p.ms);
 			if (pick) marks.push({ index, pick });
 		});
-		const fit = optimise(path, marks);
+		let fit: RouteLeg['fit'];
+		if (!checks.size) fit = optimise(path, marks);
+		else {
+			const samples = path.filter((p) => !checks.has(p.ms));
+			const controls: Control[] = [];
+			samples.forEach((p, index) => {
+				const pick = snapped.get(p.ms);
+				if (pick && !pick.checkOnly) controls.push({ pick, index });
+			});
+			const solved = optimise(samples, controls);
+			if (solved) {
+				const expand = (steps: Step[]) => {
+					let j = 0;
+					return path.map((p) => (checks.has(p.ms) ? interpolate(steps, p.ms) : steps[j++]));
+				};
+				fit = { ...solved, raw: expand(solved.raw), fitted: expand(solved.fitted) };
+			}
+		}
 		const residuals = fit
 			? marks.map(({ pick, index }) => {
 					const v = toLocal(fit.origin, pick.lat, pick.lon),

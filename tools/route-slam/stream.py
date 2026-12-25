@@ -72,7 +72,8 @@ class SensorClock:
         arrival = rows["sec"].astype(np.int64) * 1000000 + rows["us"]
         seq = rows["seq"]
         if not self.packets:
-            self.anchor = arrival[0] - sensor[0]
+            self.first_sensor = sensor[0]
+            self.anchor = arrival[0] - self.first_sensor
             self.first_seq = int(seq[0])
         expected = np.arange(self.packets, self.packets + len(seq)) + self.first_seq
         if not np.array_equal(seq, expected % 2**32):
@@ -273,7 +274,10 @@ def accepted(directory, config, name, hashes, drops, *, timing=None, indexed=Fal
         else:
             yield previous, period, az, rpm, ranges
     if sensor and timing is not None:
-        timing.update(sensor.summary())
+        timing.update(
+            sensor.summary(),
+            elapsed_ns=str(int(sensor.last_sensor - sensor.first_sensor) * 1000),
+        )
 
 
 def track(directory, config, name, recipe):

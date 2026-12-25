@@ -14,18 +14,21 @@ import (
 	"time"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/capexport"
+	"github.com/banshee-data/velocity.report/internal/lidar/capindex"
 	"github.com/google/gopacket"
 	"github.com/google/gopacket/layers"
 	"github.com/google/gopacket/pcapgo"
 )
 
-func TestCaptureMotionAPI(t *testing.T) {
+func motionSession(t *testing.T, sensor bool) (*Server, string) {
+	t.Helper()
 	dir := t.TempDir()
 	f, err := os.Create(filepath.Join(dir, "run.pcap"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	writer := pcapgo.NewWriterNanos(f)
+	writer := pcapgo.NewWriter(f)
+	port := layers.UDPPort(2368)
 	if err := writer.WriteFileHeader(65535, layers.LinkTypeEthernet); err != nil {
 		t.Fatal(err)
 	}
@@ -38,21 +41,50 @@ func TestCaptureMotionAPI(t *testing.T) {
 	buf := gopacket.NewSerializeBuffer()
 	eth := &layers.Ethernet{SrcMAC: net.HardwareAddr{1, 2, 3, 4, 5, 6}, DstMAC: net.HardwareAddr{1, 2, 3, 4, 5, 7}, EthernetType: layers.EthernetTypeIPv4}
 	ip := &layers.IPv4{Version: 4, TTL: 64, Protocol: layers.IPProtocolUDP, SrcIP: net.IPv4(192, 0, 2, 1), DstIP: net.IPv4(192, 0, 2, 2)}
-	if err := gopacket.SerializeLayers(buf, gopacket.SerializeOptions{FixLengths: true}, eth, ip, &layers.UDP{SrcPort: 2368, DstPort: 2368}, gopacket.Payload(payload)); err != nil {
-		t.Fatal(err)
+	parts := 1
+	if sensor {
+		parts = 2
+		port = 2369
+		payload = append(payload, 0, 0, 0, 0)
+		binary.LittleEndian.PutUint16(payload[1248:], 600)
+		payload[1254] = 0x38
+		copy(payload[1256:], []byte{26, 12, 25})
 	}
-	n := len(buf.Bytes())
-	if err := writer.WritePacket(gopacket.CaptureInfo{Timestamp: time.Unix(1788000000, 0), CaptureLength: n, Length: n}, buf.Bytes()); err != nil {
-		t.Fatal(err)
+	for i := range parts {
+		if sensor {
+			binary.LittleEndian.PutUint32(payload[1250:], uint32(i*556))
+			binary.LittleEndian.PutUint32(payload[1262:], uint32(i))
+		}
+		if err := gopacket.SerializeLayers(buf, gopacket.SerializeOptions{FixLengths: true}, eth, ip, &layers.UDP{SrcPort: port, DstPort: port}, gopacket.Payload(payload)); err != nil {
+			t.Fatal(err)
+		}
+		n := len(buf.Bytes())
+		if err := writer.WritePacket(gopacket.CaptureInfo{Timestamp: time.Unix(1788000000, int64(i)*50000000), CaptureLength: n, Length: n}, buf.Bytes()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
 	ws := captureAPIServer(t, dir)
 	stubCaptureProber(t)
+	if sensor {
+		captureProber = func(string, int) (capindex.Extent, error) {
+			const start = 1788000000000000000
+			return capindex.Extent{FirstPacketNs: start, LastPacketNs: start + 50000000, UDPPort: int(port), PacketCount: 2}, nil
+		}
+	}
 	result := doRequest(t, ws, "POST", "/api/lidar/capture/scan", ws.handleCaptureScan)
 	id := result["roots"].([]any)[0].(map[string]any)["sessions"].([]any)[0].(map[string]any)["session_id"].(string)
+	return ws, id
+}
+
+func TestCaptureMotionAPI(t *testing.T) {
+	ws, id := motionSession(t, false)
 	target := "/api/lidar/capture/motion?session_id=" + id
+	if rec := periodRequest(ws, "GET", target+"&clock=pandar", "", ws.handleCaptureMotion); rec.Code != 409 {
+		t.Fatal("unvalidated axis")
+	}
 	for _, suffix := range []string{"&from_ms=0&to_ms=100", "", "&from_ms=0&to_ms=100"} {
 		rec := periodRequest(ws, "GET", target+suffix, "", ws.handleCaptureMotion)
 		if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
@@ -70,7 +102,7 @@ func TestCaptureMotionAPI(t *testing.T) {
 }
 
 func TestConfiguredMotionReview(t *testing.T) {
-	ws, id := scannedSession(t, "a.pcap")
+	ws, id := motionSession(t, true)
 	target := "/api/lidar/capture/motion?session_id=" + id + "&odometry=1"
 	get := func(url string, want int) string {
 		t.Helper()
@@ -92,7 +124,11 @@ func TestConfiguredMotionReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := rows[0]
-	valid := fmt.Sprintf(`{"format":"motion-odometry-v1","start_ns":"%d","end_ns":"%d","size_bytes":%d,"captures":{"a.pcap":"%s"}}`, *row.FirstPacketNs, *row.LastPacketNs, row.SizeBytes, strings.Repeat("a", 64))
+	idx := ws.motionReview.latest
+	if idx.Sensor == nil {
+		t.Fatal("missing sensor timeline")
+	}
+	valid := fmt.Sprintf(`{"format":"motion-odometry-v1","start_ns":"%d","end_ns":"%d","size_bytes":%d,"config_sha256":"%s","captures":{"run.pcap":"%s"}}`, *row.FirstPacketNs, *row.LastPacketNs, row.SizeBytes, receiptRecipe, idx.Source.Captures["run.pcap"])
 	put := func(data string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
@@ -103,13 +139,39 @@ func TestConfiguredMotionReview(t *testing.T) {
 	get(target, 409)
 	put(strings.Replace(valid, "start_ns", "other", 1))
 	get(target, 204)
-	put(strings.Replace(valid, "a.pcap", "b.pcap", 1))
+	put(strings.Replace(valid, "run.pcap", "b.pcap", 1))
+	get(target, 409)
+	put(strings.Replace(valid, idx.Source.Captures["run.pcap"], strings.Repeat("a", 64), 1))
 	get(target, 409)
 	put(strings.Replace(valid, "size_bytes", "wrong", 1))
 	get(target, 409)
 	put(valid)
 	if got := get(target, 200); got != valid {
 		t.Fatal(got)
+	}
+	t.Setenv("VELOCITY_PANDAR_MOTION_REVIEW", path)
+	sensor := target + "&clock=pandar"
+	get(sensor, 409)
+	get(sensor+"&source_id="+idx.ID, 409)
+	get(sensor+"&source_id="+idx.Sensor.ID+"&source_id="+idx.ID, 400)
+	base := strings.TrimSuffix(target, "&odometry=1") + "&clock=pandar"
+	get(base+"&clock=pcap", 400)
+	get(base+"&source_id="+idx.Sensor.ID, 200)
+	get(base+"&from_ms=0&to_ms=2", 400)
+	if !strings.Contains(get(base+"&from_ms=0&to_ms=1", 200), `"packets":2`) {
+		t.Fatal("sensor window used receipt time")
+	}
+	export := motionExport{MotionSource: idx.Sensor.Source, Timing: idx.Timing, Format: "motion-odometry-v2", Recipe: sensorRecipe}
+	data, err := json.Marshal(export)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(string(data))
+	get(sensor, 200)
+	get(target, 409)
+	for _, pair := range [][2]string{{"556000", "556001"}, {"pandar\"", "pcap\""}, {`"packets":2`, `"packets":3`}, {`parts":["run`, `parts":["bogus`}, {sensorRecipe, receiptRecipe}} {
+		put(strings.Replace(string(data), pair[0], pair[1], 1))
+		get(sensor, 409)
 	}
 }
 

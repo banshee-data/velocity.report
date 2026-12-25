@@ -1,13 +1,14 @@
 <script lang="ts">
-	import type { CaptureSession } from '#lib/types/captures.js';
+	import { reviewQuery, type ReviewSession } from './motionSource';
 	import { readOdometry, type Odometry } from './routeFit';
 
-	let { session, value = $bindable() }: { session: CaptureSession; value?: Odometry } = $props();
+	let { session, value = $bindable() }: { session: ReviewSession; value?: Odometry } = $props();
 	let loading = $state(false),
 		error = $state('');
 	let generation = 0;
-	async function load(s: CaptureSession, file?: File) {
+	async function load(s: ReviewSession, file?: File) {
 		const ticket = ++generation;
+		value = undefined;
 		loading = true;
 		error = '';
 		try {
@@ -17,13 +18,9 @@
 					throw Error('Select a compact motion review JSON under 16 MiB.');
 				raw = JSON.parse(await file.text());
 			} else {
-				const res = await fetch(
-					'/api/lidar/capture/motion?' +
-						new URLSearchParams({ session_id: s.session_id, odometry: '1' })
-				);
+				const res = await fetch('/api/lidar/capture/motion?' + reviewQuery(s) + '&odometry=1');
 				if (res.status === 204) return;
-				if (!res.ok)
-					throw Error('No usable server trajectory. Retry or load a motion review JSON.');
+				if (!res.ok) throw Error('The configured trajectory failed the recording or clock checks.');
 				raw = await res.json();
 			}
 			if (ticket === generation) value = readOdometry(raw, s);
@@ -48,7 +45,7 @@
 	{:else if value}<strong>
 			SLAM · {value.count.toLocaleString()} poses · {value.tracks.length} legs
 		</strong>
-	{:else}<span>Load odometry to fit the route to map picks.</span>{/if}
+	{:else}<span>No matching odometry on this clock. Scan review only.</span>{/if}
 	<label>
 		Load odometry<input
 			type="file"

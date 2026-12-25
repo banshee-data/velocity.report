@@ -47,7 +47,7 @@
 			const a = data[i];
 			if (!a) continue;
 			const x = fraction(i * 1000) * width;
-			if (!a.packets) {
+			if (!a.packets || a.gap) {
 				ctx.fillStyle = '#9aa5b2';
 				ctx.fillRect(x, 0, w, 66);
 				continue;
@@ -70,7 +70,7 @@
 		<i style="background:#5477ae"></i> Detail
 	</span>
 	<span><i style="background:#f3c56a"></i> Possible stop</span>
-	<span><i style="background:#9aa5b2"></i> No packets</span>
+	<span><i style="background:#9aa5b2"></i> Gap or missing packets</span>
 	{#if legs && legs.length > 1}<span><i style="background:#8d50aa"></i> SLAM reset</span>{/if}
 </div>
 <div class="timeline" bind:clientWidth={width}>

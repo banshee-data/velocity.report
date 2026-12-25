@@ -59,7 +59,7 @@ func TestMotionReviewAndSeek(t *testing.T) {
 			t.Fatal(err)
 		}
 		a := idx.Activity
-		if len(a) != 6 || a[0].Match != nil || a[1].Packets != 250 || a[1].Match == nil || *a[1].Match != 100 || a[2].Match == nil || *a[2].Match != 0 || a[3].Packets != 0 || a[4].Match != nil || a[5].Match != nil {
+		if len(a) != 6 || a[0].Match != nil || a[1].Packets != 250 || a[1].Match == nil || *a[1].Match != 100 || a[2].Match != nil || !a[2].Gap || !a[4].Gap || a[3].Packets != 0 || a[4].Match != nil || a[5].Match != nil {
 			t.Fatalf("unexpected activity: %+v", a)
 		}
 		start := origin.UnixNano() + sec
@@ -104,7 +104,7 @@ func TestMotionReviewErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, offset := range []int64{0, 24} {
-		if err := walk(ctx, file, offset, file.First, file.Last, nil); err == nil {
+		if err := walkSource(ctx, file, offset, file.First, file.Last, nil, nil, nil); err == nil {
 			t.Fatal("accepted malformed input")
 		}
 	}
@@ -116,7 +116,7 @@ func TestMotionReviewOverlapAndBrokenRecord(t *testing.T) {
 	}
 	file := reviewCapture(t, "disordered.pcap", writeClassic, []synthPacket{packet(10), packet(12), packet(11), packet(13)})
 	idx, err := MotionReview(context.Background(), []ReviewFile{file})
-	if err != nil || idx.Activity[1].Packets != 0 {
+	if err != nil || idx.Activity[1].Packets != 0 || !idx.Activity[2].Gap {
 		t.Fatal("unexpected backward time", err)
 	}
 	data, err := os.ReadFile(file.Path)

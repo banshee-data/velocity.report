@@ -199,3 +199,43 @@ fingerprints identify the [settings](../../../config/experiments/route-slam/) an
 | `angled.edges.motion.json`      | `d0a0109e041f2552f3e487e63eedfe74d5b005f2c61c59d74ef95666538fb808` |
 | `park-scores.json`              | `1ababeb6606352b546333901046b5d1675d8f04cb9d5c262bec4d2d3829eca75` |
 | `angled.park-edges.motion.json` | `775b1d782a1b3532772c284e961aee84b94f205b099b44a0d3288f89f918d6f2` |
+
+## Reviewing the two clocks
+
+Can the [Captures queue](motion-capture.md#clocks-and-review-queue) open the original
+comparison without applying it to a different sweep sequence? We opened **Review route**
+from Captures in a clean Chrome profile using the Svelte development server, the Go
+capture handlers and a temporary index. The six recording hashes matched the original
+85 cm control. The configured review matched the final SHA-256 above. This check reused
+the saved LiDAR increments and repeated the map fits in the browser.
+
+The default was the strongest outline set. Exports identified the same 25 withheld
+times and names in all four fits, all on leg three. At 742.579 s on the receipt clock,
+the 100 ms window contained 180 packets and 51,647 returns. The fitted distances from
+Park Presidio to the mapped Fulton crossing remained large.
+
+| Selected fit              | RMS over 25 (m) | Fulton miss (m) |
+| ------------------------- | --------------: | --------------: |
+| Strongest outlines        |           8.013 |          24.119 |
+| Outlines and mapped edges |           8.024 |          24.120 |
+| Outlines and strict edges |           8.013 |          24.119 |
+| Also inferred park widths |           8.463 |          28.161 |
+
+The [sensor clock study](route-sensor-clock.md) describes the input files and recipes.
+The browser index found 2,708,485 consecutive packets at 551–561 µs over 1,504.713140 s
+of sensor time. Eleven receipt intervals reached the display threshold of 40 ms. The
+260.684 and 58.818 ms intervals flagged the receipt timeline at 41.977 and 303.310 s
+from the first packet. Their sensor offsets were 41.758 and 303.290 s, to the preceding
+millisecond. These offsets use a different origin from the whole-second study table.
+
+Two temporary map controls and a third withheld position exercised the draft editor.
+Adding that check between sweeps left every existing fitted pose unchanged. Reloading
+reproduced the exported legs, controls and intervals. The sensor view had no matching
+trajectory or saved draft and rejected the receipt file on import. Returning to receipt
+time restored the draft. These were software checks with example coordinates.
+
+The sensor study retained no fitted pose archive. It measured 11,325.12 m of raw
+forward/reverse disagreement on one continuous leg. There is no sensor-time value
+for the 25-check comparison yet. Independent control on the early legs, in the park
+and at the ends is still missing. Keep both clocks out of global placement until a
+new fit has passed independent checks.
