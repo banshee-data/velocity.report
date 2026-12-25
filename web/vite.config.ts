@@ -47,7 +47,10 @@ export default defineConfig({
 				realpathSync(resolve('node_modules')),
 				// The shared scene player lives outside web/, so the dev
 				// server has to be allowed to read it.
-				realpathSync(resolve('../public_html/src/js'))
+				realpathSync(resolve('../public_html/src/js')),
+				// Offline street and shoreline context for motion review.
+				realpathSync(resolve('../public_html/src/geo')),
+				realpathSync(resolve('../config/experiments/route-slam/anchor-fit.json'))
 			]
 		},
 		// Every API route, LiDAR included, is on the main server. A scratch

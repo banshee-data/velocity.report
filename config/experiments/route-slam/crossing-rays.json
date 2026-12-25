@@ -1,0 +1,15 @@
+{
+  "leg": 3,
+  "intervals_s": [[305, 747], [1249, 1505]],
+  "heading_deg": -88,
+  "max_angle_deg": 25,
+  "min_side_m": [38, 55],
+  "max_side_m": 120,
+  "side_plane_m": [22, 39],
+  "height_m": [-1, 5],
+  "smooth_m": 3,
+  "min_separation_m": 36,
+  "support_m": 7,
+  "min_sweeps": 3,
+  "min_rays": 12
+}

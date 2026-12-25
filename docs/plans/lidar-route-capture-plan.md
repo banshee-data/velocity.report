@@ -336,10 +336,37 @@ before assigning observations to a building. Record the stop, lift, departure an
 times explicitly. Verify each corner by geometry, including the adjacent block as a control.
 The first Lombard interval selected a stop after departure. Keep the original clip name and
 the inferred intersection in separate fields until review.
+Use the [motion review fit](../lidar/operations/route-map-anchors-2026-12.md) to separate
+operator anchors from withheld crossings and report errors for each continuous leg.
+The [station search](../lidar/operations/route-station-checks.md) found no confirmed tie on
+the angled recording. At the next pass, record at least three recognisable station visits
+on one continuous leg. Reserve the middle crossing before fitting and check the measured
+offset to the moving sensor at that time.
+The [JFK and Sunset check](../lidar/operations/route-park-check.md) suggests where
+to collect these observations. Check the western park turns against controls at
+Transverse and farther down Sunset before accepting a location.
+The [Sunset crossing replay](../lidar/operations/route-sunset.md) found the largest
+withheld misses at Fulton and Santiago. Measure these two crossings separately and
+check the one-sided openings at Pacheco and Quintara on a return visit.
+The [station coverage check](../lidar/operations/route-station-corridor.md) found
+no overlapping placed station. Collect independently located scans between Cabrillo
+and Fulton and near Pacheco and Quintara. Keep the existing checks at Fulton, Rivera
+and Santiago out of the fit.
+The [building outline comparison](../lidar/operations/route-outlines.md) reduced the
+root mean square miss from 8.95 to 8.01 m. Only 12 of 25 checks improved. Keep the
+original crossing fit for comparison. On the next pass, time the Fulton turn and
+locate independent checks on both earlier legs and between Fulton and Sunset.
+The [road edge comparison](../lidar/operations/route-edges.md) found no reliable kerb tie at
+Fulton. Inferred widths raised the miss there by 4.04 m. Keep the outline fit for review.
+Measure both road boundaries, island tips, crossing times and the sensor height above level
+ground on a repeat pass. Reserve independent checks along JFK before testing more widths.
 
 The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered the
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence
 before fitting motion, and retain receipt times to diagnose transport delays.
+The [Captures check](../lidar/operations/route-edges.md#reviewing-the-two-clocks) keeps
+the fitted receipt legs and sensor scans separate. Repeat the vertical fit on the sensor
+sequence and collect independent control before assessing global placement.
 
 1. Select a short frontage with stable wall planes, recesses, projections and blank controls.
    Measure independent check points, step depths, edges and heights. Include targets at 10, 20

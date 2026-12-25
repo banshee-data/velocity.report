@@ -72,7 +72,8 @@ class SensorClock:
         arrival = rows["sec"].astype(np.int64) * 1000000 + rows["us"]
         seq = rows["seq"]
         if not self.packets:
-            self.anchor = arrival[0] - sensor[0]
+            self.first_sensor = sensor[0]
+            self.anchor = arrival[0] - self.first_sensor
             self.first_seq = int(seq[0])
         expected = np.arange(self.packets, self.packets + len(seq)) + self.first_seq
         if not np.array_equal(seq, expected % 2**32):
@@ -273,12 +274,14 @@ def accepted(directory, config, name, hashes, drops, *, timing=None, indexed=Fal
         else:
             yield previous, period, az, rpm, ranges
     if sensor and timing is not None:
-        timing.update(sensor.summary())
+        timing.update(
+            sensor.summary(),
+            elapsed_ns=str(int(sensor.last_sensor - sensor.first_sensor) * 1000),
+        )
 
 
-def process(directory, config, name, out, recipe):
-    if any((out / f"{name}.{ext}").exists() for ext in ("npz", "json")):
-        raise FileExistsError(name)
+def track(directory, config, name, recipe):
+    """Solve in memory so compact review exports need no intermediate archive."""
     stride = config["stride"]
     hashes, drops, scans, times, saved, dense = {}, Counter(), [], [], [], []
     timing = {}
@@ -315,17 +318,23 @@ def process(directory, config, name, out, recipe):
     )
     if timing:
         report["pandar_timing"] = timing
+    return report, dict(
+        times=times,
+        forward=fwd,
+        reverse=rev,
+        periods=np.array([s[3] for s in scans]),
+        saved=np.array(saved),
+        dense=np.concatenate(dense),
+        offsets=np.cumsum([0] + list(map(len, dense))),
+    )
+
+
+def process(directory, config, name, out, recipe):
+    if any((out / f"{name}.{ext}").exists() for ext in ("npz", "json")):
+        raise FileExistsError(name)
+    report, data = track(directory, config, name, recipe)
     with (out / f"{name}.npz").open("xb") as f:
-        np.savez_compressed(
-            f,
-            times=times,
-            forward=fwd,
-            reverse=rev,
-            periods=[s[3] for s in scans],
-            saved=saved,
-            dense=np.concatenate(dense),
-            offsets=np.cumsum([0] + list(map(len, dense))),
-        )
+        np.savez_compressed(f, **data)
     report["poses_sha256"] = digest(out / f"{name}.npz")
     with (out / f"{name}.json").open("x") as f:
         json.dump(report, f, indent=2, allow_nan=False)

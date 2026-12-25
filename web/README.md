@@ -73,6 +73,46 @@ failed site request stays visible so missing data is distinguishable from an emp
 Record approvals in VelocityVisualiser. See the
 [survey lane approval review](../docs/lidar/operations/survey-lane-approval-review.md).
 
+### Motion review
+
+In **LiDAR → Captures**, expand a session and choose **Review route**. After a motion pass, each
+amber period opens that segment directly. **Set range** lets you choose your own ends in session
+seconds. **Start**, **End** and the stop buttons move both panes to the same time. Scrub the
+timeline or step through the cloud in 100 ms increments.
+
+The [review queue](../docs/lidar/operations/motion-capture.md#clocks-and-review-queue) links
+provisional ends, drift, checks and packet delays to the source scan. The strongest available
+outline set opens first in a fresh map fit. Select inferred edges explicitly. Receipt and validated
+sensor time keep distinct drafts and trajectories. See the
+[six-part browser check](../docs/lidar/operations/route-edges.md#reviewing-the-two-clocks).
+
+Click the map to place the sensor, set the bearing of +Y clockwise from north and save the point.
+Mark a stop or intersection if you recognise one. **Load local streets** accepts one or more
+Gerardus street tiles from `data/streets/l13`. The built-in overview needs no network. See
+[reviewing a moving capture](../docs/lidar/operations/motion-capture.md#reviewing-a-moving-capture)
+for how the timeline works and what an exported draft can establish.
+
+**Route & drift** compares the forward and reverse LiDAR traces. Load the local odometry export,
+mark two positions per leg and withhold another crossing for a check. See
+[fitting the route](../docs/lidar/operations/motion-capture.md#fitting-the-route) and the
+[angled capture replay](../docs/lidar/operations/route-map-anchors-2026-12.md).
+
+A [station review](../docs/lidar/operations/motion-capture.md#gerardus-stations) can also supply
+matched Gerardus scans and withheld sites. Expand **Session search results** to jump to a rejected
+match. A rejected location never enters the fit.
+
+The [street crossing review](../docs/lidar/operations/motion-capture.md#street-crossings) compares a
+fit to the park turns with one that also uses approach turns and selected Sunset crossings. Select
+any timed intersection to see its scan and map separation. Load the
+[building outline review](../docs/lidar/operations/route-outlines.md) to compare three selections of
+building matches against the same withheld crossings. Expand **Compare** to jump to a check, or
+select a violet anchor to inspect the nearby footprints.
+
+The [road edge comparison](../docs/lidar/operations/route-edges.md) adds mapped kerbs, islands and a
+separate park trial using assumed widths. The table keeps all four distances for each check.
+[Road level and height](../docs/lidar/operations/motion-capture.md#road-level-and-height) lets you
+inspect the detected plane and save a local adjustment for a near-level recording.
+
 ### SLAM route debug
 
 Open **SLAM route debug** at `/app/lidar/slam`. Choose the folder written by Gerardus `slam run` and

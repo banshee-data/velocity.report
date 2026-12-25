@@ -1,0 +1,1 @@
+- Replayed the [angled drive through the park and along Sunset](../../lidar/operations/route-sunset.md). Captures gained a comparison of the park turns alone with additional controls, 25 withheld crossing checks and a separate view of the approach. The last two Sunset checks showed drift beyond Ortega.

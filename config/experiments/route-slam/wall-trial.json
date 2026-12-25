@@ -1,0 +1,5 @@
+{
+  "walls_sha256": "bb058cb650174802ff296c812d5586da3f340f7896e6d70822659dfffafe6e60",
+  "min_separation": 1.0,
+  "cutoffs_s": {"early": 1473, "all": 1505}
+}

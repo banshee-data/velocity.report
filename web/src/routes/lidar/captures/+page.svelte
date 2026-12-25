@@ -1229,6 +1229,14 @@
 										/>
 										<Button size="sm" variant="outline" on:click={saveLabel}>Save name</Button>
 										<span class="flex-1"></span>
+										<!-- eslint-disable svelte/no-navigation-without-resolve -->
+										<a
+											class="text-primary text-sm font-semibold hover:underline"
+											href={`${resolve('/lidar/captures/motion')}?session=${encodeURIComponent(s.session_id)}`}
+										>
+											Review route →
+										</a>
+										<!-- eslint-enable svelte/no-navigation-without-resolve -->
 										{#if sessionJob}
 											<span class="text-xs text-amber-700">
 												motion pass {sessionJob.state}{sessionJob.detail
@@ -1274,18 +1282,21 @@
 																{#if pc?.located}<span title="Located">📍</span>{/if}
 															</button>
 														{:else}
-															<span
-																class="rounded border border-amber-300 bg-amber-50 px-2 py-1 font-mono text-xs text-amber-800"
+															<!-- eslint-disable svelte/no-navigation-without-resolve -->
+															<a
+																href={`${resolve('/lidar/captures/motion')}?${locateQuery(s.session_id, p.period_id)}`}
+																class="rounded border border-amber-300 bg-amber-50 px-2 py-1 font-mono text-xs text-amber-800 hover:border-amber-700"
 																title="{formatClock(p.start_ns, true)} → {formatClock(
 																	p.end_ns,
 																	true
-																)} · the sensor was moving, so no clip includes this period"
+																)} · Review this motion segment on the map"
 															>
 																{p.label}
-																<span class="opacity-60">
+																<span class="opacity-70">
 																	{formatDuration(p.duration_ns / 1_000_000_000)}
-																</span>
-															</span>
+																</span> ↗
+															</a>
+															<!-- eslint-enable svelte/no-navigation-without-resolve -->
 														{/if}
 														{#if p.type === 'static' && expandedSessionId}
 															<!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -1302,8 +1313,8 @@
 											</div>
 											<p class="text-surface-content/40 mt-1 text-xs">
 												Select static periods to make clips from them: one clip per period, or one
-												per run of periods with no motion between them. Motion is never part of a
-												clip.
+												per run of periods with no motion between them. Open an amber motion segment
+												to review its route and stops.
 											</p>
 
 											<!-- Clips from the selected periods -->

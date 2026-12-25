@@ -169,3 +169,49 @@ def test_archive_uses_identical_timing_and_leaves_inputs_alone(tmp_path, monkeyp
         np.testing.assert_allclose(data["periods"], 0.1, atol=1e-6)
     for filename, sha in report["captures"].items():
         assert stream.digest(tmp_path / filename) == sha
+
+
+def test_compact_export_binds_ordered_parts_and_exact_axis(tmp_path, monkeypatch):
+    import motion_review as m
+    from replay import digest
+    from stream import batches
+
+    cfg = fixture(tmp_path)
+    config = Path(__file__).resolve().parents[2] / "config/experiments/route-slam"
+    paths = sorted(tmp_path.glob("*.pcap"))
+
+    def track(directory, params, name, recipe):
+        timing, hashes = {}, {}
+        report = dict(captures=hashes, config_sha256=recipe)
+        if params.get("motion_clock") == "pandar":
+            list(accepted(directory, cfg, name, hashes, Counter(), timing=timing))
+            report["pandar_timing"] = timing
+        else:
+            list(batches(paths, hashes))
+        return report, {}
+
+    monkeypatch.setattr(m, "track", track)
+    monkeypatch.setattr(m, "floor_axis", lambda *_: (np.array([0.0, 0.0, 1.0]), 1))
+    monkeypatch.setattr(m, "samples", lambda *_: [])
+    monkeypatch.setattr(m, "evaluate", lambda *_: ([], {}))
+
+    def run(clock):
+        out = tmp_path / f"{clock}.json"
+        m.replay(config, tmp_path, out, clock)
+        return json.loads(out.read_text())
+
+    sensor, receipt, original = run("pandar"), run("pcap"), run(None)
+    assert sensor["format"] == receipt["format"] == "motion-odometry-v2"
+    assert original["format"] == "motion-odometry-v1"
+    assert "motion_clock" not in original
+    assert sensor["parts"] == receipt["parts"] == [p.name for p in paths]
+    assert sensor["captures"] == receipt["captures"] == original["captures"]
+    assert sensor["motion_clock"] == "pandar" and receipt["motion_clock"] == "pcap"
+    assert sensor["config_sha256"] == digest(config / "sensor-85.json")
+    assert receipt["config_sha256"] == digest(config / "grid-85.json")
+    assert sensor["elapsed_ns"] == "332778000"
+    assert receipt["elapsed_ns"] == "260000000"
+    assert sensor["start_ns"] == receipt["start_ns"]
+    assert sensor["end_ns"] == receipt["end_ns"]
+    with pytest.raises(ValueError, match="Wrong motion clock"):
+        run("bad")

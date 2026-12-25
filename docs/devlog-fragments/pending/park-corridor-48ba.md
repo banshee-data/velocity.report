@@ -1,0 +1,1 @@
+- Added park roads to a separate [JFK and Sunset check](../../lidar/operations/route-park-check.md). The angled drive fitted the three connecting turns locally. Competing placements and drift farther away kept the proposed route out of the accepted anchors.

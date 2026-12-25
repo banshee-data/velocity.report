@@ -175,6 +175,22 @@ The [full PDF is available at banshee-data.com](https://banshee-data.com/velocit
 | **p-Capture**        | Record wired Pandar40P packets on iPhone and iPad, recover interrupted recordings, and inspect PCAP arrival rates. [p-Capture guide](tools/ipad-capture/README.md)                                                      |
 | **SF driving game**  | Explore the measured city in `/sf/`, collect intersection emojis against the clock, and see recorded traffic and speed histograms near survey sites -> [driving game](docs/ui/sf-driving-view.md)                       |
 
+In Captures, [review a motion segment](web/README.md#motion-review) alongside an offline map,
+inspect possible stops and save a draft of the route's ends and intermediate positions.
+The [angled replay](docs/lidar/operations/route-map-anchors-2026-12.md) uses these picks
+as optional map constraints and checks the resulting route at withheld crossings.
+The [station search](docs/lidar/operations/route-station-checks.md) compares moving scans
+with placed Gerardus captures and keeps rejected locations off the map.
+The [JFK and Sunset check](docs/lidar/operations/route-park-check.md) compares the
+recorded turns with the park roads and shows how far the fit holds.
+The [Sunset replay](docs/lidar/operations/route-sunset.md) adds timed crossings to
+Captures and compares drift at withheld intersections before and after the park.
+The [station coverage check](docs/lidar/operations/route-station-corridor.md) tests
+the fitted route near Fulton and south of Ortega, with a separate wall comparison.
+The [building outline comparison](docs/lidar/operations/route-outlines.md) covers all three
+legs of the angled drive and shows where the extra anchors helped or hurt at 25 crossings.
+The [road edge comparison](docs/lidar/operations/route-edges.md) tests mapped kerbs and
+islands, then inferred boundaries through the park. Both trials increased the overall miss.
 The web app includes a [SLAM route debugger](web/README.md#slam-route-debug) for reviewing
 Gerardus trajectories, handovers and mapped wall coverage by height.
 The [offline motion replay](docs/lidar/operations/offline-motion-tracking.md) uses those timed

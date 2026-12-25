@@ -1,0 +1,11 @@
+{
+  "position_m": 2,
+  "bearing_deg": 5,
+  "translation_m_per_sqrt_m": 0.08,
+  "yaw_deg_per_sqrt_m": 0.08,
+  "min_step_m": 0.01,
+  "min_baseline_m": 10,
+  "iterations": 8,
+  "endpoint_slack_ms": 500,
+  "max_step_ms": 350
+}

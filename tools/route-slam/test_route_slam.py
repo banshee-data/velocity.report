@@ -733,3 +733,36 @@ def test_compare_start_requires_same_full_recovery_and_manifest(tmp_path, monkey
     export.write_text("changed")
     with pytest.raises(ValueError, match="Different Lombard"):
         recovery.compare_start(cfg, tmp_path, tmp_path, None, tmp_path)
+
+
+def test_motion_review_binds_clock_and_preserves_resets(tmp_path):
+    import struct
+    from motion_review import legs, packet_clock
+
+    capture = tmp_path / "a.pcap"
+    capture.write_bytes(
+        bytes(24)
+        + b"".join(
+            struct.pack("<II", t, 5544) + bytes(PACKET.itemsize - 8) for t in (100, 110)
+        )
+    )
+    assert packet_clock(capture) == 100005544000
+    assert packet_clock(capture, True) == 110005544000
+    data = dict(times=np.array([0.78, 0.88, 1.6, 1.7]), periods=np.full(4, 0.1))
+    rows = [dict(first=i, last=i + 1, settings={"walls-30": {}}) for i in [0, 2]]
+    traces = {
+        f"{i}_walls-30_{direction}": np.array(
+            [[3.0, 2.0, 1.0, 0.0], [4.0, 2.0, 1.0, 0.1]]
+        )
+        for i in [0, 2]
+        for direction in ["forward", "reverse"]
+    }
+    out = legs(data, rows, traces, 0.58, "walls-30")
+    assert len(out) == 2
+    assert out[0]["samples"][0] == [300, 3, 2, 0, 200, 3, 2, 0]
+    assert out[1]["samples"][0][0] == 1120
+    with pytest.raises(ValueError, match="Too few"):
+        legs(data, rows, {}, 0.58, "walls-30")
+    data["times"][1] = 0.78
+    with pytest.raises(ValueError, match="monotonic"):
+        legs(data, rows, traces, 0.58, "walls-30")

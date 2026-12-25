@@ -1,0 +1,17 @@
+{
+  "combined_sha256": "d0a0109e041f2552f3e487e63eedfe74d5b005f2c61c59d74ef95666538fb808",
+  "roads": ["PARK PRESIDIO BLVD", "PARK PRESIDIO BYPASS DR", "CROSSOVER DR", "TRANSVERSE DR", "JOHN F KENNEDY DR", "CHAIN OF LAKES DR", "MARTIN LUTHER KING JR DR"],
+  "interval_s": [672, 1246],
+  "half_widths_m": [5, 7, 9, 11, 13],
+  "window_m": 180,
+  "step_m": 90,
+  "min_spacing_m": 180,
+  "min_test_fraction": 0.18,
+  "min_cross_fraction": 0.006,
+  "min_separation": 1.015,
+  "pose_agreement_m": 1.5,
+  "min_side_fraction": 0.12,
+  "voxel_m": 0.35,
+  "wall_distance_m": 0.75,
+  "arm": {"wide": [0.65, 0.85, 1, 30], "fine": [0.4, 0.55, 1, 30]}
+}

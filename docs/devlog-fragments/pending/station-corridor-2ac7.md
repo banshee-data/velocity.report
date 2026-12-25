@@ -1,0 +1,1 @@
+- [Checked the angled route against Gerardus stations](../../lidar/operations/route-station-corridor.md) around Fulton and south of Ortega. None of 6,840 comparisons qualified. Four provisional wall positions reduced the miss at Santiago, but using only the first two made it worse. Both trials stayed separate from the original fit.

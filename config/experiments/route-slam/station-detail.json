@@ -1,0 +1,7 @@
+{
+  "arms": ["stations", "stations-high"],
+  "offsets": [-10, -5, 5, 10],
+  "max_step_s": 0.15,
+  "session": "last",
+  "grid": "grid-85"
+}

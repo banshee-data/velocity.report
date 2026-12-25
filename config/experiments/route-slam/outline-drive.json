@@ -1,0 +1,16 @@
+{
+  "window_m": 140,
+  "step_m": 70,
+  "min_sweeps": 8,
+  "exclude_ms": 2000,
+  "max_seed_gap_ms": 500,
+  "tile_margin_m": 420,
+  "minimum_ranges": [[0, 12], [672, 25], [750, 16], [1246, 42]],
+  "early": {
+    "moving_yaw_deg": 10,
+    "arm": {
+      "wide": [1, 0.8, 1, 145],
+      "fine": [0.5, 0.5, 1, 145]
+    }
+  }
+}
