@@ -1485,9 +1485,78 @@ the higher count of the Broadway candidates and too few repeated columns to
 establish a placement. This screen corroborates neither a wall plane nor a
 road edge. Hold both placements until separated fixed controls discriminate
 the alternatives. Fresh Arrow readback returned zero accepted scans and zero
-crossing rows at Broadway–Steiner and Union–Webster. The comparison receipts,
-bounded tree extract and source fingerprints are on the attached LiDAR volume
-under `work/survey-registration-review-20261214/competing-site-controls-20261225`.
+crossing rows at Broadway–Steiner and Union–Webster.
+
+#### Frozen inputs for the street-tree comparison
+
+The DataSF extract came from [Public Works Street Tree Inventory](https://data.sf.gov/City-Infrastructure/San-Francisco-Street-Tree-Inventory/tkzw-k3nq),
+dataset `tkzw-k3nq`, retrieved on 25 December 2026 UTC. The API selected
+`treeid,latitude,longitude,mapdbh,siteinfo,planteddate` with a limit of 4,000.
+The filter was latitude 37.7935 through 37.7980 and longitude −122.4374 through
+−122.4328, inclusive. The saved 466-row JSON response has SHA-256
+`eb89c69f356351121769813841a45cbb4b39c031b9884c9a022960cb09d7b231`.
+The screen skipped rows without coordinates and rows whose `siteinfo`
+contained “stump”, ignoring case.
+
+| Original capture label | Clip ID                                | Source PCAP SHA-256                                                | First LiDAR packet arrival UTC |
+| ---------------------- | -------------------------------------- | ------------------------------------------------------------------ | ------------------------------ |
+| Union–Webster          | `4c457c8d-6982-44b8-851c-f01f3bc019f1` | `adc5ccab04e97786700cb516cb8055ab9a5f06e03c9991a2a98158caca3199ea` | 2026-12-10 01:48:53.872853     |
+| Broadway–Steiner       | `0968289a-a5ce-44c3-917a-bc24486f5998` | `348432b8b3022270a657385103fc07ee585d1b61c36e19c20aa9036e0d861f90` | 2026-12-10 01:21:20.862182     |
+
+The held-out packet windows were 480.0–490.3 s and 960.0–970.3 s, inclusive,
+on the PCAP arrival clock measured from the first packet matching UDP port 2369.
+The static scan input uses the first 10.0 s of the extractor’s decoded-point
+scan clock for each window and a 0.10 m voxel. The 0.3 s
+loop contributes no points to the static inputs. The extraction logs
+preserve these settings. The settled inputs use the background exporter’s
+first nonempty settled snapshot rule and 0.09 m voxels. The exporter falls
+back to the first nonempty background if the replay has no settled snapshot.
+The export records the full source rotation interval and does not carry the
+selected snapshot timestamp.
+
+| Original capture | Settled replay run                     | Source VRLOG SHA-256                                               | Source rotation interval (Unix ns)          |
+| ---------------- | -------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| Union–Webster    | `4626e162-12f6-4999-9f85-26e6399ff387` | `a558e91347816d9bc026353ff4e392e99d67e21dae6e36c7877e4c90b29fbb47` | `1796867333872798330`–`1796868994679403330` |
+| Broadway–Steiner | `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a` | `38549dcaf3fbdb23ab8552bb59ce6ea45a10acf3ce9140c96297ea0bde25d3f2` | `1796865680862127330`–`1796867175770344330` |
+
+The exact comparison inputs were ASCII sensor-frame XYZ points in metres.
+
+| Original capture | Scan input         |  Points | ASCII input SHA-256                                                |
+| ---------------- | ------------------ | ------: | ------------------------------------------------------------------ |
+| Union–Webster    | Settled background |  43,887 | `39dd1c0848fd8eb51a8dde2e24f942aa8d53cb0b8fab03a33ecdf0c213e1dc4d` |
+| Union–Webster    | Held-out 480 s     | 161,373 | `bdf4987aa78efd65385ee95a2b960115246626e55740e0ecf687a876ea668a35` |
+| Union–Webster    | Held-out 960 s     | 141,289 | `babcd2109c547b19af807fe8c0e636bacc17d0a297e38fba3aea395a88ba6459` |
+| Broadway–Steiner | Settled background |  44,326 | `6b3554a1e4b5e1dacf3de941c7b0300bb8ffb5e2374d128f234c2f141c57dd29` |
+| Broadway–Steiner | Held-out 480 s     | 148,248 | `b92cd02fe935e4fac502bdc274eb7254c1ec41ee04d5fb76c644c0427634192c` |
+| Broadway–Steiner | Held-out 960 s     | 143,941 | `f98a8b20f92d84031968080defca4994909c8832961ac92eb3792a01ec5d30e5` |
+
+Each receipt supplies one `coarse` result. The comparison transforms sensor XY
+with that result’s yaw and horizontal translation into its local WGS84 tangent
+plane. Translation is east and north in metres. Yaw is the angle of the sensor’s
+positive X axis, measured counterclockwise from east toward north in degrees.
+The transform hashes use ASCII bytes of the Python 3.12 JSON array
+`[origin_lat_deg, origin_lon_deg, east_m, north_m, yaw_deg]` with compact
+separators and no trailing newline. The values come from
+`direct.origin`, the first two entries of `direct.best.xyz` and `direct.best.yaw`.
+The comparison uses sensor Z for column selection.
+
+| Candidate         | Coarse fit receipt SHA-256                                         | Applied 2D transform SHA-256                                       |
+| ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Union–Fillmore    | `9208edefe84b440cf41bd70186ea72b10d580ee0f8f83b112155a0a255dc6169` | `ea1f02a93fb150e0493e6baff7d752b83c858ac39c16b252067e015f9104af74` |
+| Union–Webster     | `33f22e8abf4639ad681a4fd02261af27e1c24dd7ad1ceebab6df42085897b152` | `77b502f1e0812a5a6a0bb2cb49581361fefcefb99db24bfc26a784b857d1e0c3` |
+| Broadway–Steiner  | `1c40b03895d8761b22fa436dbd390103b5f16c26b59b710d9d81d8641f33c3ef` | `e6f3f96359520e6ae0c78911326577e5bb9d268fd8f6f9bb57788d2d934134d0` |
+| Broadway–Fillmore | `3f411419c336ab2f639212c3acc190dcf8becaa08e9df539d77e7b87b3db2918` | `69edb8ad26d272be903bc73e037c4fb0e5ba6bc479280aeb86bccd41652b51c9` |
+
+The comparison script SHA-256 is
+`5d4c1dd7eb8cf6647146df824e19599977a655e07c93cbe531f39c71c31bec0d`.
+It ran with Python 3.12.13, NumPy 2.4.6 and SciPy 1.17.1, with comparison
+settings defined in the script. The four fit receipts share configuration SHA-256
+`e9578a1859fab72b830b14d304fcf6b91bc5cee34d781a7ed6013dcb8ef632a8`.
+The settled VRLOG build commit was
+`caa4b62dc2e64b50ee936a5b78a371aaca729594` and the effective configuration SHA-256
+was `247a4a648fa76ddd120d8a0a09a53bf5562571afb7c7777f133cc2121e9bd90b`
+for both captures. The held-out logs do not identify the extractor binary.
+The raw inputs and receipts are retained offline.
 
 ### Scott–Clay pre-bump check
 
