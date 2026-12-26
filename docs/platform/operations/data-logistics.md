@@ -14,6 +14,9 @@ Before an unattended build, new checkout, or replay, use the
 to check peak growth on each destination. The picker and the growth report are separate
 tools and do not enforce those limits.
 
+For a sealed batch of optional files, use the [archive review](archive-review.md). It runs
+a read-only rsync preview and leaves every source in place.
+
 ## Quick start
 
 ```bash

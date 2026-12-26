@@ -1,0 +1,1 @@
+- Added a [read-only archive review](../../platform/operations/archive-review.md) for Hydra and Arrow. A local restore drill caught two ways a successful rsync exit could conceal missing or extra files. The review checks the full file list and keeps eviction separate.

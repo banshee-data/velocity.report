@@ -1287,6 +1287,7 @@ PYTHON_TEST_PATHS = \
 	tools/s2-archive/test_merge_clip_sites.py \
 	tools/sf-drive/test_bake_city_drive.py \
 	tools/podcast-transcribe/test_podcast_transcribe.py \
+	tools/data-logistics/test_archive_review.py \
 	tools/data-logistics/test_data_logistics.py \
 	tools/data-logistics/test_preflight.py \
 	tools/data-logistics/test_growth.py
