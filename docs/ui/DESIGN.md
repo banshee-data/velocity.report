@@ -9,6 +9,9 @@
 This guide keeps the web UI, macOS visualiser, and reports legible as parts of one system. It sets
 the rules that prevent a familiar chart from changing its meaning merely because it changed rooms.
 
+Use the proposed [Skydive operator usability review](skydive-operator-usability-review.md) for a
+future timed walkthrough of the web and native diagnostic workflows.
+
 ## 1. One strict goal
 
 Design for **operational clarity and cross-platform comparability**.

@@ -1,0 +1,1 @@
+- Wrote a [future Skydive usability review script](../../ui/skydive-operator-usability-review.md) covering registration, native geometry editing, synthetic approach metrics, tracker identity, and evidence handoff, with timing and safety gates; no review run or implementation took place.
