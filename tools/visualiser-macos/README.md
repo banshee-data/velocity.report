@@ -108,6 +108,10 @@ The six end counts cover the first and last approach scans, the delayed pair
 and the final two scans. Compare the narrowest width and height with the
 support limits. If support fails, the delayed errors remain visible and the
 surface motion errors stay blank.
+The [queue controls](../../docs/lidar/operations/passage-queue-controls.md)
+pair a continuous follower with a separate leader and keep the withheld
+observations for verification. Their simulated cuts use the same shadow
+policy. The report explains how to locate the original rotations in VV.
 
 ### Labelling tracks
 
