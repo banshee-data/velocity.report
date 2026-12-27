@@ -393,7 +393,31 @@ and Send are hidden when the server's `GetServerInfo` says `supports_lane_fields
 run's field and the live layer still draw.
 
 The run's field and the site's are read when the section opens and again whenever the open run or
-the site changes; ↻ reads them again on demand.
+the site changes. The refresh button reads them again on demand. While Visualiser is reading the
+open recording's field, Send is unavailable. Switching recordings discards a late field from the
+earlier run.
+
+The run field request uses `progress=1` to keep the connection active through a long recording
+read. The server flushes JSON whitespace every ten seconds until the standard field is ready.
+After a flush, a build failure arrives as JSON with its original `status` and `error`. A request
+that ends before the first flush uses the ordinary HTTP status. The field still counts the same
+observed tracks for the requested run and interval.
+
+#### Bryant replay timing
+
+The September 3 Embarcadero–Bryant run `248883d2-d569-44f9-83f1-8ed74846f20d`
+contains 13,625 rotations and 46 background snapshots. The VRLOG fingerprint is
+`3730da50fd91b1d0724c5f71745d1c5cb80e19c9444fbd29127a3114de053d35`.
+The loopback server returned the whole-run field in 77.1 s with the original reader. Visualiser
+timed out first. A subsequent timed read spent 90.4 s on the recording and 1.0 s on the raster.
+Skipping point decoding took 79.1 s to read, and seeking past the point arrays took 62.2 s.
+Those timings reflect the local storage and a single run. Both alternatives exceeded the
+application's idle timeout and were set aside. Using the progress response, the macOS Foundation
+client received the same whole-run field after 70.6 s with a 20 s idle timeout. The server verified
+the payload byte for byte against the original response after removing the progress whitespace.
+The reference response used `k=5`, contains 1,456 counted tracks and
+62,351 cells and has SHA-256
+`7435c017d3453fd0523c286c58d86fca33fe7bd917ae100c75dec92e5f614a6e`.
 
 ### Proposals: approve, reject, reopen
 

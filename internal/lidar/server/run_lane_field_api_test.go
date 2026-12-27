@@ -1,9 +1,12 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	coredb "github.com/banshee-data/velocity.report/internal/db"
 	"github.com/banshee-data/velocity.report/internal/lidar/l8analytics"
@@ -213,5 +217,93 @@ func TestRunLaneFieldRouteReadsTheRecording(t *testing.T) {
 	unmounted := &Server{db: testDB, vrlogSafeDir: filepath.Join(safe, "not-mounted")}
 	if rec := getLaneField(unmounted, http.MethodGet, "in", ""); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("an unreadable VRLOG directory: status %d: %s", rec.Code, rec.Body)
+	}
+}
+
+func TestRunLaneFieldProgressKeepsTheStandardField(t *testing.T) {
+	ws := laneFieldServer(t)
+	normal := getLaneField(ws, http.MethodGet, "run-1", "?part=second_half")
+	progress := getLaneField(ws, http.MethodGet, "run-1", "?part=second_half&progress=1")
+	if normal.Code != http.StatusOK || progress.Code != http.StatusOK ||
+		!bytes.Equal(bytes.TrimLeft(progress.Body.Bytes(), "\n"), normal.Body.Bytes()) {
+		t.Fatalf("progress request differs from the regular route: %d / %d", progress.Code, normal.Code)
+	}
+}
+
+func TestLaneFieldProgressAfterFlush(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		result laneFieldResponse
+		want   string
+	}{
+		{"field", laneFieldResponse{status: http.StatusOK, body: []byte(`{"header":{},"groups":[]}`)}, `{"header":{},"groups":[]}`},
+		{"late error", laneFieldResponse{status: http.StatusNotFound, message: "recording missing"}, `{"status":404,"error":"recording missing"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			release := make(chan struct{})
+			ws := &Server{}
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				ws.writeLaneFieldWithProgress(w, w.(http.Flusher), r.Context(), time.Millisecond,
+					func(ctx context.Context) laneFieldResponse {
+						select {
+						case <-release:
+						case <-ctx.Done():
+						}
+						return tc.result
+					})
+			})
+			srv := httptest.NewServer(handler)
+			defer srv.Close()
+			client := srv.Client()
+			client.Timeout = 2 * time.Second
+			response, err := client.Get(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			reader := bufio.NewReader(response.Body)
+			pulse, err := reader.ReadByte()
+			close(release)
+			if err != nil || pulse != '\n' || response.StatusCode != http.StatusOK ||
+				response.Header.Get("Content-Type") != "application/json" {
+				t.Fatalf("progress response = %d, pulse %q, err %v", response.StatusCode, pulse, err)
+			}
+			body, err := io.ReadAll(reader)
+			if err != nil || string(bytes.TrimSpace(body)) != tc.want {
+				t.Fatalf("terminal response = %q, err %v", body, err)
+			}
+		})
+	}
+}
+
+func TestLaneFieldProgressCancelsTheBuild(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	entered := make(chan struct{})
+	exited := make(chan struct{})
+	returned := make(chan struct{})
+	ws := &Server{}
+	w := httptest.NewRecorder()
+	go func() {
+		defer close(returned)
+		ws.writeLaneFieldWithProgress(w, w, ctx, time.Second, func(ctx context.Context) laneFieldResponse {
+			close(entered)
+			<-ctx.Done()
+			close(exited)
+			return laneFieldResponse{}
+		})
+	}()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("no build started")
+	}
+	cancel()
+	for _, done := range []chan struct{}{exited, returned} {
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("cancelled request stayed active")
+		}
 	}
 }

@@ -18,6 +18,7 @@
 package lanefieldrun
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -50,12 +51,23 @@ var ErrNoRecording = errors.New("the run stored no track observations and its re
 // with neither observations nor a recording gives an empty field with its
 // header; one whose recording is named but unreadable gives ErrNoRecording.
 func Build(store *sqlite.RunStore, runID string, part l8analytics.LaneFieldPart, resolve ResolveVRLOG) (l8analytics.LaneField, string, error) {
+	return BuildContext(context.Background(), store, runID, part, resolve)
+}
+
+// BuildContext stops reading a recording when its caller cancels.
+func BuildContext(ctx context.Context, store *sqlite.RunStore, runID string, part l8analytics.LaneFieldPart, resolve ResolveVRLOG) (l8analytics.LaneField, string, error) {
+	if err := ctx.Err(); err != nil {
+		return l8analytics.LaneField{}, "", err
+	}
 	run, err := store.GetRun(runID)
 	if err != nil {
 		return l8analytics.LaneField{}, "", err
 	}
-	tracks, source, err := Tracks(store, run, resolve)
+	tracks, source, err := tracksWithContext(ctx, store, run, resolve)
 	if err != nil {
+		return l8analytics.LaneField{}, source, err
+	}
+	if err := ctx.Err(); err != nil {
 		return l8analytics.LaneField{}, source, err
 	}
 	f, err := l8analytics.BuildLaneField(tracks, sqlite.LaneFieldMeta(run), part, l8analytics.DefaultLaneFieldOptions())
@@ -65,6 +77,10 @@ func Build(store *sqlite.RunStore, runID string, part l8analytics.LaneFieldPart,
 // Tracks reads the run's tracks: the store's observations when there are
 // any, else the run's VRLOG.
 func Tracks(store *sqlite.RunStore, run *sqlite.Run, resolve ResolveVRLOG) ([]l8analytics.LaneFieldTrack, string, error) {
+	return tracksWithContext(context.Background(), store, run, resolve)
+}
+
+func tracksWithContext(ctx context.Context, store *sqlite.RunStore, run *sqlite.Run, resolve ResolveVRLOG) ([]l8analytics.LaneFieldTrack, string, error) {
 	tracks, err := store.LaneFieldTracks(run)
 	if err != nil {
 		return nil, "", err
@@ -88,8 +104,11 @@ func Tracks(store *sqlite.RunStore, run *sqlite.Run, resolve ResolveVRLOG) ([]l8
 	if err != nil {
 		return nil, SourceVRLOG, err
 	}
-	tracks, err = FromVRLOG(path, classes)
+	tracks, err = fromVRLOGContext(ctx, path, classes)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, SourceVRLOG, ctxErr
+		}
 		return nil, SourceVRLOG, fmt.Errorf("%w: %v", ErrNoRecording, err)
 	}
 	return tracks, SourceVRLOG, nil
@@ -98,6 +117,13 @@ func Tracks(store *sqlite.RunStore, run *sqlite.Run, resolve ResolveVRLOG) ([]l8
 // FromVRLOG reads the observed instants of the given tracks (id to L6
 // class) from a recording: each frame's tracks with no miss.
 func FromVRLOG(path string, classes map[string]string) ([]l8analytics.LaneFieldTrack, error) {
+	return fromVRLOGContext(context.Background(), path, classes)
+}
+
+func fromVRLOGContext(ctx context.Context, path string, classes map[string]string) ([]l8analytics.LaneFieldTrack, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rep, err := recorder.NewReplayer(path)
 	if err != nil {
 		return nil, err
@@ -105,6 +131,9 @@ func FromVRLOG(path string, classes map[string]string) ([]l8analytics.LaneFieldT
 	defer rep.Close()
 	byID := map[string]*l8analytics.LaneFieldTrack{}
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		frame, err := rep.ReadFrame()
 		if err == io.EOF {
 			break

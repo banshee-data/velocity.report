@@ -1,0 +1,1 @@
+- Kept Visualiser’s recording-specific lane field request active during long VRLOG reads and documented the [Bryant timing and field fingerprint](../../ui/visualiser/gerardus-alignment.md#bryant-replay-timing).

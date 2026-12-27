@@ -34,6 +34,41 @@ private func decode(_ s: String = twoCellFieldJSON) throws -> VelocityReportLane
 private let turned = SitePose(
     translation: SIMD3(10, 20, 0), rotation: simd_quatd(angle: .pi / 2, axis: SIMD3(0, 0, 1)))
 
+struct LaneFieldHTTPTests {
+    @Test func theProgressResponseKeepsTheRecordingField() async throws {
+        let client = mockLaneFieldResponse(body: "\n\n" + twoCellFieldJSON)
+        let field = try await client.laneField(runID: "run-1", part: "all")
+        #expect(field?.grid.source == .run)
+        #expect(field?.cellCount == 2)
+    }
+
+    @Test func aFailureAfterProgressKeepsItsStatus() async throws {
+        let missing = mockLaneFieldResponse(body: #"{"status":404,"error":"recording missing"}"#)
+        #expect(try await missing.laneField(runID: "run-1", part: "all") == nil)
+        let unavailable = mockLaneFieldResponse(
+            body: #"{"status":403,"error":"recording unavailable"}"#)
+        await #expect(throws: StreetTrafficError.server(403, "recording unavailable")) {
+            _ = try await unavailable.laneField(runID: "run-1", part: "all")
+        }
+    }
+
+    private func mockLaneFieldResponse(body: String) -> VelocityReportLaneFieldClient {
+        let (session, baseURL, register) = AnnotationMockURLProtocol.makeSession()
+        register { request in
+            guard let url = request.url, url.path == "/api/lidar/runs/run-1/lane-field",
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+                query.contains(URLQueryItem(name: "part", value: "all")),
+                query.contains(URLQueryItem(name: "progress", value: "1")),
+                let response = HTTPURLResponse(
+                    url: url, statusCode: 200, httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"])
+            else { throw URLError(.badURL) }
+            return (response, Data(body.utf8))
+        }
+        return VelocityReportLaneFieldClient(baseURL: { baseURL }, session: session)
+    }
+}
+
 struct LaneFieldModelTests {
     @Test func velocityReportsJSONDecodesIntoASensorFrameGrid() throws {
         let field = try decode()
