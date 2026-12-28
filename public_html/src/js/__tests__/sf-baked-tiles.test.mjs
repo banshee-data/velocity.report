@@ -56,7 +56,8 @@ function assertLaterTreeTileReceipt(roadBake, token, previous, raw) {
 }
 
 function assertLaterForkPavementReceipt(roadBake, token, previous, raw) {
-  const review = roadBake.somaForkPavementSurvey.tiles[token] ??
+  const review =
+    roadBake.somaForkPavementSurvey.tiles[token] ??
     roadBake.alexanderExitPavementSurvey.tiles[token];
   if (review) assert.equal(review.parentSha256, previous);
   assert.equal(review?.sha256 ?? previous, digest(raw));
@@ -531,7 +532,12 @@ test("San Jose Avenue is clear from the southbound approach into the Tingley und
   const review = manifest.roadBake.terrainDetailReviews.findLast(
     ({ tile }) => tile === approach.t,
   );
-  assertLaterTreeTileReceipt(manifest.roadBake, approach.t, review.sha256, approachBytes);
+  assertLaterTreeTileReceipt(
+    manifest.roadBake,
+    approach.t,
+    review.sha256,
+    approachBytes,
+  );
   assert.equal(approach.g.detail.s, 1);
   assert.equal(approach.g.details[0].s, 1);
   const tiles = [scenery, approach];
@@ -1564,7 +1570,12 @@ test("the Harrison loop supports the surveyed lane on the outside of its curve",
   const { roadBake } = JSON.parse(file("tiles/manifest.json"));
   const receipt = roadBake.i80HarrisonLoopPavementSurvey;
   assert.equal(receipt.source_osm_way, 31129372);
-  assertLaterForkPavementReceipt(roadBake, token, receipt.tiles[token].sha256, raw);
+  assertLaterForkPavementReceipt(
+    roadBake,
+    token,
+    receipt.tiles[token].sha256,
+    raw,
+  );
   const road = tile.playableRoads.find(
     ({ id }) => id === "sf-contact/i80-westbound-harrison-loop",
   );
@@ -5146,7 +5157,12 @@ test("the two surveyed Broadway roof footprints leave the westbound lanes clear"
   ]) {
     const raw = file(`tiles/${token}.json.gz`);
     const tile = JSON.parse(gunzipSync(raw));
-    assertLaterTreeTileReceipt(roadBake, token, review.tiles[token].sha256, raw);
+    assertLaterTreeTileReceipt(
+      roadBake,
+      token,
+      review.tiles[token].sha256,
+      raw,
+    );
     assert.equal(review.tiles[token].removed, count);
     assert.ok(!tile.tr.some(([tx, ty]) => tx === east && ty === north));
     assert.equal(
@@ -5170,7 +5186,12 @@ test("I-280 upper deck observations keep three lower lanes clear", () => {
   ]) {
     const raw = file(`tiles/${token}.json.gz`);
     const tile = JSON.parse(gunzipSync(raw));
-    assertLaterTreeTileReceipt(roadBake, token, review.tiles[token].sha256, raw);
+    assertLaterTreeTileReceipt(
+      roadBake,
+      token,
+      review.tiles[token].sha256,
+      raw,
+    );
     assert.equal(review.tiles[token].removed, token === "808f7e64" ? 2 : 1);
     assert.ok(!tile.tr.some(([tx, ty]) => tx === east && ty === north));
     assert.equal(
@@ -5191,11 +5212,16 @@ test("the Toll Plaza building clearance preserves the inside lane", () => {
       "e0e56e14e2162fe313ec4b9b07d0c1ea2d2bf0476a5f3b213461bc2c8e622a8e",
   );
   assert.equal(review.tiles[token].sha256, digest(raw));
-  const road = tile.playableRoads.find(({ id }) => id === "sf-contact/toll-plaza-tunnel");
+  const road = tile.playableRoads.find(
+    ({ id }) => id === "sf-contact/toll-plaza-tunnel",
+  );
   const { surface } = buildBakedRoadContact(road);
   const pose = { x: -3135.1, y: 5234.85, heading: 0.628 };
   assert.ok(Math.abs(surface.heightAt(pose.x, pose.y) - 51.1) < 0.05);
-  assert.equal(collisionAt([buildCollisionIndex(tile, token)], pose, 51.113), null);
+  assert.equal(
+    collisionAt([buildCollisionIndex(tile, token)], pose, 51.113),
+    null,
+  );
 });
 
 test("the four reviewed approach lanes clear the inferred trunks", () => {
@@ -5213,10 +5239,18 @@ test("the four reviewed approach lanes clear the inferred trunks", () => {
   ]) {
     const raw = file(`tiles/${token}.json.gz`);
     const tile = JSON.parse(gunzipSync(raw));
-    assertLaterForkPavementReceipt(roadBake, token, review.tiles[token].sha256, raw);
+    assertLaterForkPavementReceipt(
+      roadBake,
+      token,
+      review.tiles[token].sha256,
+      raw,
+    );
     assert.equal(review.tiles[token].removed, token === "808f7f24" ? 2 : 1);
     assert.ok(!tile.tr.some(([tx, ty]) => tx === east && ty === north));
-    assert.equal(collisionAt([buildCollisionIndex(tile, token)], { x, y, heading }, z), null);
+    assert.equal(
+      collisionAt([buildCollisionIndex(tile, token)], { x, y, heading }, z),
+      null,
+    );
   }
 });
 
@@ -5235,25 +5269,41 @@ test("repeat-flightline pavement clears the lower approach lanes", () => {
     const raw = file(`tiles/${token}.json.gz`);
     const tile = JSON.parse(gunzipSync(raw));
     const widthReview = roadBake.sr82ExitEdgeSurvey.tiles[token];
-    if (widthReview) assert.equal(widthReview.parentSha256, review.tiles[token].sha256);
-    assert.equal(widthReview?.sha256 ?? review.tiles[token].sha256, digest(raw));
+    if (widthReview)
+      assert.equal(widthReview.parentSha256, review.tiles[token].sha256);
+    assert.equal(
+      widthReview?.sha256 ?? review.tiles[token].sha256,
+      digest(raw),
+    );
     assert.equal(review.tiles[token].removed, 1);
     assert.ok(!tile.tr.some(([tx, ty]) => tx === east && ty === north));
-    assert.equal(collisionAt([buildCollisionIndex(tile, token)], { x, y, heading }, z), null);
+    assert.equal(
+      collisionAt([buildCollisionIndex(tile, token)], { x, y, heading }, z),
+      null,
+    );
   }
 });
 
 test("the SR 82 exit pavement edge leaves the median tree outside the contact", () => {
   const tile = JSON.parse(gunzipSync(file("tiles/808f7c24.json.gz")));
   assert.ok(tile.tr.some(([east, north]) => east === -450 && north === 3945));
-  const road = tile.playableRoads.find(({ id }) => id === "sf-contact/i280-south-sr82-exit");
+  const road = tile.playableRoads.find(
+    ({ id }) => id === "sf-contact/i280-south-sr82-exit",
+  );
   const { surface, portals } = buildBakedRoadContact(road);
   const index = surface.profile.findIndex(({ s_m }) => s_m >= 200);
-  const { position: [x, y], edgeWidths } = surface.profile[index];
+  const {
+    position: [x, y],
+    edgeWidths,
+  } = surface.profile[index];
   assert.deepEqual(edgeWidths, [1.25, 4]);
   const [ax, ay] = surface.profile[index - 1].position;
   const heading = Math.atan2(y - ay, x - ax);
-  const pavement = { x: x + 1.5 * Math.sin(heading), y: y - 1.5 * Math.cos(heading), heading };
+  const pavement = {
+    x: x + 1.5 * Math.sin(heading),
+    y: y - 1.5 * Math.cos(heading),
+    heading,
+  };
   assert.ok(roadSupportsCar(surface.heightAt, pavement));
   assert.equal(surface.heightAt(-1137, -5207.5), null);
   assert.equal(portals.length, 1);
