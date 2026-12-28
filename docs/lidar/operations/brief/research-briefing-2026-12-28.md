@@ -156,9 +156,8 @@ ground within 60 m it is not applicable." A fixed Pandar40P fails three of them.
   run.
 - The standstill rule discards scans whose voxels overlap by more than 70%, so as not to weight
   one patch of road many times. Every frame of a fixed sensor would be discarded.
-- The laser count: from the repository's
-  [Pandar40P angle correction file](../../../../internal/lidar/l1packets/parse/sensor_configs/Pandar40P_Angle%20Correction%20File.csv),
-  28 of the 40 lasers point below horizontal. At h = 2.3 m (the road height at the deployed mount
+- The laser count: from the repository's Pandar40P angle correction file
+  (`internal/lidar/l1packets/parse/sensor_configs/Pandar40P_Angle Correction File.csv`), 28 of the 40 lasers point below horizontal. At h = 2.3 m (the road height at the deployed mount
   per [CONFIG.md](../../../../config/CONFIG.md)), equation 4 puts their flat-ground ranges between
   5.0 and 64.7 m, eight of them within 5 to 15 m. Over the paper's window starts of 5 to 20 m, no
   window [r, 3r) holds more than 12 (at r = 19 m), against Nmin = 20. The same holds at 3.0 m.
