@@ -2286,6 +2286,10 @@ The North Point VRLOG digest is
 The Lombard–Broderick VRLOG digest is
 `181ecec0884536f98defaf116c97a2ebcbe47d64e9ee4eb73bd7f2445ca9151e`.
 
+The [follow-up sightline check](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage)
+compares those members with farther returns in separate windows. Both sites still need
+physical evidence at ground level.
+
 ## Evidence and next checks
 
 The pinned source indices, native inspection records, 31 NOAA crops, the alternate Marina imagery, the NAIP crops, capture-era paint checks, and

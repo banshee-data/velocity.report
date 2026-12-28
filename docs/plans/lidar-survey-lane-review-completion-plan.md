@@ -11,6 +11,10 @@ and ship verified changes in site batches.
 
 The [crosswalk inventory](../lidar/operations/survey-crosswalk-inventory.md) tracks marked pedestrian crossings and their own source and placement evidence. A lane review and a crossing review each keep their own disposition.
 
+The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
+records the full recording check, the four alternate placements and the evidence needed
+before approving any of the ten proposals.
+
 ## Baseline in PR #1396
 
 - Every street survey has saved Gerardus lane geometry. The 24 exports contain 125 directed paths,

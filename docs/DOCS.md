@@ -30,6 +30,9 @@ The [track reconciliation report](lidar/operations/track-reconciliation-2026-12.
 the [proposed recording and export path](plans/lidar-track-projection-plan.md) to
 [admin track browsing](plans/lidar-track-browser-plan.md).
 
+The [Bryant lane and frontage review](lidar/operations/bryant-lanes-and-frontage-review.md)
+checks ten lane proposals and the observed returns at North Point and Lombard–Broderick.
+
 ## /docs/ root structure
 
 - `/data/` # Stable data references, maths notes, and explorations
