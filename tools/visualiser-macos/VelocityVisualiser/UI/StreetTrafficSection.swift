@@ -112,6 +112,7 @@ import SwiftUI
             switch traffic.choice {
             case .site: return "Gerardus holds no field for this site yet."
             case .run:
+                if traffic.isLoading { return "Reading this recording’s lane field…" }
                 return appState.currentRunID == nil
                     ? "Open a recorded run to draw its field."
                     : "velocity.report has no field for this run."

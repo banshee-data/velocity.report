@@ -32,7 +32,9 @@ struct VelocityReportLaneFieldClient: LaneFieldSource {
         var components = URLComponents(
             url: baseURL().appendingPathComponent("api/lidar/runs/\(runID)/lane-field"),
             resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "part", value: part)]
+        components?.queryItems = [
+            URLQueryItem(name: "part", value: part), URLQueryItem(name: "progress", value: "1"),
+        ]
         guard let url = components?.url else { throw URLError(.badURL) }
         let (data, response) = try await session.data(from: url)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -41,8 +43,18 @@ struct VelocityReportLaneFieldClient: LaneFieldSource {
             throw StreetTrafficError.server(
                 status, String(decoding: data.prefix(300), as: UTF8.self))
         }
-        return try JSONDecoder().decode(VelocityReportLaneField.self, from: data)
+        let decoder = JSONDecoder()
+        if let failure = try? decoder.decode(LaneFieldProgressFailure.self, from: data) {
+            if failure.status == 404 { return nil }
+            throw StreetTrafficError.server(failure.status, failure.error)
+        }
+        return try decoder.decode(VelocityReportLaneField.self, from: data)
     }
+}
+
+private struct LaneFieldProgressFailure: Decodable {
+    let status: Int
+    let error: String
 }
 
 enum StreetTrafficError: Error, LocalizedError, Equatable {
@@ -105,25 +117,34 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
 
     // MARK: Reading
 
+    private var loadGeneration = UUID()
+
     /// Reads the run's field (the whole run) and the site's summed field.
     func load(runID: String?) async {
+        let generation = UUID()
+        loadGeneration = generation
         isLoading = true
         errorMessage = nil
+        if self.runID != runID { runField = nil }
         self.runID = runID
+        defer { if loadGeneration == generation { isLoading = false } }
         if let runID {
-            do { runField = try await source.laneField(runID: runID, part: "all") } catch {
+            do {
+                let field = try await source.laneField(runID: runID, part: "all")
+                guard loadGeneration == generation, !Task.isCancelled else { return }
+                runField = field
+            } catch {
+                guard loadGeneration == generation, !Task.isCancelled else { return }
                 runField = nil
                 errorMessage = "This recording's field: \(error.localizedDescription)"
             }
-        } else {
-            runField = nil
         }
         await loadSite()
+        guard loadGeneration == generation, !Task.isCancelled else { return }
         if choice == .site && siteField?.cellCount ?? 0 == 0 && (runField?.cellCount ?? 0) > 0 {
             choice = .run
         }
         if choice != .live && shown?.cellCount ?? 0 == 0 && !live.isEmpty { choice = .live }
-        isLoading = false
         changed()
     }
 
@@ -181,6 +202,7 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
         }
         if pendingSave { return "Save or discard the street-use changes first." }
         if runID == nil { return "Open a recorded run: the field is the run's." }
+        if isLoading { return "Reading this recording’s lane field…" }
         if runField == nil { return "velocity.report has no field for this run." }
         if alignment.acceptedRecord == nil {
             return

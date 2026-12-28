@@ -1,12 +1,15 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/banshee-data/velocity.report/internal/lidar/l8analytics"
 	"github.com/banshee-data/velocity.report/internal/lidar/lanefieldrun"
@@ -48,34 +51,95 @@ func (ws *Server) handleRunLaneField(w http.ResponseWriter, r *http.Request, run
 		ws.writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	field, _, err := lanefieldrun.Build(sqlite.NewRunStore(ws.db), runID, part, ws.resolveRunVRLOG)
+	build := func(ctx context.Context) laneFieldResponse {
+		return ws.buildLaneFieldResponse(ctx, runID, part)
+	}
+	if r.Method == http.MethodGet && q.Get("progress") == "1" {
+		if flusher, ok := w.(http.Flusher); ok {
+			ws.writeLaneFieldWithProgress(w, flusher, r.Context(), 10*time.Second, build)
+			return
+		}
+	}
+	ws.writeLaneFieldResponse(w, r.Method, build(r.Context()))
+}
+
+type laneFieldResponse struct {
+	status  int
+	body    []byte
+	message string
+}
+
+func (ws *Server) buildLaneFieldResponse(ctx context.Context, runID string, part l8analytics.LaneFieldPart) laneFieldResponse {
+	field, _, err := lanefieldrun.BuildContext(ctx, sqlite.NewRunStore(ws.db), runID, part, ws.resolveRunVRLOG)
 	if errors.Is(err, sqlite.ErrNotFound) {
-		ws.writeJSONError(w, http.StatusNotFound, "run not found")
-		return
+		return laneFieldResponse{status: http.StatusNotFound, message: "run not found"}
 	}
 	var pathErr *vrlogPathError
 	if errors.As(err, &pathErr) {
-		ws.writeJSONError(w, pathErr.Status, err.Error())
-		return
+		return laneFieldResponse{status: pathErr.Status, message: err.Error()}
 	}
 	if errors.Is(err, lanefieldrun.ErrNoRecording) {
-		ws.writeJSONError(w, http.StatusNotFound, err.Error())
-		return
+		return laneFieldResponse{status: http.StatusNotFound, message: err.Error()}
 	}
 	if err != nil {
-		ws.writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("could not build the lane field: %v", err))
-		return
+		return laneFieldResponse{status: http.StatusInternalServerError, message: fmt.Sprintf("could not build the lane field: %v", err)}
 	}
 	body, err := field.JSON()
 	if err != nil {
-		ws.writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("could not encode the lane field: %v", err))
+		return laneFieldResponse{status: http.StatusInternalServerError, message: fmt.Sprintf("could not encode the lane field: %v", err)}
+	}
+	return laneFieldResponse{status: http.StatusOK, body: body}
+}
+
+func (ws *Server) writeLaneFieldResponse(w http.ResponseWriter, method string, response laneFieldResponse) {
+	if response.status != http.StatusOK {
+		ws.writeJSONError(w, response.status, response.message)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if r.Method == http.MethodHead {
-		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	if method == http.MethodHead {
+		w.Header().Set("Content-Length", strconv.Itoa(len(response.body)))
 		return
 	}
-	_, _ = w.Write(body)
+	_, _ = w.Write(response.body)
+}
+
+// The opt-in GET flushes JSON whitespace while reading the recording. A
+// completed field still decodes as the usual JSON. After the first flush the
+// HTTP status is committed, so a later error carries its status in the body.
+func (ws *Server) writeLaneFieldWithProgress(w http.ResponseWriter, flusher http.Flusher, ctx context.Context, interval time.Duration, build func(context.Context) laneFieldResponse) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	result := make(chan laneFieldResponse, 1)
+	go func() { result <- build(ctx) }()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	flushed := false
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case response := <-result:
+			if flushed && response.status != http.StatusOK {
+				_ = json.NewEncoder(w).Encode(struct {
+					Status int    `json:"status"`
+					Error  string `json:"error"`
+				}{Status: response.status, Error: response.message})
+				return
+			}
+			ws.writeLaneFieldResponse(w, http.MethodGet, response)
+			return
+		case <-ticker.C:
+			if !flushed {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+			}
+			if _, err := w.Write([]byte("\n")); err != nil {
+				return
+			}
+			flusher.Flush()
+			flushed = true
+		}
+	}
 }
