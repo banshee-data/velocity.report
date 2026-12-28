@@ -1799,6 +1799,12 @@ document, that is stated at the point of use.
   measurement of constant beam-elevation offsets that turn level ground into a cone in published
   LiDAR recordings. Nothing adopted. Open: Q1 (an elevation-offset term in the ground-plane
   calibration design) and Q2 (a reopening trigger on the crash-data plan's fatal-rate entry).
+- [December 28, 2026 research briefing](../lidar/operations/brief/research-briefing-2026-12-28.md):
+  a second, independent estimator of the uniform elevation offset (LEVEL), whose values agree on
+  KITTI and Odyssey and whose pose-free method is not applicable to the Pandar40P by its own
+  laser-count rule, and a roadside LiDAR digital shadow whose count accuracy reproduces as a net
+  ratio. Nothing adopted. Open: an addendum to the December 21 Q1 (the conditions an offset term
+  would carry).
 
 **Roadside LiDAR perception**
 
