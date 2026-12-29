@@ -686,9 +686,11 @@ The current L3 global and regional ground fits require settled cells and a compl
 elevation table in the same locked snapshot; invalid or absent angles make the surface
 unavailable, not a flat plane at Z = 0. The pipeline clears cached fits if these inputs become
 unavailable. Pandar40P embedded correction tables must contain every channel exactly once with
-valid finite angles and times. The legacy XY-only ASC export remains an approximate diagnostic
-when the table is missing; neither that export nor default-table backfill proves capture-specific
-calibration. Structural validation of a table does not establish its physical accuracy.
+valid finite angles and times. Persisted ring tables must also distinguish missing JSON values
+from genuine zero degrees. Region-map placement rejects incomplete or invalid metadata; the
+legacy ASC export labels caller, live-manager or XY-only approximations separately from stored
+metadata. Neither the export nor default-table backfill proves capture-specific calibration.
+Structural validation of a table does not establish its physical accuracy.
 
 ### Multi-Pass PCAP vs single-pass streaming
 

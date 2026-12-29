@@ -22,7 +22,6 @@ package main
 // been seeing traffic.
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -79,16 +78,14 @@ func newRingAccumulator(rings, azimuthBins int) *ringAccumulator {
 }
 
 // setElevations records per-ring elevations from a snapshot, if it carries them.
-// Snapshots for one sensor agree, so the first one to supply them wins.
+// The first structurally valid table supplies descriptive angles for the audit.
+// This is not a capture-specific calibration or an independent reference.
 func (a *ringAccumulator) setElevations(elevationsJSON string) {
-	if elevationsJSON == "" || !math.IsNaN(a.elevationDeg[0]) {
+	if len(a.elevationDeg) == 0 || elevationsJSON == "" || !math.IsNaN(a.elevationDeg[0]) {
 		return
 	}
-	var elevations []float64
-	if err := json.Unmarshal([]byte(elevationsJSON), &elevations); err != nil {
-		return
-	}
-	if len(elevations) != len(a.elevationDeg) {
+	elevations, err := l3grid.DecodeRingElevations(elevationsJSON, len(a.elevationDeg))
+	if err != nil {
 		return
 	}
 	copy(a.elevationDeg, elevations)

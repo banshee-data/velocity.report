@@ -5,6 +5,8 @@ import (
 	"compress/gzip"
 	"encoding/gob"
 	"encoding/json"
+	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -265,4 +267,57 @@ func TestExportBgSnapshotToASC_WithWrongElevationCount(t *testing.T) {
 		t.Fatalf("ExportBgSnapshotToASC: %v", err)
 	}
 	defer os.Remove(actualPath)
+}
+
+// Null must not become a fabricated numeric zero or be labelled as stored
+// metadata. A valid zero wins over a caller's different approximate table.
+func TestExportBgSnapshotToASCLabelsRingElevationSource(t *testing.T) {
+	cells := make([]BackgroundCell, 8)
+	cells[4].AverageRangeMeters = 5
+	var b bytes.Buffer
+	gw := gzip.NewWriter(&b)
+	if err := gob.NewEncoder(gw).Encode(cells); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, metadata string
+		fallback       []float64
+		label          string
+		wantZ          float64
+	}{
+		{"null with caller", "[-10,null]", []float64{-10, 30}, "caller fallback", 2.5},
+		{"out of range with caller", "[-10,91]", []float64{-10, 30}, "caller fallback", 2.5},
+		{"genuine zero", "[-10,0]", []float64{-10, 30}, "stored snapshot metadata", 0},
+		{"null no caller", "[-10,null]", nil, "approximate XY projection", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snap := &BgSnapshot{SensorID: t.Name(), Rings: 2, AzimuthBins: 4, GridBlob: b.Bytes(), RingElevationsJSON: tc.metadata}
+			path, err := ExportBgSnapshotToASC(snap, tc.fallback)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer os.Remove(path)
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(content), tc.label) {
+				t.Fatalf("missing %q in ASC header: %s", tc.label, content)
+			}
+			for _, line := range strings.Split(string(content), "\n") {
+				if line == "" || strings.HasPrefix(line, "#") {
+					continue
+				}
+				var x, y, z float64
+				if _, err := fmt.Sscan(line, &x, &y, &z); err != nil || math.Abs(z-tc.wantZ) > 1e-6 {
+					t.Fatalf("exported Z=%g, want %g, scan error=%v", z, tc.wantZ, err)
+				}
+				return
+			}
+			t.Fatal("no exported point")
+		})
+	}
 }

@@ -96,15 +96,9 @@ func BuildRegionMap(bg *BgSnapshot, regions *RegionSnapshot) (*RegionMap, error)
 	if len(cells) != totalCells {
 		return nil, fmt.Errorf("grid snapshot holds %d cells, want %d rings x %d bins", len(cells), bg.Rings, bg.AzimuthBins)
 	}
-	var elevations []float64
-	if bg.RingElevationsJSON == "" {
-		return nil, fmt.Errorf("grid snapshot has no ring elevations, so its cells cannot be placed")
-	}
-	if err := json.Unmarshal([]byte(bg.RingElevationsJSON), &elevations); err != nil {
-		return nil, fmt.Errorf("decode ring elevations: %w", err)
-	}
-	if len(elevations) != bg.Rings {
-		return nil, fmt.Errorf("grid snapshot has %d ring elevations for %d rings", len(elevations), bg.Rings)
+	elevations, err := DecodeRingElevations(bg.RingElevationsJSON, bg.Rings)
+	if err != nil {
+		return nil, fmt.Errorf("grid snapshot cannot be placed: %w", err)
 	}
 	var regionData []RegionData
 	if err := json.Unmarshal([]byte(regions.RegionsJSON), &regionData); err != nil {

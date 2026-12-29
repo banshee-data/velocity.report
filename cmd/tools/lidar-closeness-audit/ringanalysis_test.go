@@ -113,7 +113,7 @@ func TestRingAccumulatorSeparatesHighSpreadAndForeground(t *testing.T) {
 func TestRingAccumulatorElevationsAreOptionalAndValidated(t *testing.T) {
 	// A snapshot with a mismatched or missing elevation list must leave the
 	// elevations unknown rather than silently misattributing rings.
-	for _, elevationsJSON := range []string{"", "[1,2]", "not json", "[]"} {
+	for _, elevationsJSON := range []string{"", "[1,2]", "not json", "[]", "[1,2,3,null]", "[1,2,3,91]"} {
 		a := newRingAccumulator(4, 10)
 		a.setElevations(elevationsJSON)
 		if !math.IsNaN(a.elevationDeg[0]) {
@@ -122,8 +122,8 @@ func TestRingAccumulatorElevationsAreOptionalAndValidated(t *testing.T) {
 	}
 
 	a := newRingAccumulator(4, 10)
-	a.setElevations(`[10, 5, -5, -10]`)
-	if a.elevationDeg[3] != -10 {
+	a.setElevations(`[0, 5, -5, -10]`)
+	if a.elevationDeg[0] != 0 || a.elevationDeg[3] != -10 {
 		t.Errorf("elevation not recorded: got %v", a.elevationDeg[3])
 	}
 	// The first snapshot to supply them wins, so a later one cannot shift the
