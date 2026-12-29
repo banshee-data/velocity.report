@@ -249,8 +249,12 @@ func MotionReview(ctx context.Context, files []ReviewFile) (*Review, error) {
 	if start <= 0 || end <= start || end-start > int64(24*time.Hour) {
 		return nil, errors.New("invalid session duration or longer than one day")
 	}
+	sensorConfig, err := parse.LoadPandar40PConfig()
+	if err != nil {
+		return nil, fmt.Errorf("load sensor calibration: %w", err)
+	}
 	var rings []int
-	for i, a := range parse.DefaultPandar40PConfig().AngleCorrections {
+	for i, a := range sensorConfig.AngleCorrections {
 		if a.Elevation >= 0 {
 			rings = append(rings, i)
 		}
@@ -345,7 +349,11 @@ func (r *Review) SensorPreview(ctx context.Context, start, end int64) (Cloud, er
 func preview(ctx context.Context, files []ReviewFile, index *Review, start, end int64, pandar bool) (Cloud, error) {
 	const maxPoints = 90000
 	out := Cloud{XYZ: []float64{}}
-	parser := parse.NewPandar40PParser(*parse.DefaultPandar40PConfig())
+	sensorConfig, err := parse.LoadPandar40PConfig()
+	if err != nil {
+		return Cloud{}, fmt.Errorf("load sensor calibration: %w", err)
+	}
+	parser := parse.NewPandar40PParser(*sensorConfig)
 	// A fixed stride can systematically drop whole laser rings. Reservoir
 	// sampling gives each valid return the same chance on every replay.
 	rng := rand.New(rand.NewPCG(1, 2))

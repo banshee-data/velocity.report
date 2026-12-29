@@ -137,14 +137,16 @@ after 1/26 km = 38 m, as stated. The per-scan model is zj = c0 + c1xj + c2|xj| o
 a strip |y| ≤ 1.5 m ahead of and behind the sensor. It is fitted by Huber-weighted least squares;
 c1 absorbs pitch and δ̂ = −c2. The sensor value is the median over scans, with a block-bootstrap
 standard error. Four checks gate it: C1, at least 300 valid scans and a standard error below
-0.01 degrees; C2, near and far halves within 0.03 degrees; C3, between-drive spread below 0.02
-degrees; C4, per-laser spread below 0.03 degrees. Table I and Table II against the December 21
+0.01 degrees; C2, estimates from the first and last 70% of the range window agree within
+0.03 degrees; C3, between-drive spread below 0.02 degrees; C4, per-laser spread below 0.03 degrees. Table I and Table II against the December 21
 briefing's Blanco-Claraco values: KITTI host values 0.2022 (KISS-ICP) and 0.1997 (GenZ-ICP)
 against +0.202 ± 0.014; Odyssey sensor value 0.1039, host values 0.1260 and 0.1251, against +0.101.
 The two papers use opposite symbols for the displacement but both corrections raise the beams.
-On the HDL-64E the estimator fails its own checks: per-laser errors equivalent to a 0.06-degree
-spread make a common offset "only an average". The dominant uncertainty is that per-laser spread
-and road curvature, not the bootstrap error.
+On the HDL-64E the estimator fails its own checks: the inferred per-laser offsets have a standard
+deviation of about 0.06 degrees. The pattern repeats across ten sequences, but the ground data
+cannot distinguish elevation error from range error. C4 also fails for the mostly stationary
+Odyssey Tunnel1 sequence. Ring-dependent effects and road curvature contribute uncertainty beyond
+the bootstrap error.
 
 **What the sensor can and cannot observe.** The estimator's conditions, stated in its limitations
 section, are "several kilometres of varied roads, a view of the ground both ahead of and behind the
@@ -155,7 +157,8 @@ ground within 60 m it is not applicable." A fixed Pandar40P fails three of them.
   that the paper says are "nearly collinear with the cone" do not average out, and C3 cannot be
   run.
 - The standstill rule discards scans whose voxels overlap by more than 70%, so as not to weight
-  one patch of road many times. Every frame of a fixed sensor would be discarded.
+  one patch of road many times. Repeated observations of settled ground at one fixed site do not
+  supply new road geometry.
 - The laser count: from the repository's Pandar40P angle correction file
   (`internal/lidar/l1packets/parse/sensor_configs/Pandar40P_Angle Correction File.csv`), 28 of the 40 lasers point below horizontal. At h = 2.3 m (the road height at the deployed mount
   per [CONFIG.md](../../../../config/CONFIG.md)), equation 4 puts their flat-ground ranges between
@@ -166,30 +169,34 @@ ground within 60 m it is not applicable." A fixed Pandar40P fails three of them.
 The strip model also assumes a sensor above the travelled road. A kerbside unit sees the road at a
 lateral offset, where the cone grows with ρ, not |x|. The December 21 briefing's screening form,
 plane terms plus δρ over a settled background, is the radial generalisation and remains a screen.
-What LEVEL adds that a fixed sensor could use is C4: per-laser residuals to a fitted plane
-distinguish a common offset from individual laser errors on a single capture, which is the
-HDL-64E failure mode.
+LEVEL's C4 motivates a descriptive per-ring residual screen. A fixed sensor samples different
+road patches and ranges with different rings; heterogeneous residuals do not identify per-ring
+calibration errors, and uniform residuals do not establish a common offset. The HDL-64E result
+used varied routes. Repeating a fixed capture cannot remove this geometry ambiguity.
 
 **Where it lands.** Grep finds no prior mention of LEVEL or its arXiv number. The
 [ground-plane design](../../architecture/ground-plane-extraction.md), "Sensor mount calibration",
-names pitch, roll and yaw only, and Q1 of the December 21 briefing, still open, asks whether to
-name the offset. Nothing here changes the parser, the background model or a tuning default.
+now distinguishes a possible intrinsic beam-elevation bias from rigid mount orientation.
+The proposed screening experiment remains open; no angle correction or tuning default is adopted.
 
-| Claim or recommendation                                                   | Verdict                                                                                             |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| A uniform elevation offset turns level ground into a cone of slope δ0     | Already raised: December 21 briefing, Q1; independently reproduced on KITTI and Odyssey             |
-| The offset can be estimated from raw scans without poses or ground truth  | New; holds for moving platforms only. Not applicable to the Pandar40P by the paper's own laser rule |
-| Per-laser spread above 0.03 degrees makes a common offset only an average | New; logged as the addendum to Q1, a check a one-capture screen could run                           |
-| Apply the correction in the sensor frame before motion compensation       | Not adopted; no correction is proposed, and a fixed sensor has no motion compensation of this kind  |
-| Report pitch drift per kilometre as an evaluation metric                  | Not applicable; a fixed sensor has no trajectory                                                    |
+| Claim or recommendation                                                  | Verdict                                                                                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| A uniform elevation offset turns level ground into a cone of slope δ0    | Already raised: December 21 briefing, Q1; independently reproduced on KITTI and Odyssey               |
+| The offset can be estimated from raw scans without poses or ground truth | New; holds for moving platforms only. Not applicable to the Pandar40P by the paper's own laser rule   |
+| C4 uses a per-laser offset spread check                                  | Motivates a descriptive screen only; a single fixed capture does not transfer the paper's attribution |
+| Apply the correction in the sensor frame before motion compensation      | Not adopted; no correction is proposed, and a fixed sensor has no motion compensation of this kind    |
+| Report pitch drift per kilometre as an evaluation metric                 | Not applicable; a fixed sensor has no trajectory                                                      |
 
 **Rights.** arXiv non-exclusive distribution licence; the equations and figures above are cited
 with credit, not reproduced. No code repository was found in the text read.
 
-**What a survey could give back.** The C4 analogue on one settled kirk0 background: fit a plane
-plus a radial term to road cells, then report each laser's mean residual and the spread. A spread
-above the common term says the cone fit is an average of per-laser errors, not one offset. The
-result is a research note about apparent ground shape, not a calibration.
+**What a survey could give back.** On a source-bound, settled kirk0 background, fit a plane plus a
+radial term to road cells, then report per-ring residuals, ring/range/azimuth coverage and
+uncertainty. Large spread flags an unexplained discrepancy, not a hardware diagnosis; small
+spread is not evidence of a common offset. Where support is inadequate, report insufficient
+evidence. Physical attribution requires independently positioned geometry across rings, ranges
+and azimuths, a constrained sensor pose and a withheld check. The result is a research note about
+apparent ground shape, not a calibration; the paper's C4 tolerance is not adopted.
 
 ## Adjei Owusu et al., roadside LiDAR digital shadows, arXiv 2612.32613, December 22, 2026
 
@@ -238,23 +245,23 @@ reports what a net count ratio would.
 
 ## What changes
 
-Nothing in a definition, threshold, benchmark kind, registered metric or reference list. This
-briefing is linked from the behaviour plan's list of research briefings. The open question below
-is an addendum to an open question of the December 21 briefing; neither enters a plan until the
-owner decides it.
+No definition, threshold, benchmark kind, registered metric or reference list changes. The
+ground-plane design records the limits of an apparent elevation-offset screen, not a correction.
+The proposed screening experiment remains open. This briefing is linked from the behaviour plan.
 
 ## Open questions
 
 **Q1 (addendum to the December 21 briefing's Q1). The conditions an elevation-offset term would
-carry.** If the owner names a uniform elevation offset in the ground-plane design, should the same
-paragraph record what LEVEL shows about a fixed sensor? Three conditions: the published pose-free
-estimator is not applicable to the Pandar40P by its laser-count rule. A single site cannot separate
-the cone from road crown, camber and vertical curvature without an independent height reference.
-A per-laser residual spread, LEVEL's check C4, is the one test a single capture can run. If yes,
-the screening note proposed last week would report C4 beside the radial fit, and a spread above
-0.03 degrees would be reported as per-laser error, not as one offset; the 0.03 is LEVEL's check,
-not an adopted threshold. If no, last week's Q1 stands alone. Reopened, as before, by any
-ground-surface or published-height work that compares heights across ranges beyond 30 m.
+carry.** The ground-plane design now records the diagnostic and qualification boundary, not an
+adopted correction. The published pose-free estimator is not applicable to the Pandar40P by its
+laser-count rule. A single site cannot separate the cone from road crown, camber and vertical
+curvature without an independent height reference. A future screening note can report descriptive
+per-ring residuals beside the radial fit, with ring/range/azimuth support and uncertainty.
+Neither heterogeneous nor uniform residuals identify a calibration error in one fixed capture.
+The paper's 0.03-degree C4 criterion is not an adopted threshold. No correction follows without
+independent geometry and withheld validation. The screening experiment remains open, with the
+same reopening trigger: ground-surface or published-height work comparing heights across
+ranges beyond 30 m.
 
 ## Sources checked
 

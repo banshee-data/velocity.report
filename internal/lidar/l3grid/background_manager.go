@@ -781,8 +781,8 @@ func (bm *BackgroundManager) SetRingElevations(elevations []float64) error {
 		bm.Grid.mu.Unlock()
 		return nil
 	}
-	if len(elevations) != bm.Grid.Rings {
-		return fmt.Errorf("elevations length %d does not match rings %d", len(elevations), bm.Grid.Rings)
+	if err := validateRingElevations(bm.Grid.Rings, elevations); err != nil {
+		return err
 	}
 	// copy values under lock
 	bm.Grid.mu.Lock()

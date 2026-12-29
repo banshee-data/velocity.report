@@ -183,3 +183,22 @@ func TestBuildRegionMapRefusesUnplaceableOrMismatchedPairs(t *testing.T) {
 	_, err = BuildRegionMap(nil, regions)
 	assert.Error(t, err)
 }
+
+func TestBuildRegionMapRejectsMissingOrOutOfRangeRingValues(t *testing.T) {
+	bm := regionMapFixture(t)
+	store := &capturingRegionStore{mockRegionStore: newMockRegionStore()}
+	require.NoError(t, bm.PersistAt(store, SnapshotReasonReplayEnd, time.Unix(1, 0)))
+	regions := store.regions[0]
+	bg := *store.bgSnapshots[regions.SnapshotID]
+	for _, bad := range []string{"null", "[-10,null]", "[-10,91]", "[-10,-91]", "[-10]", "[-10,1e999]"} {
+		bg.RingElevationsJSON = bad
+		_, err := BuildRegionMap(&bg, regions)
+		require.Error(t, err, "metadata %q", bad)
+	}
+	bg.RingElevationsJSON = "[-10,0]"
+	m, err := BuildRegionMap(&bg, regions)
+	require.NoError(t, err)
+	assert.InDelta(t, -10, m.Cells[0].ElevationDeg, 1e-12)
+	assert.InDelta(t, 0, m.Cells[4].ElevationDeg, 1e-12)
+	assert.InDelta(t, 0, m.Cells[4].ZM, 1e-12)
+}

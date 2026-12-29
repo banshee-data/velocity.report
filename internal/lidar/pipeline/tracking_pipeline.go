@@ -637,8 +637,8 @@ func (cfg *TrackingPipelineConfig) NewFrameCallback() func(*l2frames.LiDARFrame)
 			}
 			return
 		}
-		version, settled := cfg.BackgroundManager.GroundSurfaceVersion()
-		if !settled {
+		version, ready := cfg.BackgroundManager.GroundSurfaceVersion()
+		if !ready {
 			if groundSurface != nil {
 				clearSurface()
 			}

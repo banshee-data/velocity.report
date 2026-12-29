@@ -80,20 +80,43 @@ func FitGroundSurface(points []PointASC) (GroundSurface, error) {
 // declared itself settled: projecting a 2D range grid onto z=0 would fabricate
 // a flat surface precisely where the remedy is needed.
 func FitGroundSurfaceFromBackground(manager *BackgroundManager) (GroundSurface, error) {
+	points, err := groundFitPoints(manager)
+	if err != nil {
+		return GroundSurface{}, err
+	}
+	return FitGroundSurface(points)
+}
+
+// groundFitPoints checks readiness and projects the same locked snapshot.
+// An absent or invalid ring table must not invoke the XY-only export fallback.
+// A valid table permits geometry in the configured frame, not a diagnosis of
+// beam calibration or independently measured absolute height.
+func groundFitPoints(manager *BackgroundManager) ([]PointASC, error) {
 	if manager == nil || manager.Grid == nil {
-		return GroundSurface{}, fmt.Errorf("background manager or grid is nil")
+		return nil, fmt.Errorf("background manager or grid is nil")
 	}
-	if !manager.IsSettlingComplete() {
-		return GroundSurface{}, fmt.Errorf("background is not settled")
+	g := manager.Grid
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	if !g.SettlingComplete {
+		return nil, fmt.Errorf("background is not settled")
 	}
-	grid := manager.Grid
-	grid.mu.RLock()
-	hasElevations := len(grid.RingElevations) == grid.Rings && grid.Rings > 0
-	grid.mu.RUnlock()
-	if !hasElevations {
-		return GroundSurface{}, fmt.Errorf("settled background has no ring elevations")
+	if err := validateRingElevations(g.Rings, g.RingElevations); err != nil {
+		return nil, err
 	}
-	return FitGroundSurface(manager.ToASCPoints())
+	return g.toASCPointsLocked(), nil
+}
+
+func validateRingElevations(rings int, elevations []float64) error {
+	if rings <= 0 || len(elevations) != rings {
+		return fmt.Errorf("elevations length %d does not match rings %d", len(elevations), rings)
+	}
+	for i, elevation := range elevations {
+		if !finite(elevation) || elevation < -90 || elevation > 90 {
+			return fmt.Errorf("invalid ring elevation at index %d", i)
+		}
+	}
+	return nil
 }
 
 func fitPlane(points []PointASC) (GroundSurface, error) {
@@ -270,23 +293,15 @@ func FitRegionalGroundSurface(points []PointASC, cellMetres float64) (RegionalGr
 // regional counterpart: it applies the same settling and ring-elevation
 // guards before turning the background into per-cell plane fits.
 func FitRegionalGroundSurfaceFromBackground(manager *BackgroundManager, cellMetres float64) (RegionalGroundSurface, error) {
-	if manager == nil || manager.Grid == nil {
-		return RegionalGroundSurface{}, fmt.Errorf("background manager or grid is nil")
+	points, err := groundFitPoints(manager)
+	if err != nil {
+		return RegionalGroundSurface{}, err
 	}
-	if !manager.IsSettlingComplete() {
-		return RegionalGroundSurface{}, fmt.Errorf("background is not settled")
-	}
-	grid := manager.Grid
-	grid.mu.RLock()
-	hasElevations := len(grid.RingElevations) == grid.Rings && grid.Rings > 0
-	grid.mu.RUnlock()
-	if !hasElevations {
-		return RegionalGroundSurface{}, fmt.Errorf("settled background has no ring elevations")
-	}
-	return FitRegionalGroundSurface(manager.ToASCPoints(), cellMetres)
+	return FitRegionalGroundSurface(points, cellMetres)
 }
 
-// GroundSurfaceVersion returns the fit input's revision and settling state.
+// GroundSurfaceVersion returns the fit input's revision and readiness. A settled
+// grid without valid ring elevations is not ready, so consumers clear cached fits.
 // Unlike ChangesSinceSnapshot, persistence cannot rewind this revision.
 func (bm *BackgroundManager) GroundSurfaceVersion() (uint64, bool) {
 	if bm == nil || bm.Grid == nil {
@@ -295,5 +310,5 @@ func (bm *BackgroundManager) GroundSurfaceVersion() (uint64, bool) {
 	g := bm.Grid
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.surfaceRevision, g.SettlingComplete
+	return g.surfaceRevision, g.SettlingComplete && validateRingElevations(g.Rings, g.RingElevations) == nil
 }

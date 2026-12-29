@@ -159,14 +159,18 @@ func (bm *BackgroundManager) ToASCPoints() []PointASC {
 		return nil
 	}
 	g := bm.Grid
-	rings := g.Rings
-	azBins := g.AzimuthBins
 	// Read cells and ring elevations directly while holding RLock. This avoids
 	// an extra copy but keeps readers mutually consistent; concurrent writers
 	// (ProcessFramePolar) will block until the RLock is released.
 	g.mu.RLock()
 	defer g.mu.RUnlock()
+	return g.toASCPointsLocked()
+}
 
+// toASCPointsLocked projects the current grid under the caller's read lock.
+// The legacy XY-only fallback is for exports, not ground-plane fitting.
+func (g *BackgroundGrid) toASCPointsLocked() []PointASC {
+	rings, azBins := g.Rings, g.AzimuthBins
 	if len(g.Cells) != rings*azBins {
 		return nil
 	}

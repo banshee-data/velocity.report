@@ -256,29 +256,32 @@ reproduced. The correction tool (github.com/MOLAorg/lidar_bag_correction) and th
 capture, fit ground heights as a + bx + cy + δr, where r is horizontal range. Check matched-radius,
 opposing sectors and hold out road patches. A nonzero fitted δ is evidence of an apparent radial
 shape, not identification of a hardware error; a single road patch or same-LiDAR labels cannot
-supply independent height truth. First compare the replay's actual per-channel elevation table
-with the factory correction export if the sensor-to-capture identity is established. Keep apparent
+supply independent height truth. Report source ring, range and azimuth coverage, uncertainty and
+insufficient evidence where those identities are preserved. Per-ring differences cannot attribute
+the discrepancy to the sensor on one fixed site; see the
+[December 28 briefing](research-briefing-2026-12-28.md). First compare the replay's actual
+per-channel elevation table with the factory correction export if the sensor-to-capture identity
+is established. Keep apparent
 bias, factory table provenance and independent reference evidence separate. A research note can
 report the screened fit and its uncertainty; do not change the parser or tracker defaults.
 
 ## What changes
 
-Nothing in a definition, threshold, benchmark kind, registered metric or reference list. This
-briefing is linked from the behaviour plan's list of research briefings. Two open questions are
-logged below; none is added to a plan until the owner decides it.
+No definition, threshold, benchmark kind, registered metric or reference list changes. This
+briefing is linked from the behaviour plan's list of research briefings. The ground-plane design
+records Q1's diagnostic boundary, but its screening experiment and Q2 remain open.
 
 ## Open questions
 
 **Q1. A uniform elevation offset in the ground-plane calibration design.** Blanco-Claraco shows
 that published clouds from seven units of four makes, a Hesai among them, behave as if every beam
-elevation were off by 0.075 to 0.24 degrees, which turns level ground into a cone. Should the
-ground-plane design's "Sensor mount calibration" section name this as a fourth term, separate from
-pitch, roll and yaw, and should a one-off research note fit it on an existing kirk0 capture as
-described above? If yes, the design and note should distinguish a screen from calibrated
-correction; 0.05 degrees is about 4.4 cm at 50 m, not an adopted threshold. No correction follows
-from a fit alone. If no, nothing changes. Reopened by any ground-surface or published-height work
-that compares heights
-across ranges beyond 30 m.
+elevation were off by 0.075 to 0.24 degrees, which turns level ground into a cone. The
+ground-plane design's "Sensor mount calibration" section now names a separate intrinsic
+hypothesis, distinct from rigid pitch, roll and yaw. A one-off screening note on an existing
+kirk0 capture remains an open experiment. The design and note must distinguish a screen from
+calibrated correction; 0.05 degrees is about 4.4 cm at 50 m, not an adopted threshold. No
+correction follows from a fit alone. Reopened by any ground-surface or published-height work
+that compares heights across ranges beyond 30 m.
 
 **Q2. A reopening trigger on the crash-data plan's fatal-rate entry.** Waymo's hub removed its "Any
 Fatal" comparison on December 16 because a new fatal-outcome methodology is being prepared for peer

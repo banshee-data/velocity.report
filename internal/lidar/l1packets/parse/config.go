@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/csv"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -46,6 +47,9 @@ func LoadEmbeddedPandar40PConfig() (*Pandar40PConfig, error) {
 		return nil, fmt.Errorf("failed to load embedded firetime corrections: %v", err)
 	}
 
+	if err := config.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid embedded Pandar40P config: %w", err)
+	}
 	return config, nil
 }
 
@@ -82,6 +86,7 @@ func parseAngleCorrections(records [][]string, config *Pandar40PConfig) error {
 		return fmt.Errorf("invalid header in angle correction file, expected: Channel,Elevation,Azimuth")
 	}
 
+	var seen [CHANNELS_PER_BLOCK]bool
 	// Parse data rows
 	for i, record := range records[1:] {
 		if len(record) != 3 {
@@ -108,6 +113,14 @@ func parseAngleCorrections(records [][]string, config *Pandar40PConfig) error {
 			return fmt.Errorf("channel number %d out of range (1-%d) at line %d", channel, CHANNELS_PER_BLOCK, i+2)
 		}
 
+		if seen[channel-1] {
+			return fmt.Errorf("duplicate angle correction for channel %d", channel)
+		}
+		seen[channel-1] = true
+		if !validElevation(elevation) || !finiteCorrection(azimuth) {
+			return fmt.Errorf("invalid angle correction at line %d", i+2)
+		}
+
 		// Store in zero-based array
 		config.AngleCorrections[channel-1] = AngleCorrection{
 			Channel:   channel,
@@ -116,6 +129,11 @@ func parseAngleCorrections(records [][]string, config *Pandar40PConfig) error {
 		}
 	}
 
+	for i, present := range seen {
+		if !present {
+			return fmt.Errorf("missing angle correction for channel %d", i+1)
+		}
+	}
 	return nil
 }
 
@@ -151,6 +169,7 @@ func parseFiretimeCorrections(records [][]string, config *Pandar40PConfig) error
 		return fmt.Errorf("invalid header in firetime correction file, expected: Channel,fire time(μs)")
 	}
 
+	var seen [CHANNELS_PER_BLOCK]bool
 	// Parse data rows
 	for i, record := range records[1:] {
 		if len(record) != 2 {
@@ -172,6 +191,14 @@ func parseFiretimeCorrections(records [][]string, config *Pandar40PConfig) error
 			return fmt.Errorf("channel number %d out of range (1-%d) at line %d", channel, CHANNELS_PER_BLOCK, i+2)
 		}
 
+		if seen[channel-1] {
+			return fmt.Errorf("duplicate firetime correction for channel %d", channel)
+		}
+		seen[channel-1] = true
+		if !finiteCorrection(fireTime) {
+			return fmt.Errorf("invalid firetime correction at line %d", i+2)
+		}
+
 		// Store in zero-based array
 		config.FiretimeCorrections[channel-1] = FiretimeCorrection{
 			Channel:  channel,
@@ -179,6 +206,11 @@ func parseFiretimeCorrections(records [][]string, config *Pandar40PConfig) error
 		}
 	}
 
+	for i, present := range seen {
+		if !present {
+			return fmt.Errorf("missing firetime correction for channel %d", i+1)
+		}
+	}
 	return nil
 }
 
@@ -192,18 +224,37 @@ func DefaultPandar40PConfig() *Pandar40PConfig {
 	return config
 }
 
-// ValidateConfig validates that the configuration is complete
+// Validate checks completeness, channel identity and finite correction values.
+// This is structural validation; it cannot establish the physical accuracy
+// of the table for a particular unit or capture.
 func (config *Pandar40PConfig) Validate() error {
-	// Check that all channels have angle corrections
+	if config == nil {
+		return fmt.Errorf("nil Pandar40P config")
+	}
 	for i := 0; i < CHANNELS_PER_BLOCK; i++ {
-		if config.AngleCorrections[i].Channel == 0 {
-			return fmt.Errorf("missing angle correction for channel %d", i+1)
+		a, f := config.AngleCorrections[i], config.FiretimeCorrections[i]
+		if a.Channel != i+1 {
+			return fmt.Errorf("missing or mismatched angle correction for channel %d", i+1)
 		}
-		if config.FiretimeCorrections[i].Channel == 0 {
-			return fmt.Errorf("missing firetime correction for channel %d", i+1)
+		if f.Channel != i+1 {
+			return fmt.Errorf("missing or mismatched firetime correction for channel %d", i+1)
+		}
+		if !validElevation(a.Elevation) || !finiteCorrection(a.Azimuth) {
+			return fmt.Errorf("invalid angle correction for channel %d", i+1)
+		}
+		if !finiteCorrection(f.FireTime) {
+			return fmt.Errorf("invalid firetime correction for channel %d", i+1)
 		}
 	}
 	return nil
+}
+
+func finiteCorrection(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
+}
+
+func validElevation(value float64) bool {
+	return finiteCorrection(value) && value >= -90 && value <= 90
 }
 
 // ConfigureTimestampMode configures the parser's timestamp mode based on environment variable

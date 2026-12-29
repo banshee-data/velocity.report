@@ -12,6 +12,17 @@ import (
 	"github.com/banshee-data/velocity.report/internal/lidar/l4perception"
 )
 
+// Mock fit tests still need a structurally valid ring table; the mock
+// itself supplies the plane. Other pipeline fixtures need not supply angles.
+func makeGroundSurfaceTestManager(t *testing.T, sensorID string) *l3grid.BackgroundManager {
+	t.Helper()
+	bm := makeTestBgManager(t, sensorID)
+	if err := bm.SetRingElevations(make([]float64, bm.Grid.Rings)); err != nil {
+		t.Fatal(err)
+	}
+	return bm
+}
+
 // surfaceRecorder is a tracker that records every ground surface it is handed.
 type surfaceRecorder struct {
 	mockTrackerCov
@@ -51,7 +62,7 @@ func TestGroundSurfaceForTrackerLeavesTheClipAlone(t *testing.T) {
 		rec := &surfaceRecorder{}
 		var fit atomic.Pointer[l3grid.RegionalGroundSurface]
 		cfg := &TrackingPipelineConfig{
-			SensorID: sensorID, BackgroundManager: makeTestBgManager(t, sensorID), Tracker: rec,
+			SensorID: sensorID, BackgroundManager: makeGroundSurfaceTestManager(t, sensorID), Tracker: rec,
 			RemoveGround: true, HeightBandFloor: 99, HeightBandCeiling: 100,
 			UseSurfaceGround: useSurface, GroundSurfaceForTracker: forTracker, GroundSurfaceFit: &fit,
 		}
@@ -113,7 +124,7 @@ func TestGroundSurfaceForReportIsReadNeverApplied(t *testing.T) {
 	rec := &surfaceRecorder{}
 	var fit atomic.Pointer[l3grid.RegionalGroundSurface]
 	cfg := &TrackingPipelineConfig{
-		SensorID: sensorID, BackgroundManager: makeTestBgManager(t, sensorID), Tracker: rec,
+		SensorID: sensorID, BackgroundManager: makeGroundSurfaceTestManager(t, sensorID), Tracker: rec,
 		RemoveGround: true, HeightBandFloor: 99, HeightBandCeiling: 100,
 		GroundSurfaceForReport: true, GroundSurfaceFit: &fit,
 	}
@@ -153,7 +164,7 @@ func TestSurfaceGroundRuntimeRefitAndReset(t *testing.T) {
 		return l3grid.RegionalGroundSurface{CellMetres: cell, Global: l3grid.GroundSurface{C: -1}}, nil
 	}
 	t.Cleanup(func() { fitGroundSurface = old })
-	bm := makeTestBgManager(t, "surface-refresh")
+	bm := makeGroundSurfaceTestManager(t, "surface-refresh")
 	bm.Grid.SettlingComplete = true
 	var settings atomic.Pointer[config.L4SurfaceGround]
 	settings.Store(&config.L4SurfaceGround{Enabled: true, FloorMetres: 0, CeilingMetres: 2, CellMetres: 10})
@@ -225,7 +236,7 @@ func TestSurfaceGroundExplicitZeroFloorAndSnapshot(t *testing.T) {
 		return l3grid.RegionalGroundSurface{Global: l3grid.GroundSurface{C: -.1}}, nil
 	}
 	t.Cleanup(func() { fitGroundSurface = old })
-	bm := makeTestBgManager(t, "surface-zero")
+	bm := makeGroundSurfaceTestManager(t, "surface-zero")
 	bm.Grid.SettlingComplete = true
 	settings := &config.L4SurfaceGround{Enabled: true, FloorMetres: 0, CeilingMetres: .15, CellMetres: 10}
 	rec := &surfaceRecorder{}
@@ -280,7 +291,7 @@ func TestSurfaceGroundConsumersInvalidateOnReset(t *testing.T) {
 	}
 	t.Cleanup(func() { fitGroundSurface = old })
 	for _, tracker := range []bool{false, true} {
-		bm := makeTestBgManager(t, fmt.Sprintf("reset-consumer-%v", tracker))
+		bm := makeGroundSurfaceTestManager(t, fmt.Sprintf("reset-consumer-%v", tracker))
 		bm.Grid.SettlingComplete = true
 		var fit atomic.Pointer[l3grid.RegionalGroundSurface]
 		rec := &surfaceRecorder{}
@@ -301,5 +312,39 @@ func TestSurfaceGroundConsumersInvalidateOnReset(t *testing.T) {
 		if tracker && (len(rec.surfaces) != 2 || rec.surfaces[1] != nil) {
 			t.Fatal("tracker retained reset model")
 		}
+	}
+}
+
+func TestGroundSurfaceConsumersInvalidateOnCalibrationLoss(t *testing.T) {
+	old := fitGroundSurface
+	fitGroundSurface = func(*l3grid.BackgroundManager, float64) (l3grid.RegionalGroundSurface, error) {
+		return l3grid.RegionalGroundSurface{CellMetres: 10}, nil
+	}
+	t.Cleanup(func() { fitGroundSurface = old })
+	bm := makeGroundSurfaceTestManager(t, t.Name())
+	bm.Grid.SettlingComplete = true
+	var fit atomic.Pointer[l3grid.RegionalGroundSurface]
+	rec := &surfaceRecorder{}
+	cb := (&TrackingPipelineConfig{BackgroundManager: bm, Tracker: rec, GroundSurfaceForTracker: true, GroundSurfaceFit: &fit}).NewFrameCallback()
+	frame := &l2frames.LiDARFrame{StartTimestamp: time.Unix(1700000000, 0)}
+	cb(ended(frame))
+	if fit.Load() == nil || len(rec.surfaces) != 1 {
+		t.Fatal("initial surface was not published")
+	}
+	if err := bm.SetRingElevations(nil); err != nil {
+		t.Fatal(err)
+	}
+	frame.StartTimestamp = frame.StartTimestamp.Add(time.Millisecond)
+	cb(ended(frame))
+	if fit.Load() != nil || len(rec.surfaces) != 2 || rec.surfaces[1] != nil {
+		t.Fatal("calibration loss retained the previous surface within the coalescing interval")
+	}
+	if err := bm.SetRingElevations(make([]float64, bm.Grid.Rings)); err != nil {
+		t.Fatal(err)
+	}
+	frame.StartTimestamp = frame.StartTimestamp.Add(time.Millisecond)
+	cb(ended(frame))
+	if fit.Load() == nil || len(rec.surfaces) != 3 || rec.surfaces[2] == nil {
+		t.Fatal("restoring valid angles did not restore the surface")
 	}
 }

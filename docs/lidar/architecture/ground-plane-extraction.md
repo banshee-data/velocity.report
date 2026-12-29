@@ -368,7 +368,12 @@ uncertain regions.
 
 ### Ground plane validated by point returns
 
-Each tile's plane equation is **derived from and validated by the raw LiDAR point returns** that fall within its spatial bounds. The plane is not imposed externally; it is the **least-squares or PCA fit to observed data**.
+Each tile's plane equation is **derived from and checked against the raw LiDAR point returns**
+that fall within its spatial bounds. The plane is not imposed externally; it is the
+**least-squares or PCA fit to observed data**. This tests fit consistency in the configured
+sensor frame, not independent physical accuracy of beam angles, sensor pose or absolute road
+height. Repeated observations and same-source withheld points test repeatability, not absolute
+accuracy; see [Sensor mount calibration](#sensor-mount-calibration).
 
 **Validation process:**
 
@@ -644,10 +649,48 @@ serialisation.
 **Options:**
 
 1. **Manual calibration**: User provides pitch/roll/yaw offsets during sensor setup. Apply correction transform before ground plane fitting.
-2. **Automatic calibration**: Assume ground is locally horizontal (Z-normal ≈ [0, 0, 1]) and compute sensor tilt from observed ground plane normal. Requires settled tiles first.
+2. **Ground-plane orientation screen (offline)**: Compare normals of settled tiles over multiple
+   ranges and azimuths. Apparent tilt may come from road slope or sensor pose. Without
+   independent level or pose evidence, this is a diagnostic, not an automatic correction.
 3. **IMU integration**: Use IMU (if available) to measure sensor orientation relative to gravity. Apply IMU-derived transform to correct LiDAR points.
 
-**Recommendation:** Start with manual calibration; add automatic calibration as post-processing step for PCAP analysis. IMU integration is future work (requires hardware support).
+**Recommendation:** Start with manual, independently referenced mount calibration; use
+settled-ground analysis as an offline diagnostic, not an automatic pose update. IMU integration
+is future work (requires hardware support).
+
+#### Beam-elevation bias
+
+A common beam-elevation bias is an intrinsic hypothesis, not a fourth rigid-body rotation.
+With the sign convention used in the
+[December 28 LEVEL review](../operations/brief/research-briefing-2026-12-28.md), a small effective
+offset δ (radians) changes apparent height on level ground by approximately −ρδ at horizontal
+range ρ. A plane-plus-radial fit and per-ring residuals can screen apparent geometry: see the
+[December 21 briefing](../operations/brief/research-briefing-2026-12-21.md). A fixed site cannot
+separate crown, camber, vertical curvature, pose, common angle bias, or ring-dependent angle and
+range errors.
+
+For example, a common 0.1° bias at 10, 30 and 50 m predicts apparent height residuals of about
+−17, −52 and −87 mm. If three rings each sample only one of those ranges, zero common bias and
+three different road-patch heights can give identical residuals. Repeating the same sweeps does
+not distinguish them.
+
+Report ring/range/azimuth coverage and uncertainty; report insufficient evidence where coverage
+is inadequate. Neither large nor small per-ring spread identifies a hardware calibration error.
+Physical attribution requires independently surveyed geometry spanning rings, ranges and
+azimuths, a constrained sensor pose and a withheld check. Keep the apparent fit, source
+calibration table and a validated correction distinct. Do not apply an inferred offset to the
+parser, tracker or defaults. Any future validated correction must identify the capture-matched
+table and version, then replay and re-evaluate geometry, height and metric outputs.
+
+The current L3 global and regional ground fits require settled cells and a complete, finite ring
+elevation table in the same locked snapshot; invalid or absent angles make the surface
+unavailable, not a flat plane at Z = 0. The pipeline clears cached fits if these inputs become
+unavailable. Pandar40P embedded correction tables must contain every channel exactly once with
+valid finite angles and times. Persisted ring tables must also distinguish missing JSON values
+from genuine zero degrees. Region-map placement rejects incomplete or invalid metadata; the
+legacy ASC export labels caller, live-manager or XY-only approximations separately from stored
+metadata. Neither the export nor default-table backfill proves capture-specific calibration.
+Structural validation of a table does not establish its physical accuracy.
 
 ### Multi-Pass PCAP vs single-pass streaming
 
@@ -801,7 +844,7 @@ deployment.
 
 ### Phase 5: future enhancements
 
-- [ ] Automatic sensor tilt calibration
+- [ ] Independently referenced sensor tilt calibration; offline ground-shape diagnostic
 - [ ] Multi-device ground plane fusion
 - [ ] External DEM integration (USGS, OSM elevation)
 - [ ] Temporal change detection (construction zone monitoring)

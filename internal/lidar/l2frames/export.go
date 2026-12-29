@@ -59,7 +59,7 @@ type PointASC struct {
 // The export path is generated internally using a timestamp and random suffix to prevent
 // path traversal attacks. Returns the actual path where the file was written.
 // extraHeader is a string describing extra columns (optional)
-func ExportPointsToASC(points []PointASC, extraHeader string) (string, error) {
+func ExportPointsToASC(points []PointASC, extraHeader string, comments ...string) (string, error) {
 	if len(points) == 0 {
 		return "", fmt.Errorf("no points to export")
 	}
@@ -76,6 +76,9 @@ func ExportPointsToASC(points []PointASC, extraHeader string) (string, error) {
 	// Write header
 	fmt.Fprintf(f, "# Exported points\n")
 	fmt.Fprintf(f, "# Format: X Y Z Intensity%s\n", extraHeader)
+	for _, comment := range comments {
+		fmt.Fprintf(f, "# %s\n", comment)
+	}
 
 	for _, p := range points {
 		fmt.Fprintf(f, "%.6f %.6f %.6f %d", p.X, p.Y, p.Z, p.Intensity)
