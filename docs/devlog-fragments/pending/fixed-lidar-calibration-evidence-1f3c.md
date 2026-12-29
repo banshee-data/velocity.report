@@ -1,0 +1,1 @@
+- Clarified the [fixed-LiDAR calibration evidence boundary](../../lidar/architecture/ground-plane-extraction.md#beam-elevation-bias) after #1531: settled-road residuals are diagnostic, not hardware attribution. Reject malformed correction tables and prevent missing ring elevations from producing or retaining a ground fit. No calibration offsets or tuning defaults changed.

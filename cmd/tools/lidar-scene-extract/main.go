@@ -367,7 +367,11 @@ func main() {
 		log.Fatalf("loop-fps and sensor-fps must be positive")
 	}
 
-	parser := parse.NewPandar40PParser(*parse.DefaultPandar40PConfig())
+	sensorConfig, err := parse.LoadPandar40PConfig()
+	if err != nil {
+		log.Fatalf("load sensor calibration: %v", err)
+	}
+	parser := parse.NewPandar40PParser(*sensorConfig)
 	builder := newSceneBuilder(cfg)
 
 	totalDuration := cfg.WarmupSeconds + cfg.LoopSeconds

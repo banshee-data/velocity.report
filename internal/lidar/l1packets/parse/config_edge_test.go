@@ -1,6 +1,8 @@
 package parse
 
 import (
+	"math"
+	"strconv"
 	"testing"
 )
 
@@ -444,4 +446,68 @@ func intToString(n int) string {
 		n /= 10
 	}
 	return result
+}
+
+func TestCorrectionTablesRequireCompleteFiniteChannels(t *testing.T) {
+	angles := func() [][]string {
+		rows := [][]string{{"Channel", "Elevation", "Azimuth"}}
+		for i := CHANNELS_PER_BLOCK; i >= 1; i-- {
+			rows = append(rows, []string{strconv.Itoa(i), "0", "0"})
+		}
+		return rows
+	}
+	firetimes := func() [][]string {
+		rows := [][]string{{"Channel", "fire time(μs)"}}
+		for i := CHANNELS_PER_BLOCK; i >= 1; i-- {
+			rows = append(rows, []string{strconv.Itoa(i), "0"})
+		}
+		return rows
+	}
+	valid := &Pandar40PConfig{}
+	if err := parseAngleCorrections(angles(), valid); err != nil {
+		t.Fatal(err)
+	}
+	if err := parseFiretimeCorrections(firetimes(), valid); err != nil {
+		t.Fatal(err)
+	}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("complete unordered rows with genuine zero corrections: %v", err)
+	}
+	for _, tc := range []struct {
+		name   string
+		rows   func() [][]string
+		parser func([][]string, *Pandar40PConfig) error
+		mutate func([][]string) [][]string
+	}{
+		{"angle duplicate", angles, parseAngleCorrections, func(r [][]string) [][]string { r[2][0] = r[1][0]; return r }},
+		{"angle missing", angles, parseAngleCorrections, func(r [][]string) [][]string { return r[:len(r)-1] }},
+		{"angle NaN", angles, parseAngleCorrections, func(r [][]string) [][]string { r[1][1] = "NaN"; return r }},
+		{"angle infinity", angles, parseAngleCorrections, func(r [][]string) [][]string { r[1][1] = "+Inf"; return r }},
+		{"azimuth infinity", angles, parseAngleCorrections, func(r [][]string) [][]string { r[1][2] = "-Inf"; return r }},
+		{"elevation outside physical range", angles, parseAngleCorrections, func(r [][]string) [][]string { r[1][1] = "91"; return r }},
+		{"firetime duplicate", firetimes, parseFiretimeCorrections, func(r [][]string) [][]string { r[2][0] = r[1][0]; return r }},
+		{"firetime missing", firetimes, parseFiretimeCorrections, func(r [][]string) [][]string { return r[:len(r)-1] }},
+		{"firetime NaN", firetimes, parseFiretimeCorrections, func(r [][]string) [][]string { r[1][1] = "NaN"; return r }},
+		{"firetime infinity", firetimes, parseFiretimeCorrections, func(r [][]string) [][]string { r[1][1] = "+Inf"; return r }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.parser(tc.mutate(tc.rows()), &Pandar40PConfig{}); err == nil {
+				t.Fatal("accepted malformed correction table")
+			}
+		})
+	}
+	for _, mutate := range []func(*Pandar40PConfig){
+		func(c *Pandar40PConfig) { c.AngleCorrections[0].Channel = 2 },
+		func(c *Pandar40PConfig) { c.FiretimeCorrections[0].Channel = 2 },
+		func(c *Pandar40PConfig) { c.AngleCorrections[0].Elevation = math.NaN() },
+		func(c *Pandar40PConfig) { c.AngleCorrections[0].Elevation = -91 },
+		func(c *Pandar40PConfig) { c.AngleCorrections[0].Azimuth = math.Inf(1) },
+		func(c *Pandar40PConfig) { c.FiretimeCorrections[0].FireTime = math.Inf(-1) },
+	} {
+		bad := *valid
+		mutate(&bad)
+		if err := bad.Validate(); err == nil {
+			t.Fatal("accepted malformed in-memory config")
+		}
+	}
 }

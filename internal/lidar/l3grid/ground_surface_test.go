@@ -304,3 +304,72 @@ func TestGroundSurfaceVersionSurvivesSnapshotAndReset(t *testing.T) {
 		t.Fatal("cleared elevations not versioned")
 	}
 }
+
+// An incomplete or malformed calibration table must not fabricate flat ground,
+// even if the remaining good ring alone has enough points to fit a plane.
+func TestGroundFitsRequireValidRingElevations(t *testing.T) {
+	bm := NewBackgroundManagerDI(t.Name(), 2, 48, BackgroundParams{}, nil)
+	g := bm.Grid
+	g.mu.Lock()
+	g.SettlingComplete = true
+	for i := range g.Cells {
+		g.Cells[i].AverageRangeMeters = 10
+		g.Cells[i].TimesSeenCount = 100
+	}
+	g.mu.Unlock()
+
+	assertFits := func(want float64) {
+		t.Helper()
+		if _, ready := bm.GroundSurfaceVersion(); !ready {
+			t.Fatal("valid angles and settled background not ready")
+		}
+		global, err := FitGroundSurfaceFromBackground(bm)
+		if err != nil || math.Abs(global.C-want) > 1e-9 {
+			t.Fatalf("global = %+v, err = %v; want height %g", global, err, want)
+		}
+		regional, err := FitRegionalGroundSurfaceFromBackground(bm, 10)
+		if err != nil || math.Abs(regional.Global.C-want) > 1e-9 {
+			t.Fatalf("regional = %+v, err = %v; want height %g", regional.Global, err, want)
+		}
+	}
+	assertNotReady := func() {
+		t.Helper()
+		if _, ready := bm.GroundSurfaceVersion(); ready {
+			t.Fatal("invalid or absent angles reported ready")
+		}
+		if _, err := FitGroundSurfaceFromBackground(bm); err == nil {
+			t.Fatal("global accepted invalid or absent angles")
+		}
+		if _, err := FitRegionalGroundSurfaceFromBackground(bm, 10); err == nil {
+			t.Fatal("regional accepted invalid or absent angles")
+		}
+	}
+	valid := []float64{-10, -10}
+	want := 10 * math.Sin(-10*math.Pi/180)
+	if err := bm.SetRingElevations(valid); err != nil {
+		t.Fatal(err)
+	}
+	assertFits(want)
+	for _, bad := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 91, -91} {
+		if err := bm.SetRingElevations([]float64{-10, bad}); err == nil {
+			t.Fatalf("setter accepted invalid angle %g", bad)
+		}
+		assertFits(want) // a rejected update must preserve the valid table
+		g.mu.Lock()
+		g.RingElevations[1] = bad // simulate malformed existing metadata
+		g.mu.Unlock()
+		assertNotReady()
+		if err := bm.SetRingElevations(valid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Zero degrees is a genuine valid angle, not a missing-value sentinel.
+	if err := bm.SetRingElevations([]float64{0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	assertFits(0)
+	if err := bm.SetRingElevations(nil); err != nil {
+		t.Fatal(err)
+	}
+	assertNotReady()
+}
