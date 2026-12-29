@@ -83,6 +83,8 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
     @Published private(set) var siteField: LaneFieldGrid?
     @Published private(set) var liveGrid: LaneFieldGrid?
     @Published private(set) var isLoading = false
+    /// A failed recording read is distinct from an absent field and a site lookup error.
+    @Published private(set) var runReadFailed = false
     @Published private(set) var isSending = false
     @Published private(set) var message: String?
     @Published private(set) var errorMessage: String?
@@ -124,6 +126,7 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
         let generation = UUID()
         loadGeneration = generation
         isLoading = true
+        runReadFailed = false
         errorMessage = nil
         if self.runID != runID { runField = nil }
         self.runID = runID
@@ -136,6 +139,7 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
             } catch {
                 guard loadGeneration == generation, !Task.isCancelled else { return }
                 runField = nil
+                runReadFailed = true
                 errorMessage = "This recording's field: \(error.localizedDescription)"
             }
         }
@@ -203,6 +207,7 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
         if pendingSave { return "Save or discard the street-use changes first." }
         if runID == nil { return "Open a recorded run: the field is the run's." }
         if isLoading { return "Reading this recording’s lane field…" }
+        if runReadFailed { return "Could not read the recording’s lane field." }
         if runField == nil { return "velocity.report has no field for this run." }
         if alignment.acceptedRecord == nil {
             return

@@ -180,3 +180,154 @@ complete JSON files concatenated in the stated time order, with no separators.
 | Assigned members, first four cases                        | `e24bd94e7182070f84cf0d4b0a486ba934b72bd9a5a07de8a3009a019dcec2c5` |
 | Assigned members, other North Point peaks                 | `11e056d80e201d2a4e4c2644f9348f19eda194b99f0102f578ee58095a0c1186` |
 | Assigned members, Lombard `3`                             | `fda9e63409abf1584c286c0efe087ce3e21b05350c085965c209e4962a3240e6` |
+
+## Live Arrow readback after maintenance
+
+On 29 December 2026, Gerardus `0.2.0+8ba93b3a3425` returned the same site model IDs,
+reference bundle IDs and accepted capture, record and state tuples as the 23 December UTC
+receipt across all 29 sites. Twenty-seven sites have accepted scans. Broadway–Steiner and
+Union–Webster still have none. This checks that the records survived maintenance. It
+does not resolve the outstanding questions about physical placement.
+
+At Bryant, North Point and Lombard–Broderick the accepted registration records, including
+scan and pose, matched the original receipts. All 21 proposal IDs, row IDs and ordered
+vertices agreed between the gRPC and site-frame GeoJSON responses to the latter's 0.1 mm
+precision. Bryant's ten proposal rows also matched the frozen model, field, tags and all
+351 coordinate components to within 0.051 mm. The replay check above reproduced the same
+sample and passage counts using the live vertices.
+
+### Native check and crossing export
+
+On Hydra, reconnect the #1529 app to Arrow, stop the stale replay session and reopen the
+22 min 42 s recording. The old window still named the run after its server had stopped.
+With the original manual record selected, Street Painter showed three saved marks, ten
+medium proposals and no high proposals. Stepping one frame advanced the replay timeline.
+The first whole-run read took 68.9 s and the read after reopening took 69.5 s. Both completed
+with HTTP 200. Switching sources distinguished the site's 1,312 tracks and 65,015 cells
+from the recording's 1,456 tracks and 62,351 cells. A loading step had told the operator
+the field was missing while the read was in flight.
+
+Run the [crosswalk display check](survey-crosswalk-display.md) against the accepted scan
+for each saved site. At `becac799f169937b6ae4413b731c0282595f8db3` the exporter returned
+the same 22 crossing feature and revision pairs and 192 displayed stripes as the receipt.
+The five standard overlays in the table matched their committed crossing arrays exactly.
+For Marina, both paint arrays matched the published historical module exactly. The two
+held sites still lack standard crossing arrays in the committed scene vectors.
+
+| Survey               | Painted stripes by span | Comparison |
+| -------------------- | ----------------------- | ---------- |
+| Embarcadero–Bryant   | 4, 11, 6                | Standard   |
+| Embarcadero–Broadway | 9, 12, 7                | Standard   |
+| Embarcadero–Folsom   | 7, 9, 4, 9              | Standard   |
+| Hyde–O’Farrell       | 9, 8, 9                 | Standard   |
+| Lombard–Laguna       | 6, 14, 6, 14            | Standard   |
+| Marina–Broderick     | 7, 12                   | Historical |
+| Columbus–North Point | 13, 8                   | Held       |
+| Lombard–Broderick    | 8                       | Held       |
+
+Count the expanded pattern after omitted stations. The east North Point span leaves
+station 2 blank on a nine-station grid. The earlier paint observations at other sites
+can contain more fragments than the display pattern. Marina's pattern carries its own
+historical capture transform. No change to a pose or paint row was needed.
+
+### Independent halves of Bryant’s recording
+
+Read the same run's two halves through the native API with the original 0.25 m cells,
+`k=5`, capture reference, build and tuning fingerprint. The split was
+`2026-09-03T21:51:59.012690315Z`. The first half contained 738 tracks and 40,776 cells,
+the second 723 tracks and 36,335 cells. IDs can occur in both halves.
+
+Use three disposable offline copies of the matched bundle and accepted scan. The full fit
+receives all three parts. Each independent fit receives one half as its entire input, with
+only the part selector changed to `all` in that copy. Preserve both original timestamps.
+The local Gerardus build `0.2.0+07ba6ee39561` includes the junction approach change in
+[Gerardus #249](https://github.com/banshee-data/gerardus/pull/249). This tests whether
+the live proposals persist with the reviewed replay and fitter. The inputs and fitter
+differ from the older Arrow result, so the comparison cannot attribute a change to either
+alone. The fits yielded 11, 9 and 7 proposals respectively.
+
+Compare each Arrow line with the best half fit on the same street segment, direction
+and lane type. Sample both lines evenly at intervals of at most 0.25 m including both
+ends. Score the smaller fraction within 0.20 m of the opposite line. Break ties on
+absolute width difference. A dash means no candidate. The table reports the score as
+a percentage followed by the absolute width difference in metres.
+
+| Arrow proposal |   First half |  Second half |
+| -------------- | -----------: | -----------: |
+| `7F04H`        | 84.4% / 0.02 | 93.8% / 0.03 |
+| `07H9V`        | 90.1% / 0.04 | 75.9% / 0.03 |
+| `5090V`        | 91.0% / 0.00 |            — |
+| `2VH01`        |  1.3% / 0.07 |  0.0% / 0.42 |
+| `Z4WDV`        | 62.1% / 0.06 |  0.0% / 0.41 |
+| `P6SA3`        | 86.8% / 0.00 | 22.4% / 0.00 |
+| `AXE7F`        | 72.5% / 0.02 | 63.0% / 0.14 |
+| `NV486`        | 82.3% / 0.01 | 75.5% / 0.02 |
+| `94HSH`        |            — |            — |
+| `64WZ6`        |            — |            — |
+
+Only `7F04H` passes both 80% and 0.25 m tests in each half. The proposed line measures
+145.44 m against 108.43 m for `QZNNX`. Their starts are 0.26 m apart and their far ends
+37.00 m apart. At the exported pose, 2, 2, 1, 1 and 0 aligned IDs reach the last 5 m in
+windows 1 to 5. Only window 2 has continuous passages from the first 5 m to the last
+5 m, with two IDs. The next southbound proposal, `07H9V`, ends 25.00 m beyond `Q1DQA`.
+Check these extensions in independent traffic before changing either reviewed end.
+
+The southbound cycle proposal has 45 lateral profiles,
+but no counterpart in the second half. Keep the existing paths and the ten decisions
+unchanged. Sending this different field would change the evidence being reviewed.
+
+The SHA-256 digests below cover the unmodified API responses before the isolated fits.
+
+| Part        | Digest                                                             |
+| ----------- | ------------------------------------------------------------------ |
+| Whole       | `7435c017d3453fd0523c286c58d86fca33fe7bd917ae100c75dec92e5f614a6e` |
+| First half  | `9e4eb02e314e5583c19ce2567e867ec5ef4075add130f2340c3d0f162cbbebc6` |
+| Second half | `623efb7ca8a4b6932e0fc091a66f2268e857608401e83cd2b4c3bef59e2fb12d` |
+
+### North Point and Lombard lane checks
+
+Apply the same passage and public path proximity checks to the live proposals at the
+two held sites. The stride-one replays and poses are the ones used in the frontage check.
+North Point supplied 20,546 eligible moving samples across 11,037 frames and Lombard
+80,341 across 12,018 frames. The last column gives the closest published path by share
+of proposal stations within 0.90 m. The path suffixes identify geometry in the pinned
+exports. Proximity alone grants no new playback windows.
+
+| Survey      | Proposal | Direction | Matched samples | Long passages by window | Published path and share    |
+| ----------- | -------- | --------- | --------------: | ----------------------- | --------------------------- |
+| North Point | `67SF3`  | W         |           1,095 | 0 / 0 / 0 / 0           | `924TW` 76%                 |
+| North Point | `X3TE5`  | E         |             886 | 0 / 2 / 2 / 2           | `BH807` 100%                |
+| North Point | `T3DG1`  | W         |           1,262 | 8 / 1 / 6 / 1           | `6CGFV` 100%                |
+| North Point | `PNJ8V`  | E         |             677 | 0 / 0 / 0 / 0           | `KAG6B` 100%                |
+| Lombard     | `F0AVB`  | E         |          17,192 | 3 / 5 / 3 / 4           | `3P9V9` 100%                |
+| Lombard     | `97FCP`  | E         |          10,591 | 2 / 10 / 5 / 4          | `7EYAT` 100%                |
+| Lombard     | `X8N1X`  | W         |          10,175 | 2 / 5 / 6 / 3           | `7DHNM` 100%                |
+| Lombard     | `DCTD5`  | W         |           6,208 | 1 / 2 / 2 / 4           | `5QX9V` 100%                |
+| Lombard     | `C7RSA`  | W         |           5,348 | 3 / 0 / 0 / 0           | `6PAG0` and `RB7KA` 1% each |
+| Lombard     | `EW356`  | W         |           3,400 | 4 / 1 / 1 / 0           | `6PAG0` 100%                |
+| Lombard     | `WYZ0D`  | W         |           1,876 | 0 / 0 / 0 / 0           | `RB7KA` 84%                 |
+
+All seven candidates with long passages in multiple windows follow existing geometry.
+Lombard's `C7RSA` is the distinct lead. Just 0, 0, 1 and 0 aligned IDs reach its first
+5 m in the four windows, against 24, 35, 25 and 32 in the last 5 m. Inspect the start
+and test the 0.65 m separation between halves before inferring a through movement.
+Do not extend `WYZ0D` across its 2.69 m
+disagreement. The North Point proposals have no reported half separation. They cover
+North Point Street and leave the southeast Columbus approach unresolved. A lane match
+cannot explain away a building overlap.
+
+The four half-open windows per site use the part's original UTC clock in Unix nanoseconds.
+
+| Window |   North Point start |     North Point end |       Lombard start |         Lombard end |
+| ------ | ------------------: | ------------------: | ------------------: | ------------------: |
+| 1      | 1788375214547768330 | 1788375514921985000 | 1788367102219220330 | 1788367402526748000 |
+| 2      | 1788375514992017000 | 1788375815521355000 | 1788367402591284000 | 1788367703127213000 |
+| 3      | 1788375815560921000 | 1788376116021059000 | 1788367703163333000 | 1788368003426954000 |
+| 4      | 1788376116061088000 | 1788376318220980331 | 1788368003491656000 | 1788368303926512331 |
+
+| Frozen input           | Identifier                                                                |
+| ---------------------- | ------------------------------------------------------------------------- |
+| North Point lane model | `lanes:c6b050d89efb7f0f8021a6d08271348a39ab7e1a9d504fe0c1212086ec905648`  |
+| North Point field      | `sha256:ef2762f5929cf13bb9e27fbcaaa9cd0e60979e42eadce70b81cf29e1ac3d2232` |
+| Lombard lane model     | `lanes:101aff085d5cd0e407c05161d976fb5c5312981a0eead31b6a104b8f2f13d604`  |
+| Lombard field          | `sha256:d962a17320949b6c47bf7bb84ea6e979697f49157451e63194b28cf8dd48e8ac` |

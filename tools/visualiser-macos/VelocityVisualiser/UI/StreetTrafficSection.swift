@@ -110,9 +110,15 @@ import SwiftUI
     private var provenance: String {
         guard let grid = traffic.shown else {
             switch traffic.choice {
-            case .site: return "Gerardus holds no field for this site yet."
+            case .site:
+                return traffic.isLoading
+                    ? "Reading the site’s lane field…"
+                    : "Gerardus holds no field for this site yet."
             case .run:
                 if traffic.isLoading { return "Reading this recording’s lane field…" }
+                if traffic.runID == appState.currentRunID && traffic.runReadFailed {
+                    return "Could not read the recording’s lane field."
+                }
                 return appState.currentRunID == nil
                     ? "Open a recorded run to draw its field."
                     : "velocity.report has no field for this run."

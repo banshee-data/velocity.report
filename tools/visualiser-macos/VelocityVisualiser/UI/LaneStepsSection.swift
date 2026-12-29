@@ -43,7 +43,8 @@ import SwiftUI
             LaneStepsInput(
                 serverSupportsFields: traffic.serverSupportsFields,
                 poseAccepted: session.acceptedRecord != nil, runID: appState.currentRunID,
-                replayRunID: replayRunID,
+                replayRunID: replayRunID, fieldsLoading: traffic.isLoading,
+                runReadFailed: traffic.runID == appState.currentRunID && traffic.runReadFailed,
                 runFieldTracks: traffic.runID == appState.currentRunID
                     ? traffic.runField.map { $0.grid.trackCount } : nil,
                 siteCaptures: traffic.siteField?.captures ?? 0,
@@ -74,9 +75,9 @@ import SwiftUI
                 Button("Runs…") { appState.showRunBrowser = true }.controlSize(.small)
             }
         case .field:
-            if appState.currentRunID != nil {
+            if appState.currentRunID != nil && !traffic.isLoading {
                 Button("Read again") { Task { await traffic.load(runID: appState.currentRunID) } }
-                    .controlSize(.small).disabled(traffic.isLoading)
+                    .controlSize(.small)
             }
         case .proposals:
             Button("Read proposals again") { Task { await proposals.load() } }.controlSize(.small)

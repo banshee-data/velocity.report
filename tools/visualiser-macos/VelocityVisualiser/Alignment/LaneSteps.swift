@@ -45,6 +45,8 @@ struct LaneStepsInput: Equatable, Sendable {
     var runID: String?
     /// The run whose recording the server is replaying, when no run is open.
     var replayRunID: String?
+    var fieldsLoading = false
+    var runReadFailed = false
     /// The open run's field: its distinct tracks, or nil when there is none.
     var runFieldTracks: Int?
     /// Captures summed in the site's field.
@@ -91,6 +93,13 @@ enum LaneSteps {
         }
         if s.runID == nil {
             out.append(step(.field, false, "This run's field", "Needs a run."))
+        } else if s.fieldsLoading {
+            out.append(step(.field, false, "This run's field", "Reading the lane fields…"))
+        } else if s.runReadFailed {
+            out.append(
+                step(
+                    .field, false, "This run's field", "Could not read the recording’s lane field.")
+            )
         } else if let tracks = s.runFieldTracks {
             out.append(
                 step(.field, true, "This run's field", "\(tracks) track\(tracks == 1 ? "" : "s")."))
@@ -109,8 +118,10 @@ enum LaneSteps {
                     "Gerardus sums \(s.siteCaptures) capture\(s.siteCaptures == 1 ? "" : "s") here. Send this run too if it is not among them: a field sent twice is stored once."
                 )
                 : step(
-                    .sent, false, "Send lane field",
-                    "Gerardus holds no field for this site yet. Send sends this run's, placed by the accepted pose."
+                    .sent, false, s.fieldsLoading ? "Fields at this site" : "Send lane field",
+                    s.fieldsLoading
+                        ? "Waiting for the site field."
+                        : "Gerardus holds no field for this site yet. Send sends this run's, placed by the accepted pose."
                 ))
         let proposals = s.proposalsHigh + s.proposalsMedium
         if proposals > 0 {
@@ -119,6 +130,8 @@ enum LaneSteps {
                     .proposals, true, "Proposals",
                     "\(s.proposalsHigh) high, \(s.proposalsMedium) medium. Approve, edit or reject each below."
                 ))
+        } else if s.fieldsLoading {
+            out.append(step(.proposals, false, "Proposals", "Waiting for the lane fields."))
         } else if s.siteCaptures == 0 {
             out.append(
                 step(
