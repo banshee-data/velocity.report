@@ -359,7 +359,10 @@ to lanes velocity.report reports by, each done, next or waiting, with what the n
    the app restarted), the step names the run whose recording it is, matched by the replayed path
    against the latest runs (or by the recording's directory name when only one run has it), and
    **Open run** loads it as the run browser does; the replay starts again.
-3. **This run's field**, read from velocity.report, with **Read again**.
+3. **This run's field** shows progress while velocity.report reads the recording. Wait for
+   the track count before comparing it with the site aggregate. If the request fails, check the
+   error under Traffic and use **Read again**. An empty result has its own message. See the
+   [Bryant recording check](../../lidar/operations/bryant-lanes-and-frontage-review.md#live-arrow-readback-after-maintenance).
 4. **Send lane field** (hidden when Gerardus takes no lane fields): done once Gerardus sums a
    capture at the site.
 5. **Proposals**: how many are high and medium. With none, it says what the busiest vehicle cell

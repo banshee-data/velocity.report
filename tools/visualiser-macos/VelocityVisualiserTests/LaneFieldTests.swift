@@ -295,6 +295,7 @@ final class FakeLaneFieldSource: LaneFieldSource, @unchecked Sendable {
     var asked: [String] = []
     func laneField(runID: String, part: String) async throws -> VelocityReportLaneField? {
         asked.append(part)
+        if runID == "timed-out" { throw URLError(.timedOut) }
         return runID == "run-1" ? fields[part] : nil
     }
 }
@@ -344,6 +345,24 @@ private let trafficSite = AlignmentSite(
 }
 
 @MainActor struct StreetTrafficLayerTests {
+    @Test func aFailedReadIsDistinctFromAnAbsentFieldAndClearsOnRecovery() async throws {
+        let (painter, service, _, _) = try await trafficPainter()
+        let traffic = painter.traffic
+        await traffic.load(runID: "timed-out")
+        #expect(traffic.runReadFailed)
+        #expect(
+            traffic.sendBlocker(pendingSave: false) == "Could not read the recording’s lane field.")
+        await traffic.send(pendingSave: false)
+        #expect(service.laneFieldUploads.isEmpty)
+        await traffic.load(runID: "missing")
+        #expect(!traffic.runReadFailed)
+        #expect(
+            traffic.sendBlocker(pendingSave: false) == "velocity.report has no field for this run.")
+        await traffic.load(runID: "run-1")
+        #expect(!traffic.runReadFailed)
+        #expect(traffic.sendBlocker(pendingSave: false) == nil)
+    }
+
     @Test func sendUploadsTheThreePartsAgainstTheAcceptedRecord() async throws {
         let (painter, service, _, _) = try await trafficPainter()
         let traffic = painter.traffic

@@ -68,6 +68,31 @@ struct LaneStepsTests {
         #expect(run?.detail.contains("Live is counted on screen and never sent") == true)
     }
 
+    @Test func aPendingReadDoesNotReportMissingFieldsOrSuggestSending() {
+        var input = LaneStepsInput(poseAccepted: true, runID: "r1", fieldsLoading: true)
+        for count in [nil, 1456] as [Int?] {
+            input.runFieldTracks = count
+            let steps = LaneSteps.steps(input)
+            #expect(state(steps, .field) == .next)
+            #expect(steps.first { $0.kind == .field }?.detail == "Reading the lane fields…")
+            #expect(state(steps, .sent) == .waiting)
+            #expect(steps.first { $0.kind == .sent }?.detail == "Waiting for the site field.")
+            #expect(steps.first { $0.kind == .proposals }?.detail == "Waiting for the lane fields.")
+        }
+        input.fieldsLoading = false
+        #expect(state(LaneSteps.steps(input), .field) == .done)
+    }
+
+    @Test func aFailedRecordingReadDoesNotUseTheSiteCount() {
+        let steps = LaneSteps.steps(
+            LaneStepsInput(poseAccepted: true, runID: "r1", runReadFailed: true, siteCaptures: 1))
+        #expect(state(steps, .sent) == .done)
+        #expect(state(steps, .field) == .next)
+        #expect(
+            steps.first { $0.kind == .field }?.detail
+                == "Could not read the recording’s lane field.")
+    }
+
     @Test func aRunWithNoFieldSaysSo() {
         let field = LaneSteps.steps(LaneStepsInput(poseAccepted: true, runID: "r1")).first {
             $0.kind == .field
