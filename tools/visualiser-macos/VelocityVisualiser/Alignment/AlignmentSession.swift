@@ -1291,56 +1291,59 @@ struct ReferenceSummary: Equatable {
         preparingEpoch = epoch
         busy = "Reading the saved reference"
         errorMessage = nil
-        defer {
-            if preparingEpoch == epoch {
-                busy = nil
-                preparingEpoch = nil
-            }
+        // Like register(), keep early returns out of the do block and
+        // avoid defer here. Swift 6 on Xcode 26 can abort in swift_task_dealloc.
+        do { try await readSavedReference(record, site: site, client: client, epoch: epoch) } catch
+        { if preparationEpoch == epoch { errorMessage = GerardusClientError.describe(error) } }
+        if preparingEpoch == epoch {
+            busy = nil
+            preparingEpoch = nil
         }
-        do {
-            let stored = try await client.getSite(l16Token: site.l16Token)
-            guard preparationEpoch == epoch else { return }
-            guard let stored, stored.l16Token == site.l16Token, !stored.bundleID.isEmpty,
-                stored.frame.frameID == record.pose.siteFrameID
-            else {
-                errorMessage = "The saved reference is missing or has a different site frame."
-                return
-            }
-            let start = SitePose(record.pose)
-            let (layers, registered) = try await streamReferenceLayers(
-                client: client, l16Token: site.l16Token, centre: start.translation, epoch: epoch)
-            guard preparationEpoch == epoch else { return }
-            await readSiteModelScans(client: client, l16Token: site.l16Token, streamed: registered)
-            guard preparationEpoch == epoch else { return }
-            let latest = try await client.listRegistrationRecords(l16Token: site.l16Token)
-            guard preparationEpoch == epoch else { return }
-            let current = try await client.getSite(l16Token: site.l16Token)
-            guard preparationEpoch == epoch else { return }
-            guard current?.bundleID == stored.bundleID, current?.frame == stored.frame,
-                latest.first(where: { $0.scanID == record.scanID }) == record,
-                records.contains(record), recordHeads[record.scanID] == record.recordID
-            else {
-                errorMessage = "The saved decision changed. Refresh the records and choose again."
-                return
-            }
-            preparedSite = stored
-            bundle = stored
-            geometry = layers
-            referenceCentre = start.translation
-            siteModelID = layers.modelID
-            savedSensorID = record.sensorID
-            poseFrameIDs = (record.pose.siteFrameID, record.pose.sensorFrameID)
-            setPose(start, source: .manual, record: record.recordID, evaluate: false)
-            // Viewing an unlocated run beside a map is not evidence that it belongs
-            // to this scan. Do not pin a preferred scan from that comparison.
-            if record.captureRef == (loadedRunCaptureRef ?? site.clipID), !record.captureRef.isEmpty
-            {
-                rememberAcceptedScan(record)
-            }
-            await restyleReference()
-        } catch {
-            if preparationEpoch == epoch { errorMessage = GerardusClientError.describe(error) }
+    }
+
+    private func readSavedReference(
+        _ record: Gerardus_Align_V1alpha1_RegistrationRecord, site: AlignmentSite,
+        client: AlignmentServiceClient, epoch: Int
+    ) async throws {
+        let stored = try await client.getSite(l16Token: site.l16Token)
+        guard preparationEpoch == epoch else { return }
+        guard let stored, stored.l16Token == site.l16Token, !stored.bundleID.isEmpty,
+            stored.frame.frameID == record.pose.siteFrameID
+        else {
+            errorMessage = "The saved reference is missing or has a different site frame."
+            return
         }
+        let start = SitePose(record.pose)
+        let (layers, registered) = try await streamReferenceLayers(
+            client: client, l16Token: site.l16Token, centre: start.translation, epoch: epoch)
+        guard preparationEpoch == epoch else { return }
+        await readSiteModelScans(client: client, l16Token: site.l16Token, streamed: registered)
+        guard preparationEpoch == epoch else { return }
+        let latest = try await client.listRegistrationRecords(l16Token: site.l16Token)
+        guard preparationEpoch == epoch else { return }
+        let current = try await client.getSite(l16Token: site.l16Token)
+        guard preparationEpoch == epoch else { return }
+        guard current?.bundleID == stored.bundleID, current?.frame == stored.frame,
+            latest.first(where: { $0.scanID == record.scanID }) == record, records.contains(record),
+            recordHeads[record.scanID] == record.recordID
+        else {
+            errorMessage = "The saved decision changed. Refresh the records and choose again."
+            return
+        }
+        preparedSite = stored
+        bundle = stored
+        geometry = layers
+        referenceCentre = start.translation
+        siteModelID = layers.modelID
+        savedSensorID = record.sensorID
+        poseFrameIDs = (record.pose.siteFrameID, record.pose.sensorFrameID)
+        setPose(start, source: .manual, record: record.recordID, evaluate: false)
+        // Viewing an unlocated run beside a map is not evidence that it belongs
+        // to this scan. Do not pin a preferred scan from that comparison.
+        if record.captureRef == (loadedRunCaptureRef ?? site.clipID), !record.captureRef.isEmpty {
+            rememberAcceptedScan(record)
+        }
+        await restyleReference()
     }
 
     /// Snaps the drawn pose to a record's: the sensor where that decision put

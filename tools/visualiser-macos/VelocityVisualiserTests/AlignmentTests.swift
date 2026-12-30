@@ -2432,6 +2432,7 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         let (session, service, saved) = await switchToSavedSite()
         let before = service.calls.count
         await session.openRecord(saved)
+        #expect(session.busy == nil)
         #expect(session.selectedRecordID == saved.recordID)
         #expect(session.preparedSite?.bundleID == "sha256:north-reference")
         #expect(session.reference != nil)
