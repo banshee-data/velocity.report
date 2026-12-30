@@ -152,15 +152,45 @@ func (ws *Server) authorizeDevelopment(w http.ResponseWriter, r *http.Request, r
 	return true
 }
 
-// sweepInputs are the inputs of a sweep or auto-tune request body: its PCAP,
-// or the live sensor.
-func (ws *Server) sweepInputs(req map[string]any) []eligibility.Input {
+// sweepInputs normalises the request in place so both runners receive the
+// source we authorise. They replay only the exact token "capture". A clip
+// supplies the same file plus a window, so eligibility covers the whole file.
+func (ws *Server) sweepInputs(req map[string]any) ([]eligibility.Input, error) {
+	// The runners decode the map into structs. encoding/json matches their
+	// field names case-insensitively, so reject aliases the map lookup misses.
+	for key, value := range req {
+		for _, field := range []string{"data_source", "pcap_file", "clip_id"} {
+			if !strings.EqualFold(key, field) {
+				continue
+			}
+			if _, ok := value.(string); !ok || key != field {
+				return nil, fmt.Errorf("use %q with a string value", field)
+			}
+		}
+	}
+
 	source, _ := req["data_source"].(string)
 	file, _ := req["pcap_file"].(string)
-	if source == "pcap" || (source == "" && file != "") {
-		return ws.captureInputs(file)
+	clipID, _ := req["clip_id"].(string)
+	source = strings.ToLower(strings.TrimSpace(source))
+	if source == "" && file != "" {
+		source = string(DataSourceCapture)
 	}
-	return []eligibility.Input{{Identity: eligibility.Live(ws.sensorID)}}
+	switch source {
+	case string(DataSourceCapture), "pcap":
+		// An absent or unreadable file has unknown identity. Record the refusal.
+		req["data_source"] = string(DataSourceCapture)
+		return ws.captureInputs(file), nil
+	case string(DataSourceLive), "":
+		if clipID != "" {
+			return nil, fmt.Errorf("clip_id requires a capture and pcap_file")
+		}
+		req["data_source"] = string(DataSourceLive)
+		delete(req, "pcap_file")
+		return []eligibility.Input{{Identity: eligibility.Live(ws.sensorID)}}, nil
+	default:
+		return nil, fmt.Errorf("data_source must be live, capture or pcap")
+	}
 }
 
 // hintInputs are the captures of the clip a HINT request names.

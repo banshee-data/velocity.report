@@ -302,12 +302,21 @@ The `once` mode uses region persistence to restore the background model quickly.
 
 ### Data sources
 
-| Source | Setting                 | Description                                                                  |
-| ------ | ----------------------- | ---------------------------------------------------------------------------- |
-| Live   | `"data_source": "live"` | Uses real-time sensor data. Each combination sees different traffic.         |
-| PCAP   | `"data_source": "pcap"` | Replays a PCAP file. Each combination sees the same data: more reproducible. |
+| Source  | Setting                    | What each combination reads                         |
+| ------- | -------------------------- | --------------------------------------------------- |
+| Live    | `"data_source": "live"`    | The live sensor, with different traffic each time.  |
+| Capture | `"data_source": "capture"` | The same recording, or the same interval within it. |
 
-When using PCAP, specify `pcap_file` (basename only), `pcap_start_secs`, and `pcap_duration_secs`.
+For a capture, supply `pcap_file`. For a clip, also send `clip_id`, `pcap_start_secs`, and
+`pcap_duration_secs` for its window. A sweep can replay one file. Before a sweep or auto-tune
+starts, the server checks the [eligibility of the whole capture](labelling-workspace.md#development-eligibility)
+and records the decision against its content hash. A held-out or qualification capture receives
+HTTP 403, as does a capture whose file is missing or unreadable.
+
+The two start endpoints still accept `"pcap"` as an alias for `"capture"`. With no source,
+a non-empty `pcap_file` selects replay and an empty or absent file selects live input. Explicit
+`"live"` ignores any leftover filename. An unknown source or a live request with a clip ID
+receives HTTP 400.
 
 ### Narrowing algorithm
 
@@ -417,7 +426,7 @@ Tune the two most impactful parameters with acceptance-only scoring:
 | `iterations`       | `10`             |
 | `settle_time`      | `"5s"`           |
 | `interval`         | `"2s"`           |
-| `data_source`      | `"pcap"`         |
+| `data_source`      | `"capture"`      |
 | `pcap_file`        | `"capture.pcap"` |
 | `settle_mode`      | `"once"`         |
 
@@ -461,7 +470,7 @@ Tune background + foreground + key tracker params with weighted scoring and acce
 | `iterations`       | `15`             |
 | `settle_time`      | `"10s"`          |
 | `interval`         | `"2s"`           |
-| `data_source`      | `"pcap"`         |
+| `data_source`      | `"capture"`      |
 | `pcap_file`        | `"capture.pcap"` |
 
 256 combinations per round, 768 total. This is a long run; use `settle_mode: "once"` to reduce runtime.
@@ -504,7 +513,7 @@ Requires a scene with labelled reference tracks:
 | `iterations`       | `10`                        |
 | `settle_time`      | `"5s"`                      |
 | `interval`         | `"2s"`                      |
-| `data_source`      | `"pcap"`                    |
+| `data_source`      | `"capture"`                 |
 | `pcap_file`        | `"urban-intersection.pcap"` |
 
 **Ground truth workflow:**

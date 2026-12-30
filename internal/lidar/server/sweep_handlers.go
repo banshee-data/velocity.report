@@ -43,6 +43,26 @@ type HINTRunner interface {
 	NotifyLabelUpdate()
 }
 
+// readSweepRequest checks the input before either kind of sweep can start.
+func (ws *Server) readSweepRequest(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+	var req map[string]any
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(&req); err != nil {
+		ws.writeJSONError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		return nil, false
+	}
+	if _, err := dec.Token(); req == nil || err != io.EOF {
+		ws.writeJSONError(w, http.StatusBadRequest, "expected one JSON object")
+		return nil, false
+	}
+	inputs, err := ws.sweepInputs(req)
+	if err != nil {
+		ws.writeJSONError(w, http.StatusBadRequest, err.Error())
+		return nil, false
+	}
+	return req, ws.authorizeDevelopment(w, r, eligibility.Request{Purpose: eligibility.PurposeTuning, Inputs: inputs})
+}
+
 // handleSweepStart starts a parameter sweep
 func (ws *Server) handleSweepStart(w http.ResponseWriter, r *http.Request) {
 	if ws.sweepRunner == nil {
@@ -50,13 +70,8 @@ func (ws *Server) handleSweepStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		ws.writeJSONError(w, http.StatusBadRequest, "invalid request: "+err.Error())
-		return
-	}
-
-	if !ws.authorizeDevelopment(w, r, eligibility.Request{Purpose: eligibility.PurposeTuning, Inputs: ws.sweepInputs(req)}) {
+	req, ok := ws.readSweepRequest(w, r)
+	if !ok {
 		return
 	}
 
@@ -118,13 +133,8 @@ func (ws *Server) handleAutoTuneStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		ws.writeJSONError(w, http.StatusBadRequest, "invalid request: "+err.Error())
-		return
-	}
-
-	if !ws.authorizeDevelopment(w, r, eligibility.Request{Purpose: eligibility.PurposeTuning, Inputs: ws.sweepInputs(req)}) {
+	req, ok := ws.readSweepRequest(w, r)
+	if !ok {
 		return
 	}
 
