@@ -44,7 +44,12 @@ export function mountCrosswalkView({
     selected = span;
     const label = span.label || `Crossing ${saved.indexOf(span) + 1}`;
     select.dataset.crosswalkFocus = mode;
-    const count = span.paint.length;
+    const count =
+      Number.isInteger(span.stripe_count) &&
+      span.stripe_count > 0 &&
+      span.stripe_count <= span.paint.length
+        ? span.stripe_count
+        : span.paint.length;
     current.textContent = `${count} ${count === 1 ? "stripe" : "stripes"} · ${label}`;
   }
   function clearFocus() {

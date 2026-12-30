@@ -1,0 +1,2 @@
+- Fixed a rounding error that could reject a regular crosswalk when its outer stripes met the 2 cm inset exactly. Moving a test footprint between four site origins now preserves that inset. A 1 mm shortfall still fails.
+- Counted a split stripe once in the camera menu while keeping both pieces visible. Older exports retained their existing counts.

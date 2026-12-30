@@ -58,6 +58,7 @@ class CrosswalkDisplayTest(unittest.TestCase):
                 {"features": [current]}, lambda p: [p[0] - 1, p[1] - 2, p[2]]
             )
             self.assertEqual(rows[0]["source_row"], "row2")
+            self.assertNotIn("stripe_count", rows[0])
             self.assertEqual(rows[0]["points"], [[0, 0], [2, 0], [2, 2], [0, 2]])
             self.assertEqual(rows[0].get("paint"), expected)
         self.assertEqual(scene_vectors.scene_crosswalks({"features": []}, list), [])
@@ -154,6 +155,7 @@ class CrosswalkDisplayTest(unittest.TestCase):
                 [3.1, 3.5, 4.6, 3.5, 0.6],
             ],
         )
+        self.assertEqual(rendered["stripe_count"], 3)
         for bad in (
             None,
             {},
@@ -175,6 +177,30 @@ class CrosswalkDisplayTest(unittest.TestCase):
         ):
             with self.subTest(gaps=bad), self.assertRaises(ValueError):
                 source.pattern_strokes({**pattern, "stripe_gaps": bad})
+
+    def test_parallel_margin_is_independent_of_site_origin(self):
+        source = scene_vectors.crosswalk_pattern
+        for y in (0, 10, 100, -100):
+            with self.subTest(y=y):
+                ring = [[0, y, 0], [5, y, 0], [5, y + 3, 0], [0, y + 3, 0]]
+                observed = [[0.1, y + v, 0, 4.9, y + v, 0, 0.6] for v in (0.3, 2.7)]
+                pattern = source.fit_pattern(observed, ring)
+                bars = source.pattern_strokes(pattern)
+                source.check_footprint(bars, ring, tolerance_m=0)
+                self.assertEqual(len(bars), 2)
+                self.assertAlmostEqual(bars[0][1] - y, 0.32)
+                self.assertAlmostEqual(bars[1][1] - y, 2.68)
+                # A real conflict at a parallel edge must still reject the fit.
+                limit = source._span(
+                    source._edges(ring),
+                    [1, 0],
+                    [0, 1],
+                    (y + 0.319, y + 2.68),
+                    0.3,
+                    0,
+                    0.02,
+                )
+                self.assertGreater(limit[0], limit[1])
 
     def test_split_paint_fits_one_stripe_and_shares_width_span_and_pitch(self):
         source = scene_vectors.crosswalk_pattern

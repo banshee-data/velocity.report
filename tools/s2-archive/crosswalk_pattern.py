@@ -158,7 +158,9 @@ def _span(edges, along, across, centres, half_width, shear, margin_m):
             low = max(low, bound / along_component)
         elif along_component < -1e-9:
             high = min(high, bound / along_component)
-        elif bound > 0:
+        # At a parallel edge the two site coordinates cancel. An exact
+        # inset can leave a positive residual a few ulps from zero.
+        elif bound > 1e-9:
             return math.inf, -math.inf
     return low, high
 
