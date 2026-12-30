@@ -829,7 +829,9 @@ public placements. A second read after closing VV confirmed the scans,
 records, lane proposals, ground, empty street-use lists and public
 placements. Only the epoch changed on the three fixed reference reads.
 The remaining eight rows after Fulton cover ten named junctions. This
-pass establishes their recording identities only.
+pass establishes their recording identities only. The
+[eight-recording review](#eight-recordings-covering-ten-junctions-on-30-december-2026)
+below checks their surfaces, traffic and proposed paint.
 
 The archived build `42c8b39d909e4b077aa355e3cc7a8fae1df77f18` used tuning
 `c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d`.
@@ -896,6 +898,283 @@ in site coordinates. The frame digest covers compressed chunks in index order.
 | Published placement        | `8021c8a60d17cf3b5318cc40c35235d3c741c7458a05824f425c41f2687abe8f` | `abb10e646fdfb83b82bbe1813bf8cbf6501cf7009d2c7b992430defefb585e44` | `0d93b558049ac365a5a1ce67e2649609abfd2be8ac79937e7f5e3cfd502b3ac0` |
 | Compressed vectors         | `a8679482f8b94cf037730c7a6d17873a28319b84012c9da8d844df9b4fb8bc72` | `2585e3200ce4b7fae849b9a180c71a7f65764a2ed3f2621d7c2ca9ab137a7d38` | `c474f70ecc4fad64044f1b13574a025d4cbebd161c4d26db78162429ae6f4905` |
 | Compressed frame chunks    | `02ea0b8950e8951eb23aa9ffd17e896ffeac81613ef13d802e7654e8ab3922c9` | `8c5165e6e1b4674d5078a8df4c624427d8c2ecc970bf895189e3bd93292eaac3` | `f6b3ed44354d0047f6b6714b7f8d3b0b4811c0e7f69757c3e6078093e8976964` |
+
+## Eight recordings covering ten junctions on 30 December 2026
+
+**Leave the ten junctions open.** The eight recordings following Fulton in
+[the replay comparison](#matching-the-eleven-archived-replays-to-the-web)
+have no saved crossing on Arrow and no crossing overlay in their published
+vectors. No proposed stripe group had repeated bright returns at both ends
+of every bar. Four recordings also show marked movement near the end.
+Moving a whole site to explain a late track would move the earlier traffic too.
+
+I opened the archived recordings in the signed Debug build of
+VelocityVisualiser from `9a2bdffa3e0d96bf2a10db5abe4841c94e554a7a` with the
+[replay server](bryant-lanes-and-frontage-review.md#which-field-did-the-painter-use)
+in isolated databases. For each recording I chose the site, refreshed
+Records, checked the decision and scan and inspected the measured points,
+kerbs and proposed markings in Street Painter. VV had no run binding for
+sending lanes. No high-confidence proposal appeared. Counts below are
+what VV displayed. The replay table gives the exact recording, packet,
+time and placement identities. The [input table](#inputs-for-the-eight-recordings)
+identifies the reference data. A fresh read after the session matched the
+first read, including the empty street-use lists.
+
+### What did the two views show?
+
+The links pause the published player at the checked offset. With Google 3D
+enabled I checked the default elevation (25°, 12° at Bush) and the compass
+view at 90°. These were visual checks of playback and occlusion. I kept
+no Google imagery and used none for dimensions or registration. The views
+cover the sensor area. They cannot clear the distant junctions or establish
+coverage on every turn. With no overlay here, stripe height and spacing
+remain untested. The [saved-span views](../../ui/google-3d-scenery.md)
+cover the separate sites with paint.
+
+| Survey and public replay                                                                                                                                        | L16         | Native offsets | Points shown | Medium proposals | Saved web lanes | What needs care                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------- | -----------: | ---------------: | --------------: | --------------------------------------------------------------------------------------------- |
+| [California–Lyon–Baker](https://velocity.report/surveys/california-leon-baker/?debug=true&replay-source=published&replay-paused=1&replay-time=1249.15#evidence) | `808580cb7` | 05:11, 20:49   |       71,085 |                3 |               2 | The last view has many labels against the frontage. Compare the quieter 311.25 s view.        |
+| [Marina–Webster–Beach](https://velocity.report/surveys/marina-webster-beach/?debug=true&replay-source=published&replay-paused=1&replay-time=864.5#evidence)     | `80858127f` | 05:30, 14:24   |       39,375 |                0 |               2 | Mid-block traffic is visible. Neither this view nor 330.4 s establishes both junctions.       |
+| [Embarcadero–Bay](https://velocity.report/surveys/embarcadero-bay/?debug=true&replay-source=published&replay-paused=1&replay-time=61.85#evidence)               | `808580f99` | 01:01, 07:55   |       54,957 |                3 |               3 | Through traffic is clear. The separate pier-side case needs its own sightline.                |
+| [Broadway–Franklin](https://velocity.report/surveys/broadway-franklin/?debug=true&replay-source=published&replay-paused=1&replay-time=1116.5#evidence)          | `808580c27` | 04:39, 18:36   |       32,580 |                9 |               5 | Lane arrows appear over a roof obliquely and on the road overhead. Check grade independently. |
+| [Laguna–Eddy](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=1310.35#evidence)                     | `808580bc5` | 08:20, 21:50   |       67,414 |                4 |               1 | Boxes break up across the frontage in the final second.                                       |
+| [1st–Mission](https://velocity.report/surveys/1st-mission/?debug=true&replay-source=published&replay-paused=1&replay-time=998.65#evidence)                      | `808580631` | 16:38, 00:59   |       52,681 |                5 |               4 | The through movement continues towards a dark overhead structure.                             |
+| [Franklin–McAllister](https://velocity.report/surveys/franklin-mcallister/?debug=true&replay-source=published&replay-paused=1&replay-time=1.46#evidence)        | `808580983` | 00:01, 07:45   |       37,392 |               12 |               6 | Several opening boxes lie at odd angles across the road under tree cover.                     |
+| [Bush–Powell](https://velocity.report/surveys/bush-powell/?debug=true&replay-source=published&replay-paused=1&replay-time=784.8#evidence)                       | `8085808c3` | 13:04, 11:55   |       43,791 |                5 |               5 | A box appears against a wall obliquely. The overhead view separates the two streets.          |
+
+### Which of the eight placements hold up?
+
+I repeated the [surface comparison](#which-placement-fits-the-same-surfaces)
+at the two times in the table, then held out 120 and 750 s. These are
+quarter-second windows starting at offsets from the first data packet.
+Both samples can cover the same surfaces. For each pair the table gives
+the number of repeated ground patches within 0.20 m of the grid and the
+95th percentile of absolute vertical error. Use the saved pose throughout.
+
+For the later comparison I used the [upright surface test](#how-far-does-the-pierce-correction-get).
+The wall column counts patch centres within 0.50 m of the nearest first
+edge of a wall surface whose first vertex lies within 80 m of the sensor.
+The six alternatives translate the scan one metre east, west, north and
+south, then separately rotate it ±3° about the sensor. Each starts from
+the saved pose. A nearby edge may belong to a different surface. Use
+the comparisons to find ambiguity, never to select a pose by the count.
+
+| Site       | First pair (s) | Within 0.20 m | p95 (m) |    Held out | p95 (m) | Wall centres | Median wall error (m) | E, W, N, S, +3°, −3°   |
+| ---------- | -------------- | ------------: | ------: | ----------: | ------: | -----------: | --------------------: | ---------------------- |
+| California | 313, 939       |       988/990 |  0.0551 |     833/834 |  0.0554 |        20/26 |                 0.063 | 16, 19, 13, 5, 17, 17  |
+| Marina     | 300, 901       |       318/318 |  0.1127 |     277/277 |  0.1055 |          1/1 |                 0.361 | 1, 0, 1, 0, 1, 0       |
+| Bay        | 238, 716       |   1,496/1,500 |  0.0880 | 1,428/1,431 |  0.0881 |        30/70 |                 0.523 | 50, 14, 48, 12, 21, 16 |
+| Broadway   | 279, 838       |        90/837 |  2.6148 |   153/1,008 |  2.5351 |        12/22 |                 0.401 | 13, 9, 3, 11, 7, 5     |
+| Laguna     | 327, 983       |   1,128/1,133 |  0.0651 | 1,191/1,196 |  0.0635 |        21/29 |                 0.159 | 14, 18, 13, 8, 5, 5    |
+| 1st        | 300, 901       |       762/768 |  0.1481 |     994/999 |  0.1487 |        18/43 |                 0.582 | 22, 17, 16, 13, 24, 12 |
+| Franklin   | 303, 909       |       795/801 |  0.0685 |     931/936 |  0.0697 |         1/26 |                 1.301 | 9, 13, 4, 7, 3, 8      |
+| Bush       | 300, 901       |   1,220/1,222 |  0.0834 |     828/830 |  0.0831 |         4/17 |                 0.878 | 6, 5, 7, 7, 2, 2       |
+
+**Broadway–Franklin needs a tilt and height check.** The same offline
+ground fit as Pierce gave an east, north, up rotation vector of
+(−0.00672614, 0.09752088, 0) radians about the sensor, followed by
++1.31913328 m up. The sensor height above the grid rose from 1.020 to
+2.339 m. The change in tilt was 5.601°. The first pair then had 832/837
+patches within 0.20 m and p95 of 0.0499 m. In the held-out pair, 989/1,008
+passed with p95 of 0.0551 m. The 90th percentile departure of the planes
+from vertical fell from 5.966° to 1.066°.
+
+That fit still placed only 11 of 22 patch centres within 0.50 m of
+a wall. Moving it one metre east gave 12. The separate alternating-sector
+slope check gave adjusted p95 errors of 0.119 and 0.392 m. Verify mounting
+height, two non-parallel walls and a kerb on the far side. I kept the
+trial offline. At Franklin–McAllister and Bay, identify the actual façades
+behind the nearer returns before considering either translation.
+
+I repeated the [beam stability check](#when-did-the-measured-scene-move).
+Bay used 475, 820 and 190 s because the recording ends before 960 s.
+The first sampled 100 ms interval below 70% agreement in the final
+15 seconds is a warning. It gives no precise time of movement.
+
+| Site       | Stable beams | First warning (s) | Final median range difference (m) | Final fraction within 0.20 m |
+| ---------- | -----------: | ----------------: | --------------------------------: | ---------------------------: |
+| California |       56,062 |         1,249.319 |                             0.736 |                        0.214 |
+| Marina     |       31,198 |                 — |                             0.008 |                        0.994 |
+| Bay        |       42,508 |                 — |                             0.008 |                        0.965 |
+| Broadway   |       54,223 |         1,116.016 |                             0.764 |                        0.224 |
+| Laguna     |       58,056 |         1,308.415 |                             1.988 |                        0.094 |
+| 1st        |       34,181 |                 — |                             0.008 |                        0.912 |
+| Franklin   |       36,191 |         1,207.626 |                             1.604 |                        0.134 |
+| Bush       |       44,202 |                 — |                             0.008 |                        0.940 |
+
+### How much traffic overlaps the reference buildings?
+
+I kept all 212,276 car and bus samples, including the unstable ends.
+The exports have no support flag to distinguish observed from coasted
+positions and no positive synthetic flag. Apply the
+[box and trail test](#where-are-the-vehicle-boxes-relative-to-the-buildings)
+to the two sets of footprints with the same 0.50 m inset. Compute the
+three scalar products identically at each vertex, including the closing
+vertex. Different accumulation orders at the two copies of that vertex
+can introduce a tiny gap and a spurious self-intersection. The counts
+below use identical arithmetic. No vertical interval ruled out a hit.
+
+| Site       | Samples | Box hits public / Arrow | Trail hits public / Arrow | Arrow track IDs with trail hits | Deepest trail, ID and time (s) | Depth (m) |
+| ---------- | ------: | ----------------------: | ------------------------: | ------------------------------: | ------------------------------ | --------: |
+| California |   6,628 |                 45 / 45 |                   14 / 15 |                               1 | `ov` 1,249.018                 |     1.043 |
+| Marina     |  12,796 |                   0 / 0 |                     0 / 0 |                               0 | —                              |         — |
+| Bay        |  32,298 |                 32 / 32 |                   11 / 11 |                               1 | `6l` 61.832                    |     4.411 |
+| Broadway   |  22,947 |                 10 / 10 |                     0 / 0 |                               0 | —                              |         — |
+| Laguna     |   9,059 |                 12 / 12 |                     4 / 4 |                               1 | `19u` 1,310.615                |     0.940 |
+| 1st        |  54,886 |           5,507 / 5,506 |             4,467 / 4,467 |                             296 | `4l1` 998.584                  |    24.227 |
+| Franklin   |  40,579 |                 25 / 25 |                     5 / 5 |                               1 | `4` 1.828                      |     1.302 |
+| Bush       |  33,083 |               615 / 635 |                 527 / 527 |                              40 | `2ch` 784.738                  |    10.320 |
+
+Depth is the plan distance inside the original Arrow outline. It cannot
+establish physical penetration. I also counted samples touching the
+bounding rectangles of unusable public footprints in site XY. These
+were 23 boxes and 12 trail points at Bay, 34 and 14 at 1st, and 26 and
+25 at Bush. They can overlap other counts. At 1st, 211 flagged trail
+samples lacked terrain at the box centre. I retained them as unresolved.
+California and Laguna need an independent check of the recording ends.
+Franklin's five trail hits are at the start, separate from its end movement.
+Bay's eleven are at 59.832–61.832 s. See the
+[pier-side review](#embarcaderobay-placement-and-pier-side-playback).
+
+**1st–Mission.** Of 4,467 flagged trail points, 4,357 from 289 IDs lie in
+DataSF `201006.0000060`. The reference height is 2.58 m. At 2–130 m
+slant range inside the terrain grid, within 1 m horizontally of any of
+these points and inside the inset, 8,752 returns lay 7–11 m above terrain
+in 60 of 60 sampled windows. Another 1,005 lay within 0.20 m of ground
+in 57 windows. These are different locations within the outline. They
+support checking for an elevated span with clearance beneath it. They
+cannot identify the underside or prove the path is clear throughout.
+The other 103 hits in `0001162` and seven in `0000548` need separate
+frontage checks. At `0001162` no point in the same test fell within
+0.20 m of terrain and 16,414 lay 4–7 m above it.
+
+**Bush–Powell.** The northwest outline `201006.0007062` accounts for 449
+hits from 32 IDs. The same test found 15,996 near-ground returns and
+179,377 at 2.5–4 m above terrain. The second part `0007062#2` accounts
+for three hits and `0013136` for 78. One sample can meet two parts.
+Establish the street-level wall, any reflective surfaces and the turning
+path on separate evidence. Do not move the corner to fit the traffic.
+
+For each outline I also took the track with the deepest hit. For every
+flagged sample of that track in the outline, I checked 100 ms of packets
+starting at the web frame time on the native clock. I counted samples
+with at least one return 0.20–2.50 m above terrain within 1 m of the
+trail point. The last column counts such returns at the deepest sample.
+This uses spatial proximity only. A stationary object, a reflected
+return and another vehicle can all be near the track. Zero leaves
+the sample unconfirmed. Verify ownership using the original tracker
+assignments before classifying any of these as observed traffic.
+
+| Site | Outline suffix | Track | Inside (samples) | With nearby returns | Deepest time (s) | Nearby returns then |
+| ---- | -------------- | ----- | ---------------: | ------------------: | ---------------: | ------------------: |
+| 1st  | `0000060`      | `4l1` |               57 |                  50 |          998.584 |                   0 |
+| 1st  | `0001162`      | `bm`  |               14 |                   4 |           59.623 |                   0 |
+| 1st  | `0000548`      | `c`   |                2 |                   2 |            3.025 |                  54 |
+| Bush | `0007062`      | `2ch` |               15 |                   9 |          784.738 |                   0 |
+| Bush | `0007062#2`    | `va`  |                1 |                   0 |          337.956 |                   0 |
+| Bush | `0013136`      | `217` |                5 |                   5 |          697.541 |                  64 |
+
+### What changed when the exporter kept finer corners?
+
+The player tests footprints in sensor XY. All 922 public outlines matched
+the original centimetre projection of the respective Arrow vertices.
+GEOS found 17 invalid polygons in that plane. Four already folded before
+rounding. Storing every footprint at millimetres exposed two further
+folds, one at Marina and one at 1st. The
+[selective check](https://github.com/banshee-data/velocity.report/pull/1552)
+instead recovered 13 simple outlines, one at California, six at Marina,
+three at Laguna, one at Franklin and two at Bush. It retained all feature
+IDs and vertex counts and introduced no new invalid rings. Three Marina
+outlines and one at 1st still need a projection decision. The separate
+site XY check after the public transform went from 22 invalid rings to 12.
+
+I compared the published and trial footprints using
+[`createBuildingMask`](../../../public_html/src/js/scene-buildings.js).
+The two versions agreed on all 923,148 calls to `hides` across every
+class and 897,183 calls to `crosses` for the same ID in consecutive
+published frames. This tests the predicates independently of player
+settings. No published files changed. The extra digit cannot settle
+the vertical clearance or registration questions.
+
+### Which crossings still need a second view?
+
+I used the [dated NOAA screen](#approach-screen) for the approaches,
+then checked all 47 candidate rectangles within 38 m of these ten
+junctions. The distance uses the nearest named centre and the mean of
+the four corners in site east and north. For matching only, convert
+degree differences from the origin with 111,316 times the cosine of
+the origin latitude east and 110,996 north. Several rectangles can cover
+parts of one approach. Neither the rectangles nor the counts below
+establish a complete physical crossing.
+
+For 44 stripe groups I used the [two-end test](#which-approaches-have-enough-light-at-the-ends).
+The [quarter-second sampling schedule](#inputs-for-the-three-comparisons)
+starts at 10 s and repeats every 20 s. I extended the upper range to
+170 m at the two double junctions, keeping absolute east under 184 m
+and absolute north under 265 m there. Baker and Beach are roughly
+106 and 136 m from their sensors. The 0.15 and 0.20 m ground bands
+gave the same eight passing bars out of 265. At Broadway the offline
+adjustment still gave zero. Four proposed patterns put their first
+bar centre outside the proposed length when centred at the stated
+pitch. Keep `B23VFH8`, `BFX972B`, `XBSF475` and `DJGHDX7` open even
+where a bright return passed.
+
+| Site       | Windows |            Stripe groups | Bars with both ends / proposed | Other proposals | What would settle the approaches                                                                                                                                             |
+| ---------- | ------: | -----------------------: | -----------------------------: | --------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| California |      62 |    5 at Lyon, 4 at Baker |                           0/84 |               0 | At Lyon check both east fragments and the shadowed west end. At Baker obtain closer control for all four approaches. The north and south centre matches leave the ends open. |
+| Marina     |      60 | 5 at Webster, 5 at Beach |                           0/63 |               0 | Separate Webster from the two Marina arms and access paths. At Beach keep the divided spans and Lower Fort Mason entrance separate.                                          |
+| Bay        |      48 |                        6 |                           1/21 |               0 | `5WEW25C` has one bar. Resolve the northwest limits and separate road, rail, island and waterfront ends.                                                                     |
+| Broadway   |      56 |                        4 |                           0/30 |               0 | Recheck north, east and west after the tilt check. The south also needs a clear view beyond the shadow.                                                                      |
+| Laguna     |      65 |                        0 |                              — |         2 pairs | Check the west stripe style against dated ground evidence and the east side under trees. Verify the north and south limits independently.                                    |
+| 1st        |      60 |                        6 |                           2/30 |               0 | One each in `JDGA54C` and `V6Q126J`. The tower masks the aerial view. Check all four arms from street level.                                                                 |
+| Franklin   |      60 |                        6 |                           3/24 |               0 | Two in `CXV4K1V`, one in `H2FA8DY`. Check the north and east ends and distinguish the two more distant rectangles. South and west remain partial.                            |
+| Bush       |      60 |                        3 |                           2/13 |          1 pair | One each in `DJGHDX7` and `0PW5DKG`. Check the north group separately, the west style, east limits and the inconsistent south pitch.                                         |
+
+The three transverse pairs specify no stripe width. For each proposed
+long edge I tested the first and last 0.35 m within 0.35 m on either
+side of that edge. I kept the same intensity, height and repeat tests.
+Only one of four ends at Laguna west (`T6YP1G4`) passed. Neither Laguna
+east (`5VQKDTK`) nor Bush west (`Y0D5AB2`) had a passing end. This
+checks coverage at the candidate boundaries without assigning a line
+width. A failed test leaves paint uncertain.
+
+### Inputs for the eight recordings
+
+These SHA-256 digests accompany the
+[eleven-recording table](#matching-the-eleven-archived-replays-to-the-web).
+Each public placement names the current Arrow bundle. All eight bundles
+at the original decisions differ from the current ones. Laguna has a
+registered decision and the other seven have manual decisions. Use
+the same fixed layers and compressed chunk order as in the preceding
+table. The proposal digest covers the retained site list before the
+38 m screen. The full-rate checks used the original packets, the
+[Pandar40P corrections](#repeating-the-placement-and-stripe-checks)
+and bilinear heights on the one-metre grid. No revised registration,
+crossing, lane, replay or public asset follows from these checks.
+
+| Input                     | `808580cb7`                                                        | `80858127f`                                                        | `808580f99`                                                        | `808580c27`                                                        |
+| ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Scan                      | `a8560c0a1e31456ad1ddf97d993fad03df10db3dac67ba2e67c8664e6ffcf1fa` | `c433a45711ae4990c665297a4d27a04e6cebebd8b8e07ab7a422cc9b2b4a977d` | `1e42d95d699e217405158b8af96201f9e4ad521da494ea216479c2895e4e3091` | `964a6bb2ada59437fac4505473684a68b608069baae5ccec6e95102beb776a78` |
+| Bundle at decision        | `393b216c792a40621816e3ee04f134fae6ca94ee9fbfcf89ce3c9f82221ee7d7` | `7458117fd5dddc8e8485e42904a4d53019390caa976808e7f8e4eedb7a464906` | `a49b5eb57163c5c7d82fb6b36c69a2667613b8b8466b36e3a397e440f5099b4b` | `70191162c8d64eecf4b399a3c2a525f061dd1e401ef2850a1dfe316f0099e12a` |
+| Current and public bundle | `9f1aa920ed57a23b1803fac10f15f907e27aa01977c3f96bebfe4d73c2f803aa` | `17ce98402a803696cf343e68a6b74f6994b0ba479ddedfc897e99124e424ff97` | `9d9efc84d7f079e1b5652e4591e7bd16ab80748d596e87d7e5286257922ad888` | `aa0ae11b9f0432bb08b06d672c36aff9785dfb08c1592ddde224d923405eabef` |
+| Fixed reference           | `bccfc3a94d1a901f9b61438571c5191438f00ef434bb1e3a4f12b548da19d2fa` | `e7ae2c56c06629ff37cb3a1aad4d765fc95a539cec3028626d4de48a09247e24` | `53f224d6b0fef2bb39a5acc59ed9343f4aa81f380e0f6b3bb8cdbcca74b036ab` | `e8148f91470c24c11693ac4c012b7a935bab6b958ac9ae0228d9464b33128dab` |
+| Ground                    | `e144287b9428ac9c35f53a07d6619a2761679207b700de353bede0f0cee98810` | `728c7f2175d5db9560a9fe1a62e3932cfab99c37c14d85cf0f08d373a5cacfe5` | `e91d2b49b301261c19afbedddee9ec08924aa8498f5abbdb769e567bf58acf3b` | `964f6550d57547253ae2f92f3cfff9f43beef56fcbdcc22a7aba2336afb7f343` |
+| Proposals                 | `75bfc09398d2f4c233868e6d27b9514bf528ce33ba8fd51ae24d4b65a6dc3aed` | `3c83bba7dc825517e1b1966c232dfa0fa79da4b9dad34e8eff00bf077d3c46dc` | `dd0c35c24e41da3d9767efd8a076584d34204d9c54dbb6f2e411f00d87783872` | `5217cd80699f9602ebd087da833478e2faafe4a4c4f784a9b34c4facf3a1205c` |
+| Published placement       | `7f236195d580cb0ff5182ca9d7900a779b295ad2cd4a6daf4d381a2c3de20817` | `3ba4fdeea8ca07f09e7c938ff3513670369341b258cc1308c8fea1f9f9e43d38` | `e2d588a3d3e8d68721e788f221db725f8c7fd0bc8ab92f0a792f1f34fda72d3e` | `beeea582ef9176e8c3929c9398a773b5309f5d03dc7fb1136aad2629ba5c256c` |
+| Compressed vectors        | `fe4a7784ff05910eaafd0ed9ea54421926d1047c244ab6202ef6e12ceaa42a11` | `cc8dcaae81f05e4faf75b2c3eabe6a4bc00231dafad2fc6c81459509764b7a34` | `94a21e016efa6c30b1f08aaee9af60a0de7ce54f189756b748488730f7686d41` | `b4c92e6bdf4553dc0cbb13babb0cce5692030e40fada42d33817446851d9b9e2` |
+| Compressed frame chunks   | `d32992e7bef51b44a234b6cde498b80377808045fdd03ec5864ed4d167a87f4e` | `7b851d57c8373c571f2b3433033e8641d291f12d860d973620f9820cf86535ac` | `a0c0be4e3dae1857e39ac6b316a99488304fe9412458bcaa6765823c27b0d019` | `b3dda6c44001b20910baf04fbdd2b122877023fb3888db64dc0398430831cd46` |
+
+| Input                     | `808580bc5`                                                        | `808580631`                                                        | `808580983`                                                        | `8085808c3`                                                        |
+| ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Scan                      | `a4aad02822db80869081b3e028f22c74bd90d83dbaee9deb7f0203ff2fa33402` | `dd3aff410a58e2ff255ab29ee7041486db41d514be4d2f13e943bb898faea495` | `ed1ab5c4801f4e41a9f20b2b5daf52fa7353ff84b8d80631bbf2e2667ee39e69` | `ed63f8976e853cfc97d940d47adab688c72e99d34287f022485cd52df38b8ca4` |
+| Bundle at decision        | `46e602380fb56d19437cf29a7fe1880f0b44054127d0d8811bc7a09d2adf7d48` | `1a6d64472606f49f44999bb9cbad4121cecec75240b7c6d1a5d60dff1e8e00a8` | `235e44049499728ae8647b0038eb2915021074036e449401b702ebc9ac1fd9ff` | `321de9ce0f3f6eb0f28e63f442a2098368ea2feba70981b65099172b901fba05` |
+| Current and public bundle | `0afe920a0dca4e48c378c49399e668891525cb71361ccdc0ef3008456fb72084` | `45e550d6dac35c39b73b162dbbf7d860ab7a70e4f13a3ba16d4af781406036ea` | `5cec5457a895c19ef2ca20a92d1fa70ee3ba647917a100847394883e2d028492` | `22da1e56cd6c92a84f60b911bd55e238fb4221d1ad83e6f337888e2ac7fe2022` |
+| Fixed reference           | `ff17b03f790708e838cf2e049753eac76ee9d4d1cfbe038b1b46229aba9e3ed6` | `e3cd8357c972ea23baa813db3d30ed870a7c07534e74a33d3b0ddaa04ca239ca` | `4249718a2f3f9da6ab5e2bd171ef5fc42abdbfbca189b3664a2f38e8660b423e` | `a26498e49d95d65e6c08c83fdc7b1bf0a89b54e69de0799e9ad34794e1f24d2c` |
+| Ground                    | `835d9063bdbd6e4d79428459309061c6dc11326b8217d25dc3f7acc7d31b6b0a` | `350a8fc3c291e3f71a383805fbd037bda14ddfba822edaa21988c04e5c427f38` | `548a935bf7dd637a9da4ba3a78f06ac42b929b17a5d1b464f9758676cfdb3788` | `1f9d4985dc13eb2b3ff824b35db629e78361df24f649502188fbc6f3c350d0b6` |
+| Proposals                 | `f93ab4aefc59424b13e8597285faad9c2a91240b4194114eac02c33f700499e2` | `eed06538604ca8894d47dd16fd9b9489b32fd609d13ed3a1ca2ae46c1fd9a00a` | `a32ab9c841bfcd59bf61f04bfd76709255eb82191bb385b8afcf62b06c613c73` | `8bf4dccd9c231bd4ee32c903c26591e4e807df234a8b3138410666d59bee4da3` |
+| Published placement       | `0e4e8b3ee3e21bfc7a5d331811d9cf974c5fee951cacbc752f3bd7dcb517f969` | `d46581efdd4ce86fa49d1a3cfc08f7602069988965b59b47ef64dfdba23e0fd0` | `05f265cd3dd5f5580cec996cb89618d1d4e026095498a539c88120dfaf4c7f74` | `cebbdea8868110d2e41edb688cd8ae215bd161d85000937772f30a1dad900681` |
+| Compressed vectors        | `05d4a7b7599afd4b9009fe04a1971a8bf676cd12bea2c318c20173abf4c686a3` | `c5987afa9372a63f3c5d687819d985b04c2eea132c543e72ad4d4adcaf4c4ee9` | `a5f4b8323dc5afdb8e33a7c6cdac6f6dd9c009e2f8e4c9032b4fd49cbef97b81` | `e931880004ff322ae7509b7c9f2e6ce37c70bb9374c62699d504e92c0346538e` |
+| Compressed frame chunks   | `9bb4ae48d81053b21aee29993aac57088634c622f8f6e79fa33051982e865aa0` | `f568ad6d7d7644ab5fbc984379e57a1fd3892970279cb7c971a473773b0c3d97` | `b34fff8f4c7e7e28db2e0001b73b3efbcbf93c2ad661695c3057b589f4c09bba` | `d30bbf3655477c8ae632e92993c08196966a944cc6c5a04913f6852f6c2749b2` |
 
 ## Dec 13 checkpoint
 
