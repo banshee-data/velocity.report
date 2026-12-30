@@ -446,6 +446,13 @@ themselves.
 | Version and provenance     | `version`, `build_version`, `build_git_sha`, `tuning_hash`, `source_vrlog_sha256` and `generated_at` in both                                                                                                          | Nothing                                                  |
 | Source terms               | Nothing                                                                                                                                                                                                               | The licence and attribution statement, once D-34 sets it |
 
+The vector file gives the default storage step. A single-ring building footprint may
+override it with `properties.coordinate_rounding_m` of 0.001 m. This keeps the original
+vertices when centimetre rounding collapses the outline or makes it cross itself in
+sensor XY. Both the original projection and the finer ring must pass the same check.
+The extra digit describes storage precision only. The clip, building heights, walls,
+crossing paint and track positions keep their existing rules.
+
 An export written before these members existed lacks them, and the published assets predate them
 until they are re-exported; a reader treats a missing member as not recorded.
 

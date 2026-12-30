@@ -493,6 +493,61 @@ class FeaturesTest(unittest.TestCase):
             f["geometry"]["coordinates"], [[1.23, 2.35, -2.5], [4.0, 5.0, -2.5]]
         )
 
+    def test_footprint_keeps_a_narrow_corner_and_original_clip(self):
+        # The notch closes into a doubled edge on the centimetre grid.
+        xy = [
+            (0, 0),
+            (3, 0),
+            (3, 2),
+            (1.004, 2),
+            (1.004, 1),
+            (1.001, 1),
+            (1.001, 2),
+            (0, 2),
+            (0, 0),
+        ]
+        ring = [self.site(x, y, 0.103) for x, y in xy]
+        geometry = {"type": "Polygon", "coordinates": [ring]}
+        [f] = self.features({"features": [feature("footprints", geometry)]})
+        self.assertEqual(f["properties"]["coordinate_rounding_m"], 0.001)
+        self.assertEqual(f["geometry"]["coordinates"], [[[x, y, 0.103] for x, y in xy]])
+        # The nearest vertex falls just outside 2 * radius before rounding.
+        tiny = [
+            self.site(x, y, 0)
+            for x, y in [(2.001, 0), (2.004, 0), (2.004, 1), (2.001, 1), (2.001, 0)]
+        ]
+        geometry["coordinates"] = [tiny]
+        [f] = self.features({"features": [feature("footprints", geometry)]}, radius=1)
+        self.assertEqual(f["geometry"]["coordinates"][0][0][0], 2.001)
+
+    def test_only_recoverable_single_ring_masks_change_precision(self):
+        for xy, layer, kind in [
+            ([(0, 0), (2.001, 0), (2, 2), (0, 0)], "footprints", "Polygon"),
+            ([(0, 0), (2, 2), (0, 2), (2, 0), (0, 0)], "footprints", "Polygon"),
+            ([(0, 0), (0.0001, 0), (0, 1), (0, 0)], "footprints", "Polygon"),
+            ([(0, 0), (0.003, 0), (0, 1), (0, 0)], "wall_surfaces", "Polygon"),
+            ([(0, 0), (0.003, 0), (0, 1), (0, 0)], "footprints", "MultiPolygon"),
+        ]:
+            ring = [self.site(x, y, 0.123) for x, y in xy]
+            coords = [ring] if kind == "Polygon" else [[ring]]
+            geometry = {"type": kind, "coordinates": coords}
+            [f] = self.features({"features": [feature(layer, geometry)]})
+            self.assertNotIn("coordinate_rounding_m", f["properties"])
+            self.assertEqual(
+                f["geometry"]["coordinates"],
+                scene_vectors.map_coordinates(
+                    coords, scene_vectors.into_sensor(self.pose)
+                ),
+            )
+
+    def test_ring_touch_cross_and_backtrack(self):
+        simple = scene_vectors.simple_footprint_ring
+        self.assertTrue(simple([(0, 0), (0, 1), (0, 1), (0, 2), (2, 0), (0, 0)]))
+        self.assertFalse(simple([(0, 0), (2, 2), (2, 0), (0, 2), (0, 0)]))
+        self.assertFalse(simple([(0, 0), (2, 0), (1, 0), (1, 1), (0, 0)]))
+        self.assertFalse(simple([(0, 0), (0, 2), (2, 2), (0, 1), (2, 0), (0, 0)]))
+        self.assertFalse(simple([(0, 0), (0, 2), (2, 2), (2, 0)]))
+
     def test_only_geometry_and_its_context_are_kept(self):
         ring = [
             self.site(0, 5, -2.5),
