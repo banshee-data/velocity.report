@@ -39,7 +39,8 @@ has. The vectors stay in the sensor frame.
 
 What is written: assets/vectors/vectors.geojson.gz, a GeoJSON
 FeatureCollection whose coordinates are metres in the scene's sensor frame,
-rounded to 0.01 m. It is not RFC 7946 WGS 84: `crs` says so. Its members
+rounded to 0.01 m by default. A footprint can specify a finer storage step
+in its own coordinate_rounding_m. The frame is local, as stated by `crs`. Its members
 carry the context a copied file needs (docs/geometry-priors-data-purpose.md):
 each source and its terms, the pose and how it was checked, and per feature
 its layer, kind, evidence status, source and Gerardus state. Features keep
@@ -383,11 +384,54 @@ def sigma_horizontal_m(pose):
 # =============================================================================
 
 
+def rounded_point(p, places):
+    return [round(v, places) + 0.0 for v in p]
+
+
 def map_coordinates(coordinates, apply):
     """Every position of a GeoJSON coordinates array, transformed and rounded."""
     if coordinates and isinstance(coordinates[0], (int, float)):
-        return [round(v, 2) + 0.0 for v in apply(coordinates)]
+        return rounded_point(apply(coordinates), 2)
     return [map_coordinates(c, apply) for c in coordinates]
+
+
+def simple_footprint_ring(ring, scale=None):
+    """Check a single closed ring in the player's XY plane, ignoring zero steps.
+
+    Use integer grid coordinates after rounding. Test the original projection
+    separately so that rounding cannot turn a folded source into an apparent fix.
+    """
+    points = []
+    for x, y, *_ in ring:
+        p = (x, y) if scale is None else (round(x * scale), round(y * scale))
+        if not points or points[-1] != p:
+            points.append(p)
+    if len(points) < 4 or points[0] != points[-1]:
+        return False
+
+    def side(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    # Each edge runs from its lexicographically smaller end. Only edges
+    # whose bounding boxes overlap can touch or cross.
+    edges = sorted((*sorted((points[i], q)), i) for i, q in enumerate(points[1:]))
+    for index, (a, b, i) in enumerate(edges):
+        for j in range(index + 1, len(edges)):
+            c, d, k = edges[j]
+            if c[0] > b[0]:
+                break
+            if max(a[1], b[1]) < min(c[1], d[1]) or max(c[1], d[1]) < min(a[1], b[1]):
+                continue
+            if abs(i - k) in (1, len(edges) - 1):
+                # Adjacent edges may meet at one point, never double back.
+                if (a == c or b == d) and side(a, b, c) == side(a, b, d) == 0:
+                    return False
+            elif (
+                side(a, b, c) * side(a, b, d) <= 0
+                and side(c, d, a) * side(c, d, b) <= 0
+            ):
+                return False
+    return True
 
 
 def positions(coordinates):
@@ -560,6 +604,19 @@ def scene_features(collection, apply, radius_m=RADIUS_M, include_registration=Fa
             "evidence_status": LAYERS[layer][0],
             "source_ids": sources_of(layer, props.get("source")),
         }
+        # Keep the centimetre clip and the entire source vertex sequence.
+        # Holes and multipolygons need checks between rings as well.
+        if (
+            layer == "footprints"
+            and geometry["type"] == "Polygon"
+            and len(coordinates) == 1
+            and not simple_footprint_ring(coordinates[0], 100)
+        ):
+            ring = [apply(p) for p in geometry["coordinates"][0]]
+            finer = [rounded_point(p, 3) for p in ring]
+            if simple_footprint_ring(ring) and simple_footprint_ring(finer, 1000):
+                coordinates = [finer]
+                out["coordinate_rounding_m"] = 0.001
         if props.get("state"):
             out["state"] = props["state"]
         for key in KEPT_PROPERTIES:
