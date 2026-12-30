@@ -484,13 +484,13 @@ Window 3 has no qualified alternate placement. All ten proposals stay open.
 
 ### What would settle the five sites?
 
-| Site                   | Work with existing evidence                                                                                                                                                                                                 | Field check if no dated survey resolves it                                                                                                                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Investigate the [two high groups](#independent-checks-on-the-five-recordings) beyond 25 m.                                         | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
-| Broadway–Steiner       | Check the setup notes against the [vertical surfaces](#do-repeated-vertical-surfaces-distinguish-the-december-sites). Keep the end movement separate.                                                                       | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
-| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the last [visible surface](#what-hid-the-north-point-track) at 1,086.873 s. | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
-| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Identify the [persistent surface](#which-surfaces-return) at 2525. Keep the box-only `3` at 2505 as a control.                                                    | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
-| Embarcadero–Bryant     | Look for an independent view of the four passages. The short run repeats the same start. Keep the three saved crossing spans.                                                                                               | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
+| Site                   | Work with existing evidence                                                                                                                                                                                              | Field check if no dated survey resolves it                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Investigate the [two high groups](#independent-checks-on-the-five-recordings) beyond 25 m.                                      | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
+| Broadway–Steiner       | Check the setup notes against the [vertical surfaces](#do-repeated-vertical-surfaces-distinguish-the-december-sites). Keep the end movement separate.                                                                    | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
+| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Check the [sightlines](#where-do-the-sightlines-meet-the-frontage) from the side. | Check the central panels, curved return, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                            |
+| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Identify the [persistent surface](#which-surfaces-return) at 2525. Keep the box-only `3` at 2505 as a control.                                                 | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
+| Embarcadero–Bryant     | Look for an independent view of the four passages. The short run repeats the same start. Keep the three saved crossing spans.                                                                                            | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
 
 The frontage shifts use the Euclidean distance between the first and last
 coordinate-wise medians of all assigned members in each cited sequence.
@@ -1131,3 +1131,159 @@ and 24 consecutive misses through 1,089.273 s. This ties the measurements
 to the web viewer. It cannot establish the shape of either frontage or
 guarantee identical cluster members across builds. Keep the
 [ground-level checks](#what-would-settle-the-five-sites) open.
+
+## What does the drive past North Point show?
+
+**Keep the placement fixed and the two crossings under review.** The
+drive measured a surface in front of all five groups of transient returns.
+It also found the stationary returns of track `3` on a different part of
+the frontage. A sightline through a panel on a plan cannot tell us whether
+the laser passed through an opening, travelled through glass or reflected.
+Check the central panels, curved return, garage jambs and kerb cuts at
+1255–1275 Columbus from the side. A synchronised second view of passing
+traffic would allow a direct test of the reflection explanation.
+
+### Does the moving scan agree away from the disputed frontage?
+
+I compared 18,001 packets from the drive with the stationary recording on
+30 December 2026. The 10 s comparison starts at 735 s on the drive clock,
+after a gap in the trajectory around 734 s. Tie the mobile pose at
+824.972410 s to the saved scan. Correct the returns as in the
+[Laguna check](survey-crosswalk-inventory.md#which-recording-fixes-the-position).
+For block index `k` from zero subtract `28.58 + 55.56 (9 − k)` µs from packet
+time and apply the signed channel offset. Linearly interpolate the two
+positions of that return from the adjacent poses.
+
+Work in east, north and up metres in `site/808580e3f`. Exclude the frontage
+rectangle (−81 to −42 east, −116 to −73 north) from both inputs to the fit.
+Take 19 stationary samples of 0.20 s starting at 10 s and then every minute
+through 1,090 s. Within ±50 m east and ±53 m north of (−45, −78), take the
+first point per 0.17 m voxel per sample. Keep voxels present at least seven
+times. Average the retained positions. Use heights of 6.50–8.85 m for ground
+and 11.90–24 m for walls.
+
+Estimate a normal from 14 neighbours within 0.90 m, including the centre.
+In ascending order of population variance require the first eigenvalue
+below 0.0016 m² and below 5.5% of the second, with the second above
+0.012 m². Require absolute vertical normal component above 0.965 for ground
+or below 0.20 for walls. Split walls at absolute east component 0.65, larger
+first. Hold out 6 m cells where `(floor(E/6) + 2 floor(N/6)) mod 3 = 0`.
+This leaves 1,716 centres for fitting and 850 for checking.
+
+Take every third moving return in each 2 s block within ±57 m east and ±54 m
+north of the same centre, at heights 3–8.85 or 11.90–25 m. Keep the first
+per 0.20 m voxel per block and per 0.16 m voxel across blocks. Compare
+15 starts with the Laguna point-to-plane score, weighting the two wall
+directions and ground equally. Try the seed, ±1 and ±3 m along either
+horizontal axis, ±2° and ±8° of yaw and a combined (+0.5 m, −0.5 m, +1°)
+shift and its reverse. Fit every twelfth point, rank on the full sample
+and refine on every third. The alternative below is a distinct local
+solution. The figures give matches within 0.36 m and p95 absolute normal
+residual in metres among matches.
+
+| Mobile alignment    |   First wall |  Second wall |         Ground |
+| ------------------- | -----------: | -----------: | -------------: |
+| Seed                | 22/22, 0.077 | 70/73, 0.093 | 753/755, 0.063 |
+| Refined alternative |  9/22, 0.206 |  5/73, 0.203 | 667/755, 0.113 |
+| Refined leader      | 22/22, 0.054 | 71/73, 0.065 | 753/755, 0.061 |
+
+About (−45, −78, 9) m the leader translates by (+0.033, +0.026, +0.008) m
+with rotation vector (+0.050, −0.019, −0.154) degrees. The alternative gives
+(−0.629, +0.193, +0.021) m and (−0.063, −0.106, −4.430) degrees. Apply the
+rounded leader only to this mobile window. The seed also agrees well.
+Both use the same stationary frame. This check provides no independent global
+registration and gives no reason to change the pose.
+
+### Where do the sightlines meet the frontage?
+
+Use the [packet check](survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages)
+for footprint `201006.0004753`. Of the 28 observations in the five transient
+groups, 26 contain members at least 0.50 m inside the plan outline and
+within its height bounds. The table counts those members, including repeat
+assignments. The 850 members here and the 850 check centres above are
+different populations.
+
+Use local origin (−61.4, −81.0, 8.05) m. Take `s` along the unit vector
+parallel to (0.758, −0.652), `h` along its clockwise perpendicular and
+`z` upwards. For a vertical plane, select mobile points at 1.20 ≤ z < 2.58 m
+and |h − 0.20| < 0.30 m. Fit on four bands in s, [1.5, 2.1), [2.5, 3.1),
+[6.5, 7.1) and [7.5, 8.3) m. Start at h = 0.20 m and repeat least squares
+15 times, multiplying each design row and response by
+`1 / (1 + (residual / 0.035)²)`.
+
+The fitted plane `h = 0.15797713 + 0.0112043 s` put 7,866/8,402 fit points
+and 2,922/3,182 points from the withheld [3.8, 4.6) and [5, 5.75) m bands
+within 0.10 m in h. The median absolute withheld error was 0.013 m and p95
+was 0.185 m. Most withheld samples came from 737–739 s of this one pass.
+Some sightlines meet the surface above the fitted height band, up to
+3.00 m. Check the measured surface at each intersection as well.
+
+Intersect each straight sensor ray with the plane. Count a match within
+0.10 m in 3D to a moving-scan point with 1.3 < s < 8.2 m and h within
+0.10 m of the plane. The extra range is along the ray. It cannot measure
+how far a vehicle entered a building.
+
+| Review ID | Deep members | Surface matches | Extra range (m) | Mirrored median (m) | Mirrored within 0.20 m |
+| --------- | -----------: | --------------: | --------------: | ------------------: | ---------------------: |
+| `4q`      |            5 |               5 |     7.580–8.489 |               0.212 |                      0 |
+| `9i`      |          262 |             262 |     8.102–8.351 |               1.011 |                      0 |
+| `fj`      |          134 |             134 |     7.862–8.183 |               1.992 |                      0 |
+| `11k`     |          172 |             168 |     7.792–9.858 |               0.822 |                     11 |
+| `1py`     |          277 |             270 |     8.542–9.032 |               0.669 |                     18 |
+
+The mobile scan matched **839/850** intersections at 0.10 m and all 850 at
+0.20 m. None of the reported endpoints had a mobile neighbour within 0.20 m.
+In contrast, all 40 deep endpoints of the stationary control `3` at s around
+16.1 m matched the mobile scan within 0.029 m. The central plane fit does
+not extend to that control.
+
+For the last two columns reflect each transient endpoint across the plane.
+Find the nearest stationary road return in 3D with |s| < 7 m, −12 < h < −3 m
+and 0.20 < z < 6 m in the 100 ms centred on the recorded measurement time.
+Only 29 of 850 had a neighbour within 0.20 m. Shifting the query window by
+±5 or ±10 s gave zero in each control. The views sample different faces and
+traffic can hide a direct return. Neither the nearby vehicle labels nor these
+sparse matches identify a reflecting object or justify changing any speed.
+
+### Reopening North Point in Street Painter
+
+Open review run `ce3e0c3f-5c61-4f70-814a-52299cd8b85c`, with 11,037 rotations
+and 37 background frames. The [published source](#which-ids-should-a-reviewer-follow-on-the-website)
+has a different run ID. Select the existing decision `gms:01M678THXY2V5KK866E61J4353`
+in Records. The isolated replay database showed **Comparing a saved pose**.
+This was a read-only comparison with a manually selected site.
+
+At build `74ce7c57e4990593c2760b25a22948e144f2e58f` I inspected frames 28,
+585, 1,178, 2,404, 6,552 and 10,905, near 2.775, 58.275, 117.374, 239.575,
+652.974 and 1,086.873 s respectively. Selecting a crossing while paused
+moved the plan and left labels at their old screen positions. In
+[#1567](https://github.com/banshee-data/velocity.report/pull/1567) at
+`d375370784d3ea6d65a08e5c3eac00c3592c8aa7` I selected the east eight stripes
+with one blank, then the northwest 13 at frame 10,905. The labels moved
+with the plan. Stepping back to 10,904 and forward again put `0000`, `9e84`
+and `88b4` in the same places as the paused selection. These are native
+labels. Use observation times to compare exports.
+
+### Frozen inputs for the North Point drive
+
+The stationary capture is `b08c0b6a-084c-46a7-a14a-f6b3ec7bd38b`. Time
+origin is packet `1788375214547823000` ns for the stationary windows and
+`1788375214547768330` ns for the review replay. The first-party drive
+`lombard-laguna--columbus-north-point` uses the clock starting at
+`2026-09-02T18:36:47Z` and the stride-four export built from
+`eb404c8f122c97e95239354e93d7817a87b95a43`. Read original packets for the
+measurements. All intervals include their start and exclude their end.
+
+| Input               | SHA-256                                                            |
+| ------------------- | ------------------------------------------------------------------ |
+| Stationary packets  | `f6f4a4993a2a83a143b949e273760b2fb8e012349bf12670779263e8f7a08389` |
+| Review VRLOG        | `370cdb0d4bd111f4ba9bfb076b352bc1683defa3825529adea48939548cce6d0` |
+| Arrow scan          | `b77687efc98f735605b014aa5c3b3b72b16e70d8a5c7ece956ccb7ff98033b09` |
+| Model               | `f407ff1ac1bee2b144ae83f0f9539bf9f05fae6a039390184eb27ff252fbf2a6` |
+| Bundle              | `d6cfe73ffbf13ae4a58511ac209e1fbf3c43f2f070ec3a3fbc8cfdad77f262ba` |
+| Ground grid         | `25e671f5c9084f6de6d4c448a57d33e6dbc6a01fb4f3bef96ba25ad1c39c87ed` |
+| Drive packets 00029 | `1fa6ae408f18fce6e75620c1b4301ec824d27a9b4e3ff54d382bc035df5956e2` |
+| Drive manifest      | `789762ca88327a36c4352fe8cf691166fc0e84290b8bfe7a303a108cd5379c8f` |
+| Trajectory          | `e113fda7cae5c3c0d532ebefe70a0af8ef1a7f8206674e75c69f2d8e8a4cbeae` |
+| Angle calibration   | `d0f15c636fa70ebe5217e7f8ff96e75eefc0ff7b9b4e8f41f3cb085ec6c3084f` |
+| Firing calibration  | `72e01a3fa27fef59e237d3717f167d822700045d957976860123d8531e91fa1d` |

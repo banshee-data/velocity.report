@@ -149,6 +149,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Approved lane replay      | [Four-survey comparison](operations/approved-survey-lane-replay-comparison.md)                     |
 | Survey lane approvals     | [Survey lane approval review](operations/survey-lane-approval-review.md)                           |
 | Survey end movement       | [Rotation checks and affected speed peaks](operations/survey-end-motion.md)                        |
+| Frontage checks           | [Bryant and two frontage checks](operations/bryant-lanes-and-frontage-review.md)                   |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
 | Recording-use guard plan  | [../plans/lidar-recording-use-guard-plan.md](../plans/lidar-recording-use-guard-plan.md)           |
 | Headway report oracle     | [operations/headway-report-oracle.md](operations/headway-report-oracle.md)                         |
