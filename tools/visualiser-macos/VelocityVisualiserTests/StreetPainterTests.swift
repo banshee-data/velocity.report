@@ -794,6 +794,44 @@ struct CrosswalkPatternTests {
         }
     }
 
+    @Test func preservesMeasuredBreaksWithoutRecountingPaint() throws {
+        var m = crossing
+        let field = #","stripe_gaps":[[0,0.25,0.5],[0,0.625,0.75],[3,0.25,0.5]]}"#
+        m.tags[StreetUseTags.crosswalkPattern] = String(grid.dropLast()) + field
+        let restored = try #require(
+            StreetUseEditing.marks(from: [StreetUseEditing.feature(of: m)]).marks.first)
+        let pattern = try #require(CrosswalkPattern(restored))
+        #expect(restored.summary == "crossing · 3 stripes · 3 gaps")
+        #expect(pattern.stripes.count == 6)
+        #expect(pattern.stripes[0].end.x == 1.75)
+        #expect(pattern.stripes[1].start.x == 2.5)
+        #expect(abs(pattern.stripes[1].start.z - 21.15) < 1e-6)
+        #expect(pattern.stripes[3].start.y == 2.5)
+        let white = whiteVertices(restored)
+        #expect(white.count == 36)
+        #expect(!white.contains { $0.y < 1 && $0.x > 1.75 && $0.x < 2.5 })
+        #expect(restored.tags == m.tags)
+        m.tags[StreetUseTags.crosswalkPattern] =
+            String(grid.dropLast()) + #","stripe_gaps":[[2,0.2,0.7]]}"#
+        #expect(m.summary == "crossing · 3 stripes · 1 gap")
+    }
+
+    @Test func rejectsIllFormedBreaksAndNeverFallsBackToOldPaint() {
+        var m = crossing
+        m.tags[StreetUseTags.crosswalkPaint] = "[[1,1.5,21,4,1.5,21,0.65]]"
+        for bad in [
+            "null", "{}", "[[]]", "[[1,0.1,0.3]]", "[[4,0.1,0.3]]", "[[true,0.1,0.3]]",
+            "[[0.0,0.1,0.3]]", "[[0,0.1,true]]", "[[0,0,0.3]]", "[[0,0.4,1]]", "[[0,0.4,0.3]]",
+            "[[0,0.3,0.3001]]", "[[0,0.2,0.6],[0,0.4,0.8]]", "[[2,0.2,0.6],[0,0.4,0.8]]",
+            "[[0,0.2,0.6],[0,0.6,0.8]]",
+        ] {
+            m.tags[StreetUseTags.crosswalkPattern] =
+                String(grid.dropLast()) + #","stripe_gaps":\#(bad)}"#
+            #expect(whiteVertices(m).isEmpty)
+            #expect(m.summary == "crossing · check pattern")
+        }
+    }
+
     @Test func checksCornersAgainstTheWholeCurrentSurface() {
         var m = crossing
         m.tags[StreetUseTags.crosswalkPattern] = grid.replacingOccurrences(of: "0.5", with: "0.29")

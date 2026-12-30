@@ -29,6 +29,18 @@ Optional `omitted_indices` are the ordered, zero-based positions of reviewed int
 The grid count includes those positions. The web exporter validates the shared array before
 expanding the painted stations. The saved pattern takes precedence over earlier stroke observations. If a legacy row holds paint observations alone, the exporter fits them to the
 same style. A saved outline with no paint evidence can still appear without stripes.
+
+A verified break **within** a stripe uses an optional `stripe_gaps` list. Each entry
+gives the zero-based stripe index and the start and end fractions of the shared span.
+For example, `[[2, 0.25, 0.5]]` leaves the second quarter of the third stripe bare.
+The stripe still counts once. Both readers interpolate all three coordinates, including
+height. Keep the gaps in station order, then in increasing order along each stripe.
+They must stay inside painted stations. Allow at least 2 mm for each gap and painted
+piece so the ends remain distinct at millimetre precision in site coordinates.
+The expanded list can contain at most 150 pieces. Save the same pieces in the native
+paint tag and check them in both views. Old readers ignore this field and fill the gap.
+Only record a break supported by observed pavement between the two paint edges.
+
 When a Marina review edit changes or clears the paint, the saved revision retires the
 previous pattern and uses the edited paint as the evidence for its next export.
 An outline-only edit retires the old display outline while retaining the capture transform

@@ -57,13 +57,39 @@ def pattern_strokes(pattern):
         raise ValueError(
             "Crosswalk omitted indices must be unique, ordered and interior"
         )
+    # A measured interruption leaves the grid and the two outside ends fixed.
+    gaps = pattern.get("stripe_gaps", [])
+    if not isinstance(gaps, list) or len(gaps) + count - len(omitted) > 150:
+        raise ValueError("Invalid crosswalk stripe gaps or too many paint segments")
+    cuts = {}
+    previous = -1
+    length = math.hypot(*span[:2])
+    for gap in gaps:
+        index, lo, hi = vector(gap)
+        if (
+            type(index) is not int
+            or not 0 <= index < count
+            or index in omitted
+            or index < previous
+            or not 0 < lo < hi < 1
+        ):
+            raise ValueError("Invalid crosswalk stripe gap")
+        ends = cuts.setdefault(index, [0])
+        if min(lo - ends[-1], hi - lo, 1 - hi) * length < 0.002:
+            raise ValueError(
+                "Crosswalk paint and gaps must be distinct at millimetre precision"
+            )
+        ends.extend([lo, hi])
+        previous = index
     strokes = []
     for index in range(count):
         if index in omitted:
             continue
         start = vector(offsets(first, [index * v for v in step]))
-        end = vector(offsets(start, span))
-        strokes.append([*start, *end, width])
+        fractions = cuts.get(index, [0]) + [1]
+        points = [vector(offsets(start, [f * v for v in span])) for f in fractions]
+        for a, b in zip(points[::2], points[1::2]):
+            strokes.append([*a, *b, width])
     return strokes
 
 
