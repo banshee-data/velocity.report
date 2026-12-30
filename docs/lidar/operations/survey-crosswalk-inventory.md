@@ -258,6 +258,159 @@ specific to the following approaches.
   [frontage observations](#which-ashbury-returns-did-the-tracker-assign) remain
   a separate question.
 
+## Three recordings with no saved crossings on 30 December 2026
+
+**Keep all three placements unchanged and leave the crossings open.** Columbus’s
+current registration agrees with far more repeated surfaces than either earlier
+decision. Howard’s height check is good, but a nearly flat road places weak
+constraints on horizontal position. At 3rd a group of low surfaces conflicts
+with the aerial survey. Only eight of 86 proposed stripe positions across the
+three sites had repeat samples at both ends. These are sampling counts.
+A beam reaching the road need not have struck paint.
+
+### Which recording was in view?
+
+I opened the archived VRLOGs in Velocity Visualiser on Hydra and drew each
+decision from **Align → Records**. All three sites showed zero saved marks in
+Street Painter. The recordings opened directly through the replay service.
+There was no database run binding. The run field and Send stayed unavailable.
+Medium lane proposals and the aggregate traffic layer do not establish paint.
+
+| Survey            | Arrow decision                   | Registered points | VV offsets  | Public view | Medium lane proposals |
+| ----------------- | -------------------------------- | ----------------: | ----------- | ----------- | --------------------: |
+| Columbus–Broadway | `gms:01M5GKWEZRV8YEVPSRTA1YGE6Y` |            36,618 | 5:25, 29:20 | 5:25        |                    23 |
+| Howard–6th        | `gms:01M69JDEK423MMZWZAHAYDCZMV` |            45,001 | 2:40, 14:20 | 2:40        |                     3 |
+| 3rd–Folsom        | `gms:01M69HBF9Y6CS46MT2C3Y1YDZX` |            39,856 | 1:40, 6:15  | 6:15        |                     3 |
+
+Changing recordings outside **Runs** in `714c763f` left Columbus’s map
+over Howard, then Howard’s over 3rd. For each inspection I opened the
+matching record explicitly. I repeated the transitions in
+[#1547](https://github.com/banshee-data/velocity.report/pull/1547) at
+`b227862ee84af4c3a50ddd821172f1bea7dc1e0b`. A seek held the Columbus
+registration. Loading Howard cleared it. Choosing the paused second server
+cleared Howard’s map and removed the acceptance action before a frame arrived.
+
+The Arrow model, registration history, proposals and marks matched before and
+after the checks. The live vectors matched the current model, bundle and
+decision IDs. Each decision names an older bundle. I kept the pose fixed
+against the current terrain. The public manifest and part header matched the
+inventory. The public crossing arrays were empty. I checked Aerial and Overhead
+with Google 3D enabled at the offsets above. At 3rd the first view was coarse.
+Turning the imagery off and on brought back detailed scenery. These checks
+show what the viewer loaded. They cannot resolve the geometry or clear the
+[footprint conflicts](#published-vehicle-footprints). No imagery was retained.
+
+### Which placement fits the same surfaces?
+
+Take two 0.25 s windows, starting at the whole second below a quarter and
+three quarters of the replay duration, from the first data packet. Apply the
+[repeated surface test](bryant-lanes-and-frontage-review.md#where-does-the-ground-disagree)
+in sensor coordinates. Keep the lowest point in each 0.6 m square at horizontal
+ranges over 5 m and under 55 m. Pair mutual nearest neighbours within 0.20 m
+and apply the local plane checks to their midpoints before testing any pose.
+No stripe, vehicle or road alignment enters the fit. Compare the same centres
+at each placement. The last two columns are absolute height errors.
+
+| Decision                                  | Seconds    | Pairs | Continuous patches | Within 0.20 m | Median (m) | p95 (m) |
+| ----------------------------------------- | ---------- | ----: | -----------------: | ------------: | ---------: | ------: |
+| Columbus current                          | 508, 1,524 | 2,772 |                617 |           613 |      0.031 |   0.064 |
+| Columbus `gms:01M5GG6MS9781BSYTRHTKT4FTS` | 508, 1,524 | 2,772 |                617 |           180 |      0.393 |   1.715 |
+| Columbus `gms:01M5FS04R78ZAK8S2WX5G23MW9` | 508, 1,524 | 2,772 |                617 |           121 |      0.407 |   1.732 |
+| Howard manual                             | 300, 901   | 2,332 |                383 |           383 |      0.040 |   0.085 |
+| 3rd manual                                | 300, 901   | 3,150 |                504 |           455 |      0.048 |   7.496 |
+
+At 3rd, ten centres were above the terrain by more than 0.20 m and 39 were
+below it by more than 0.20 m. Retaining only centres below the sensor still
+left 39 discrepancies among 494 centres. Of the 38 more than 1 m below the
+terrain, twelve had a class 2 aerial return within 0.30 m horizontally.
+Those twelve lay **7.51–7.56 m below** the nearest return. Of the 455 centres
+within 0.20 m of terrain, 378 had a return that close and all 378 agreed
+within 0.20 m. Report the two populations separately. Interpolation alone
+cannot explain the low group. Verify which level each instrument saw east
+of the sensor before changing a pose or choosing a surface for paint. See the
+[earlier 3rd checks](#3rdfolsom-capture-check) for construction dates and
+the independent 2025 comparison.
+
+### Where did the beams reach the proposed stripe ends?
+
+Sample 0.25 s every 20 s from 10 s to three seconds short of the end.
+This gave 101, 60 and 60 windows in table order. Use each 3DEP proposal with
+a pitch and a first corner within 56 m of the sensor. Centre its stated
+number of stripes at the proposed pitch along the fourth corner’s axis,
+starting from the first corner. Use the stated bar width across each centre.
+Measure along the first edge. Test the last 0.35 m inside each end and
+the adjoining 0.35 m outside. Require a return within 0.15 m vertically of
+the ground in at least three distinct windows in each half, separately
+for each band. Widening to 0.20 m left the two rightmost counts unchanged.
+Suffixes identify proposals. Several are fragments and can overlap.
+
+| Site     | Proposal  | Positions | Both inside ends | Inside and outside at both ends |
+| -------- | --------- | --------: | ---------------: | ------------------------------: |
+| Columbus | `RRV1Q1V` |         6 |                1 |                               0 |
+| Columbus | `2WJCGJJ` |         6 |                0 |                               0 |
+| Columbus | `67G7SRG` |         4 |                1 |                               0 |
+| Columbus | `FZV0292` |         5 |                1 |                               1 |
+| Columbus | `XK095TD` |         4 |                0 |                               0 |
+| Columbus | `71M299B` |         8 |                0 |                               0 |
+| Columbus | `WCAD6AW` |         6 |                0 |                               0 |
+| Columbus | `MCCENE5` |         5 |                0 |                               0 |
+| Columbus | `V30TF6Y` |         4 |                0 |                               0 |
+| Howard   | `TA9ZS0H` |         7 |                1 |                               1 |
+| Howard   | `S0W9CQM` |         9 |                1 |                               0 |
+| Howard   | `AHGK03J` |         5 |                0 |                               0 |
+| 3rd      | `PSNSBGT` |        11 |                3 |                               0 |
+| 3rd      | `VJBVTKR` |         3 |                0 |                               0 |
+| 3rd      | `8X3DQNB` |         3 |                0 |                               0 |
+
+For [east Broadway](#further-checks), also test the eleven centre lines from
+the first archived optical profile. Invert the recorded site-to-pixel affine
+map on that source’s own endpoints and use a 0.30 m half-width. Ten interiors
+had repeated samples, positions 7 and 8 had both inside bands, and none had
+all four. The earlier tapered-end question survives the longer sampling.
+Keep the [northwest Howard terminal](#northwest-howard-at-6th) open too.
+The missing samples cannot tell us where a stripe stops.
+
+### Repeating the placement and stripe checks
+
+For each recording below, the first data packet was 54,670 ns after the
+VRLOG start. Use half-open packet windows, Pandar40P ranges strictly between
+2 and 62 m, and [the firing corrections](bryant-lanes-and-frontage-review.md#repeating-the-range-check).
+Use site east, north and up in metres. For the 1 m ground file, `x0` and `y0`
+already locate the centre of the first cell. Interpolate bilinearly at
+`(east − x0, north − y0)`. An exploratory pass applied a second half-cell
+offset. I repeated the extraction from packets with the centre convention
+in Gerardus `8ba93b3a3425533f5a6383706bbee8ad6f7ccedd`. All figures here
+use that second pass.
+
+| Site     | Capture reference                      | VRLOG start (Unix ns) | Rotations | Public frames |
+| -------- | -------------------------------------- | --------------------: | --------: | ------------: |
+| Columbus | `6451411d-81c3-47f3-a5ff-5ce37b3ab768` |   1788380436986210330 |    20,330 |        10,165 |
+| Howard   | `34360ea1-e35c-4afb-8133-8b30439943aa` |   1788475843642189330 |    12,015 |         6,008 |
+| 3rd      | `4341672c-e07f-496c-9688-9be2d46b89a5` |   1788474041034128330 |    12,016 |         6,008 |
+
+The archived replays name `42c8b39d909e4b077aa355e3cc7a8fae1df77f18`.
+The public headers name `8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16`.
+The source clocks and stride agree. Those checks alone cannot establish
+identical tracker output. The SHA-256 digests below identify the frozen
+inputs. The local header digest covers the bytes of `header.json`.
+
+| Input                     | Columbus                                                           | Howard                                                             | 3rd                                                                |
+| ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Original PCAPNG           | `aa69875be4dd45094d79c371ca25e434b3a4d8bec0966c116931720cc1653b66` | `ab3c24890bc5f0cdd75ec9cfdb12fcc730acb41c8e38851aa41c50804d090bff` | `1c991d5b5c53f9cf8a9d5a737d5a08e9472ce1686b5558da8cef2ecbfe6a3c35` |
+| Local header              | `a13603c6704f2d99950cb5eb6ec5294acd2fecbe52156bd1e1ba1992e281f3a2` | `d387ab6f86116a97e5569027dae7f68838daf27fa9ed5c8e237d51e13bd92c8c` | `898b2b87166fc9f9321fd1e61e057be568c18077fe674508abb68d6a1be28932` |
+| Arrow bundle at review    | `d79910524e39b75f7ae2bb60a6682b17faa06a6285dee173585b922c7804432b` | `c665f9cd63f965700d2c6da7791b4122b39febeae8424b777f220cc59cb5172b` | `1307486da387b0a707ceb488318f6fc9183ca8d44f6bc3b05eb3f0402e27cdbc` |
+| Ground                    | `36ca789d7d8284f19e1e5dde0c112346d2392bb41d648a60347a7e88582fcab4` | `487e74705dd4f6107ca67ddba960fbfa293e75fb9449afbddf13e0476974eb32` | `f8c5ce73700a582c4fb42f2a90b3d436726e1d46c602ae7fb4ed6a1500cd369b` |
+| Proposals                 | `07553bb0f83b29c5ab6f48e71a5616250377faa4dafd8a793daf7ac03e23114e` | `e056c1ed577c0dc861abaebd671d9fb6d60b7765527c01fd7c062a41fd30b2b9` | `889cb37c9873cb8135c29acd827696f9cb35c404c163ff69e4a658b0bccb0f9f` |
+| Public compressed vectors | `1523dbef6969fcfece857362832391a024ebf1098f7ea39fa6658eced6973ca7` | `c2f78d5541dc4f5eddc67c21ad3649a7ae133f855c7ca39a32c4238ba59c410d` | `fcced1266520c9f8cf4e9b112ec1143ffe30535acdd343af7c5c90b51c9c1f8c` |
+
+The 25,273 class 2 aerial points at 3rd came from the retained response
+`5520cd8870fbec1cb1432b63f717052669c1052503c2ffbcd462639f5d7d65c5`.
+The east Broadway optical profile and affine archive had digests
+`f8943a2db1f49c52e2d3ca5641779a6db3524c2a34c94d4d0426a0258fd9ea32`
+and `74a36585c7bda2005007a3d5bca9395e658f417c3c4a31c84bf4228035ecf8a2`.
+The first source uses zero transverse shift. Its individual edges can differ
+from the three-source summary.
+
 ## Dec 13 checkpoint
 
 The Dec 13, 2026 Pacific checkpoint covered **29 street survey sites and 31 named street
