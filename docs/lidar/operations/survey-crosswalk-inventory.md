@@ -162,9 +162,11 @@ at one instant per scene. It gives no physical clearance measurement.
 The Marina pattern was visible in both views. Hyde showed three separate groups.
 At the Embarcadero sites some spans fell outside the sensor-centred view.
 Lombard–Laguna also clipped approaches. Some outlines draw in the foreground
-even over an obscuring surface. Inspect each endpoint with the camera centred
-on the span, then check measured heights, depth and assigned returns in survey
-coordinates. Those checks remain open. I retained no Google imagery, following
+even over an obscuring surface. The later
+[close views of all 19 public spans](../../ui/google-3d-scenery.md#live-crossing-views-on-30-december-2026)
+showed every span in full. Offsets at Broadway, Hyde and Laguna still need independent
+checks. Paint drew over foreground objects at Folsom and Laguna.
+I retained no Google imagery, following
 the [viewer’s visual and data boundaries](../../ui/google-3d-scenery.md#visual-and-data-boundaries).
 
 ## Dec 13 checkpoint

@@ -1,0 +1,1 @@
+- Checked all 19 published crossings [from overhead and at an angle](../../ui/google-3d-scenery.md#live-crossing-views-on-30-december-2026) with live imagery. The views show where the overlay obscures nearer objects and which approaches need a survey check.
