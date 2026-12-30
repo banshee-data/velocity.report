@@ -682,8 +682,7 @@ Union and Broadway had no registration records. On opening North Point's saved
 record, Gerardus refused a pose labelled with Bryant's frame `site/80858070d`
 instead of `site/808580e3f`. The model and decision on Arrow both named North
 Point correctly. At Lombard I read the record list and left the same preview
-path alone. Recheck both in the [corrected viewer](https://github.com/banshee-data/velocity.report/pull/1536)
-before considering any release. At Bryant the three Street Painter feature IDs
+path alone. The [subsequent native check](#reopening-the-five-runs-on-30-december) covered both sites. At Bryant the three Street Painter feature IDs
 matched Arrow. The shorter 138-rotation run starts at the same timestamp as the
 13,625-rotation survey on the same capture, so supplies no independent passage.
 All ten proposals remain open.
@@ -691,6 +690,46 @@ All ten proposals remain open.
 After the inspection the models, decisions and street-use lists on Arrow matched
 the earlier reads for the five sites. The [export comparison](#what-reached-the-browser)
 still applies. No placement, paint revision, lane approval or release changed.
+
+### Reopening the five runs on 30 December
+
+I ran all 29 `AlignmentSessionTests` on Hydra and opened the same Debug app
+from [#1536](https://github.com/banshee-data/velocity.report/pull/1536), commit
+`e8731bf8a3440458e0f919ea447b72b2c29387ea`. The local replay API was the
+[#1529 build](#which-field-did-the-painter-use). Arrow reported Gerardus
+`0.2.0+8ba93b3a3425`. Each run used an isolated database. After changing
+servers I explicitly opened each recording in **Runs**. For the first three,
+I chose the site in **Align**, refreshed **Records** and opened the current
+decision directly. The reference switched with the site, including the
+previously failing switch from Bryant to North Point.
+
+| Run                          | Registered points | Crossing marks | Medium proposals | Recording tracks | Recording cells | Request (s) |
+| ---------------------------- | ----------------: | -------------: | ---------------: | ---------------: | --------------: | ----------: |
+| Bryant `248883d2`            |            50,256 |              3 |               10 |            1,456 |          62,351 |      70.399 |
+| North Point `ce3e0c3f`       |            27,605 |              2 |                4 |              538 |          38,195 |      31.045 |
+| Lombard–Broderick `58e5e516` |           118,118 |              1 |                7 |            1,336 |          61,600 |      63.335 |
+
+I selected each crossing in Street Painter. All six feature IDs matched Arrow.
+The last three columns refer to **This recording** at the default five-track
+floor. Each whole-run request with `part=all&progress=1` returned HTTP 200.
+Bryant's separate site aggregate showed 1,312 tracks and 65,015 cells.
+The three runs had no clip ID. Their run IDs differ from the capture references
+in the accepted decisions. VV drew the fields at the selected poses and kept
+**Send lane field** disabled. Preserve that distinction when reviewing a replay.
+
+I then opened Union `4626e162` and Broadway `c6b6178e` and checked the
+7:59 and 15:59 views on each. The site names came from the capture names.
+Both showed **None for this site** under Records. The previous site's
+reference had cleared. The [surface comparison](#do-repeated-vertical-surfaces-distinguish-the-december-sites)
+still leaves both placements open.
+
+I compared all five models, registration histories, street-use features and
+lane proposals on Arrow before and after the session. They were unchanged.
+The live vector hashes and part headers matched the earlier inventory. Bryant
+showed 21 stripes across three spans. North Point's two and Lombard's one
+remain on Arrow only. The Union and Broadway scene manifests returned 404.
+This resolves the viewer failure. The [wall checks](#do-gerardus-wall-insets-explain-the-hits)
+and [lane-end decisions](#which-paths-need-a-longer-view) still stand.
 
 ### Repeating the comparison
 

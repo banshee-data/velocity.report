@@ -1390,12 +1390,100 @@ surface. The static façade track `h1` is the control.
 
 Of the 83 frames with `da` returns behind the frontage between 613.282 and 621.482 s,
 81 contain unmatched returns. Returns can be repeated across frames. The comparison
-distinguishes this case from the static façade control. The original recording leaves
-individual return ownership unresolved, and a ground-level opening at the flagged parcel
-is unverified. Keep the
-release held until the opening and the foreground assignment can be reviewed together.
+distinguishes this case from the static façade control. The [packet check](#which-ashbury-returns-did-the-tracker-assign)
+below recovers the tracker assignments. The physical cause of the overlap and a
+ground-level opening at the flagged parcel remain unverified. Keep the release on hold.
 The exact replay, native run receipt and counts are on the LiDAR volume under
 `work/survey-registration-review-20261214/ashbury-downey/native-opening-review-20261215`.
+
+### Which Ashbury returns did the tracker assign?
+
+**The tracker assigned points inside the footprint to both tracks.** The
+two groups behave differently. All 4,861 such members of `h1` recur in
+separate windows. Of the 3,779 members of `da`, 3,037 lack that support at
+0.20 m. Check the ground-level frontage at parcel `SF2629033` against the
+recording around 616.982 s. The crossing review and publication hold remain
+in place.
+
+I used the [same packet check](#assigned-returns-at-the-north-point-and-lombard-frontages)
+on the 114 observed `da` frames and 40 observed `h1` frames in the earlier
+overlap screen. Exclude the 24 coasted `da` frames. Join the exact observation
+by native ID and rotation timestamp in the filter record. Recover the cluster
+by its recorded ID and require a unique centroid within 1 mm of the recorded
+XY measurement. Each of the three stored unassociated clusters also matched
+on count, centre and extent. All 154 assignments reproduced. The 127,952
+foreground identities came from 4,172 packets. The largest packet-to-recorded
+coordinate difference was below 0.005 mm.
+
+Use the same exported height bounds and the footprint inset by 0.50 m.
+Count a cluster member once per observation. These counts differ from the
+earlier foreground points selected by box. The final columns count members
+near a settled return in at least two of the three 110, 410 and 760 s windows
+using nearest neighbours in sensor XYZ.
+
+| ID   | All members | Inside inset | Frames inside | Maximum depth (m) | Within 0.20 m | Within 0.25 m |
+| ---- | ----------: | -----------: | ------------: | ----------------: | ------------: | ------------: |
+| `da` |      13,786 |        3,779 |            96 |             2.343 |           742 |           938 |
+| `h1` |       4,861 |        4,861 |            40 |             1.333 |         4,861 |         4,861 |
+
+All 96 `da` frames from 611.982 to 621.482 s included a member more than
+0.25 m from every settled sample. Eighty members in 26 frames lay over 2 m
+inside the mapped outline. None of those 80 had a sightline within 0.30 m
+continuing another 1 to 35 m in at least two windows, using the
+[frontage ray test](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage).
+An obstruction can also hide an opening.
+
+#### Checking the packets around the disputed observations
+
+For [the same beam comparison](bryant-lanes-and-frontage-review.md#which-surfaces-return),
+use the **measurement** nanoseconds in the filter record. The first check using
+the rotation time found just 116 of the 3,779 `da` members within 50 ms.
+The observations occurred 78–83 ms after the rotation timestamps. Retaining
+the 50 ms limit and using the measurement times recovered all 3,779 `da` and
+4,861 `h1` members at the same channel, within 0.0001° and 0.0001 m. Maximum
+time offsets were below 9.13 ms and 4.46 ms respectively.
+
+Take the 13 seconds ending one second before the first measurement and the
+13 starting one second after the last. For the subset over 2 m deep, use
+its own first and last measurements, 616.262 and 618.962 s from the first
+packet. Count each distinct sampled beam once per rotation. Require all
+associated ranges to agree within 0.20 m for a repeat.
+
+| Group                | Earlier beams | Earlier repeats | Later beams | Later repeats |
+| -------------------- | ------------: | --------------: | ----------: | ------------: |
+| `da`                 |        13,107 |              84 |      13,147 |           140 |
+| `da` over 2 m inside |         1,948 |               0 |       1,912 |             0 |
+| `h1`                 |        23,460 |          15,215 |      23,193 |        23,189 |
+
+The later view repeats almost the entire `h1` surface. The deepest `da`
+returns are transient at this resolution. The measurements identify what
+the tracker used. They cannot distinguish a vehicle in a recess from a
+mixed cluster or a ranging artefact. Do not move the survey or remove the
+conflict on that basis.
+
+#### Inputs for the assignment check
+
+Use run `9070a6e4-cb62-48a4-a8a3-bf0e410fcb99`, the
+[native replay fingerprint](#ashburydowney-full-rate-footprint-review)
+and the [recording and placement](#repeating-the-three-crossing-checks).
+The recorder was built at `caa4b62dc2e64b50ee936a5b78a371aaca729594`
+with configuration SHA-256
+`247a4a648fa76ddd120d8a0a09a53bf5562571afb7c7777f133cc2121e9bd90b`.
+Use the full-rate preview for that run. The published replay has a different
+fingerprint.
+
+| Input                      | SHA-256                                                            |
+| -------------------------- | ------------------------------------------------------------------ |
+| Compressed preview vectors | `c4ac574f64d965432a4da27d61fd06a9d3390f97dfe1a08b1c79f46bcb19657d` |
+| Packet probe               | `146245a31a18c7ea8e04799ce12e9edf8fcb7a0a2ea97c434e477f2d7a552e50` |
+| Assignment readback        | `72412c95586ad0582d46df6128134d0f5934d7e2ee3dd46164d2c91556d0f56d` |
+| Beam comparison            | `43d9670cd1673cc8a635e7a38f045b52527a4d6c4892cb995be45c19b8c548e4` |
+| Measurement-time selection | `0c94cb853ce42e22e57346eaab240b96bac583b7ef195608a5ab04f1f36bdf44` |
+
+The 48-file private evidence copy includes the
+[five native reopens](bryant-lanes-and-frontage-review.md#reopening-the-five-runs-on-30-december).
+All checksums passed on readback. The manifest SHA-256 is
+`1c431609fe90df8b9c995eedc19d14dc8f133903f6819fb9bf0732a59ac6c7ef`.
 
 [ashbury-striping]: https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/D_Streets/Downey%20St/Downey%20St_Str-8001%20%28Ashbury%20St%20to%20Waller%20St%29.pdf
 [ashbury-site-survey]: https://default.sfplanning.org/meetingarchive/planning_dept/commissions.sfplanning.org/cpcpackets/2013.0771DV.pdf#page=68
