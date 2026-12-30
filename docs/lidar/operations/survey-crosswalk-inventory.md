@@ -1453,6 +1453,10 @@ table dates its recorded changes. Both Arrow registrations remain pending.
 
 ### Competing Union and Broadway locations
 
+The [five-recording follow-up](bryant-lanes-and-frontage-review.md#five-recordings-checked-on-29-december-2026)
+favours Union–Fillmore. The later ground checks and independent kerb test
+leave the placement open. Neither Broadway start passed.
+
 The [parked-sweep study](route-intersections-2026-12.md#aerial-and-parked-checks)
 tested the Union recording at Fillmore and Webster. Three Fillmore sweeps
 passed the 25 cm configuration with separation 1.364, 1.372 and 1.271.

@@ -1,0 +1,1 @@
+- Checked [five survey recordings](../../lidar/operations/bryant-lanes-and-frontage-review.md#five-recordings-checked-on-29-december-2026) against the map and web exports. Union–Fillmore gave the stronger fit, but held-out ground errors and uncertain kerbs kept the registration open. Packet checks separated a bus box overlap from assigned returns at another frontage.
