@@ -1954,10 +1954,13 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         description: "S2 archive: Columbus at Broadway (33.9 min across 7 captures)",
         sensorID: "hesai-pandar40p", latitude: 37.7978, longitude: -122.4065)
 
-    private func placed() async -> (AlignmentSession, FakeAlignmentService, FakeOverlaySink) {
+    private func placed(
+        defaults: UserDefaults? = nil
+    ) async -> (AlignmentSession, FakeAlignmentService, FakeOverlaySink) {
         let service = FakeAlignmentService()
         let sink = FakeOverlaySink()
-        let session = AlignmentSession(makeClient: { _ in service }, lookup: nil, defaults: nil)
+        let session = AlignmentSession(
+            makeClient: { _ in service }, lookup: nil, defaults: defaults)
         session.sink = sink
         await session.probe()
         session.choose(site)
@@ -2400,10 +2403,11 @@ final class FakeOverlaySink: ReferenceOverlaySink {
 
     /// Start with a hint at one site, then choose a different site by hand.
     /// The second site's record must stand on its own, even without a hint.
-    private func switchToSavedSite() async -> (
-        AlignmentSession, FakeAlignmentService, Gerardus_Align_V1alpha1_RegistrationRecord
-    ) {
-        let (session, service, _) = await placed()
+    private func switchToSavedSite(
+        defaults: UserDefaults? = nil
+    ) async -> (AlignmentSession, FakeAlignmentService, Gerardus_Align_V1alpha1_RegistrationRecord)
+    {
+        let (session, service, _) = await placed(defaults: defaults)
         var next = site
         next.l16Token = "808580e3f"
         next.clipID = "north-point"
@@ -2450,6 +2454,50 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         #expect(service.evaluations.last?.pose.siteFrameID == saved.pose.siteFrameID)
         #expect(service.evaluations.last?.pose.sensorFrameID == saved.pose.sensorFrameID)
         #expect(service.uploadedHeaders.last?.sensorID == saved.sensorID)
+    }
+
+    @Test func savedReferenceFollowsTheChosenScanOnlyForTheOpenCapture() async throws {
+        let suite = "alignment-saved-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (session, service, first) = await switchToSavedSite(defaults: defaults)
+        let chosen = try #require(session.site)
+        let key = AlignmentSession.preferredScanKey(chosen)
+        var second = first
+        second.recordID = "second"
+        second.scanID = "second-scan"
+        second.pose.translationM.x += 4
+        var other = first
+        other.recordID = "other"
+        other.scanID = "other-scan"
+        other.captureRef = "another-run"
+        var unnamed = first
+        unnamed.recordID = "unnamed"
+        unnamed.scanID = "unnamed-scan"
+        unnamed.captureRef = ""
+        service.records = [first, second, other, unnamed]
+        await session.loadRecords()
+        for record in [first, second] {
+            await session.openRecord(record)
+            #expect(session.hintPose == nil)
+            #expect(session.selectedRecordID == record.recordID)
+            #expect(session.acceptedRecord?.recordID == record.recordID)
+            #expect(defaults.string(forKey: key) == record.scanID)
+        }
+        for comparison in [other, unnamed] {
+            await session.openRecord(comparison)
+            #expect(session.selectedRecordID == comparison.recordID)
+            #expect(session.acceptedRecord == nil)
+            #expect(defaults.string(forKey: key) == second.scanID)
+        }
+        session.noteLoadedRun(fullFrames: true, captureRef: other.captureRef)
+        await session.openRecord(first)
+        #expect(session.acceptedRecord == nil)
+        #expect(defaults.string(forKey: key) == second.scanID)
+        await session.openRecord(other)
+        #expect(session.acceptedRecord?.recordID == other.recordID)
+        #expect(defaults.string(forKey: key) == other.scanID)
+        #expect(service.uploadedHeaders.isEmpty)
     }
 
     @Test func openingASavedRecordChecksTheFrameAndRechecksTheDecision() async {

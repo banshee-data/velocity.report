@@ -1269,7 +1269,7 @@ struct ReferenceSummary: Equatable {
                 errorMessage = "The record belongs to a different site or sensor frame."
                 return
             }
-            showRecord(record, rememberSelection: hintPose != nil)
+            showRecord(record, rememberSelection: hintPose != nil || matchesOpenCapture(record))
             return
         }
         guard !isFixtureServer else {
@@ -1340,10 +1340,12 @@ struct ReferenceSummary: Equatable {
         setPose(start, source: .manual, record: record.recordID, evaluate: false)
         // Viewing an unlocated run beside a map is not evidence that it belongs
         // to this scan. Do not pin a preferred scan from that comparison.
-        if record.captureRef == (loadedRunCaptureRef ?? site.clipID), !record.captureRef.isEmpty {
-            rememberAcceptedScan(record)
-        }
+        if matchesOpenCapture(record) { rememberAcceptedScan(record) }
         await restyleReference()
+    }
+
+    private func matchesOpenCapture(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) -> Bool {
+        !record.captureRef.isEmpty && record.captureRef == (loadedRunCaptureRef ?? site?.clipID)
     }
 
     /// Snaps the drawn pose to a record's: the sensor where that decision put
@@ -1383,7 +1385,17 @@ struct ReferenceSummary: Equatable {
     /// open capture: the newest record of its scan or capture, if accepted.
     /// What a lane field is uploaded against.
     var acceptedRecord: Gerardus_Align_V1alpha1_RegistrationRecord? {
-        Self.acceptedRecord(
+        // In a saved-reference comparison the displayed decision must itself
+        // place this recording. Never send against a previous selection.
+        if savedSensorID != nil, hintPose == nil {
+            guard let selectedRecordID,
+                let selected = records.first(where: { $0.recordID == selectedRecordID }),
+                matchesOpenCapture(selected)
+            else { return nil }
+            return Self.acceptedRecord(
+                [selected], heads: recordHeads, captureRef: selected.captureRef, scanID: nil)
+        }
+        return Self.acceptedRecord(
             records, heads: recordHeads, captureRef: loadedRunCaptureRef ?? site?.clipID,
             scanID: scan?.scanID, preferredScanID: preferredScanID)
     }
