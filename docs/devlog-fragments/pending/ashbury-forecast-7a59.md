@@ -1,0 +1,1 @@
+- Matched the [Ashbury–Downey forecast check](../../lidar/operations/approved-survey-lane-replay-comparison.md#separate-forecast-check-at-ashburydowney) to its original lane inputs. The lane estimate was closer on 556 of 723 measured two-second targets. Another 129 issued targets lacked a measurement on the same track.

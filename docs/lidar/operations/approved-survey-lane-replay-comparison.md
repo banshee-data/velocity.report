@@ -191,3 +191,75 @@ The applicable replay, tracker and classifier source is identical in
 | Embarcadero–Folsom | `lsn_db464d9ef26c4249dafd8178` |                           2,151 |                          8,259 | `769a30bc7ad00b359805994859dfbe9bfc98727dfe412f98904793f4e6873903` |
 | 3rd–Folsom         | `lsn_6b8d94912a96abdae45c9a1b` |                             841 |                          1,473 | `cbc4eef00af4ec310232f48d730004a27021e98761a60bf94b91b56695245984` |
 | Lombard–Broderick  | `lsn_150fb0d364f1b04a0d7982fc` |                             840 |                          1,438 | `3241eedd3756cf3cdc417bc50a0a2258ef9fb231d0f2b7c9f2dfc880144f1704` |
+
+## Separate forecast check at Ashbury–Downey
+
+Does following the lane predict a later position more closely than continuing
+in a straight line? In the original Ashbury development clip the lane estimate
+was closer on **556 of 723** comparable two-second predictions with ordinary
+association. Its mean error was 2.72 m against 2.90 m. These estimates use the
+later observation assigned by that same tracker. The result supports testing
+a forecast. It cannot establish physical identity through an occlusion or
+justify changing assignment costs in the four surveys above.
+
+This separate November 2026 comparison used 60 seconds of warm-up and scored
+the next 90 seconds. Before each assignment, a confirmed track following a lane
+could issue two estimates from its predicted state. One kept the lateral offset
+and carried the along-lane speed along the directed centreline. The other
+extended the current velocity in a straight line. A target beyond the supported
+geometry or time interval was withheld. At the nearest rotation within 60 ms
+(earlier on a tie), require an applied measurement on the same confirmed ID
+and creation sequence. The largest time difference scored was 10.104 ms.
+
+The shadow run used ordinary association. The bounded run allowed a cost
+reduction of up to 0.5. Each run generated its own predictions. Compare the
+two errors **within a row**. The two runs need not follow the same vehicles
+at the same instants. One vehicle may contribute many predictions.
+
+| Run     |  Lead | Issued | Compared | Within lane width | Lane closer | Mean lane error | Mean straight-line error |
+| ------- | ----: | -----: | -------: | ----------------: | ----------: | --------------: | -----------------------: |
+| Shadow  | 0.5 s |  1,304 |    1,172 |             1,152 |         770 |          0.76 m |                   0.79 m |
+| Shadow  |   1 s |  1,143 |    1,017 |               990 |         729 |          1.34 m |                   1.41 m |
+| Shadow  |   2 s |    852 |      723 |               689 |         556 |          2.72 m |                   2.90 m |
+| Bounded | 0.5 s |  1,265 |    1,172 |             1,153 |         767 |          0.75 m |                   0.77 m |
+| Bounded |   1 s |  1,112 |    1,018 |               993 |         731 |          1.29 m |                   1.36 m |
+| Bounded |   2 s |    834 |      722 |               691 |         559 |          2.68 m |                   2.86 m |
+
+Of 1,441 lane-keeping instants in the shadow run, 589 could not support a
+two-second target. Of the 852 issued, another 129 lacked a measurement on
+the same track. The bounded counts were 1,397, 563 and 112 respectively.
+All issued targets had a nearby rotation. Testing the hardest interruptions
+requires independent labels for the missed targets as well.
+
+### Which archive matches the Ashbury forecast?
+
+On 30 December 2026 we checked the manifests and recorded Web histories
+in `ashbury-shadow/lane-forecast-20261130T134136Z` in the same local batch.
+The reference pair is **`native-distinct-corridors`**. Its source, parameters,
+lane context and recorded frame counts match. The older `bounded-comparison`
+has matching Web histories but a different lane context in both runs and
+different parameters in the bounded run. Keep those inputs separate.
+
+Each matched pair agreed on the start, all 901 frame times and all 122
+track histories after removing part-local identifiers and retaining duplicate
+histories. The shadow export contained 4,426 track rows and the bounded
+export 4,372. This verified the archives without running a new replay.
+
+Use the two tuning digests above. The recorded score starts at
+`1788290793019449000` ns. The lane context covers
+`1788290793019926330` to `1788290883017953330` ns. The producer was
+`0.5.1-pre52` at `0432e3f0a9be04511e879478edd08ded520e7090` with the
+local changes identified below. The base commit alone omits those changes.
+
+| Ashbury input or receipt                | SHA-256                                                            |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| Source capture                          | `0f6811cd96c8a3aea33b9b960d83ed8a0352280e2e79959b1060dda96225d963` |
+| Lane context in both forecast manifests | `9fe4a8c2bbdcdc6f255adee483042ca1d596eaa9c6b263dfc5bd5a8cd40c8257` |
+| `tracked-source.patch`                  | `5e3e542f527c30827348b41ac2d4b0aa1e67eeba3574b00eba6b6c2c9b4e8d21` |
+| `tracker-forecast-source.go`            | `fda97557bfdb893eeb1da3dcce89cfc7c6b64141df7ab18a7f0a6e777240400b` |
+| `replay-forecast-source.go`             | `78e5b9e9b03bfdd636b01c60ca3b8f7d11becb2d4541310055c19cc8d294cad3` |
+| Reference shadow manifest               | `a8d74dcad486d4575c3eefa17e4dafef166f12c567cc9e0aad7fbeda8753e7dd` |
+| Reference bounded manifest              | `44a370e1135e7dc906151c077af64b7d7ed5c435492ef2e89def41684376fb4b` |
+| Forecast shadow manifest                | `4ec2a2684ba213c279ea5df0d443a91d4f7ae2d44ed870af7712e119ed2ddb33` |
+| Forecast bounded manifest               | `616fd1b531ca4a2274d7a2e2f299a2cbbb41380f789028fdd7edb27b250349b8` |
+| `forecast-verification.json`            | `f52ddabf9b8877b1a468b7bb4e0ef22a3136349656c8cf240195f4f7ee58d3af` |
