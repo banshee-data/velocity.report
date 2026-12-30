@@ -8,7 +8,7 @@ A constant change to the street map would move the rest of the recording too.
 
 **Keep the four time limits below for review.** No recording was shortened.
 The tests left the saved registrations, published scenes and counts unchanged.
-Laguna's [four trial crossings](survey-crosswalk-inventory.md#what-is-ready-to-save)
+Laguna's [four saved crossings](survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow)
 need the recording interval settled before publication. The measurements give
 no reason to survey those paint ends again.
 

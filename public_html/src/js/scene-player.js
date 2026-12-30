@@ -90,6 +90,7 @@ import {
 } from "./scene-trail-motion.js";
 import { toSceneX, toSceneY, toSceneZ } from "./scene-coords.js";
 import {
+  createCrosswalkHeight,
   createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
@@ -1537,6 +1538,7 @@ export async function mountScenePlayer({
   // scene without the file, or with one that cannot be read, plays as it did,
   // and its switch stays hidden.
   let authoritativeCrosswalks;
+  let crosswalkHeight;
   let vectorGroup = null;
   let vectorsPlacement = null;
   let roadAlignment = null;
@@ -1554,6 +1556,8 @@ export async function mountScenePlayer({
     });
     if (collection) {
       authoritativeCrosswalks = collection.crosswalks;
+      if (surveyTraffic)
+        crosswalkHeight = createCrosswalkHeight(collection.ground);
       vectorsPlacement = collection.placement;
       sceneCamera.setGeometry(collection);
       buildingMask = createBuildingMask(collection);
@@ -1739,9 +1743,7 @@ export async function mountScenePlayer({
     if (!strokes?.length) return null;
     return createCrosswalkPaint(
       strokes,
-      (x, y) =>
-        surveyGrounding?.onGround([toSceneX(x), groundY, toSceneZ(y)])[1] ??
-        groundY,
+      (x, y) => crosswalkHeight?.(x, y) ?? groundY,
     );
   }
   const savedCrosswalks = authoritativeCrosswalks ?? ui.fallbackCrosswalks;

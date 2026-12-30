@@ -24,10 +24,12 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-Arrow serves **twenty-two saved crossing spans with 192 uniform stripes across eight sites**.
-Each revision matched fresh native and GeoJSON readback. The other **21 surveys** have
-no saved crossing. Seven of the eight sites with saved spans still have approaches in
-review.
+On 30 December 2026, Arrow returned **26 saved crossing spans with 220 stripes
+across nine sites**. The other 20 surveys have no saved crossing. The
+[public display](#arrow-and-public-display-on-29-december-2026) still carries
+19 spans with 163 stripes. Seven spans with 57 stripes remain off the map.
+North Point and Lombard–Broderick need frontage checks. Laguna–Eddy needs
+the [recording interval and combined imagery check](#does-the-paint-clear-the-road-at-laguna).
 
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                            |
 | -------------------- | ----------: | --------------: | ------------------------------------------------------------------------------------------ |
@@ -39,6 +41,7 @@ review.
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
 | Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
 | Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
+| Laguna–Eddy          |           4 |   7 + 7 + 7 + 7 | [All four saved](#saving-the-four-crossings-on-arrow). Check the replay and imagery.       |
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly
@@ -1274,7 +1277,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                      | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
 | Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                     | Check both ends of the [northwest span](#northwest-howard-at-6th) and verify the manual placement.                                                                                               |
 | Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                            | Locate the [short southern terminal](#east-ofarrell-at-hyde) and check its relationship to the other seven stripes.                                                                              |
-| Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | Four trial crossings. Verify the Arrow save and native readback, then resolve the movement at the end of the recording before release.                                                           |
+| Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | All four saved and reopened. Verify the combined tile view and settle the recording interval before release.                                                                                     |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                         | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                                              |
 | Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                            | All four spans cleared the full-rate footprint check.                                                                                                                                            |
 | Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access.  | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                                  |
@@ -3129,7 +3132,7 @@ On 30 December 2026 we checked whether the existing recordings covered the
 ends missed by the fixed sensor. **All four approaches have seven stripes.**
 The sixth stripe from the west on the south crossing has a 1.23 m gap.
 This resolves the open question above about the visible paint at capture time.
-The four trial crossings remain outside the Arrow and published totals.
+Arrow now includes [all four](#saving-the-four-crossings-on-arrow). The public viewer still omits them.
 
 #### Which recording fixes the position?
 
@@ -3224,12 +3227,83 @@ The local evidence directory is
 
 The local player showed **28 stripes in 29 pieces** from 90° and 42°
 using the published frames and trial layer. The local tile request returned
-HTTP 403. Recheck the live revision before a guarded save and reopen it in
-VelocityVisualiser. Compare the export and inspect both views with tiles on
-an authorised host. Separately, the suspected sensor movement at 1,308.415 s
-precedes four public trail conflicts on `19u` at 1,310.016–1,310.615 s,
-up to 0.940 m deep. Resolve the valid recording interval before publication.
-There is no outstanding request for field measurements of these stripe ends.
+HTTP 403. The next check used the saved rows.
+
+#### Saving the four crossings on Arrow
+
+On 30 December 2026, Arrow-worker accepted four new historical display features
+in a single `EditStreetUse` request, `f7876ec3-17db-5a1b-921a-0cca0d1a78d1`.
+The layer was empty. The input digest matched the trial above. Site `808580bc5`
+retains pose `gms:01M65714J5XHHJPWBYM3WPZ3D1` and bundle
+`0afe920a0dca4e48c378c49399e668891525cb71361ccdc0ef3008456fb72084`.
+
+| Side  | Feature                          | Revision                         | Paint to nearest mapped kerb (m) |
+| ----- | -------------------------------- | -------------------------------- | -------------------------------: |
+| North | `gms:01MB4D5STVN5FWGQRSJ87FTX52` | `gms:01MB4D5SV2Q1HKN8MJRHMTY91S` |                            0.436 |
+| West  | `gms:01MB4D5SV26C6CJKTW7W1E1VFK` | `gms:01MB4D5SVA0BHK9M6MAAQR1JVJ` |                            0.796 |
+| East  | `gms:01MB4D5SVA3F0TGBKS8E65R3JG` | `gms:01MB4D5SVHDY3Q43Z7GQBS70KA` |                            0.542 |
+| South | `gms:01MB4D5SVH6N7K7AZBB34KD1M7` | `gms:01MB4D5SVSZVCHV60XB3ZY91QK` |                            0.781 |
+
+The first whole-model comparison failed immediately after the write. We left
+the write alone. Fresh queries matched the frozen model, registration history
+and lane proposals. Both `ListStreetUse` and site-frame GeoJSON returned the
+four expected feature and revision pairs with their source tags. The saved
+corners agreed with the predicted snap within 0.03 mm horizontally and 0.43 mm
+vertically. The closest paint edge on each approach lay 20 mm inside the
+boundary to the nearest millimetre. These figures measure agreement with the
+stored representation. The two mobile passes still differ by up to 175 mm.
+
+In VelocityVisualiser at `50a56ba15`, open the stationary replay
+`146ebd87-fa2b-4d62-bca6-cef7a7f02d66` and select the accepted record above
+for comparison. Street Painter showed seven stripes for each saved ID at
+190 s and 1,210 s. The southern break remained visible. Selecting the record
+for comparison leaves the replay unlinked.
+
+With `GERARDUS_URL` set to Arrow, run `tools/s2-archive/scene-vectors.py` for
+`laguna-eddy` with `--crosswalks-only` and `--scan` set to the scan above,
+including its `sha256:` prefix. All strokes matched the trial. The array with
+the permanent IDs has digest
+`de489897e25b97b5ff0aa87d1c8d6e0d4759563aa5531884db45c133030a3313`
+using Python `json.dumps` with sorted keys and compact separators.
+
+#### Does the paint clear the road at Laguna?
+
+**All four crossings looked visible even though every stripe lay below the
+terrain.** At `50a56ba15` the player projected a point along true vertical from
+a flat estimate of −5.47 m. The tilted scanner meant that projection also moved
+the point sideways. The player kept the projected height and discarded the
+sideways movement, pairing each stripe edge with a height from elsewhere.
+
+For paint, intersect the terrain at the fixed sensor X and Y of each edge
+sample. Use `createGroundSurface` in sensor axes and keep the existing 60 mm
+display lift. Leave track grounding in true vertical. Repeat the
+[triangle check](#does-any-paint-go-under-the-survey-surface) in the level
+frame on the same published ground with only the crossing array added.
+
+| Side  | Before (mm) | Corrected (mm) |
+| ----- | ----------: | -------------: |
+| North |  −91 to −15 |          54–66 |
+| West  | −101 to −46 |          53–66 |
+| East  | −117 to −28 |          54–68 |
+| South | −108 to −68 |          55–62 |
+
+All 338 vertices had terrain support. The 280 paint triangles at Laguna gave
+1,268 intersections with the ground mesh in plan. Across all nine sites, the
+2,754 vertices and 2,312 paint triangles gave 10,818 intersections, with
+clearance of **19–101 mm**. The largest area discrepancy per triangle was
+below 5 × 10⁻¹⁵ m². These checks measure display clearance on the exported
+surface. They give no evidence about physical paint thickness.
+
+The local player showed seven stripes on each approach at 90° and 42°,
+including the southern gap, at 190.1 s before the correction and 1,210.1 s
+afterwards. Google returned HTTP 403 for the local preview. The
+[public viewer at 190.1 s](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=190.1#evidence)
+loaded tiles at 25° and 90° without the new overlay. Inspect the combined
+view on an authorised host before release. Resolve the
+[recording interval](survey-end-motion.md) separately. The four public trail
+conflicts on `19u` at 1,310.016–1,310.615 s reach 0.940 m inside the mapped
+footprint after the sensor moved. No further field measurements of these
+stripe ends are outstanding.
 
 ### Lombard–Broderick south approach height
 
