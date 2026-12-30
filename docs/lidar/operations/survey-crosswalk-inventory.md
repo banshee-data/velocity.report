@@ -45,6 +45,128 @@ shared footprint before export. The published Marina overlay can be rebuilt exac
 from Arrow for its original capture. The rules and read-only rebuilding command are in
 the [crosswalk display check](survey-crosswalk-display.md).
 
+## Arrow and public display on 29 December 2026
+
+**The public viewer carries 19 spans and 163 stripes.** The other three saved
+spans have 29 stripes between them. Keep them off the public map while the
+[frontage checks](bryant-lanes-and-frontage-review.md#which-returns-appear-again)
+remain open. The [approach screen](#approach-screen) below covers all 31 named
+nodes, including the two nodes in each of the California–Lyon–Baker and
+Marina–Webster–Beach recordings. An empty crossing layer leaves the approach
+unresolved unless the evidence below establishes otherwise.
+
+### Saved revisions and public paint
+
+The order of the revisions follows the approaches, with the displayed stripe
+count in brackets. A span stops at its reviewed end. In particular the eight
+stripes on east North Point leave the recorded gap open.
+
+| Survey               | Approaches and stripes                               | Arrow street-use revisions                                                                                                             | Public display  |
+| -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Bryant               | NW bay (4), west (11), SE bay (6)                    | `gms:01M9V42057FWPFKE2C2QNRX2K2`, `gms:01M9VJQ5SA8VM1KA3PHVPWDPWK`, `gms:01M9X9X2GGGZ404HVP61NA6XEW`                                   | All three       |
+| North Point          | NW Columbus (13), east North Point (8)               | `gms:01M9TKR1EAN33C7F4M81KDTDXH`, `gms:01M9VRC3BBBBSGG32YXSZPQBRE`                                                                     | Both held       |
+| Lombard–Broderick    | North Broderick (8)                                  | `gms:01M9V4NG39DA6Q7J85HYVMX0NM`                                                                                                       | Held            |
+| Marina–Broderick     | Broderick (7), Marina (12)                           | `gms:01M9TKQJAHM7K3J5E1MTMGD56D`, `gms:01M9TKQJASJQPDWWGNSZR5S2NF`                                                                     | Both historical |
+| Lombard–Laguna       | North (6), east (14), south (6), west (14)           | `gms:01M9TKR2SVKGSDZY2MR4GKJ47G`, `gms:01M9TKR2T0NK5P7Q1389P1E4T9`, `gms:01M9WHWTVJE47GCTNN1PERZ266`, `gms:01M9WHWTVXXFJ7JZP898C2FG2M` | All four        |
+| Embarcadero–Broadway | SE bay (9), west (12), NW inland (7)                 | `gms:01M9V50W9FVKVHFN41JJEBRZ7E`, `gms:01M9VPP1Z985NCPGGY0R6N3Z6D`, `gms:01M9W3ZWQAH393YVYVHN5HA12P`                                   | All three       |
+| Embarcadero–Folsom   | NW bay (7), SE bay (9), NW inland (4), SW Folsom (9) | `gms:01M9TKR307N3PG1MVCZ1DT0AD5`, `gms:01M9TKR308BQ8WDXFRB3CCNFD9`, `gms:01M9VT5WZMQFVF20QXDGA99M3V`, `gms:01M9WMH2YD4V4RBW8PB2WE2H0K` | All four        |
+| Hyde–O’Farrell       | West (9), north (8), south (9)                       | `gms:01M9VAKXGAK27RERGQZHXRPQMT`, `gms:01M9VDMW01RJ4SXFWSBHPR6FYW`, `gms:01M9VDMW0BJZESJRV75ZE9KMQ7`                                   | All three       |
+
+The 27 public placement files and compressed vectors matched the repository at
+`55075a8e0628e35ae7f658dacc474e8e02e765d0`. Compare the recording header,
+sensor and site frame names and the placement record in each vector collection
+with the corresponding site model. For the eight sites with marks, use the
+standard crossing export against Arrow and match each feature and row ID to
+`ListStreetUse`. Rebuild the paint from the pattern before comparing it with
+the public array. Seventeen spans with 144 stripes matched the standard arrays
+exactly. Marina's two historical patterns reproduced all 19 exported strokes
+exactly. Its footprint vertices agreed within 2 × 10⁻¹⁴ m. The served
+`marina-review-geometry.js` had SHA-256
+`e47cf7088e06e90207a6772898bd7529643c64fefd2f9d934c24511c1c31595c`.
+The historical rendering proves repeatability at the original pose only.
+
+### Does any paint go under the survey surface?
+
+**All 192 stripes stayed above the exported ground.** Check this in the player’s
+survey frame, using its own terrain triangles. The 29 held stripes use the same
+exported ground in a local preview. Google imagery plays no part in this test.
+
+| Survey               | Stripes | Paint triangles | Intersections | Vertical gap (mm) |
+| -------------------- | ------: | --------------: | ------------: | ----------------: |
+| Columbus–North Point |      21 |             242 |         1,251 |             32–75 |
+| Embarcadero–Broadway |      28 |             362 |         1,675 |             49–96 |
+| Embarcadero–Bryant   |      21 |             250 |         1,115 |             54–66 |
+| Embarcadero–Folsom   |      29 |             362 |         1,685 |            19–101 |
+| Hyde–O’Farrell       |      26 |             226 |         1,053 |              6–59 |
+| Lombard–Broderick    |       8 |              64 |           271 |             55–66 |
+| Lombard–Laguna       |      40 |             308 |         1,493 |             40–67 |
+| Marina–Broderick     |      19 |             218 |         1,005 |             18–73 |
+
+At the commit above, use the survey background’s `ground_z` or, if absent,
+`min_z`. Follow `buildCrosswalks` in `scene-player.js` with the published
+`up_sensor`, `createGroundSurface`, `createTrackGrounding` and `createCrosswalkPaint`.
+The player adds 60 mm along the scene Y axis at sampled edges. Triangle
+interpolation and the difference between sensor up and survey vertical affect
+the gap. All 2,416 vertices had terrain support.
+
+Transform both meshes to the level frame. Clip each paint triangle against each
+overlapping ground triangle in the horizontal plane. Ignore intersections of
+area at most 5 × 10⁻¹³ m². The sum of the clipped areas agreed with the projected
+area of each paint triangle within 7 × 10⁻¹⁵ m². The height difference is linear
+on each clipped polygon. Evaluate both heights at every polygon vertex and
+report the range to the nearest millimetre. The 2,032 paint triangles yielded
+9,548 intersections. The smallest gap was 6.21 mm at the south Hyde crossing. The
+largest was 101.39 mm on the southeast bay side at Folsom. Inspect both when
+checking occlusion. This test leaves survey accuracy and visibility through
+other layers open.
+
+The check used Node 22.17.1, Three.js 0.186.1 and comparison script SHA-256
+`376456a2231b3b26a27d467ba54cb79ec12b98cc5b1f1be547550b319a6e0f43`.
+
+### Six differences in placement records or models
+
+Twenty-one public surveys matched the Arrow record, model and bundle. Of the
+other six, two used the same numerical pose within export rounding. Compute
+Arrow minus public translation in site east, north and up metres. The angle
+is the magnitude of the relative 3D rotation. A change in angle carries no
+instruction to move either survey.
+
+| Survey               |         East (m) |        North (m) |           Up (m) | Angle (°) | Decision                                                                                                                |
+| -------------------- | ---------------: | ---------------: | ---------------: | --------: | ----------------------------------------------------------------------------------------------------------------------- |
+| Marina–Broderick     |         −0.02212 |         +0.86312 |         −0.02582 |   0.92453 | Keep the historical capture and pose paired. Resolve the disputed ends separately.                                      |
+| Van Ness–Sacramento  |         −0.10231 |         −0.09475 |         −0.04042 |   0.32649 | Check the two bundle versions on fixed controls and the divided roadway.                                                |
+| Polk–Jackson         |         −0.01954 |         −0.04375 |         +0.00552 |   0.06900 | Keep both decisions visible in the [pose comparison](#californiasteiner-and-polkjackson-placement-differences).         |
+| California–Steiner   |         −0.00119 |         +0.01244 |         −0.00479 |   0.02028 | Confirm which capture the accepted decision covers. Do not move the pose to fit the paint.                              |
+| Scott–Clay           |                0 |                0 |                0 |         0 | Identical transform, different record. Limit the acceptance to the pre-bump interval.                                   |
+| Embarcadero–Broadway | <0.0001 absolute | <0.0001 absolute | <0.0001 absolute |  <0.00001 | Same decision and position at export precision. Review the changed bundle and model before replacing the street layers. |
+
+At Embarcadero–Broadway record `gms:01M67BVJCNT7A4DSBZKRX5GJEG` stayed fixed.
+The public bundle and model were
+`3dbf3281456789e4128412c44dc3f78312c0bee4c60b2ef73ee373c45002ca7d` and
+`0fcee30a6455ce62560b2d12a49105f551e9601c264e048cc1faaf0b679febaa`.
+Arrow returned
+`831f2cac6a8bac7f879d9525540efb30fce15edbb67aaafc0fc1ee05f345c96c` and
+`f7e67dc4d0c4f38a30cbc450d68d8eceb99e0540d51b16f2f69612374cc0e617`.
+The two December surveys without public scenes are covered in the
+[five-recording review](bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings).
+
+### What was visible in the browser?
+
+I opened all 27 public surveys in Aerial and Overhead with Google imagery on.
+For a repeatable screen use the survey URL with
+`?debug=true&replay-time=65&replay-paused=1#evidence`. I used 22 s for
+Lombard–Laguna, 533 s for Bryant, 1,086.873 s for North Point and 0.608 s for
+Lombard–Broderick. This checks the player, camera controls and layer loading
+at one instant per scene. It gives no physical clearance measurement.
+
+The Marina pattern was visible in both views. Hyde showed three separate groups.
+At the Embarcadero sites some spans fell outside the sensor-centred view.
+Lombard–Laguna also clipped approaches. Some outlines draw in the foreground
+even over an obscuring surface. Inspect each endpoint with the camera centred
+on the span, then check measured heights, depth and assigned returns in survey
+coordinates. Those checks remain open. I retained no Google imagery, following
+the [viewer’s visual and data boundaries](../../ui/google-3d-scenery.md#visual-and-data-boundaries).
+
 ## Dec 13 checkpoint
 
 The Dec 13, 2026 Pacific checkpoint covered **29 street survey sites and 31 named street
@@ -119,39 +241,39 @@ can be seen. **Partial** means an end, a divided span or its paint style remains
 shadow, occlusion, ambiguous signals and imagery too coarse for a determination. Only the
 explicitly saved approach and spans passed the two-source geometry review and readback.
 
-| Survey and SFGIS node           | Approach screen                                                                                                                               | Clearance needed                                                                                                                                                                  |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1st–Mission · 24563000          | NE, NW, SE and SW uncertain. The tower obscures the NOAA view of the junction.                                                                | Use another view or field returns. Review the manual pose.                                                                                                                        |
-| 3rd–Folsom · 24583000           | Visible paint on SE and SW. NE and NW are partial in deep shadow.                                                                             | The capture-level check did not corroborate the accepted manual pose. Recheck placement and shadowed edges.                                                                       |
-| Ashbury–Downey · 26215000       | NE Ashbury has continental stripes. One bar is visible at the Downey mouth. SW is uncertain in shadow.                                        | Measure the NE crossing ends independently and resolve replay track `da` at the frontage.                                                                                         |
-| Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                | Independently check the manual placement.                                                                                                                                         |
-| Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.      | Register and review the Dec 9 scan against the new Arrow bundle.                                                                                                                  |
-| Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                   | Check the shadowed limits and the accepted manual placement.                                                                                                                      |
-| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                | Cross-source stripe comparisons are available. Independently check the manual pose at this node.                                                                                  |
-| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                        | N and S each match seven stripe centres within 0.25 m before photo correction. The accepted pose had façade and hypothesis-separation failures on its automatic receipt.          |
-| California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                              | Reconcile the current Arrow and public pose revisions.                                                                                                                            |
-| Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                       | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                         |
-| Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node. |
-| Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                  |
-| Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                 | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                   |
-| Embarcadero–Bryant · 23601000   | **NW and SE bay-side Embarcadero and west Bryant saved.** Inland spans and east waterfront access are unresolved.                             | Check measured ends and capture-window placement.                                                                                                                                 |
-| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                     | Verify the southeast inland and rail median independently. Keep the two carriageways separate when checking span boundaries.                                                      |
-| Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                        |
-| Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                               |
-| Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
-| Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Verify corners and manual placement.                                                                                                                                              |
-| Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                  |
-| Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                    |
-| Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                               |
-| Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | All four spans cleared the full-rate footprint check.                                                                                                                             |
-| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                   |
-| Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                           |
-| Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                        |
-| Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                 |
-| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Reconcile public and Arrow pose revisions.                                                                                                                                        |
-| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                           |
-| Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.         | Register and review the Dec 9 capture against the new Arrow bundle. Verify conventional markings from a closer field view.                                                        |
-| Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Reconcile public and Arrow pose revisions and check each span independently.                                                                                                      |
+| Survey and SFGIS node           | Approach screen                                                                                                                               | Clearance needed                                                                                                                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1st–Mission · 24563000          | NE, NW, SE and SW uncertain. The tower obscures the NOAA view of the junction.                                                                | Use another view or field returns. Review the manual pose.                                                                                                                                       |
+| 3rd–Folsom · 24583000           | Visible paint on SE and SW. NE and NW are partial in deep shadow.                                                                             | The capture-level check did not corroborate the accepted manual pose. Recheck placement and shadowed edges.                                                                                      |
+| Ashbury–Downey · 26215000       | NE Ashbury has continental stripes. One bar is visible at the Downey mouth. SW is uncertain in shadow.                                        | Measure the NE crossing ends independently and resolve replay track `da` at the frontage.                                                                                                        |
+| Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                | Independently check the manual placement.                                                                                                                                                        |
+| Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.      | Neither tested start placed the Dec 9 recording reliably. Recover setup controls and check both street grades.                                                                                   |
+| Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                   | Check the shadowed limits and the accepted manual placement.                                                                                                                                     |
+| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                | Cross-source stripe comparisons are available. Independently check the manual pose at this node.                                                                                                 |
+| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                        | N and S each match seven stripe centres within 0.25 m before photo correction. The accepted pose had façade and hypothesis-separation failures on its automatic receipt.                         |
+| California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                              | Reconcile the current Arrow and public pose revisions.                                                                                                                                           |
+| Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                       | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                                        |
+| Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node.                |
+| Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                                 |
+| Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                 | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                                  |
+| Embarcadero–Bryant · 23601000   | **NW and SE bay-side Embarcadero and west Bryant saved.** Inland spans and east waterfront access are unresolved.                             | Check measured ends and capture-window placement.                                                                                                                                                |
+| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                     | Verify the southeast inland and rail median independently. Keep the two carriageways separate when checking span boundaries.                                                                     |
+| Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                                       |
+| Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                                              |
+| Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
+| Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Verify corners and manual placement.                                                                                                                                                             |
+| Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                                 |
+| Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                                   |
+| Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                                              |
+| Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | All four spans cleared the full-rate footprint check.                                                                                                                                            |
+| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access. | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                                  |
+| Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                                          |
+| Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                                       |
+| Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
+| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Reconcile public and Arrow pose revisions.                                                                                                                                                       |
+| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                                          |
+| Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.         | Confirm the Dec 9 location first. [Terrain favours Fillmore](bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings). Keep Webster’s markings separate from that capture. |
+| Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Reconcile public and Arrow pose revisions and check each span independently.                                                                                                                     |
 
 ## Lombard–Laguna verified crossings
 
