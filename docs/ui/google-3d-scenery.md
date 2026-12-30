@@ -299,9 +299,33 @@ stripes on the south-east span. A stale link at Ashbury–Downey left the sensor
 
 The local imagery request returned HTTP 400. These checks cover framing, visible spacing
 and overlay occlusion with imagery off. The [earlier imagery checks](../lidar/operations/survey-crosswalk-inventory.md#what-was-visible-in-the-browser)
-covered whole scenes. A focused comparison with live imagery remains open. Use the
+covered whole scenes.
+
+### Live crossing views on 30 December 2026
+
+After the [viewer deployment](https://github.com/banshee-data/velocity.report/actions/runs/52707837389)
+at `c6bccb77a`, I opened all 19 public spans (163 stripes) at velocity.report with Google 3D
+imagery and **Crosswalks** on. I used the published recordings and times above in a
+1,280 × 720 window. All 19 fitted in both Overhead and Oblique, giving 38 views. The 44
+saved images above show only the survey layers. I retained no Google imagery.
+
+| Survey               | What I could see                                                                                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embarcadero–Bryant   | All three groups were visible. A lane line crossed the north-west group and a tracked box overlapped the west one. Neither view settles the inland ends.                                       |
+| Embarcadero–Broadway | All three groups were visible. The west group showed the clearest offset from the background with boxes, trails and lanes hidden.                                                              |
+| Embarcadero–Folsom   | All four spans were distinct. Hiding boxes, trails and lanes cleared the north-west inland view. In Oblique, white stripes still drew across a dark foreground object near the south-west end. |
+| Hyde–O’Farrell       | All three groups appeared offset from the background with the traffic layers hidden. The short terminal stripe on the east approach still needs review.                                        |
+| Lombard–Laguna       | All four spans fitted, including both 14-stripe groups. Some ends appeared displaced. In Oblique the west stripes drew over a foreground structure that obscured the road.                     |
+| Marina–Broderick     | Both groups on the historical layer were visible. Shadow obscured road detail on Broderick. The difference between the public and Gerardus placements remains open.                            |
+
+At North Point and Lombard–Broderick the public player offered neither **Frame a crossing…**
+nor **Crosswalks**. The three spans in the local previews remain unpublished.
+
+The player draws paint over the scenery. A visible stripe can therefore appear in front
+of an obstruction. The offsets call for checks against dated observations and independent
+fixed controls before moving any paint. Use the
 [measured surface checks](../lidar/operations/survey-crosswalk-inventory.md#does-any-paint-go-under-the-survey-surface)
-for height and independent fixed controls for physical placement.
+for height.
 
 ## Configuration and quotas
 
