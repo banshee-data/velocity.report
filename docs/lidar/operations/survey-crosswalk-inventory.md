@@ -2331,6 +2331,10 @@ The width and centres checks carry the original capture, profile and source fing
 
 ## Assigned returns at the North Point and Lombard frontages
 
+The [later comparison by laser direction](bryant-lanes-and-frontage-review.md#what-hid-the-north-point-track)
+shows when nearer traffic hid the North Point returns and how much of the
+surface at 2525 Lombard appeared again. Both frontage checks remain open.
+
 The earlier footprint screen counted every point in a track box. This follow-up
 tested which returns the tracker used for four flagged tracks. It kept the two
 stride-one replays, calibrated sensor frames, accepted poses and original track
