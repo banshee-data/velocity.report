@@ -3330,6 +3330,12 @@ for comparison. Street Painter showed seven stripes for each saved ID at
 190 s and 1,210 s. The southern break remained visible. Selecting the record
 for comparison leaves the replay unlinked.
 
+I repeated the check on the [December web source](survey-end-motion.md#a-stop-across-the-laguna-cut)
+at `d040ab6b8`. Street Painter reopened all four feature IDs above with
+seven stripes each. The displayed widths were 0.60 m north and west and
+0.61 m east and south. Only the south showed a gap. The app identified
+the pose as a comparison. The check left the run and the four marks unchanged.
+
 With `GERARDUS_URL` set to Arrow, run `tools/s2-archive/scene-vectors.py` for
 `laguna-eddy` with `--crosswalks-only` and `--scan` set to the scan above,
 including its `sha256:` prefix. All strokes matched the trial. The array with

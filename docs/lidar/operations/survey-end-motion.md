@@ -12,6 +12,10 @@ Laguna's [four saved crossings](survey-crosswalk-inventory.md#saving-the-four-cr
 need the recording interval settled before publication. The measurements give
 no reason to survey those paint ends again.
 
+The [full recordings](#what-would-a-cut-cost-over-the-full-recording) show
+which complete tracks each option would retain and where the tracker saw
+repeated surfaces or continued predicting after measurements stopped.
+
 ## What moved?
 
 I fitted one rigid change per rotation against earlier returns on the same
@@ -301,3 +305,207 @@ The table gives SHA-256 of the final track sets and the complete compressed
    confirmed status in both records, zero misses, the observation flag and a
    measurement. An ID spans the cut if present in the window on both sides,
    including the first withheld rotation on the later side.
+
+## What would a cut cost over the full recording?
+
+**At Laguna the proposed cut falls during an apparent stop.** At California
+an earlier end would keep exactly the same set of complete vehicle IDs.
+At Broadway and Franklin, moving back to a gap in traffic would discard most
+of the recording. Keep the originals and the proposed times for review.
+This comparison changes no public interval, count or peak.
+
+On 30 December 2026 I repeated the [source check](#how-to-check-the-published-source)
+from the first data rotation of each December run through the last. I used
+the web assets at `d040ab6b8afb85191248e5896e240e6dd25c5577`. A vehicle ID
+here means the tracker reported a car or bus on at least one confirmed
+observation anywhere in that ID's lifetime. One ID can change class or
+cover several objects. The counts describe exposure to the cut.
+
+| Site       | Rotations | Native rows | Web rows | IDs spanning cut | Of those, ever a vehicle |
+| ---------- | --------: | ----------: | -------: | ---------------: | -----------------------: |
+| Laguna     |    13,108 |     105,390 |   52,646 |               20 |                        8 |
+| California |    12,521 |      60,544 |   30,293 |                3 |                        1 |
+| Broadway   |    11,175 |     112,774 |   56,393 |                6 |                        4 |
+| Franklin   |    12,130 |     333,380 |  166,647 |               33 |                        5 |
+
+All 612,088 non-deleted rows matched a filter step on ID and nanosecond
+timestamp, including the step's own frame time. Confirmation and observation
+flags agreed with state and misses. No matched step had `ur` set. A confirmed
+observation also needs a positive measurement timestamp. All 305,979 web
+rows matched on the five [kinematic fields](#how-to-check-the-published-source)
+and export order. The ID mapping stayed one-to-one where sampled. One of
+4,819 Franklin IDs never appeared at the web stride. This comparison makes
+no claim that the web and native class labels agree.
+
+### Keeping whole tracks
+
+For each half-open interval, consider non-deleted IDs whose first to last
+row overlaps it. Exclude the entire ID if it appears on the first or last
+retained rotation or the next rotation, has rows outside the interval, was
+first seen earlier, was last seen at or after the end, or has an observation
+timestamp outside it. Count only confirmed observations of the remaining
+IDs. Drop IDs with none. No building, speed or class test determines
+completeness.
+
+First start at rotation zero and end just before the [proposed cut](#what-would-a-shorter-recording-change).
+The last column counts complete vehicle IDs with no confirmed car or bus
+observation on an even rotation. A different class can still appear on
+those rotations.
+
+| Site       | Rotations kept | Boundary IDs excluded | Complete IDs | Confirmed observations | Vehicle IDs | Missed at stride two |
+| ---------- | -------------: | --------------------: | -----------: | ---------------------: | ----------: | -------------------: |
+| Laguna     |         13,057 |                    23 |          793 |                 69,144 |         233 |                    1 |
+| California |         12,420 |                     8 |          409 |                 30,224 |         185 |                    1 |
+| Broadway   |         11,123 |                    19 |          983 |                 70,649 |         614 |                    2 |
+| Franklin   |         12,029 |                    53 |        2,134 |                233,787 |         750 |                    3 |
+
+As a sensitivity check, take each vehicle ID's highest observed `speed_mps`
+across the retained confirmed observations, including other classes on
+that ID. Among IDs with a confirmed car label, keep peaks strictly above
+5 mph and take the nearest-rank 85th percentile. Repeat from zero-based
+rotation 400 as in the [Scott review](../../ui/december-survey-scene-review.md#scott-replay-scope).
+The speed columns give the population size and p85 in mph. This calculation
+cannot establish valid individual passages or replace the published statistics.
+
+| Site       |   From zero |    From 400 | Complete IDs from 400 | Observations from 400 | Vehicle IDs from 400 |
+| ---------- | ----------: | ----------: | --------------------: | --------------------: | -------------------: |
+| Laguna     | 231 / 23.08 | 226 / 23.08 |                   774 |                66,572 |                  228 |
+| California | 179 / 27.45 | 179 / 27.45 |                   399 |                29,121 |                  185 |
+| Broadway   | 610 / 22.51 | 594 / 22.48 |                   950 |                67,823 |                  598 |
+| Franklin   | 700 / 22.11 | 672 / 21.33 |                 2,063 |               225,592 |                  722 |
+
+Finally, keep the start at zero. Find the latest cut no later than the
+proposed end where no vehicle ID's first-to-last row interval includes
+either adjacent rotation. Other road users can still be present. Compare
+the sets of complete vehicle IDs with the first calculation.
+
+| Site       | First withheld time (ns) | Elapsed (s) | Complete vehicle IDs | Further IDs lost |
+| ---------- | -----------------------: | ----------: | -------------------: | ---------------: |
+| Laguna     |      1788304028695072330 |   1,232.114 |                  214 |               19 |
+| California |      1788299629931990330 |   1,228.719 |                  185 |                0 |
+| Broadway   |      1788300866449981330 |     234.803 |                  100 |              514 |
+| Franklin   |      1788457138750648330 |     185.927 |                  121 |              629 |
+
+At California check the earlier cut first. The background at index 12,340
+falls **after** that alternative. The preceding snapshot at 12,039 has
+69,916 points and held-out matches of 100%, 99.21% and 98.92%. At the other
+sites document the excluded IDs. Losing much of the survey to avoid a
+partial passage would make it harder to assess the observed traffic.
+
+### A stop across the Laguna cut
+
+In VelocityVisualiser built at the web revision above I opened the December
+Laguna run. I stepped from F13101 to F13102, the first withheld rotation
+(frame ID 26,166), then inspected F13123 and F13151. These last two are
+the first warning and the last flagged trail point. The native labels
+`2242` and `8175` correspond to web IDs `19b` and `19u`. I checked the
+short labels against the full IDs in the source. Street Painter showed
+the [four saved features](survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow)
+in comparison mode. Selecting a saved pose did not bind it to this run.
+
+Between 1,305.715349 and 1,307.715541 s, `19b` had 21 consecutive confirmed
+car observations. The largest horizontal shift from the first position was
+39.2 mm. Speed peaked at 0.0466 m/s. At the first withheld rotation
+I took all returns inside the native oriented box centred on track XYZ,
+using the recorded heading of the box and half each reported dimension.
+Of 190 packet returns, 41 had a neighbour within 0.20 m in at least one
+of the three reference rotations at 190, 480 and 960 s. I compared the
+remaining 149 with the nearest packet returns in 3D in the unchanged
+sensor frame.
+
+|     Time (s) | Within 0.10 m | Median distance (mm) |
+| -----------: | ------------: | -------------------: |
+| 1,300.915745 |             3 |                  623 |
+| 1,303.915292 |           143 |                   12 |
+| 1,305.615393 |           149 |                    8 |
+| 1,307.715541 |           144 |                   12 |
+| 1,308.715502 |             5 |                  151 |
+
+Each of the next 20 rotations matched at least 143 points. This supports
+a stationary interval. Box membership alone cannot assign the returns to
+the track. I started the [rigid fit](#how-to-repeat-the-check) at identity
+150 rotations from the end. Applying the fit to each cloud increased the
+match count at 1,308.715502 s from 5 to 91. At 1,309.515883 s it recovered
+only 48 of 149. Keep the original for review. Neither the apparent
+acceleration to 1.7967 m/s nor the loss of matches proves a departure.
+The nearby `19o` reached its observed peak before the warning. Neither ID
+qualifies as a complete passage at the proposed cut.
+
+### Are the earlier conflicts observations?
+
+At Broadway–Franklin all three earlier web conflicts were predictions.
+Track `2` had 21 and 23 consecutive misses at 4.599582 and 4.799433 s.
+Track `17w` had 23 at 1,003.614244 s. Retain these cases in the audit
+when comparing a view limited to observations.
+
+At Franklin–McAllister the 25 earlier web boxes had fresh support.
+Both IDs began on the first rotation. The complete-track rule would
+remove them even if the recording ended much later. I checked the
+original returns separately at all 25 times.
+
+| ID  | Time (s)          | Footprint        | Web boxes | Foreground points in boxes | Over 0.50 m inside | Maximum depth (m) |
+| --- | ----------------- | ---------------- | --------: | -------------------------: | -----------------: | ----------------: |
+| `4` | 1.027154–1.827524 | `201006.0002152` |         5 |                         51 |                 46 |             1.389 |
+| `i` | 0.427397–4.227311 | `201006.0003795` |        20 |                      5,462 |                  0 |             0.105 |
+
+For `4`, all 46 deep returns matched within 0.20 m at both 190 and 960 s.
+At 480 s all 46 had a nearer return by over 0.50 m in the same direction
+within 0.13°. Across 120 later samples, 85 reproduced at least 90% of
+the 46 locations. In 18 samples at least 90% had a nearer return by over
+0.50 m. The points lay 0.012–0.654 m above the modelled ground. There is
+evidence for a persistent surface here. The tracker changed the label
+to pedestrian during the opening seconds. Check the ground-level edge
+and cluster membership before claiming a vehicle or changing the map.
+
+For `i`, the inset conflict concerns the extent of the box. Of the 5,462
+points, 5,318 repeated at 190 s. In the later samples 36 met the 90%
+repeat test and 35 met the 90% nearer test. A clear line of sight cannot
+be assumed when a patch disappears. Neither test identifies a physical
+object. At 1.027154, 1.827524 and 4.227311 s all 398 held-out fixed
+controls passed without a change of pose. This argues against transient
+sensor movement as the cause. It cannot establish absolute registration.
+
+### Inputs and repeat checks
+
+Use the [published runs and filter digests](#how-to-check-the-published-source).
+Extend the length-prefixed track-set SHA-256 to every data rotation. Use
+the same held-out controls and wire digest as for the November snapshots.
+The table gives the latest background before each **original proposed**
+cut in the December producer. Times are the enclosing frame timestamps.
+The last three point counts differ from the November archive.
+
+| Site       | Index |           Time (ns) | Points |     Fixed matches (%) | Background digest  |
+| ---------- | ----: | ------------------: | -----: | --------------------: | ------------------ |
+| Laguna     | 12942 | 1788304086396060330 | 71,700 |   100 / 99.74 / 98.75 | `b8d4dbb2dd57d593` |
+| California | 12340 | 1788299631031804330 | 69,918 |     100 / 100 / 98.92 | `2941a5bd79142965` |
+| Broadway   | 11136 | 1788301741463350330 | 70,168 | 99.13 / 97.83 / 99.18 | `ec78e3fc7a7a2ba6` |
+| Franklin   | 12039 | 1788458152649386330 | 71,006 |     100 / 96.61 / 100 | `77dd6770b1310af4` |
+
+| Site       | All track sets, SHA-256                                            |
+| ---------- | ------------------------------------------------------------------ |
+| Laguna     | `66d655e9580734004dea7ae357abdae7f92ed0b5df82959c62f40134d410b6a1` |
+| California | `d493224a9bbdd84cafe53d3756904cf9109805ae4bb062582343044d7a90b061` |
+| Broadway   | `0e0c73fff5b24f002bc0c897fce44797644513f1b04dce2869c33a73f6b9afeb` |
+| Franklin   | `971c2eebdba803c93c321e62f6ee21da6767bfa5461883bcadfb7cc4921e44c6` |
+
+For the Franklin point check use the [packet and model inputs](survey-crosswalk-inventory.md#inputs-for-the-eight-recordings)
+and Arrow decision `gms:01M67EQ26XD5T0YGAF8MZNC0D8`. Match each foreground
+point's return reference to the 10 × 40 layout and the first eight bytes
+of SHA-256 of the UDP payload. Use packet, block and channel to check
+XYZ against the calibrated return. Across 76,771 points the maximum
+difference was below 0.004 mm. Select inside the native box as for Laguna.
+Transform to Arrow axes and translation. Respect holes, use the lowest
+exterior ring base through its highest base plus building height, and measure
+horizontal distance inside the polygon. Subtract bilinearly interpolated
+ground for local height. For the visibility check take the first rotation
+at or after every ten seconds from 10 through 1,200 s. Compare Euclidean
+distance and, separately, range on the nearest unit direction within 0.13°.
+Repeated locations count once per source point per test rotation.
+
+All four start receipts record `settle_before_recording=true`. The
+[producer](https://github.com/banshee-data/velocity.report/blob/8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16/tools/s2-archive/publish-scenes.py#L38-L46) uses the full
+window once before recording it. Good local matches do not exclude earlier
+exposure of the background model to the disturbed end. For a replay that
+must exclude that influence, limit **both** passes to the stable interval.
+Recheck the resulting tracks, background, trails, lane windows, full-rate
+peaks, vehicle counts and both map views before release.
