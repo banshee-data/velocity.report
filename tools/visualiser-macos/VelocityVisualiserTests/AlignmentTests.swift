@@ -1954,10 +1954,13 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         description: "S2 archive: Columbus at Broadway (33.9 min across 7 captures)",
         sensorID: "hesai-pandar40p", latitude: 37.7978, longitude: -122.4065)
 
-    private func placed() async -> (AlignmentSession, FakeAlignmentService, FakeOverlaySink) {
+    private func placed(
+        defaults: UserDefaults? = nil
+    ) async -> (AlignmentSession, FakeAlignmentService, FakeOverlaySink) {
         let service = FakeAlignmentService()
         let sink = FakeOverlaySink()
-        let session = AlignmentSession(makeClient: { _ in service }, lookup: nil, defaults: nil)
+        let session = AlignmentSession(
+            makeClient: { _ in service }, lookup: nil, defaults: defaults)
         session.sink = sink
         await session.probe()
         session.choose(site)
@@ -2396,6 +2399,134 @@ final class FakeOverlaySink: ReferenceOverlaySink {
             ).proto(siteFrameID: "site/808580f47", sensorFrameID: "sensor/x", source: .icp)
         }
         return record
+    }
+
+    /// Start with a hint at one site, then choose a different site by hand.
+    /// The second site's record must stand on its own, even without a hint.
+    private func switchToSavedSite(
+        defaults: UserDefaults? = nil
+    ) async -> (AlignmentSession, FakeAlignmentService, Gerardus_Align_V1alpha1_RegistrationRecord)
+    {
+        let (session, service, _) = await placed(defaults: defaults)
+        var next = site
+        next.l16Token = "808580e3f"
+        next.clipID = "north-point"
+        next.sensorID = ""
+        next.latitude = 0
+        next.longitude = 0
+        var saved = record("north", at: 30, eastM: 6, captureRef: next.clipID)
+        saved.l16Token = next.l16Token
+        saved.sensorID = "north-sensor"
+        saved.scanID = "north-scan"
+        saved.pose.siteFrameID = "site/808580e3f"
+        saved.pose.sensorFrameID = "sensor/north-sensor"
+        var stored = Gerardus_Align_V1alpha1_Site()
+        stored.l16Token = next.l16Token
+        stored.frame.frameID = saved.pose.siteFrameID
+        stored.bundleID = "sha256:north-reference"
+        service.storedSite = stored
+        service.records = [saved]
+        session.choose(next)
+        await session.loadRecords()
+        session.noteBackground(snapshot(count: 100))
+        return (session, service, saved)
+    }
+
+    @Test func openingARecordStreamsItsOwnReferenceWithoutScoringOrPlacingAHint() async {
+        let (session, service, saved) = await switchToSavedSite()
+        let before = service.calls.count
+        await session.openRecord(saved)
+        #expect(session.busy == nil)
+        #expect(session.selectedRecordID == saved.recordID)
+        #expect(session.preparedSite?.bundleID == "sha256:north-reference")
+        #expect(session.reference != nil)
+        #expect(session.hintPose == nil)
+        #expect(session.pose?.matrix == SitePose(saved.pose).matrix)
+        #expect(service.references.last?.l16Token == saved.l16Token)
+        #expect(service.references.last?.centre.x == saved.pose.translationM.x)
+        #expect(session.busy == nil)
+        #expect(session.pendingEvaluation == nil)
+        #expect(service.uploadedHeaders.isEmpty)
+        #expect(!service.calls.dropFirst(before).contains("PrepareSite"))
+        #expect(!service.calls.dropFirst(before).contains("PoseFromHint"))
+        // An explicit snap after inspection must carry the new site's frames.
+        await session.snap()
+        #expect(service.evaluations.last?.pose.siteFrameID == saved.pose.siteFrameID)
+        #expect(service.evaluations.last?.pose.sensorFrameID == saved.pose.sensorFrameID)
+        #expect(service.uploadedHeaders.last?.sensorID == saved.sensorID)
+    }
+
+    @Test func savedReferenceFollowsTheChosenScanOnlyForTheOpenCapture() async throws {
+        let suite = "alignment-saved-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (session, service, first) = await switchToSavedSite(defaults: defaults)
+        let chosen = try #require(session.site)
+        let key = AlignmentSession.preferredScanKey(chosen)
+        var second = first
+        second.recordID = "second"
+        second.scanID = "second-scan"
+        second.pose.translationM.x += 4
+        var other = first
+        other.recordID = "other"
+        other.scanID = "other-scan"
+        other.captureRef = "another-run"
+        var unnamed = first
+        unnamed.recordID = "unnamed"
+        unnamed.scanID = "unnamed-scan"
+        unnamed.captureRef = ""
+        service.records = [first, second, other, unnamed]
+        await session.loadRecords()
+        for record in [first, second] {
+            await session.openRecord(record)
+            #expect(session.hintPose == nil)
+            #expect(session.selectedRecordID == record.recordID)
+            #expect(session.acceptedRecord?.recordID == record.recordID)
+            #expect(defaults.string(forKey: key) == record.scanID)
+        }
+        for comparison in [other, unnamed] {
+            await session.openRecord(comparison)
+            #expect(session.selectedRecordID == comparison.recordID)
+            #expect(session.acceptedRecord == nil)
+            #expect(defaults.string(forKey: key) == second.scanID)
+        }
+        session.noteLoadedRun(fullFrames: true, captureRef: other.captureRef)
+        await session.openRecord(first)
+        #expect(session.acceptedRecord == nil)
+        #expect(defaults.string(forKey: key) == second.scanID)
+        await session.openRecord(other)
+        #expect(session.acceptedRecord?.recordID == other.recordID)
+        #expect(defaults.string(forKey: key) == other.scanID)
+        #expect(service.uploadedHeaders.isEmpty)
+    }
+
+    @Test func openingASavedRecordChecksTheFrameAndRechecksTheDecision() async {
+        let (session, service, saved) = await switchToSavedSite()
+        var wrong = saved
+        wrong.pose.siteFrameID = "site/808580f47"
+        service.records = [wrong]
+        await session.loadRecords()
+        await session.openRecord(wrong)
+        #expect(session.pose == nil)
+        #expect(session.errorMessage?.contains("site and sensor") == true)
+        service.records = [saved]
+        await session.loadRecords()
+        service.storedSite?.frame.frameID = "site/808580f47"
+        await session.openRecord(saved)
+        #expect(session.errorMessage?.contains("different site frame") == true)
+        #expect(session.reference == nil)
+        service.storedSite?.frame.frameID = saved.pose.siteFrameID
+        var newer = saved
+        newer.recordID = "replacement"
+        newer.state = .rejected
+        service.records.append(newer)
+        await session.openRecord(saved)
+        #expect(session.errorMessage?.contains("decision changed") == true)
+        #expect(session.pose == nil)
+        #expect(session.reference == nil)
+        #expect(session.selectedRecordID == nil)
+        #expect(session.busy == nil)
+        #expect(service.uploadedHeaders.isEmpty)
     }
 
     @Test func clickingARecordSnapsThePoseToIt() async {

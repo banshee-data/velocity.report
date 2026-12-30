@@ -515,7 +515,8 @@ struct ReferenceSummary: Equatable {
     var evaluateSleep: @MainActor (Duration) async throws -> Void = {
         try await Task.sleep(for: $0)
     }
-    private var hintFrameIDs: (site: String, sensor: String) = ("", "")
+    private var savedSensorID: String?
+    private var poseFrameIDs: (site: String, sensor: String) = ("", "")
     /// What was streamed, kept so the overlay can be rebuilt when a toggle or
     /// the site model changes; nil until placed.
     private var geometry: ReferenceGeometry?
@@ -866,7 +867,7 @@ struct ReferenceSummary: Equatable {
             let placed = try await client.poseFromHint(request)
             guard preparationEpoch == epoch else { return }
             let start = SitePose(placed.pose)
-            hintFrameIDs = (placed.pose.siteFrameID, placed.pose.sensorFrameID)
+            poseFrameIDs = (placed.pose.siteFrameID, placed.pose.sensorFrameID)
             hintPose = start
             hintSummary = placed.summary
             pose = start
@@ -1219,8 +1220,8 @@ struct ReferenceSummary: Equatable {
     }
 
     private var sensorID: String {
-        guard let id = site?.sensorID, !id.isEmpty else { return "lidar" }
-        return id
+        if let id = site?.sensorID, !id.isEmpty { return id }
+        return savedSensorID ?? "lidar"
     }
 
     private func attribution(
@@ -1254,6 +1255,99 @@ struct ReferenceSummary: Equatable {
         setPose(SitePose(hypothesis.pose), source: .icp, hypothesis: hypothesis.hypothesisID)
     }
 
+    /// A manual site choice may have no eye-read position. A saved decision
+    /// already names both frames and a centre for the reference. Reading it
+    /// must not upload the open recording's background to score a guess.
+    func openRecord(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) async {
+        guard let client, let site, busy == nil, record.hasPose, records.contains(record) else {
+            return
+        }
+        if reference != nil {
+            guard record.pose.siteFrameID == poseFrameIDs.site,
+                record.pose.sensorFrameID == poseFrameIDs.sensor
+            else {
+                errorMessage = "The record belongs to a different site or sensor frame."
+                return
+            }
+            showRecord(record, rememberSelection: hintPose != nil || matchesOpenCapture(record))
+            return
+        }
+        guard !isFixtureServer else {
+            errorMessage = GerardusSettings.fixtureMessage
+            return
+        }
+        guard record.l16Token == site.l16Token, !record.scanID.isEmpty, !record.recordID.isEmpty,
+            recordHeads[record.scanID] == record.recordID,
+            record.state == .registered || record.state == .manuallyPlaced,
+            !record.sensorID.isEmpty, site.sensorID.isEmpty || site.sensorID == record.sensorID,
+            record.pose.sensorFrameID == "sensor/\(record.sensorID)",
+            record.pose.siteFrameID == "site/\(site.l16Token)"
+        else {
+            errorMessage = "Choose a current accepted record for this site and sensor."
+            return
+        }
+
+        let epoch = preparationEpoch
+        preparingEpoch = epoch
+        busy = "Reading the saved reference"
+        errorMessage = nil
+        // Like register(), keep early returns out of the do block and
+        // avoid defer here. Swift 6 on Xcode 26 can abort in swift_task_dealloc.
+        do { try await readSavedReference(record, site: site, client: client, epoch: epoch) } catch
+        { if preparationEpoch == epoch { errorMessage = GerardusClientError.describe(error) } }
+        if preparingEpoch == epoch {
+            busy = nil
+            preparingEpoch = nil
+        }
+    }
+
+    private func readSavedReference(
+        _ record: Gerardus_Align_V1alpha1_RegistrationRecord, site: AlignmentSite,
+        client: AlignmentServiceClient, epoch: Int
+    ) async throws {
+        let stored = try await client.getSite(l16Token: site.l16Token)
+        guard preparationEpoch == epoch else { return }
+        guard let stored, stored.l16Token == site.l16Token, !stored.bundleID.isEmpty,
+            stored.frame.frameID == record.pose.siteFrameID
+        else {
+            errorMessage = "The saved reference is missing or has a different site frame."
+            return
+        }
+        let start = SitePose(record.pose)
+        let (layers, registered) = try await streamReferenceLayers(
+            client: client, l16Token: site.l16Token, centre: start.translation, epoch: epoch)
+        guard preparationEpoch == epoch else { return }
+        await readSiteModelScans(client: client, l16Token: site.l16Token, streamed: registered)
+        guard preparationEpoch == epoch else { return }
+        let latest = try await client.listRegistrationRecords(l16Token: site.l16Token)
+        guard preparationEpoch == epoch else { return }
+        let current = try await client.getSite(l16Token: site.l16Token)
+        guard preparationEpoch == epoch else { return }
+        guard current?.bundleID == stored.bundleID, current?.frame == stored.frame,
+            latest.first(where: { $0.scanID == record.scanID }) == record, records.contains(record),
+            recordHeads[record.scanID] == record.recordID
+        else {
+            errorMessage = "The saved decision changed. Refresh the records and choose again."
+            return
+        }
+        preparedSite = stored
+        bundle = stored
+        geometry = layers
+        referenceCentre = start.translation
+        siteModelID = layers.modelID
+        savedSensorID = record.sensorID
+        poseFrameIDs = (record.pose.siteFrameID, record.pose.sensorFrameID)
+        setPose(start, source: .manual, record: record.recordID, evaluate: false)
+        // Viewing an unlocated run beside a map is not evidence that it belongs
+        // to this scan. Do not pin a preferred scan from that comparison.
+        if matchesOpenCapture(record) { rememberAcceptedScan(record) }
+        await restyleReference()
+    }
+
+    private func matchesOpenCapture(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) -> Bool {
+        !record.captureRef.isEmpty && record.captureRef == (loadedRunCaptureRef ?? site?.clipID)
+    }
+
     /// Snaps the drawn pose to a record's: the sensor where that decision put
     /// it. Accept then records it again as MANUALLY_PLACED, the operator
     /// having chosen it. A rejected record carries no pose and is left alone.
@@ -1262,7 +1356,9 @@ struct ReferenceSummary: Equatable {
     ) {
         guard record.hasPose else { return }
         if rememberSelection { rememberAcceptedScan(record) }
-        setPose(SitePose(record.pose), source: .manual, record: record.recordID)
+        setPose(
+            SitePose(record.pose), source: .manual, record: record.recordID,
+            evaluate: hintPose != nil)
     }
 
     private func rememberAcceptedScan(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) {
@@ -1289,7 +1385,17 @@ struct ReferenceSummary: Equatable {
     /// open capture: the newest record of its scan or capture, if accepted.
     /// What a lane field is uploaded against.
     var acceptedRecord: Gerardus_Align_V1alpha1_RegistrationRecord? {
-        Self.acceptedRecord(
+        // In a saved-reference comparison the displayed decision must itself
+        // place this recording. Never send against a previous selection.
+        if savedSensorID != nil, hintPose == nil {
+            guard let selectedRecordID,
+                let selected = records.first(where: { $0.recordID == selectedRecordID }),
+                matchesOpenCapture(selected)
+            else { return nil }
+            return Self.acceptedRecord(
+                [selected], heads: recordHeads, captureRef: selected.captureRef, scanID: nil)
+        }
+        return Self.acceptedRecord(
             records, heads: recordHeads, captureRef: loadedRunCaptureRef ?? site?.clipID,
             scanID: scan?.scanID, preferredScanID: preferredScanID)
     }
@@ -2175,9 +2281,9 @@ struct ReferenceSummary: Equatable {
     }
 
     private func posePayload(_ pose: SitePose) -> Gerardus_Align_V1alpha1_SensorPose {
-        let source: Gerardus_Align_V1alpha1_PoseSource = (delta?.isZero ?? true) ? .hint : .manual
+        let source: Gerardus_Align_V1alpha1_PoseSource = delta?.isZero == true ? .hint : .manual
         return pose.proto(
-            siteFrameID: hintFrameIDs.site, sensorFrameID: hintFrameIDs.sensor, source: source)
+            siteFrameID: poseFrameIDs.site, sensorFrameID: poseFrameIDs.sensor, source: source)
     }
 
     // MARK: - Review
@@ -2247,7 +2353,7 @@ struct ReferenceSummary: Equatable {
             decision.acceptHypothesisID = id
         } else {
             decision.acceptPose = pose.proto(
-                siteFrameID: hintFrameIDs.site, sensorFrameID: hintFrameIDs.sensor,
+                siteFrameID: poseFrameIDs.site, sensorFrameID: poseFrameIDs.sensor,
                 source: source == .icp ? .icp : .manual)
         }
         await review(decision)
@@ -2614,6 +2720,9 @@ struct ReferenceSummary: Equatable {
         featureLayersNote = nil
         siteModelScanIDs = nil
         dropAccumulation()
+        savedSensorID = nil
+        poseFrameIDs = ("", "")
+        poseGeneration += 1
         hintPose = nil
         hintSummary = nil
         pose = nil
