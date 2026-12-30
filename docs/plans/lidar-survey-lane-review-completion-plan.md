@@ -16,6 +16,11 @@ check [the cost of shortening the recording](../lidar/operations/survey-end-moti
 before reusing a lane window. Recheck both ends, the source fingerprint and
 the observed passages against the exact interval proposed for publication.
 
+At California–Steiner, [the south crossing](../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
+is saved. Check [movement in the last 14 published frames](../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner)
+before using the traffic field to judge the 13 proposals. Keep the low frontage
+review separate.
+
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
 before approving any of the ten proposals. At North Point use the
