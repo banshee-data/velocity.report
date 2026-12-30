@@ -248,6 +248,11 @@ import UniformTypeIdentifiers
                         .foregroundStyle(.secondary)
                 }
                 Text("\(mark.points.count) vertices").font(.caption2).foregroundStyle(.secondary)
+                if mark.kind == .surface, mark.tags[StreetUseTags.surface] == "crossing",
+                    mark.tags[StreetUseTags.crosswalkPattern] != nil
+                {
+                    crosswalkDetails(mark)
+                }
                 if mark.kind == .travelLane {
                     if let proposal = mark.tags[LaneLimits.proposal] {
                         Text(
@@ -258,6 +263,29 @@ import UniformTypeIdentifiers
                 }
                 ProblemLines(problems: painter.problems(for: mark))
             }
+        }
+    }
+
+    @ViewBuilder private func crosswalkDetails(_ mark: StreetMark) -> some View {
+        if let pattern = CrosswalkPattern(mark) {
+            Text("\(pattern.summary) · \(String(format: "%.2f", pattern.width)) m wide").font(
+                .caption)
+            if pattern.blanks > 0 {
+                Text("Blank positions kept · \(pattern.blanks)").font(.caption)
+            }
+            if pattern.historical {
+                Text("Historical paint in site coordinates. Check the recording pose separately.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if pattern.overhang > 0.02 {
+                Text(
+                    String(
+                        format: "Paint extends %.0f cm beyond the outline.", pattern.overhang * 100)
+                ).font(.caption).foregroundStyle(.orange)
+            }
+        } else {
+            Text("Check the stripe pattern and its fit. Only the outline is shown.").font(.caption)
+                .foregroundStyle(.orange)
         }
     }
 

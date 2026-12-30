@@ -733,6 +733,110 @@ struct StreetProblemTests {
 
 // MARK: - Styling
 
+struct CrosswalkPatternTests {
+    private var grid: String {
+        #"{"first":[1,0.5,21],"span":[3,0,0.3],"step":[0.2,1,0.1],"count":4,"width_m":0.6,"omitted_indices":[1]}"#
+    }
+
+    private var crossing: StreetMark {
+        mark(
+            "crossing", id: "gms:crossing", kind: .surface,
+            [plan(0, 0), plan(5, 0), plan(5, 4), plan(0, 4)],
+            tags: [StreetUseTags.surface: "crossing", StreetUseTags.crosswalkPattern: grid])
+    }
+
+    private func whiteVertices(_ mark: StreetMark) -> [SIMD3<Float>] {
+        let geometry = StreetPaintStyle.vertices(StreetPaintScene(marks: [mark]))
+        return stride(from: 0, to: geometry.fills.count, by: 7).compactMap { i in
+            guard geometry.fills[i + 3..<i + 7].allSatisfy({ $0 == 1 }) else { return nil }
+            return SIMD3(geometry.fills[i], geometry.fills[i + 1], geometry.fills[i + 2])
+        }
+    }
+
+    @Test func drawsGridOncePreservingBlanksHeightAndSourceEvidence() throws {
+        var m = crossing
+        m.tags[StreetUseTags.crosswalkPaint] = "[[1,1.5,21,4,1.5,21,0.65]]"
+        let restored = try #require(
+            StreetUseEditing.marks(from: [StreetUseEditing.feature(of: m)]).marks.first)
+        let pattern = try #require(CrosswalkPattern(restored))
+        #expect(restored.summary == "crossing · 3 stripes")
+        #expect(pattern.blanks == 1 && !pattern.historical)
+        #expect(pattern.stripes.map { $0.start.y } == [0.5, 2.5, 3.5])
+        #expect(pattern.stripes.last?.end.x == 4.6)
+        #expect(abs(pattern.stripes[2].end.z - 21.6) < 1e-6)
+        let white = whiteVertices(restored)
+        #expect(white.count == 18)
+        #expect(!white.contains { $0.y > 1 && $0.y < 2 })
+        #expect(white.contains { abs($0.y - 3.8) < 0.0001 && abs($0.z - 21.75) < 0.0001 })
+        #expect(restored.tags == m.tags)
+        #expect(StreetUseEditing.diff(base: [m], marks: [restored]).isEmpty)
+        m.points.reverse()
+        #expect(whiteVertices(m) == white)
+        m.tags[StreetUseTags.surface] = "median"
+        #expect(whiteVertices(m).isEmpty)
+        #expect(m.summary == "median")
+    }
+
+    @Test func brokenPatternCannotResurrectOldPaint() {
+        var m = crossing
+        m.tags[StreetUseTags.crosswalkPaint] = "[[1,1.5,21,4,1.5,21,0.65]]"
+        for (key, replacement) in [
+            ("[1,0.5,21]", "[1,2]"), ("[1,0.5,21]", "[1,0.5,1e90]"), ("[3,0,0.3]", "[0,0,1]"),
+            ("[0.2,1,0.1]", "[1,0.59,0]"), ("0.6", "0"), ("0.6", "false"), ("4", "151"), ("4", "0"),
+            ("4", "1.5"), ("[1]", "[0]"), ("[1]", "[3]"), ("[1]", "[1,1]"), ("[1]", "[2,1]"),
+            ("[1]", "[true]"), ("[1]", "oops"), ("[1]", "null"), ("[1]", "[1.0]"), ("4", "4.0"),
+            ("[1]", "[1],\"historical_replay\":null"), ("[1,0.5,21]", "[true,0.5,21]"),
+        ] {
+            m.tags[StreetUseTags.crosswalkPattern] = grid.replacingOccurrences(
+                of: key, with: replacement)
+            #expect(whiteVertices(m).isEmpty, "Replacing \(key) with \(replacement)")
+            #expect(m.summary == "crossing · check pattern")
+        }
+    }
+
+    @Test func checksCornersAgainstTheWholeCurrentSurface() {
+        var m = crossing
+        m.tags[StreetUseTags.crosswalkPattern] = grid.replacingOccurrences(of: "0.5", with: "0.29")
+        #expect(whiteVertices(m).count == 18)
+        m.points[0].y = 0.1
+        #expect(whiteVertices(m).isEmpty)
+        m = crossing
+        m.points.insert(SIMD3(2.5, 0.1, 21), at: 1)
+        #expect(whiteVertices(m).isEmpty)
+        m = crossing
+        m.points.insert(m.points[0], at: 0)
+        #expect(whiteVertices(m).isEmpty)
+        m.points = Array(m.points.prefix(3))
+        #expect(CrosswalkPattern(m) == nil)
+    }
+
+    @Test func historicalPreviewUsesSiteCoordinatesAndReportsOverhang() throws {
+        var m = crossing
+        let history =
+            #"{"outline_enu":[[0,0,21],[5,0,21],[5,4,21],[0,4,21]],"rotation_wxyz":[1,0,0,0],"translation_m":[22,-5,4],"capture_ref":"a","record_id":"b","scan_id":"c","sensor_frame_id":"d"}"#
+        let pattern =
+            #"{"first":[1,0.22,21],"span":[3,0,0.3],"step":[0,0,0],"count":1,"width_m":0.6,"historical_replay":\#(history)}"#
+        m.tags[StreetUseTags.crosswalkPattern] = pattern
+        let saved = try #require(CrosswalkPattern(m))
+        #expect(saved.historical && abs(saved.overhang - 0.08) < 1e-6)
+        #expect(m.summary == "crossing · 1 stripe · historical")
+        let vertices = whiteVertices(m)
+        #expect(vertices.count == 6)
+        #expect(vertices.map(\.x).min() == 1 && vertices.map(\.x).max() == 4)
+        for invalid in [
+            pattern.replacingOccurrences(of: "0.22", with: "-8"),
+            pattern.replacingOccurrences(of: "[3,0,0.3]", with: "[5,0,0.3]"),
+            pattern.replacingOccurrences(of: "outline_enu", with: "removed"),
+            pattern.replacingOccurrences(of: "[[0,0,21],[5,0,21],[5,4,21],[0,4,21]]", with: "null"),
+            pattern.replacingOccurrences(of: "scan_id", with: "missing"),
+            pattern.replacingOccurrences(of: "[1,0,0,0]", with: "[1]"),
+        ] {
+            m.tags[StreetUseTags.crosswalkPattern] = invalid
+            #expect(whiteVertices(m).isEmpty)
+        }
+    }
+}
+
 struct StreetStyleTests {
     @Test func eachKindDrawsItsOwnWay() {
         var scene = StreetPaintScene()

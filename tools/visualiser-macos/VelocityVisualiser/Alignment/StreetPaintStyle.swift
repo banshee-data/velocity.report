@@ -246,8 +246,19 @@ enum StreetPaintStyle {
         case .surface, .stopZone:
             out.fill(points, colour: SIMD4(colour.x, colour.y, colour.z, fillAlpha))
             out.polyline(points, closed: true, colour: SIMD4(colour.x, colour.y, colour.z, 0.9))
-            if mark.tags[StreetUseTags.surface] == "crossing",
-                let paint = mark.tags[StreetUseTags.crosswalkPaint],
+            guard mark.kind == .surface, mark.tags[StreetUseTags.surface] == "crossing" else {
+                return
+            }
+            if mark.tags[StreetUseTags.crosswalkPattern] != nil {
+                // A rejected pattern must not silently bring back the old
+                // observations, which can include fragments or deleted bars.
+                guard let pattern = CrosswalkPattern(mark) else { return }
+                for stripe in pattern.stripes {
+                    out.band(
+                        [stripe.start, stripe.end], width: pattern.width,
+                        colour: SIMD4(repeating: 1))
+                }
+            } else if let paint = mark.tags[StreetUseTags.crosswalkPaint],
                 let stripes = try? JSONDecoder().decode([[Double]].self, from: Data(paint.utf8))
             {
                 for stripe in stripes where stripe.count == 7 && stripe[6] > 0 {

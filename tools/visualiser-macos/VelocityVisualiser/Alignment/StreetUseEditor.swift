@@ -82,6 +82,7 @@ enum StreetUseKind: String, CaseIterable, Sendable {
 /// The tag values each kind offers, as Gerardus's proto comments list them.
 enum StreetUseTags {
     static let surface = "surface"
+    static let crosswalkPattern = "crosswalk_pattern_enu_v1"
     // JSON rows [east0, north0, up0, east1, north1, up1, width] in site metres.
     static let crosswalkPaint = "crosswalk_paint_enu_v1"
     static let laneType = "lane_type"
@@ -167,7 +168,11 @@ struct StreetMark: Equatable, Identifiable, Sendable {
     /// driveway.
     var summary: String {
         switch kind {
-        case .surface: return tags[StreetUseTags.surface] ?? ""
+        case .surface:
+            guard tags[StreetUseTags.surface] == "crossing",
+                tags[StreetUseTags.crosswalkPattern] != nil
+            else { return tags[StreetUseTags.surface] ?? "" }
+            return CrosswalkPattern(self)?.summary ?? "crossing · check pattern"
         case .travelLane:
             return [tags[StreetUseTags.laneType], tags[StreetUseTags.widthM].map { "\($0) m" }]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")

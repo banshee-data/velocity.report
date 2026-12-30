@@ -27,13 +27,115 @@ The `crosswalk_pattern_enu_v1` tag holds the first leading endpoint, span vector
 grid station count and stripe width in the site's east, north and up frame.
 Optional `omitted_indices` are the ordered, zero-based positions of reviewed interior blanks.
 The grid count includes those positions. The web exporter validates the shared array before
-expanding the painted stations. The native paint tag contains the same expanded bars for such
-a crossing. If a legacy row holds paint observations alone, the exporter fits them to the
+expanding the painted stations. The saved pattern takes precedence over earlier stroke observations. If a legacy row holds paint observations alone, the exporter fits them to the
 same style. A saved outline with no paint evidence can still appear without stripes.
 When a Marina review edit changes or clears the paint, the saved revision retires the
 previous pattern and uses the edited paint as the evidence for its next export.
 An outline-only edit retires the old display outline while retaining the capture transform
 and stripe array. The revised footprint must still contain the stripes.
+
+## Checking the pattern in Street Painter
+
+Open the recording, select its accepted placement in Align and choose **Paint streets**.
+Select the crossing in the list. Check the number and width of the stripes, any blank
+positions and the fit against the editable outline. Hide proposals and traffic to inspect
+the paint, then restore the recorded traffic to check the approach. An outline by itself
+can mean missing evidence or an invalid pattern. Read the selected mark's warning before
+drawing a conclusion about the street.
+
+Street Painter expands the saved grid once in site metres. Earlier observations can
+include fragments. They remain on the row for review and supply the native preview
+only when the pattern tag is absent. A malformed pattern, overlapping bars or a failed
+footprint check leaves the outline visible. For a historical grid with a recorded
+original outline, the preview can show a stripe corner outside the current surface if
+both ends of every centreline still fit within the 2 cm tolerance. It reports the
+largest perpendicular overhang. On Broderick this is 0.075 m (8 cm on screen).
+The separate 0.381 m corner movement described below concerns the surface polygon.
+
+On 30 December 2026 the Swift expansion and the Python exporter's `pattern_strokes`
+agreed exactly on both three-dimensional endpoints and the width of **192 stripes**.
+The comparison used the 22 [saved revisions](survey-crosswalk-inventory.md) across
+eight sites, in row and station order, before projection into a recording. It included
+the following differences from the older evidence.
+
+| Approach                       |  Earlier observations |                 Displayed stripes |
+| ------------------------------ | --------------------: | --------------------------------: |
+| North Lombard–Laguna           |                     7 |                                 6 |
+| North Hyde–O’Farrell           |                     9 |                                 8 |
+| South Hyde–O’Farrell           |                    10 |                                 9 |
+| Broderick and Marina Boulevard | No individual strokes |                          7 and 12 |
+| East North Point               |                     8 | 8 across 9 positions, third blank |
+
+This compares saved geometry. It does not approve the three unpublished spans at
+Columbus–North Point and Lombard–Broderick or change a registration.
+
+### What the two recordings settle
+
+The comparison used the following original packet and published replay SHA-256 values
+with the code at `7f05e9ed9f173383dea20cdab765925b845d97ac` as the baseline.
+The Scott clip ends before the reported sensor movement. Times are recording offsets.
+
+| Recording        | First and last frame (ns)                      | Packet capture                                                     | VRLOG                                                              |
+| ---------------- | ---------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Scott–Clay       | `1796693870120191330` to `1796695064225856330` | `d6ffb00c45fbe33fe65aed1e2f29f9bd39428a27019ddb237d550a3925cac039` | `fe0bcf10c938727ca055a09efcadb910e3c2a91e1150649b0e1fb6b007cd5f02` |
+| Marina–Broderick | `1788368604602530330` to `1788369806726035330` | `1d7d876b99ca3ea9a9374eb079f16ed63ea4fd57401ca9d55303f927db827d58` | `a08bb7eb8443cf685185f2014bcfeaf49cb5ae25865446df9859222e03fa21e4` |
+
+Scott's published `gms:01M9HBR7PTWF80WHKJEA93T6Y9` and Arrow's
+`gms:01M9VMKJEPG659Z4FRDS764AE6` have the same transform. Marina's two transforms
+are given below. At each site, compare two 0.25 s windows using the lowest returns
+in 0.6 m cells at 5–55 m range. Pair mutual nearest neighbours within 0.20 m. Keep
+locally continuous patches with at least seven neighbours within 1.6 m, slope at most
+0.25 and plane RMS at most 0.04 m. Both placements use the same current Arrow ground
+per site, sampled bilinearly. No placement was fitted.
+
+| Recording and placement | Seconds     | Within 0.20 m | Absolute height error p95 |
+| ----------------------- | ----------- | ------------: | ------------------------: |
+| Scott, either           | 298 and 895 | 1,357 / 1,360 |                   0.095 m |
+| Marina, published       | 300 and 901 |     882 / 883 |                   0.075 m |
+| Marina, Arrow           | 300 and 901 |     881 / 883 |                   0.108 m |
+
+All 40 served frame chunks matched the local exports. Across 11,939 Scott and
+6,011 Marina frames, neither the reported vehicle boxes nor their trail points
+intersected mapped buildings in plan, in either the public or Arrow comparison.
+The test included uncertain footprint bounds, 26 at Scott and 13 at Marina, and
+used no inward buffer for this result. It covered 26,773 Scott car and bus samples
+and 23,478 at Marina, including 4,086 marked as coasted at Marina. Scott's export
+lacks that flag. Matching frame ID, time within 1.1 ms, position and dimensions
+within 5.1 mm gave a unique source track for every sample. Scott reported zero
+misses on all matches. Marina's missed associations agreed with its coast flags. A clear building check alone cannot
+distinguish the two Marina placements.
+
+### Can the original returns locate both ends?
+
+Use 60 quarter-second samples per capture, every 20 s from 10 to 1,190 s.
+The first complete packet was 54,670 ns after the first frame timestamp at both sites.
+Compare the median raw intensities within the stripe width, up to 0.35 m inside and
+outside each end. Count an end only if both sides have returns in at least three
+distinct windows in each half and the inside median is higher in both halves.
+This is a visibility check. Weak contrast, a shared rail and missing beams can all
+fail it. Repeating the test with ground tolerances of 0.15 and 0.20 m gave the same
+counts.
+
+| Target and placement        | First end | Other end | Same stripe at both ends |
+| --------------------------- | --------: | --------: | -----------------------: |
+| Broderick, published        |     5 / 7 |     6 / 7 |                    4 / 7 |
+| Broderick, Arrow            |     0 / 7 |     0 / 7 |                    0 / 7 |
+| Marina Boulevard, published |    3 / 12 |    1 / 12 |                   0 / 12 |
+| Marina Boulevard, Arrow     |    0 / 12 |    2 / 12 |                   0 / 12 |
+| North Scott, grey level 210 |     0 / 7 |     1 / 7 |                    0 / 7 |
+| North Scott, grey level 225 |     0 / 7 |     0 / 7 |                    0 / 7 |
+
+For Scott use the [February 2025 NOAA image](survey-crosswalk-inventory.md#scottclay-approach-paint).
+Sample along the seven optical centres to the first pixel below each grey level,
+using a 0.60 m test width. Both thresholds are screening assumptions. The image
+and local controls still leave uncertainty in where those ends fall on the road.
+Keep all four approaches pending a registered drawing or measured ends.
+
+For Marina use the saved site pattern under each frozen placement. The historical
+paint was recovered from the published view, so the stronger Broderick contrast there
+is not independent registration evidence. Keep the display reproducible. Resolve the
+western Broderick edge and the Marina kerb ends against independent fixed controls
+before changing the accepted placement or calling the ends measured.
 
 ## Rebuilding the published Marina overlay
 
