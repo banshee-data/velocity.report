@@ -246,6 +246,8 @@ struct StreetReference: Sendable {
 
     let alignment: AlignmentSession
     weak var sink: StreetPaintSink? { didSet { refresh() } }
+    /// Mark selection and pose changes can move a paused view without a mouse event.
+    var onCameraMoved: () -> Void = {}
     /// The plan view while painting, and kept for the next time at this site.
     private(set) var plan: PlanView?
     private var planToken: String?
@@ -358,6 +360,7 @@ struct StreetReference: Sendable {
             gesture = nil
             dragPoint = nil
             sink?.exitPlanView()
+            onCameraMoved()
         }
         refresh()
     }
@@ -367,6 +370,7 @@ struct StreetReference: Sendable {
         guard isPainting, let plan, let pose = next ?? alignment.pose else { return }
         let aspect = viewSize.height > 0 ? Float(viewSize.width / viewSize.height) : 1
         sink?.setPlanCamera(plan.camera(pose: pose, aspectRatio: aspect))
+        onCameraMoved()
     }
 
     private func poseChanged(_ pose: SitePose?) {
