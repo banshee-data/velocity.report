@@ -49,7 +49,7 @@ the [crosswalk display check](survey-crosswalk-display.md).
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved
 spans have 29 stripes between them. Keep them off the public map while the
-[frontage checks](bryant-lanes-and-frontage-review.md#which-returns-appear-again)
+[frontage checks](bryant-lanes-and-frontage-review.md#kerb-and-wall-checks-on-29-december-2026)
 remain open. The [approach screen](#approach-screen) below covers all 31 named
 nodes, including the two nodes in each of the California–Lyon–Baker and
 Marina–Webster–Beach recordings. An empty crossing layer leaves the approach
