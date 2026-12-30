@@ -1080,3 +1080,54 @@ Compressed frame chunk 18 has SHA-256
 `06b418a371c684d4a65f21d443a12b6fc298811448f528e2ea31d2249015bcd2`.
 The private manifest for the two scripts, logs and four arrays has SHA-256
 `a028046fe7070902d010034782ef8c83e862997c43c8ece30f963b6929487d5d`.
+
+### Which IDs should a reviewer follow on the website?
+
+On 30 December 2026 I checked the
+[151 assigned observations](survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages)
+against the original full-rate runs behind the two published scenes.
+All 151 measurements matched, including the 74 skipped by the web stride.
+The short identifiers belong to their respective exports. At Lombard, `f`
+is particularly easy to misread. In the review it refers to the canopy at
+2601, whereas on the website it refers to the control at 2505.
+
+| Site        | Full-rate review ID | Public ID | Observations | On web frames |
+| ----------- | ------------------- | --------- | -----------: | ------------: |
+| North Point | `3`                 | `0`       |           14 |             7 |
+| North Point | `1py`               | `1py`     |            8 |             4 |
+| North Point | `4q`                | `4q`      |            5 |             2 |
+| North Point | `9i`                | `9i`      |            5 |             3 |
+| North Point | `fj`                | `fl`      |            5 |             3 |
+| North Point | `11k`               | `11k`     |            5 |             2 |
+| Lombard     | `8`                 | `9`       |           53 |            27 |
+| Lombard     | `f`                 | `4`       |            5 |             3 |
+| Lombard     | `3`                 | `f`       |           51 |            26 |
+
+Read the full-rate review targets in the linked packet check. For each
+target require one observed filter step in the published source at the same
+frame and measurement nanoseconds, with no refused update. Match both
+horizontal centroid components to within 0.00001 m. Check the cluster ID
+separately. Every ID agreed and every source row was confirmed with zero
+misses. A measurement here can carry a pedestrian label. Two of five rows
+on each of `4q` and `11k` did so.
+
+Check all target rotations and the preceding web rotation for each skipped
+one. At North Point include the ten rotations before and 24 after the last
+target on `1py`. In ascending order use the
+[frame and filter checks](survey-end-motion.md#how-to-check-the-published-source)
+on this selection. At North Point this covered 71 native rotations, 37 web
+frames and 724 web rows. Lombard had 53, 27 and 1,457 respectively. A source
+track mapped to exactly one public ID in each case.
+
+| Input         | Columbus–North Point                                               | Lombard–Broderick                                                  |
+| ------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Published run | `ebb422ac-8f6d-4c7e-b735-0ca0bcd5ce8b`                             | `03213ba1-16e8-40e9-924b-61759bb66670`                             |
+| VRLOG         | `5f2810d30e16bb17ffc80485157df0e2c0bea0a7375df5038e0091bbd1105bdb` | `5de458c0a0c3e478efa09138022307775c5554e0e7a84bbfc1af4a2e7d0306a3` |
+| Track sets    | `9ec8e2626fb0c0765bc67ce851ff365dd379d5b09c65be6c49e85149e58b949d` | `19ffe109345f03f85a0cb01454b8223ab014c011752694a12529217e3a0e6d7a` |
+| Filter record | `562850231bc09c751677ca6281e186dac20691e914b163d2c7d41647f1dd1dc1` | `9662e7738f98330c6ca9847a12a0550c6c0ab4642ba45063723891c8b5f09fe9` |
+
+The original source confirms the final observation on `1py` at 1,086.873 s
+and 24 consecutive misses through 1,089.273 s. This ties the measurements
+to the web viewer. It cannot establish the shape of either frontage or
+guarantee identical cluster members across builds. Keep the
+[ground-level checks](#what-would-settle-the-five-sites) open.
