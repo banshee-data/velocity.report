@@ -487,7 +487,7 @@ Window 3 has no qualified alternate placement. All ten proposals stay open.
 | Site                   | Work with existing evidence                                                                                                                                                                                                 | Field check if no dated survey resolves it                                                                                                                                                |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Investigate the [two high groups](#independent-checks-on-the-five-recordings) beyond 25 m.                                         | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
-| Broadway–Steiner       | Reconcile the start location with the original setup notes. Keep the end movement separate.                                                                                                                                 | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
+| Broadway–Steiner       | Check the setup notes against the [vertical surfaces](#do-repeated-vertical-surfaces-distinguish-the-december-sites). Keep the end movement separate.                                                                       | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
 | Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the last [visible surface](#what-hid-the-north-point-track) at 1,086.873 s. | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
 | Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Identify the [persistent surface](#which-surfaces-return) at 2525. Keep the box-only `3` at 2505 as a control.                                                    | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
 | Embarcadero–Bryant     | Look for an independent view of the four passages. The short run repeats the same start. Keep the three saved crossing spans.                                                                                               | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
@@ -777,6 +777,70 @@ gave steps of 105 and 127 mm against 4 mm in 3DEP. The sole three-way match
 among the ±1 m controls was at +1 m on the persistent Broadway–Steiner fit.
 Neither a shifted control nor a single step identifies the sensor corner.
 Check uphill and downhill kerbs and non-parallel façades before moving either site.
+
+### Do repeated vertical surfaces distinguish the December sites?
+
+The **Union recording still favours Fillmore**. In the same 29 places with enough
+aerial returns to test both the persistent Fillmore fit and settled Webster fit,
+eleven agreed only at Fillmore and two only at Webster. Ten agreed at both and six
+at neither. The two locations share a street grid. A long wall can contribute many
+samples, and the aerial cloud also informed the original fit. This comparison
+does not supply independent survey control.
+
+On 30 December 2026 I kept the [eight placements](#frozen-december-inputs-and-poses)
+fixed. An initial check above 2.8 m in sensor Z, sampling one position per cubic
+metre, yielded just six repeated planes on Union and none on Broadway. None of
+those six passed the aerial test. To include lower walls I also checked points
+above 0.65 m, starting with a finer grid. Both thresholds are relative to the
+sensor. Either can include other objects.
+
+| Junction          | Fit        | Testable | Within 0.20 m | Range after a 1 m shift |
+| ----------------- | ---------- | -------: | ------------: | ----------------------: |
+| Union–Fillmore    | Persistent |       48 |            29 |                    1–15 |
+| Union–Fillmore    | Settled    |       49 |            26 |                    1–16 |
+| Union–Webster     | Persistent |       14 |             0 |                     0–1 |
+| Union–Webster     | Settled    |       40 |            16 |                     0–6 |
+| Broadway–Steiner  | Persistent |       11 |             0 |                     0–1 |
+| Broadway–Steiner  | Settled    |        8 |             1 |                     0–1 |
+| Broadway–Fillmore | Persistent |        4 |             0 |                     0–1 |
+| Broadway–Fillmore | Settled    |        1 |             0 |                     0–1 |
+
+Start with the first point in each 0.35 m cube of the 480 s scan. Use floor
+indices in sensor XYZ. Require horizontal range between 6 and 48 m and a neighbour
+within 0.15 m in the 960 s scan. Fit a plane by principal components in each scan
+within 0.85 m of the first point, requiring at least 12 returns per scan. Use
+population standard deviations of at most 35 mm normal to each plane and at least
+0.12 m along both axes within it. Limit the absolute vertical component of each
+unit normal to 0.30. Require an absolute dot product of at least 0.985 between
+normals, at most 50 mm between means along the first normal and an absolute
+incidence cosine of at least 0.18. Project the point onto the first plane. Keep
+one centre per 1 m cube. This gives the same 130 centres on Union and 46 on
+Broadway for all four poses at each site.
+
+Use the [April 2023 clouds](#inputs-for-the-kerb-and-wall-checks) with classes
+1 and 2, skipping flag bits selected by mask 12. Within 0.92 m in 3D require
+four or more points spanning at least 0.45 m vertically. The table counts centres
+where the 75th percentile of absolute point-to-plane distances was at most
+0.20 m. Repeat after translating the centres horizontally by 1 m at each multiple
+of 45° from east. The set of testable centres can change with each shift.
+
+Group the 130 centres in sensor space before testing a pose. Connect centres
+less than 4 m apart horizontally if their sensor-facing normals differ by at
+most 12° and each lies within 0.35 m of the other's plane. This yields 32
+connected groups. The persistent Fillmore fit has matches in eleven groups,
+including **13 of its 29 matches in one group**. Using both Fillmore fits leaves
+25 common matches across eight groups. Settled Webster has matches in seven
+groups. Groups can contain parts of several façades, and a gap can divide one
+façade. Treat these as checks on counting the same surface repeatedly.
+
+Use the [original scans and hashes](#repeating-the-comparison). SHA-256 for the
+high and lower checks and the grouping calculation respectively was
+`2a892ed4149a8d07da12d1a844d2bfb803d88db5be61dacfd397f0a518d48c67`,
+`669f551c5a93e1f8c60ef209c5519dc181f06d0b56edecca9125fdab0c632cdf` and
+`967c7d440360d504f6cc1b0504692fbb6c582cc15c358cf6b668864cc4efc7ac`.
+The [ground errors](#which-junction-fits-the-december-recordings), kerb steps
+and ground-level opening at `SF0540018` still need independent control. Keep
+both recordings unplaced and preserve the original capture labels.
 
 ### Which walls does the web viewer actually draw?
 

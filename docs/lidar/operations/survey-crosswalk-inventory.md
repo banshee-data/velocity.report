@@ -247,7 +247,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1st–Mission · 24563000          | NE, NW, SE and SW uncertain. The tower obscures the NOAA view of the junction.                                                                | Use another view or field returns. Review the manual pose.                                                                                                                                       |
 | 3rd–Folsom · 24583000           | Visible paint on SE and SW. NE and NW are partial in deep shadow.                                                                             | The capture-level check did not corroborate the accepted manual pose. Recheck placement and shadowed edges.                                                                                      |
-| Ashbury–Downey · 26215000       | NE Ashbury has continental stripes. One bar is visible at the Downey mouth. SW is uncertain in shadow.                                        | Measure the NE crossing ends independently and resolve replay track `da` at the frontage.                                                                                                        |
+| Ashbury–Downey · 26215000       | NE Ashbury has continental stripes. One bar is visible at the Downey mouth. SW is uncertain in shadow.                                        | Check the [seven bands and recording shifts](#northeast-ashbury-at-downey) and resolve track `da` at the frontage.                                                                               |
 | Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                | Independently check the manual placement.                                                                                                                                                        |
 | Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.      | Neither tested start placed the Dec 9 recording reliably. Recover setup controls and check both street grades.                                                                                   |
 | Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                   | Check the shadowed limits and the accepted manual placement.                                                                                                                                     |
@@ -263,8 +263,8 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                 | Verify endpoints and the manual placement.                                                                                                                                                       |
 | Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                | Obtain ground evidence and verify manual placement.                                                                                                                                              |
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                     | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
-| Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Verify corners and manual placement.                                                                                                                                                             |
-| Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Resolve the separated short terminal on the east approach and check whether all paint fits the common footprint.                                                                                 |
+| Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                    | Check both ends of the [northwest span](#northwest-howard-at-6th) and verify the manual placement.                                                                                               |
+| Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                           | Locate the [short southern terminal](#east-ofarrell-at-hyde) and check its relationship to the other seven stripes.                                                                              |
 | Laguna–Eddy · 25964000          | N, W and S visible. E has incomplete visibility beneath the trees.                                                                            | Resolve the paint-style disagreement. NOAA shows continental stripes on the west approach, while 3DEP proposes a transverse pair. Check N and S independently.                                   |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                        | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                                              |
 | Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                           | All four spans cleared the full-rate footprint check.                                                                                                                                            |
@@ -1282,9 +1282,9 @@ fit check. At Marina, toggling the published overlay in the live overhead view
 showed the two saved patterns in the expected crossing corridors. That check
 leaves Marina's disputed physical endpoints open.
 
-The east Hyde recording supports a short southern terminal in addition to the
-main group. It has wider spacing from the adjacent stripe and the existing
-regular fitter rejected the initial common footprint. That approach remains open.
+The [east approach](#east-ofarrell-at-hyde) shows a short southern terminal in
+the airborne returns. Its pitch is within the range of the other stripes. The
+common footprint failed at three contrast levels. Keep this approach open.
 
 ### Hyde web release check
 
@@ -1931,7 +1931,8 @@ At **Howard–6th**, the short northwest proposal has acceptable local ground fi
 but both dated NOAA images show markings beyond the proposal. Three samples from the
 original capture at 60, 160 and 260 seconds gave whole-patch ground p95 discrepancies
 of 1.427 m, 1.605 m and 1.452 m. None supplied ground returns at the outer optical
-terminal. A dated ground-level view or a marking survey should show both ends.
+terminal. The [full recording](#northwest-howard-at-6th) adds intermittent samples
+there. A dated ground-level view or a marking survey should show both ends.
 
 At **Columbus–Broadway**, the accepted site fit is 0.108 m ground p95 and 0.178 m
 façade p75. The original capture gives 3.231 m, 1.554 m and 3.027 m ground p95 in the
@@ -2421,6 +2422,213 @@ The Lombard–Broderick VRLOG digest is
 The [follow-up sightline check](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage)
 compares those members with farther returns in separate windows. Both sites still need
 physical evidence at ground level.
+
+## What did the longer view add at Hyde, Howard and Ashbury?
+
+On 30 December 2026 I checked the original packets across each recording at the
+published placement. **Keep all three approaches open.** At east O’Farrell the
+short terminal breaks the common footprint. At Howard the laser occasionally
+reaches the far marking but misses the limits. At Ashbury the measured surfaces
+shift during the recording and the visible bands extend beyond the proposal.
+The other three Hyde crossings remain in the public scene.
+
+### East O’Farrell at Hyde
+
+April 2023 3DEP shows eight peaks along the crossing in a strip from 0.25 to
+1.25 m along the proposed strokes. The centres in metres were −3.775, −2.275,
+−1.025, 0.350, 1.725, 3.225, 4.725 and 6.350. The first separation of 1.50 m
+is within the observed 1.25–1.625 m range. The largest departure from equal
+spacing between the outer two was 0.286 m. In the strip from 1.90 to 3.60 m,
+only seven peaks appeared. Neither peak count alone establishes the painted
+extent.
+
+For each peak take a slice within 0.255 m of the centre and measure the
+continuous bright length containing 0.75 m across the footprint. Use 0.125 m
+bins centred from −1.50 to 5.375 m. Vary the cutoff between the 20th and
+90th percentiles of that smoothed profile. At half contrast the southern
+terminal ran from −0.1875 to 1.5625 m. The other seven spans measured 3.50 to
+3.875 m with a median of 3.75 m.
+
+| Fraction of contrast | Terminal length (m) | Fitted span with seven (m) | All eight |
+| -------------------: | ------------------: | -------------------------: | --------- |
+|                 0.40 |                2.00 |                      3.801 | Rejected  |
+|                 0.50 |                1.75 |                      3.712 | Rejected  |
+|                 0.60 |                1.75 |                      2.471 | Rejected  |
+
+I tested the plan view with the existing
+[pattern fitter](../../../tools/s2-archive/crosswalk_pattern.py). Use the
+0.71 m proposal width and the convex hull of the observed stroke corners in
+each case, with local Z set to zero. The seven-stroke fits all gave 1.432 m
+pitch. The sensitivity of their length matters. Dropping the eighth stroke
+would hide the hardest part of the comparison.
+
+At the southern centre, within 0.23 m along the crossing and 0.10 m of the
+ground, channel 16 supplied 32,596 returns in 1,177 seconds between −0.25 and
+0.25 m across. From 0.50 to 1.50 m just 32 returns appeared in 16 seconds.
+From 2.50 to 3.50 m there were 63 in 18 seconds. Median intensities were 38,
+46 and 89 respectively on the 0–255 scale. This uneven sampling cannot locate
+the end. Obtain a dated side view of the southern stripe and the next one
+together. Check for a deliberate short stroke or a separate marking before
+fitting the group.
+
+### Northwest Howard at 6th
+
+The five-bar proposal starts too late to account for all the bright bands.
+Between 0.20 and 1.50 m across the footprint the August 2022 NOAA profile has
+a peak at −4.125 m and the February 2025 profile has one at −4.50 m. Use −4.25 m
+as a search position. In a band within 0.23 m of it, between 0 and 3.575 m
+across, **176 returns in 44 distinct seconds** lay within 0.10 m of the road.
+The median intensity was 35 of 255, against 30 in two strips 0.55 to 0.85 m
+away. These strips have different sightlines. The difference cannot identify paint.
+
+Within the same band I checked 0.05 to 0.35 m inside and outside both proposed
+edges. All four areas were empty at 0.05 and 0.10 m height tolerance. At 0.15 m
+the first edge gave 26 outside and 44 inside. The far edge had no
+returns inside and 17 outside. The gap at the far edge persists. Check the
+full northwest span from a different angle, including the markings beyond the
+five-bar group. The registration remains manual.
+
+### Northeast Ashbury at Downey
+
+I compared the [transverse proposal](#ashbury-paint-and-the-disputed-frontage)
+with the recorded surface between 0 and 3.277 m across, within 0.10 m of the
+road. Pool five seconds each from 110, 410 and 760 s. Seven bright bands
+appeared at 0, 1.50, 3.00, 4.375, 6.00, 7.50 and 9.125 m along the crossing.
+The last lies 0.86 m beyond the proposed span. In two-second windows every
+100 s from 50 to 1,150 s, nine showed seven peaks. The last three showed
+six, missing the one near 7.50 m.
+
+Across the whole recording, the band within 0.23 m of 9.125 m had 171,575
+returns in 1,221 seconds within 0.10 m of the road and between the proposed
+edges. At the 3.277 m edge the inner and outer strips had 34,572 and 1,268
+returns, with median intensities of 122 and 48. Both strips at the opposite
+edge were empty. At 0.15 m height tolerance the opposite edge had 19 inside
+and six outside. Here each edge strip runs from 0.05 to 0.35 m from the edge.
+Repeated views of a few scan lines cannot establish seven complete stripes.
+Check both edges and the end beyond the proposal.
+
+#### Did one placement describe the whole recording?
+
+I compared 0.22 s samples with the 110 s sample, excluding the crossing and
+its surroundings from −4 to 8 m across and −6 to 15 m along. Use returns
+between 4.8 and 50 m range, either within 0.20 m of terrain or more than
+4.5 m above it. In sensor coordinates fit local planes within 0.65 m of the
+first return per 0.35 m cube. Require ten returns from two or more channels,
+normal standard deviation at most 22 mm, both in-plane standard deviations
+at least 85 mm and absolute incidence cosine at least 0.12. Require the
+absolute vertical component of the normal to be at least 0.93 on the ground
+or at most 0.28 on high surfaces. Project the centre onto the plane.
+
+Keep planes with a 410 s neighbour within 0.22 m in space and 0.04 m of
+the plane. Thin each comparison sample to one point per 0.06 m cube. Divide
+the 646 centres by parity of the sum of 2 m cube indices. The even set gives
+267 ground and 101 high planes for a relative rigid fit. The odd set reserves
+223 and 55 respectively. Apply ten nearest-neighbour point-to-plane updates
+from identity, limiting distance to 0.22 m and absolute residual to 0.145 m.
+Use full weight to 12 mm and inverse residual weight beyond. Compare the same
+reserved centres reachable within 0.22 m before and after each fit.
+
+| Start (s) | Ground centres | Ground median absolute error (mm) | High centres | High median absolute error (mm) |
+| --------: | -------------: | --------------------------------: | -----------: | ------------------------------: |
+|       650 |            223 |                       3.78 → 2.38 |           55 |                     6.65 → 6.68 |
+|       750 |            217 |                      10.17 → 2.68 |           55 |                     7.61 → 6.84 |
+|       850 |            186 |                      22.77 → 3.00 |           55 |                   32.01 → 10.24 |
+|       950 |            187 |                      21.39 → 2.42 |           53 |                    30.86 → 8.78 |
+|     1,150 |            199 |                      15.61 → 3.18 |           55 |                    9.99 → 11.34 |
+
+One-second checks over 660–670, 790–810 and 1,100–1,150 s found changes
+over 0.5 mrad between neighbouring rotation vectors around 664–669, 796–803,
+1,125–1,129 and 1,143–1,147 s. These are sampled intervals. They neither
+identify the cause nor time a physical movement precisely.
+
+At 850 s the inverse correction would shift the four ground corners of the
+expanded test area (0 to 3.277 m across and −0.5 to 9.5 m along) by up to
+78 mm horizontally and 52 mm vertically. Swapping the fitting and reserved
+sets changed a corner by up to 9 mm, and allowing a common range bias by up
+to 20 mm. Yet the 95th percentile absolute height difference over **all**
+returns in that area rose from 0.026 to 0.055 m against the terrain. The
+relative fit aligns two samples. It cannot tell us which sample is correctly
+placed. Check the time windows separately before changing a pose.
+
+### Repeating the three crossing checks
+
+I read back the Arrow models, registrations and street-use features twice.
+The public record IDs, model and current site bundle matched. Each registration
+also has an older bundle ID from the time of its decision. Keep that distinction
+when replaying the check. The largest difference in any translation component
+between the retained public matrix and the Arrow decision was 0.043 mm, within
+the rounding of the export. No pose, layer or export changed.
+
+| Survey  | Source capture                         | Placement record                 | Crossing proposal                |
+| ------- | -------------------------------------- | -------------------------------- | -------------------------------- |
+| Hyde    | `d40c419e-b5cc-4c0b-844a-f9b02bd9249f` | `gms:01M680DBY7PV1RD7FVESY922EM` | `gms:01M680M3F279WR199DG186GDPB` |
+| Howard  | `34360ea1-e35c-4afb-8133-8b30439943aa` | `gms:01M69JDEK423MMZWZAHAYDCZMV` | `gms:01M69JHYXR3PP9YFVNVAHGK03J` |
+| Ashbury | `69290ea7-08c9-4a98-9672-e708e1984dda` | `gms:01M637XHPEK6ANSKE5PZKWQG6B` | `gms:01M63835XNXXJP3YR23FPZ2EEN` |
+
+The time origin is the first matching packet's host clock in Unix nanoseconds.
+It falls 54,670 ns after the first replay timestamp in each recording. Count
+distinct whole seconds by flooring elapsed time. Inspect original 1,308-byte
+packets with ten Pandar40P blocks. Use the recorded rotation speed, firing
+corrections, channel angles and 4 mm range units. Keep near-road
+returns within the stated bounds regardless of track assignment.
+For the sequential comparison use open limits in metres across and along,
+respectively. At Hyde use (−0.5, 4.5) and (−4.75, −2), at Howard (−1, 4.65)
+and (−6.5, 10), and at Ashbury (−1, 4.5) and (−1, 10).
+The long gap on Howard ends at 145.724504 s. Leave gaps empty.
+
+| Survey  |           Origin (ns) | Matching packets | Last packet (s) | Largest gap (ms) |
+| ------- | --------------------: | ---------------: | --------------: | ---------------: |
+| Hyde    | `1788458755344757000` |        2,161,628 |    1,200.903321 |           17.178 |
+| Howard  | `1788475843642244000` |        2,162,538 |    1,202.522989 |        1,025.373 |
+| Ashbury | `1788290733019449000` |        2,209,146 |    1,227.260203 |           15.510 |
+
+Use metres relative to each proposal's first corner. Project horizontally
+onto the unit vectors towards corners two and four for across and along
+respectively. Swap those axes at Ashbury. Bilinearly interpolate the ground.
+Gerardus stores the grid corner in its local binary metadata and the centre
+of the first cell in the exported grid. My first diagnostic subtracted an
+extra half-cell at Hyde and Howard. After removing it I checked 9,280 positions
+per site against the local binary. Maximum discrepancies fell from 68.45 to
+0.49 mm at Hyde and from 71.35 to 0.47 mm at Howard, rounded up. The figures
+above use the corrected pass.
+
+Check the sequential read with separate reads of five seconds starting at
+25, 60, 160 and 260 s at Hyde, 60, 160 and 260 s at Howard, and 110, 410 and
+760 s at Ashbury. Add the twelve two-second windows described above at all
+three. Exclude one millisecond at each boundary for the single-precision
+time comparison. Within the retained areas and 0.18 m of terrain all 27,694,
+32,489 and 195,487 rows respectively matched exactly on both coordinates,
+intensity, height difference, channel and time. Both reads share the decoder.
+
+For peak checks use 0.125 m bins of mean intensity along the crossing, with
+linear interpolation across empty bins and smoothing weights 0.22, 0.56 and
+0.22. Use centres starting at −4.9 m at Hyde, −7 m at Howard and −1.5 m at
+Ashbury, ending before 7.1 m, through 10 m and through 10.5 m respectively.
+Keep local maxima at least 38% of the way from the 30th to 90th percentile,
+brightest first, suppressing neighbours within 0.84 m. For 3DEP use positive
+intensity ground returns of class 2 excluding flag mask 12. For NOAA use
+mean RGB. Interpolation helps locate candidates. The edge counts use actual
+returns only.
+
+| Input SHA-256 | Recording                                                          | April 2023 3DEP site array                                         |
+| ------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Hyde          | `beadc6f7ca2c58488b64f8482278818d405afe3a76d5011ed0bb574fa52447f8` | `88fce90284456b1782979c12e0b1b8f65d296af9981e96ab36ae894d9a6041d8` |
+| Howard        | `ab3c24890bc5f0cdd75ec9cfdb12fcc730acb41c8e38851aa41c50804d090bff` | `f4df55e06c83769559c4d82d31b0b8a40f65a3effe1b64acf50acb1ad1b2ffac` |
+| Ashbury       | `0f6811cd96c8a3aea33b9b960d83ed8a0352280e2e79959b1060dda96225d963` | `16be84fe1469eb3c2efda8610c36ef960f9c57b7d29c810e462228c7196c8489` |
+
+The Howard NOAA crop hashes in date order were
+`31794a15b9c0b5ba77359406f5aac5aff438134bfbaa0d9f246167d98e8e1da5`
+and `f971d636ef5b3a22de8bbfa1f8ad5ea422412d6605aaa20d448b43906992991e`.
+The angle and firing tables had SHA-256
+`d0f15c636fa70ebe5217e7f8ff96e75eefc0ff7b9b4e8f41f3cb085ec6c3084f`
+and `72e01a3fa27fef59e237d3717f167d822700045d957976860123d8531e91fa1d`.
+The pattern fitter at `02a007a1ff7adaa045b70271382edad1e95cbe93` had SHA-256
+`3e071555313d5abdcd514327ae735447ff2bc31fc7dbf71abe1b59a3519f4352`.
+The source manifest has SHA-256
+`099e8ec02d195c14035b25dd291f6ecfed07f4d816ac514177d3173019fb54e7`.
+All 94 files in the private evidence copy passed checksum readback. Its
+manifest has SHA-256
+`5432159eff087b75ff7cc5af1e680b93961e5094d1f71304a397374379e68095`.
 
 ## Evidence and next checks
 
