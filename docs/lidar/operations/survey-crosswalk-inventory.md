@@ -411,6 +411,236 @@ and `74a36585c7bda2005007a3d5bca9395e658f417c3c4a31c84bf4228035ecf8a2`.
 The first source uses zero transverse shift. Its individual edges can differ
 from the three-source summary.
 
+## Three placements and the buildings beside them
+
+On 30 December 2026 I checked **California–Steiner, Polk–Jackson and
+Van Ness–Sacramento**. Keep all three registrations as they stand. Changing
+to the Arrow placement made little difference to the number of vehicle boxes
+inside the mapped buildings. At Polk, the line from the sensor through a
+box centre and the beams that measured points inside that box reached
+different parts of the frontage. A review based on the centre alone would
+have missed that distinction.
+
+### What was open in Street Painter?
+
+I used Velocity Visualiser on Hydra at main
+`46f7f43db2e94a7a4fa39ebb265de7c15ed9027a`. I opened each VRLOG directly,
+selected the accepted record in Align and checked the registered points with
+the buildings visible and hidden. I hid the traffic and proposal layers to
+inspect the ground. Street Painter showed zero marks at each site. The
+direct replay had no database run binding. I left the lane proposals open.
+
+| Survey              | Arrow registration               | Points in view | VV offsets   |                                                                                                                                     Public playback (s) | Lane proposals, high / medium |
+| ------------------- | -------------------------------- | -------------: | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------: | ----------------------------: |
+| California–Steiner  | `gms:01M9E0B4NY2YT39D6DM2T8ZZY3` |         54,049 | 12:15, 12:34 |    [713.907912](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=713.907912#evidence) |                        1 / 12 |
+| Polk–Jackson        | `gms:01M9DYG129VWF6GDPQEZ92VP7X` |         49,436 | 3:26–3:27    |          [167.899232](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=167.899232#evidence) |                         0 / 9 |
+| Van Ness–Sacramento | `gms:01M67AYXF4S3S8196GWNNHZKP9` |         56,826 | 14:01, 18:32 | [1112.612209](https://velocity.report/surveys/van-ness-sacramento/?debug=true&replay-source=published&replay-paused=1&replay-time=1112.612209#evidence) |                         0 / 4 |
+
+The public viewer loaded Google 3D in aerial and overhead views. I used
+the imagery for context under the [visual and data boundaries](../../ui/google-3d-scenery.md#visual-and-data-boundaries).
+I kept the replay times and retained no Google imagery. All three public
+crossing arrays were empty. The live indexes and all 68 compressed chunks
+matched the local exports byte for byte, covering 33,203 frames. A second
+read of Arrow returned the same models, registrations, lane proposals,
+street use, ground and fixed features. Only the response epoch changed
+in the fixed feature collections. The public placements, headers and
+compressed vectors also matched on rereading. There was no edit or export.
+
+### Can the recordings distinguish the placements?
+
+I used the [same continuous surfaces](#which-placement-fits-the-same-surfaces)
+for the public and Arrow transforms, without fitting to paint or traffic.
+Both comparisons use the current Arrow terrain. Pairs below give public
+then Arrow values. The p95 is the 95th percentile of absolute height error.
+
+| Survey     | Public registration              | Packet offsets (s) | Patches | Within 0.20 m |         p95 (m) |
+| ---------- | -------------------------------- | ------------------ | ------: | ------------: | --------------: |
+| California | `gms:01M9HB92B5DASFQ3HY2WND0QR5` | 327, 983           |     662 |     661 / 661 | 0.0807 / 0.0850 |
+| Polk       | `gms:01M9HB2GCTYN2MW2FRFJ2DTG9P` | 363, 1091          |     320 |     310 / 311 | 0.1341 / 0.1349 |
+| Van Ness   | `gms:01M8WF0QKMFDEW6BY639ZX3XTR` | 317, 951           |     781 |     781 / 781 | 0.0757 / 0.0879 |
+
+At Polk the 101 patches at 15–25 m gave p95 of 0.2635 / 0.2716 m.
+The more selective surface check leaves the [earlier ground failures](#californiasteiner-and-polkjackson-placement-differences)
+open. At California, small height differences cannot distinguish the two
+horizontal placements. At Van Ness, earlier Arrow record
+`gms:01M67AQ562ZRRYRS87HX2K57E6` gave the same height results as the
+accepted one. The public bundle, bundle at acceptance and current bundle
+are all different. Check fixed kerbs on both sides of the median and an
+independent façade across the street before choosing a registration.
+
+### Where are the vehicle boxes relative to the buildings?
+
+I compared the public transform and its exported footprints with the
+accepted transform and current Arrow footprints. The second calculation
+reprojects the same track samples. A future export still needs a check
+of its own. Only car and bus labels occurred among the motor vehicle
+classes tested. I excluded unclassified and generic dynamic objects.
+No tested sample carried a synthetic flag. For the December exports I
+separated predictions marked `coasted` from observations. The September
+export lacks that distinction.
+
+For each sample, transform `bx, by, z` and the heading `bh` into site
+coordinates, normalise the horizontal heading and use the reported length
+and width. Separately test the trail point at `x, y, z` without connecting
+successive samples. Count a sample once if it intersects any footprint
+inset by 0.50 m. Count track and building pairs separately. Allow 0.50 m
+vertical tolerance between the ground-to-box-top interval at the box centre
+and the footprint’s lowest vertex to its highest vertex plus building height.
+This conservative check ruled out no overlaps. It cannot establish the
+position of a ground-floor wall or opening.
+
+| Site and support    | Samples | Box hits, public / Arrow | Track and building pairs | Trail point hits |
+| ------------------- | ------: | -----------------------: | -----------------------: | ---------------: |
+| California observed |  49,674 |            4,012 / 4,014 |                  33 / 33 |    3,526 / 3,526 |
+| California coasted  |  16,617 |            1,197 / 1,197 |                  22 / 22 |        768 / 768 |
+| Polk observed       |  34,815 |            2,116 / 2,116 |                  61 / 61 |    2,096 / 2,099 |
+| Polk coasted        |   7,450 |            1,043 / 1,043 |                  52 / 52 |        963 / 966 |
+| Van Ness unknown    |  50,445 |            1,109 / 1,108 |                  41 / 40 |    1,029 / 1,031 |
+
+In table site order the public layers had 186, 163 and 95 usable footprints.
+A further 25, 23 and 9 had unusable geometry or height. None of their
+bounding rectangles intersected a tested box or trail point. Arrow supplied
+397, 342 and 260 usable footprints. The 25 California predictions without
+terrain height missed the footprints. Applying a 0.90 m minimum to box
+dimensions added one public Van Ness hit and left the other totals unchanged.
+
+### Which beams reached the frontage?
+
+The table samples the largest public box-centre depths at selected
+frontages. Depth is the shortest distance from the public box centre to
+the outline, in metres. The building suffix follows `datasf:ynuv-fyni/201006.`.
+For the last two columns, take the ray from the sensor through the box
+centre under the Arrow pose. At its first outline intercept, examine a
+0.25 m radius in plan. Use the independent packet windows below, excluding
+starts within 30 s of the event on the recording clock. Keep beams crossing
+the outline 0.35–2.50 m above ground. Count returns within 0.30 m of the
+outline along the horizontal ray and those over 2 m beyond it. Use the
+terrain height at the intercept even if the distant endpoint has none.
+
+| Site and track   | Public seconds | Building  | Depth (m) | At edge |  Beyond |
+| ---------------- | -------------: | --------- | --------: | ------: | ------: |
+| California `1wv` |     713.907912 | `0105430` |     4.231 |       0 |   7,602 |
+| California `351` |    1249.607307 | `0036821` |     3.990 |       0 |  23,386 |
+| Polk `hi`        |     167.899232 | `0001357` |    13.641 |  14,851 |       0 |
+| Polk `2nb`       |     985.902472 | `0048546` |     2.348 |     201 | 107,934 |
+| Van Ness `46x`   |    1112.612209 | `0003227` |    11.090 |     169 |   4,573 |
+| Van Ness `33p`   |     841.613881 | `0003227` |    11.000 |   2,059 |   3,257 |
+
+For the first four cases, match the web frame number and timestamp within
+1.1 µs in the exact native replay. Require a unique observed track with
+position, box centre, length and width each within 0.0051 m of the rounded
+web values. Select foreground points in the native XY rectangle and at
+least 0.50 m inside the Arrow outline. Follow `return_refs` and `packet_keys`
+back to the original UDP payloads. Recomputing the 1,322 positions over
+12 frames agreed within 0.1 mm. This confirms the origin of the points.
+A point inside the rectangle may belong to another object.
+
+| Track | Native ID suffix | Peak frame | Points at peak | Points in three nearest observed frames | Repeated directions past edge |
+| ----- | ---------------- | ---------: | -------------: | --------------------------------------: | ----------------------------: |
+| `1wv` | `2f49`           |      75190 |            195 |                                     588 |                           195 |
+| `351` | `c5cc`           |      80547 |             98 |                                     280 |                            98 |
+| `hi`  | `f7fe`           |      16629 |             47 |                                     270 |                            47 |
+| `2nb` | `c662`           |      24802 |             42 |                                     184 |                            42 |
+
+For each peak return, test its own laser and azimuth in the independent
+windows. Require a non-zero return over 2 m beyond the first outline
+intercept in at least three windows in each half. Tolerances of 0.055°
+and 0.11° gave the same counts. These directions can overlap. This test
+uses the raw range, without requiring a terrain value at the endpoint.
+
+**Polk shows why the two tests matter.** For `hi` the centre ray reaches
+the edge at (33.73, −22.06) in site metres. The 47 actual beams reach
+it about a metre away. Within 0.26 m of (33.8904, −23.0986), the same
+height and range test as the frontage table found 8,313 returns at the
+edge and 9,171 beyond. Of the latter, 8,722 lacked an interpolable ground
+height at the far endpoint. Requiring a far return between 0.75 m below
+and 5 m above terrain left only four of the 47 repeated directions.
+All 47 passed the range check alone. A missing height can conceal a
+measured range. It cannot tell us whether the path was direct or reflected.
+
+Check the low frontage and openings at those two Polk locations. At
+California and the second Polk frontage, many beams reached beyond the
+outline. Check for projecting roofs or open access before treating a
+footprint as a solid wall. At Van Ness the two strips differ on the same
+building. Recover the exact public replay to check observation support
+there. None of these comparisons establishes that a car went through a wall.
+
+### Which stripe ends still need evidence?
+
+I compared the [February 2025 NOAA images](#sources-and-review-method)
+with the retained 3DEP proposals and repeated the [stripe-end test](#where-did-the-beams-reach-the-proposed-stripe-ends).
+The last column requires intensity at least 80 in both inside bands with
+the same repeat rule. Counts held at 0.15 and 0.20 m above or below ground.
+Fragments and nearby markings can contribute several groups per approach.
+
+| Survey     | Windows | Groups | Proposed stripe positions | Both inside ends | All four bands | Both inside ends bright |
+| ---------- | ------: | -----: | ------------------------: | ---------------: | -------------: | ----------------------: |
+| California |      65 |      8 |                        37 |                2 |              1 |                       0 |
+| Polk       |      73 |      4 |                        32 |                3 |              1 |                       2 |
+| Van Ness   |      63 |      6 |                        41 |                3 |              2 |                       2 |
+
+Only eight of 110 proposed positions had repeated samples at both inside
+ends. Four had samples on both sides of both ends. Four had bright returns
+at both inside ends. These sets differ. Bright returns alone cannot locate
+a boundary between paint and bare road.
+
+- **California.** All four groups are visible in parts. Preserve the [seven
+  measured north centres and the change in spacing](#californiasteiner-paint-dates-and-endpoints).
+  Establish both ends against the later markings before fitting the bars.
+- **Polk.** Check the east, north and south limits against independently
+  placed kerbs. Shadow and vehicles obscure the west ends. Resolve the
+  local ground disagreement before drawing.
+- **Van Ness.** Check east and west ends separately. Keep the north and
+  south spans divided at the islands. Measure both road edges and each
+  island terminal before drawing across either carriageway.
+
+### Inputs for the three comparisons
+
+Use site east, north and up in metres, the [Pandar40P corrections and
+ground convention](#repeating-the-placement-and-stripe-checks) and half-open
+0.25 s packet windows. The offsets above start at the first data packet.
+For the stripe and frontage checks, start at 10 s and advance by 20 s
+while below the whole recording duration in seconds minus three. Use
+slant ranges strictly between 2 and 62 m for those checks. The repeat
+test of individual laser directions also checked all non-zero ranges.
+The packet timestamps use nanoseconds for the December clips and
+microseconds for the September capture. Public playback starts at
+VRLOG start plus the web offset, both given in nanoseconds.
+
+| Survey     | Capture reference                      | VRLOG start (Unix ns) | First packet offset (ns) | Web offset (ns) | Public frames |
+| ---------- | -------------------------------------- | --------------------: | -----------------------: | --------------: | ------------: |
+| California | `e7a77071-2280-4f60-b0db-7592def22707` |   1796695313422180330 |                  4053670 |     40002983000 |        12,711 |
+| Polk       | `33ff2804-3436-420f-9289-d044ad1db565` |   1796691806914261300 |                 99455700 |     39998984030 |        14,149 |
+| Van Ness   | `38878690-6e7d-4ef5-978f-0360c8a648b9` |   1788384434678856330 |                    54670 |               0 |         6,343 |
+
+California and Polk used the 7 December recordings. Their native and
+public builds were `45b4390bf2a20c8e0802803e5beba6d3a43efaca`. Each
+public export skipped 400 rotations. The native replay fingerprints
+match the public headers. The 2 September Van Ness capture had the same
+start and twice the frame count of the stride-two public export. The
+native build was `42c8b39d909e4b077aa355e3cc7a8fae1df77f18` and the
+public build was `8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16`. The native
+fingerprint `f8397891c020b111f3e3e4884c95aa1fd172b0f177f87a048efe135d9a8d54d5`
+differs. I used that replay only to inspect the site.
+
+The SHA-256 replay fingerprint covers `header.json` followed by `index.bin`.
+The chunk hash covers the gzip bytes in index order. Gerardus
+`8ba93b3a3425` supplied the current bundles. California and Polk use the
+same bundle for both poses. At Van Ness the public bundle was
+`3021fb3fbdffd93a7b5f941d134f79c16ffb39308ed4b4f2b8ba4da8a569959e`
+and the accepted decision names
+`475bdfc267f1701357b35135b75ded4ad044b21d309983de65985587ded36fef`.
+
+| SHA-256                   | California                                                         | Polk                                                               | Van Ness                                                           |
+| ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| PCAPNG                    | `b02e1f4ad6ca83c3672275c020e920aeacf00a6a7f86aeebff0cc7ac363cf6b5` | `ac0160d5ea35c3c9b95f3f2a078dfd58ccbafd804962720d16718e8458f78558` | `771d456b6f1eb9fc06190cdfb7eca58de1ad5165f9cc79f09403c54b8a6008a7` |
+| Public replay source      | `134af2e0d6f2e2c1e16ee55bba72c1477db3a42b24b1a4a3db7fa5c134953337` | `504d5bf68987a9419cce47d74523cd0721f7b054ec5032f352f7f027769a86c4` | `6384e96b7cecb7d6e1efc8631c95bf1978b2386849ed11831bf1e23878ccdab2` |
+| Current Arrow bundle      | `5d21da2bd9c994e6a1f7ea5914002f16d24137af97ed79e48c306b5258200e37` | `330551a3bc510c00b206c7b6a069f43be37b07cd62aacb9f7d461992735b8bb9` | `9df36b8037aa446fe193c20674940c687d7989a5b0154211d5cfdfe266e9b511` |
+| Ground                    | `2eeab62923672a1d8225a73fe7f5c4184816230c3ff3800ebf7b6d801af2bd56` | `aa6b2d0fe597763db64fbdc6b36e43c21aae14e0c67d5d0b508cdcaa30a0fbfa` | `6cda370f3f7c7c952685077e47d841617eb3ee720f07d386f798d9a93ef4dbf4` |
+| Archived proposals        | `6e22258ab35dc6569bacabe85f6b543f0151f89720450b2015c427207dbdc0cb` | `ff740f973cf9b6dd252a2f7f0afe756ef746c46d426209edd853e553f6b9cc3b` | `39bd34fc4600fa21d0b14993bc38531a89bcd6b551a1b30148bb32d952047bf8` |
+| Public compressed vectors | `8c80b9af26b7c9a7d805f9880436273e726217fec88631989dd4f20ddcb4269b` | `63ebb72014f14390ac1def774950de3800cb4e1ab626b67fa8737e309eaf5b5a` | `aa1b4ec5cd32ba87306456387da8e7ead24f465751f9da6546b0a487dc235f50` |
+| Public frame chunks       | `4ad676f3e3f6fc2e50005ceb7b27c3dc62f941b378a1de57f0b5a41873c9b17f` | `c565322ddc0b4d3948dcdf6e009306608271fa7fa041bdb5dbfd4480f5eae40f` | `5b4793b760c464b652452d4e468e163d4e750df05402afead158b354e093d1bb` |
+
 ## Dec 13 checkpoint
 
 The Dec 13, 2026 Pacific checkpoint covered **29 street survey sites and 31 named street
@@ -495,7 +725,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                   | Check the shadowed limits and the accepted manual placement.                                                                                                                                     |
 | California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                | Cross-source stripe comparisons are available. Independently check the manual pose at this node.                                                                                                 |
 | California at Baker · 26827000  | N, E, S and W visible.                                                                                                                        | N and S each match seven stripe centres within 0.25 m before photo correction. The accepted pose had façade and hypothesis-separation failures on its automatic receipt.                         |
-| California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                              | Reconcile the current Arrow and public pose revisions.                                                                                                                                           |
+| California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                              | Check the [low frontage and later stripe ends](#three-placements-and-the-buildings-beside-them) before choosing a pose.                                                                          |
 | Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                       | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                                        |
 | Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node.                |
 | Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                             | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                                 |
@@ -514,10 +744,10 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                          | Check each road and access crossing against the in-view recording and manual placement.                                                                                                          |
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                        | Confirm which individual paths lie in the survey and bind their placement.                                                                                                                       |
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                               | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
-| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Reconcile public and Arrow pose revisions.                                                                                                                                                       |
+| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                     | Check the [two frontage locations](#which-beams-reached-the-frontage) and local ground errors. Recheck the shaded west ends.                                                                     |
 | Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                     | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                                          |
 | Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.         | Confirm the Dec 9 location first. [Terrain favours Fillmore](bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings). Keep Webster’s markings separate from that capture. |
-| Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Reconcile public and Arrow pose revisions and check each span independently.                                                                                                                     |
+| Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                             | Check the [three bundle versions and island ends](#three-placements-and-the-buildings-beside-them). Recover the public replay.                                                                   |
 
 ## Lombard–Laguna verified crossings
 
