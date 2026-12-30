@@ -350,6 +350,15 @@ I also checked the Laguna group from Overhead, changed spans at Folsom, turned t
 off and returned to the sensor. The comparison control followed the selected span and the
 two layers. This checks the drawing order. It cannot resolve either physical placement.
 
+After [#1544](https://github.com/banshee-data/velocity.report/pull/1544) reached the public
+site, I repeated the comparison with Google 3D scenery at the same times. In Oblique at
+[southwest Folsom](https://velocity.report/surveys/embarcadero-folsom/?debug=true&replay-source=published&replay-paused=1&replay-time=65&crosswalk=gms%3A01M9WMH2YBT39NP53N2CE9ZDKF&crosswalk-view=oblique#evidence)
+and [west Laguna](https://velocity.report/surveys/lombard-laguna/?debug=true&replay-source=published&replay-paused=1&replay-time=22&crosswalk=gms%3A01M9WHWTVJ32M2ZYY6RTXASDD9&crosswalk-view=oblique#evidence)
+the foreground hid the parts it covered. The switch revealed the full pattern from the
+same viewpoint. I retained no Google imagery. The
+[Street Painter comparison](../lidar/operations/survey-crosswalk-inventory.md#five-more-recordings-in-street-painter-on-30-december-2026)
+checks the feature and revision identities independently.
+
 ## Configuration and quotas
 
 After human approval for live API use, have the project owner enable billing and Map Tiles API

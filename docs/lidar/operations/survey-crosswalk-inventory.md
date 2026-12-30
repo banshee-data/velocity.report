@@ -169,6 +169,95 @@ checks. Paint drew over foreground objects at Folsom and Laguna.
 I retained no Google imagery, following
 the [viewer’s visual and data boundaries](../../ui/google-3d-scenery.md#visual-and-data-boundaries).
 
+## Five more recordings in Street Painter on 30 December 2026
+
+I opened the five full recordings on Hydra and selected all **14 saved crossings**
+individually. Each selection showed the expected feature ID and four vertices.
+The [saved revisions](#saved-revisions-and-public-paint) match the live vectors
+for all 14 spans and **123 stripes**. Ashbury's eleven marks were all travel lanes.
+An empty crossing layer there tells us nothing about whether paint was present.
+
+### Which scan did the operator see?
+
+At Embarcadero–Folsom two entries showed the same minute, heading and rounded
+position. Selecting the matching decision in `2fa2e949` produced a warning that
+it had changed. All four decisions lacked façade p75, p95 and range slope.
+A fresh decode of an unchanged decision reproduced the warning because missing
+values in the two copies compared unequal. Arrow returned the same records before and
+after the failure.
+
+I repeated the check in the signed Debug build of
+[#1545](https://github.com/banshee-data/velocity.report/pull/1545),
+`1feef5956c364ac91e8c43a0791035b4ffa3c294`. All 33 alignment tests passed,
+including a genuine 1 cm movement and a zero compared with a missing reading.
+The matching decision opened. In **Runs**, open the recording explicitly on
+each server. In **Align**, choose the site, refresh **Records** and check the
+decision and capture together. At Ashbury select the October decision. The
+November scan has the same displayed heading and position.
+
+| Site                 | Arrow decision                   | Capture prefix | Scans | Registered points | Replay time |
+| -------------------- | -------------------------------- | -------------- | ----: | ----------------: | ----------: |
+| Embarcadero–Folsom   | `gms:01M629Z9NM9P4VS28V7FCWWY6S` | `3a06421b`     |     2 |            88,747 |        1:05 |
+| Lombard–Laguna       | `gms:01M65JQPJ01KGD7PQ8P8FHDPNM` | `95f63441`     |     1 |            42,723 |        0:22 |
+| Embarcadero–Broadway | `gms:01M67BVJCNT7A4DSBZKRX5GJEG` | `ddf262a9`     |     1 |            50,172 |        1:05 |
+| Hyde–O’Farrell       | `gms:01M680DBY7PV1RD7FVESY922EM` | `d40c419e`     |     1 |            20,565 |        1:05 |
+| Ashbury–Downey       | `gms:01M637XHPEK6ANSKE5PZKWQG6B` | `69290ea7`     |     2 |            87,300 | 10:16–10:17 |
+
+Street Painter drew the following fields under **This recording** at the default
+five-track floor. Each `part=all&progress=1` request to the
+[#1529 replay service](bryant-lanes-and-frontage-review.md#which-field-did-the-painter-use)
+returned HTTP 200. The Laguna request took 95.933 s in the earlier build. The
+table records the repeat with #1545. The times describe individual requests.
+
+| Run                 | Rotations | Public frames | Tracks |  Cells | Request (s) | High / medium proposals | Spans / stripes |
+| ------------------- | --------: | ------------: | -----: | -----: | ----------: | ----------------------: | --------------: |
+| Folsom `fe14a1d7`   |    12,128 |         6,064 |  1,121 | 52,097 |      59.402 |                   0 / 5 |          4 / 29 |
+| Laguna `514bf2ff`   |    23,276 |        11,638 |  1,703 | 66,885 |     104.484 |                  0 / 12 |          4 / 40 |
+| Broadway `8338a7a1` |    12,096 |         6,048 |  1,268 | 63,386 |      76.557 |                   0 / 4 |          3 / 28 |
+| Hyde `e8c3467a`     |    12,009 |         6,005 |    463 | 24,258 |      47.350 |                   0 / 5 |          3 / 26 |
+| Ashbury `9070a6e4`  |    12,273 |         6,137 |    135 | 11,461 |      11.527 |                   4 / 1 |           0 / 0 |
+
+Folsom’s separate site aggregate had 270 tracks in 18,268 cells. At Ashbury
+all five proposals were already marked adopted. None of these replay runs had
+a clip ID. Their run IDs differ from the capture references. **Send lane field**
+remained disabled. I left the existing lane decisions in place.
+
+### What the comparison establishes
+
+The local recordings used `caa4b62dc2e64b50ee936a5b78a371aaca729594`, configuration
+`sha256:247a4a648fa76ddd120d8a0a09a53bf5562571afb7c7777f133cc2121e9bd90b`
+and the `site/hesai-pandar40p` ENU frame. I matched the database run IDs to the
+recording directories and checked the packet filenames and configuration hashes
+against the headers. Each published part had
+the same start in nanoseconds and the expected stride-two count. The published
+build was `8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16`. Sharing a start time does
+not establish identical tracker output.
+
+For each site I compared the Arrow models, registration histories, street-use
+features and proposals before and after the session on Gerardus
+`0.2.0+8ba93b3a3425`. All four reads agreed. I checked the live vector hashes
+and part headers against the earlier inventory, then compared the decision,
+feature IDs, source rows and stripe counts. Four sites matched the current
+bundle and model. Broadway retained the
+[older public bundle and model](#six-differences-in-placement-records-or-models).
+Check those changed layers before replacing the public reference. This review
+made no new placement or paint decision.
+
+The [live obstruction checks](../../ui/google-3d-scenery.md#checking-the-obstruction-control)
+settle the drawing order at Laguna and Folsom. The remaining measurements are
+specific to the following approaches.
+
+- At [Folsom](#southeast-inland-folsom-approach-and-rail-median) separate the
+  inland ends from the rail median.
+- At [Broadway](#remaining-embarcaderobroadway-carriageways) check both ends
+  of the narrow bay-side mark and the two inland stations beside the rails.
+- At [Hyde](#east-ofarrell-at-hyde) establish where the short terminal on east
+  O’Farrell stops before fitting the group.
+- At [Ashbury](#northeast-ashbury-at-downey) locate the opposite edge and the
+  last band beyond the proposed end. The
+  [frontage observations](#which-ashbury-returns-did-the-tracker-assign) remain
+  a separate question.
+
 ## Dec 13 checkpoint
 
 The Dec 13, 2026 Pacific checkpoint covered **29 street survey sites and 31 named street
