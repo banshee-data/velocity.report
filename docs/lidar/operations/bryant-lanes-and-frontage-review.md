@@ -1287,3 +1287,213 @@ measurements. All intervals include their start and exclude their end.
 | Trajectory          | `e113fda7cae5c3c0d532ebefe70a0af8ef1a7f8206674e75c69f2d8e8a4cbeae` |
 | Angle calibration   | `d0f15c636fa70ebe5217e7f8ff96e75eefc0ff7b9b4e8f41f3cb085ec6c3084f` |
 | Firing calibration  | `72e01a3fa27fef59e237d3717f167d822700045d957976860123d8531e91fa1d` |
+
+## Does the December drive locate both recordings?
+
+**The drive favours Union–Fillmore. Keep the original recording name and hold both
+placements.** On 30 December 2026 I used the recording between the two fixed scans
+to predict where to look for the Broadway sensor. Starting at Fillmore led to a
+Broadway fit with 2,194 of 2,201 later ground samples within 0.20 m. Starting at
+Webster gave at most 738. The direction of the drive matters here. The recording
+starts at Broadway and the calculation works back from Union.
+
+This gives us a better place to check Broadway. It also changes which vehicles need
+investigation. Only **54 of 37,131 observed boxes** now reach the inset buildings,
+down from 17,055 for the earlier persistent fit. The registration still fails the
+ordinary Gerardus checks. No recording, accepted placement, paint or export changed.
+
+### How the two ends connect
+
+Use the [Steiner drive](route-intersections-2026-12.md#does-the-improved-steiner-path-land-on-the-same-streets)
+and the [eight fixed hypotheses](#frozen-december-inputs-and-poses). The retained raw
+links match Broadway at index 0 (2,768.070985 s) and the clip labelled Union–Webster
+at index 1,840 (2,955.173067 s), with held fractions 94.91% and 98.57%. These are
+matches to recordings. The street names are still hypotheses.
+
+For each of the four trajectory grids use both directions of the first leg's
+`walls-10` solution. These eight paths share measurements. Use the saved headings
+and the wall normals smoothed over 10 s as in `vertical.py`. Reintegrating the steps
+reproduced the stored translations to within a micrometre. This checks the arithmetic
+only. Keep the original endpoint links for all eight paths.
+
+Work in Broadway east, north and up, in metres. Use the two site origins at zero
+ellipsoidal height on GRS80 to rotate Union's local axes into Broadway's and add
+the origin offset (124.67958, 312.67505, −0.00890). Carry the local terrain heights
+through this short baseline without a separate geoid correction. For each link,
+undo the levelling and height shifts on both ends. With query and reference bases
+`Bq` and `Br`, vertical offsets `hq` and `hr` as three-vectors, rotation `L` and
+translation `t`, the mobile-to-fixed rotation and translation are
+`D = Brᵀ L Bq` and `x = Brᵀ (L hq + t − hr)`.
+
+Let `A, P` be the Union rotation and position in the common frame, and `T, y` the
+mobile orientation and position. Subscripts 0 and 1 denote the two link indices.
+Take just the yaw of `A D₁ T₁ᵀ` as the rotation `R` of the level path. The Broadway
+rotation is `R₀ = R T₀ D₀ᵀ` and its position is `P₀ = P + A x₁ − R y₁ − R₀ x₀`.
+With the 1.15 m forward grid the persistent Fillmore start predicts
+(−31.51, 41.21, 54.80), 1.78 m below terrain. Settled Webster predicts
+(112.69, 64.62, 56.83), 18.77 m below terrain. Neither prediction is usable as it stands.
+
+### Does the street slope agree later?
+
+Use the [same low, locally continuous surfaces](#where-does-the-ground-disagree)
+on the 90 s and settled Broadway scans. Keep 1,292 of 3,356 mutual pairs for fitting.
+Centre the vertical correction on the negative median signed terrain residual.
+Fit the terrain residuals with SciPy `least_squares`, Cauchy scales 0.35 m then
+0.11 m, at most 80 evaluations each, carrying the first answer into the second.
+Allow ±12 m east and north, ±4 m about the vertical correction and a left-applied
+rotation vector bounded at ±8°, ±8°, ±12° about the site axes. No track, building
+overlap or crossing enters the fit. Score all 2,201 continuous samples from the
+480 s and 960 s pair without further adjustment.
+
+| Union starting point                                  | Paths | Within 0.20 m at Broadway | Absolute p95 (m) |
+| ----------------------------------------------------- | ----: | ------------------------: | ---------------: |
+| Fillmore, persistent or settled, except reverse 40 cm |    14 |                     2,194 |            0.070 |
+| Fillmore, persistent, reverse 40 cm                   |     1 |                     1,802 |            0.337 |
+| Fillmore, settled, reverse 40 cm                      |     1 |                     1,729 |            0.389 |
+| Webster, settled                                      |     8 |                   648–738 |      1.765–2.813 |
+| Webster, persistent                                   |     8 |  Outside the terrain grid |                — |
+
+As a control, run the same fit from the four earlier Broadway starts without
+the drive. The settled and persistent Steiner starts give 744 and 814 matches,
+and the corresponding Fillmore starts give 617 and 648. This is evidence about
+the starting region and the local fit. The grid, reused scans and search bounds
+limit the comparison. A path outside the grid has no score.
+
+Keep the 1.15 m forward path from persistent Fillmore for the remaining checks.
+All 1,292 fitting samples were within 0.20 m, with p95 0.063 m. The later samples
+cover locally continuous surfaces only. The broader Gerardus ground test below
+still fails.
+
+### Would Gerardus accept this placement?
+
+I ran `EvaluatePose` on a disposable copy of the Broadway Arrow bundle with
+Gerardus `0.2.0+07ba6ee39561`. I also refined the candidate separately on the
+persistent and settled scans. The later scans used each resulting placement
+unchanged. Pairs give ground p95 and façade p75 in metres.
+
+| Placement                  | 480 s         | 960 s         |
+| -------------------------- | ------------- | ------------- |
+| Drive and local terrain    | 0.246 / 0.345 | 0.241 / 0.332 |
+| Refined on persistent scan | 0.254 / 0.172 | 0.242 / 0.163 |
+| Refined on settled scan    | 0.250 / 0.166 | 0.241 / 0.168 |
+
+Translation remains weak in the horizontal plane despite rank six. Running
+`Register` from the terrain candidate with the [same seeding](#which-junction-fits-the-december-recordings)
+failed in all four cases. The two radii distinguish the service default from the
+5 m Visualiser search. These calls ran offline.
+
+| Search radius (m) | Scan       | Ground p95 (m) | Separation | Seed agreement |
+| ----------------: | ---------- | -------------: | ---------: | -------------: |
+|                30 | Persistent |          0.236 |      1.012 |           0.75 |
+|                30 | Settled    |          0.238 |      1.006 |           0.00 |
+|                 5 | Persistent |          0.279 |      1.001 |           0.00 |
+|                 5 | Settled    |          0.237 |      1.042 |           0.00 |
+|          Required | Both       |         ≤ 0.20 |     ≥ 1.25 |         ≥ 0.80 |
+
+Of the [46 repeated wall patches](#do-repeated-vertical-surfaces-distinguish-the-december-sites),
+4 of 19 testable patches passed for the terrain candidate and 4 of 20 after
+persistent refinement. The passing normals all lie within 90–120° modulo 180°.
+Moving the placement by 1 m in eight directions gave up to three agreements.
+Of [63 kerb stations](#which-kerb-steps-have-independent-support), 13 and 12
+respectively were testable. Two and one repeated in both street scans. **None**
+also agreed with the aerial step. One shifted terrain control gave one agreement.
+We still need controls across the slope as well as along it.
+
+### Are the remaining boxes moving vehicles?
+
+Keep all 14,945 rotations of the fixed Broadway export. Use the
+[same height and inset tests](#what-happens-before-the-recording-ends).
+At the terrain candidate, 54 observed and 38 of 11,205 coasted boxes flagged.
+Only one observed centre crossed the 0.501 m screen (`1hj`, 0.537 m at
+1,493.608608 s). No coasted centre did. The 38 predictions comprised 27 for
+`b` from 1.0992 to 6.8992 s and 11 for `1go` from 1,493.9086 to 1,494.9082 s.
+Persistent refinement added one observed box for `b` and left 38 predicted flags.
+
+Repeat the [packet assignment check](#do-the-union-boxes-contain-returns-inside-the-footprint)
+for the 54 observed boxes in 47 rotations. All assignments reproduced from 396,710
+foreground identities across 4,628 packets, as did all 218 stored unassociated
+clusters. Maximum coordinate discrepancy was 0.00382 mm. The footprint column
+omits the common `datasf:ynuv-fyni/201006.` prefix. Counts are per observation.
+
+| ID    | Footprint | Observations | Members | At least 0.50 m inside | Affected observations | Maximum depth (m) | Time of maximum (s) |
+| ----- | --------- | -----------: | ------: | ---------------------: | --------------------: | ----------------: | ------------------: |
+| `b`   | `0013929` |           31 |  12,980 |                      0 |                     0 |                 — |                   — |
+| `1fu` | `0016969` |            2 |     739 |                      0 |                     0 |                 — |                   — |
+| `1hj` | `0023754` |           14 |   2,389 |                    227 |                    12 |             1.431 |        1,493.608608 |
+| `1go` | `0019313` |            1 |     584 |                      0 |                     0 |                 — |                   — |
+| `1fr` | `0016969` |            6 |   3,781 |                      5 |                     3 |             0.666 |        1,494.508203 |
+
+**Opening seconds.** Extend the check to all 35 observations of `b`, including
+the four whose boxes did not flag. None of 15,172 assigned members reached the
+inset. Within the original outline at parcel `SF0562003`, 426 reached up to
+0.375 m inside. Refining on the persistent or settled scan changed this to
+493 at 0.461 m or 490 at 0.454 m.
+
+In sensor XYZ, **all 426** had a neighbour within 0.10 m in each of the 90,
+480 and 960 s scans. They span all 35 observations but map to just 43, 43 and
+39 distinct nearest points respectively. None repeated within 0.30 m in the
+sparser settled background alone. Moving the queries 1 m either way along each
+sensor axis gave at most 24 of 426 matches within 0.10 m in both later scans.
+Across the whole track, 14,505 of 15,172 members repeated within 0.10 m in all
+three scans. The pattern strongly suggests stationary surfaces entering a track
+at start-up. It cannot locate the ground-floor wall or rule out mixed returns.
+
+**Closing seconds.** The other 23 observed flags start at 1,493.008803 s.
+The [stable-beam comparison](#what-happens-before-the-recording-ends) gives median
+absolute range changes of 0.012, 0.080, 0.160, 0.320 and 1.264 m at about
+1,490.009, 1,492.009, 1,493.009, 1,493.609 and 1,494.809 s. In VelocityVisualiser
+I reopened the original replay and inspected displayed frames 27, 14,945, 14,981
+and 14,995 of 14,995. The single visible car label at 14,945 gave way to labels
+across both frontages at 14,981, still present at the end. This agrees with a
+moving sensor. It gives no exact cut time. The native view shows the raw run.
+The offline transform was never installed there. Refreshing Records at Broadway
+at Steiner (`80858-0cf9`) returned no records.
+
+Keep both surveys out of the public list pending independent uphill and downhill
+kerbs, non-parallel wall faces and ground heights. Check the low frontage at
+`SF0562003` and the opening at Union parcel `SF0540018`. Establish stable time
+bounds from measured scene motion before using a fixed placement at either end.
+
+### Inputs for the linked drive
+
+The [fixed recording receipts](survey-crosswalk-inventory.md#frozen-inputs-for-the-street-tree-comparison),
+[site bundles and starting poses](#frozen-december-inputs-and-poses) and
+[later scans and terrain](#repeating-the-comparison) apply throughout.
+The drive used part 000010 of `2026-12-10T005952Z-f1ab9fb8-4f98-4afc-8e0b-2cb1b138737e`,
+1,859 accepted rotations from 2,768.070985 to 2,956.973410 s on the recorded
+route clock. Use the existing `december`, `grid-40`, `grid-85`, `grid-115`,
+`vertical` and `links` JSON files under `config/experiments/route-slam/` at
+`b0c6a7d92b4c5b75b4c22c4c1a7b3434654a7ca8`. This comparison reads their existing
+outputs. It changes no tracker tuning.
+
+| Input                       | SHA-256                                                            |
+| --------------------------- | ------------------------------------------------------------------ |
+| Drive part                  | `beb68a14b81b3011deefe86126d1ba011743f7a2053a154760d5f9acfdd8b203` |
+| Start link                  | `50120cd7ba64eeb6518d22f29d0477a6e3bf19133913ce73b7c824fc2b3f78ce` |
+| End link                    | `b21b22c8fbf535940b26a4fa671426b672c128865ed25c9ddd64e3d6e8034d35` |
+| Vertical paths, 40 cm       | `3bfb9079bb8518762cfe97a8480e51bc35e3066eb062adac31b4b5f4f7307130` |
+| Vertical paths, 60 cm       | `1f1aaf236b150081fceca895d5f7325691e7e0d1ca90b04ed2df3d2e30e352c6` |
+| Vertical paths, 85 cm       | `105729e6bb648b03b027a8e21040a578aa9c781f7febeddb536b58e9aa16a32c` |
+| Vertical paths, 115 cm      | `42db5b09eaed79c3c18db2a1db92513fcd6b3b820855ec122c67312b1e3f73cc` |
+| Union site protobuf         | `c6ca850d92fdbdae4f7c752e69e77fbc9ee5357cc6b0fff1fde59906e7976701` |
+| Broadway site protobuf      | `92a041cd31fd0eed106692f60fdecc4315d5de2dd9d4900cf7bde1e01ddafb27` |
+| Broadway 90 s XYZ           | `84c389890c5903f9490e566ccb5d8079e7ce01894d0b742e71b6ff98ede5949c` |
+| Broadway settled XYZ        | `6b3554a1e4b5e1dacf3de941c7b0300bb8ffb5e2374d128f234c2f141c57dd29` |
+| Offline Gerardus executable | `6f07e21b7f71f0180ffba78079e673222f277dfbf1b9934fcf7de74776cd5209` |
+
+These transforms take `sensor/hesai-pandar40p` to `site/808580cf9` in metres.
+Digits identify the computations and imply no corresponding survey accuracy.
+
+| Offline placement     | East, north, up                        | Quaternion x, y, z, w                                            |
+| --------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| Terrain               | −26.98348559, 42.24165058, 59.27403005 | 0.015406626632, −0.076754014415, −0.658553308301, 0.748451065370 |
+| Persistent refinement | −27.14090867, 42.22794501, 59.24215726 | 0.014961357138, −0.076512603648, −0.660329386956, 0.746918389115 |
+| Settled refinement    | −27.15442528, 42.22428355, 59.25449839 | 0.015053175148, −0.076413315239, −0.660847692128, 0.746468174125 |
+
+Broadway run `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a` starts at
+`1796865680862127330` ns. The stride-one export used
+`caa4b62dc2e64b50ee936a5b78a371aaca729594` and tuning SHA-256
+`74bd4288c9b820a47572d578a3836fb07259f01d9918d2467d01e7e1dfad8d2b`.
+The native replay includes another 50 background frames. The Visualiser build
+used `d375370784d3ea6d65a08e5c3eac00c3592c8aa7`, the same tree as
+`5da9c91e444af8086b7fb385e094294f91ee617f`.

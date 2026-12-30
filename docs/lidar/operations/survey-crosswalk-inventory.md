@@ -153,6 +153,10 @@ Arrow returned
 The two December surveys without public scenes are covered in the
 [five-recording review](bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings).
 
+The [December drive](bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
+favours Union–Fillmore. The new Broadway starting point still failed registration.
+Both surveys remain on hold.
+
 ### What was visible in the browser?
 
 I opened all 27 public surveys in Aerial and Overhead with Google imagery on.

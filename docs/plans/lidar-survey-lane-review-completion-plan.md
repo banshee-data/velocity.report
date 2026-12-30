@@ -17,6 +17,10 @@ before approving any of the ten proposals. At North Point use the
 [drive and fixed recording](../lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
 to distinguish the transient returns from the stationary frontage.
 
+Use the [linked December recordings](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
+to check the Broadway start and the competing Union locations. Keep the opening
+stationary returns and the later sensor movement separate from verified traffic.
+
 ## Baseline in PR #1396
 
 - Every street survey has saved Gerardus lane geometry. The 24 exports contain 125 directed paths,

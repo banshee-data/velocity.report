@@ -1,0 +1,1 @@
+- Compared the [December drive](../../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings) with both fixed recordings. The route favoured Union–Fillmore and narrowed the Broadway conflicts to the opening and closing seconds. Both placements stayed on hold.
