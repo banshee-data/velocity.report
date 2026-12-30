@@ -2500,6 +2500,68 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         #expect(service.uploadedHeaders.isEmpty)
     }
 
+    @Test func openingTheSameDecisionWithUnavailableFacadeMeasurements() async throws {
+        let (session, service, saved) = await switchToSavedSite()
+        var initial = saved
+        initial.quality.facadeP75M = .nan
+        initial.quality.facadeP95M = .nan
+        initial.quality.facadeRangeSlope = .nan
+        service.records = [initial]
+        await session.loadRecords()
+        // A second RPC decodes a fresh protobuf, even when the bytes match.
+        let reread = try Gerardus_Align_V1alpha1_RegistrationRecord(
+            serializedBytes: initial.serializedData())
+        service.records = [reread]
+        await session.openRecord(initial)
+        #expect(session.errorMessage == nil)
+        #expect(session.selectedRecordID == initial.recordID)
+        #expect(session.reference != nil)
+        #expect(session.records.first?.quality.facadeP75M.isNaN == true)
+        #expect(service.uploadedHeaders.isEmpty)
+    }
+
+    @Test func unavailableFacadeStatisticsDoNotMaskADifferentDecision() async {
+        let (session, service, saved) = await switchToSavedSite()
+        var initial = saved
+        initial.quality.facadeP75M = .nan
+        initial.quality.facadeP95M = .nan
+        initial.quality.facadeRangeSlope = .nan
+        service.records = [initial]
+        await session.loadRecords()
+        var changed = initial
+        changed.quality.facadeP75M = 0
+        #expect(!AlignmentSession.sameDecision(initial, changed))
+        changed = initial
+        changed.quality.facadeP95M = 0
+        #expect(!AlignmentSession.sameDecision(initial, changed))
+        changed = initial
+        changed.quality.facadeRangeSlope = 0
+        #expect(!AlignmentSession.sameDecision(initial, changed))
+        changed = initial
+        changed.captureRef = "another-capture"
+        #expect(!AlignmentSession.sameDecision(initial, changed))
+        changed = initial
+        changed.quality.groundP95M = 0.32
+        #expect(!AlignmentSession.sameDecision(initial, changed))
+        changed = initial
+        changed.pose.translationM.y += 0.01
+        service.records = [changed]
+        await session.openRecord(initial)
+        #expect(session.errorMessage?.contains("decision changed") == true)
+        #expect(session.pose == nil)
+        #expect(session.reference == nil)
+        #expect(session.selectedRecordID == nil)
+        #expect(service.uploadedHeaders.isEmpty)
+    }
+
+    @Test func sameMinuteDecisionsShowDistinctRecordAndCaptureIDs() {
+        var first = record("gms:01SAME00000001", at: 30, eastM: 6, captureRef: "abcd1234-clip")
+        #expect(AlignmentFormat.recordIdentity(first) == "Decision 00000001 · Capture abcd1234")
+        first.recordID = "gms:01SAME00000002"
+        first.captureRef = ""
+        #expect(AlignmentFormat.recordIdentity(first) == "Decision 00000002 · Capture unknown")
+    }
+
     @Test func openingASavedRecordChecksTheFrameAndRechecksTheDecision() async {
         let (session, service, saved) = await switchToSavedSite()
         var wrong = saved
