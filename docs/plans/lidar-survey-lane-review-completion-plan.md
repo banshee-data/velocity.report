@@ -20,6 +20,8 @@ to distinguish the transient returns from the stationary frontage.
 Use the [linked December recordings](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
 to check the Broadway start and the competing Union locations. Keep the opening
 stationary returns and the later sensor movement separate from verified traffic.
+At Union, [check the frontage at ground level](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage)
+before using the building outline to judge the lane.
 
 ## Baseline in PR #1396
 
