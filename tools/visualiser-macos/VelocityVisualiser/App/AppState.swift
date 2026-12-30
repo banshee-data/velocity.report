@@ -330,6 +330,7 @@ private let logger = DevLogger(category: "AppState")
     /// old site, and the new context starts empty. The stream itself is the
     /// caller's to restart.
     func enterSite(_ next: SiteContext, alignmentSite: AlignmentSite? = nil) {
+        siteRecording = nil
         clearAll()
         prepareForNewReplay()
         currentRunID = nil
@@ -1049,7 +1050,10 @@ private let logger = DevLogger(category: "AppState")
         }
     }
 
-    private func bumpPlaybackGeneration() { playbackStateGeneration &+= 1 }
+    private func bumpPlaybackGeneration() {
+        releaseHeldFrame()
+        playbackStateGeneration &+= 1
+    }
 
     fileprivate func resetPlaybackState(mode: PlaybackMode) {
         bumpPlaybackGeneration()
@@ -1998,13 +2002,89 @@ private let logger = DevLogger(category: "AppState")
 
     // MARK: - Frame Handling
 
+    // The server can load a VRLOG without going through our run browser, even
+    // on an open stream. Keep the last known identifiers across reconnects.
+    // A seek, epoch change or omitted field alone doesn't identify a new file.
+    private var siteRecording: PlaybackInfo?
+    private var heldFrame: FrameBundle?
+    @Published private(set) var holdingRecording = false
+
+    private var hasUnfinishedReview: Bool {
+        streets.edit.isDirty || !streets.drawing.isEmpty || streets.isSaving
+            || streets.hasPendingSave || streets.isSendingSnapshot || identityReview.draft != nil
+            || (followingReview.isManaged
+                && (followingReview.auditUnsaved || followingReview.pendingSave != nil
+                    || followingReview.managedDraft != nil || followingReview.savingRecord))
+    }
+
+    private func releaseHeldFrame() {
+        heldFrame = nil
+        if holdingRecording { holdingRecording = false }
+    }
+
+    /// A paused server may never send another frame after the reviewer saves.
+    func showHeldRecording() {
+        guard let frame = heldFrame, !hasUnfinishedReview else { return }
+        onFrameReceived(frame)
+    }
+
+    /// Resolve the recording before the renderer, alignment or any review
+    /// session sees a point. Never associate a server-side load with a run ID
+    /// inferred from its path. The reviewer can open that run explicitly.
+    private func admitRecording(_ frame: FrameBundle) -> Bool {
+        guard var info = frame.playbackInfo, info.sourceMode == .vrlog else {
+            return !holdingRecording
+        }
+        if let old = siteRecording {
+            let pathChanged =
+                !old.recordingPath.isEmpty && !info.recordingPath.isEmpty
+                && old.recordingPath != info.recordingPath
+            let headerChanged =
+                !old.recordingHeaderSHA256.isEmpty && !info.recordingHeaderSHA256.isEmpty
+                && old.recordingHeaderSHA256 != info.recordingHeaderSHA256
+            let startChanged =
+                old.logStartNs > 0 && info.logStartNs > 0 && old.logStartNs != info.logStartNs
+            if pathChanged || headerChanged || startChanged {
+                if hasUnfinishedReview {
+                    heldFrame = frame
+                    if !holdingRecording { holdingRecording = true }
+                    return false
+                }
+                enterSite(SiteContext())
+                // The old delegate carries the previous playback generation.
+                if grpcClient != nil { restartGRPCStream() }
+                isPaused = info.paused
+            } else {
+                if holdingRecording {
+                    // A weak clock match cannot release a hold caused by
+                    // a different file with the same capture start.
+                    guard old.recordingPath.isEmpty || info.recordingPath == old.recordingPath,
+                        old.recordingHeaderSHA256.isEmpty
+                            || info.recordingHeaderSHA256 == old.recordingHeaderSHA256,
+                        old.logStartNs <= 0 || info.logStartNs == old.logStartNs
+                    else { return false }
+                    releaseHeldFrame()
+                }
+                if info.recordingPath.isEmpty { info.recordingPath = old.recordingPath }
+                if info.recordingHeaderSHA256.isEmpty {
+                    info.recordingHeaderSHA256 = old.recordingHeaderSHA256
+                }
+                if info.logStartNs == 0 { info.logStartNs = old.logStartNs }
+            }
+        }
+        siteRecording = info
+        return true
+    }
+
     func onFrameReceived(_ frame: FrameBundle, generation: UInt64? = nil) {
-        let eventGeneration = generation ?? playbackStateGeneration
-        guard eventGeneration == playbackStateGeneration else {
+        let incoming = generation ?? playbackStateGeneration
+        guard incoming == playbackStateGeneration else {
             let epoch = frame.playbackInfo?.replayEpoch ?? 0
-            logger.debug("Ignoring stale frame for generation \(eventGeneration) (epoch=\(epoch))")
+            logger.debug("Ignoring stale frame for generation \(incoming) (epoch=\(epoch))")
             return
         }
+        guard admitRecording(frame) else { return }
+        let eventGeneration = playbackStateGeneration
         let perfStart = ContinuousClock.now
         let trace = PerformanceTrace.begin(
             "OnFrameReceived",

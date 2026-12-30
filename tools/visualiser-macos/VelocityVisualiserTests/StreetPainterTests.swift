@@ -844,6 +844,47 @@ struct StreetStyleTests {
         #expect(painter.paintBlocker != nil)
     }
 
+    @Test func changedRecordingHoldsStreetDraftUntilReviewerFinishes() async throws {
+        let service = FakeAlignmentService()
+        service.availableLayers += [.boxes, .cityStreets, .cityIntersections, .kerbs, .streetUse]
+        let alignment = AlignmentSession(makeClient: { _ in service }, lookup: nil, defaults: nil)
+        let state = AppState(alignment: alignment)
+        let painter = state.streets
+        painter.viewSize = CGSize(width: 800, height: 600)
+        var frame = FrameBundle(frameID: 1, timestampNanos: 0, sensorID: "test")
+        frame.playbackInfo = PlaybackInfo(recordingPath: "one", sourceMode: .vrlog)
+        state.onFrameReceived(frame)
+        await alignment.probe()
+        alignment.choose(columbus)
+        alignment.northAzimuthText = "35"
+        await alignment.placeFromHint()
+        await painter.pendingLoad?.value
+        painter.setPainting(true)
+        painter.tool = .surface
+        painter.fields.surface = "sidewalk"
+        try #require(painter.plan != nil)
+        click(painter, plan(0, 5.3))
+
+        frame.playbackInfo?.recordingPath = "two"
+        state.onFrameReceived(frame)
+        #expect(state.holdingRecording)
+        #expect(state.currentFrame?.playbackInfo?.recordingPath == "one")
+        #expect(painter.drawing.count == 1)
+        click(painter, plan(10, 5.1))
+        click(painter, plan(10, 8))
+        click(painter, plan(10, 8), count: 2)
+        #expect(painter.edit.isDirty)
+        state.showHeldRecording()
+        #expect(alignment.site == columbus)
+        #expect(state.holdingRecording)
+        painter.undo()
+        state.showHeldRecording()
+        #expect(!state.holdingRecording)
+        #expect(alignment.site == nil)
+        #expect(!painter.isPainting)
+        #expect(state.currentFrame?.playbackInfo?.recordingPath == "two")
+    }
+
     @Test func drawingASurfaceSnapsToTheKerbAndStandsOnTheGround() async throws {
         let (painter, _, _, _) = await placedPainter()
         painter.setPainting(true)
