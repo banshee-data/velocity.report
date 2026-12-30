@@ -2487,6 +2487,7 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         for comparison in [other, unnamed] {
             await session.openRecord(comparison)
             #expect(session.selectedRecordID == comparison.recordID)
+            #expect(session.drawnRecord?.captureRef == comparison.captureRef)
             #expect(session.acceptedRecord == nil)
             #expect(defaults.string(forKey: key) == second.scanID)
         }
@@ -2496,7 +2497,11 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         #expect(defaults.string(forKey: key) == second.scanID)
         await session.openRecord(other)
         #expect(session.acceptedRecord?.recordID == other.recordID)
+        #expect(session.drawnRecord?.recordID == other.recordID)
         #expect(defaults.string(forKey: key) == other.scanID)
+        session.nudge(x: 0.1)
+        #expect(session.drawnRecord == nil)
+        #expect(session.acceptedRecord == nil)
         #expect(service.uploadedHeaders.isEmpty)
     }
 

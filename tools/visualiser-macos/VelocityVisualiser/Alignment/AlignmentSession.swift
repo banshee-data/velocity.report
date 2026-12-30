@@ -376,6 +376,13 @@ struct ReferenceSummary: Equatable {
     /// it: the one clicked in the pane, the one Accept just wrote, or, on
     /// placement, the newest with a pose (this capture's own first).
     @Published private(set) var selectedRecordID: String?
+    /// The selected drawing can come from another capture. Only acceptedRecord
+    /// can authorise a lane upload.
+    var drawnRecord: Gerardus_Align_V1alpha1_RegistrationRecord? {
+        guard let selectedRecordID else { return nil }
+        return records.first { $0.recordID == selectedRecordID }
+    }
+
     private var recordHeads: [String: String] = [:]
     private var pendingReview: Gerardus_Align_V1alpha1_ReviewRegistrationRequest?
     private var pendingRefinement: Gerardus_Align_V1alpha1_ReviewRegistrationsRequest?
@@ -1416,10 +1423,7 @@ struct ReferenceSummary: Equatable {
         // In a saved-reference comparison the displayed decision must itself
         // place this recording. Never send against a previous selection.
         if savedSensorID != nil, hintPose == nil {
-            guard let selectedRecordID,
-                let selected = records.first(where: { $0.recordID == selectedRecordID }),
-                matchesOpenCapture(selected)
-            else { return nil }
+            guard let selected = drawnRecord, matchesOpenCapture(selected) else { return nil }
             return Self.acceptedRecord(
                 [selected], heads: recordHeads, captureRef: selected.captureRef, scanID: nil)
         }
