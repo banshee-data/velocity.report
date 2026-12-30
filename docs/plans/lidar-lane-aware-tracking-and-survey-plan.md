@@ -13,6 +13,11 @@ and extend the same evidence contract to walking paths once the vehicle pilot is
 
 ## Starting point
 
+The [four-survey replay](../lidar/operations/approved-survey-lane-replay-comparison.md)
+found no improvement in adherence on matched observations with approved
+lanes. Review the Embarcadero–Folsom class changes against the physical
+passages before using that association term.
+
 | Anchor   | Proposed change                                   | Existing path and evidence                                                                                                                                                                                                                                                                                                                                         |
 | -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | World    | Pin the lanes used on a recording.                | The [lane snapshot](../../internal/lidar/lanes/snapshot.go) and [projection helpers](../../internal/lidar/lanegeom/lanegeom.go) already carry lane versions and geometry. The [Columbus lane-field report](../lidar/operations/lane-field-columbus-broadway-2026-11.md) found repeatable ridges for both streets. The field records traffic support in one replay. |
