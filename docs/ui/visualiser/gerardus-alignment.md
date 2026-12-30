@@ -101,6 +101,17 @@ and latest decision again after streaming. Opening this view makes no location h
 uploads no background for automatic scoring. If the recording and scan have different
 capture references, this comparison sets no preferred scan.
 
+Two decisions can share a displayed minute, heading and position. **Records** shows
+the final eight characters of the decision ID and the first eight of the capture
+reference. Check the full decision and scan IDs in the tooltip before selecting
+between similar rows.
+
+Some saved decisions lack enough façade returns to report a percentile or slope.
+Gerardus can send these values as `NaN`. When the same statistic is missing on
+both reads, VV keeps the omission. A newly available value, changed pose or
+superseding decision still stops the reopen. Loading the reference for comparison
+does not establish that the placement passes a physical check.
+
 After a server change, explicitly open the recording on the new server. Check the displayed
 run, site and duration before using **Paint streets**. A frame mismatch calls for checking
 the selected capture and record. Leave the accepted pose in place.

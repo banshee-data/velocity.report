@@ -808,6 +808,8 @@ import SwiftUI
                                     date: .abbreviated, time: .shortened)
                             ).font(.caption2).foregroundStyle(.secondary)
                         }
+                        Text(AlignmentFormat.recordIdentity(record)).font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
                         if record.hasSummary {
                             Text(
                                 String(
@@ -825,7 +827,7 @@ import SwiftUI
                     ).clipShape(RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!record.hasPose || session.busy != nil).help(
                     record.hasPose
-                        ? "Draw this pose; accepted current scans are remembered for this clip"
+                        ? "Draw this pose. Decision \(record.recordID) · Scan \(record.scanID)"
                         : "A rejected decision carries no pose")
             }
         }
@@ -887,6 +889,12 @@ struct AlignmentRow: View {
 }
 
 enum AlignmentFormat {
+    /// Time and rounded position can coincide across captures of a site.
+    static func recordIdentity(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) -> String {
+        let capture = record.captureRef.isEmpty ? "unknown" : String(record.captureRef.prefix(8))
+        return "Decision \(record.recordID.suffix(8)) · Capture \(capture)"
+    }
+
     /// "ground p95 0.18 m · facade p75 0.16 m · slope 0.0001 · inliers 82 %".
     static func quality(_ q: Gerardus_Align_V1alpha1_FitQuality) -> String {
         var parts = [

@@ -1255,13 +1255,39 @@ struct ReferenceSummary: Equatable {
         setPose(SitePose(hypothesis.pose), source: .icp, hypothesis: hypothesis.hypothesisID)
     }
 
+    /// Gerardus reports unavailable façade statistics as NaN. Two independent
+    /// protobuf decodes then compare unequal, even for the same decision.
+    /// Compare the full records with only paired omissions made comparable.
+    nonisolated static func sameDecision(
+        _ lhs: Gerardus_Align_V1alpha1_RegistrationRecord,
+        _ rhs: Gerardus_Align_V1alpha1_RegistrationRecord
+    ) -> Bool {
+        guard lhs.recordID == rhs.recordID else { return false }
+        if lhs == rhs { return true }
+        var a = lhs
+        var b = rhs
+        if a.quality.facadeP75M.isNaN && b.quality.facadeP75M.isNaN {
+            a.quality.facadeP75M = 0
+            b.quality.facadeP75M = 0
+        }
+        if a.quality.facadeP95M.isNaN && b.quality.facadeP95M.isNaN {
+            a.quality.facadeP95M = 0
+            b.quality.facadeP95M = 0
+        }
+        if a.quality.facadeRangeSlope.isNaN && b.quality.facadeRangeSlope.isNaN {
+            a.quality.facadeRangeSlope = 0
+            b.quality.facadeRangeSlope = 0
+        }
+        return a == b
+    }
+
     /// A manual site choice may have no eye-read position. A saved decision
     /// already names both frames and a centre for the reference. Reading it
     /// must not upload the open recording's background to score a guess.
     func openRecord(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) async {
-        guard let client, let site, busy == nil, record.hasPose, records.contains(record) else {
-            return
-        }
+        guard let client, let site, busy == nil, record.hasPose,
+            records.contains(where: { Self.sameDecision($0, record) })
+        else { return }
         if reference != nil {
             guard record.pose.siteFrameID == poseFrameIDs.site,
                 record.pose.sensorFrameID == poseFrameIDs.sensor
@@ -1324,7 +1350,9 @@ struct ReferenceSummary: Equatable {
         let current = try await client.getSite(l16Token: site.l16Token)
         guard preparationEpoch == epoch else { return }
         guard current?.bundleID == stored.bundleID, current?.frame == stored.frame,
-            latest.first(where: { $0.scanID == record.scanID }) == record, records.contains(record),
+            let head = latest.first(where: { $0.scanID == record.scanID }),
+            Self.sameDecision(head, record),
+            records.contains(where: { Self.sameDecision($0, record) }),
             recordHeads[record.scanID] == record.recordID
         else {
             errorMessage = "The saved decision changed. Refresh the records and choose again."
