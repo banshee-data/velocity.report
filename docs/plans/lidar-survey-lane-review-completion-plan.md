@@ -13,7 +13,9 @@ The [crosswalk inventory](../lidar/operations/survey-crosswalk-inventory.md) tra
 
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
-before approving any of the ten proposals.
+before approving any of the ten proposals. At North Point use the
+[drive and fixed recording](../lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
+to distinguish the transient returns from the stationary frontage.
 
 ## Baseline in PR #1396
 

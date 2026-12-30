@@ -36,7 +36,7 @@ the [recording interval and combined imagery check](#does-the-paint-clear-the-ro
 | Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
 | Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                      |
 | Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                        |
-| Columbus–North Point |           2 |          13 + 8 | Resolve the shared southeast terminal and the other approaches.                            |
+| Columbus–North Point |           2 |          13 + 8 | Check [southeast and west ends](#which-north-point-stripes-repeat-on-the-drive).           |
 | Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Verify both inland spans and the waterfront access.                                        |
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
 | Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
@@ -1897,6 +1897,71 @@ returns, is still needed to resolve the release hold.
 The original capture, measured controls, source hashes and readback evidence
 are under `work/survey-registration-review-20261214/columbus-north-point` on the
 LiDAR volume.
+
+### Which North Point stripes repeat on the drive?
+
+Keep the third position on the east crossing blank.
+At station 4.30 m the mobile profile had bright ends at −3.05 to −2.58
+and 2.63 to 2.89 m, with no continuous bright interior. The
+[drive past the frontage](bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
+helps distinguish two other groups. Neither has verified ends for a new
+save. The following stations locate tests in the two recordings.
+
+Use the drive, pose and ground grid [identified here](bryant-lanes-and-frontage-review.md#frozen-inputs-for-the-north-point-drive).
+Use 735–745 s in the corrected mobile frame. Keep returns within 0.18 m of
+bilinear ground. For each approach write site XY in metres as the origin
+plus u times the first vector and w times the second. These oblique axes
+run across and along the stripes respectively.
+
+| Approach           | Origin          | Across          | Along           |
+| ------------------ | --------------- | --------------- | --------------- |
+| West North Point   | (−80, −61)      | (0.765, −0.644) | (0.988, 0.154)  |
+| Southeast Columbus | (−60, −74.5)    | (0.994, 0.090)  | (0.757, −0.653) |
+| East North Point   | (−54.2, −57.13) | (0.765, −0.644) | (0.983, 0.188)  |
+
+Use 0.05 m bins with intensity at least 68 for bright returns. Smooth
+bright and total counts separately with Gaussian standard deviation
+0.065 m across and 0.090 m along. Require more than one smoothed return,
+a majority bright and at least 0.15 m of consecutive bins. Interpolate
+the half-height crossings. Test centres at w = −1 ± 0.18 m, taking a single
+band wider than 0.40 in u within 0.45 of each test station. For ends use
+u within 0.32 of each station and scan w from −7 to 6 m. The across scan
+starts at −3 m and ends at 24 m.
+
+- **West.** Test u = 0.70, 2.68, 4.60, 6.98, 9.34, 11.50, 13.50, 15.45 and
+  17.48 m. The first five seconds supported nine centres, the last five
+  only positions 5–9. In the full pass the first three profiles broke into
+  several parts. Positions 4–9 had continuous bright runs of 3.93–4.06 m.
+  At threshold 78 only six centres survived the full pass. At 58 all nine
+  survived but position 9 extended nearly a metre farther. Check both ends
+  at the first four positions and the adjoining line at the ninth.
+- **Southeast.** Test u = −1.20, 0.76, 2.76, 4.50, 6.76, 9.05, 11.34,
+  13.60, 15.50, 17.62 and 19.69 m. All eleven centres repeated in both
+  halves. The first bright run measured 4.42 m and the eleventh 7.71 m.
+  The sixth profile broke between w = 0.31 and 1.01 m. Within 0.40–0.90 m
+  only 15/187 returns were bright in the first half and 5/23 in the second.
+  Thresholds 58 and 78 also left a break. At u = 21.80 m there were several
+  bands near the shared end. Check that junction and the break before
+  choosing the count and extent. A single equal-length group misses the
+  ends.
+
+Fit an intercept and equal pitch in u to minimise the largest perpendicular
+centre error, keeping the along vector fixed. Convert errors in u to metres
+by multiplying by the absolute determinant of the two vectors divided by
+the length of the along vector. On the full pass the best maximum error
+was about 0.21 m west and 0.23 m southeast. These are checks on one section.
+The two halves share the same drive and alignment.
+
+As a separate check, sample 54 stationary quarter-seconds at 20 s intervals
+from 20 through 1,080 s after the first packet (24,290 packets). Use the
+same ground band and station widths. On the west, for −2.90 < w < −0.50 m,
+positions 1–4 had median intensities 67, 56, 51 and 30. Each sampled only
+one or two laser channels. Position 5 gave 48 and positions 6–9 gave 81–92. On the
+southeast, within |w| < 1.88 m, all eleven medians were 76–143. At the
+shared end 82% of the returns were bright, but so were 43% at offsets
+0.67–1.10 m either side in u. This supports the presence of paint without
+settling which span owns it. No change to the two saved rows or public
+export followed.
 
 ## Embarcadero–Bryant northwest bay-side span
 
