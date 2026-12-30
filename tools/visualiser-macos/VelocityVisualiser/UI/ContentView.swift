@@ -30,6 +30,14 @@ struct ContentView: View {
         VStack(spacing: 0) {
             // Toolbar always at the top, spanning full width
             ToolbarView()
+            if appState.holdingRecording {
+                HStack {
+                    Text(
+                        "The server changed recordings. Finish or discard your edits to leave the previous view."
+                    )
+                    Button("Show new recording") { appState.showHeldRecording() }
+                }.padding(8)
+            }
 
             // Main content below toolbar
             HSplitView {

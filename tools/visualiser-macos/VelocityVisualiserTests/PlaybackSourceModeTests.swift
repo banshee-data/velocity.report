@@ -22,6 +22,101 @@ import XCTest
         return f
     }
 
+    private func recording(_ path: String, _ header: String = "", start: Int64 = 0) -> FrameBundle {
+        var f = frame(sourceMode: .vrlog, seekable: true)
+        f.playbackInfo?.recordingPath = path
+        f.playbackInfo?.recordingHeaderSHA256 = header
+        f.playbackInfo?.logStartNs = start
+        return f
+    }
+
+    private let site = AlignmentSite(
+        clipID: "old", l16Token: "808580f47", l13Token: "", description: "Columbus",
+        sensorID: "test", latitude: 37.8, longitude: -122.4)
+
+    func testExternalRecordingChangeLeavesSiteBeforeAdmittingFrame() {
+        let state = AppState()
+        let generation = state.playbackGenerationForTesting
+        state.onFrameReceived(recording("a"), generation: generation)
+        state.alignment.choose(site)
+        state.currentRunID = "previous"
+        state.runBrowserState.selectedRunID = "previous"
+        var next = recording("b")
+        next.playbackInfo?.paused = true
+        state.onFrameReceived(next, generation: generation)
+
+        XCTAssertNil(state.alignment.site)
+        XCTAssertNil(state.currentRunID)
+        XCTAssertNil(state.runBrowserState.selectedRunID)
+        XCTAssertEqual(state.currentFrame?.playbackInfo?.recordingPath, "b")
+        XCTAssertTrue(state.isPaused)
+        XCTAssertNotEqual(state.playbackGenerationForTesting, generation)
+        state.onFrameReceived(recording("a"), generation: generation)
+        XCTAssertEqual(state.currentFrame?.playbackInfo?.recordingPath, "b")
+        state.alignment.choose(site)
+        state.onFrameReceived(next)
+        XCTAssertEqual(state.alignment.site, site)
+    }
+
+    func testChangedHeaderAtSamePathAndLegacyClockChangeClearPlacement() {
+        let state = AppState()
+        state.onFrameReceived(recording("a", "first"))
+        state.alignment.choose(site)
+        state.onFrameReceived(recording("a"))
+        XCTAssertEqual(state.alignment.site, site)
+        state.onFrameReceived(recording("a", "second"))
+        XCTAssertNil(state.alignment.site)
+
+        state.enterSite(SiteContext())
+        state.onFrameReceived(recording("", start: 100))
+        state.alignment.choose(site)
+        state.onFrameReceived(recording("", start: 200))
+        XCTAssertNil(state.alignment.site)
+    }
+
+    func testHeldFrameCannotLeakAcrossAnotherConnectionOrSelection() {
+        let state = AppState()
+        state.onFrameReceived(recording("a", "first", start: 100))
+        state.alignment.choose(site)
+        state.currentRunID = "original"
+        state.followingReview.managedRunID = "original"
+        state.followingReview.auditUnsaved = true
+        state.onFrameReceived(recording("b", "second", start: 100))
+        XCTAssertTrue(state.holdingRecording)
+        state.onFrameReceived(recording("", start: 100))
+        XCTAssertTrue(state.holdingRecording)
+        XCTAssertEqual(state.currentFrame?.playbackInfo?.recordingPath, "a")
+        state.onFrameReceived(recording("a", "first", start: 100))
+        XCTAssertFalse(state.holdingRecording)
+        XCTAssertEqual(state.currentRunID, "original")
+        state.onFrameReceived(recording("b", "second"))
+        XCTAssertTrue(state.holdingRecording)
+        state.restartGRPCStream()
+        state.followingReview.auditUnsaved = false
+        state.showHeldRecording()
+        XCTAssertFalse(state.holdingRecording)
+        XCTAssertEqual(state.currentFrame?.playbackInfo?.recordingPath, "a")
+        state.onFrameReceived(recording("b", "second"))
+        XCTAssertNil(state.alignment.site)
+    }
+
+    func testSameRecordingSeekAndFirstFrameAfterDeliberateSelectionKeepSite() {
+        let state = AppState()
+        var f = recording("a", "first", start: 100)
+        state.onFrameReceived(f)
+        state.alignment.choose(site)
+        f.playbackInfo?.currentFrameIndex = 45
+        f.playbackInfo?.replayEpoch = 2
+        state.onFrameReceived(f)
+        XCTAssertEqual(state.alignment.site, site)
+        state.enterSite(SiteContext())
+        state.alignment.choose(site)
+        state.currentRunID = "new"
+        state.onFrameReceived(recording("b", "second", start: 200))
+        XCTAssertEqual(state.currentRunID, "new")
+        XCTAssertEqual(state.alignment.site, site)
+    }
+
     func testVRLogSourceModeIsReadFromTheFrame() throws {
         let state = AppState()
         state.isConnected = true

@@ -627,6 +627,41 @@ struct ServerStatusMappingTests {
         sleeper.drain()
     }
 
+    @Test func settingsLeavesThePreviousSiteEvenIfTheNewServerIsPaused() throws {
+        let sleeper = FakeSleeper()
+        let state = offlineState(defaults: freshDefaults(), sleeper: sleeper)
+        defer {
+            state.disconnect()
+            sleeper.drain()
+        }
+        let previous = state.connection.server
+        let site = AlignmentSite(
+            clipID: "old", l16Token: "808580815", l13Token: "", description: "Howard",
+            sensorID: "test", latitude: 37.78, longitude: -122.41)
+        state.alignment.choose(site)
+        state.currentRunID = "old"
+        state.followingReview.managedRunID = "old"
+        state.followingReview.auditUnsaved = true
+
+        let same = try VelocityReportSettings.apply(
+            url: previous.urlDescription, streamPort: String(previous.streamPort), to: state
+        ).get()
+        #expect(same == previous)
+        #expect(state.alignment.site == site)
+        let blocked = VelocityReportSettings.apply(url: "example.org", streamPort: "", to: state)
+        #expect(blocked == .failure(.unfinishedReview))
+        #expect(state.connection.server == previous)
+        #expect(state.currentRunID == "old")
+        #expect(state.connectionAttempts == 0)
+
+        state.followingReview.auditUnsaved = false
+        _ = try VelocityReportSettings.apply(url: "example.org", streamPort: "", to: state).get()
+        #expect(state.connectionAttempts == 1)
+        #expect(state.currentFrame == nil)
+        #expect(state.alignment.site == nil)
+        #expect(state.currentRunID == nil)
+    }
+
     @Test func settingsApplyParsesFirstAndAppliesOnce() async throws {
         let store = freshDefaults()
         let sleeper = FakeSleeper()
