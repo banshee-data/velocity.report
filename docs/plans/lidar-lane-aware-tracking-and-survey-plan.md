@@ -32,6 +32,12 @@ Use one observed lifecycle peak for the number and box speed tier from the first
 frame, including on direct seeks and loops. Keep the short trail's time-varying speed legible
 as motion history. Publish a stable road-user class only when the track's evidence supports it.
 
+The [offline lane visit audit](../lidar/operations/grey-box-lane-visit-audit.md)
+checked whether an existing car label could explain grey boxes elsewhere
+on the same ID. Review physical identity through interruptions before
+borrowing later measurements. A continuous lane match alone cannot
+distinguish a car from a cyclist.
+
 ## Import lanes once per recording
 
 When Gerardus is reachable, use the existing operator pull or painter snapshot to import

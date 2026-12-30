@@ -1272,6 +1272,7 @@ PYTHON_TEST_PATHS = \
 	tools/route-slam/test_route_slam.py \
 	tools/route-slam/test_sensor_clock.py \
 	tools/s2-archive/test_audit_survey_boxes.py \
+	tools/s2-archive/test_lane_car_recall.py \
 	tools/s2-archive/test_backfill_track_peaks.py \
 	tools/s2-archive/test_export_static_pcaps.py \
 	tools/s2-archive/test_publish_scenes.py \
