@@ -145,6 +145,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Site location correction  | [Broadway at Franklin](operations/broadway-franklin-location-correction.md)                        |
 | Label set migration       | [operations/annotation-label-set-migration.md](operations/annotation-label-set-migration.md)       |
 | Per-frame evaluation      | [operations/per-frame-evaluation.md](operations/per-frame-evaluation.md)                           |
+| Grey boxes in lanes       | [Lane visit audit](operations/grey-box-lane-visit-audit.md)                                        |
 | Approved lane replay      | [Four-survey comparison](operations/approved-survey-lane-replay-comparison.md)                     |
 | Survey lane approvals     | [Survey lane approval review](operations/survey-lane-approval-review.md)                           |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
