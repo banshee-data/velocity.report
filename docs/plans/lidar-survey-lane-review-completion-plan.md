@@ -11,6 +11,11 @@ and ship verified changes in site batches.
 
 The [crosswalk inventory](../lidar/operations/survey-crosswalk-inventory.md) tracks marked pedestrian crossings and their own source and placement evidence. A lane review and a crossing review each keep their own disposition.
 
+For Laguna–Eddy, California–Lyon–Baker, Broadway–Franklin and Franklin–McAllister,
+check [the cost of shortening the recording](../lidar/operations/survey-end-motion.md#what-would-a-cut-cost-over-the-full-recording)
+before reusing a lane window. Recheck both ends, the source fingerprint and
+the observed passages against the exact interval proposed for publication.
+
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
 before approving any of the ten proposals. At North Point use the
