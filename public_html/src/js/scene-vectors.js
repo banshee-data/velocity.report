@@ -15,7 +15,7 @@ import { SCENE_COLOURS } from "./scene-colours.js";
 // can be tested under Node without WebGL.
 
 import * as THREE from "../vendor/three/three.module.js";
-import { horizonBasis } from "./scene-horizon.js";
+import { createGroundSurface, horizonBasis } from "./scene-horizon.js";
 import {
   savedLaneStrokes,
   savedLaneStyleEnabled,
@@ -321,6 +321,20 @@ export function vectorLayers(collection) {
         }
       : null,
   }));
+}
+
+/**
+ * Paint fixes both horizontal sensor coordinates. Projecting along true
+ * vertical also changes those coordinates on a tilted scanner. Sample the
+ * terrain in sensor axes instead, indexing it only when paint is requested.
+ */
+export function createCrosswalkHeight(ground) {
+  let surface;
+  return (x, y) => {
+    if (surface === undefined)
+      surface = createGroundSurface(ground, horizonBasis());
+    return surface?.heightAt(toSceneX(x), toSceneZ(y)) ?? null;
+  };
 }
 
 /** White paint strokes in sensor metres, sampled along the survey surface. */

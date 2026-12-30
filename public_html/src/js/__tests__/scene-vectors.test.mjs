@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { horizonBasis } from "../scene-horizon.js";
 
 import {
+  createCrosswalkHeight,
   createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
@@ -30,6 +31,38 @@ const square = (z = -2.5) => [
   [0, 2, z],
   [0, 0, z],
 ];
+
+test("crosswalks keep sensor XY and sample the tilted road under both edges", () => {
+  // The road is z = 0.16 y + 0.05 x. Its height changes along and across
+  // the stripe, and the sensor's flat ground estimate lies well below it.
+  const height = createCrosswalkHeight({
+    positions: [
+      [0, 0, 0],
+      [8, 0, 0.4],
+      [8, 10, 2],
+      [0, 10, 1.6],
+    ],
+    indices: [0, 1, 2, 0, 2, 3],
+  });
+  const paint = createCrosswalkPaint(
+    [[1, 4, 7, 4, 0.6]],
+    (x, y) => height(x, y) ?? -5.47,
+  );
+  const points = paint.geometry.getAttribute("position");
+  assert.equal(points.count, 14);
+  for (let i = 0; i < points.count; ++i) {
+    const x = 1 + Math.floor(i / 2);
+    const y = i % 2 ? 4.3 : 3.7;
+    assert.equal(points.getX(i), x);
+    assert.ok(Math.abs(points.getZ(i) + y) < 1e-6);
+    assert.ok(Math.abs(points.getY(i) - (0.16 * y + 0.05 * x + 0.06)) < 1e-6);
+  }
+  assert.equal(height(0, 0), 0);
+  assert.equal(height(4, -2), null);
+  assert.equal(createCrosswalkHeight(null)(0, 0), null);
+  paint.geometry.dispose();
+  paint.material.dispose();
+});
 
 test("crosswalk strokes keep their width and follow the ground between endpoints", () => {
   const mesh = createCrosswalkPaint([[0, 0, 3, 0, 1]], (x, y) => x + y);
