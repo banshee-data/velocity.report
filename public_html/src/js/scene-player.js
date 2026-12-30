@@ -1784,6 +1784,7 @@ export async function mountScenePlayer({
   let hadSceneryOutline = false;
   let transitOwnsDrawing = false;
   const cameraDebug = ui.cameraDebug;
+  let crossingInspection;
   const debugElevation = cameraDebug?.querySelector("[data-camera-elevation]");
   const debugDistance = cameraDebug?.querySelector("[data-camera-distance]");
   const debugPosition = cameraDebug?.querySelector("[data-camera-position]");
@@ -1858,7 +1859,13 @@ export async function mountScenePlayer({
     setRoadMarkingsOverImagery(lanes, hadSceneryOutline);
     if (surveyLaneGroup)
       setRoadMarkingsOverImagery(surveyLaneGroup.children, hadSceneryOutline);
-    setRoadMarkingsOverImagery([crosswalkPaint], hadSceneryOutline);
+    setRoadMarkingsOverImagery(
+      [crosswalkPaint],
+      crossingInspection?.overImagery(
+        sceneryVisible,
+        crosswalkPaint?.visible,
+      ) ?? sceneryVisible,
+    );
     renderer.render(scene, renderedCamera);
     if (cameraDebug?.open)
       updateCameraDebug(
@@ -3250,12 +3257,6 @@ export async function mountScenePlayer({
   };
 
   if (cameraDebug && !capture && !ui.fixedCamera) {
-    const select = cameraDebug.querySelector("[data-crosswalk-view]");
-    if (select)
-      teardown.onDispose(() => {
-        delete select.dataset.crosswalkFocus;
-        select.hidden = true;
-      });
     function useSurveyCamera() {
       setFlying(false);
       if (sceneryCamera && sceneryCamera.mode !== "aerial") {
@@ -3264,8 +3265,10 @@ export async function mountScenePlayer({
       }
       markPreset(null);
     }
-    mountCrosswalkView({
-      select,
+    crossingInspection = mountCrosswalkView({
+      select: cameraDebug.querySelector("[data-crosswalk-view]"),
+      overlay: cameraDebug.querySelector("[data-crosswalk-overlay]"),
+      markDirty,
       crossings: savedCrosswalks,
       on,
       requestedId: ui.requestedCrosswalk,
@@ -3286,6 +3289,7 @@ export async function mountScenePlayer({
         setCameraView(openingView);
       },
     });
+    if (crossingInspection) teardown.onDispose(crossingInspection.dispose);
   }
 
   if (ui.presets) {

@@ -172,10 +172,10 @@ The Google renderer uses a spread of supported lane stations as visual controls.
 loaded mesh within four metres either side of each control, filters steep faces and requires a
 consistent offset across at least 60% of the controls, with a minimum of five. It applies the
 height correction to the scenery render group in memory. Lane and replay data use the survey
-frame. With imagery visible, the solid lane marks, direction arrows and crosswalk paint draw
-over the scenery at their survey positions. The **Lane geometry** and **Crosswalk markings**
-switches continue to control their respective overlays. Approved time windows still apply to
-the survey lanes.
+frame. In the overview with imagery visible, the solid lane marks, direction arrows and
+crosswalk paint draw over the scenery at their survey positions. The **Lane geometry** and
+**Crosswalk markings** switches continue to control their respective overlays. Approved
+time windows still apply to the survey lanes.
 The **Developer alignment** panel shows whether the imagery found a usable fit and how many
 controls matched. Each fit is specific to a loaded set of tiles and a camera view.
 
@@ -265,6 +265,18 @@ In **Layers**, switch **Crosswalks** off and on without moving the camera. Turn 
 trails or lanes if they cover an end. A survey without paint has no crossing controls.
 An editor’s temporary changes do not move the saved camera target.
 
+With scenery visible, framing a crossing lets nearer surfaces hide the paint. Tick
+**Show paint through scenery** to compare the whole paint layer from the same camera.
+The choice follows the selected crossing between Overhead and Oblique. Selecting a
+different crossing clears it. **Return to sensor** restores the overview, where paint
+draws over scenery. Hiding the paint or the scenery hides the comparison control.
+
+A difference between views can come from an obstruction or from the two road surfaces
+having different heights. Check the [survey ground](../lidar/operations/survey-crosswalk-inventory.md#does-any-paint-go-under-the-survey-surface)
+and independent observations before deciding where an end belongs. Neither view
+changes the saved geometry. The lane lines and vehicle trails keep their foreground
+display in both views.
+
 For the six stripes on the south-east bay side at Bryant, use
 `/surveys/embarcadero-bryant/?debug=true&replay-source=published&replay-paused=1&replay-time=533&crosswalk=gms%3A01M9X9X2GD5YHB6JT3Q7W13CH4&crosswalk-view=oblique#evidence`.
 Use the feature ID in the displayed export. On Marina’s historical layer this differs from
@@ -321,11 +333,22 @@ saved images above show only the survey layers. I retained no Google imagery.
 At North Point and Lombard–Broderick the public player offered neither **Frame a crossing…**
 nor **Crosswalks**. The three spans in the local previews remain unpublished.
 
-The player draws paint over the scenery. A visible stripe can therefore appear in front
-of an obstruction. The offsets call for checks against dated observations and independent
-fixed controls before moving any paint. Use the
+That build drew paint over the scenery even in close views. A visible stripe
+could therefore appear in front of an obstruction. The offsets call for checks against
+dated observations and independent fixed controls before moving any paint. Use the
 [measured surface checks](../lidar/operations/survey-crosswalk-inventory.md#does-any-paint-go-under-the-survey-surface)
 for height.
+
+### Checking the obstruction control
+
+On 30 December 2026 I repeated the southwest Folsom and west Laguna views in the local
+survey player, paused at 65 s and 22 s respectively. The scenery fixture placed an opaque
+box, 3.3 m square and 2.7 m high, across part of each group. The browser used the published
+survey vectors and no external imagery. In Oblique, the box hid the overlapping parts of
+the stripes. **Show paint through scenery** revealed them without moving the camera.
+I also checked the Laguna group from Overhead, changed spans at Folsom, turned the fixture
+off and returned to the sensor. The comparison control followed the selected span and the
+two layers. This checks the drawing order. It cannot resolve either physical placement.
 
 ## Configuration and quotas
 
