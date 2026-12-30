@@ -156,6 +156,8 @@ The two December surveys without public scenes are covered in the
 The [December drive](bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
 favours Union–Fillmore. The new Broadway starting point still failed registration.
 Both surveys remain on hold.
+The [side view at Union](bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage)
+leaves the low corner of parcel `SF0540018` unresolved.
 
 ### What was visible in the browser?
 

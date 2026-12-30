@@ -1497,3 +1497,102 @@ Broadway run `c6b6178e-0cb2-4d6a-bd36-95c64b42c92a` starts at
 The native replay includes another 50 background frames. The Visualiser build
 used `d375370784d3ea6d65a08e5c3eac00c3592c8aa7`, the same tree as
 `5da9c91e444af8086b7fb385e094294f91ee617f`.
+
+## Does the side view settle the Union frontage?
+
+**Keep the corner of parcel `SF0540018` on the field list.** On 30 December 2026
+I followed the [61 assigned returns on `z3`](#do-the-union-boxes-contain-returns-inside-the-footprint)
+from the drive into the site and a second, tilted departure. The departure gives
+a view 28° round the corner. Its apparent agreement with the neighbourhood
+deteriorates at the height of the disputed returns. A ray passing through this
+region could miss a post or pass through glazing.
+
+Check the [0.49 m of rounded frontage](#where-do-the-sightlines-meet-the-mapped-outline)
+from 0.19 to 1.04 m above the mapped base at the Fillmore candidate. Include
+the adjoining surfaces and the actual kerb and ground level in the same survey.
+This is a search area. Neither the wall position nor the recording location
+has been accepted.
+
+### How much of the corner can each pass see?
+
+The table uses forward trajectories. The angle is the change in viewing direction
+to the mean of the 61 returns, relative to the fixed sensor. The two medians are
+distances in metres from repeated fixed points to the nearest mobile return.
+The second uses only points at the disputed heights. The last two columns count
+how many of the 61 returns have a nearby beam continuing another 1–35 m. Multiple
+points can share a beam. None of these counts measures independent vehicles.
+
+| Drive and index | Route time (s) |  Angle | Local median | Low median | Within 10 cm | Within 5 cm |
+| --------------- | -------------: | -----: | -----------: | ---------: | -----------: | ----------: |
+| Steiner 1160    |   2,885.972244 |  5.57° |        0.130 |      0.232 |           61 |          19 |
+| Steiner 1200    |   2,889.972245 |  4.48° |        0.090 |      0.107 |           57 |           0 |
+| Steiner 1240    |   2,893.972247 |  4.45° |        0.107 |      0.145 |           60 |           0 |
+| Steiner 1280    |   2,897.972638 |  5.15° |        0.107 |      0.111 |           57 |          55 |
+| Steiner 1320    |   2,902.072437 |  8.58° |        0.122 |      0.224 |           61 |          40 |
+| Steiner 1360    |   2,906.072875 |  3.35° |        0.177 |      0.358 |           61 |          60 |
+| Tilted 140      |      14.881294 |  4.16° |        1.491 |      1.161 |           13 |          13 |
+| Tilted 160      |      16.981210 |  4.02° |        0.419 |      0.447 |           25 |           5 |
+| Tilted 180      |      18.980828 | 28.10° |        0.143 |      0.673 |           17 |           7 |
+| Tilted 200      |      20.980733 | 57.71° |        0.730 |      1.312 |            0 |           0 |
+
+At 10 cm, 57 members had a longer sightline in all six arrival sweeps. These
+views are close to the fixed direction. Two lose all matches at 5 cm. At index
+180 on departure only 10 distinct beams account for 17 members. Of the 890 low
+comparison points just 260 had a neighbour within 0.20 m. At 200 no candidate
+beam passed within 10 cm, even before testing for a longer range. Missing coverage
+does not tell us whether the wall is solid.
+
+Repeating the calculation with the reverse trajectories gave the same 10 cm
+member counts except at index 180, which rose to 18. The local median there
+changed from 0.143 to 0.144 m. Both directions use the same observations.
+Occlusion, sampling and relative placement all affect the distances. This check
+cannot distinguish those effects or provide independent site control.
+
+### Repeating the side-view check
+
+Use the [December inputs](#inputs-for-the-linked-drive) and the first saved
+sweep of `preceding` for the tilted departure. The two links match the Union
+recording at 98.57% and 63.83% respectively. Use indices in the accepted rotation
+arrays. The sweeps are a targeted sample from the approaches, selected after
+checking visibility. Keep each trajectory within its own continuous leg.
+The drives use separate elapsed clocks.
+
+1. Use `stream.points` and the interpolation in `probe.sample_cloud` for the
+   sampled rotations. Interpolate each beam origin between the same two sensor
+   positions, using the channel firing time clamped to the rotation. Apply the
+   motion relative to the linked sweep and then the link to the fixed sensor.
+2. Use the upright reference basis and height from the Steiner end link to
+   select returns in both clouds. Keep 3–40 m range and 0.6–12 m above the
+   reference plane. Exclude a horizontal radius of 6 m around the mean of the
+   61 members. Use the 0.20 m lattice on the remaining sensor coordinates and
+   `links.align` from zero residual translation and yaw against `links.surfaces`
+   of the persistent Union scan. Apply the correction to both origins and points.
+3. For the local comparison use 480 s points 1–5 m horizontally from the mean
+   with a 960 s neighbour within 5 cm in 3D. This gives 3,060 points, of which
+   890 fall between the lowest and highest member in sensor Z. Count the nearest
+   neighbour once per fixed point. These comparisons share surfaces and need
+   no site transform after the original member selection.
+4. For each member, project onto each beam from its interpolated origin. Keep
+   positive projections within the stated perpendicular tolerance and endpoints
+   at least 1 m and at most 35 m farther along the beam. Count a member once
+   per sweep and tolerance.
+
+The [frozen fixed scans](#repeating-the-comparison) and
+[persistent Union fit](#frozen-december-inputs-and-poses) are unchanged.
+Use the `december`, `road-motion` and `links` JSON files in
+`config/experiments/route-slam/` and the
+named functions in `tools/route-slam/` at `a475318d1b389bd139c1ac50ec77ad474e091cc4`.
+I checked these against the local implementation used for the comparison. The
+sweep decoder, interpolation, lattice and alignment agree. The departure used
+capture `2026-12-10T021706Z-673e40cf-ffd4-485e-b16a-3b681355fedb`.
+These are the additional SHA-256 fingerprints.
+
+| Input                                      | SHA-256                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| Packet-verified member archive, key `z3`   | `4e335747e40162c5026f4010070d5e84c4d5b7e67c5e4d055514480de084b1b1` |
+| Steiner raw trajectory and sweeps          | `91da07611b2be7e85692660c2c9889b2e0b20ae39a38fee9321fcbe0050cd684` |
+| Tilted departure raw trajectory and sweeps | `175e03d18055ed5aea737f43f9fecaee5e5f6dd9feca0e0896fe1cb5237d6a30` |
+| Tilted departure start link                | `e948d5193ac4c0b76a87d5cc7c510cff4fe0de639ffc69a0ce5aa62c53694754` |
+| Departure part 1                           | `58c701661593832e6a923c1a91743d3eada8a825500e72b1a7bcf4f4cc66f54b` |
+| Departure part 2                           | `27464e9b0d0c61502c5047f958f38038909af24374a7bf5412d69c1cad386e21` |
+| Departure part 3                           | `3a540aecf3c044020c064451b074a636bbd19b5ecc45e7abe00c3d007db590b1` |
