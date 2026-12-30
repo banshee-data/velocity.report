@@ -2055,6 +2055,26 @@ body:has(.sv-shell) {
   justify-content: space-between;
   gap: 12px;
 }
+.scene-camera-debug select {
+  display: block;
+  margin-top: 8px;
+  max-width: min(13rem, 45vw);
+  padding: 4px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface, #101820);
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+}
+.scene-camera-debug select[hidden] {
+  display: none;
+}
+/* Keep the map, chart and floating trace off the ends of a framed crossing.
+   The layer switches, playback controls and imagery attribution stay visible. */
+.sv-lens--scene:has(.scene-camera-debug [data-crosswalk-focus])
+  :is(.sv-flight-map-slot, .sv-lens__side, .stop-review__trace) {
+  display: none;
+}
 .scene-camera-debug dd {
   margin: 0;
 }

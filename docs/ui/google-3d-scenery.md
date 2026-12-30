@@ -252,6 +252,57 @@ Applying a larger blanket height adjustment would also move the surrounding scen
 the affected approaches and camera poses before using a site-specific correction. The dashed
 guide identifies the lane path where the mesh covers the solid mark.
 
+## Framing a saved crossing
+
+A survey can have more than one crossing on the same approach. To see the whole of one span,
+open the survey with `?debug=true&replay-source=published#evidence`. In **Camera** choose
+**Frame a crossing…**, then **Overhead** or **Oblique** under the span’s name.
+The camera centres on the saved stripes. Its distance allows for the outer edges, the slope
+of the survey surface and the narrower dimension of the window. **Return to sensor**
+restores the opening view. The map and chart move out of the way while a crossing is selected.
+
+In **Layers**, switch **Crosswalks** off and on without moving the camera. Turn off the boxes,
+trails or lanes if they cover an end. A survey without paint has no crossing controls.
+An editor’s temporary changes do not move the saved camera target.
+
+For the six stripes on the south-east bay side at Bryant, use
+`/surveys/embarcadero-bryant/?debug=true&replay-source=published&replay-paused=1&replay-time=533&crosswalk=gms%3A01M9X9X2GD5YHB6JT3Q7W13CH4&crosswalk-view=oblique#evidence`.
+Use the feature ID in the displayed export. On Marina’s historical layer this differs from
+the replacement row in Gerardus. A missing or ambiguous ID leaves the opening view alone.
+Selecting the published recording explicitly avoids switching to a paired diagnostic replay.
+
+### Crossing display checks on 29 December 2026
+
+I inspected both views for each of the following 22 spans. The local viewer used the survey
+assets at `f7db1c6e7`, the proposed controls and the published recording. North Point and
+Lombard–Broderick used local previews with only the crossing layer added. The
+[revision list](../lidar/operations/survey-crosswalk-inventory.md#saved-revisions-and-public-paint)
+identifies the 19 public spans and the three held ones.
+
+| Survey               | Replay (s) | Approaches in menu order, with stripe counts  |
+| -------------------- | ---------: | --------------------------------------------- |
+| Embarcadero–Bryant   |        533 | NW bay 4, west 11, SE bay 6                   |
+| Embarcadero–Broadway |         65 | SE bay 9, west 12, NW inland 7                |
+| Embarcadero–Folsom   |         65 | NW bay 7, SE bay 9, NW inland 4, southwest 9  |
+| Hyde–O’Farrell       |         65 | West 9, north 8, south 9                      |
+| Lombard–Laguna       |         22 | North 6, east 14, south 6, west 14            |
+| Marina–Broderick     |         65 | Broderick 7, Marina 12                        |
+| Columbus–North Point |   1086.873 | NW 13, east 8 with the break after stripe two |
+| Lombard–Broderick    |      0.608 | North 8                                       |
+
+The local evidence set has 44 survey-only views at 1,265 × 712 pixels. Each file uses
+`<survey-slug>-<zero-based menu index>-<overhead or oblique>.jpg`. The local index pairs
+each image with its feature, saved revision and checksum. After these views I detached the
+temporary framing mesh from the drawing path. With paint hidden I checked that moving
+between all three Bryant spans left the stripes hidden. Restoring the layer showed six
+stripes on the south-east span. A stale link at Ashbury–Downey left the sensor view intact.
+
+The local imagery request returned HTTP 400. These checks cover framing, visible spacing
+and overlay occlusion with imagery off. The [earlier imagery checks](../lidar/operations/survey-crosswalk-inventory.md#what-was-visible-in-the-browser)
+covered whole scenes. A focused comparison with live imagery remains open. Use the
+[measured surface checks](../lidar/operations/survey-crosswalk-inventory.md#does-any-paint-go-under-the-survey-surface)
+for height and independent fixed controls for physical placement.
+
 ## Configuration and quotas
 
 After human approval for live API use, have the project owner enable billing and Map Tiles API

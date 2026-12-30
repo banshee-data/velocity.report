@@ -369,6 +369,7 @@ layout: survey.njk
             <div><dt>Elevation</dt><dd data-camera-elevation></dd></div>
             <div><dt>Distance</dt><dd data-camera-distance></dd></div>
           </dl>
+          <select data-crosswalk-view aria-label="Frame a saved crossing" hidden></select>
         </details>
 
         <p id="scene-loading" class="scene-stage__overlay">Loading scene…</p>
@@ -536,8 +537,8 @@ layout: survey.njk
             <span>Lane geometry</span>
           </label>
           {% endif %}
-          {% if sceneId == "marina-broderick" %}
-          <label class="scene-switch">
+          {% if view.hasVectors or sceneId == "marina-broderick" %}
+          <label class="scene-switch" hidden>
             <input type="checkbox" id="scene-crosswalks" role="switch" checked>
             <span class="scene-switch__track" aria-hidden="true"></span>
             <span>Crosswalks</span>

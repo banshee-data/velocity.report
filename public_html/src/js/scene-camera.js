@@ -545,6 +545,19 @@ export function createSceneCamera({
       return [basis.up[0], -basis.up[2], basis.up[1]];
     },
     frame,
+    // Fit a sphere in the narrower field of view. Preserve the survey home
+    // and orbit limits so the operator can return to the sensor.
+    frameSphere({ point, radius, azimuth, polar }) {
+      const halfFov = Math.atan(
+        Math.tan(deg(camera.fov) / 2) * Math.min(1, camera.aspect || 1),
+      );
+      target.set(...point);
+      state.azimuth = deg(azimuth);
+      state.polar = deg(polar);
+      state.distance = (radius * 1.25) / Math.sin(halfFov);
+      state.levelOrbit = true;
+      apply();
+    },
     applyPreset,
     orbitRadius(view) {
       const polar = Math.min(

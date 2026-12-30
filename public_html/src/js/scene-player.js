@@ -23,6 +23,7 @@ import {
   SceneSession,
   SceneError,
 } from "./scene-reader.js";
+import { crossingView, mountCrosswalkView } from "./scene-crosswalk-view.js";
 import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
 import { createTimelineStrip } from "./scene-timeline.js";
@@ -1736,19 +1737,18 @@ export async function mountScenePlayer({
     : null;
   function buildCrosswalks(strokes) {
     if (!strokes?.length) return null;
-    const mesh = createCrosswalkPaint(
+    return createCrosswalkPaint(
       strokes,
       (x, y) =>
         surveyGrounding?.onGround([toSceneX(x), groundY, toSceneZ(y)])[1] ??
         groundY,
     );
-    scene.add(mesh);
-    return mesh;
   }
+  const savedCrosswalks = authoritativeCrosswalks ?? ui.fallbackCrosswalks;
   let crosswalkPaint = buildCrosswalks(
-    authoritativeCrosswalks?.flatMap(({ paint = [] }) => paint) ??
-      ui.crosswalkPaint,
+    savedCrosswalks?.flatMap(({ paint = [] }) => paint) ?? ui.crosswalkPaint,
   );
+  if (crosswalkPaint) scene.add(crosswalkPaint);
   const crosswalkLabel = ui.crosswalkToggle?.closest("label");
   if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
   function updateCrosswalkVisibility() {
@@ -3249,6 +3249,45 @@ export async function mountScenePlayer({
     syncUI();
   };
 
+  if (cameraDebug && !capture && !ui.fixedCamera) {
+    const select = cameraDebug.querySelector("[data-crosswalk-view]");
+    if (select)
+      teardown.onDispose(() => {
+        delete select.dataset.crosswalkFocus;
+        select.hidden = true;
+      });
+    function useSurveyCamera() {
+      setFlying(false);
+      if (sceneryCamera && sceneryCamera.mode !== "aerial") {
+        setSceneryCameraMode("aerial");
+        if (ui.scenery?.cameraSelect) ui.scenery.cameraSelect.value = "aerial";
+      }
+      markPreset(null);
+    }
+    mountCrosswalkView({
+      select,
+      crossings: savedCrosswalks,
+      on,
+      requestedId: ui.requestedCrosswalk,
+      requestedView: ui.requestedCrosswalkView,
+      frame(span, mode) {
+        const view = crossingView(
+          buildCrosswalks(span.paint),
+          mode,
+          northAzimuthDeg,
+        );
+        if (!view) return false;
+        useSurveyCamera();
+        sceneCamera.frameSphere(view);
+        return true;
+      },
+      reset() {
+        useSurveyCamera();
+        setCameraView(openingView);
+      },
+    });
+  }
+
   if (ui.presets) {
     ui.presets.replaceChildren();
     for (const vantage of vantages) {
@@ -3657,6 +3696,7 @@ export async function mountScenePlayer({
         crosswalkPaint.material.dispose();
       }
       crosswalkPaint = buildCrosswalks(strokes);
+      if (crosswalkPaint) scene.add(crosswalkPaint);
       if (crosswalkLabel) crosswalkLabel.hidden = !crosswalkPaint;
       updateCrosswalkVisibility();
       markDirty();
