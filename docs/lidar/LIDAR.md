@@ -148,6 +148,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Grey boxes in lanes       | [Lane visit audit](operations/grey-box-lane-visit-audit.md)                                        |
 | Approved lane replay      | [Four-survey comparison](operations/approved-survey-lane-replay-comparison.md)                     |
 | Survey lane approvals     | [Survey lane approval review](operations/survey-lane-approval-review.md)                           |
+| Survey end movement       | [Rotation checks and affected speed peaks](operations/survey-end-motion.md)                        |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
 | Recording-use guard plan  | [../plans/lidar-recording-use-guard-plan.md](../plans/lidar-recording-use-guard-plan.md)           |
 | Headway report oracle     | [operations/headway-report-oracle.md](operations/headway-report-oracle.md)                         |

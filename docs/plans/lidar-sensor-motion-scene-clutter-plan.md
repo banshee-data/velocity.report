@@ -295,6 +295,9 @@ Scott fit as the reference.
 
 ### Item 4: pose census and boundary trim (X1 with X5)
 
+The [eight-recording end check](../lidar/operations/survey-end-motion.md) gives four candidate
+boundaries, the IDs affected and the peak tables to review before changing an export.
+
 **Summary:** An epoch table for every December clip and corpus placement, and trimmed bounds where
 an independently reviewed pickup or set-down falls inside a clip.
 
