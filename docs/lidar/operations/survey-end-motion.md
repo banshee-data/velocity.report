@@ -509,3 +509,73 @@ exposure of the background model to the disturbed end. For a replay that
 must exclude that influence, limit **both** passes to the stable interval.
 Recheck the resulting tracks, background, trails, lane windows, full-rate
 peaks, vehicle counts and both map views before release.
+
+## Did the scanner move at California–Steiner?
+
+**Yes, within the published interval.** This is the December recording at
+Steiner, separate from the September California–Lyon–Baker survey above.
+The [south crossing](survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
+is saved on Arrow. Keep the publication decision open.
+
+I repeated the [150-rotation check](#how-to-repeat-the-check) using the
+[California–Steiner inputs](survey-crosswalk-inventory.md#inputs-for-the-three-comparisons)
+and Arrow decision `gms:01M9E0B4NY2YT39D6DM2T8ZZY3`. All 27,002 UDP
+payloads from sequence 9,316,248 to 9,343,249 matched the original departure
+file, part 12. Use the packet at the rotation stamp plus 54,670 ns for
+these windows, even where buffered packets arrive in a burst. Fit on
+292 ground and 255 and 427 upright controls. Hold out 145, 175 and 178.
+
+The first sustained warning was frame 80749 at 1309.810992 s from the
+first rotation, or 1269.808009 s on the web. Frame 80762 ended the run
+with a 0.383 m shift and 2.823° turn relative to the baseline. The share
+of held-out controls meeting both tolerances fell to 14.48%, 3.43% and
+17.42% at the fixed pose. The fitted change gave 69.66%, 100% and 100%.
+This is evidence of movement relative to stationary surfaces. It cannot
+recover vehicle speeds during the movement.
+
+I checked the archived VRLOG in VelocityVisualiser at displayed indices
+13,123 and 13,155 of 13,155. These correspond to data frames 80730 and 80762. At [1269.708062 s](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=1269.708062#evidence)
+the public aerial view showed three vehicles. At the
+[last frame](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=1271.109245#evidence)
+the overhead view showed 13. Several boxes overlap near the kerb.
+The underlying frame has nine observed and four coasted vehicle labels.
+
+All 12,711 public frame IDs and times match the native index after skipping
+400 rotations and allowing for the 44 background entries. Use stride one.
+The 22 compressed chunks and timeline matched
+`0514a25ccafeeadf4f928dc01e281779cb61aad2`. The timeline SHA-256 is
+`42ce2bc466f71ee81b0239461e6c4234cbbb54e91eaa6df56535d6b80ac525d4`.
+
+| First excluded frame      | Exclusive Unix ns   | Web kept / excluded | Shared IDs / only after | Shared replay peaks / only after | Shared histogram IDs / only after |
+| ------------------------- | ------------------- | ------------------: | ----------------------: | -------------------------------: | --------------------------------: |
+| 80749, warning            | 1796696623233172330 |         12,697 / 14 |                 37 / 58 |                            8 / 5 |                             2 / 0 |
+| 80711, five-second margin | 1796696619432679330 |         12,659 / 52 |                 16 / 84 |                           4 / 10 |                             2 / 0 |
+
+For each ID shared across the warning and present in
+`replay_vehicle_peaks_mps`, compare the published peak with the maximum
+`spd` before the warning. Keep all labels for the ID and omit coasted
+samples. Seven of eight reached a higher maximum in the final 14 frames.
+
+| ID    | Before (m/s) | Published (m/s) | In histogram |
+| ----- | -----------: | --------------: | ------------ |
+| `345` |         3.33 |            5.28 | Yes          |
+| `37m` |         1.81 |            2.02 | No           |
+| `37n` |         3.75 |            3.75 | Yes          |
+| `37u` |         1.48 |            1.95 | No           |
+| `37v` |         0.90 |            1.28 | No           |
+| `37w` |         0.12 |            1.08 | No           |
+| `38c` |         0.00 |            1.61 | No           |
+| `38e` |         0.00 |            1.49 | No           |
+
+A zero can precede the first speed estimate. None of these differences
+establishes the physical speed. At the earlier boundary `345` peaks at
+only 1.96 m/s in the retained observations. Review the complete passage
+before choosing a cut. Recompute replay colours and the 506-track histogram
+from the accepted interval, including eligibility checks.
+
+Of the final 96 observed vehicle samples from the warning onwards, five
+boxes on `37w` and `395` intersect the 0.50 m inset. No observed trail
+point does. Either boundary leaves **4,009 observed box hits and 3,526
+observed trail hits** against Arrow buildings. The earlier boundary also
+removes one predicted box and trail hit on `351`. Check the low frontages
+separately. Neither cut was applied.
