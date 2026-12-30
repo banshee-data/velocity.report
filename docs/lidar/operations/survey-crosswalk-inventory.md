@@ -85,6 +85,44 @@ exactly. Its footprint vertices agreed within 2 × 10⁻¹⁴ m. The served
 `e47cf7088e06e90207a6772898bd7529643c64fefd2f9d934c24511c1c31595c`.
 The historical rendering proves repeatability at the original pose only.
 
+### Does any paint go under the survey surface?
+
+**All 192 stripes stayed above the exported ground.** Check this in the player’s
+survey frame, using its own terrain triangles. The 29 held stripes use the same
+exported ground in a local preview. Google imagery plays no part in this test.
+
+| Survey               | Stripes | Paint triangles | Intersections | Vertical gap (mm) |
+| -------------------- | ------: | --------------: | ------------: | ----------------: |
+| Columbus–North Point |      21 |             242 |         1,251 |             32–75 |
+| Embarcadero–Broadway |      28 |             362 |         1,675 |             49–96 |
+| Embarcadero–Bryant   |      21 |             250 |         1,115 |             54–66 |
+| Embarcadero–Folsom   |      29 |             362 |         1,685 |            19–101 |
+| Hyde–O’Farrell       |      26 |             226 |         1,053 |              6–59 |
+| Lombard–Broderick    |       8 |              64 |           271 |             55–66 |
+| Lombard–Laguna       |      40 |             308 |         1,493 |             40–67 |
+| Marina–Broderick     |      19 |             218 |         1,005 |             18–73 |
+
+At the commit above, use the survey background’s `ground_z` or, if absent,
+`min_z`. Follow `buildCrosswalks` in `scene-player.js` with the published
+`up_sensor`, `createGroundSurface`, `createTrackGrounding` and `createCrosswalkPaint`.
+The player adds 60 mm along the scene Y axis at sampled edges. Triangle
+interpolation and the difference between sensor up and survey vertical affect
+the gap. All 2,416 vertices had terrain support.
+
+Transform both meshes to the level frame. Clip each paint triangle against each
+overlapping ground triangle in the horizontal plane. Ignore intersections of
+area at most 5 × 10⁻¹³ m². The sum of the clipped areas agreed with the projected
+area of each paint triangle within 7 × 10⁻¹⁵ m². The height difference is linear
+on each clipped polygon. Evaluate both heights at every polygon vertex and
+report the range to the nearest millimetre. The 2,032 paint triangles yielded
+9,548 intersections. The smallest gap was 6.21 mm at the south Hyde crossing. The
+largest was 101.39 mm on the southeast bay side at Folsom. Inspect both when
+checking occlusion. This test leaves survey accuracy and visibility through
+other layers open.
+
+The check used Node 22.17.1, Three.js 0.186.1 and comparison script SHA-256
+`376456a2231b3b26a27d467ba54cb79ec12b98cc5b1f1be547550b319a6e0f43`.
+
 ### Six differences in placement records or models
 
 Twenty-one public surveys matched the Arrow record, model and bundle. Of the
