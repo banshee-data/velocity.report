@@ -4,6 +4,7 @@
  * load; the survey picker calls it after swapping a site page in without a
  * reload, and disposes of it on the way back out.
  */
+import legacyMarinaGeometry from "./marina-review-geometry.js";
 import { mountScenePlayer } from "./scene-player.js";
 import { sceneDevRequested } from "./scene-dev.js";
 import {
@@ -12,7 +13,6 @@ import {
 } from "./scene-replay-source.js";
 import { marinaTrackReview } from "./marina-track-review.js";
 import {
-  marinaCrosswalkPaint,
   marinaReviewRegions,
   mountMarinaReviewEditor,
 } from "./marina-review-editor.js";
@@ -196,7 +196,11 @@ export async function mountSurveySite(
           : null,
         vectorsToggle: byId("scene-vectors"),
         lanesToggle: byId("scene-lanes"),
-        crosswalkPaint: isMarina ? marinaCrosswalkPaint() : undefined,
+        fallbackCrosswalks: isMarina
+          ? legacyMarinaGeometry.crosswalks
+          : undefined,
+        requestedCrosswalk: replayDebug ? params.get("crosswalk") : null,
+        requestedCrosswalkView: params.get("crosswalk-view"),
         crosswalkToggle: byId("scene-crosswalks"),
         approachKeys: survey.recording.approachProfile?.groups.map(
           ({ key }) => key,
