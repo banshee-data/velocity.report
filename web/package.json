@@ -33,9 +33,9 @@
 		"@eslint/js": "^10.0.1",
 		"@layerstack/tailwind": "2.0.0-next.24",
 		"@mdi/js": "^7.4.47",
-		"@sveltejs/adapter-static": "^4.0.1",
-		"@sveltejs/kit": "^3.5.3",
-		"@sveltejs/vite-plugin-svelte": "7.3.3",
+		"@sveltejs/adapter-static": "^4.0.2",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "7.4.0",
 		"@tailwindcss/vite": "^4.3.5",
 		"@testing-library/jest-dom": "^8.0.0",
 		"@testing-library/svelte": "^5.4.2",
@@ -50,27 +50,27 @@
 		"eslint": "^10.17.0",
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
-		"globals": "^17.15.0",
+		"globals": "^17.15.1",
 		"jest": "^30.5.2",
 		"jest-environment-jsdom": "^30.5.2",
-		"layerchart": "2.17.0",
+		"layerchart": "2.17.1",
 		"prettier": "3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
 		"prettier-plugin-tailwindcss": "^0.8.1",
-		"svelte": "^5.61.1",
-		"svelte-check": "^4.8.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
 		"svelte-jester": "^5.0.0",
 		"svelte-ux": "2.0.0-next.26",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.76.0",
-		"vite": "^8.4.4"
+		"typescript-eslint": "^8.77.0",
+		"vite": "^8.4.6"
 	},
 	"dependencies": {
 		"@layerstack/utils": "2.0.0-next.20",
 		"@types/leaflet": "^1.9.23",
 		"leaflet": "^1.9.4",
 		"qrcode": "^1.5.4",
-		"three": "0.187.0"
+		"three": "0.188.0"
 	}
 }
