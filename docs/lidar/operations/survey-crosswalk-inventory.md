@@ -1031,7 +1031,9 @@ bounding rectangles of unusable public footprints in site XY. These
 were 23 boxes and 12 trail points at Bay, 34 and 14 at 1st, and 26 and
 25 at Bush. They can overlap other counts. At 1st, 211 flagged trail
 samples lacked terrain at the box centre. I retained them as unresolved.
-California and Laguna need an independent check of the recording ends.
+The [rotation-by-rotation check](survey-end-motion.md) found movement at
+California, Laguna, Broadway and Franklin. All California and Laguna hits
+fall after the proposed cuts. Review the affected passages and peaks.
 Franklin's five trail hits are at the start, separate from its end movement.
 Bay's eleven are at 59.832–61.832 s. See the
 [pier-side review](#embarcaderobay-placement-and-pier-side-playback).
