@@ -484,13 +484,13 @@ Window 3 has no qualified alternate placement. All ten proposals stay open.
 
 ### What would settle the five sites?
 
-| Site                   | Work with existing evidence                                                                                                                                                         | Field check if no dated survey resolves it                                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Investigate the [two high groups](#independent-checks-on-the-five-recordings) beyond 25 m. | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
-| Broadway–Steiner       | Reconcile the start location with the original setup notes. Keep the end movement separate.                                                                                         | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
-| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the transient at 1,086.873 s.       | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
-| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Identify the [recurring surface](#which-returns-appear-again) at 2525. Keep the box-only `3` at 2505 as a control.        | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
-| Embarcadero–Bryant     | Look for an independent view of the four passages. The short run repeats the same start. Keep the three saved crossing spans.                                                       | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
+| Site                   | Work with existing evidence                                                                                                                                                                                                 | Field check if no dated survey resolves it                                                                                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Investigate the [two high groups](#independent-checks-on-the-five-recordings) beyond 25 m.                                         | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
+| Broadway–Steiner       | Reconcile the start location with the original setup notes. Keep the end movement separate.                                                                                                                                 | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
+| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the last [visible surface](#what-hid-the-north-point-track) at 1,086.873 s. | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
+| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Identify the [persistent surface](#which-surfaces-return) at 2525. Keep the box-only `3` at 2505 as a control.                                                    | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
+| Embarcadero–Bryant     | Look for an independent view of the four passages. The short run repeats the same start. Keep the three saved crossing spans.                                                                                               | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
 
 The frontage shifts use the Euclidean distance between the first and last
 coordinate-wise medians of all assigned members in each cited sequence.
@@ -871,3 +871,109 @@ The earlier Union XYZ inputs at 90 s and after settling have SHA-256
 `39dd1c0848fd8eb51a8dde2e24f942aa8d53cb0b8fab03a33ecdf0c213e1dc4d`.
 The private manifest covering the 19 scripts, responses and summaries has
 SHA-256 `0859b6ce90807e3089c4db493c50833f1f5f80d0460160e070b93f45aa394e1f`.
+
+## What hid the North Point track?
+
+On 30 December 2026 I followed the same laser directions through the end of
+`1py`. **Nearer returns cut off the view.** The last observation was at
+1,086.873 s. The next 24 rows through 1,089.273 s are predictions. At 1,087.073 s
+all 76 usable returns in these directions lay 6.232–14.100 m from the sensor.
+The last observed cluster was about 34 m away. Stop the physical check at the
+last observation. Keep the garage frontage open for measurement.
+
+### Which surfaces return?
+
+Start with the [assigned returns](survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages)
+at least 0.50 m inside the mapped footprints. These are the same 40, 277, 2,211
+and 42 members used for the [wall comparisons](#do-gerardus-wall-insets-explain-the-hits).
+Read the two original captures independently of the tracker. In each rotation
+take the closest corrected azimuth on the same laser channel for each member.
+Require a difference of at most 0.11° and a nonzero range. Count each distinct
+block and channel in that rotation just once. Multiple members may select the
+same return. Count it in a range band only when it fits that band for every
+member selecting it.
+
+The table uses the interval from 14 s to 1 s before the first selected frame,
+the selected sequence, then 1–5 s and 5–14 s after the last selected frame.
+Times refer to the selected assignments, so a track can extend past them.
+North Point `3` has only 12 earlier rotations. Both Lombard sequences start
+too close to the start of the capture for an earlier comparison.
+**Same** means within 0.20 m in range. **Nearer** and **farther** require more
+than 0.50 m. The remainder includes intermediate and conflicting ranges.
+The totals count usable returns. Missing returns give no evidence of clearance.
+
+| Site and ID       | Window   | Rotations | Usable |  Same | Nearer | Farther |
+| ----------------- | -------- | --------: | -----: | ----: | -----: | ------: |
+| North Point `3`   | Before   |        12 |     48 |    48 |      0 |       0 |
+|                   | Sequence |        14 |     56 |    44 |     11 |       0 |
+|                   | 1–5 s    |        40 |    160 |   132 |     28 |       0 |
+|                   | 5–14 s   |        90 |    360 |   360 |      0 |       0 |
+| North Point `1py` | Before   |       130 |  7,617 |     0 |     52 |   7,548 |
+|                   | Sequence |         8 |    734 |   587 |     48 |      24 |
+|                   | 1–5 s    |        40 |  3,582 |     0 |  3,582 |       0 |
+|                   | 5–14 s   |        90 |  7,960 |     0 |  7,960 |       0 |
+| Lombard `8`       | Sequence |        53 |  2,468 | 2,301 |    137 |       0 |
+|                   | 1–5 s    |        40 |  1,768 |   879 |    872 |       0 |
+|                   | 5–14 s   |        90 |  4,193 | 3,991 |    139 |       0 |
+| Lombard `f`       | Sequence |         5 |     60 |    60 |      0 |       0 |
+|                   | 1–5 s    |        40 |    461 |   370 |     90 |       1 |
+|                   | 5–14 s   |        90 |  1,067 |     0 |  1,062 |       5 |
+
+The earlier rays through the `1py` directions usually went farther. After the
+sequence every usable return in both windows stopped short. On the opposite
+frontage all 360 late returns for `3` repeated the original range.
+At 2525 Lombard, 3,991 of 4,193 late returns (95.2%) repeated it. Separate
+the persistent surface there from traffic before interpreting track `8`.
+The surface could include parked objects. At 2601 Lombard, nearer returns
+obscure the later comparison. The canopy and posts still need a separate check.
+
+### Last observation and first predictions
+
+For each rotation, pair the sampled packet times with the nearest full-rate
+export frame within 50 ms. Check the XY coordinates of the distinct raw
+returns against the observed rectangles using `bx`, `by`, `bh`, `l` and `w`
+in the sensor frame, without enlarging the dimensions for display. A dash
+means the tracker was predicting. Count each rectangle separately.
+
+| Frame (s) | Usable | Under 20 m | In `1py` | In `1nj` | In `1ps` |
+| --------: | -----: | ---------: | -------: | -------: | -------: |
+| 1,086.573 |     92 |          0 |       89 |        0 |        0 |
+| 1,086.673 |     92 |          9 |       79 |        9 |        0 |
+| 1,086.773 |     92 |         18 |       72 |       15 |        0 |
+| 1,086.873 |     90 |         21 |       66 |       19 |        2 |
+| 1,086.973 |     59 |         30 |        — |       15 |       15 |
+| 1,087.073 |     76 |         76 |        — |       45 |       31 |
+
+At 1,087.073 s the split between `1nj` and `1ps` survives shrinking each side
+of both rectangles by 0.10 m. At the last observation the same test leaves
+only three of the 19 in `1nj` and neither of the two in `1ps`. Box overlap
+alone cannot assign a point to a vehicle. This check explains the loss of
+visibility. It cannot decide whether the earlier returns at the low frontage
+were inside a garage opening. Neither registration nor crossing release changes.
+
+### Repeating the range check
+
+Use the [recorded settings](#frozen-inputs) and assigned-member receipt
+`e24bd94e…`. The PCAPNG clock starts at the first data packet. For each
+sequence, read up to 15 s either side. Use the Pandar40P 4 mm range unit and
+the angle and firing time corrections at `caa4b62dc` with the measured motor
+speed. Use azimuth clockwise from sensor Y. Split rotations opposite the
+median target azimuth. Take the median packet time over blocks within the
+maximum angular deviation from that median plus 6°. Use the interval from
+50 ms before the first selected frame to 100 ms after the last for the
+sequence. All intervals exclude the upper endpoint. Every one of the 2,570
+members matched a raw return on its channel within 0.0001° and 0.0001 m,
+less than 50 ms from its frame. The two original capture hashes matched.
+
+| Input                                              | North Point                                                        | Lombard                                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| First packet (ns)                                  | `1788375214547823000`                                              | `1788367102219275000`                                              |
+| First through last selected frames (s from packet) | `3` 2.17442633–3.47419333, `1py` 1086.17328933–1086.87292433       | `8` 0.40738733–5.60780733, `f` 0.40738733–0.80743433               |
+| PCAPNG SHA-256                                     | `f6f4a4993a2a83a143b949e273760b2fb8e012349bf12670779263e8f7a08389` | `1eb08d9e6ced4e20bf07db2140434fbff314b779beb909d602929d44b4c34643` |
+| VRLOG SHA-256 in export header                     | `370cdb0d4bd111f4ba9bfb076b352bc1683defa3825529adea48939548cce6d0` | `181ecec0884536f98defaf116c97a2ebcbe47d64e9ee4eb73bd7f2445ca9151e` |
+
+North Point’s stride-one export starts at `1788375214547768330` ns.
+Compressed frame chunk 18 has SHA-256
+`06b418a371c684d4a65f21d443a12b6fc298811448f528e2ea31d2249015bcd2`.
+The private manifest for the two scripts, logs and four arrays has SHA-256
+`a028046fe7070902d010034782ef8c83e862997c43c8ece30f963b6929487d5d`.
