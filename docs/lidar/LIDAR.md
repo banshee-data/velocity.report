@@ -146,6 +146,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Label set migration       | [operations/annotation-label-set-migration.md](operations/annotation-label-set-migration.md)       |
 | Per-frame evaluation      | [operations/per-frame-evaluation.md](operations/per-frame-evaluation.md)                           |
 | Survey lane approvals     | [Survey lane approval review](operations/survey-lane-approval-review.md)                           |
+| Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
 | Recording-use guard plan  | [../plans/lidar-recording-use-guard-plan.md](../plans/lidar-recording-use-guard-plan.md)           |
 | Headway report oracle     | [operations/headway-report-oracle.md](operations/headway-report-oracle.md)                         |
 | Following evidence export | [Offline following and experimental DRAC evidence](operations/following-evidence-export.md)        |

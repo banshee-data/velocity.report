@@ -1,0 +1,1 @@
+- Compared the [public and Arrow placements at California, Polk and Van Ness](../../lidar/operations/survey-crosswalk-inventory.md#three-placements-and-the-buildings-beside-them). Traced the Polk frontage discrepancy to different beam paths and gaps in terrain coverage. Kept all three crossing reviews open.
