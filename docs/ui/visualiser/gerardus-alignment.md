@@ -93,6 +93,18 @@ optional map tiles are independent of this alignment path.
 bundle's preparation and source details, any missing-layer warning, and **Update reference data**.
 Regenerate keeps its confirmation sheet.
 
+For a recording without a located clip, confirm the run ID and capture name in **Runs**.
+Choose the site in **Align**, refresh **Records** and select its current accepted decision.
+With no reference open, the viewer reads the stored bundle and centres the reference on
+the saved sensor position. It checks the site and sensor frames, then checks the bundle
+and latest decision again after streaming. Opening this view makes no location hint and
+uploads no background for automatic scoring. If the recording and scan have different
+capture references, this comparison sets no preferred scan.
+
+After a server change, explicitly open the recording on the new server. Check the displayed
+run, site and duration before using **Paint streets**. A frame mismatch calls for checking
+the selected capture and record. Leave the accepted pose in place.
+
 **Move the reference** stays pinned above the scrolling details, so status messages, pose summaries
 and fit results cannot move the arrow buttons under the pointer. Translation steps are 0.1, 0.5, 2
 and 10 m; turns are 0.2°, 1°, 5° and 30°.

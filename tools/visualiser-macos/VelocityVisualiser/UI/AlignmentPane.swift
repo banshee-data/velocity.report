@@ -797,7 +797,7 @@ import SwiftUI
             }
             ForEach(session.records, id: \.recordID) { record in
                 let selected = session.selectedRecordID == record.recordID
-                Button(action: { session.showRecord(record) }) {
+                Button(action: { Task { await session.openRecord(record) } }) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Text(AlignmentFormat.state(record.state)).font(
@@ -823,7 +823,7 @@ import SwiftUI
                     }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(
                         selected ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08)
                     ).clipShape(RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(!record.hasPose).help(
+                }.buttonStyle(.plain).disabled(!record.hasPose || session.busy != nil).help(
                     record.hasPose
                         ? "Draw this pose; accepted current scans are remembered for this clip"
                         : "A rejected decision carries no pose")

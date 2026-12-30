@@ -2398,6 +2398,88 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         return record
     }
 
+    /// Start with a hint at one site, then choose a different site by hand.
+    /// The second site's record must stand on its own, even without a hint.
+    private func switchToSavedSite() async -> (
+        AlignmentSession, FakeAlignmentService, Gerardus_Align_V1alpha1_RegistrationRecord
+    ) {
+        let (session, service, _) = await placed()
+        var next = site
+        next.l16Token = "808580e3f"
+        next.clipID = "north-point"
+        next.sensorID = ""
+        next.latitude = 0
+        next.longitude = 0
+        var saved = record("north", at: 30, eastM: 6, captureRef: next.clipID)
+        saved.l16Token = next.l16Token
+        saved.sensorID = "north-sensor"
+        saved.scanID = "north-scan"
+        saved.pose.siteFrameID = "site/808580e3f"
+        saved.pose.sensorFrameID = "sensor/north-sensor"
+        var stored = Gerardus_Align_V1alpha1_Site()
+        stored.l16Token = next.l16Token
+        stored.frame.frameID = saved.pose.siteFrameID
+        stored.bundleID = "sha256:north-reference"
+        service.storedSite = stored
+        service.records = [saved]
+        session.choose(next)
+        await session.loadRecords()
+        session.noteBackground(snapshot(count: 100))
+        return (session, service, saved)
+    }
+
+    @Test func openingARecordStreamsItsOwnReferenceWithoutScoringOrPlacingAHint() async {
+        let (session, service, saved) = await switchToSavedSite()
+        let before = service.calls.count
+        await session.openRecord(saved)
+        #expect(session.selectedRecordID == saved.recordID)
+        #expect(session.preparedSite?.bundleID == "sha256:north-reference")
+        #expect(session.reference != nil)
+        #expect(session.hintPose == nil)
+        #expect(session.pose?.matrix == SitePose(saved.pose).matrix)
+        #expect(service.references.last?.l16Token == saved.l16Token)
+        #expect(service.references.last?.centre.x == saved.pose.translationM.x)
+        #expect(session.busy == nil)
+        #expect(session.pendingEvaluation == nil)
+        #expect(service.uploadedHeaders.isEmpty)
+        #expect(!service.calls.dropFirst(before).contains("PrepareSite"))
+        #expect(!service.calls.dropFirst(before).contains("PoseFromHint"))
+        // An explicit snap after inspection must carry the new site's frames.
+        await session.snap()
+        #expect(service.evaluations.last?.pose.siteFrameID == saved.pose.siteFrameID)
+        #expect(service.evaluations.last?.pose.sensorFrameID == saved.pose.sensorFrameID)
+        #expect(service.uploadedHeaders.last?.sensorID == saved.sensorID)
+    }
+
+    @Test func openingASavedRecordChecksTheFrameAndRechecksTheDecision() async {
+        let (session, service, saved) = await switchToSavedSite()
+        var wrong = saved
+        wrong.pose.siteFrameID = "site/808580f47"
+        service.records = [wrong]
+        await session.loadRecords()
+        await session.openRecord(wrong)
+        #expect(session.pose == nil)
+        #expect(session.errorMessage?.contains("site and sensor") == true)
+        service.records = [saved]
+        await session.loadRecords()
+        service.storedSite?.frame.frameID = "site/808580f47"
+        await session.openRecord(saved)
+        #expect(session.errorMessage?.contains("different site frame") == true)
+        #expect(session.reference == nil)
+        service.storedSite?.frame.frameID = saved.pose.siteFrameID
+        var newer = saved
+        newer.recordID = "replacement"
+        newer.state = .rejected
+        service.records.append(newer)
+        await session.openRecord(saved)
+        #expect(session.errorMessage?.contains("decision changed") == true)
+        #expect(session.pose == nil)
+        #expect(session.reference == nil)
+        #expect(session.selectedRecordID == nil)
+        #expect(session.busy == nil)
+        #expect(service.uploadedHeaders.isEmpty)
+    }
+
     @Test func clickingARecordSnapsThePoseToIt() async {
         let (session, service, sink) = await placed()
         service.records = [
