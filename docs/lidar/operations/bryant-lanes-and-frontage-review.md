@@ -721,3 +721,153 @@ has SHA-256 `b6e264bdacbccb9cb4e52be4d0654c8a154a8938704e48d071b2175cf27627fc`.
 The scripts also use the original survey controls, scans and assignment records
 identified above. After verifying the copies, I ran all three comparisons again.
 The terrain, recurrence and outline summaries matched byte for byte.
+
+## Kerb and wall checks on 29 December 2026
+
+The strongest of the tested Union placements remains Fillmore. No mapped kerb
+station at either December site gave a consistent step in both recorded windows
+and the aerial survey. Keep both registrations open. At North Point and Lombard,
+the public scene and the Arrow preview draw the same inferred walls. Changing the
+crossing layer cannot fix the disagreements with those walls.
+
+### What are the eleven high patches on Union?
+
+All eleven [high centres](#where-does-the-ground-disagree) have a return within
+0.20 m in 3D in each of the 90 s, settled, 480 s and 960 s point sets. The two
+later sets define the centres. The first two checks show that the elevated
+surfaces were already there. The sets need not be independent.
+
+Use the same eleven sensor positions for all four Union poses. The western
+three lie west of site east −100 m in the persistent Fillmore fit. For each
+group, search the full April 2023 USGS 3DEP cloud within 2.5 m horizontally
+of any centre in that group. Use classes 1 and 2 at all levels, excluding
+withheld points. Each Fillmore fit has a neighbour within 0.20 m in 3D at
+two of the eight eastern centres. Neither Webster fit has one at any centre.
+
+Under the persistent Fillmore pose, within 0.40 m horizontally of the eastern
+group, 179 aerial points lie within 0.25 m of terrain and 21 lie 5.45–6.05 m
+above it. The western group has 43 points near terrain and none in that high
+band. These patches sample elevated surfaces of uncertain type. Keep them in the
+[652-centre comparison](#where-does-the-ground-disagree). Choosing those eleven
+after looking at Fillmore precludes treating them as a blind location test.
+
+### Which kerb steps have independent support?
+
+Repeat the [kerb check](#which-junction-fits-the-december-recordings) at every
+DataSF line station for the eight frozen fits. Add the same height test on 3DEP
+with the class and flag filters above. A station is testable when each of the
+three samples has at least three returns per side. Agreement requires all three
+steps to be 6–22 cm with the same sign. The aerial cloud also contributed to
+the reference terrain and to registration. Its sampling differs from the
+street scans and it can miss a kerb.
+
+| Candidate         | Fit        | Stations | Testable in all three | Step in both recordings | All three agree |
+| ----------------- | ---------- | -------: | --------------------: | ----------------------: | --------------: |
+| Union–Fillmore    | Persistent |      167 |                    17 |                       1 |               0 |
+| Union–Fillmore    | Settled    |      167 |                    17 |                       1 |               0 |
+| Union–Webster     | Persistent |      115 |                     2 |                       1 |               0 |
+| Union–Webster     | Settled    |      110 |                     7 |                       1 |               0 |
+| Broadway–Steiner  | Persistent |       89 |                     2 |                       0 |               0 |
+| Broadway–Steiner  | Settled    |       87 |                     9 |                       0 |               0 |
+| Broadway–Fillmore | Persistent |      161 |                    19 |                       6 |               0 |
+| Broadway–Fillmore | Settled    |      156 |                    12 |                       0 |               0 |
+
+On line `5106#2`, 98 m along the line, the persistent Union–Fillmore fit
+gave steps of 105 and 127 mm against 4 mm in 3DEP. The sole three-way match
+among the ±1 m controls was at +1 m on the persistent Broadway–Steiner fit.
+Neither a shifted control nor a single step identifies the sensor corner.
+Check uphill and downhill kerbs and non-parallel façades before moving either site.
+
+### Which walls does the web viewer actually draw?
+
+I checked all 151 [packet-matched observations](survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages).
+The complete `wall_surfaces` feature lists were identical between the public
+assets at `f7db1c6e71abaa6b1a8eb272c366d418f62219b4` and the two Arrow-backed
+previews. The player uses these proposed surfaces in preference to footprint
+fills. Its `vectorLayers` function returned 12,638 triangles for 6,119 North
+Point walls and 14,938 triangles for 7,382 Lombard walls. I used Node 22.17.1
+and Three.js 0.187.0, in sensor metres with the player’s axis conversion.
+
+For every assigned member, intersect the segment from sensor to return with
+the triangular faces from both sides. Take the first hit before the return.
+Measure the remaining distance perpendicular to the hit plane. Count a
+conflict at 0.50 m or more. The near column counts the subset with that
+first hit within 0.20 m horizontally of the named footprint boundary.
+The last columns report the largest **all-wall** distance and its time
+in seconds after the start of the export part. Keep repeated returns.
+Predictions and inferred box corners supply no measurements here.
+
+| Site and track    | Frames | Members | Conflicts |  Near | Maximum (m) |      At (s) |
+| ----------------- | -----: | ------: | --------: | ----: | ----------: | ----------: |
+| North Point `3`   |     14 |   2,942 |        41 |    41 |       0.600 |    2.174481 |
+| North Point `1py` |      8 |     343 |       277 |   221 |       2.096 | 1086.273301 |
+| North Point `4q`  |      5 |     648 |         5 |     5 |       0.928 |   58.474600 |
+| North Point `9i`  |      5 |     721 |       269 |   191 |       1.223 |  117.574588 |
+| North Point `fj`  |      5 |     816 |       139 |   108 |       1.774 |  239.374500 |
+| North Point `11k` |      5 |     527 |       174 |   116 |       1.915 |  652.873912 |
+| Lombard `8`       |     53 |   6,292 |     4,964 | 4,141 |       2.740 |    2.107590 |
+| Lombard `f`       |      5 |      64 |        42 |    42 |       6.025 |    0.407442 |
+| Lombard `3`       |     51 |   7,219 |     1,343 |   481 |      14.801 |    2.507392 |
+
+The 2505 Lombard control explains why these numbers matter. Its 7,219 members
+include **zero** deep inside that footprint in the [earlier test](#can-a-vehicle-clear-either-frontage).
+Here the largest distance among the 481 near hits was 1.602 m, compared with
+14.801 m over all walls. A sightline can meet an unrelated surface or a
+projection before it reaches the object. This is an occlusion test. It cannot
+measure how far a car entered a building or prove that a physical wall exists.
+
+### Do Gerardus wall insets explain the hits?
+
+I also requested `REFERENCE_LAYER_BOXES` with `walls=outline` and `walls=adjusted`.
+The comparison uses the earlier deep members only. In site metres cast the
+same ray against the named building’s individual panels, respecting the base
+and roofline. Extend the ray past the return to classify members in front.
+Use the first panel hit and the same 0.50 m perpendicular threshold. Keep
+gaps between panels. Every tested ray had an intersection.
+
+| Site and track    | Building suffix after `201006.` | Deep members tested | Outline | Adjusted |
+| ----------------- | ------------------------------- | ------------------: | ------: | -------: |
+| North Point `3`   | `0004753`                       |                  40 |      37 |       40 |
+| North Point `1py` | `0004753`                       |                 277 |     277 |      277 |
+| Lombard `8`       | `0017670`                       |               2,211 |   2,025 |      729 |
+| Lombard `f`       | `0098105`                       |                  42 |      42 |       42 |
+
+At North Point the inset is a block estimate of −0.043 m on both frontages.
+Some outline measurements for `3` lie within a millimetre of the threshold.
+Verify the garage opening and jambs at 1255–1275 Columbus separately from
+the other frontage. At 2601 Lombard the −0.061 m inset is also a block
+estimate. Check the canopy and posts underneath it.
+
+At 2525 Lombard, 370 of the 729 remaining conflicts meet wall 18 with a
+measured 0.458 m inset. Another 327 meet wall 12 and 32 meet wall 19, both
+with a building estimate of 0.482 m. Inspect these three panels against a
+ground-level survey and distinguish the [repeated returns](#which-returns-appear-again)
+from traffic. Swapping a whole layer or translating the sensor would leave
+substantial contradictions.
+
+### Inputs for the kerb and wall checks
+
+Use the [December poses](#frozen-december-inputs-and-poses),
+[scan and terrain hashes](#repeating-the-comparison) and
+[public export identities](#what-reached-the-browser).
+I checked the bundle and model before and after each pair of wall reads.
+The horizontal centres and radii in site metres were (−58, −88), 60 m in
+`808580e3f` and (65, 45), 79 m in `808580d49`.
+
+| SHA-256            | Union                                                              | Broadway                                                           |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| USGS sf-b23 aerial | `abfdb5aac0a05973e8995e20e88c44d39d80bf985d297a0d5db32839321914d2` | `8b157b8edc47ec238532cbf9c6a4c14715e77f3403ce40f63e7b4ba636361edb` |
+| Fixed controls     | `72da30210c6b8236f031e9e0693c0c0ada1389680599cdcc31944e9fe8babb3b` | `4bd20aa3a67a420d9eaf0ba5da725a942a296586e8851b7e0419c41e7c766834` |
+
+| SHA-256           | North Point                                                        | Lombard                                                            |
+| ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Arrow model       | `f407ff1ac1bee2b144ae83f0f9539bf9f05fae6a039390184eb27ff252fbf2a6` | `b881d01bd056772b993136562b6cd0904bf909994023a2fcaf8cd4274d4a0ada` |
+| Public vectors    | `ff88647a993876052f06dae60a158a3a68f9de1625a086b0f8df9343689a1571` | `24640be60e4623e0ae4eccdf384f4972dafd5a151608dd9677b83a33dfe4c5df` |
+| Outline response  | `8fcabd945f4dd8c805f7f7be1859e126c05af2cc0916a8faf5bea99615f78b42` | `4742c2560b4e4607b1b2c0ef122aa0cb0b501918bf10f9ea76981e30dcab1cfb` |
+| Adjusted response | `e1cbd1bb23d0d11116f3a6ebbdf86d8f65f016aef1c9ebb02e2dfadd4ea40bac` | `d26f5318ed8e8aa7ef007534783b8bdc8670ee501354e4d2fb02effa36428d82` |
+
+The earlier Union XYZ inputs at 90 s and after settling have SHA-256
+`9bf41fe9ea21f44f8cad645a837a7f6205d4ffd30a539269438611e0aa087957` and
+`39dd1c0848fd8eb51a8dde2e24f942aa8d53cb0b8fab03a33ecdf0c213e1dc4d`.
+The private manifest covering the 19 scripts, responses and summaries has
+SHA-256 `0859b6ce90807e3089c4db493c50833f1f5f80d0460160e070b93f45aa394e1f`.
