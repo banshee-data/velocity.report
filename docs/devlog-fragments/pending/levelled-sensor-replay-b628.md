@@ -1,0 +1,1 @@
+- Verified the [levelled replay of the angled drive](../../lidar/operations/route-sensor-clock.md#levelled-replay). The two directions still ended 318.88 m apart. The recorded inputs and worker procedure let us repeat the comparison while keeping the 25 receipt-time checks separate.

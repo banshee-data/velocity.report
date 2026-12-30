@@ -234,8 +234,9 @@ reproduced the exported legs, controls and intervals. The sensor view had no mat
 trajectory or saved draft and rejected the receipt file on import. Returning to receipt
 time restored the draft. These were software checks with example coordinates.
 
-The sensor study retained no fitted pose archive. It measured 11,325.12 m of raw
-forward/reverse disagreement on one continuous leg. There is no sensor-time value
+The original sensor study measured 11,325.12 m of raw forward/reverse disagreement
+on one continuous leg. The later [levelled replay](route-sensor-clock.md#levelled-replay)
+reduced that separation to 318.88 m. There is no sensor-time value
 for the 25-check comparison yet. Independent control on the early legs, in the park
 and at the ends is still missing. Keep both clocks out of global placement until a
 new fit has passed independent checks.
