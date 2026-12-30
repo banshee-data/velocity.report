@@ -4,6 +4,8 @@ import { northOverhead } from "./scene-compass.js";
 // temporarily replace the visible strokes, but cannot move the saved target.
 export function mountCrosswalkView({
   select,
+  overlay,
+  markDirty,
   crossings,
   on,
   frame,
@@ -11,6 +13,12 @@ export function mountCrosswalkView({
   requestedId,
   requestedView,
 }) {
+  const through = overlay?.querySelector("input");
+  function clearComparison() {
+    if (overlay) overlay.hidden = true;
+    if (through) through.checked = false;
+  }
+  clearComparison();
   if (!select) return;
   const saved = (crossings ?? []).filter((span) => span?.paint?.length);
   select.replaceChildren();
@@ -18,6 +26,7 @@ export function mountCrosswalkView({
   select.hidden = !saved.length;
   if (!saved.length) return;
 
+  if (through) on(through, "change", markDirty);
   const doc = select.ownerDocument;
   function add(parent, label, value) {
     const option = doc.createElement("option");
@@ -28,15 +37,23 @@ export function mountCrosswalkView({
   }
   const prompt = "Frame a crossing…";
   const current = add(select, prompt, "");
+  let selected = null;
   function focus(span, mode) {
     if (frame(span, mode) === false) return;
+    if (selected !== span) clearComparison();
+    selected = span;
     const label = span.label || `Crossing ${saved.indexOf(span) + 1}`;
     select.dataset.crosswalkFocus = mode;
     const count = span.paint.length;
     current.textContent = `${count} ${count === 1 ? "stripe" : "stripes"} · ${label}`;
   }
-  function restore() {
+  function clearFocus() {
+    selected = null;
+    clearComparison();
     delete select.dataset.crosswalkFocus;
+  }
+  function restore() {
+    clearFocus();
     current.textContent = prompt;
     reset();
   }
@@ -58,12 +75,27 @@ export function mountCrosswalkView({
     select.value = "";
     action?.();
   });
-  if (!requestedId) return;
-  const matches = saved.filter((s) => s.id === requestedId);
-  const mode = requestedView ?? "overhead";
-  if (matches.length === 1 && ["overhead", "oblique"].includes(mode))
-    focus(matches[0], mode);
-  else current.textContent = "Crossing view unavailable";
+  if (requestedId) {
+    const matches = saved.filter((s) => s.id === requestedId);
+    const mode = requestedView ?? "overhead";
+    if (matches.length === 1 && ["overhead", "oblique"].includes(mode))
+      focus(matches[0], mode);
+    else current.textContent = "Crossing view unavailable";
+  }
+
+  return {
+    // The survey overview keeps paint legible. While inspecting a crossing,
+    // let nearer scenery hide the paint until the reviewer asks to see through.
+    overImagery(sceneryVisible, paintVisible) {
+      const hide = !selected || !sceneryVisible || !paintVisible;
+      if (overlay && overlay.hidden !== hide) overlay.hidden = hide;
+      return Boolean(sceneryVisible && (!selected || through?.checked));
+    },
+    dispose() {
+      clearFocus();
+      select.hidden = true;
+    },
+  };
 }
 
 // Fit the same draped vertices the renderer draws, including the full

@@ -2066,6 +2066,14 @@ body:has(.sv-shell) {
   border: 1px solid var(--line-2);
   border-radius: 4px;
 }
+.scene-camera-debug [data-crosswalk-overlay]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(13rem, 45vw);
+  margin-top: 6px;
+  cursor: pointer;
+}
 .scene-camera-debug select[hidden] {
   display: none;
 }

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import { crossingView, mountCrosswalkView } from "../scene-crosswalk-view.js";
-import { createCrosswalkPaint } from "../scene-vectors.js";
+import {
+  createCrosswalkPaint,
+  setRoadMarkingsOverImagery,
+} from "../scene-vectors.js";
 import { createSceneCamera } from "../scene-camera.js";
 
 const west = {
@@ -31,8 +34,12 @@ function menu(crossings, requestedId, requestedView) {
       this.children = [];
     },
   });
-  mountCrosswalkView({
+  const through = { checked: true };
+  const overlay = { hidden: false, querySelector: () => through };
+  const view = mountCrosswalkView({
     select,
+    overlay,
+    markDirty: () => calls.push("redraw"),
     crossings,
     requestedId,
     requestedView,
@@ -42,7 +49,7 @@ function menu(crossings, requestedId, requestedView) {
       el[event] = action;
     },
   });
-  return { select, calls };
+  return { select, calls, through, overlay, view };
 }
 
 test("each saved span is independently selectable, including a return to the sensor", () => {
@@ -75,6 +82,69 @@ test("no silent fallback to the first crossing for a stale, ambiguous or invalid
   assert.deepEqual(menu([east, west], "west", "oblique").calls, [
     ["west", "oblique"],
   ]);
+});
+
+test("inspection depth tests paint against scenery and can show the full span without reframing", () => {
+  const { select, calls, through, overlay, view } = menu(
+    [west, east],
+    "east",
+    "oblique",
+  );
+  const mesh = createCrosswalkPaint(east.paint, () => 0);
+  const points = Array.from(mesh.geometry.attributes.position.array);
+  function draw(scenery, visible) {
+    setRoadMarkingsOverImagery([mesh], view.overImagery(scenery, visible));
+    return mesh.material.depthTest;
+  }
+  assert.equal(draw(true, true), true);
+  assert.equal(overlay.hidden, false);
+  assert.equal(through.checked, false);
+  through.checked = true;
+  through.change();
+  assert.deepEqual(calls, [["east", "oblique"], "redraw"]);
+  assert.equal(draw(true, true), false);
+  assert.equal(draw(false, true), true);
+  assert.equal(overlay.hidden, true);
+  draw(true, false);
+  assert.equal(overlay.hidden, true);
+  assert.equal(draw(true, true), false);
+  assert.equal(overlay.hidden, false);
+  select.value = "1-overhead";
+  select.change();
+  assert.equal(draw(true, true), false);
+  select.value = "0-overhead";
+  select.change();
+  assert.equal(draw(true, true), true);
+  assert.equal(through.checked, false);
+  assert.deepEqual(Array.from(mesh.geometry.attributes.position.array), points);
+  assert.equal(mesh.material.depthWrite, false);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
+
+test("the overview keeps paint legible and no comparison leaks into another visit", () => {
+  const { select, overlay, through, view } = menu([west], "missing");
+  assert.equal(view.overImagery(true, true), true);
+  assert.equal(overlay.hidden, true);
+  select.value = "0-overhead";
+  select.change();
+  assert.equal(view.overImagery(true, true), false);
+  through.checked = true;
+  select.value = "sensor";
+  select.change();
+  assert.equal(through.checked, false);
+  assert.equal(overlay.hidden, true);
+  assert.equal(view.overImagery(true, true), true);
+  assert.equal(view.overImagery(false, true), false);
+  select.value = "0-oblique";
+  select.change();
+  assert.equal(view.overImagery(true, true), false);
+  assert.equal(overlay.hidden, false);
+  view.dispose();
+  assert.equal(select.hidden, true);
+  assert.equal(select.dataset.crosswalkFocus, undefined);
+  assert.equal(overlay.hidden, true);
+  assert.equal(menu([]).overlay.hidden, true);
 });
 
 test("frame the full draped stripe mesh on portrait and landscape screens", () => {
