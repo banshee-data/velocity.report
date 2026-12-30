@@ -16,7 +16,9 @@ import (
 	"github.com/banshee-data/velocity.report/internal/db"
 	"github.com/banshee-data/velocity.report/internal/lidar/annotation"
 	"github.com/banshee-data/velocity.report/internal/lidar/annotation/labelset"
+	"github.com/banshee-data/velocity.report/internal/lidar/eligibility"
 	fx "github.com/banshee-data/velocity.report/internal/lidar/eligibility/eligibilitytest"
+	"github.com/banshee-data/velocity.report/internal/lidar/storage/labelworkdb"
 )
 
 type workspaceEnv struct {
@@ -329,7 +331,7 @@ func TestEntryPointsRefuseProtectedInputBeforeLoading(t *testing.T) {
 	capturePath, sha := fx.Capture(t, e.pcaps, "efolsom.pcapng", "synthetic held-out capture")
 	_, devSHA := fx.Capture(t, e.pcaps, "kirk0.pcapng", "synthetic development capture")
 	sweep := &countingSweep{}
-	body := map[string]any{"data_source": "pcap", "pcap_file": "efolsom.pcapng", "purpose": "production", "role": "tuning", "split": ""}
+	body := map[string]any{"data_source": "capture", "pcap_file": "efolsom.pcapng", "purpose": "production", "role": "tuning", "split": ""}
 
 	srv, _ := e.server("", func(ws *Server) { ws.sweepRunner = sweep })
 	status, out, _ := call(t, http.MethodPost, srv.URL+"/api/lidar/sweep/start", body)
@@ -383,6 +385,201 @@ func TestEntryPointsRefuseProtectedInputBeforeLoading(t *testing.T) {
 	_, status2, _ := call(t, http.MethodGet, srv.URL+"/api/lidar/eligibility", nil)
 	if status2["protection_complete"] != false || len(status2["coverage"].([]any)) == 0 {
 		t.Fatalf("%+v", status2)
+	}
+}
+
+// The sensor is assigned to development. Mistaking a capture for live input
+// would start the runner even for a frozen split or a qualification site.
+func TestCaptureSweepsAreReadsOfTheCapture(t *testing.T) {
+	e := newWorkspaceEnv(t)
+	_, heldSHA := fx.Capture(t, e.pcaps, "efolsom.pcapng", "synthetic held-out capture")
+	_, qualSHA := fx.Capture(t, e.pcaps, "q.pcapng", "synthetic qualification capture")
+	_, devSHA := fx.Capture(t, e.pcaps, "kirk0.pcapng", "synthetic development capture")
+	manifest := fx.Manifest(t, e.root, map[string]any{
+		"sites": []any{fx.Site("efolsom", "development"), fx.Site("kirk", "development"), fx.Site("q", "qualification")},
+		"captures": []any{fx.CaptureEntry("efolsom-1", "efolsom", heldSHA, "efolsom.pcapng"),
+			fx.CaptureEntry("q1", "q", qualSHA, "q.pcapng"), fx.CaptureEntry("kirk0", "kirk", devSHA, "kirk0.pcapng")},
+		"live_sources": []any{map[string]any{"sensor_id": "hesai-test", "site_id": "kirk"}},
+	})
+	held := fx.Pack(t, e.root, fx.PackOptions{Capture: "efolsom", Run: "run-a", PCAPBasename: "efolsom.pcapng"})
+	fx.Freeze(t, e.root, "label0001-r1.json", held, annotation.SplitRoleHeldOut, nil)
+	sweep, auto := &mockSweepHandlerRunner{}, &mockSweepHandlerRunner{}
+	srv, _ := e.server(manifest, func(ws *Server) { ws.sweepRunner, ws.autoTuneRunner = sweep, auto })
+	ledger := labelworkdb.UseLedger{DB: e.db.DB}
+	const heldReason = "held out by frozen split label0001-r1.json"
+	const qualReason = "blind qualification cohort"
+
+	for _, ep := range []struct {
+		path   string
+		runner *mockSweepHandlerRunner
+	}{
+		{"/api/lidar/sweep/start", sweep},
+		{"/api/lidar/sweep/auto", auto},
+	} {
+		for _, tc := range []struct {
+			name, body, sha, reason string
+		}{
+			{"held out", `{"data_source":"capture","pcap_file":"efolsom.pcapng"}`, heldSHA, heldReason},
+			{"qualification", `{"data_source":"capture","pcap_file":"q.pcapng"}`, qualSHA, qualReason},
+			{"held out clip", `{"data_source":"capture","pcap_file":"efolsom.pcapng","clip_id":"c1","pcap_start_secs":12,"pcap_duration_secs":30}`, heldSHA, heldReason},
+			{"qualification clip", `{"data_source":"capture","pcap_file":"q.pcapng","clip_id":"c2"}`, qualSHA, qualReason},
+			{"legacy held out", `{"data_source":"pcap","pcap_file":"efolsom.pcapng"}`, heldSHA, heldReason},
+			{"legacy qualification", `{"data_source":"pcap","pcap_file":"q.pcapng"}`, qualSHA, qualReason},
+			{"implicit", `{"pcap_file":"q.pcapng"}`, qualSHA, qualReason},
+			{"mixed case", `{"data_source":" Capture ","pcap_file":"q.pcapng"}`, qualSHA, qualReason},
+			{"missing file", `{"data_source":"capture"}`, "", "pcap_file parameter is required"},
+			{"missing legacy file", `{"data_source":"pcap","pcap_file":""}`, "", "pcap_file parameter is required"},
+			{"unreadable", `{"data_source":"capture","pcap_file":"absent.pcap"}`, "", "pcap file not found"},
+			{"development", `{"data_source":"capture","pcap_file":"kirk0.pcapng"}`, devSHA, ""},
+			{"development clip", `{"data_source":"capture","pcap_file":"kirk0.pcapng","clip_id":"c3","pcap_start_secs":12,"pcap_duration_secs":30}`, devSHA, ""},
+			{"legacy", `{"data_source":"pcap","pcap_file":"kirk0.pcapng"}`, devSHA, ""},
+			{"implicit development", `{"pcap_file":"kirk0.pcapng"}`, devSHA, ""},
+			{"padded development", `{"data_source":" Capture ","pcap_file":"kirk0.pcapng"}`, devSHA, ""},
+			{"live", `{"data_source":"live"}`, "", ""},
+			{"live with stale file", `{"data_source":"live","pcap_file":"q.pcapng"}`, "", ""},
+			{"padded live", `{"data_source":" LIVE ","pcap_file":"q.pcapng"}`, "", ""},
+			{"default live", `{}`, "", ""},
+		} {
+			t.Run(strings.TrimPrefix(ep.path, "/api/lidar/sweep/")+"/"+tc.name, func(t *testing.T) {
+				_, before, err := ledger.List(eligibility.UseQuery{Limit: 1})
+				if err != nil {
+					t.Fatal(err)
+				}
+				starts := ep.runner.startCalls
+				w := httptest.NewRecorder()
+				srv.Config.Handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, ep.path, strings.NewReader(tc.body)))
+				wantStatus, decision, wantStarts := http.StatusForbidden, "denied", starts
+				kind, sensor := eligibility.KindCapture, ""
+				if tc.reason == "" {
+					wantStatus, decision, wantStarts = http.StatusOK, "allowed", starts+1
+					if tc.sha == "" {
+						kind, sensor = eligibility.KindLive, "hesai-test"
+					}
+				}
+				if w.Code != wantStatus || !strings.Contains(w.Body.String(), tc.reason) || ep.runner.startCalls != wantStarts {
+					t.Errorf("got %d %s, starts %d, want %d %q, starts %d", w.Code, w.Body, ep.runner.startCalls, wantStatus, tc.reason, wantStarts)
+				}
+				if wantStatus == http.StatusOK && ep.runner.startCalls == wantStarts {
+					got := ep.runner.lastReq.(map[string]any)
+					var sent map[string]any
+					if err := json.Unmarshal([]byte(tc.body), &sent); err != nil {
+						t.Fatal(err)
+					}
+					if kind == eligibility.KindLive {
+						delete(sent, "pcap_file")
+					}
+					if got["data_source"] != kind || got["pcap_file"] != sent["pcap_file"] || got["clip_id"] != sent["clip_id"] ||
+						got["pcap_start_secs"] != sent["pcap_start_secs"] || got["pcap_duration_secs"] != sent["pcap_duration_secs"] {
+						t.Errorf("runner input differs from the authorised source: %+v", got)
+					}
+				}
+
+				uses, total, err := ledger.List(eligibility.UseQuery{Limit: len(eligibility.Measures)})
+				if err != nil || total-before != len(eligibility.Measures) || len(uses) != len(eligibility.Measures) {
+					t.Fatalf("uses added = %d, want one per measure, err = %v", total-before, err)
+				}
+				for _, u := range uses {
+					if u.EntryPoint != "POST "+ep.path || u.Decision != decision || u.Purpose != string(eligibility.PurposeTuning) ||
+						u.SourceKind != kind || u.CaptureSHA256 != tc.sha || u.SensorID != sensor {
+						t.Fatalf("wrong exposure for %s: %+v", tc.body, u)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestSweepRejectsMalformedSourcesBeforeStart(t *testing.T) {
+	e := newWorkspaceEnv(t)
+	runner := &mockSweepHandlerRunner{}
+	srv, _ := e.server("", func(ws *Server) {
+		ws.sweepRunner, ws.autoTuneRunner = runner, runner
+		allowDevelopmentCapture(t, ws)
+	})
+	for _, path := range []string{"/api/lidar/sweep/start", "/api/lidar/sweep/auto"} {
+		for _, body := range []string{
+			`null`, `{} {}`, `{"data_source":null}`, `{"data_source":42,"pcap_file":"dev.pcap"}`,
+			`{"data_source":"replay"}`, `{"data_source":"replay","pcap_file":"dev.pcap"}`,
+			`{"data_source":"capture","pcap_file":true}`, `{"data_source":"live","clip_id":"c"}`,
+			`{"clip_id":"c"}`, `{"clip_id":1}`, `{"DATA_SOURCE":"capture","PCAP_FILE":"dev.pcap"}`,
+			`{"data_source":"live","Data_Source":"capture","pcap_file":"dev.pcap"}`,
+			`{"data_source":"capture","pcap_file":"dev.pcap","Pcap_File":"other.pcap"}`,
+		} {
+			w := httptest.NewRecorder()
+			srv.Config.Handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+			if w.Code != http.StatusBadRequest || runner.startCalls != 0 {
+				t.Fatalf("%s %s: %d %s, starts %d", path, body, w.Code, w.Body, runner.startCalls)
+			}
+		}
+	}
+}
+
+// A preview is advisory. Even a development capture cannot start a sweep
+// when the server cannot record the use, and a live request cannot borrow
+// the eligibility of a filename left in the form.
+func TestSweepEligibilityRequiresWorkingLedger(t *testing.T) {
+	e := newWorkspaceEnv(t)
+	_, sha := fx.Capture(t, e.pcaps, "dev.pcap", "synthetic development capture")
+	manifest := fx.Manifest(t, e.root, map[string]any{
+		"sites":        []any{fx.Site("dev", "development"), fx.Site("q", "qualification")},
+		"captures":     []any{fx.CaptureEntry("dev1", "dev", sha, "dev.pcap")},
+		"live_sources": []any{map[string]any{"sensor_id": "hesai-test", "site_id": "q"}},
+	})
+	runner := &mockSweepHandlerRunner{}
+	srv, _ := e.server(manifest, func(ws *Server) { ws.sweepRunner, ws.autoTuneRunner = runner, runner })
+	api := srv.URL + "/api/lidar/eligibility"
+	for _, tc := range []struct {
+		method, path string
+		body         any
+		want         int
+	}{
+		{http.MethodGet, "/check", nil, http.StatusMethodNotAllowed},
+		{http.MethodPost, "/uses", map[string]any{"decision": "allowed"}, http.StatusMethodNotAllowed},
+		{http.MethodPost, "/check", map[string]any{"pcap_files": "dev.pcap"}, http.StatusBadRequest},
+		{http.MethodPost, "/check", map[string]any{"measures": "bogus"}, http.StatusBadRequest},
+		{http.MethodPost, "/check", map[string]any{"pcap_files": make([]string, 51)}, http.StatusBadRequest},
+	} {
+		if status, _, raw := call(t, tc.method, api+tc.path, tc.body); status != tc.want {
+			t.Fatalf("%s %s: %d %s", tc.method, tc.path, status, raw)
+		}
+	}
+	for _, live := range []bool{false, true} {
+		body := map[string]any{"purpose": "tuning", "live": live}
+		if !live {
+			body["pcap_files"] = []string{"dev.pcap"}
+		}
+		if status, out, _ := call(t, http.MethodPost, api+"/check", body); status != 200 || out["allowed"] != !live {
+			t.Fatalf("preview %+v: %d %+v", body, status, out)
+		}
+	}
+	if status, out, _ := call(t, http.MethodGet, api+"/uses", nil); status != 200 || out["total"] != float64(0) {
+		t.Fatalf("preview recorded a use: %d %+v", status, out)
+	}
+
+	for _, path := range []string{"/api/lidar/sweep/start", "/api/lidar/sweep/auto"} {
+		body := map[string]any{"data_source": "live", "pcap_file": "dev.pcap"}
+		if status, _, raw := call(t, http.MethodPost, srv.URL+path, body); status != 403 || !strings.Contains(raw, "blind qualification cohort") {
+			t.Fatalf("%s: %d %s", path, status, raw)
+		}
+	}
+
+	if err := e.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/lidar/sweep/start", "/api/lidar/sweep/auto"} {
+		body := map[string]any{"data_source": "capture", "pcap_file": "dev.pcap"}
+		if status, _, raw := call(t, http.MethodPost, srv.URL+path, body); status != 403 || !strings.Contains(raw, "use could not be recorded") {
+			t.Fatalf("%s: %d %s", path, status, raw)
+		}
+	}
+	if runner.startCalls != 0 {
+		t.Fatal("a refused request reached the runner")
+	}
+	if status, out, _ := call(t, http.MethodGet, api, nil); status != 200 || out["exposure_error"] == nil {
+		t.Fatalf("ledger failure not reported: %d %+v", status, out)
+	}
+	if status, _, _ := call(t, http.MethodGet, api+"/uses", nil); status != http.StatusInternalServerError {
+		t.Fatalf("ledger unavailable: %d", status)
 	}
 }
 
