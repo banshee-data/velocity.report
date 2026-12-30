@@ -1,0 +1,1 @@
+- Fixed Street Painter to show the reviewed stripe grid once, preserve blanks and flag historical overhang. Compared [all 192 stripes and the recorded ends at Scott and Marina](../../lidar/operations/survey-crosswalk-display.md#checking-the-pattern-in-street-painter) without changing the saved placements.
