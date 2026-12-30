@@ -331,3 +331,219 @@ The four half-open windows per site use the part's original UTC clock in Unix na
 | North Point field      | `sha256:ef2762f5929cf13bb9e27fbcaaa9cd0e60979e42eadce70b81cf29e1ac3d2232` |
 | Lombard lane model     | `lanes:101aff085d5cd0e407c05161d976fb5c5312981a0eead31b6a104b8f2f13d604`  |
 | Lombard field          | `sha256:d962a17320949b6c47bf7bb84ea6e979697f49157451e63194b28cf8dd48e8ac` |
+
+## Five recordings checked on 29 December 2026
+
+**Union–Fillmore is the stronger location for the clip labelled Union–Webster.**
+Keep the source label and leave the map placement open. The two Fillmore fits agree
+within 7 mm in three dimensions. The later ground checks still miss by about 8 cm
+beyond the 20 cm limit. At Broadway neither starting location gives a reliable fit.
+
+I opened all five existing recordings in the #1534 VelocityVisualiser build on Hydra
+using isolated run databases. The numerical checks cover 68,231 frames across the five
+stride-one exports. The native inspection sampled the passages and the recording ends.
+Arrow returned no accepted scan for either December recording. The other three
+placements, crossing rows and 21 proposal revisions matched the earlier readback.
+No proposal, registration, clip label or published asset changed.
+
+### Which junction fits the December recordings?
+
+Use the [original clips, clocks and settled and held-out scan hashes](survey-crosswalk-inventory.md#frozen-inputs-for-the-street-tree-comparison).
+The second input per clip retained points common to the 90 s and 190 s scans within
+0.20 m, as in the [first registration batch](survey-crosswalk-inventory.md#first-registration-batch).
+Keep the original clip ID and sensor `hesai-pandar40p`. Run Gerardus
+`0.2.0+07ba6ee39561` offline against the matching Arrow bundles with the default
+30 m search, 20 seeds, 5 m and 30° perturbations, 1 m correspondence and seed 1.
+Use the leading hypothesis returned by registration. Call `EvaluatePose` without
+refinement on each later scan. Neither traffic nor paint entered the fit. These
+windows are separate observations against the same aerial reference.
+
+Numbers in each pair give ground p95 and façade p75 in metres. A dash means too
+little façade support to score it. Only the persistent Fillmore fit on Union passed
+all six registration tests. At both Union starts the two fits use the same site frame.
+
+| Start             | Input      | Fit           | Separation | Seed agreement | 480 s         | 960 s         |
+| ----------------- | ---------- | ------------- | ---------: | -------------: | ------------- | ------------- |
+| Union–Fillmore    | Settled    | 0.112 / 0.124 |      1.244 |           1.00 | 0.278 / 0.142 | 0.289 / 0.158 |
+| Union–Fillmore    | Persistent | 0.096 / 0.135 |      1.348 |           0.95 | 0.282 / 0.122 | 0.286 / 0.151 |
+| Union–Webster     | Settled    | 0.201 / 0.412 |      1.099 |           0.90 | 0.295 / 0.423 | 0.242 / 0.424 |
+| Union–Webster     | Persistent | 0.249 / 0.588 |      1.002 |           0.00 | 0.270 / 0.561 | 0.299 / 0.573 |
+| Broadway–Steiner  | Settled    | 0.168 / —     |      1.004 |           0.00 | 0.306 / —     | 0.299 / —     |
+| Broadway–Steiner  | Persistent | 0.235 / —     |      1.012 |           0.80 | 0.269 / —     | 0.284 / —     |
+| Broadway–Fillmore | Settled    | 0.212 / —     |      1.053 |           0.10 | 0.274 / 0.655 | 0.275 / 0.622 |
+| Broadway–Fillmore | Persistent | 0.218 / 0.749 |      1.006 |           0.10 | 0.285 / 0.687 | 0.285 / 0.757 |
+
+The second-ranked persistent Union–Fillmore solution had façade errors of 0.484
+and 0.543 m on the same scans. A separate check on the mapped kerbs found little
+to distinguish the correct edge. Sample the line every metre, at least a metre
+from either end and 4–45 m from the sensor. On either side use the region
+0.10–0.42 m from the line, within 0.45 m along it. Subtract the bilinear terrain
+height and keep points within 0.35 m. Require three returns per side in each scan
+and a step of 0.06–0.22 m between the two medians with the same sign both times.
+Only one of 17 testable stations out of 167 passed at the persistent Fillmore
+placement. Shifting the lines 1 m to either side produced five and zero hits.
+Steiner had just two testable stations out of 89 and neither passed.
+This cannot identify even two independent edges.
+
+### What happens before the recording ends?
+
+On the PCAP arrival clock, compare 0.1 s sweeps using the same laser and nearest
+azimuth within 0.13° of the 480 s sweep. Keep ranges of 3–65 m with less than
+0.12 m spread across 190, 480 and 960 s. Compare each surviving beam against
+its median across the three sweeps. At both sites the median absolute change was
+8 mm at 330 and 1,100 s. Of 43,504 stable Union beams, 38,760 still had readings
+at 1,660.708 s and the median change was 0.708 m. At Broadway the corresponding
+figures were 57,752 of 61,157 and 1.264 m at 1,494.809 s. This is consistent
+with sensor movement. It establishes neither a precise cut time nor a displacement.
+
+Keep the entire playback. At the persistent Fillmore and Steiner poses, transform
+all eight corners of each exported car or bus box using box centre, heading and
+dimensions. Intersect the plan hull with DataSF `ynuv-fyni` polygons inset by
+0.50 m, requiring overlap with the range from the lowest vertex to the highest
+plus building height. Count each sample once. Screen the track centre separately
+against exterior rings at 0.025 m spacing, using 0.501 m to limit rounding effects.
+These are flags against mapped extents. They do not prove that a vehicle crossed
+a wall. Times below use seconds from the first replay rotation.
+
+| Placement        | Observed boxes flagged | Observed centres flagged | Coasted boxes flagged | Observed boxes flagged before the last 10 s |
+| ---------------- | ---------------------: | -----------------------: | --------------------: | ------------------------------------------: |
+| Union–Fillmore   |            37 / 23,381 |                        2 |             5 / 4,929 |                                          30 |
+| Broadway–Steiner |        17,055 / 37,131 |                    9,118 |        3,125 / 11,205 |                                      16,839 |
+
+At Union the two centre flags belong to `2gy` near the end, reaching 1.20 m
+inside at 1,660.407 s. The earlier box flags belong to `z3` at 638.400–638.800 s
+and `1gh` at 998.199–1,000.599 s. Their boxes reached about 2.92 m into
+`201006.0012199` and 1.87 m into `201006.0053963` respectively. The latter bus
+box was 9.40 m wide at its worst overlap. The other seven observed flags split
+between `2gy` (4), `2h7` (2) and `2id` (1). At Broadway, 333 observed IDs
+triggered the box check. The centre of `rm` reached 6.67 m inside at 744.8 s.
+Trimming the moving tail would leave a substantial conflict.
+
+### Do the Union boxes contain returns inside the footprint?
+
+I matched the 37 flagged observations in 35 rotations to the filter record by
+rotation time and all four rounded position and velocity components within
+0.0051 of the exported values. Each match was unique and each short ID mapped
+to a single tracker UUID. Using the [same packet check](survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages)
+on the original build and recorded configuration recovered 202,197 foreground
+return identities from 3,082 packets. All 37 assigned clusters reproduced with
+unique centroid matches within 0.001 m. All 106 stored unassociated clusters
+in those rotations agreed on count, centroid and extent. The largest difference
+between packet and recorded coordinates was under 0.008 mm. The retained test
+source has SHA-256 `146245a31a18c7ea8e04799ce12e9edf8fcb7a0a2ea97c434e477f2d7a552e50`.
+
+Using the persistent Fillmore pose, test assigned members individually against
+the same inset and height bounds. Counts include each member per observation.
+Depth is the largest distance inside the mapped outline among those members.
+
+| ID    | Observations | Assigned members | At least 0.50 m inside | Maximum depth (m) |
+| ----- | -----------: | ---------------: | ---------------------: | ----------------: |
+| `z3`  |            5 |              720 |                     61 |              1.02 |
+| `1gh` |           25 |           44,666 |                      0 |                 — |
+| `2gy` |            4 |              570 |                    126 |              2.24 |
+| `2h7` |            2 |               39 |                      0 |                 — |
+| `2id` |            1 |              206 |                      2 |              0.60 |
+
+The bus conflict is confined to its inferred box at this threshold. Four of
+the five `z3` observations had deep returns. Only three of those 61 members
+had any return within 0.20 m in the settled scan or either later scan. For
+all other 58, both later scans had a sightline within 0.10 m at that range
+continuing at least 1 m farther, using the [ray comparison](#can-a-vehicle-clear-either-frontage).
+This suggests open space at low level. Check the frontage at parcel `SF0540018`
+before treating the footprint as a solid wall. A nearby ray can miss a narrow
+obstruction. The final three IDs coincide with changing ranges and cannot
+validate a stationary placement.
+
+### Which paths need a longer view?
+
+At Bryant the full recording returned 1,456 tracks and 62,351 cells in 86.824 s
+using `part=all&progress=1`. Street Painter showed three marks and ten medium
+proposals. I inspected the two leading southbound paths at 7:01 and 8:53 and
+the cycle path at 6:37. The site aggregate stayed separate.
+
+Keep the [same passage rules](#what-the-recorded-traffic-supports). For an exit
+count, require one continuous section of one ID starting at or before the last
+37 m on `7F04H`, or 25 m on the others, and ending within the final 5 m.
+Count the ID once per window. The last column counts sections by distinct ID
+that also start in the first 5 m and cover at least 80% of the line.
+
+| Proposal             | Exit counts by window | Both ends by window |
+| -------------------- | --------------------- | ------------------- |
+| Bryant `7F04H`       | 1 / 2 / 0 / 1 / 0     | 0 / 2 / 0 / 0 / 0   |
+| Bryant `07H9V`       | 0 / 1 / 1 / 1 / 0     | 0 / 1 / 1 / 1 / 0   |
+| Bryant cycle `5090V` | 0 / 4 / 1 / 1 / 0     | 0 / 4 / 1 / 0 / 0   |
+| Lombard `C7RSA`      | 0 / 0 / 0 / 0         | 0 / 0 / 0 / 0       |
+
+The 37 m extension is the strongest lead. At roughly 1 m spacing, the last 38
+stations were at least 3.99 m from a mapped kerb. The four exit passages began
+at 151.27, 407.46, 500.15 and 950.63 s. Only the middle two reach both ends.
+Check the endpoint against independent traffic before extending `QZNNX`.
+The second half of `07H9V` missed the overlap test. The cycle proposal still
+lacks a second-half counterpart and the far right edge remains unseen.
+Window 3 has no qualified alternate placement. All ten proposals stay open.
+
+### What would settle the five sites?
+
+| Site                   | Work with existing evidence                                                                                                                                                   | Field check if no dated survey resolves it                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Recheck ground by distance and street grade.                                         | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
+| Broadway–Steiner       | Reconcile the start location with the original setup notes. Keep the end movement separate.                                                                                   | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
+| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the transient at 1,086.873 s. | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
+| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Separate recurring returns. Keep the box-only `3` at 2505 as a control.                                             | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
+| Embarcadero–Bryant     | Check the four passages against another recording if available. Keep the three saved crossing spans.                                                                          | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
+
+The frontage shifts use the Euclidean distance between the first and last
+coordinate-wise medians of all assigned members in each cited sequence.
+Changes in visible surfaces alone can move those medians.
+
+### What reached the browser?
+
+On 29 December the compressed vector bytes served by velocity.report matched
+the three files at `5b403a39876daf8540a96323ef951a3f49f1d915`. I compared
+the public assets with local previews in the browser using that viewer code
+and the existing survey page template. I checked the Arrow model, bundle and
+registration against each full-rate placement and each crossing feature and
+revision against the fresh street-use response. I then repeated the preview
+with only the crossing array replaced in the public vectors. All other decoded
+fields, including the original lane windows, stayed identical. The full-rate
+diagnostic exports alone lack the public travel lanes.
+
+| Site        | Playback time (s) | Public lane paths | Public stripes | Arrow preview stripes |
+| ----------- | ----------------: | ----------------: | -------------- | --------------------- |
+| Bryant      |               533 |                 3 | 4 + 11 + 6     | 4 + 11 + 6            |
+| North Point |         1,086.873 |                 7 | None           | 13 + 8                |
+| Lombard     |             0.608 |                 6 | None           | 8                     |
+
+Both held overlays rendered alongside the public lanes. Retain the frontage
+holds. Neither December recording has an accepted map export to compare.
+
+### Frozen December inputs and poses
+
+The Union starts in latitude and longitude were (37.797088921224535, −122.4354896821176)
+at Fillmore and (37.79729799782302, −122.43384665644308) at Webster. Broadway used
+(37.794057589298994, −122.43656718105582) at Steiner and
+(37.79426593679175, −122.43491935986295) at Fillmore. The retained site extracts
+use the following SHA-256 values.
+
+| Input                | Union, `808580dab`                                                 | Broadway, `808580cf9`                                              |
+| -------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Arrow bundle         | `55f32831e8666deacca7baa3dd03a06c4b61f6c54e360f99eb551108adb05876` | `a67c568f59b2c07b8214d9601773417e9dc6a641eae32adc14bde55915b8e6cf` |
+| Persistent ASCII XYZ | `3c685feda0561248a824e23896db67e4c755b3073a0da0c7c67416411d204588` | `bcf16ca37fac3e2f3732616afb5f281b9f0c426a5d1cbe6cf222b157a8a01054` |
+| Building controls    | `aa02d46dba0b94f393c17d850b07081bf791b541aa797cf1f6b6deb5c2e7cebb` | `da99c79e0d0a6505f9a1bf62d04e3200e87d8432afe6f08053725114df6d9588` |
+| Kerb controls        | `72da30210c6b8236f031e9e0693c0c0ada1389680599cdcc31944e9fe8babb3b` | `4bd20aa3a67a420d9eaf0ba5da725a942a296586e8851b7e0419c41e7c766834` |
+
+Each transform takes sensor XYZ metres to local site east, north and up in metres.
+The hashes cover the selected `GetRegistration` hypothesis's complete `pose` object
+in gRPC JSON, serialised with Python `json.dumps`, sorted keys and compact separators
+(`,` and `:`), UTF-8 without a trailing newline. These are offline hypotheses.
+
+| Start             | Input      | Hypothesis | Pose SHA-256                                                       |
+| ----------------- | ---------- | ---------- | ------------------------------------------------------------------ |
+| Union–Fillmore    | Settled    | h1         | `f3afbd06e6be257a3a3df4eae4d5a837eafe591a4f9ebf99028b53a282944ba2` |
+| Union–Fillmore    | Persistent | h1         | `cae6f56564c0cc53f6e13e6cb4faa4cd4ef03a967de4b5787bedab745bf8f982` |
+| Union–Webster     | Settled    | h4         | `1d3945fe5a55cba5c122aa364c7c6346dae4fc9c6b8148e7110b43bbf68b666e` |
+| Union–Webster     | Persistent | h6         | `af4d70d5388c363dd845bf2071f3ee0ccb493fcadecf4291b454ec8c3a3574ee` |
+| Broadway–Steiner  | Settled    | h5         | `8ea55713f746dab483fdf2343de45cec69ac17fdf0f6eb7e2a9dd44c728aca21` |
+| Broadway–Steiner  | Persistent | h1         | `31e42debe0971e2356287e7f9a97a671dbe90a0e4aef8baf707629713952360d` |
+| Broadway–Fillmore | Settled    | h4         | `bee751a5a5bfdf97ecfc973c8c94c45b83dd8fe4eb5be765672500af703b9be1` |
+| Broadway–Fillmore | Persistent | h2         | `1ce3f862358d9aad5fdd38cf6ec2c1eab11826cbe3b96eb3d995540bc1f5e62e` |
