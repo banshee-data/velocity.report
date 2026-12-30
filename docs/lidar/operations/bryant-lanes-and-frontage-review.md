@@ -484,13 +484,13 @@ Window 3 has no qualified alternate placement. All ten proposals stay open.
 
 ### What would settle the five sites?
 
-| Site                   | Work with existing evidence                                                                                                                                                   | Field check if no dated survey resolves it                                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Recheck ground by distance and street grade.                                         | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
-| Broadway–Steiner       | Reconcile the start location with the original setup notes. Keep the end movement separate.                                                                                   | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
-| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the transient at 1,086.873 s. | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
-| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Separate recurring returns. Keep the box-only `3` at 2505 as a control.                                             | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
-| Embarcadero–Bryant     | Check the four passages against another recording if available. Keep the three saved crossing spans.                                                                          | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
+| Site                   | Work with existing evidence                                                                                                                                                         | Field check if no dated survey resolves it                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Union, likely Fillmore | Compare the ground-level frontage at `SF0540018` and survey notes with the Fillmore fit. Investigate the [two high groups](#independent-checks-on-the-five-recordings) beyond 25 m. | Locate identifiable kerb returns and façade corners on both street axes, with a separate height check and the sensor side recorded. Verify the crossing endpoints on the confirmed block. |
+| Broadway–Steiner       | Reconcile the start location with the original setup notes. Keep the end movement separate.                                                                                         | Measure the uphill and downhill kerbs and two non-parallel frontages, with elevations and a clear view of the paint.                                                                      |
+| Columbus–North Point   | In the [assigned returns](#can-a-vehicle-clear-either-frontage), the first-to-last median moved 0.019 m for `3` and 0.101 m for `1py`. Identify the transient at 1,086.873 s.       | Locate the ground-floor wall, garage jambs and kerb cut at 1255–1275 Columbus. Cover the southeast approach outside the four North Point proposals.                                       |
+| Lombard–Broderick      | The same shifts were 1.319 m for `8` and 0.180 m for `f`. Identify the [recurring surface](#which-returns-appear-again) at 2525. Keep the box-only `3` at 2505 as a control.        | Check the wall at 2525 and the canopy, posts and clearance at 2601. Observe the westbound entry to `C7RSA` and the split at `WYZ0D`.                                                      |
+| Embarcadero–Bryant     | Look for an independent view of the four passages. The short run repeats the same start. Keep the three saved crossing spans.                                                       | Measure the two southbound lane ends and the cycle stripe end, northbound islands near 7181 and 7184, and the inland crossing ends. Include the short Bryant turns.                       |
 
 The frontage shifts use the Euclidean distance between the first and last
 coordinate-wise medians of all assigned members in each cited sequence.
@@ -547,3 +547,177 @@ in gRPC JSON, serialised with Python `json.dumps`, sorted keys and compact separ
 | Broadway–Steiner  | Persistent | h1         | `31e42debe0971e2356287e7f9a97a671dbe90a0e4aef8baf707629713952360d` |
 | Broadway–Fillmore | Settled    | h4         | `bee751a5a5bfdf97ecfc973c8c94c45b83dd8fe4eb5be765672500af703b9be1` |
 | Broadway–Fillmore | Persistent | h2         | `1ce3f862358d9aad5fdd38cf6ec2c1eab11826cbe3b96eb3d995540bc1f5e62e` |
+
+## Independent checks on the five recordings
+
+On 29 December 2026 Pacific time, **Fillmore remained the better explanation of the
+Union recording**. Its two fits agreed with the local terrain in 641 of 652 repeated
+patches. The better Webster fit reached 575. Keep the original capture label. Neither
+the road edges nor the open space at the corner have a sufficiently precise independent
+location to move the survey on Arrow.
+
+### Where does the ground disagree?
+
+Compare the [eight frozen transforms](#frozen-december-inputs-and-poses) on the same
+points within each recording. Pick the patches in sensor coordinates before looking
+at either map. In the 480 and 960 s scans, keep the lowest return in each 0.6 m
+square on a grid anchored at the sensor, between 5 and 55 m horizontal range. Pair
+mutual nearest neighbours within 0.20 m in 3D and use their midpoints. This yields
+3,147 pairs on Union and 5,666 on Broadway.
+
+For a continuous patch, require at least seven midpoints within 1.6 m horizontally,
+including the centre. Regress relative height on local X and Y offsets in metres and
+a constant. Require a smallest design singular value of at least 0.8, slope magnitude
+at most 0.25 and root mean square error at most 0.04 m. Transform each surviving
+centre to site coordinates and subtract the bilinear height from the 1 m terrain
+grid. Report absolute errors. Keep elevated flat surfaces in the count.
+
+| Candidate         | Input      | Within 0.20 m | Median (m) | p95 (m) |
+| ----------------- | ---------- | ------------: | ---------: | ------: |
+| Union–Fillmore    | Persistent |     641 / 652 |      0.039 |   0.084 |
+| Union–Fillmore    | Settled    |     641 / 652 |      0.035 |   0.081 |
+| Union–Webster     | Persistent |     319 / 652 |      0.211 |   2.018 |
+| Union–Webster     | Settled    |     575 / 652 |      0.053 |   0.331 |
+| Broadway–Steiner  | Persistent |   703 / 2,201 |      0.398 |   1.642 |
+| Broadway–Steiner  | Settled    |   569 / 2,201 |      0.792 |   2.767 |
+| Broadway–Fillmore | Persistent |   404 / 2,201 |      1.567 |   3.969 |
+| Broadway–Fillmore | Settled    |   402 / 2,201 |      1.457 |   3.783 |
+
+At the persistent Fillmore pose on Union, all 271 centres below 15 m and all 286
+from 15 to 25 m passed. Of 95 farther out, 84 passed. The other eleven form two
+groups 5.70–5.84 m above the terrain. All 194 centres on grades below 5% passed,
+as did 447 of 458 on steeper ground. Grade uses central differences at ±1 m on
+the two site axes. The patches overlap and sample only the continuous part of
+the scene. This comparison cannot replace Gerardus's separate 3DEP test, which
+still measured 0.282 and 0.286 m ground p95 on those two scans. The
+[independent kerb test](#which-junction-fits-the-december-recordings) and the
+low frontage at parcel `SF0540018` remain open.
+
+### Which returns appear again?
+
+The [earlier comparison](#can-a-vehicle-clear-either-frontage) asked whether assigned
+returns at least 0.50 m inside a mapped building recurred in other settled windows.
+Now split those same members at the 0.20 m repeat threshold and test each group
+within its own recorded sequence. In sensor XYZ, find the nearest other member
+of the same track and group at least 0.299 s earlier or later. The 1 ms allowance
+keeps three nominal 10 Hz intervals with a slightly irregular clock. Omit a member
+from this comparison only when no such rotation exists. Count each eligible
+observation once. A later member can support more than one observation.
+
+| Site and ID       | Repeated in other windows | Members | Eligible | Within 5 cm | Within 20 cm |
+| ----------------- | ------------------------- | ------: | -------: | ----------: | -----------: |
+| North Point `3`   | Yes                       |      40 |       40 |          40 |           40 |
+| North Point `1py` | No                        |     277 |      277 |          67 |          245 |
+| Lombard `8`       | Yes                       |   2,025 |    2,025 |       2,022 |        2,025 |
+| Lombard `8`       | No                        |     186 |      186 |         184 |          184 |
+| Lombard `f`       | Yes                       |      13 |       11 |           8 |            8 |
+| Lombard `f`       | No                        |      29 |       23 |          19 |           20 |
+
+At 2525 Lombard, even 184 of the 186 members missing from later settled
+windows recur within 5 cm in the first 5.2 s. The aggregate median can move as
+different parts of the same surface enter the cluster. Using that shift alone as
+evidence of a moving vehicle would be misleading. At 2601 the sequence lasts
+only 0.4 s and eight members lack a separated comparison. The box-only control
+at 2505 still has zero deep members.
+
+At North Point all 40 members of `3` repeat tightly, compared with 67 of 277 for
+`1py` over 0.7 s. The latter group changes locally. The returns alone do not identify
+the object or establish that it crossed a solid wall. Retain the garage and frontage
+checks in the [field list](#what-would-settle-the-five-sites).
+
+### Where do the sightlines meet the mapped outline?
+
+North Point’s two clusters face different parts of the same building. The first
+horizontal intersection falls on edge 19 for `3` and edges 3 to 5 for `1py`,
+counting from zero in the original outer ring. **Check the two frontages separately.**
+An opening near one cluster would say little about the other.
+
+Use the same deep members as above, including the recurrent ones. For Union, use
+the 61 members of `z3` selected at the persistent Fillmore pose for both fits.
+Transform the sensor origin and each direction into site coordinates. Intersect
+the horizontal half-line with the first edge of the specified building, including
+the start and excluding the end of each edge. Express the intercept as distance
+along the ring and height above its linearly interpolated base. Use the same
+operation on each comparison return, even if it stops short of the outline.
+Discard horizontal ranges at or below 1 cm. Count a comparison return once if
+its intercept lies within 10 cm of any member’s intercept in these two coordinates.
+
+Compare the return’s horizontal range with the range to the intercept. “Near”
+means within 20 cm on either side. The next two columns count returns beyond the
+outline. The total also includes returns in front and those between the bands.
+Each cell follows the order of the [settled windows](#can-a-vehicle-clear-either-frontage),
+or 480 and 960 s on Union.
+
+| Site and ID            | Comparison returns  | Near          | 1 to 35 m beyond  | Over 35 m beyond |
+| ---------------------- | ------------------- | ------------- | ----------------- | ---------------- |
+| Union `z3`, persistent | 414 / 239           | 0 / 4         | 72 / 69           | 0 / 0            |
+| Union `z3`, settled    | 453 / 259           | 0 / 7         | 76 / 77           | 0 / 0            |
+| North Point `3`        | 12 / 11 / 11        | 0 / 0 / 0     | 0 / 0 / 0         | 0 / 0 / 0        |
+| North Point `1py`      | 290 / 384 / 255     | 0 / 0 / 0     | 28 / 142 / 10     | 237 / 232 / 237  |
+| Lombard `8`            | 159 / 87 / 237 / 93 | 1 / 0 / 0 / 0 | 50 / 62 / 48 / 63 | 0 / 0 / 0 / 0    |
+| Lombard `f`            | 81 / 73 / 131 / 30  | 1 / 1 / 0 / 0 | 9 / 13 / 14 / 28  | 0 / 0 / 0 / 0    |
+
+At Fillmore the persistent fit puts the intercepts 0.19 to 1.04 m above the
+mapped base over just 0.49 m of outline. Tightening the match to 5 cm leaves
+59 and 60 returns at least 1 m farther on each fit. This makes the rounded
+corner of `SF0540018` a useful place to measure the true wall line. At North
+Point many of the longer sightlines are beyond the 35 m limit of the earlier
+test. At Lombard a ray beyond the first edge of the polygon can still stop
+short of the assigned member. This tests the mapped edge. It cannot identify
+a vehicle, clear a path through a wall or supply independent control for a pose
+chosen using the building layer.
+
+### Native and public checks
+
+In the existing Visualiser review build I explicitly opened each run from **Runs**
+after checking its HTTP and stream endpoints. Changing servers alone left the
+previous loaded ID visible. The five IDs, abbreviated here, were `4626e162`
+(Union), `c6b6178e` (Broadway), `ce3e0c3f` (North Point), `58e5e516` (Lombard)
+and `248883d2` (Bryant). The displayed clocks included 10:38 on Union, 7:59
+and 15:59 on Broadway, 18:06 and 0:02 on North Point, 0:00 on Lombard and
+6:47 on Bryant. The UI clocks give context. The calculations above use the
+recorded sample times.
+
+Union and Broadway had no registration records. On opening North Point's saved
+record, Gerardus refused a pose labelled with Bryant's frame `site/80858070d`
+instead of `site/808580e3f`. The model and decision on Arrow both named North
+Point correctly. At Lombard I read the record list and left the same preview
+path alone. Recheck both in the [corrected viewer](https://github.com/banshee-data/velocity.report/pull/1536)
+before considering any release. At Bryant the three Street Painter feature IDs
+matched Arrow. The shorter 138-rotation run starts at the same timestamp as the
+13,625-rotation survey on the same capture, so supplies no independent passage.
+All ten proposals remain open.
+
+After the inspection the models, decisions and street-use lists on Arrow matched
+the earlier reads for the five sites. The [export comparison](#what-reached-the-browser)
+still applies. No placement, paint revision, lane approval or release changed.
+
+### Repeating the comparison
+
+Use the [frozen capture and pose identities](#frozen-december-inputs-and-poses)
+and the [packet-verified frontage assignments](survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages).
+These are the SHA-256 digests of the additional inputs.
+
+| Input     | Union                                                              | Broadway                                                           |
+| --------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| 480 s XYZ | `bdf4987aa78efd65385ee95a2b960115246626e55740e0ecf687a876ea668a35` | `b92cd02fe935e4fac502bdc274eb7254c1ec41ee04d5fb76c644c0427634192c` |
+| 960 s XYZ | `babcd2109c547b19af807fe8c0e636bacc17d0a297e38fba3aea395a88ba6459` | `f98a8b20f92d84031968080defca4994909c8832961ac92eb3792a01ec5d30e5` |
+| Terrain   | `68bf59b186036440773b6758e4e3f4591baeae6dccef6b3a1d4bba5b370d312e` | `812de0f83c515936d4908335d6f3508a08d17021b496f4dc24c4c43692e8d84a` |
+
+The comparison used Python 3.12.13, NumPy 2.4.6 and SciPy 1.17.1. The terrain
+and recurrence scripts had SHA-256
+`a45a34879b059fd63a055f2de03cab337bb2ab17bb6323c58d1cb3bfb7f9a347` and
+`8b06051b64efff8af6d3a2f95e53b4abd0ce166ff846ddd90b23eb4e8e6ffe7c`.
+
+For the outline comparison, the Union building controls had SHA-256
+`aa02d46dba0b94f393c17d850b07081bf791b541aa797cf1f6b6deb5c2e7cebb`.
+I compared all three outer rings and the sensor-to-site transforms in the Arrow
+previews with the [public exports](#what-reached-the-browser) for North Point
+and Lombard. They matched exactly. The comparison script had SHA-256
+`6bb105da991bb606c69cb1801701a2583d55ddd3eb244a731d1bc5cd6451f3af`.
+
+The private evidence manifest for these three checks contains 118 files and
+has SHA-256 `b6e264bdacbccb9cb4e52be4d0654c8a154a8938704e48d071b2175cf27627fc`.
+The scripts also use the original survey controls, scans and assignment records
+identified above. After verifying the copies, I ran all three comparisons again.
+The terrain, recurrence and outline summaries matched byte for byte.
