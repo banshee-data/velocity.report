@@ -524,6 +524,12 @@ def scene_crosswalks(collection, apply, scan=None):
         if crosswalk_pattern.PATTERN_TAG in props:
             pattern = json.loads(props[crosswalk_pattern.PATTERN_TAG])
             paint = crosswalk_pattern.pattern_strokes(pattern)
+            if pattern.get("stripe_gaps"):
+                # Several pieces can belong to the same stripe. Keep old
+                # exports byte-compatible when every station is one piece.
+                crossing["stripe_count"] = pattern["count"] - len(
+                    pattern.get("omitted_indices", [])
+                )
             if "historical_replay" in pattern:
                 project = crosswalk_projection(
                     pattern["historical_replay"], apply, scan

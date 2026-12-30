@@ -70,6 +70,24 @@ test("each saved span is independently selectable, including a return to the sen
   assert.deepEqual(calls.slice(1), [["east", "oblique"], "sensor"]);
 });
 
+test("a break adds a paint segment without adding a stripe to the camera label", () => {
+  const split = {
+    ...east,
+    label: "East",
+    paint: [
+      [1, 1, 2, 1, 0.6],
+      [3, 1, 5, 1, 0.6],
+    ],
+    stripe_count: 1,
+  };
+  const { select } = menu([split], "east");
+  assert.equal(select.children[0].textContent, "1 stripe · East");
+  for (const stripe_count of [undefined, 0, 3, -1, 1.2, "1"]) {
+    const { select } = menu([{ ...split, stripe_count }], "east");
+    assert.equal(select.children[0].textContent, "2 stripes · East");
+  }
+});
+
 test("no silent fallback to the first crossing for a stale, ambiguous or invalid link", () => {
   for (const rows of [undefined, [], [{ paint: [] }]]) {
     const { select, calls } = menu(rows, "west");
