@@ -641,6 +641,262 @@ and the accepted decision names
 | Public compressed vectors | `8c80b9af26b7c9a7d805f9880436273e726217fec88631989dd4f20ddcb4269b` | `63ebb72014f14390ac1def774950de3800cb4e1ab626b67fa8737e309eaf5b5a` | `aa1b4ec5cd32ba87306456387da8e7ead24f465751f9da6546b0a487dc235f50` |
 | Public frame chunks       | `4ad676f3e3f6fc2e50005ceb7b27c3dc62f941b378a1de57f0b5a41873c9b17f` | `c565322ddc0b4d3948dcdf6e009306608271fa7fa041bdb5dbfd4480f5eae40f` | `5b4793b760c464b652452d4e468e163d4e750df05402afead158b354e093d1bb` |
 
+## The Divisadero and Pierce recordings on 30 December 2026
+
+Two problems coincide at Pierce–Haight. The recorded street tips away
+from the mapped surface during the main part of the recording. In the
+last few seconds, ranges change across most of the view. A single rotation
+improves the first problem and leaves all 14 deep trail hits in the second.
+Fulton has a similar burst at the end, plus a separate wide box at the
+start. At Haight–Divisadero the measured surfaces agree well with Arrow
+where the scanner saw them. None of the three recordings establishes a
+complete new crossing. I left the placements, marks and exports unchanged.
+
+### What do the three players show?
+
+I opened the three archived VRLOGs in Velocity Visualiser on Hydra at main
+`0bd13e28cdf95c8a82bd60fa4b5923d9666ae6dc`. I selected each scan and its
+current manual placement under Align → Records, checked the registered
+points and inspected all four approaches in Street Painter. All three had
+zero saved marks. These direct replays have no database run binding.
+I left the medium lane proposals open and sent no field. Pierce's earlier
+rejection `gms:01M64QTYSK88HX0V8ZBV4J8FNZ` has no pose to compare.
+
+| Survey            | Site        | Points | VV offsets                 | High / medium lanes | Published playback (s)                                                                                                                                                                                                                                                                |
+| ----------------- | ----------- | -----: | -------------------------- | ------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Haight–Divisadero | `808580a8d` | 42,954 | 04:47, 19:14               |               0 / 2 | [221](https://velocity.report/surveys/haight-divisadero/?debug=true&replay-source=published&replay-paused=1&replay-time=221#evidence)                                                                                                                                                 |
+| Pierce–Haight     | `808580a67` | 70,483 | 05:24, 21:32, 21:36, 21:40 |               0 / 5 | [1296.16](https://velocity.report/surveys/pierce-haight/?debug=true&replay-source=published&replay-paused=1&replay-time=1296.16#evidence)                                                                                                                                             |
+| Fulton–Divisadero | `808580b03` | 92,790 | 00:02, 20:08, 20:09        |              0 / 11 | [2.20](https://velocity.report/surveys/fulton-divisadero/?debug=true&replay-source=published&replay-paused=1&replay-time=2.2#evidence), [1209.55](https://velocity.report/surveys/fulton-divisadero/?debug=true&replay-source=published&replay-paused=1&replay-time=1209.55#evidence) |
+
+I checked the published scenes at 25° and overhead with Google 3D scenery
+for visual context only. At Haight the five vehicles appeared on the road.
+Pierce showed boxes across both frontages and Fulton showed boxes across
+the corner and over the building. The early Fulton overhead view showed
+a large oblique box. These links locate the views without copying imagery.
+The player can show the preceding frame between samples. The following
+counts use the compressed frames themselves.
+
+### When did the measured scene move?
+
+I compared [ranges at repeated laser directions](bryant-lanes-and-frontage-review.md#what-happens-before-the-recording-ends)
+independently of the tracker. Take 100 ms of packets at 480 s and match
+the same lasers at 190 and 960 s by nearest azimuth within 0.13°.
+Keep ranges from 3 to 65 m with a spread under 0.12 m. Compare available
+returns with their three-window median. All offsets here start at the
+first data packet. The last two columns describe the final 100 ms window
+ending at the last rotation start.
+
+| Survey | Reference directions | Median absolute change at selected seconds (m)                                           | Available at end | Within 0.20 m at end |
+| ------ | -------------------: | ---------------------------------------------------------------------------------------- | ---------------: | -------------------: |
+| Haight |               44,199 | 0.012 at 2.2, 0.008 at 1154.661                                                          |           43,370 |                84.0% |
+| Pierce |               53,853 | 0.008 at 1292.655, 0.048 at 1293.555, 0.196 at 1296.155, 0.436 at 1301.055               |           52,595 |                34.0% |
+| Fulton |               53,536 | 0.008 at 2.2, 0.016 at 1208.560, 0.280 at 1208.760, 1.276 at 1209.160, 2.112 at 1209.560 |           51,538 |                10.1% |
+
+Haight's median conceals local losses. Two 45° sectors finished below
+20% agreement. At Fulton all eight finished below 30%. The broad changes
+at Pierce and Fulton are consistent with sensor movement. They do not
+locate an exact cut or explain every object. I kept the full recordings.
+
+I repeated the [building comparison](#where-are-the-vehicle-boxes-relative-to-the-buildings)
+with reported car and bus boxes and separate trail points. All 40,845
+samples lack a support flag. Their observed or predicted status remains
+unknown. Counts below pair the published placement and footprints with
+the same samples projected onto the current Arrow model. Each cell gives
+public then Arrow. The inset is 0.50 m. No height separation removed a hit.
+
+| Site   | Samples / IDs | Box touches | Box reaches inset | Inset track and building pairs | Trail touches | Trail reaches inset |
+| ------ | ------------: | ----------: | ----------------: | -----------------------------: | ------------: | ------------------: |
+| Haight |   7,732 / 135 |       0 / 0 |             0 / 0 |                          0 / 0 |         0 / 0 |               0 / 0 |
+| Pierce |   6,898 / 216 |     69 / 87 |           26 / 27 |                          3 / 4 |       29 / 29 |             14 / 14 |
+| Fulton |  26,215 / 529 |     14 / 37 |            9 / 22 |                          4 / 5 |         2 / 2 |               1 / 1 |
+
+The public layers also contain 46, 45 and 30 footprints with unusable
+geometry or height respectively. Their bounding rectangles touched 0, 32
+and 47 boxes and no trail points. I counted those separately. Applying a
+0.90 m minimum box dimension increased Pierce's inset counts to 33 / 34.
+
+- Before the last ten seconds, none of 7,609 Haight, 6,670 Pierce or
+  25,991 Fulton trail points touched a building in either comparison.
+  This time split describes the hits and leaves the totals intact.
+- All 14 Pierce inset trail points belong to `15f` at 1293.556–1296.156 s.
+  Maximum depth inside footprint `201006.0019657` was 1.779 / 1.783 m.
+- Fulton `29v` at 1209.559776 s reached 1.045 / 1.046 m inside
+  `201006.0026016`. Earlier, 13 boxes for `6` reached the inset of
+  `201006.0007775` on Arrow at 0.400–2.999 s. At 2.199995 s the
+  16.54 × 6.70 m box centre remained 5.154 m outside. Check its assigned
+  returns separately. The last-second movement cannot explain that box.
+
+### How far does the Pierce correction get?
+
+I used the [repeated surface test](#which-placement-fits-the-same-surfaces)
+before examining paint. Both current and public placements gave the same
+counts and p95 absolute height errors to the precision shown.
+
+| Site   | Packet windows (s) | Patches | Within 0.20 m | p95 (m) |
+| ------ | ------------------ | ------: | ------------: | ------: |
+| Haight | 288, 866           |     524 |           524 |  0.0727 |
+| Pierce | 325, 975           |   1,175 |           290 |  1.4809 |
+| Fulton | 302, 907           |     426 |           420 |  0.1021 |
+
+All Haight patches lay within 25 m. At Fulton, six patches at 45–48 m
+stood 6.04–6.18 m above terrain and at least 6.83 m from the nearest
+mapped building. Their physical surface remains unidentified.
+
+At Pierce I tested one rigid adjustment offline. With the sensor origin
+fixed horizontally, left-multiply the Arrow rotation by the rotation
+vector `(0.12734023, 0.02618018, 0)` radians in site east, north, up
+axes and raise the origin 1.56530 m. I fitted signed vertical differences
+from the 1 m bilinear terrain grid by least squares with soft L1 loss,
+scale 0.05 m, starting at zero. This changes tilt by 7.45° and puts
+the sensor 2.37 m above the grid instead of 0.81 m. The mounting height
+needs independent confirmation. No vehicle, paint or façade entered the fit.
+
+| Pierce windows         | Patches | Within 0.20 m, saved / trial | Absolute p95, saved / trial (m) |
+| ---------------------- | ------: | ---------------------------: | ------------------------------: |
+| Fit at 325, 975 s      |   1,175 |                  290 / 1,169 |                 1.4809 / 0.0411 |
+| Held out at 120, 750 s |   1,391 |                  294 / 1,385 |                 1.7186 / 0.0526 |
+
+The holdout repeats some of the same ground at other times. As a spatial
+check I fitted a plane to signed errors in alternate 45° sectors from east
+and tested the others, then reversed the split. The two test sets of 483
+and 692 patches gave p95 of 0.057 and 0.176 m after detrending. Two
+sectors were empty. This check measures the slope alone.
+
+I also compared repeated upright surfaces in the two held-out windows.
+Use 1.5 m spheres on a 1.5 m lattice in the saved site axes relative to
+the sensor. Require 35 points per window, 1.45 m vertical span, second
+principal RMS spread at least 0.30 m and normal RMS at most 0.035 m.
+Keep unit normals with absolute up component at most 0.28, matching
+within 2° and with mean positions within 0.05 m along the first normal.
+For the 35 qualifying patches, p90 departure from vertical fell from
+5.89° to 1.76°. Patches can overlap.
+
+Horizontal agreement remains ambiguous. The median plan distance from
+patch centres to the nearest first edge of an Arrow wall surface was
+0.502 m as saved and 0.544 m after adjustment. Moving the trial one
+metre west gave 0.530 m. One metre north tied the trial on 16 of 35
+centres within 0.50 m. Turning it ±3° gave 13 and 11. This nearest-edge
+test cannot identify the actual wall. Reprojecting the same Pierce
+traffic at the trial pose gave 26 inset boxes and the same 14 inset
+trail hits, all in the final ten seconds.
+
+I checked the four local city kerbs at 1 m intervals out to 45 m.
+Use straight runs with a two-metre chord of at least 1.995 m. Search
+±1.2 m along the normal at 0.1 m steps. Within each one-metre length
+compare median height above terrain 0.05–0.35 m either side, restricting
+absolute residuals to 0.25 m. Require three windows per side in each half
+of the stripe sample below. Of 256 stations, 76 had support somewhere
+in the search and 21 at zero offset. At 32 stations a step of at least
+0.07 m repeated with the same sign to within 0.04 m. The strongest steps
+on kerb `4856` at 205–208 m along the line lay 0.8 m off it. At 210–211 m
+they lay 1.1 and 1.0 m the other way. Verify the kerb faces and two
+non-parallel walls against surveyed corners before changing the record.
+
+### Which approaches have enough light at the ends?
+
+The [May 2024 NAIP screen](#sources-and-review-method) shows all four
+approaches at Haight and Pierce. At Fulton the south side is partly in
+shadow. I checked all 11 nearby 3DEP proposals. The table groups them
+by their position at the junction. A count describes proposed bars only.
+
+Use [the packet sampling schedule](#inputs-for-the-three-comparisons),
+giving 58, 65 and 60 windows. Centre the proposed pitch on each rectangle.
+Inside each bar test the first and last 0.35 m along its width for
+intensity at least 80 within 0.15 m of the mapped ground. Count bars with
+at least three distinct windows at **both** ends in **each** half of
+the recording. This measures coverage. Paint also needs a change across
+each edge, a verified placement and the correct total extent.
+
+| Site            | North         | East          | South             | West          |
+| --------------- | ------------- | ------------- | ----------------- | ------------- |
+| Haight          | `EBHKQ5X` 0/7 | `KJ6ZQEX` 0/6 | `VCH57V3` 0/7     | `D3WMPGY` 0/3 |
+| Pierce as saved | `7590151` 0/7 | `3MQ02RB` 1/8 | `DB57SYH` 0/6     | `XQEJASZ` 2/8 |
+| Pierce trial    | 3/7           | 6/8           | 0/6               | 2/8           |
+| Fulton          | `1DR139D` 0/3 | `81X3FVW` 0/8 | No local proposal | `YC2WHMS` 0/9 |
+
+No group has evidence at every end. The Haight west pitch puts its outer
+centres beyond the proposed rectangle. Check the full width there. At
+Pierce the eastern group is the strongest lead once the pose is settled.
+At Fulton seek an unobscured view of the south and check the short north
+fragment against both kerbs. Retain all twelve approaches for review.
+
+### Matching the eleven archived replays to the web
+
+I verified the eleven original packet hashes and compared all 222
+compressed frame chunks and eleven indexes byte for byte with the public
+files. Arrow returned the same registration and current bundle IDs as the
+public placements. A second read after closing VV confirmed the scans,
+records, lane proposals, ground, empty street-use lists and public
+placements. Only the epoch changed on the three fixed reference reads.
+The remaining eight rows after Fulton cover ten named junctions. This
+pass establishes their recording identities only.
+
+The archived build `42c8b39d909e4b077aa355e3cc7a8fae1df77f18` used tuning
+`c927ea3afe40a1be0fb1812083763d05a37269c7bfe6fe1098f91866fdec570d`.
+The published build `8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16` used
+`74bd4288c9b820a47572d578a3836fb07259f01d9918d2467d01e7e1dfad8d2b`.
+Every source replay fingerprint differs. The timing match does not
+establish matching tracks. Franklin's native header names the first
+component PCAP. The hash below covers the combined catalogue capture.
+
+For `site/hesai-pandar40p` in ENU, subtract the common start from native
+timestamps, floor to microseconds and take every other distinct time in
+order. Require one index entry with that time and the adjusted frame ID.
+All 65,602 published frames matched. Of these, 58,915 matched exactly in
+nanoseconds. Native offsets exceeded the web times by 30 ns on 6,009
+Marina frames and 970 ns on 543 Franklin and 135 Bush frames. The first
+data packet at or after each native boundary was 54,670 ns later except
+at Marina's start, where the difference was 52,700 ns.
+
+| Survey                | Arrow record and public placement | Native start (Unix ns) | Native end (Unix ns) | Web frames | Add to web frame ID |
+| --------------------- | --------------------------------- | ---------------------: | -------------------: | ---------: | ------------------: |
+| Haight–Divisadero     | `gms:01M64EW11AT2MM4RZYNGGKNA1W`  |    1788292762752867330 |  1788293917513845330 |      5,775 |                   0 |
+| Pierce–Haight         | `gms:01M64QWTNPJC43T8PTB8HJ4XZJ`  |    1788294445196424330 |  1788295746351690330 |      6,507 |                   0 |
+| Fulton–Divisadero     | `gms:01M64SA0EFBKQK6ZB9Q5B8C0HS`  |    1788296373731163330 |  1788297583390990330 |      6,049 |                   0 |
+| California–Lyon–Baker | `gms:01M64Y5S3BNZTY2CTTQJW155PV`  |    1788298401213325330 |  1788299653232236330 |      6,261 |                   0 |
+| Broadway–Franklin     | `gms:01M69M1GC8BKNGCKD2CHB3RRM3`  |    1788300631646959330 |  1788301749063165330 |      5,588 |              25,042 |
+| Laguna–Eddy           | `gms:01M65714J5XHHJPWBYM3WPZ3D1`  |    1788302796580583330 |  1788304107295999330 |      6,554 |              47,392 |
+| Marina–Webster–Beach  | `gms:01M65EDPR2VPGFPSRBBD4QVMW3`  |    1788370107366603300 |  1788371309325274330 |      6,010 |              24,196 |
+| Embarcadero–Bay       | `gms:01M679M71S5N3DBNGBG2Q2N61N`  |    1788377717164539330 |  1788378672333575330 |      4,776 |              94,788 |
+| Franklin–McAllister   | `gms:01M67EQ26XD5T0YGAF8MZNC0D8`  |    1788456952823348330 |  1788458165749300330 |      6,065 |             134,842 |
+| Bush–Powell           | `gms:01M681N2MP6D48X0HYEW0AVRQ5`  |    1788460556633007330 |  1788461758452637330 |      6,009 |              86,776 |
+| 1st–Mission           | `gms:01M682WRJ332JKT7FHT6NY0818`  |    1788469835676682330 |  1788471037052084330 |      6,008 |             139,264 |
+
+The public slug for California–Lyon–Baker is `california-leon-baker`.
+All digests below use SHA-256. The native replay fingerprint covers
+the original header bytes followed by the binary index. The public
+fingerprint comes from the served header.
+
+| Site                  | Capture reference                               | Original packet file                                               | Native replay                                                      | Public source replay                                               |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Haight–Divisadero     | `1b7ef28a-476f-48b1-96ec-9198258ac54b`          | `da4cb4a34ec4828ace41dbbf314c114055c6a50cf85a40618e3855d4581781e3` | `1a77bef90caceefa708e36cd50a20a12690f8901544e90c743314914452b87f1` | `c0da2ff2ab33e53819e8d89cbc60e53c0374eb8f1b10649985ed54a50d08a880` |
+| Pierce–Haight         | `e305c080-21b5-40d0-bcea-eb944112ca21#f1-100`   | `9771bf57bfa19dc7aa0f0e0cfb15d1aa6ad132b5a562dbc80cce2d726a29d4aa` | `ed388cb17b0e3b3778c4d64d1cab8fb2090ab3b65699a6dcaa4c613e90779cad` | `aa98a510bc35898990d679366eb36b3b0582e809aac7e12d0e29de753027966e` |
+| Fulton–Divisadero     | `a8e10ca8-51a2-4d80-9c51-3f974e84466e#f141-240` | `ae6c6f0660c7755801100949e2dfec2143c9ae3c67790db2ee2d3d3fe27e2e00` | `4665f5fa1d8b4751347d073d5630d0dd99ca5054c991bcf44652ce886d0f5b0d` | `6c75cd67509975de08d7066bb81ea3054216ea0752e3ee89e50d08e5de48b105` |
+| California–Lyon–Baker | `d10fba15-aeab-445b-88b6-5e8d9fb6e895#f144-243` | `c21e469ffe6ccb00288d7c6ebce0bd03735424b571bd489f3f1b904a53511725` | `dc1b58eb83dd0d4121df5e229caffa547ad57371e9f0d5307d728b62f84635e0` | `64d3988cff2798b562296054fd3af0afa96991771ac13157dd2ca513eb45d9ee` |
+| Broadway–Franklin     | `704287db-881f-4d32-b83a-62ae81fe3e5d`          | `8169d57498379e2d5c0f70720287cb435c6240b58ecfdc9267cbde1e19e0c704` | `8d7a1c481423e5c5e958d3a5e41dcb5493ebe18935c2f0ddb1de7252a9cc8862` | `1d166098fab162ee5bdf440b7f59449a95ef552b3b06792ab6248d99ee559889` |
+| Laguna–Eddy           | `faab8236-a0c6-42cd-a027-e82e4604ee95#f24-123`  | `9d98d8873d40a56b1aaac13ac23a07b29727453de4de5b202aa8dee958e3d4ba` | `47fc51b805ea6c681ec79a6b513653a9986f7a64a0365e2877db536858c7349a` | `a71d178fa4af7f1466c8c8127c813d802e0b39fca773f53834f87295c03b73ba` |
+| Marina–Webster–Beach  | `082d1e03-f418-4a0c-9d2f-3083bafcf923`          | `c7eee599c4f88a0abe50f68fa1ba6d00c403d5e266dc90e811d25aeaac5de8d8` | `4e95010dc50a25f88b5affc1364859d7b1f2f51ac2ce6f4298145e79fd0226b4` | `33b6f40749c2189b432ebc136dbb4f02cc4f29da5b4698c5f64d42735afce3ab` |
+| Embarcadero–Bay       | `a1478aa0-6b42-4758-9a79-f30491bcf4b2`          | `50ccf70b60d820b136d49ef4750a196f531020e2d504ee666afd1c627891462f` | `9f2100bcf8de79bb1b3e980505b643bd70e326af5bd7f233f8691ea886685d00` | `d0f531fb351032da2e133bc869e461bba26c9598a430066e53eb6c7c96fd4b64` |
+| Franklin–McAllister   | `c79fe8dc-587e-4e82-9b8b-5e4e1f7ee451`          | `60b37a00c5555c129ef62ebca429caa3080826610fac4c5a544fea9b10f9ac2c` | `3297e2241e46b5b1cda7cb4ff0398db320db147ef06750a789fe07f459cf6f54` | `31b0c5815e409d5f0d365ebb321864a95806a8b4df4b721a4c54ef946fa9684d` |
+| Bush–Powell           | `137e5e5f-1d47-4b01-a560-59ea34790028`          | `c79dc65658735269f2138b14e7db699271596b5114718e78f39b0dbdda0cae8c` | `06ef45263d72b9c279879b39b551821c8ef3cf6b63f4f5f8b1e2330ea8f0a495` | `1834c6d407ef7ede436e1cc6d9b12dc170eb56aeea5b49eaccc8cb27bc659633` |
+| 1st–Mission           | `2d0b6280-ee46-4606-9025-9adfd03ed843`          | `cef1cf1ba7f97415f36953b9dd3f17fdb28a61fd76d1dddcddc17f2e47cd0795` | `5297abd67f3b5849a816856f8d5abeaff9c240c3726c2f23fddf836b9e9f3c16` | `bed0d2e811e04af19eb0c96434463950d287c3e410bb76bea03058a490a34986` |
+
+The three detailed checks used these scan IDs, bundles and inputs.
+The fixed reference includes footprints, box walls, wall surfaces and kerbs
+in site coordinates. The frame digest covers compressed chunks in index order.
+
+| Input                      | Haight                                                             | Pierce                                                             | Fulton                                                             |
+| -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Scan                       | `b59d15efad5d8c4e0bdf7e8206fd5dac37b79772215c399c15e981e4866a190a` | `87a699cae10d2b6b155f46813b47d69a6d7750b7edad6998273cc9f0032f5200` | `c5ca38bd8f7b8610c4409646e74b647a6b07b828130d94bf7468fe9e396b0678` |
+| Bundle at decision         | `75d7f293e7d6c0d63c3430999695235333630435cc9668ab6c630ae61d074679` | `32647b103cbe6b28113b62b0896ef897c2be967bca72040a392a4f1d915a59a5` | `05bb13c512d80a4fda4721d6c02eeebfe4c0ba926d1ab62b0d79410d5b8fe7ea` |
+| Current and web bundle     | `d440afe6e82dca540661794b1d75dff118c2006ebed1399922828c454a60e2d3` | `59843093312d9783b6ca03d174fd29712e2855daa859ac4cde5ebbdd98aa0079` | `65dfbd48436b8931868cca806cb886f0f0b5f97c65480453f7de269ff754ce33` |
+| Ground                     | `37f09fa6386706c45edbdc4559c90ce96f8f6520b086bdada07073982cd1597e` | `5828e623ad4e1038dddc18ccb971d544e30d7cf41a92195ad0cb03c16d223a52` | `6b416153042db15b571d106ff715059053a40d7b3f505778aa857b8e273e89b3` |
+| First fixed reference read | `0e4096951c1083cf6fa0a517e60d84d34db0de8a2a55e97e639746293303afd5` | `21914bbcccd960c5f866687d7408b0c261e344063cd3ba05981b6d1e10725fa0` | `2517d45a18fc085a7fb3e0b8e951d3593b48ca88f59b100299b4eb1566b13b30` |
+| 3DEP proposals             | `d4dba4221f04bed3cfffbbb45d689c8e80e2c64df52731db70995c2549aaf1fd` | `575b271ea288ffee11c1cdeb46881117d3fda515bb218154d8a582de719e4298` | `89f28162e53b431e4e4ccd80677c8af8790ed7c3c05f42526f4343b975512225` |
+| Published placement        | `8021c8a60d17cf3b5318cc40c35235d3c741c7458a05824f425c41f2687abe8f` | `abb10e646fdfb83b82bbe1813bf8cbf6501cf7009d2c7b992430defefb585e44` | `0d93b558049ac365a5a1ce67e2649609abfd2be8ac79937e7f5e3cfd502b3ac0` |
+| Compressed vectors         | `a8679482f8b94cf037730c7a6d17873a28319b84012c9da8d844df9b4fb8bc72` | `2585e3200ce4b7fae849b9a180c71a7f65764a2ed3f2621d7c2ca9ab137a7d38` | `c474f70ecc4fad64044f1b13574a025d4cbebd161c4d26db78162429ae6f4905` |
+| Compressed frame chunks    | `02ea0b8950e8951eb23aa9ffd17e896ffeac81613ef13d802e7654e8ab3922c9` | `8c5165e6e1b4674d5078a8df4c624427d8c2ecc970bf895189e3bd93292eaac3` | `f6b3ed44354d0047f6b6714b7f8d3b0b4811c0e7f69757c3e6078093e8976964` |
+
 ## Dec 13 checkpoint
 
 The Dec 13, 2026 Pacific checkpoint covered **29 street survey sites and 31 named street
