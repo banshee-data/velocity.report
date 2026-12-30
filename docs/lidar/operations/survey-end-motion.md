@@ -217,3 +217,87 @@ short passages on both sides. Withhold any decision about partial tracks
 until that review. Rebuild the background, trails, lane windows, peak
 tables and counts together. Recheck both map layers and the new replay
 fingerprint. The end check alone cannot qualify the entire interval.
+
+## Which tracks had observations on both sides?
+
+The original December runs that supplied the web viewer are available.
+**All four apparent incursions at Laguna–Eddy had fresh measurements
+after the sensor moved.** Removing predictions alone would leave all four.
+Keep the recording intact for review and use the timestamps below if preparing
+a separate export. None of the four proposed cuts falls in a quiet interval.
+
+The earlier native column uses the November archive. The table here uses
+the [published producer](student-t-survey-refresh.md#replay-and-export),
+`8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16`. Both use the same exclusive
+time for each site. Their frame numbers and tracker histories can differ.
+For example, the Laguna cut is frame **26,166** in the published source
+and 73,558 in the archive.
+
+| Site                  | First withheld frame in published source | Non-deleted rows | Matched web rows | IDs spanning cut | Confirmed observations both sides | Car or bus both sides |
+| --------------------- | ---------------------------------------: | ---------------: | ---------------: | ---------------: | --------------------------------: | --------------------: |
+| Laguna–Eddy           |                                   26,166 |            3,509 |            1,742 |               20 |                                16 |                     2 |
+| California–Lyon–Baker |                                   24,942 |            2,501 |            1,252 |                3 |                                 3 |                     1 |
+| Broadway–Franklin     |                                   22,299 |            2,080 |            1,049 |                6 |                                 4 |                     1 |
+| Franklin–McAllister   |                                   24,160 |            6,631 |            3,302 |               33 |                                23 |                     3 |
+
+The last column requires at least one confirmed observation classified
+as a car or bus on **each** side. The IDs in table order are `19b` and
+`19o`, then `o7`, `1cf`, and finally `3ky`, `3l7` and `3mf`. These are
+export-local IDs. One ID can include several classes and the association can
+change during sensor movement. Inspect the other shared IDs too, including changes of class.
+
+### Where does the apparent speed come from?
+
+In the final 150 rotations, Laguna's `19u` reached **1.7795 m/s at
+1,307.715541 s** as a pedestrian. The web stride skipped that rotation.
+The first confirmed car observation was at 1,308.515489 s, after the warning
+at 1,307.815480 s. The four flagged web times above have measured cluster
+IDs 1, 2, 4 and 4 in their respective frames. One intervening rotation at
+1,310.315556 s had a miss. The filter reported a prediction there. The
+cluster associations do not establish the presence of a moving car.
+
+The highest confirmed observation on `19n` in this window was 8.7067 m/s
+at 1,308.715502 s, also between web frames. The cut would remove all confirmed
+car observations on both IDs in this window. It would also remove supported
+samples **before** the warning. On `19o`, the largest confirmed speed in the
+retained part of the window was 4.5772 m/s. It rose to 5.1797 m/s at
+1,307.615592 s. These are tracker estimates within the window. They cannot
+replace the lifetime peaks or establish a physical stop.
+
+Inspect tracks spanning the cut before choosing the end of a new replay. Include
+the interval between the cut and the warning. Review speed and class together
+at full rate, then recompute eligible peaks for the retained interval before
+sampling for display. No track, class, speed or published interval changed.
+
+### How to check the published source
+
+Use the [four published VRLOG fingerprints](survey-crosswalk-inventory.md#matching-the-eleven-archived-replays-to-the-web)
+and the web files at `50a56ba15e9abf5224ba5d6d758cbff34dd7ae3a`.
+Match SHA-256 of the native header followed by the index to the export header
+and publication receipt. Require the same build and tuning fingerprints.
+The table gives SHA-256 of the final track sets and the complete compressed
+`filter_record.ndjson.gz` for each original run.
+
+| Site       | Run                                    | Track sets                                                         | Filter record                                                      |
+| ---------- | -------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Laguna     | `2251007b-7676-4cdf-8237-3deb2ffbb32c` | `425076378b3ed10f8d0631f78c21a620b370e6f21bd045dcd133eb2ddb51abf9` | `527d0037448e0eb93385a6e1b8384eca009f7682282d5233f385c1db968f49a5` |
+| California | `e4788dfb-7478-4b21-8247-75853c12ac97` | `456fdaf5f9267551807465e4db8c8b075d4642be7d707b4adcc7d9be3b3a085f` | `268a820d4dccdec9309487456ceb051b77d7f8d9ec250578efc10f7fd32bf233` |
+| Broadway   | `5712db0e-b2c6-4216-8f39-43604b954908` | `2ae61a4ad059ad974e24b8a9280c49c97e15df70d7413052b366a0fd67af78c1` | `816db1da1f88d722ef00c8248d5da22cf42c9a86a75e657b64b52000c4bdbfc3` |
+| Franklin   | `03989896-d30c-4b48-8df9-ce0db1b80791` | `fdd46f8d509298937e144792a4114e5e803abbde70be3cb56a9ed0e34f705b14` | `05c1f552080d1f1f6647bc723a3c4f44bbe09a904039d2ce83a59b1970ea599f` |
+
+1. Use the last 150 data rotations after removing snapshots as above.
+   Check the payload frame number and timestamp against the index, including
+   the track set where present. Hash each original track set in order with
+   its byte count as a little-endian unsigned 32-bit prefix. Use length zero
+   for an absent track set.
+2. At every second rotation from the start, match the frame number, elapsed
+   microseconds and all non-deleted tracks in export order. Require position
+   and velocity in both horizontal axes and speed to agree within 0.005001
+   in metres or metres per second. Require the mapping between source and
+   web IDs to be one-to-one throughout the window. All 7,345 web rows matched.
+3. Join each non-deleted native track by its original ID and frame timestamp
+   to exactly one filter step. The observation flag agreed with zero misses on
+   all 14,721 rows. None had a refused update. Count an observation only with
+   confirmed status in both records, zero misses, the observation flag and a
+   measurement. An ID spans the cut if present in the window on both sides,
+   including the first withheld rotation on the later side.
