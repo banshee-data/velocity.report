@@ -196,7 +196,9 @@ private let logger = DevLogger(category: "AppState")
     /// 3DEP, and the site model's wall planes. Off hides both, whatever the
     /// alignment pane's own toggles say.
     @Published var showFaces: Bool = true { didSet { alignment.showFaces = showFaces } }
-    @Published var showTrackLabels: Bool = true  // Track ID/class labels above 3D boxes
+    @Published var showTrackLabels: Bool = true {
+        didSet { if showTrackLabels && !oldValue { reprojectLabels() } }
+    }
     @Published var pointSize: Float = 5.0  // Point size for rendering (1-20)
 
     // MARK: - Labelling State
@@ -485,6 +487,7 @@ private let logger = DevLogger(category: "AppState")
         logger.debug("metalViewSize <- \(formattedSize) source=\(source)")
         metalViewSize = newSize
         streets.viewSize = newSize
+        reprojectLabels()
     }
 
     // MARK: - Internal
@@ -926,6 +929,10 @@ private let logger = DevLogger(category: "AppState")
             return SIMD3(track.x, track.y, track.z)
         }
         camera.onCameraMoved = { [weak self] in self?.reprojectLabels() }
+        streets.onCameraMoved = { [weak self] in
+            self?.reprojectLabels()
+            self?.camera.cameraMoved()
+        }
 
         // The indicator's and Settings' view of the connection, set only on a
         // change. @Published emits before the property is stored, so the four

@@ -469,6 +469,54 @@ struct PlanViewTests {
         return MetalRenderer(metalView: view)
     }
 
+    @Test func pausedLabelsFollowThePlanWithoutAnotherFrame() async throws {
+        guard let renderer = renderer() else { return }
+        let (_, alignment, _, _) = await placedPainter()
+        let state = AppState(alignment: alignment)
+        let painter = state.streets
+        state.registerRenderer(renderer)
+        renderer.camera.aspectRatio = 4.0 / 3
+        state.updateMetalViewSize(CGSize(width: 800, height: 600), source: "test")
+        var frame = FrameBundle()
+        frame.tracks = TrackSet(
+            frameID: 1, timestampNanos: 0,
+            tracks: [Track(trackID: "fixed", state: .confirmed, x: 0, y: 0, z: 0)], trails: [])
+        renderer.updateFrame(frame)
+
+        func checkProjection() {
+            let projected = renderer.projectTrackLabels(viewSize: state.metalViewSize)
+            #expect(state.trackLabels.map(\.id) == projected.map(\.id))
+            #expect(state.trackLabels.map(\.screenX) == projected.map(\.screenX))
+            #expect(state.trackLabels.map(\.screenY) == projected.map(\.screenY))
+        }
+
+        painter.setPainting(true)
+        checkProjection()
+        let centre = try #require(painter.plan?.centre)
+        let initial = try #require(state.trackLabels.first)
+        painter.focus(mark("east", kind: .surface, [centre + plan(10, 0)]))
+        checkProjection()
+        let moved = try #require(state.trackLabels.first)
+        #expect(moved.screenX < initial.screenX)
+        painter.zoom(delta: 3, at: CGPoint(x: 400, y: 300))
+        checkProjection()
+        painter.rightMouseDown(at: CGPoint(x: 100, y: 100))
+        painter.rightMouseDragged(to: CGPoint(x: 140, y: 120))
+        painter.rightMouseUp(at: CGPoint(x: 140, y: 120))
+        checkProjection()
+        state.updateMetalViewSize(CGSize(width: 600, height: 450), source: "test")
+        checkProjection()
+        state.showTrackLabels = false
+        painter.focus(mark("far", kind: .surface, [centre + plan(200, 0)]))
+        state.showTrackLabels = true
+        checkProjection()
+        #expect(state.trackLabels.isEmpty)
+        painter.focus(mark("near", kind: .surface, [centre]))
+        checkProjection()
+        painter.setPainting(false)
+        checkProjection()
+    }
+
     @Test func thePlanViewLocksRotationAndRestoresTheCamera() {
         guard let renderer = renderer() else { return }
         renderer.camera.position = SIMD3(5, -40, 25)
@@ -956,6 +1004,23 @@ struct StreetStyleTests {
         await session.placeFromHint()
         #expect(!service.references.contains { $0.layers.contains(.kerbs) })
         #expect(session.reference?.streetLayersServed == false)
+    }
+
+    @Test func painterReportsTheAppliedCameraOncePerMove() async throws {
+        let (painter, _, _, sink) = await placedPainter()
+        var counts: [Int] = []
+        painter.onCameraMoved = { counts.append(sink.cameras.count + sink.exits) }
+        let crossing = mark("crossing", kind: .surface, [plan(5, 4), plan(7, 8)])
+        painter.focus(crossing)
+        #expect(counts.isEmpty)
+        painter.setPainting(true)
+        painter.focus(crossing)
+        let current = try #require(painter.plan)
+        #expect(close(current.centre, plan(6, 6)))
+        painter.zoom(delta: 2, at: CGPoint(x: 200, y: 150))
+        painter.setPainting(false)
+        painter.setPainting(false)
+        #expect(counts == [1, 2, 3, 4])
     }
 
     @Test func paintModeLocksThePlanViewAndLeavingPutsTheCameraBack() async throws {

@@ -1,0 +1,1 @@
+- Fixed stale track labels in Street Painter. Selecting a crossing on a paused recording moved the map but left labels on the previous view until playback advanced. The labels now follow the plan camera, including after a resize or when shown again.

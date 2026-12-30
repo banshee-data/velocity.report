@@ -2491,10 +2491,8 @@ class InteractiveMetalView: MTKView {
         convert(event.locationInWindow, from: nil)
     }
 
-    private func painted() {
-        needsDisplay = true
-        onCameraChanged?()
-    }
+    // StreetPainterSession reports camera moves after applying the new plan.
+    private func painted() { needsDisplay = true }
 
     // The painter's snap preview follows the pointer without a button down.
     override func updateTrackingAreas() {
