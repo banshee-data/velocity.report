@@ -391,8 +391,13 @@ import SwiftUI
 
     private var poseSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Pose from hint").font(.subheadline.weight(.semibold))
+            if let record = session.drawnRecord {
+                Text("Saved pose").font(.subheadline.weight(.semibold))
+                Text(AlignmentFormat.recordIdentity(record)).font(.caption.monospaced())
+                    .textSelection(.enabled)
+            }
             if let summary = session.hintSummary {
+                Text("Pose from hint").font(.subheadline.weight(.semibold))
                 let sigma =
                     summary.sigmaHeadingDeg > 0
                     ? String(format: " ± %.0f°", summary.sigmaHeadingDeg) : ""
@@ -419,7 +424,9 @@ import SwiftUI
                         : "not given (no GEOID18 yet)")
             }
             if let delta = session.delta, let pose = session.pose {
-                Text("Nudged").font(.subheadline.weight(.semibold)).padding(.top, 4)
+                Text(session.drawnRecord == nil ? "Nudged" : "Difference from hint").font(
+                    .subheadline.weight(.semibold)
+                ).padding(.top, 4)
                 AlignmentRow(
                     "East, north, up",
                     String(format: "%+.2f, %+.2f, %+.2f m", delta.east, delta.north, delta.up))

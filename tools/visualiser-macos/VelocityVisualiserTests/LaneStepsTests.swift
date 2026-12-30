@@ -40,6 +40,25 @@ struct LaneStepsTests {
         #expect(steps[0].detail.contains("Register"))
     }
 
+    @Test func inspectingASavedPoseDoesNotAskForAnotherAcceptance() {
+        let decision = "Decision 12345678 · Capture abcdefgh"
+        var input = LaneStepsInput(drawnDecision: decision, siteCaptures: 1, proposalsMedium: 4)
+        for runID in [nil, "another-run"] {
+            input.runID = runID
+            let steps = LaneSteps.steps(input)
+            #expect(state(steps, .pose) == .next)
+            #expect(steps[0].title == "Comparing a saved pose")
+            #expect(steps[0].detail.contains(decision))
+            #expect(steps[0].detail.contains("matching run"))
+            #expect(!steps[0].detail.contains("Register"))
+            #expect(state(steps, .field) == .waiting)
+        }
+        input.poseAccepted = true
+        let accepted = LaneSteps.steps(input)
+        #expect(state(accepted, .pose) == .done)
+        #expect(accepted[0].title == "Pose accepted")
+    }
+
     @Test func onlyTheFirstStepNotDoneIsNext() {
         var input = LaneStepsInput(poseAccepted: true, runID: "abcdef0123456789")
         input.runFieldTracks = 21

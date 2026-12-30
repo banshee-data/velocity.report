@@ -42,6 +42,7 @@ struct LaneStepsInput: Equatable, Sendable {
     /// Gerardus takes lane fields (GetServerInfo supports_lane_fields).
     var serverSupportsFields = true
     var poseAccepted = false
+    var drawnDecision: String?
     var runID: String?
     /// The run whose recording the server is replaying, when no run is open.
     var replayRunID: String?
@@ -69,13 +70,22 @@ enum LaneSteps {
 
     static func steps(_ s: LaneStepsInput) -> [LaneStep] {
         var out: [LaneStep] = []
-        out.append(
-            s.poseAccepted
-                ? step(.pose, true, "Pose accepted", "The field and the lanes are placed by it.")
-                : step(
+        if s.poseAccepted {
+            out.append(
+                step(.pose, true, "Pose accepted", "The field and the lanes are placed by it."))
+        } else if let decision = s.drawnDecision {
+            out.append(
+                step(
+                    .pose, false, "Comparing a saved pose",
+                    "\(decision). This decision cannot place the current recording. Open the matching run in Runs and select its current accepted decision in Records."
+                ))
+        } else {
+            out.append(
+                step(
                     .pose, false, "Accept a pose",
                     "Leave Paint streets, Register, then press Accept in Decision. The field and the lanes are placed by the accepted pose."
                 ))
+        }
         if let runID = s.runID {
             out.append(step(.run, true, "Run open", "Run \(short(runID))."))
         } else if let replay = s.replayRunID {

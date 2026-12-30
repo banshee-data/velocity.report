@@ -42,8 +42,10 @@ import SwiftUI
         return LaneSteps.steps(
             LaneStepsInput(
                 serverSupportsFields: traffic.serverSupportsFields,
-                poseAccepted: session.acceptedRecord != nil, runID: appState.currentRunID,
-                replayRunID: replayRunID, fieldsLoading: traffic.isLoading,
+                poseAccepted: session.acceptedRecord != nil,
+                drawnDecision: session.drawnRecord.map(AlignmentFormat.recordIdentity),
+                runID: appState.currentRunID, replayRunID: replayRunID,
+                fieldsLoading: traffic.isLoading,
                 runReadFailed: traffic.runID == appState.currentRunID && traffic.runReadFailed,
                 runFieldTracks: traffic.runID == appState.currentRunID
                     ? traffic.runField.map { $0.grid.trackCount } : nil,
