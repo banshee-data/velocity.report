@@ -52,6 +52,7 @@ struct VelocityReportServer: Equatable, Hashable, Sendable {
     var streamAddress: String { "\(bracketedHost):\(streamPort)" }
 
     enum ParseError: Error, LocalizedError, Equatable {
+        case unfinishedReview
         case empty
         case unsupportedScheme(String)
         case notAURL(String)
@@ -61,6 +62,8 @@ struct VelocityReportServer: Equatable, Hashable, Sendable {
 
         var errorDescription: String? {
             switch self {
+            case .unfinishedReview:
+                return "Finish or discard your edits before changing the replay server."
             case .empty: return "Give the server's URL, such as http://localhost:8080."
             case .unsupportedScheme(let scheme):
                 return "\(scheme):// is not supported: use http:// or https://."

@@ -28,13 +28,20 @@ enum SettingsTab: String {
 enum VelocityReportSettings {
     /// Reads the typed URL and stream port and, when they parse, points the
     /// app at them, which saves them and reconnects once if they changed.
-    /// The parse error otherwise, and the app is left as it was.
+    /// An invalid address or unfinished review leaves the app as it was.
     @available(macOS 15.0, *) @MainActor static func apply(
         url: String, streamPort: String, to appState: AppState
     ) -> Result<VelocityReportServer, VelocityReportServer.ParseError> {
         do {
             let server = try VelocityReportServer.parse(url: url, streamPort: streamPort)
-            appState.useVelocityReportServer(server)
+            // A paused server can connect without sending any frames. Drop
+            // the previous map before Settings points at a different server.
+            // City selection sets its own site before connecting to live data.
+            if server != appState.connection.server {
+                guard !appState.hasUnfinishedReview else { return .failure(.unfinishedReview) }
+                appState.enterSite(SiteContext())
+                appState.useVelocityReportServer(server)
+            }
             return .success(server)
         } catch let error as VelocityReportServer.ParseError { return .failure(error) } catch {
             return .failure(.notAURL(url))

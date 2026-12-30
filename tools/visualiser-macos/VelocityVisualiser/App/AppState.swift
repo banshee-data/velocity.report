@@ -2009,7 +2009,7 @@ private let logger = DevLogger(category: "AppState")
     private var heldFrame: FrameBundle?
     @Published private(set) var holdingRecording = false
 
-    private var hasUnfinishedReview: Bool {
+    var hasUnfinishedReview: Bool {
         streets.edit.isDirty || !streets.drawing.isEmpty || streets.isSaving
             || streets.hasPendingSave || streets.isSendingSnapshot || identityReview.draft != nil
             || (followingReview.isManaged
