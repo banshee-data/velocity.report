@@ -15,12 +15,14 @@ struct CrosswalkPattern {
     let stripes: [Stripe]
     let width: Double
     let blanks: Int
+    let gaps: Int
     let historical: Bool
     let overhang: Double
 
     var summary: String {
-        let count = stripes.count
+        let count = stripes.count - gaps
         return "crossing · \(count) \(count == 1 ? "stripe" : "stripes")"
+            + (gaps == 0 ? "" : " · \(gaps) \(gaps == 1 ? "gap" : "gaps")")
             + (historical ? " · historical" : "")
     }
 
@@ -85,6 +87,23 @@ struct CrosswalkPattern {
         let pitch = abs(simd_dot(normal, PlanPoint(step.x, step.y)))
         guard count == 1 || pitch > widthM else { return nil }
 
+        // Each pair bounds an unpainted interval along one stripe. Keep its
+        // original station and height profile on both sides of the break.
+        guard let intervals = (grid["stripe_gaps"] ?? []) as? [Any],
+            intervals.count + count - omitted.count <= 150
+        else { return nil }
+        var cuts = [Int: [Double]]()
+        var previous = -1
+        for raw in intervals {
+            guard let row = raw as? [Any], row.count == 3, let index = Self.integer(row[0]),
+                (0..<count).contains(index), !omitted.contains(index), index >= previous,
+                let lo = Self.number(row[1])?.doubleValue,
+                let hi = Self.number(row[2])?.doubleValue, 0 < lo, lo < hi, hi < 1,
+                min(lo - (cuts[index]?.last ?? 0), hi - lo, 1 - hi) * length >= 0.002
+            else { return nil }
+            cuts[index, default: [0]].append(contentsOf: [lo, hi])
+            previous = index
+        }
         var bars = [Stripe]()
         for i in 0..<count where !omitted.contains(i) {
             let start = first + Double(i) * step
@@ -94,7 +113,12 @@ struct CrosswalkPattern {
                     Float($0).isFinite
                 })
             else { return nil }
-            bars.append(Stripe(start: start, end: end))
+            let fractions = (cuts[i] ?? [0]) + [1]
+            for j in stride(from: 0, to: fractions.count, by: 2) {
+                bars.append(
+                    Stripe(start: start + fractions[j] * span, end: start + fractions[j + 1] * span)
+                )
+            }
         }
 
         // Historical display recipes can extend past the snapped street
@@ -112,6 +136,7 @@ struct CrosswalkPattern {
         stripes = bars
         width = widthM
         blanks = omitted.count
+        gaps = intervals.count
         historical = grid["historical_replay"] != nil
         overhang = excess
     }

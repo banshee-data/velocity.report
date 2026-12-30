@@ -115,6 +115,67 @@ class CrosswalkDisplayTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "omitted indices"):
                     source.pattern_strokes({**pattern, "omitted_indices": omitted})
 
+    def test_breaks_split_strokes_in_place_including_slope_and_omissions(self):
+        source = scene_vectors.crosswalk_pattern
+        pattern = {
+            "first": [1, 0.5, 21],
+            "span": [3, 0, 0.3],
+            "step": [0.2, 1, 0.1],
+            "width_m": 0.6,
+            "count": 4,
+            "omitted_indices": [1],
+            "stripe_gaps": [[0, 0.25, 0.5], [0, 0.625, 0.75], [3, 0.25, 0.5]],
+        }
+        bars = source.pattern_strokes(pattern)
+        self.assertEqual(len(bars), 6)
+        self.assertAlmostEqual(bars[1][2], 21.15)
+        self.assertAlmostEqual(bars[-1][2], 21.45)
+        ring = [[0, 0, 0], [5, 0, 0], [5, 4, 0], [0, 4, 0]]
+        feature = {
+            "id": "broken",
+            "geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]},
+            "properties": {
+                "layer": "street_use",
+                "surface": "crossing",
+                "row_id": "rev",
+                source.PATTERN_TAG: json.dumps(pattern),
+                source.PAINT_TAG: "[]",
+            },
+        }
+        (rendered,) = scene_vectors.scene_crosswalks({"features": [feature]}, list)
+        self.assertEqual(
+            rendered["paint"],
+            [
+                [1, 0.5, 1.75, 0.5, 0.6],
+                [2.5, 0.5, 2.875, 0.5, 0.6],
+                [3.25, 0.5, 4, 0.5, 0.6],
+                [1.4, 2.5, 4.4, 2.5, 0.6],
+                [1.6, 3.5, 2.35, 3.5, 0.6],
+                [3.1, 3.5, 4.6, 3.5, 0.6],
+            ],
+        )
+        for bad in (
+            None,
+            {},
+            [[]],
+            [[1, 0.1, 0.3]],
+            [[4, 0.1, 0.3]],
+            [[True, 0.1, 0.3]],
+            [[0.0, 0.1, 0.3]],
+            [[0, 0.1, True]],
+            [[0, 0, 0.3]],
+            [[0, 0.4, 1]],
+            [[0, 0.4, 0.3]],
+            [[0, 0.3, 0.3001]],
+            [[0, 0.2, 0.6], [0, 0.4, 0.8]],
+            [[2, 0.2, 0.6], [0, 0.4, 0.8]],
+            [[0, 0.2, 0.6], [0, 0.6, 0.8]],
+            [[0, 0.1, math.inf]],
+            [[0, 0.1, 0.3]] * 148,
+        ):
+            with self.subTest(gaps=bad), self.assertRaises(ValueError):
+                source.pattern_strokes({**pattern, "stripe_gaps": bad})
+
     def test_split_paint_fits_one_stripe_and_shares_width_span_and_pitch(self):
         source = scene_vectors.crosswalk_pattern
         ring = [[0, 0, 0], [4, 0, 0], [5, 6, 0], [1, 6, 0]]
