@@ -26,9 +26,9 @@ before refreshing street geometry. Reconcile missing lanes with the saved review
 and check the original recording windows.
 
 Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
-is saved for the pre-bump interval. Keep the reviewed northbound and southbound
-lane windows when adding it to the scene. Check the crossing and lanes together
-with Google imagery on an authorised preview before release.
+is in the pre-bump scene with both reviewed lane windows. The
+[stationary returns and fixed surfaces](../lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording)
+support the measured position. Keep the other three approaches pending.
 
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed

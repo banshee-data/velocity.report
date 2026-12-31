@@ -1,0 +1,1 @@
+- Added [Scott–Clay's seven northern stripes](../../lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording) to the pre-bump replay after checking the rendered edges against the recording. Both reviewed lane windows and the speed summaries are unchanged.
