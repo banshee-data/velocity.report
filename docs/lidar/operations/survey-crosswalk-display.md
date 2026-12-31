@@ -141,7 +141,9 @@ For Scott use the [February 2025 NOAA image](survey-crosswalk-inventory.md#scott
 Sample along the seven optical centres to the first pixel below each grey level,
 using a 0.60 m test width. Both thresholds are screening assumptions. The image
 and local controls still leave uncertainty in where those ends fall on the road.
-Keep all four approaches pending a registered drawing or measured ends.
+The [two moving passes](survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
+subsequently located both ends of the seven northern stripes. The other
+three approaches remain open.
 
 For Marina use the saved site pattern under each frozen placement. The historical
 paint was recovered from the published view, so the stronger Broderick contrast there

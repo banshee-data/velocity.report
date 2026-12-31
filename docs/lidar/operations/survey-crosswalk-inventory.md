@@ -24,30 +24,33 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-On 30 December 2026, Arrow returned **27 saved crossing spans with 227 stripes
-across ten sites**. The other 19 surveys have no saved crossing. The
+On 30 December 2026, Arrow returned **28 saved crossing spans with 234 stripes
+across eleven sites**. The other 18 surveys have no saved crossing. The
 [public display](#arrow-and-public-display-on-29-december-2026) still carries
-19 spans with 163 stripes. Eight spans with 64 stripes remain off the map.
+19 spans with 163 stripes. Nine spans with 71 stripes remain off the map.
 North Point and Lombard–Broderick need frontage checks. Laguna–Eddy needs
 the [recording interval and combined imagery check](#does-the-paint-clear-the-road-at-laguna).
+California–Steiner needs a stable interval and frontage review.
+At Scott–Clay, [check the combined view and keep both lanes](#what-survived-saving-and-export).
 
-| Survey               | Saved spans |         Stripes | Remaining scope                                                                            |
-| -------------------- | ----------: | --------------: | ------------------------------------------------------------------------------------------ |
-| Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.     |
-| Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                      |
-| Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                        |
-| Columbus–North Point |           2 |          13 + 8 | Check [southeast and west ends](#which-north-point-stripes-repeat-on-the-drive).           |
-| Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Verify both inland spans and the waterfront access.                                        |
-| Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.  |
-| Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries. |
-| Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                       |
-| Laguna–Eddy          |           4 |   7 + 7 + 7 + 7 | [All four saved](#saving-the-four-crossings-on-arrow). Check the replay and imagery.       |
-| California–Steiner   |           1 |               7 | [South saved](#what-do-the-californiasteiner-drives-add). Check the other ends and motion. |
+| Survey               | Saved spans |         Stripes | Remaining scope                                                                                    |
+| -------------------- | ----------: | --------------: | -------------------------------------------------------------------------------------------------- |
+| Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.             |
+| Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                              |
+| Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                                |
+| Columbus–North Point |           2 |          13 + 8 | Check [southeast and west ends](#which-north-point-stripes-repeat-on-the-drive).                   |
+| Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Verify both inland spans and the waterfront access.                                                |
+| Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.          |
+| Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries.         |
+| Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                               |
+| Laguna–Eddy          |           4 |   7 + 7 + 7 + 7 | [All four saved](#saving-the-four-crossings-on-arrow). Check the replay and imagery.               |
+| California–Steiner   |           1 |               7 | [South saved](#what-do-the-californiasteiner-drives-add). Check the other ends and motion.         |
+| Scott–Clay           |           1 |               7 | [North saved](#which-scott-crossing-can-we-save). Verify east and south ends and the western kerb. |
 
 All 27 public manifests, first-part headers, placements and compressed
-vector files matched main at `0514a25ccafeeadf4f928dc01e281779cb61aad2`.
-Fresh exports matched the saved feature and row IDs on all ten sites.
-Laguna's split stripe counts once, giving 228 painted pieces for 227
+vector files matched main at `fa3f6ce904d48aea1d944d191a89c322e94263d1`.
+Fresh exports matched the saved feature and row IDs on all eleven sites.
+Laguna's split stripe counts once, giving 235 painted pieces for 234
 stripes. The 17 spans in standard public arrays match Arrow. The two
 remaining public spans use [Marina's historical overlay](#saved-revisions-and-public-paint).
 
@@ -1299,7 +1302,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                         | Confirm which individual paths lie in the survey and bind their placement.                                                                                                                       |
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                                | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
 | Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                      | Check the [two frontage locations](#which-beams-reached-the-frontage) and local ground errors. Recheck the shaded west ends.                                                                     |
-| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                      | Use the accepted pre-bump-only pose. Check dated imagery against both paint terminals on each approach.                                                                                          |
+| Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                      | North saved, pre-bump only. [Check the east and south ends and western kerb](#what-do-the-four-approaches-show).                                                                                 |
 | Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.          | Confirm the Dec 9 location first. [Terrain favours Fillmore](bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings). Keep Webster’s markings separate from that capture. |
 | Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                              | Check the [three bundle versions and island ends](#three-placements-and-the-buildings-beside-them). Recover the public replay.                                                                   |
 
@@ -2947,10 +2950,217 @@ The Scott north sketch shows seven bars, consistent with the fit to the
 February 2025 image. The 1974 Scott sheet depicts the earlier layout.
 Neither sheet fixes the present pavement ends to independently measured local
 control. The September 2025 NOAA airborne index has no tile at Scott–Clay.
-Keep the pre-bump registration and leave the four marks in review until an
-end-to-end observation or dimensioned record can locate the current paint.
+These sources alone left all four approaches open. The two drives below
+provide the missing northern measurements.
 [SFMTA current Clay sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/C_Streets/Clay%20st/Clay%20St_Str-7848.1%20%28Walnut%20St%20to%20Pierce%20St%29.pdf),
 [Public Works historical Scott sheet](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/S_Streets/Scott%20st/Scott%20st_Str-5317%20%28Clay%20St%20and%20Jackson%20St%29.pdf)
+
+#### Which Scott crossing can we save?
+
+**North only.** On 30 December 2026 I saved seven stripes for historical
+display at DataSF node `26819000`. Two moving surveys located both ends of
+each stripe. The earlier [stationary intensity check](survey-crosswalk-display.md#can-the-original-returns-locate-both-ends)
+alone could not do that. Leave the other three approaches open.
+
+##### Does the registered cut belong to the replay?
+
+Yes. The [longer capture and public VRLOG](survey-crosswalk-display.md#what-the-two-recordings-settle)
+cover the same street before the scanner moved. The registration uses a
+311 s extract from `scott-win.pcapng`. The extract and the longer capture
+have different file hashes and clocks in microseconds and nanoseconds.
+Multiply each packet time in the extract by 1,000. Starting at zero-based
+packet 1,653,973 in the longer capture, **all 559,799 timestamps and all
+1,266-byte LiDAR payloads matched in order**. The concatenated payloads
+have SHA-256 `be5efa4016a6b010becab4d771b713c2a475ec4fbcfaf294de4ffc6b12ffc586`.
+
+Keep the public interval [`1796693870120191330`, `1796695064226558330`) ns,
+ending five seconds before the bump. The two registration records have
+identical sensor-to-site matrices. Neither the comparison nor a later drive
+extends the stationary placement beyond the bump.
+
+##### Which moving measurements agree?
+
+Use the [December drive method](#what-do-the-californiasteiner-drives-add)
+and `config/experiments/route-slam/december.json` (SHA-256
+`4edd6e73d192afb6744e1a0eafb743ddad0a09331fcb361d9336fac754bb72fa`).
+The observations are
+first-party Pandar40P returns from 7 December local time. Take seconds from
+`2026-12-08T01:28:09Z`, including the start and excluding the end. Pass A
+ends at Scott. Pass B starts there after the bump and uses its own moving
+trajectory. Each has a separate anchor and a forward trajectory.
+
+| Input                                | A                                                                  | B                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Leg and seconds                      | `to-scott`, 500–510                                                | `scott-california`, 1,813–1,822                                    |
+| Anchor                               | End                                                                | Start                                                              |
+| Matched rotations / motion-corrected | 90 / 80                                                            | 70 / 58                                                            |
+| Packets SHA-256                      | `cb9c35bfca4667abc495281d9d9a9b7b2cb48d7c1a530c537f36a9d6c0d76a3a` | `a07155b111bad8db1fc8abedf51bb896331b2b545746072a960441fd52ea241e` |
+| Trajectory SHA-256                   | `518a5857e5232f4063de8e4b5035cd53b66ac91928dcf0bb09cc5c8afeddfb29` | `64cf05be13580410efe09d41af30e76ee03eb531a879db82cc43dce3599c053d` |
+| Anchor SHA-256                       | `7ba10c4647cf207e0927ae3f8b89444d446e8184c74e32834b870de13abc75e6` | `ca2064e6f4231b1a596efb8b78bf9486a97927a0133abc11f5eb2d4eed792e90` |
+
+Take 60 stationary quarter-second windows at 10, 30, …, 1,190 s from
+the first complete packet, 54,670 ns after the first public frame.
+Use the [Laguna controls](#which-recording-fixes-the-position) about
+(−17, −48, 69) m east, north and up in the site frame, within 40 m on
+each horizontal axis. Of 7,496 centres, fit on 136 east-facing wall,
+58 north-facing wall and 4,725 ground controls. Hold out 190, 181 and
+2,206 respectively. The stationary point sample has SHA-256
+`b866017b292b3ab3e64e7893e2d14715457c4b34f584bcb9544b12b0141ef181`
+and the ground grid `2bcf78dd927c9e31c95ae8e0f167f833ac208e4047738ed52b980d6cd6946950`.
+The fit uses neither road paint nor traffic.
+
+| Pass | Best of eight starts / best ending over 1 m away | Translation (m)        | Rotation vector (°)    | Held-out p95 east / north / ground (m) |
+| ---- | -----------------------------------------------: | ---------------------- | ---------------------- | -------------------------------------- |
+| A    |                                  0.7044 / 0.3428 | +0.040, −0.014, −0.005 | +0.034, −0.003, +0.109 | 0.069 / 0.084 / 0.066                  |
+| B    |                                  0.7277 / 0.3967 | +0.018, −0.314, +0.059 | −0.231, −0.247, −0.293 | 0.070 / 0.123 / 0.081                  |
+
+The whole-pass errors hid a problem. In B from 1,818 to 1,820 s the
+north wall p95 reached 0.232 m. Later rotations lacked a matched north
+wall. Refit each rotation from its pass solution. Take every third return
+before 0.18 m voxel sampling instead of every ninth. Require at least
+20, 20 and 100 held-out matches within 0.36 m and p95 normal errors
+below 0.20 m for all three groups on both fit and holdout sets.
+Apply this screen before inspecting intensity. It tests repeatability
+against the shared reference and cannot establish absolute survey accuracy.
+
+| Pass |    Kept | Minimum held-out counts | Worst retained p95 (m) | SHA-256 of retained start seconds, ordered little-endian float32   |
+| ---- | ------: | ----------------------- | ---------------------- | ------------------------------------------------------------------ |
+| A    | 79 / 80 | 74 / 29 / 1,232         | 0.100 / 0.173 / 0.083  | `a4d68ca0175d83015e9c36efe42f677856d386b7e13470add29d14526450bd83` |
+| B    | 43 / 58 | 105 / 90 / 726          | 0.105 / 0.112 / 0.171  | `32f92f1aef5045ef2c2a14d4f84c0f4f444882e70c4da24c5292587f4bfe83c6` |
+
+##### What do the four approaches show?
+
+Use February 2025 NOAA imagery only to choose the search area. In site
+metres take (−23.815920, −38.093239) as origin. Use (0.989031, 0.150190)
+across and (0.150190, −0.989032) along the northern and southern stripes.
+Swap axes for east and west. The table gives the first station and the
+search interval along the stripe. Test seven stations 1.524 m apart on
+each side. Compare the two drives first with a single fit per pass, then
+with the individual rotations above.
+
+| Side  | First station (m) | Interval (m)   | Largest end difference, pass / rotation (m) | Largest error from common pattern, A / B (m) | Clear windows out of 60 |
+| ----- | ----------------: | -------------- | ------------------------------------------: | -------------------------------------------: | ----------------------: |
+| North |             −0.15 | −1.10 to 3.45  |                               0.287 / 0.129 |                                0.131 / 0.152 |                      40 |
+| East  |              4.55 | 10.20 to 14.65 |                               0.132 / 0.052 |                                0.171 / 0.137 |                       0 |
+| South |             −0.18 | 15.00 to 19.40 |                               0.478 / 0.213 |                                0.131 / 0.161 |                       0 |
+| West  |              4.55 | −6.00 to −1.62 |                               0.093 / 0.081 |                                0.065 / 0.061 |                      54 |
+
+Use the [Laguna intensity profiles](#where-did-the-paint-end) with a
+brightness threshold of 105 out of 255. Start 0.55 m into each interval.
+Take sections every 0.30 m until 0.45 m before its far end. Allow 0.17 m
+either side of the section and 0.76 m either side of the station. Require
+at least four sections with a single bright run 0.35–0.90 m wide. Fit a
+Theil–Sen line through their centres. Search within 0.215 m of that line
+and up to 1 m beyond the interval for the two ends.
+
+North gave 11–12 usable sections per stripe per pass. For every end take
+two bands 0.33 m long centred 0.20 m inside and outside. Each band had
+at least 29 returns from three or more rotations. The inside medians
+were 121–200 and the outside medians 53–74. Moving the threshold from 95
+to 115 in steps of five moved the ends by at most 0.017 m. No interior
+break repeated. The common width is **0.597 m**, perpendicular spacing
+**1.513 m** and length **4.446 m**.
+
+A clear stationary window needs four or more returns in each 0.45 m
+end band inside the outline. The p95 absolute height error must be at
+most 0.20 m in both bands and across the footprint. North passed from
+50 to 1,190 s in 40 windows. The nearest mapped kerb and building were
+0.487 and 5.304 m away.
+
+- **East** had no clear far end. Four cells there repeatedly showed
+  returns 0.20–1.50 m above ground. Check that terminal at road level.
+- **South** had no clear far end either. Fourteen cells reached
+  1.50–4.95 m above ground. The 0.213 m difference between passes also
+  exceeds 0.20 m. Locate the end independently before fitting a pattern.
+- **West** had good agreement and 54 clear windows. The predicted kerb
+  snap to DataSF `emxt-b6yg/2054` moves a corner 0.376 m inwards, leaving
+  paint outside the outline. Verify the kerb against the paint at that
+  corner. Keep both the measured width and the containment check.
+
+The conflict is at the **northwestern end of the northernmost stripe
+on the west approach**. Its trial footprint overlaps the mapped kerb
+polygon by 0.574 m². The disputed corner of the shared outline is at
+(−29.035, −43.344) m east and north in the site frame. To repeat the
+test, take the final station of the seven-stripe fit from the south.
+Use its rectangular footprint, 0.61353 m wide and 4.49423 m long in
+plan. Keep returns less than 0.14 m from the terrain with intensity at
+least 105. Count points strictly inside the mapped kerb polygon and
+measure their shortest horizontal distance to its boundary.
+
+| Sample     | Bright | Inside | Rotations or stationary windows with hits | Over 0.20 m inside | Over 0.20 m inside after tightening |
+| ---------- | -----: | -----: | ----------------------------------------: | -----------------: | ----------------------------------: |
+| A          | 10,249 |  1,877 |                                   79 / 79 |                630 |                                 344 |
+| B          |  4,178 |    875 |                                   41 / 43 |                279 |                                 154 |
+| Stationary | 16,099 |  3,166 |                                   60 / 60 |                748 |                                 112 |
+
+The last column raises the threshold to 115 and excludes the outer
+0.05 m on all four sides of the stripe. Median heights inside the
+polygon in the first test were 0.025, 0.029 and 0.031 m below the
+terrain. The conflict repeats in all three samples. They share the same
+reference and include repeated beams. These counts cannot identify a
+kerb face or determine whether a dropped kerb, a mapping error or a
+placement error explains the overlap. Check the change in level across
+this corner before changing either layer.
+
+##### What survived saving and export?
+
+The northern road crown put the pattern inferred from four corner heights
+up to 0.230 m from the surface. Fit a plane by least squares to the ground
+grid sampled at 21 by 11 evenly spaced positions across and along the
+outline, including its corners. Update only the heights of the first
+endpoint, step and span. Keep the draped outline and all horizontal
+coordinates. The largest discrepancy fell to 0.132 m at 25 points per
+stripe and was 0.155 m over a 201 by 101 check across the whole footprint.
+
+After a disposable trial, recheck the empty street-use layer and the
+[pre-bump decision and bundle](#scottclay-pre-bump-check) on `808580ced`.
+One `EditStreetUse` added the north crossing. `ListStreetUse` and site-frame
+GeoJSON agreed on its ID, revision, tags and outline. No coordinate moved
+by more than 0.001 mm horizontally or 0.29 mm vertically. The site model,
+fixed features, ground, placement and proposal list stayed unchanged.
+
+| Record                 | Identifier                                                         |
+| ---------------------- | ------------------------------------------------------------------ |
+| Scan SHA-256           | `c79332f6126f14822d1221e664a6ecd8add5776af24a164d25f1d5c7c7f35548` |
+| Model SHA-256          | `a22335ad5be7fb17c8af382ab1b8cd197df6505abb34d0a8fd96491962508891` |
+| Feature                | `gms:01MB4Q58RVZNBG28QPVZNSTVBZ`                                   |
+| Revision               | `gms:01MB4Q58SDFZGD1S2HNB7EQ7Q2`                                   |
+| Crossing array SHA-256 | `3815819c4def64c9d4171023f17ce1a28c06479a117739354d0d4bcc797170fc` |
+| Paint array SHA-256    | `58518ae4ae9b00338b994a46f0c46be3e5787eb7d173957070d4ecc221f52062` |
+
+Hash compact JSON in Python with sorted keys, ASCII escaping and no
+non-finite numbers. VelocityVisualiser at
+`a2d4594436a196a639a09d1918988520a3df2df1` reopened that feature at
+04:04 and 17:35, with four vertices and seven 0.60 m stripes. Street
+Painter showed a saved-pose comparison. The direct VRLOG had no run
+binding. No placement was accepted from that view.
+
+The full export and `scene-vectors.py scott-clay --crosswalks-only` with
+the scan above agreed exactly. The pose scored 0.021 on 8,000 background
+samples against 0.012 for the best translation of 2 m or rotation of 5°.
+On all 11,939 frames the [vehicle check](survey-crosswalk-display.md#what-the-two-recordings-settle)
+found **zero building intersections** among 26,773 car and bus samples on
+184 tracks. Test the reported boxes, displayed boxes and trail points
+in plan before any inset or vertical exclusion. Include bounds for
+uncertain buildings. The full export had 166 usable and 23 uncertain
+footprints, the public scene 163 and 26, and the Arrow reference 344 and
+zero. The source matches had zero consecutive misses. The check covers
+these vehicle classes and the retained interval only.
+
+**Preserve both reviewed lanes.** Replacing all vectors would drop the
+northbound and southbound Scott Street lanes. The crossing-only preview
+added just the checked array to the public vectors. Both lane windows
+still name the original VRLOG and exact pre-bump interval. Using
+`createCrosswalkHeight` in sensor axes and the [triangle check](#does-any-paint-go-under-the-survey-surface)
+on each export gave 84 supported vertices, 70 paint triangles and 286
+intersections. Display clearance was 54–68 mm on both surfaces.
+
+I checked the full preview at 244.8 s and the crossing-only preview at
+1,055.2 s at 90° and 42°. The latter showed both lane directions and a
+vehicle over the seven stripes. The [public scene](https://velocity.report/surveys/scott-clay/?debug=true&replay-source=published&replay-paused=1&replay-time=1055.2#evidence)
+loaded Google imagery without the new paint. Google returned HTTP 403
+on both the temporary origin and `localhost:8090`. Check the combined
+view on an authorised origin before publication. No public asset changed.
 
 ### California–Steiner and Polk–Jackson placement differences
 
@@ -3004,12 +3214,12 @@ south crossing for historical display. The other three approaches still need
 evidence. The [last 14 public frames](survey-end-motion.md#did-the-scanner-move-at-californiasteiner)
 show why the scene needs a separate recording review.
 
-| Side  | Evidence from the moving sensor                                                                                                                               | Decision                                                                                                         |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| South | Seven stripes in each pass. All 14 ends agree within 0.071 m.                                                                                                 | Saved. Check the combined imagery and replay before release.                                                     |
-| North | Seven centres repeat. On stripes four and seven from the west, the northern ends of the bright runs differ by about 0.33 and 0.44 m.                          | Check the missing short sections against the original returns. Keep the far ends open.                           |
-| West  | Eleven centre lines repeat. A painted line joins the fourth stripe from the north. The trial pattern departs from the terrain by up to 0.275 m.               | Separate the adjoining line and verify the road profile before fitting the ends.                                 |
-| East  | The arrival pass resolves nine consecutive centre lines in the middle and south of the marking. It misses the first two northern positions seen on departure. | Check the northern edge and distinguish the separate bright band to the east before counting the whole crossing. |
+| Side  | Evidence from the moving sensor                                                                                                                               | Decision                                                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| South | Seven stripes in each pass. All 14 ends agree within 0.071 m.                                                                                                 | Saved. Check the combined imagery and replay before release.                                                            |
+| North | Seven centres repeat. On stripes four and seven from the west, the northern ends of the bright runs differ by about 0.33 and 0.44 m.                          | [The original returns](#does-a-second-test-settle-the-northern-ends) leave stripe two and a possible break on six open. |
+| West  | Eleven centre lines repeat. A painted line joins the fourth stripe from the north. The trial pattern departs from the terrain by up to 0.275 m.               | Separate the adjoining line and verify the road profile before fitting the ends.                                        |
+| East  | The arrival pass resolves nine consecutive centre lines in the middle and south of the marking. It misses the first two northern positions seen on departure. | Check the northern edge and distinguish the separate bright band to the east before counting the whole crossing.        |
 
 #### Which controls locate the south crossing?
 
@@ -3113,6 +3323,32 @@ The public Google view still has the earlier placement and no crossing.
 The local preview had no Google tiles. Check the two together on an authorised
 origin before releasing the scene. No lanes, tracker settings or public assets
 changed.
+
+#### Does a second test settle the northern ends?
+
+**Keep the north crossing open.** I checked the original returns around all
+14 ends on the two California passes above. In site metres take
+(46.686871, −21.098347) as origin, (0.983896, 0.180799) across and
+(0.147263, −0.989471) along the stripes. Use points within 0.215 m of each
+centre line and 0.65 m of the two nominal ends at −2.60 and 4.10 m.
+Sort by distance into the stripe. Count intensity of at least 68 as bright.
+Choose the split with the fewest bright returns outside and dark returns
+inside. For ties, take the middle split, rounding the index up. Use the
+midpoint between its two neighbouring observations.
+
+The northern differences on stripes four and seven from the west fell to
+0.026 and 0.139 m, but stripe two now differed by 0.214 m. That exceeds the
+0.20 m limit even though the common pattern fits the two passes within
+0.143 and 0.127 m. The largest height discrepancy was 0.157 m.
+
+On stripe six neither pass found a bright return from 0.80 to 1.30 m along
+the stripe, out of 14 and 25 returns. From 0.10 to 0.60 m A had no returns.
+B had nine bright returns out of ten from 0.50 to 0.60 m. Extending the
+arrival check to 1,963 s gave no returns from 0.30 to 0.50 m, then two
+dark ones from 0.50 to 0.60 m. The later 1,966–1,974 s check did not
+locate the missing edge. Check the second northern end and both edges
+of the possible break on stripe six. A continuous bar and a measured gap
+both need more evidence. The southern revision is unchanged.
 
 ### Hyde–O’Farrell building overlap screen
 
