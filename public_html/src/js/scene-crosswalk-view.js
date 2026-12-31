@@ -1,3 +1,4 @@
+import { GreaterDepth, Mesh } from "../vendor/three/three.module.js";
 import { northOverhead } from "./scene-compass.js";
 
 // The camera follows the saved display paint. A local editing draft may
@@ -14,7 +15,16 @@ export function mountCrosswalkView({
   requestedView,
 }) {
   const through = overlay?.querySelector("input");
+  let hiddenPaint;
+  function clearHiddenPaint() {
+    // The ordinary paint owns the shared geometry.
+    if (!hiddenPaint) return;
+    hiddenPaint.removeFromParent();
+    hiddenPaint.material.dispose();
+    hiddenPaint = undefined;
+  }
   function clearComparison() {
+    clearHiddenPaint();
     if (overlay) overlay.hidden = true;
     if (through) through.checked = false;
   }
@@ -89,12 +99,25 @@ export function mountCrosswalkView({
   }
 
   return {
-    // The survey overview keeps paint legible. While inspecting a crossing,
-    // let nearer scenery hide the paint until the reviewer asks to see through.
-    overImagery(sceneryVisible, paintVisible) {
-      const hide = !selected || !sceneryVisible || !paintVisible;
+    updatePaint(paint, sceneryVisible) {
+      const hide = !selected || !sceneryVisible || !paint?.visible;
       if (overlay && overlay.hidden !== hide) overlay.hidden = hide;
-      return Boolean(sceneryVisible && (!selected || through?.checked));
+      if (paint)
+        paint.material.depthTest = !sceneryVisible || Boolean(selected);
+      if (hide || !through?.checked) {
+        clearHiddenPaint();
+        return;
+      }
+      if (hiddenPaint?.parent === paint) return;
+      clearHiddenPaint();
+      // Keep the white pass and its polygon offset. The complementary pass
+      // shows only fragments that failed the ordinary LessEqual depth test.
+      const material = paint.material.clone();
+      material.depthFunc = GreaterDepth;
+      material.color.setHex(0xffb020);
+      hiddenPaint = new Mesh(paint.geometry, material);
+      hiddenPaint.renderOrder = paint.renderOrder;
+      paint.add(hiddenPaint);
     },
     dispose() {
       clearFocus();

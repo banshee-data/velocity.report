@@ -1875,13 +1875,9 @@ export async function mountScenePlayer({
     setRoadMarkingsOverImagery(lanes, hadSceneryOutline);
     if (surveyLaneGroup)
       setRoadMarkingsOverImagery(surveyLaneGroup.children, hadSceneryOutline);
-    setRoadMarkingsOverImagery(
-      [crosswalkPaint],
-      crossingInspection?.overImagery(
-        sceneryVisible,
-        crosswalkPaint?.visible,
-      ) ?? sceneryVisible,
-    );
+    if (crossingInspection)
+      crossingInspection.updatePaint(crosswalkPaint, sceneryVisible);
+    else setRoadMarkingsOverImagery([crosswalkPaint], sceneryVisible);
     renderer.render(scene, renderedCamera);
     if (cameraDebug?.open)
       updateCameraDebug(

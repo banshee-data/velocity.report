@@ -412,7 +412,8 @@ Open `/surveys/<site>/?debug=true&replay-source=published&replay-paused=1#eviden
 Under **Camera**, select **Preview local paint…**, paste the JSON from
 standard output and choose **Show preview**. The first crossing opens overhead.
 Select each crossing in turn and check both views, including ordinary occlusion
-before trying **Show paint through scenery**. **Clear preview** removes the
+before trying **Show paint through scenery**. Amber marks hidden portions of
+the overlay. Check empty gaps against the receipt. **Clear preview** removes the
 temporary mesh. The receipt stays in the tab. A shared URL omits it.
 
 The command requires the same sensor and site frames and the same sensor-to-site

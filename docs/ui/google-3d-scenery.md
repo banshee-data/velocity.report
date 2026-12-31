@@ -372,9 +372,21 @@ An editor’s temporary changes do not move the saved camera target.
 
 With scenery visible, framing a crossing lets nearer surfaces hide the paint. Tick
 **Show paint through scenery** to compare the whole paint layer from the same camera.
+White shows paint that passes the ordinary depth test. Amber shows the portions
+hidden by a nearer surface. Gaps in the saved paint stay empty. Foreground labels,
+lanes and trails can still cover either colour. Switch those layers off to check.
 The choice follows the selected crossing between Overhead and Oblique. Selecting a
 different crossing clears it. **Return to sensor** restores the overview, where paint
 draws over scenery. Hiding the paint or the scenery hides the comparison control.
+
+I checked the comparison with the [Lombard–Broderick receipt](../lidar/operations/bryant-lanes-and-frontage-review.md#what-would-settle-the-five-sites)
+at 548.608 s. The local player used the public recording, the saved eight stripes
+and a synthetic obstruction on the survey ground. In scene metres the box measured
+2.2 × 5 × 4.8 about (−1.85, −3, 38), with Y up. At 17.4 m, both 90° and 42°
+showed amber on just the concealed portions of the middle four stripes. Unticking
+the switch restored ordinary occlusion. Clearing the preview returned to 25° and
+50 m. This checks the colour comparison. The synthetic box says nothing about
+the real frontage or the height of streamed scenery.
 
 A difference between views can come from an obstruction or from the two road surfaces
 having different heights. Check the [survey ground](../lidar/operations/survey-crosswalk-inventory.md#does-any-paint-go-under-the-survey-surface)
