@@ -36,7 +36,8 @@ found matching points even where the replay fingerprints differed.
 California–Steiner needs a stable interval and a
 [check of the station frontages](#do-the-two-station-footprints-contain-solid-walls).
 At Polk–Jackson, [the east crossing](polk-jackson-east-crossing.md) passed the local
-height checks. The two frontages, placement and scenery visibility remain open.
+height checks and the [viewer retest](polk-jackson-east-crossing.md#did-the-close-up-still-hide-the-stripes).
+The two frontages, placement and four lane windows remain open.
 The previous 28 saved spans have [two survey-only views](#what-does-the-southern-california-crossing-look-like-in-the-public-frame).
 
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                                                              |
@@ -57,10 +58,25 @@ The previous 28 saved spans have [two survey-only views](#what-does-the-southern
 All 27 public manifests, first-part headers, placements and compressed
 vector files matched main at `73b36633b102fc82082e5d8134d4a1300f7d3eee`
 before adding Scott's northern span.
-Fresh exports matched the saved feature and row IDs on the eleven sites
-checked on 30 December and at Polk on 31 December. Laguna's split stripe
-counts once, giving 242 painted pieces for 241 stripes. The 22 spans in
-standard web arrays match Arrow. The two remaining public spans use [Marina's historical overlay](#saved-revisions-and-public-paint).
+On 31 December I read the models and street features at all 29 sites from
+Arrow. All 27 served placements, 27 compressed vector files and the Marina
+overlay matched `388bfa4cd9660be8c81ef22b4a6159a4c9264521` byte for byte.
+
+I ran `scene-vectors.py --crosswalks-only` against Arrow for the twelve
+sites with paint. I used each saved source scan or the unique scan matching
+its pose, and the historical replay at Marina. All 29 feature and revision
+pairs matched. Count fitted stripes after omissions. Laguna’s split stripe
+counts once, giving 242 painted pieces for 241 stripes.
+
+The 22 spans in standard web arrays matched the fresh exports exactly,
+including the row IDs. For the [two historical spans at Marina](#saved-revisions-and-public-paint)
+I compared the seven and twelve projected strokes separately. Every component
+differed by less than `0.00001` in the stored units. This checks the
+published coordinates. At 65 s, with normal Google scenery depth testing,
+all seven Broderick stripes were visible at 90° and 42°. Part of the
+twelve-stripe waterfront span remained hidden at both angles. Showing
+paint through scenery revealed all twelve overhead. Keep the measured
+heights and investigate that local obstruction separately.
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly

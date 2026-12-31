@@ -258,14 +258,32 @@ with `createCrosswalkHeight` in sensor axes before levelling the two meshes.
 At [985.902472 s](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=985.902472&scenery-height=geoid18#evidence)
 I inspected the saved row at 90° and 42°, 14.9 m away, with Google imagery
 enabled and GEOID18 showing −32.513 m. The link opens the unmodified scene.
-On a fresh load the scenery hid the overlay at both angles. **Show paint
+Before the viewer change, a fresh load hid the overlay at both angles. **Show paint
 through scenery** revealed the seven bars in the trial. With the saved
 row, cycling only **Google 3D imagery** also revealed the bars at 42°
 while the show-through control stayed off. Reloading the page and reapplying
-the comparison restored the obstruction. These were in-session views at the same camera setting.
-The screenshots have no durable archive yet. They do not establish
-a stable tile surface. Recheck initial loading and imagery replacement
-before release. Do not shift the ground to make the overlay visible.
+the comparison restored the obstruction. These were in-session views.
+I did not archive the imagery or use it to set the ground height.
+
+### Did the close-up still hide the stripes?
+
+I repeated the comparison after the [viewer change](https://github.com/banshee-data/velocity.report/pull/1606)
+[went live](https://github.com/banshee-data/velocity.report/actions/runs/52944756309)
+on 31 December. The served scenery module in `aaffd023df` matched the build
+at `eb9ab4ebfd974e93f8ad9944d46d8281918fe631`. Its SHA-256 was
+`3c602e4f7f09a5e48d30188105d718fb392d525094f70d13c117ff9de12853a8`.
+
+The wide view matched 28 of 28 road controls. With the same saved row,
+time and camera settings as above, the close-up matched 27 of 28. All
+seven bars were visible on first opening the comparison at 90° and then
+at 42°. I switched Google imagery off and back on at 42°. All seven
+remained visible after the tiles loaded again. **Show paint through
+scenery** stayed off throughout. The scene still reported an occluded
+road control. That warning covers the whole scene.
+
+This checks the local comparison in the deployed viewer. The public vectors
+still contain no east crossing. Resolve the four lane windows, both
+frontages and the registration before changing them.
 
 ## Frozen inputs
 
