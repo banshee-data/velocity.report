@@ -431,6 +431,171 @@ acceleration to 1.7967 m/s nor the loss of matches proves a departure.
 The nearby `19o` reached its observed peak before the warning. Neither ID
 qualifies as a complete passage at the proposed cut.
 
+### Which part of Laguna can we use?
+
+Keep the [four saved crossings](survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow)
+and the original recording. For a new preview use the first 13,057 rotations,
+from 1,788,302,796,580,583,330 ns inclusive to 1,788,304,102,295,932,330 ns
+exclusive. Take [whole tracks](#keeping-whole-tracks) at native cadence.
+The last included rotation is 1,305.615393 s. Starting at rotation 400
+costs five more vehicle IDs. Ending at the earlier gap costs 19.
+
+I checked both the Arrow and public placements at full rate. I used the
+recorded box centre where valid, otherwise the track centre, and transformed
+the heading into the horizontal site plane. I tested the reported dimensions,
+the display box with each dimension at least 0.90 m and the track point
+separately. Of 12,645 confirmed car and bus positions on 233 complete IDs,
+6,320 fall between web samples. **None intersected a mapped building**,
+even before allowing for boundary or height uncertainty. The same held for
+221 earlier observations on excluded IDs. Neither of the two unusable public
+footprints had an intersecting bounding rectangle.
+
+Of 176 confirmed car and bus positions in the withheld tail, 34 display boxes
+intersected a footprint and 24 reached its 0.50 m inset. I allowed 0.50 m
+vertically between the ground-based box and the building height interval.
+No planar hit separated in height. The 79 usable public and 138 Arrow
+footprints gave the same counts. The signed depths below measure the box
+**centre** from the original edge. A negative depth means the centre stayed
+outside even though the box crossed the inset.
+
+| ID    | Time (s)                  | Building suffix | Boxes reaching inset | Greatest signed depth (m) |
+| ----- | ------------------------- | --------------- | -------------------: | ------------------------: |
+| `19u` | 1,308.515489–1,310.715416 | `0011019`       |                   22 |                     2.521 |
+| `1az` | 1,309.615916              | `0011019`       |                    1 |                     0.035 |
+| `1be` | 1,310.515435              | `0002593`       |                    1 |                    −1.077 |
+
+Eight measured track points crossed the inset, all on `19u`. The stride-two
+view missed the single box on `1be`. Testing the 5,085 predicted car and bus
+positions separately gave three inset boxes and one inset track point, all
+in the tail. These are conflicts between measurements and mapped outlines.
+They cannot establish that a vehicle entered a building.
+
+#### Which movements survive?
+
+Count a centre strictly inside a saved four-corner footprint once per
+confirmed car or bus observation. An ID can visit several footprints.
+These counts describe tracker support. They cannot give traffic volumes
+or turning ratios.
+
+| Crossing | Observations | Between web samples | IDs | IDs with at least three observations |
+| -------- | -----------: | ------------------: | --: | -----------------------------------: |
+| North    |          888 |                 446 | 112 |                                  100 |
+| West     |          251 |                 122 |  40 |                                   39 |
+| East     |          206 |                 102 |  35 |                                   31 |
+| South    |           34 |                  20 |  32 |                                    0 |
+
+I checked two movements in VelocityVisualiser and at the same requested times
+in the [published player](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=651.30652#evidence)
+with the four Arrow crossings in the local preview. The west-to-east car
+`lm` (native suffix `ac9c`) rose from 26 to 41 consecutive hits between
+651.306520 and 652.806933 s. On the north-to-west turn `d6` (`6f34`) went
+from 22 to 38 between 415.803585 and 417.403526 s. The browser samples
+every other rotation. Use the native source to check individual hits.
+
+The eastbound Eddy lane `gms:01M8QAY3PSHGCK4PMV48R8A105` had 5–29 distinct
+IDs at each of 29 evenly spaced stations including both ends, 41 IDs in all.
+I used centres within 1 m moving at least 1 m/s within 25° of the tangent
+taken 0.10 m either side, clipped at the ends. This supports retaining the
+path for review. The saved lane window ends at 1,788,304,107,396,008,000 ns.
+Review it against the new part digest and times before exporting. Preserve
+the public lane while the Arrow lane is missing.
+
+#### Why do observations disappear on the south side?
+
+All 32 IDs had a predicted position in the crossing. Only `5k` and `ds`
+had a second confirmed car or bus position there. Substituting box centres
+gives 180 observations on 59 IDs, 39 with at least three. A box centre
+changes as the visible part of the vehicle changes. It cannot supply
+missing track measurements.
+
+At 254.201249 and 254.301244 s the native inspector showed 419 and 420
+hits for `5k` (`ed96`). At 254.401257 and 254.501182 s it showed zero
+hits, still labelled Confirmed at 6.3 m/s. The source had one then two
+misses. At the first miss, 26 nearby foreground returns remained. The
+recording's height band kept six. For `ds` (`3b1d`) at 447.603751 s it
+kept five of 23.
+
+The fixed ceiling was **1.50 m above the sensor origin**. In sensor Z the
+two near corners of the south crossing lie at 0.813 and 0.961 m and the
+far corners at 1.591 and 1.446 m. At one far corner the modelled road
+itself lies above the ceiling. I solved for road Z at each corner by
+transforming to the accepted site frame and interpolating the ground grid
+bilinearly. In 65 [stationary windows](survey-crosswalk-inventory.md#which-recording-fixes-the-position)
+the 18,893 returns inside the southern outline within 0.18 m of the surface
+had median height residual −3 mm and fifth to 95th percentiles −14 to
++18 mm. This restricted sample checks the local surface where visible.
+
+For each ID take the last confirmed car or bus centre in the crossing,
+one rotation before and four after. The next rotation was a miss in all
+32 cases. I matched 662,808 stored foreground returns in 192 rotations to
+the original packets by payload key, block and channel. The largest 3D
+difference after calibration was under 0.004 mm. Count foreground points
+within 1 m horizontally of each candidate point, including itself. First
+restrict both to a rectangle within 1.35 m in sensor X and 1.50 m in Y of
+the recorded position, including predicted positions as search centres
+only. The table counts rectangles with at least one group of eight, the
+recording's density threshold.
+
+| Rotations from last observation | Sensor Z −2.8 to +1.5 m | Height 0.2 to 4.5 m above Arrow ground | All foreground |
+| ------------------------------: | ----------------------: | -------------------------------------: | -------------: |
+|                               0 |                      32 |                                     32 |             32 |
+|                              +1 |                       1 |                                     32 |             32 |
+|                              +2 |                       0 |                                     29 |             30 |
+|                              +3 |                       0 |                                     25 |             25 |
+|                              +4 |                       0 |                                     22 |             22 |
+
+Allowing neighbours 1 m outside each rectangle left both height columns
+unchanged. Moving the first-miss search 50 rotations earlier and later
+at the same XY gave eight qualifying road-relative groups across 64
+controls in the original rectangles. Other traffic can occupy the patch.
+The exception `c0` (`e22e`) had 11 neighbours including itself under the
+fixed band and 28 relative to the road. Its frame had 15,679 foreground
+returns in the fixed band, above the 8,000 input cap.
+
+This is a count before subsampling, clustering and association. The road
+comparison uses the saved surface directly. It measures available support.
+An estimated ground surface may give a different result. Test
+the [surface filter](../../../config/experiments/README.md) with the
+association settings held fixed and check assigned returns, ID continuity,
+false joins and stops. Moving the crossing or extending a predicted trail
+would leave the height loss in place.
+
+#### Can the first box use the sampled peak?
+
+For all 233 vehicle IDs the replay peak in `timeline.json` agreed within
+0.00501 m/s with the maximum over even rotations including predictions.
+Against the full-rate maximum over confirmed observations of each ID,
+62 replay peaks were lower by more than 0.01 m/s, six by more than 0.10 m/s.
+In all 62 cases every observed maximum fell between web samples.
+
+At 222.700538 s native car `5x` (`4747`) reached 4.7485 m/s. On the next
+rotation the inspector showed 3.9 m/s with a maximum of 4.7 m/s. The
+sampled replay peak was 3.89 m/s (8.70 mph). The separate speed distribution
+retained 10.63 mph for the ID. The replay dictionary, distribution and
+on-screen speed badges serve different purposes. For a first-box maximum,
+compute the peak from confirmed observations across the complete eligible
+interval before sampling. Keep the timestamp and exclude predictions.
+The sampling loss alone cannot establish physical speed accuracy.
+
+#### Repeating the Laguna check
+
+Use the [December source and filter record](#how-to-check-the-published-source),
+[whole-track digest](#inputs-and-repeat-checks) and [capture and pose](survey-crosswalk-inventory.md#which-recording-fixes-the-position).
+I checked the viewer built at `a2d4594436a196a639a09d1918988520a3df2df1`.
+Its visualiser tree matched `ecc758a130de747339cc3b6ea5edd61ca7adc956`.
+Use the public vectors and placement at that revision and site `808580bc5`
+with registration `gms:01M65714J5XHHJPWBYM3WPZ3D1`. The frozen SHA-256
+values identify the inputs to the 30 December 2026 check.
+
+| Input                      | SHA-256                                                            |
+| -------------------------- | ------------------------------------------------------------------ |
+| Effective execution config | `9cb609c6d0892d56cf9453a3b067897f03719107df055bfdeec4c11de6d01a4a` |
+| Public placement           | `0e4e8b3ee3e21bfc7a5d331811d9cf974c5fee951cacbc752f3bd7dcb517f969` |
+| Compressed public vectors  | `05d4a7b7599afd4b9009fe04a1971a8bf676cd12bea2c318c20173abf4c686a3` |
+| Arrow fixed features       | `ff17b03f790708e838cf2e049753eac76ee9d4d1cfbe038b1b46229aba9e3ed6` |
+| Arrow ground               | `835d9063bdbd6e4d79428459309061c6dc11326b8217d25dc3f7acc7d31b6b0a` |
+| Four-crossing preview      | `7bc4dd45bdb7095c97c05797f7dca9ecacd1007094bc313d0fef042c4517d308` |
+
 ### Are the earlier conflicts observations?
 
 At Broadway–Franklin all three earlier web conflicts were predictions.

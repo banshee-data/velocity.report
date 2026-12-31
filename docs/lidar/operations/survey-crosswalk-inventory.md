@@ -30,7 +30,7 @@ web export now carries **20 spans with 170 stripes** at seven sites, including
 [the Scott–Clay north crossing](#does-the-rendered-north-crossing-fit-the-recording).
 Eight spans with 64 stripes remain off the map.
 North Point and Lombard–Broderick need frontage checks. Laguna–Eddy needs
-a [stable recording interval](survey-end-motion.md#a-stop-across-the-laguna-cut).
+a [shorter export and lane review](survey-end-motion.md#which-part-of-laguna-can-we-use).
 California–Steiner needs a stable interval and frontage review.
 
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                                                              |
@@ -1432,7 +1432,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                      | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
 | Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                     | Check both ends of the [northwest span](#northwest-howard-at-6th) and verify the manual placement.                                                                                               |
 | Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                            | Locate the [short southern terminal](#east-ofarrell-at-hyde) and check its relationship to the other seven stripes.                                                                              |
-| Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | All four saved and reopened. Verify the combined tile view and settle the recording interval before release.                                                                                     |
+| Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | [Combined preview checked](#does-the-paint-clear-the-road-at-laguna). Recheck the shorter export and its lane window.                                                                            |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                         | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                                              |
 | Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                            | All four spans cleared the full-rate footprint check.                                                                                                                                            |
 | Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access.  | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                                  |
@@ -4101,12 +4101,27 @@ The local player showed seven stripes on each approach at 90° and 42°,
 including the southern gap, at 190.1 s before the correction and 1,210.1 s
 afterwards. Google returned HTTP 403 for the local preview. The
 [public viewer at 190.1 s](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=190.1#evidence)
-loaded tiles at 25° and 90° without the new overlay. Inspect the combined
-view on an authorised host before release. Resolve the
-[recording interval](survey-end-motion.md) separately. The four public trail
+loaded tiles at 25° and 90° without the new overlay. The four public trail
 conflicts on `19u` at 1,310.016–1,310.615 s reach 0.940 m inside the mapped
 footprint after the sensor moved. No further field measurements of these
 stripe ends are outstanding.
+
+I repeated the combined check on 30 December 2026 in the
+[public viewer at 254.201249 s](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=254.201249#evidence).
+I used Preview local paint with a fresh export of the same four Arrow rows.
+Each approach showed seven evenly spaced stripes on survey terrain at
+90° and 42°. The southern gap survived both views. With Google 3D imagery
+on, scenery obscured parts of the north and west stripes. Show paint
+through scenery restored those portions and left the southern gap open.
+East was clear. The southern vehicle covered part of the paint. I kept
+eight survey-only screenshots, one per approach and angle. The imagery
+served as visual context only.
+
+The [full-rate recording check](survey-end-motion.md#which-part-of-laguna-can-we-use)
+found no building intersections on the proposed earlier interval. Prepare
+a separate export with complete tracks and a reviewed eastbound lane
+window. Check that export again with scenery enabled. The preview changed
+neither the public survey nor the saved marks.
 
 ### Lombard–Broderick south approach height
 

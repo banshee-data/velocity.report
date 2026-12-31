@@ -1,0 +1,1 @@
+- Checked [Laguna–Eddy at full rate](../../lidar/operations/survey-end-motion.md#which-part-of-laguna-can-we-use) and [all four crossings in the player](../../lidar/operations/survey-crosswalk-inventory.md#does-the-paint-clear-the-road-at-laguna). The fixed height band loses support on the southern approach. The original recording and public export remain unchanged.
