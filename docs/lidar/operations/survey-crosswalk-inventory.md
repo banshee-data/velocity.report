@@ -4536,6 +4536,37 @@ as the coefficient of height in a fit of signed offset against position
 along the face and height. Treat these screens as checks on the direction
 of change. Neither establishes a surveyed building edge.
 
+#### Which frames supplied the saved scan?
+
+The stored `#f9-108` refers to **zero-based VRLOG indices 9 through 108**,
+shown as **F10 through F109** on the timeline. The first and last indexed
+timestamps are `1788367163027185330` and `1788367172926747330` ns. I checked
+the interval against the points that Arrow actually served.
+
+From each full frame take finite background and ground returns (classes 0
+and 2). The 100 frames supplied 4,416,133 returns. Follow VV's
+`FrameAccumulation.thinned` at `0d02894a0b9fb7f60b2ed20bab10d3d5df7696f7`.
+Bin by the floor of sensor XYZ times the reciprocal of the Float32 voxel
+size 0.05 m, average within each voxel in double precision and keep the
+centres as Float32 in XYZ voxel order. Apply the saved pose in site metres.
+For each point returned by `StreamReference` with `REGISTERED_SCANS`,
+find its nearest centre in three dimensions. Require the same model,
+record, scan and capture reference throughout. Shift both ends by one
+frame either way as controls.
+
+| Indices, inclusive | Local centres | Served points within 1 mm | Largest distance (m) |
+| ------------------ | ------------: | ------------------------: | -------------------: |
+| 8–107              |       300,080 |                   116,974 |                2.519 |
+| 9–108              |       301,840 |                   119,967 |             0.000026 |
+| 10–109             |       303,183 |                   117,157 |                1.200 |
+
+Only the middle interval reproduced the stored point count. All 119,967
+served points matched distinct centres in strictly increasing order.
+Gerardus can remove transient returns and keeps one placed point per 0.10 m
+voxel. The comparison covers the served points. It establishes neither
+the identity of every omitted point nor the geographical accuracy of the
+pose, which both sides use.
+
 ### Lombard–Broderick full-rate web release check
 
 The existing north crossing reopened in VelocityVisualiser at accepted pose
