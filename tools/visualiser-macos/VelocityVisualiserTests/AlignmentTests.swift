@@ -810,6 +810,37 @@ struct AlignmentSiteResolverTests {
         description: "S2 archive: Embarcadero at Bay (15.9 min across 4 captures)",
         sensorID: "hesai-pandar40p", latitude: 37.8067, longitude: -122.4061)
 
+    @Test func siteSearchAcceptsBothCellFormsWithoutChoosingAClip() {
+        var other = columbus
+        other.clipID = "another-clip"
+        other.description = "Another recording"
+        let rows = [columbus, neighbour, other].map(SiteChoiceRow.alignment)
+        for query in ["808580f47", "80858-0F47", " 808580F47\n"] {
+            #expect(rows.filter { $0.matches(query) }.map(\.id) == [columbus.id, other.id])
+        }
+        #expect(rows.filter { $0.matches("808580f4") }.count == 3)
+        #expect(rows.filter { $0.matches("broadway") }.map(\.id) == [columbus.id])
+        #expect(!rows[0].matches("808580f43"))
+        #expect(!rows[0].matches("808580-f47"))
+    }
+
+    @Test func citySearchUsesTheCellEvenWhenTheTitleOmitsIt() {
+        let site = CitySite(
+            id: "scott-clay", title: "Scott at Clay", cells: .init(l16: "808580ced"))
+        let row = SiteChoiceRow.city(site)
+        #expect(row.id == site.id)
+        #expect(row.title == CitySiteText.row(site))
+        #expect(row.matches("808580ced"))
+        #expect(row.matches("80858-0CED"))
+        #expect(row.matches("Clay"))
+        #expect(row.matches("  "))
+        #expect(!row.matches("808580cf9"))
+        let follower = SiteChoiceRow(id: "808580ced", title: "0ced")
+        #expect(!follower.matches("808580ced"))
+        #expect(follower.matches("CED"))
+        #expect(!SiteChoiceRow(id: "", title: "No site").matches("808580ced"))
+    }
+
     @Test func clipWins() {
         let found = AlignmentSiteResolver.resolve(
             OpenCaptureEvidence(clipID: "98fe9f80", sourcePaths: []), sites: [columbus, elsewhere],
