@@ -32,7 +32,10 @@ against the complete current bundle before transferring lane or paint coordinate
 At California–Steiner, [the south crossing](../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
 is saved. Check [movement in the last 14 published frames](../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner)
 before using the traffic field to judge the 13 proposals. Check the [station frontages](../lidar/operations/survey-crosswalk-inventory.md#do-the-two-station-footprints-contain-solid-walls)
-separately. The [seven-stripe preview](../lidar/operations/survey-crosswalk-inventory.md#what-does-the-southern-california-crossing-look-like-in-the-public-frame)
+separately. The [assigned returns](../lidar/operations/survey-crosswalk-inventory.md#which-points-reached-the-stations)
+put the bus clear of its neighbouring building. Check the low station supports
+and the bus box width before clearing the remaining conflicts.
+The [seven-stripe preview](../lidar/operations/survey-crosswalk-inventory.md#what-does-the-southern-california-crossing-look-like-in-the-public-frame)
 uses the published transform for comparison only.
 
 Run [the lane source check](../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
