@@ -2232,6 +2232,12 @@ with zero corroborating roadside steps, and held-out ground p95 of 0.359 m at 93
 from 133 common samples. The crossing extents remain held for placement. The other
 Marina–Webster node requires its own fixed controls.
 
+The [drive past Beach and Buchanan](beach-buchanan-drive.md) subsequently
+confirmed the seven kerb sections in the middle window and identified a
+second three-bar span at the island. Both spans remain pending. The fixed
+sensor missed both footprints and the measured paint ends vary with the
+intensity threshold. Keep the two published lanes.
+
 The four inspected drawings and their fingerprints are on the LiDAR volume under
 `work/survey-registration-review-20261214/city-striping-review/ashbury-and-beach-20261215`.
 

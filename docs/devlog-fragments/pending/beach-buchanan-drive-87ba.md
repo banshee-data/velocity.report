@@ -1,0 +1,1 @@
+- Compared the [Beach and Buchanan drive](../../lidar/operations/beach-buchanan-drive.md) with seven kerb sections and found a second three-bar span at the island. Kept both spans pending because the stationary sensor missed their ends and the drive left their limits uncertain.
