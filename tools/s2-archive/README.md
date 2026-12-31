@@ -291,7 +291,26 @@ This read-only command compares the existing scene vectors with the site's
 non-empty `reviewed_lane_windows` array. Exit 1 means lanes are missing,
 a site could not be checked or no site was checked. An unlocated demo with
 no vectors is skipped. The command changes no files or Gerardus records.
-A match checks ID presence only. Compare the placement, geometry and
+
+An in-place vector refresh and the final asset swap also compare the output
+with the live file. Both refuse a missing saved lane ID or the loss of a
+`reviewed_lane_windows` array, including an empty one. Without the array the
+viewer could draw a lane throughout the recording. An explicit empty array
+still means that no interval is verified. If a previously populated array
+becomes empty, the replacement stops for review too. The check does not
+validate each interval. A staged
+rebuild uses the live survey as the source of reviewed windows and checks
+the proposed recording headers. A different recording fingerprint or part
+start cannot inherit the old interval.
+
+Run the source check before replaying. Even with `SCENE_VECTORS=auto` or
+`off`, a rebuild without vectors cannot replace a survey with saved lanes.
+After a failed swap, inspect `assets.new` before rerunning the batch, which
+clears that staging directory. For an intentional removal, review the change
+to the affected lanes and recording separately. To inspect only the paint,
+[preview the saved crossings](#preview-saved-crossings-before-publication).
+
+A match in the source check confirms ID presence only. Compare the placement, geometry and
 recording windows separately. See the [survey comparison](../../docs/lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
 before replacing vectors to update a crossing. At [Embarcadero–Broadway](../../docs/lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
 the ground mesh and all three crossing arrays matched, yet the current
