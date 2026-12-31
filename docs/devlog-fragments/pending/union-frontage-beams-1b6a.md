@@ -1,0 +1,1 @@
+- Checked [the Union corner](../../lidar/operations/bryant-lanes-and-frontage-review.md#what-did-the-same-beams-see-at-union) across five recorded frames. All 61 disputed directions repeatedly reached beyond the mapped outline. The higher surface and lower returns favoured different placements, leaving both candidates open.
