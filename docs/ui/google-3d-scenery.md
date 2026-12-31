@@ -80,6 +80,82 @@ the existing data at million-metre magnitudes in Float32 buffer attributes. The 
 the transform against a Gerardus reference value, rejects a reflected or malformed placement, and
 checks local round trips to within 0.1 µm. That last figure is numerical closure.
 
+### Comparing local GEOID18 with the city height
+
+At Scott–Clay the seven northern stripes appeared slightly displaced against
+the road texture, particularly at 42°. A single city-wide height places the
+sensor above the position given by a local datum conversion. The calculation
+below measures that difference independently of the imagery. It cannot tell
+us how accurately a streamed tile represents the road.
+
+For a comparison, open the [Scott replay](https://velocity.report/surveys/scott-clay/?debug=true&replay-source=published&replay-paused=1&replay-time=1055.2&scenery-height=geoid18#evidence).
+Check that **Camera** shows **GEOID18 −32.539 m**. Compare with the same URL
+without `scenery-height=geoid18`. Use the [local crossing preview](../../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
+if the recording has no published paint. Keep time, camera, layers and
+occlusion settings fixed. The comparison applies only to diagnostics on the
+published replay. Outside the grid the comparison declines to load imagery.
+The ordinary viewer retains the city approximation.
+
+#### What changed in the conversion?
+
+The city frame already includes the sensor height and the curvature from
+the site to the city origin. For the comparison, form the NAD83(2011)
+geocentric position from the city transform with zero ellipsoidal offset.
+At the resulting sensor latitude and longitude, interpolate the geoid
+separation on the four surrounding nodes. Apply it once along the local
+GRS80 normal, then apply the existing inverse Helmert transform. Use one
+translation per scene so the sensor, road and paint stay rigid. This leaves
+the site pose, city coordinates and registration checks unchanged.
+
+The [public-domain NOAA NGS grid](https://cdn.proj.org/us_noaa_README.txt)
+is GEOID18 for the conterminous United States, NAD83(2011) and NAVD88.
+The [PROJ distribution](https://cdn.proj.org/) names it `us_noaa_g2018u0.tif`.
+The grid used here had SHA-256
+`fa9a407ac7ee3f5a3694008e4bcd09ce9cc250452f0c3b11700a4960340abce2`.
+The viewer includes only the 35 reference values needed locally, in metres
+to four decimal places. Take the one-minute nodes from 37°45′ to 37°49′ N
+and 122°28′ to 122°22′ W, inclusive, west to east in each south-to-north row.
+To check a node, pass longitude, latitude, zero and the epoch to
+`cct -d 8 +proj=vgridshift +grids=us_noaa_g2018u0.tif +multiplier=1`.
+
+#### How close is the viewer to PROJ?
+
+I used the 27 placed primary recordings at
+`f6cd8c56e675c7fb8fbffff586dda95bb936abca` on 30 December 2026. For each
+site, use the sensor origin and all eight combinations of sensor X and Y
+at ±100 m and Z at 0 or 10 m. Separately, take the actual mesh vertices
+of the [eight crossing previews](../lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes).
+Use `createCrosswalkPaint` with `createCrosswalkHeight` on the public ground,
+including its 60 mm display lift. Convert renderer coordinates back to
+sensor coordinates before the independent check.
+
+Apply `sensor_to_site`, then convert from the site's ENU origin to
+geodetic coordinates with `city_frame.Enu.to_geodetic`. Evaluate GEOID18
+at **each point** with the full grid, convert to geocentric coordinates on
+GRS80 and use the inverse of EPSG:8970 at the fractional UTC year of
+`reviewed_at`. Compare the viewer's `sceneToEcef` with that result along the
+local east, north and up axes. Figures are median, p95 and maximum in mm.
+Horizontal distance combines both horizontal axes. The table uses absolute
+vertical differences. The city approximation was high at every sensor.
+
+| Points                   | Count |      Horizontal, city |  Horizontal, local |           Vertical, city |    Vertical, local |
+| ------------------------ | ----: | --------------------: | -----------------: | -----------------------: | -----------------: |
+| Sensors                  |    27 | 20.46 / 28.24 / 29.69 | 0.61 / 0.66 / 0.67 | 317.16 / 353.18 / 371.93 | 0.55 / 0.61 / 0.62 |
+| Sensors and test offsets |   243 | 20.60 / 28.54 / 30.28 | 0.78 / 1.33 / 1.39 | 317.32 / 355.27 / 373.87 | 1.20 / 2.87 / 3.16 |
+| Paint vertices           |   786 | 16.43 / 26.99 / 27.01 | 0.62 / 0.72 / 0.74 | 333.05 / 338.23 / 338.32 | 0.48 / 0.66 / 0.71 |
+
+The city vertical differences at the sensors ranged from 286 to 372 mm.
+At Scott–Clay the median over the 84 stripe vertices was +338.23 mm,
+falling to −0.58 mm in the local comparison. At Laguna–Eddy (338 vertices),
+North Point (284) and Lombard–Broderick (80) the respective signed medians
+went from +333.13, +296.30 and +335.90 mm to −0.53, −0.35 and +0.01 mm.
+
+These are arithmetic checks against a reference conversion. Both calculations
+share the recorded pose and datum assumptions. The figures exclude sensor
+alignment uncertainty, survey error, the epoch of any surface in the imagery
+and differences between reference frames used by imagery providers. A change
+in what looks visible cannot justify moving the paint or accepting a pose.
+
 ## Five-site evidence
 
 The checked-in public assets were inspected on velocity.report base `ef365c5c9` and the current

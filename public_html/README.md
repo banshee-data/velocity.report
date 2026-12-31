@@ -92,6 +92,8 @@ in camera diagnostics to compare new paint with the published recording, ground 
 
 The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
 browser-key configuration, registration provenance and five-site validation procedure.
+For a [local height comparison](../docs/ui/google-3d-scenery.md#comparing-local-geoid18-with-the-city-height)
+on a published recording, add `scenery-height=geoid18` in camera diagnostics.
 
 - **Data.** `src/_data/surveys.js` reads each site's recordings at build time, so the speed
   figures do not wait for the 3D player. The original recording is `src/scenes/<site>/assets/`;

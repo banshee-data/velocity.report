@@ -151,6 +151,29 @@ This exercised the local display without Google scenery. It changed no survey
 asset. The receipt binds the comparison to the published files. It cannot prove
 that the chosen scan belongs to the recording or settle a disputed kerb.
 
+#### What did the combined preview show?
+
+On 30 December 2026 the four public survey pages served viewer
+`7e61cad581` from `f6cd8c56e675c7fb8fbffff586dda95bb936abca`.
+I opened the matching saved crossings locally in the deployed player.
+I checked each span at 90° and 42° with Google imagery and ordinary
+occlusion, then compared with **Show paint through scenery**. These
+were visual checks at the original city height. The public files
+contained no paint at these four sites.
+
+| Survey               |   Paused time | What was visible                                                                                                                                                                        |
+| -------------------- | ------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scott–Clay           |     1,055.2 s | All seven stripes, both lane directions and the vehicle. Toggling paint exposed an apparent offset at the stripe ends, particularly in the oblique view.                                |
+| Columbus–North Point |     402.374 s | The northwest end resolved as detail loaded. Part of a stripe was obscured in the oblique view. The east span kept eight stripes and the blank after the first pair.                    |
+| Lombard–Broderick    |     548.608 s | Eight northern stripes remained visible with a box and trail entering the span. This view did not resolve the low wall or canopy.                                                       |
+| Laguna–Eddy          | 126 and 128 s | Seven stripes per approach. Scenery hid parts of the north and west stripes. The east set was visible. The southern sixth stripe retained its break with and without scenery occlusion. |
+
+The [independent height comparison](../../ui/google-3d-scenery.md#comparing-local-geoid18-with-the-city-height)
+tests the coordinate conversion. Retain the measured ground and original
+lane windows. The [end of the Laguna recording](survey-end-motion.md) and
+the [two frontage checks](bryant-lanes-and-frontage-review.md#what-would-settle-the-five-sites)
+remain separate release decisions. No coordinates came from the imagery.
+
 ## Arrow and public display on 29 December 2026
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved
