@@ -2981,7 +2981,9 @@ extends the stationary placement beyond the bump.
 ##### Which moving measurements agree?
 
 Use the [December drive method](#what-do-the-californiasteiner-drives-add)
-and `config/experiments/route-slam/december.json`. The observations are
+and `config/experiments/route-slam/december.json` (SHA-256
+`4edd6e73d192afb6744e1a0eafb743ddad0a09331fcb361d9336fac754bb72fa`).
+The observations are
 first-party Pandar40P returns from 7 December local time. Take seconds from
 `2026-12-08T01:28:09Z`, including the start and excluding the end. Pass A
 ends at Scott. Pass B starts there after the bump and uses its own moving
@@ -3074,6 +3076,31 @@ most 0.20 m in both bands and across the footprint. North passed from
   snap to DataSF `emxt-b6yg/2054` moves a corner 0.376 m inwards, leaving
   paint outside the outline. Verify the kerb against the paint at that
   corner. Keep both the measured width and the containment check.
+
+The conflict is at the **northwestern end of the northernmost stripe
+on the west approach**. Its trial footprint overlaps the mapped kerb
+polygon by 0.574 m². The disputed corner of the shared outline is at
+(−29.035, −43.344) m east and north in the site frame. To repeat the
+test, take the final station of the seven-stripe fit from the south.
+Use its rectangular footprint, 0.61353 m wide and 4.49423 m long in
+plan. Keep returns less than 0.14 m from the terrain with intensity at
+least 105. Count points strictly inside the mapped kerb polygon and
+measure their shortest horizontal distance to its boundary.
+
+| Sample     | Bright | Inside | Rotations or stationary windows with hits | Over 0.20 m inside | Over 0.20 m inside after tightening |
+| ---------- | -----: | -----: | ----------------------------------------: | -----------------: | ----------------------------------: |
+| A          | 10,249 |  1,877 |                                   79 / 79 |                630 |                                 344 |
+| B          |  4,178 |    875 |                                   41 / 43 |                279 |                                 154 |
+| Stationary | 16,099 |  3,166 |                                   60 / 60 |                748 |                                 112 |
+
+The last column raises the threshold to 115 and excludes the outer
+0.05 m on all four sides of the stripe. Median heights inside the
+polygon in the first test were 0.025, 0.029 and 0.031 m below the
+terrain. The conflict repeats in all three samples. They share the same
+reference and include repeated beams. These counts cannot identify a
+kerb face or determine whether a dropped kerb, a mapping error or a
+placement error explains the overlap. Check the change in level across
+this corner before changing either layer.
 
 ##### What survived saving and export?
 
