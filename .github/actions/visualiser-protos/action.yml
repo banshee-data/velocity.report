@@ -1,0 +1,44 @@
+name: Generate Visualiser Swift stubs
+description: Build the gRPC generator with the same GRPCCodeGen as the app’s GRPCCore.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache the locked Swift gRPC generator
+      id: plugin
+      uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ${{ runner.temp }}/vv-grpc-bin
+        key: vv-grpc-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/visualiser-macos/*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', '.github/actions/visualiser-protos/action.yml') }}
+
+    - name: Build the generator from the Visualiser lockfile
+      if: steps.plugin.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        lock=tools/visualiser-macos/VelocityVisualiser.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+        plugin=$(jq -ce '.pins[] | select(.identity == "grpc-swift-protobuf") | .state' "$lock")
+        src="$RUNNER_TEMP/grpc-swift-protobuf"
+        git clone --depth 1 --branch "$(jq -er .version <<<"$plugin")" https://github.com/grpc/grpc-swift-protobuf.git "$src"
+        test "$(git -C "$src" rev-parse HEAD)" = "$(jq -er .revision <<<"$plugin")"
+
+        # SwiftPM builds the generator as a separate root. Its open dependency
+        # ranges can otherwise emit descriptors the app's runtime cannot read.
+        jq -e '{version: 2, pins: [.pins[] | select(.identity == "grpc-swift-2" or
+          .identity == "swift-collections" or .identity == "swift-protobuf")]}
+          | select(.pins | length == 3)' "$lock" > "$src/Package.resolved"
+        swift build --package-path "$src" --force-resolved-versions -c release --product protoc-gen-grpc-swift-2
+        mkdir -p "$RUNNER_TEMP/vv-grpc-bin"
+        cp "$src/.build/release/protoc-gen-grpc-swift-2" "$RUNNER_TEMP/vv-grpc-bin/"
+
+    - name: Generate and check the Visualiser and Gerardus stubs
+      shell: bash
+      run: |
+        set -euo pipefail
+        brew install protobuf swift-protobuf
+        export PATH="$RUNNER_TEMP/vv-grpc-bin:$PATH"
+        test "$(command -v protoc-gen-grpc-swift-2)" = "$RUNNER_TEMP/vv-grpc-bin/protoc-gen-grpc-swift-2"
+        make proto-gen-swift
+        for service in visualiser align; do
+          test -s "tools/visualiser-macos/VelocityVisualiser/gRPC/Generated/$service.grpc.swift"
+        done
