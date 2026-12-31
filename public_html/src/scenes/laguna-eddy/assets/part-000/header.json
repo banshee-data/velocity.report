@@ -4,10 +4,19 @@
   "site": "laguna-eddy",
   "title": "Laguna at Eddy",
   "sensor_id": "hesai-pandar40p",
-  "frame_count": 6554,
+  "frame_count": 13057,
   "start_ns": "1788302796580583330",
-  "duration_sec": 1310.615406,
-  "frame_stride": 2,
+  "duration_sec": 1305.615393,
+  "frame_stride": 1,
+  "whole_tracks": {
+    "end_exclusive_ns": "1788304102295932330",
+    "filter_record_sha256": "527d0037448e0eb93385a6e1b8384eca009f7682282d5233f385c1db968f49a5",
+    "rotations": 13057,
+    "boundary_ids": 23,
+    "no_confirmed_observation_ids": 840,
+    "complete_ids": 793,
+    "confirmed_observations": 69144
+  },
   "chunk_encoding": "gzip",
   "chunk_seconds": 60,
   "coordinate_frame": {
@@ -18,7 +27,7 @@
   "tuning_hash": "sha256:74bd4288c9b820a47572d578a3836fb07259f01d9918d2467d01e7e1dfad8d2b",
   "build_version": "0.5.1-pre53",
   "build_git_sha": "8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16",
-  "generated_at": "2026-12-04T07:57:09Z",
+  "generated_at": "2026-12-31T03:49:51Z",
   "units": {
     "length": "m",
     "speed": "m/s",

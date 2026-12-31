@@ -6,6 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 
+import {
+  laneWindowContains,
+  laneWindowsForPart,
+} from "../scene-lane-windows.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 import { isSavedTravelLane, savedLaneStrokes } from "../scene-lane-markings.js";
 
@@ -190,7 +194,13 @@ test("every published survey site resolves to a recording with a speed summary",
     "not in the archive, so no dataset file",
   );
   assert.equal(surveys.byId.soma1.latest.raw, null);
+  const laguna = surveys.byId["laguna-eddy"].latest;
+  assert.equal(laguna.wholeTracksBeforeNs, "1788304102295932330");
+  assert.equal(laguna.durationSec, 1305.615393);
+  assert.equal(laguna.speed.count, 231);
+  assert.equal(laguna.speed.p85, 23.1);
   const columbus = surveys.byId["columbus-broadway"];
+  assert.equal(columbus.latest.wholeTracksBeforeNs, undefined);
   assert.equal(
     columbus.latest.raw.download,
     "https://huggingface.co/datasets/banshee-data/sf-street-speeds/resolve/main/raw/lidar/20260902T1320_80858-0f4_columbus-broadway.pcapng?download=true",
@@ -202,6 +212,102 @@ test("every published survey site resolves to a recording with a speed summary",
   assert.equal(columbus.latest.hasPointCloud, true);
   assert.ok(surveys.pipeline.build);
   assert.deepEqual(surveys.sensorKinds, ["lidar"]);
+});
+
+test("Laguna keeps the reviewed street geometry and only complete tracks before movement", () => {
+  const assets = new URL("../../scenes/laguna-eddy/assets/", import.meta.url);
+  const read = (file) => fs.readFileSync(new URL(file, assets));
+  const header = JSON.parse(read("part-000/header.json"));
+  const timeline = JSON.parse(read("part-000/timeline.json"));
+  const vectors = JSON.parse(gunzipSync(read("vectors/vectors.geojson.gz")));
+  const start = BigInt(header.start_ns);
+  const end = 1788304102295932330n;
+  assert.equal(header.whole_tracks.end_exclusive_ns, String(end));
+  assert.equal(header.frame_stride, 1);
+  assert.equal(
+    header.source_vrlog_sha256,
+    "a71d178fa4af7f1466c8c8127c813d802e0b39fca773f53834f87295c03b73ba",
+  );
+  assert.equal(vectors.placement.record_id, "gms:01M65714J5XHHJPWBYM3WPZ3D1");
+  const lanes = vectors.features.filter(isSavedTravelLane);
+  assert.deepEqual(
+    lanes.map((l) => l.id),
+    ["gms:01M8QAY3PSHGCK4PMV48R8A105"],
+  );
+  const [lane] = lanes;
+  assert.deepEqual(lane.geometry.coordinates, [
+    [22.27, 15.45, -0.46],
+    [-4.73, 15.05, 0.15],
+  ]);
+  const windows = laneWindowsForPart(lane.properties, header);
+  assert.deepEqual(windows, [[6.67, Number(end - start) / 1000]]);
+  assert.equal(laneWindowContains(windows, 0), false);
+  assert.equal(laneWindowContains(windows, 6.67), true);
+  assert.equal(laneWindowContains(windows, header.duration_sec * 1e6), true);
+  assert.equal(laneWindowContains(windows, Number(end - start) / 1000), false);
+  assert.deepEqual(
+    vectors.crosswalks.map((c) => [
+      c.source_row,
+      c.stripe_count ?? c.paint.length,
+      c.paint.length,
+    ]),
+    [
+      ["gms:01MB4D5SV2Q1HKN8MJRHMTY91S", 7, 7],
+      ["gms:01MB4D5SVA0BHK9M6MAAQR1JVJ", 7, 7],
+      ["gms:01MB4D5SVHDY3Q43Z7GQBS70KA", 7, 7],
+      ["gms:01MB4D5SVSZVCHV60XB3ZY91QK", 7, 8],
+    ],
+  );
+  const south = vectors.crosswalks[3].paint;
+  assert.deepEqual([south[5][3], south[6][1]], [20.847, 22.066]);
+
+  const { chunks } = JSON.parse(read("part-000/index.json"));
+  const tracks = new Set();
+  const observedPeaks = new Map();
+  let observed = 0;
+  let coasts = 0;
+  let frames = 0;
+  let previous = -1;
+  for (const chunk of chunks) {
+    const name = "chunk_" + String(chunk.c).padStart(4, "0") + ".ndjson.gz";
+    const lines = gunzipSync(read("part-000/frames/" + name))
+      .toString()
+      .trim()
+      .split("\n");
+    assert.equal(lines.length, chunk.n);
+    for (const line of lines) {
+      const frame = JSON.parse(line);
+      assert.ok(frame.t > previous && start + BigInt(frame.t) * 1000n < end);
+      previous = frame.t;
+      frames++;
+      for (const track of frame.tr ?? []) {
+        tracks.add(track.id);
+        if (track.support === "coasted") {
+          coasts++;
+          continue;
+        }
+        assert.equal(track.support, "observed");
+        observed++;
+        const peakTime = timeline.replay_vehicle_peak_frame_ns[track.id];
+        if (peakTime && BigInt(peakTime) === start + BigInt(frame.t) * 1000n) {
+          observedPeaks.set(track.id, track.spd);
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    [frames, tracks.size, observed, coasts],
+    [13057, 793, 69144, 25249],
+  );
+  assert.equal(previous / 1e6, header.duration_sec);
+  assert.equal(timeline.duration_sec, header.duration_sec);
+  assert.equal(observedPeaks.size, 233);
+  assert.deepEqual(
+    Object.fromEntries(observedPeaks),
+    timeline.replay_vehicle_peaks_mps,
+  );
+  assert.equal(timeline.vehicle_speed.track_count, 231);
+  assert.equal(timeline.vehicle_speed.p85, 23.08);
 });
 
 test("Scott's pre-bump replay and summaries use the same observed frames", () => {

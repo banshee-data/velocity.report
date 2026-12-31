@@ -1,0 +1,1 @@
+- Added [all four Laguna–Eddy crossings](../../lidar/operations/survey-end-motion.md#what-did-the-regenerated-site-show) to the web survey. Kept complete tracks before the scanner moved, verified 233 observed peaks and [checked the eastbound lane](../../lidar/operations/survey-end-motion.md#can-the-shorter-replay-keep-the-eddy-lane) against both halves of the shorter replay.

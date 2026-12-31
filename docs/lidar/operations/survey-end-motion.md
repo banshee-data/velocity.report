@@ -6,11 +6,11 @@ relative to the scanner. At Laguna–Eddy and California–Lyon–Baker all the
 public vehicle conflicts with building interiors fell in those final seconds.
 A constant change to the street map would move the rest of the recording too.
 
-**Keep the four time limits below for review.** No recording was shortened.
-The tests left the saved registrations, published scenes and counts unchanged.
-Laguna's [four saved crossings](survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow)
-need the recording interval settled before publication. The measurements give
-no reason to survey those paint ends again.
+**Use the earlier end for the Laguna–Eddy web replay.** The original scans
+remain intact. The [regenerated scene](#what-did-the-regenerated-site-show)
+keeps the four crossings, the reviewed eastbound path and 231 qualifying cars.
+The other three time limits remain under review. The comparisons below
+use the earlier public files unless they name the shorter export.
 
 The [full recordings](#what-would-a-cut-cost-over-the-full-recording) show
 which complete tracks each option would retain and where the tracker saw
@@ -65,7 +65,7 @@ the archived Laguna replay and drew Arrow decision
 and the web export have different tracker histories. Their frame clocks
 allow a time comparison only.
 
-In the [public replay](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=1310.615406#evidence)
+In the [original web replay](https://github.com/banshee-data/velocity.report/tree/e014766d4b2d75db4d805d090d060c27596e7021/public_html/src/scenes/laguna-eddy/assets/part-000)
 ID `19u` appears in 31 frames, two unclassified, 18 pedestrian and 11 car.
 Its reported extent grew from 0.90 × 0.10 m at 1304.615851 s to
 7.18 × 2.27 m at 1308.615491 s and 9.71 × 6.22 m one second later.
@@ -497,8 +497,8 @@ IDs at each of 29 evenly spaced stations including both ends, 41 IDs in all.
 I used centres within 1 m moving at least 1 m/s within 25° of the tangent
 taken 0.10 m either side, clipped at the ends. This supports retaining the
 path for review. The saved lane window ends at 1,788,304,107,396,008,000 ns.
-Review it against the new part digest and times before exporting. Preserve
-the public lane while the Arrow lane is missing.
+The [second review](#can-the-shorter-replay-keep-the-eddy-lane) checks
+the lane against the new part digest and times.
 
 #### Why do observations disappear on the south side?
 
@@ -654,7 +654,7 @@ For this run, SHA-256 of the compressed chunks concatenated in ascending
 index order was `d3fb1233450697a90d04f2565c60226a1260b1a3dbdee2b39066e4843e6abad7`.
 The timeline digest was `1f3a366c4bf2fea3db484eba493d2cb8501dda124aacf43d31af6d59c05a8b8f`.
 
-**Keep this export local.** The first stored background carries the final
+**The first export stayed local.** The first stored background carries the final
 rotation time, five seconds beyond the cut. [December entry 12,942](#inputs-and-repeat-checks)
 precedes it, but the settling pass used the full capture. Check its
 inputs before selecting a background. The eastbound lane's reviewed
@@ -767,9 +767,96 @@ at 649.106651 s. The list and graph both showed **23.95 mph**. Switching
 to **Min mph** showed 5.74 mph on the same track. This checks the track
 review controls. Timed minimum badges on the scene have a separate purpose.
 
-Keep the candidate local until the eastbound lane and its time window
-have a verified source for release. Check the complete regenerated site,
-including its camera views with imagery, before changing the public files.
+#### Can the shorter replay keep the Eddy lane?
+
+**Yes, within the existing extent.** On 30 December 2026 I checked both
+ends of eastbound Eddy against the complete tracks in the new export.
+Keep the 2.45 m wide line. Shorten its time window with the recording.
+This is a decision about the existing display. The current proposal on
+Arrow remains open.
+
+The input to the original Visualiser review survives in two copies. Under
+`visualiser-lane-parity-20261202a/individual-lane-review-20261202`, use
+`corpus-export-1396-522cf557/reviewed` and
+`placement-release-20261202/final-corpus-inputs`. In both directories
+`laguna-eddy.geojson` has SHA-256
+`7cf0a0b692fb79338db8effd0a22429adbe589d70b99a4f3923eeed782cb9216`.
+This matches the recorded lane response in both corpus summaries. The
+copies document the same review. They supply no extra traffic.
+
+The site-frame feature `gms:01M8QAY3PSHGCK4PMV48R8A105`, revision
+`gms:01M8QAY3Q5B1KPPDE6XKRWNS5K`, came from proposal
+`gms:01M8PPMC71KTZFTB5HR38KB0FY`. With the accepted [scan and bundle](survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow),
+the exporter returned the same ID, attributes and ordered sensor coordinates
+as the published lane. The ends in metres are (22.27, 15.45, −0.46) and
+(−4.73, 15.05, 0.15). The 27.003 m horizontal segment stops in the
+junction. Do not infer a continuation across the east crossing.
+
+The [original lane receipt](https://github.com/banshee-data/velocity.report/blob/becbe1dd87b06fbcd2050ff6c3834e8df3f1636c/public_html/src/scenes/laguna-eddy/assets/vectors/reviewed-lanes.json)
+refers to the earlier replay. At `cb6f498fd` the lane had the same clock
+limits but the December source fingerprint beginning `a71d178f`. I checked
+the [exact December recording](#how-to-check-the-published-source) again.
+The new export keeps its fingerprint and start. The half-open lane window
+runs from 1,788,302,796,580,590,000 to 1,788,304,102,295,932,330 ns.
+The original end was 5.100076 s later. Only the end changed.
+
+I used the 29 stations and heading test [above](#which-movements-survive)
+on the exported observed car and bus centres. For a passage, keep aligned
+centres within 1 m laterally and up to 1 m beyond either end. Take the
+forward difference between the first and last projections of the same ID.
+Split the interval at 652.8576745 s. The halves contain different IDs
+and share the same recording and placement.
+
+| Interval | IDs | IDs within 1 m of west / east ends | At least 80% of length | Of those, no gap above 151 ms |
+| -------- | --: | ---------------------------------: | ---------------------: | ----------------------------: |
+| First    |  20 |                              2 / 9 |                      5 |                             5 |
+| Second   |  21 |                              3 / 9 |                      4 |                             3 |
+
+One ID met both endpoint tests. The station counts range from 5 to 29.
+In VelocityVisualiser I selected `8f82` (web `1v`) from 162.300097 to
+164.200090 s and `301e` (web `kj`) from 1,202.414316 to 1,204.714541 s.
+Confirmed hits rose from 5 to 24 and from 5 to 28. The web speeds at
+the respective ends were 4.21 to 13.97 m/s and 3.32 to 11.76 m/s.
+The early car began 1.043 m along the line, just outside the endpoint
+test. I used the signed Debug build at `a2d459443`. Its visualiser and
+protocol trees match `e014766d4`. I checked the native header and index
+digest before loading. The inspector lacked a clip binding. Street Painter
+showed the accepted record for comparison only.
+
+Arrow still returned the four crossing rows and no saved travel lane.
+Its current medium proposal `gms:01M8NT5D8RGSTT0Q94WEK6BE7V`, row
+`gms:01M8NT5D8RBWEVZ57WW7ECFNAZ`, reports 32 tracks and the same width.
+Its eastern end is 0.302 m across from the historical line. Within the
+last two metres and the one metre extension, ten IDs in each half had
+aligned observations within 1 m of either line. I took the median signed
+lateral distance per ID and then the median of the absolute values.
+In the first half this was 0.284 m for the saved line and 0.115 m for
+the proposal. In the second it was 0.522 m and 0.273 m. Between 9 and
+18 m the saved line was closer in both halves. This warrants a review
+of the bend before changing the line. The origins of these tracks and
+the field used for fitting may overlap.
+
+#### What did the regenerated site show?
+
+The [west crossing](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=1204.714541&crosswalk=gms%3A01MB4D5SV26C6CJKTW7W1E1VFK&crosswalk-view=oblique#evidence)
+shows the eastbound car leaving the stripes. I reopened all four marks
+in Street Painter. North and west showed 0.60 m, east and south 0.61 m.
+The four feature and row IDs and all strokes agreed with the fresh
+`--crosswalks-only` and `--crosswalk-preview` responses. I used the
+previous vectors at `e014766d4` with precisely those crossings and the
+shorter window, keeping the other layers and the full background.
+Compressed vector SHA-256 is
+`a16284bfad5390f5090baa3c29b06fd36f98877d2bdb0aa8ca5ec20e21f3a89d`.
+
+I built the site and checked all four crossings at 90° and 42° at
+1,204.714541 s. Each showed seven stripes. The break in the sixth
+southern stripe survived both views. At time zero the lane was absent.
+At one second and at the last frame it was visible. No car remained
+at the cut. Eastbound Eddy still selected 49 of the 231 qualifying
+tracks. The [earlier imagery check](survey-crosswalk-inventory.md#does-the-paint-clear-the-road-at-laguna)
+used the same paint, terrain and placement with the longer replay.
+The local build used survey layers alone. Repeat the imagery check on
+the served page. No pose, tracker default or source recording changed.
 
 ### Are the earlier conflicts observations?
 
