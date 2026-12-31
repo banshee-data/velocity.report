@@ -151,6 +151,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Survey end movement       | [Rotation checks and affected speed peaks](operations/survey-end-motion.md)                        |
 | Frontage checks           | [Bryant and two frontage checks](operations/bryant-lanes-and-frontage-review.md)                   |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
+| Marina placement          | [Four corners, the east rail and two crossings](operations/marina-four-corner-registration.md)     |
 | Recording-use guard plan  | [../plans/lidar-recording-use-guard-plan.md](../plans/lidar-recording-use-guard-plan.md)           |
 | Headway report oracle     | [operations/headway-report-oracle.md](operations/headway-report-oracle.md)                         |
 | Following evidence export | [Offline following and experimental DRAC evidence](operations/following-evidence-export.md)        |

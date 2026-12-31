@@ -150,6 +150,9 @@ paint was recovered from the published view, so the stronger Broderick contrast 
 is not independent registration evidence. Keep the display reproducible. Resolve the
 western Broderick edge and the Marina kerb ends against independent fixed controls
 before changing the accepted placement or calling the ends measured.
+The [two airborne profiles and the recording](marina-four-corner-registration.md#do-the-two-regular-patterns-follow-the-paint)
+show a northward shift at Marina stripe ten. The far end remains ambiguous.
+Keep the original step when reproducing the historical view.
 
 ## Rebuilding the published Marina overlay
 

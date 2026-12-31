@@ -2013,6 +2013,12 @@ original draped crossing ends or measure the disputed ends independently after
 placement review. Arrow now carries the two exact historical display recipes. The measured
 paint ends still require this independent review.
 
+The [four-corner comparison](marina-four-corner-registration.md) recovered the
+exact scan. Its four groups of recurring returns miss the airborne centres by
+0.042–0.101 m on the published placement and 0.978–1.262 m on Arrow. The east
+rail still gives mixed results. Review the published placement first on the
+complete current bundle. Keep the two historical patterns pending physical review.
+
 ### Marina paint and surveyed control leads
 
 The [city's 2024 and 2025 aerial views][city-aerials] show the peninsula-side striping
