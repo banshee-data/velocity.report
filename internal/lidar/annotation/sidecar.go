@@ -173,6 +173,9 @@ func (s *Sidecar) Validate(p *Pack) error {
 	if s.Revision < 1 || s.Revision == math.MaxInt {
 		return fmt.Errorf("invalid sidecar revision %d", s.Revision)
 	}
+	if err := ValidateAuthor(s.Change.Author); err != nil {
+		return err
+	}
 	if s.SchemaVersion != SidecarSchemaVersion {
 		return fmt.Errorf("sidecar schema version %d, this build reads %d", s.SchemaVersion, SidecarSchemaVersion)
 	}
@@ -199,6 +202,9 @@ func (s *Sidecar) Validate(p *Pack) error {
 		if known[o.ObjectID] {
 			return fmt.Errorf("object %q is declared twice", o.ObjectID)
 		}
+		if err := ValidateLabelAuthor(o.Provenance, o.Status); err != nil {
+			return fmt.Errorf("object %q: %w", o.ObjectID, err)
+		}
 		if !validStatus(o.Status) {
 			return fmt.Errorf("object %q has status %q", o.ObjectID, o.Status)
 		}
@@ -224,6 +230,14 @@ func (s *Sidecar) Validate(p *Pack) error {
 		seenMasks[key] = true
 		if !known[m.ObjectID] {
 			return fmt.Errorf("mask %d references unknown object %q", i, m.ObjectID)
+		}
+		if err := ValidateLabelAuthor(m.Provenance, m.Status); err != nil {
+			return fmt.Errorf("mask %d: %w", i, err)
+		}
+		if m.Pose != nil {
+			if err := ValidateLabelAuthor(m.Pose.Provenance, m.Pose.Status); err != nil {
+				return fmt.Errorf("mask %d pose: %w", i, err)
+			}
 		}
 		if !validStatus(m.Status) {
 			return fmt.Errorf("mask %d has status %q", i, m.Status)

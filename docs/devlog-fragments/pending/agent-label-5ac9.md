@@ -1,0 +1,2 @@
+- Preserved versioned agent authorship in published label proposals and separated physical generation from operator review.
+- Verified the original Kirk0 pack on Arrow and enabled the registered per-frame tuning protocol for reacquisition, retaining the existing domain and held-out gates.

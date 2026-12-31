@@ -132,6 +132,14 @@ baseline from unrelated unit output. Configure these bindings before approving a
 spec for unattended scoring. Use `retention: true` only with suitable retained
 observation samples; the evaluator refuses inadequate evidence.
 
+The optional `kirk0_tuning: true` parameter on the baseline and per-frame steps
+selects the registered development protocol for the single `kirk0` case of
+`kirk-labelled`. It replays the full capture with a six-second warm-up, 1024
+samples and no settlement requirement. Scoring requires `split_role: tuning`
+and the `kirk0-tuning` reference. Both arms declare online estimates. Per-frame
+and retention scoring exclude the parked car `obj_788622b5`. The retention
+domain floor stays at 50%. See the [Arrow check](../../lidar/operations/arrow-kirk0-tuning.md).
+
 ## Recovery and changed check-ins
 
 The kernel lock covers the evidence root. Executor processes inherit it, so a

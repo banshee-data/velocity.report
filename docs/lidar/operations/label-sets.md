@@ -132,6 +132,25 @@ originals are archived in `work/annotation-v1/` on the LiDAR volume, outside the
 git tag `annotation-v1-reader` keeps the last build that reads them and the `labels migrate`
 command that carried them across.
 
+## Agent proposals and human review
+
+For generated edits set the save author to `agent:<provider>/<model>@<version>`.
+Use the actual generator and version or snapshot from the runtime. Keep drafts
+isolated when the version is unknown. The syntax check cannot authenticate the
+caller. Do not use the editor version or a person's name for a generated edit.
+
+The label store copies that identity to changed objects, masks and poses before
+writing the journal and the shareable head. Physical edits stamp changed bodies
+and keyframes. A freeze credits the person or agent who selected the split.
+Preserve existing credits when importing or restoring historical records.
+
+Keep generated membership proposals separate from reviewed labels. Commit the
+proposed head to the dataset before a person accepts or corrects it under their
+own author in a later revision. Preserve both dataset commits because the
+journal stays local. A physical review instead retains the record's original
+author and records the reviewer on the change. Check a fresh copy with
+`labels check-tree` and `labels check-view` before sharing it.
+
 ## Binding and publishing
 
 `bind` reads a whole capture file, so bind once per file and expect it to take as long as reading

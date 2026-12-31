@@ -218,6 +218,9 @@ func (s *State) Validate(layout Layout) error {
 		if _, dup := objects[o.ObjectID]; dup {
 			return fmt.Errorf("object %q is declared twice", o.ObjectID)
 		}
+		if err := annotation.ValidateLabelAuthor(o.Provenance, o.Status); err != nil {
+			return fmt.Errorf("object %q: %w", o.ObjectID, err)
+		}
 		if !validStatus(o.Status) {
 			return fmt.Errorf("object %q has status %q", o.ObjectID, o.Status)
 		}
@@ -300,6 +303,14 @@ func (s *State) Validate(layout Layout) error {
 		}
 		if _, ok := windows[m.WindowID]; !ok {
 			return fmt.Errorf("mask %d (%s) references unknown window %d", i, m.ObjectID, m.WindowID)
+		}
+		if err := annotation.ValidateLabelAuthor(m.Provenance, m.Status); err != nil {
+			return fmt.Errorf("mask %d: %w", i, err)
+		}
+		if m.Pose != nil {
+			if err := annotation.ValidateLabelAuthor(m.Pose.Provenance, m.Pose.Status); err != nil {
+				return fmt.Errorf("mask %d pose: %w", i, err)
+			}
 		}
 		if !validStatus(m.Status) || !validCompleteness(m.Completeness) || !validVisibility(m.Visibility) {
 			return fmt.Errorf("mask %d (%s) has status %q, completeness %q, visibility %q", i, m.ObjectID, m.Status, m.Completeness, m.Visibility)

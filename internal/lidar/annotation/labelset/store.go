@@ -342,6 +342,15 @@ func (ls *LabelSet) save(change Change, restoredFrom int) error {
 // is the head as read, so files it already holds are not rewritten. The
 // caller holds the lock.
 func (ls *LabelSet) commit(root *os.Root, base *State, change Change, restoredFrom int, have map[string][]byte) error {
+	if err := annotation.ValidateAuthor(change.Author); err != nil {
+		return err
+	}
+	if restoredFrom == 0 && annotation.IsAgentAuthor(change.Author) {
+		ls.State.attributeAgent(base, change.Author)
+		if err := ls.State.Validate(ls.Manifest.Layout); err != nil {
+			return err
+		}
+	}
 	delta, err := Diff(base, &ls.State)
 	if err != nil {
 		return err
