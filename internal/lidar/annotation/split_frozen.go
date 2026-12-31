@@ -731,6 +731,9 @@ func (f *FrozenSplit) validate() error {
 	if f.Supersedes != "" && !strings.HasPrefix(f.Supersedes, "sha256:") {
 		return fmt.Errorf("supersedes %q is not a sha256: digest", f.Supersedes)
 	}
+	if err := ValidateAuthor(f.Frozen.Author); err != nil {
+		return err
+	}
 	if strings.TrimSpace(f.Frozen.Author) == "" {
 		return fmt.Errorf("frozen.author is empty: say who froze the split")
 	}

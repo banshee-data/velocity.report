@@ -14,6 +14,9 @@ import (
 // Validate checks the document against its pack and its own rules. It does
 // not read the sidecar; ValidateLinks does.
 func (r *PhysicalReferenceSet) Validate(p *Pack) error {
+	if err := ValidateAuthor(r.Change.Author); err != nil {
+		return err
+	}
 	if r.Schema != PhysicalReferenceSchema {
 		return fmt.Errorf("physical reference schema %q, want %q", r.Schema, PhysicalReferenceSchema)
 	}
@@ -459,6 +462,9 @@ func (v *physicalValidator) reviewRule(r PhysicalReview, declaresBounds bool) er
 	}
 	if strings.TrimSpace(r.Method) == "" {
 		return atField("method", fmt.Errorf("review names no method"))
+	}
+	if err := ValidateAuthor(r.Provenance.Author); err != nil {
+		return err
 	}
 	if strings.TrimSpace(r.Provenance.Author) == "" {
 		return atField("provenance.author", fmt.Errorf("review names no author"))

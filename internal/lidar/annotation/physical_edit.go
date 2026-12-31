@@ -170,6 +170,9 @@ type PhysicalReviewRequest struct {
 // replace it with, so an unsaved draft cannot be reviewed into truth. It
 // changes neither the record's origin nor any other record.
 func ReviewPhysicalRecord(p *Pack, req PhysicalReviewRequest) (*PhysicalEditOutcome, error) {
+	if IsAgentAuthor(req.Reviewer.Author) {
+		return nil, fmt.Errorf("%w: physical review requires a person", ErrPhysicalInvalid)
+	}
 	if req.Reviewer.Author == "" {
 		return nil, fmt.Errorf("%w: a review names its reviewer", ErrPhysicalInvalid)
 	}
@@ -299,7 +302,7 @@ func applyPhysicalEdit(current *PhysicalReferenceSet, e PhysicalEdit) (*Physical
 				}
 				bodyChanged = bodyChanged || !existed || !sameBodyGeometry(old, *b)
 				demote(&b.Review, "body/"+b.BodyID, reset, wasReviewed)
-				stampRecord(&b.Review)
+				stampRecord(&b.Review, e.Change.Author)
 			}
 		}
 		for k := range o.Keyframes {
@@ -312,7 +315,7 @@ func applyPhysicalEdit(current *PhysicalReferenceSet, e PhysicalEdit) (*Physical
 			demote(&kf.Review, "keyframe/"+kf.KeyframeID, reset,
 				(existed && old.Review.Status == StatusReviewed) || kf.Review.Status == StatusReviewed)
 			if changed {
-				stampRecord(&kf.Review)
+				stampRecord(&kf.Review, e.Change.Author)
 			}
 		}
 	}
@@ -338,7 +341,10 @@ func demote(r *PhysicalReview, key string, reset map[string]bool, report bool) {
 }
 
 // stampRecord dates a new or changed record's provenance.
-func stampRecord(r *PhysicalReview) {
+func stampRecord(r *PhysicalReview, author string) {
+	if IsAgentAuthor(author) {
+		r.Provenance.Author = author
+	}
 	r.Provenance.CreatedUTC = time.Now().UTC().Format(time.RFC3339Nano)
 }
 

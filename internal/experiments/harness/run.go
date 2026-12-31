@@ -292,7 +292,11 @@ func eligible(ctx context.Context, root string, set *experiments.Set, sp *experi
 		if !supported(st.Kind) {
 			return "no offline executor for " + st.Kind
 		}
-		if _, e := params(st); e != nil {
+		p, e := params(st)
+		if e != nil {
+			return e.Error()
+		}
+		if e = p.checkCase(sp); e != nil {
 			return e.Error()
 		}
 		if st.Kind == "state_estimation_baseline" || st.Kind == "box_eval" {
@@ -306,6 +310,9 @@ func eligible(ctx context.Context, root string, set *experiments.Set, sp *experi
 		if st.Kind == "ground_truth_eval" {
 			for _, u := range sp.Units(st) {
 				ref, err := h.scoringReference(sp.ID, st.ID, u.Arm)
+				if err == nil {
+					_, err = p.scoreArgs([]string{"perframe"}, ref)
+				}
 				if err == nil {
 					err = ref.checkScoringInputs()
 				}

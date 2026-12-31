@@ -123,6 +123,17 @@ run() {
 		exit 1
 	fi
 
+	# Experiment validation verifies manual closures against main's history.
+	# Actions checks out a shallow, detached merge commit on pull requests.
+	if [[ "$shard" == other && "${GITHUB_ACTIONS:-}" == true ]]; then
+		if [[ $(git rev-parse --is-shallow-repository) == true ]]; then
+			git fetch --no-tags --unshallow origin refs/heads/main:refs/remotes/origin/main
+		fi
+		if ! git show-ref --verify --quiet refs/heads/main; then
+			git branch main refs/remotes/origin/main
+		fi
+	fi
+
 	# -race everywhere it ran before. api and other run without it: api's race
 	# run lives in nightly-full-ci.yml, and other was not run on PRs at all.
 	local -a args=(-tags=pcap -covermode=atomic -coverprofile="coverage-${shard}.out")

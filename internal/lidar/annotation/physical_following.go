@@ -82,6 +82,12 @@ func DraftFollowing(doc *PhysicalReferenceSet, d FollowingDraft) (*PhysicalRefer
 		Provenance: Provenance{Author: d.Author, Session: d.Session, Operation: "draft_following",
 			CreatedUTC: time.Now().UTC().Format(time.RFC3339Nano)},
 	}
+	if err := ValidateAuthor(d.Author); err != nil {
+		return nil, nil, err
+	}
+	if d.Reviewed && IsAgentAuthor(d.Author) {
+		return nil, nil, fmt.Errorf("following review requires a person")
+	}
 	if d.Reviewed {
 		review.Status = StatusReviewed
 	}

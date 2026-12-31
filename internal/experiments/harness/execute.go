@@ -34,6 +34,7 @@ func supported(k string) bool {
 }
 
 type Parameters struct {
+	Kirk0Tuning   bool     `json:"kirk0_tuning"`
 	GroundReport  bool     `json:"ground_report"`
 	SurfaceGround bool     `json:"surface_ground"`
 	LowerBody     bool     `json:"lower_body"`
@@ -59,7 +60,7 @@ func params(st experiments.Step) (Parameters, error) {
 	allowed := map[string]bool{}
 	switch st.Kind {
 	case "state_estimation_baseline":
-		for _, k := range []string{"ground_report", "surface_ground", "keep_evidence", "warmup", "duration"} {
+		for _, k := range []string{"kirk0_tuning", "ground_report", "surface_ground", "keep_evidence", "warmup", "duration"} {
 			allowed[k] = true
 		}
 	case "box_eval":
@@ -67,7 +68,7 @@ func params(st experiments.Step) (Parameters, error) {
 			allowed[k] = true
 		}
 	case "ground_truth_eval":
-		for _, k := range []string{"retention", "split_role"} {
+		for _, k := range []string{"kirk0_tuning", "retention", "split_role"} {
 			allowed[k] = true
 		}
 	case "corpus_screen":
@@ -86,12 +87,45 @@ func params(st experiments.Step) (Parameters, error) {
 	if p.SplitRole != "" && p.SplitRole != "tuning" && p.SplitRole != "held_out" {
 		return p, fmt.Errorf("%s: unknown split_role %s", st.ID, p.SplitRole)
 	}
+	if p.Kirk0Tuning {
+		if st.Kind == "ground_truth_eval" && p.SplitRole != "tuning" {
+			return p, fmt.Errorf("%s: kirk0_tuning requires split_role tuning", st.ID)
+		}
+		if p.Warmup != nil || p.Duration != nil {
+			return p, fmt.Errorf("%s: kirk0_tuning fixes the whole capture and warm-up", st.ID)
+		}
+	}
 	for _, m := range p.Measures {
 		if _, ok := screenMeasures[m]; !ok {
 			return p, fmt.Errorf("unknown corpus_screen measure %q", m)
 		}
 	}
 	return p, nil
+}
+
+// Kirk0's registered development screen uses online estimates and excludes
+// one parked car. Never apply these options to another corpus or held-out run.
+func (p Parameters) checkCase(sp *experiments.Spec) error {
+	if p.Kirk0Tuning && (sp.CasesName() != "kirk-labelled" || len(sp.Cases.Sites) != 1 || sp.Cases.Sites[0] != "kirk0") {
+		return fmt.Errorf("kirk0_tuning requires the single kirk0 case")
+	}
+	return nil
+}
+
+func (p Parameters) scoreArgs(args []string, ref Reference) ([]string, error) {
+	if p.SplitRole == "tuning" {
+		args = append(args, "-allow-tuning-split")
+	}
+	if p.Kirk0Tuning {
+		if ref.Split != "kirk0-tuning" || p.SplitRole != "tuning" {
+			return nil, fmt.Errorf("kirk0_tuning requires the kirk0-tuning reference")
+		}
+		args = append(args, "-ignore-objects", "obj_788622b5")
+		if args[0] == "perframe" {
+			args = append(args, "-a-stage", "online", "-a-declared-baseline", "-b-stage", "online", "-b-declared-baseline")
+		}
+	}
+	return args, nil
 }
 
 // command runs a fixed compiled tool with typed arguments, in a process group.
@@ -164,6 +198,9 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 	if e != nil {
 		return nil, nil, e
 	}
+	if err := p.checkCase(sp); err != nil {
+		return nil, nil, err
+	}
 	if st.Kind == "corpus_screen" {
 		return screen(ctx, sp, st, u, p, out, recs)
 	}
@@ -215,6 +252,9 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 			tool = "lidar-state-estimation-baseline"
 			summary = filepath.Join(out, "run", "phase0-summary.json")
 			warmup, duration := 70.0, 0.0
+			if p.Kirk0Tuning {
+				warmup = 6
+			}
 			if p.Warmup != nil {
 				warmup = *p.Warmup
 			}
@@ -239,6 +279,9 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 			args = append(args, "-pcap-subdir", h.CaptureSubdir, "-campaign-metrics", "-spurious-clusters", "-evidence-per-case")
 			if len(replay) > 0 {
 				args = append(args, "-experiment", strings.Join(replay, ","))
+			}
+			if p.Kirk0Tuning {
+				args = append(args, "-sample-points", "1024", "-require-settled=false")
 			}
 			if !p.KeepEvidence {
 				args = append(args, "-discard-evidence")
@@ -286,8 +329,9 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 		tool = "lidar-ground-truth-eval"
 		summary = filepath.Join(out, "perframe.json")
 		args = []string{"perframe", "-pack", ref.Pack, "-split-manifest", ref.Manifest, "-split", ref.Split, "-a-db", ref.ADB, "-b-db", ref.BDB, "-json", summary}
-		if p.SplitRole == "tuning" {
-			args = append(args, "-allow-tuning-split")
+		args, e = p.scoreArgs(args, ref)
+		if e != nil {
+			return nil, nil, e
 		}
 	default:
 		return nil, nil, fmt.Errorf("unsupported executor %s", st.Kind)
@@ -307,8 +351,9 @@ func execute(ctx context.Context, src, bin string, h Host, sp *experiments.Spec,
 			return nil, nil, err
 		}
 		args = []string{"retention", "-pack", ref.Pack, "-split-manifest", ref.Manifest, "-split", ref.Split, "-db", ref.BDB, "-json", filepath.Join(out, "retention.json")}
-		if p.SplitRole == "tuning" {
-			args = append(args, "-allow-tuning-split")
+		args, e = p.scoreArgs(args, ref)
+		if e != nil {
+			return nil, nil, e
 		}
 		if e = command(ctx, src, filepath.Join(bin, tool), out, args); e != nil {
 			return nil, nil, e
