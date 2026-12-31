@@ -1,0 +1,1 @@
+- Checked [both remaining Embarcadero–Broadway spans](../../lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add) against the full recording. Two ends lay below the lowest beam. Reopening the original clip confirmed the three saved crossings. A fresh street export matched the surface and paint but would lose ten public lanes.

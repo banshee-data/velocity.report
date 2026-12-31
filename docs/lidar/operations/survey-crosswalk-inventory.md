@@ -607,7 +607,7 @@ specific to the following approaches.
 
 - At [Folsom](#southeast-inland-folsom-approach-and-rail-median) separate the
   inland ends from the rail median.
-- At [Broadway](#remaining-embarcaderobroadway-carriageways) check both ends
+- At [Broadway](#remaining-embarcaderobroadway-carriageways) [check both ends](#what-did-the-full-broadway-recording-add)
   of the narrow bay-side mark and the two inland stations beside the rails.
 - At [Hyde](#east-ofarrell-at-hyde) establish where the short terminal on east
   O’Farrell stops before fitting the group.
@@ -3137,6 +3137,188 @@ same terminal gaps. The northwest bay-side span also remains open
 pending a measured check at the ends of the earlier four-bar layout and
 at the narrow outside marking. Keep both carriageways in review.
 [NOAA September airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
+
+#### What did the full Broadway recording add?
+
+**Keep the three published spans.** At the two missing spans we can now
+separate a choice of stripe count from a limit of the scanner. At the
+northwest bay-side crossing the four broad bars fit the city drawing. At
+the southeast inland crossing, two proposed ends beside the rail median
+sit below even the lowest beam. Waiting for traffic to clear cannot
+supply those two observations.
+
+In VelocityVisualiser at `7de3a94a225d0681e48b94f79e9561d5ffdad9ef` I
+opened run `ddf262a9-2e0b-4802-8a4a-b13d191f3694`, loaded decision
+`gms:01M67BVJCNT7A4DSBZKRX5GJEG` in Align and selected **This recording**
+in Paint streets. The run supplied 66 tracks in 7,950 cells. Selecting each
+saved mark showed 7 stripes at 0.75 m northwest inland, 9 at 0.75 m
+southeast bay-side and 12 at 0.65 m on west Broadway. The local server
+ran at `2568f8ac67227d41d468ef09fc135a04a7fa769b`. The original
+registration clip has 900 frames, first and last timestamps
+`1788387829667434330` and `1788387919585954300` ns, and VRLOG SHA-256
+`8d5c03b3cf5153c69f7301fb64ae50e209146c72e1de209e82be076ee5280353`.
+The following measurements use the full [original capture](#west-broadway-crossing).
+
+**The change of reference preserved the drawn surfaces.** On 31 December
+2026, the deployed placement and vectors matched that commit. The
+published bundle starts `3dbf3281` and the Arrow bundle starts `831f2cac`.
+Both name the same pose. The translations differ by 0.055 mm and the
+rotations agree within 0.000001°. I ran `scene-vectors.py`'s
+`build_collection` in memory against Arrow with the published background
+and that decision. The pose scored 0.036 against at most 0.024 for the six
+translated or rotated alternatives on 8,000 samples. This coarse test
+cannot locate a paint edge.
+
+The entire ground mesh agreed, including 78,972 vertices and 156,527
+triangles. The three crossing arrays agreed exactly, including source rows.
+Comparing geometry by layer, kind and multiplicity matched 45 building
+footprints, 2,974 wall surfaces, 378 roof planes, seven roads, six trees
+and five observed kerbs. **A full refresh would drop all ten travel lanes.**
+Keep the published vectors. The [earlier browser views](../../ui/google-3d-scenery.md#live-crossing-views-on-30-december-2026)
+show the three groups with Google scenery. Imagery served only as a visual check.
+
+##### Which ends could the scanner see?
+
+I read all 2,177,315 Pandar40P packets. The first packet arrived at
+`1788387769667000000` ns on the capture host. Over 1,209.615043 s the
+largest interval was 16.348 ms and time never went backwards. I used
+4 mm range units and corrected each block azimuth by the channel offset
+and firing time at the recorded rotation rate. A check with no beam
+range prefilter matched all six stored fields for 1,980 northwest and
+43,265 southeast returns. It used 248 ms starting 1 ms after each of
+22, 120, 229, 367, 420, 780, 1,040 and 1,209 s. The fields were the two
+local coordinates, intensity, signed height above the surface, channel
+and elapsed time.
+
+For the earlier low road samples I reproduced the stored residuals by
+interpolating half a metre southwest of each point. The grid's first
+position already lies at the centre of the first metre cell. Sampling
+at the point itself changed the absolute ground p95 from 0.091 to 0.061 m
+on the same 464 northwest points, and from 0.086 to 0.095 m on 2,351
+southeast points. Those numbers describe the retained subset across
+the four windows. The full pass used the corrected origin throughout.
+
+Use site east and north in metres. Subtract the origin in the table,
+then take the dot product with each row to obtain `u` across the bars
+and `v` along them. One unit is about 0.25 m. Both axes belong to the
+earlier search areas and stayed fixed.
+
+| Area      | Origin                  | Row for u            | Row for v             |
+| --------- | ----------------------- | -------------------- | --------------------- |
+| Northwest | (17.034481, −17.571304) | (3.217783, 2.374145) | (2.334705, −3.246513) |
+| Southeast | (9.546794, −54.037173)  | (3.239798, 2.343646) | (2.322867, −3.254728) |
+
+The southeast search used the seven earlier centres and ends at
+`v = 9.5` and `32.5`. Each band covers less than 1.5 units either
+side of the centre and two units either side of its end, lower bound
+included and upper bound excluded along v. Count returns within 0.15 m
+of the bilinear surface. Parentheses give distinct whole seconds.
+Repeated samples of one patch establish neither paint nor its end.
+
+| Centre u |          At 9.5 |         At 32.5 | Smallest absolute beam offset at 32.5 on separate 3DEP points |
+| -------: | --------------: | --------------: | ------------------------------------------------------------: |
+|     0.75 | 197,887 (1,187) | 299,470 (1,204) |                                                       0.024 m |
+|     6.25 | 124,605 (1,187) | 324,292 (1,203) |                                                       0.001 m |
+|    13.75 | 285,426 (1,208) |               0 |                                                       0.199 m |
+|    20.25 | 322,158 (1,209) |      1,549 (83) |                                                       0.008 m |
+|    26.25 |      1,392 (62) | 299,782 (1,209) |                                                       0.001 m |
+|    32.88 |        442 (49) |               0 |                                                       0.488 m |
+|    38.38 |        378 (82) |               0 |                                                       0.902 m |
+
+At each fixed horizontal position solve for the height at which the
+dot product of the unit sightline with the sensor's vertical axis equals
+the sine of each calibrated elevation. Compare all 40 heights with the
+road. This allows every azimuth and ignores intervening objects. Actual
+visibility can be worse. At `u = 13.75`, 70 airborne road samples fell
+between channels 38 and 39. At the final two stations all 67 and 68
+airborne samples were below channel 40 (−24.569°). Those points come
+from the 3DEP source of the grid and check the interpolation only.
+
+A 61 by 81 lattice including each band's edges gave minimum clearances
+of 0.475 and 0.881 m at the last two stations. Widening the half sizes
+to two and three units still gave 0.369 and 0.763 m. The sparser hits
+at the other end of those stripes had median intensities 31 and 28
+out of 255. Neither band had a 3DEP point within 0.06 m of a beam.
+
+##### Does the narrow mark belong to the crossing?
+
+The northwest mark is consistently narrow. Over `6 ≤ v < 21` the
+centre was at `u = 0.87–1.04` across four dates. In the same coordinates
+the approaching line at `27 ≤ v < 33` lay at `−1.02 to −0.81`. A
+straight continuation would miss by about half a metre. In the full
+recording at `24 ≤ v < 26`, the strip within 0.25 units of `u = −0.5`
+gave 534 returns in 305 seconds with median intensity 117. At `u = 1`
+the figures were 71 in 59 seconds and 43. At the opposite end, within
+0.8 units of `u = 1` and one unit of `v = 5`, only three returns met
+the height test. A bright return anywhere in the wider band would
+give a misleading impression of coverage.
+
+I fitted both interpretations with the [standard fitter](../../../tools/s2-archive/crosswalk_pattern.py).
+At the southeast span I also removed the narrow rail-side mark as a
+sensitivity test. A closer fit after removing a station cannot justify
+discarding a visible mark. SFMTA STR-7617.2 shows four and seven
+respectively. The [signal inventory](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/BROADWAY_EMBARCADERO.pdf)
+has symbols over the crossing and supplies no independent edge measurement.
+
+| Span and stations     |   Width |   Pitch | Largest centre shift | Common length at 40%, 50%, 60% contrast |
+| --------------------- | ------: | ------: | -------------------: | --------------------------------------: |
+| Northwest, four broad | 0.696 m | 1.546 m |              0.102 m |                 5.535 / 4.922 / 4.599 m |
+| Northwest, all five   | 0.686 m | 1.437 m |              0.332 m |                 6.142 / 5.153 / 4.964 m |
+| Southeast, six broad  | 0.649 m | 1.561 m |              0.130 m |                 3.935 / 5.418 / 5.355 m |
+| Southeast, all seven  | 0.640 m | 1.528 m |              0.269 m |                 5.972 / 5.402 / 5.407 m |
+
+For this comparison I sampled every quarter unit in both directions.
+I aligned the August 2022 and February 2025 NOAA images on the
+separate southeast bay-side group against April 2023 3DEP intensity.
+The sampling offsets in image columns and rows were (−3.60, −1.74)
+and (−0.74, −3.95) pixels. I kept the site pose fixed. For each image
+I took the median profile over `6 ≤ v < 21` northwest or `12 ≤ v < 30`
+southeast. I measured the centre and width at half the local prominence
+in a 25-sample window. I bilinearly interpolated the mean RGB value
+of the optical pixels. For the airborne profiles I divided the smoothed
+intensity sum by the smoothed point count, omitting bins at or below
+0.02 count. Gaussian smoothing used one sample for 3DEP and 1.52 for
+September. The September 2025 airborne check used ground
+returns shifted 0.26 m east and 0.51 m south from the same control.
+Its sparse samples served only to check the transverse profile.
+
+For the ends I used centres 1, 6.1, 11.9, 18.25 and 24.75 northwest
+and 1, 6.8, 13.4, 20.1, 26.6, 32.6 and 38.2 southeast. Subtract the
+mean of the two neighbouring profiles 2.75 units away, taking medians
+within half a unit of each profile. At each fraction of the median
+interior contrast, keep the continuous interval with the most interior
+samples. Fit the median centres, widths and ends across the three
+earlier dates to the convex hull of the stroke corners at zero height.
+Changing the threshold moves that hull too. These lengths measure
+sensitivity to shadows and joining lines. They do not fix a common end.
+
+**Next observation.** At the northwest crossing obtain a side view of the
+narrow mark at the island and its junction with the approaching line,
+including both limits of the four broad bars. Southeast, use an offset
+view that reaches all three gaps in the table, especially the two
+closest to the median at horizontal ranges of 2.61 and 1.59 m. Include
+the adjacent rail markings and both ends. A dated measured plan showing
+those limits could also settle the question. Leave the rail and path
+areas separate.
+
+##### Broadway input fingerprints
+
+All digests are SHA-256. The published placement and current grid are
+in the same `site/8085805e5` frame. The recording and saved revisions
+are listed above.
+
+| Input                                                         | Digest                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Published placement                                           | `2efc5918430f1e5a0946b60ed44086e48b53614b2028dc1375009b8d9aeab66c` |
+| Published compressed vectors                                  | `23a000201243bddbde5fb4e03acad7ef724d5fb159d3a9b23311134caedea685` |
+| Arrow ground                                                  | `f8e3458af91411326f73e51a607a342c5c1831b4f948f37f603f710ff5f77b3c` |
+| Pandar40P angles                                              | `d0f15c636fa70ebe5217e7f8ff96e75eefc0ff7b9b4e8f41f3cb085ec6c3084f` |
+| Pandar40P firing times                                        | `72e01a3fa27fef59e237d3717f167d822700045d957976860123d8531e91fa1d` |
+| 3DEP B23 aerial                                               | `6f8448ab26bff8ec4a93f28f7be15cafdb4f271041e0583d69d665ee1ce6d7ab` |
+| NOAA August 2022 crop                                         | `a917ef22088f3b222266a04c242ddf4653cc87be568b78ad29edfd71a6895493` |
+| NOAA February 2025 crop                                       | `62c9fbb861e7151491b621943111ff8a0ef7cc7251ed420aef9777a08462f282` |
+| NOAA 14673, 27 September 2025, 01331188 bounded ground source | `eb47032c703e76b3114719b96a8ac4f2f26ea1e85bfea883635896725a9b1737` |
+| SFMTA signal sheet                                            | `28f4f1c800ee79b4507965d0ceb24a08fd6af49ae8d7a32d639394d70d30191a` |
 
 ## Hyde–O’Farrell west crossing
 
