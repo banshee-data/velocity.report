@@ -534,7 +534,7 @@ export function createGroundGroup(collection) {
 }
 
 /** Reads a vectors file, gzipped or not; null when the scene has none. */
-export async function loadVectors(url) {
+export async function loadVectors(url, inspectSource) {
   const res = await fetch(url);
   if (!res.ok) return null;
   const raw = new Uint8Array(await res.arrayBuffer());
@@ -545,6 +545,7 @@ export async function loadVectors(url) {
       ).text()
     : new TextDecoder().decode(raw);
   const collection = JSON.parse(text);
+  if (inspectSource) await inspectSource(text);
   if (
     !Array.isArray(collection.features) ||
     (collection.features.length === 0 &&

@@ -2074,6 +2074,22 @@ body:has(.sv-shell) {
   margin-top: 6px;
   cursor: pointer;
 }
+.scene-camera-debug [data-crosswalk-preview] {
+  margin-top: 6px;
+  max-width: min(13rem, 45vw);
+}
+.scene-camera-debug [data-crosswalk-preview] textarea {
+  width: 100%;
+  padding: 4px;
+  background: var(--surface, #101820);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.scene-camera-debug [data-crosswalk-preview] output:not(:empty) {
+  display: block;
+  margin-top: 6px;
+}
 .scene-camera-debug select[hidden] {
   display: none;
 }

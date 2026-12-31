@@ -390,7 +390,11 @@ describe("loadVectors", () => {
     const saved = globalThis.fetch;
     globalThis.fetch = async () => new Response(gz, { status: 200 });
     try {
-      const got = await loadVectors("/vectors.geojson.gz");
+      let decoded;
+      const got = await loadVectors("/vectors.geojson.gz", async (source) => {
+        decoded = source;
+      });
+      assert.equal(decoded, JSON.stringify(collection));
       assert.equal(got.features.length, 1);
     } finally {
       globalThis.fetch = saved;

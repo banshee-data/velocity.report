@@ -1458,6 +1458,7 @@ class LaneSourceCheckTest(unittest.TestCase):
             ("--placement",),
             ("--lane-review", "receipt"),
             ("--crosswalks-only",),
+            ("--crosswalk-preview",),
             ("--scan", "id"),
             ("not-published",),
         ):
@@ -1465,6 +1466,115 @@ class LaneSourceCheckTest(unittest.TestCase):
                 with self.assertRaises(SystemExit) as exit_code:
                     self.check(*args)
                 self.assertEqual(exit_code.exception.code, 2)
+
+
+class CrosswalkPreviewTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.assets = Path(self.tmp.name) / "test" / "assets"
+        (self.assets / "part-000").mkdir(parents=True)
+        (self.assets / "vectors").mkdir()
+        self.scan = {
+            "recordId": "new",
+            "scanId": "scan",
+            "pose": {
+                "translationM": {"z": 2},
+                "rotation": {"w": 1},
+                "siteFrameId": "site/123",
+                "sensorFrameId": "sensor",
+            },
+        }
+        self.source = {
+            "site": "test",
+            "placement": {
+                "record_id": "old",
+                "site_frame_id": "site/123",
+                "sensor_frame_id": "sensor",
+                "check": {"passed": True},
+            },
+            "features": [{"id": "kept"}],
+        }
+        self.header = {
+            "site": "test",
+            "export": "tracks",
+            "source_vrlog_sha256": "a" * 64,
+            "start_ns": "1700000000000000001",
+        }
+        self.manifest = {"site": {"id": "test"}, "parts": [{"url": "./part-000/"}]}
+        self.placement = {
+            "site": "test",
+            "state": "placed",
+            "record": {"record_id": "old"},
+            "frames": {
+                "site": {"frame_id": "site/123"},
+                "sensor": {"frame_id": "sensor"},
+            },
+            "sensor_to_site": {
+                "matrix": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 2], [0, 0, 0, 1]]
+            },
+        }
+        self.crossings = [{"id": "one", "paint": [[0, 0, 1, 1, 0.5]]}]
+
+    def preview(self):
+        for name, value in [
+            ("manifest.json", self.manifest),
+            ("part-000/header.json", self.header),
+            ("placement.json", self.placement),
+        ]:
+            (self.assets / name).write_text(json.dumps(value))
+        vectors = self.assets / "vectors" / "vectors.geojson.gz"
+        original = gzip.compress(json.dumps(self.source).encode())
+        vectors.write_bytes(original)
+        with mock.patch.object(scene_vectors, "SCENES", self.tmp.name):
+            result = scene_vectors.crosswalk_preview(
+                "test", "123", self.scan, self.crossings
+            )
+        self.assertEqual(vectors.read_bytes(), original)
+        return result
+
+    def test_identical_matrix_keeps_both_record_ids_and_binds_source(self):
+        import hashlib
+
+        result = self.preview()
+        self.assertEqual(result["published_record"], "old")
+        self.assertEqual(result["accepted_record"], "new")
+        self.assertEqual(result["parts"][0]["start_ns"], self.header["start_ns"])
+        self.assertEqual(
+            result["vectors_sha256"],
+            hashlib.sha256(json.dumps(self.source).encode()).hexdigest(),
+        )
+        self.assertEqual(result["crossings"], self.crossings)
+
+    def test_no_missing_identity_or_approximate_placement(self):
+        for obj, field, bad in [
+            (self.source, "crosswalks", self.crossings),
+            (self.placement["record"], "record_id", "other"),
+            (self.scan["pose"], "translationM", {"z": 2.0002}),
+            (self.scan["pose"], "rotation", {"w": 1, "x": 0.00001}),
+            (self.scan["pose"], "siteFrameId", "site/456"),
+            (self.header, "start_ns", 1700000000000000001),
+            (self.header, "source_vrlog_sha256", None),
+            (self.header, "site", "other"),
+            (self.manifest, "parts", []),
+            (self.manifest, "parts", [{"url": "../"}]),
+        ]:
+            with self.subTest(field=field), mock.patch.dict(obj, {field: bad}):
+                with self.assertRaises(ValueError):
+                    self.preview()
+
+    def test_preview_cannot_run_a_write_or_choose_an_implicit_scan(self):
+        for extra in [
+            [],
+            ["--scan", "scan", "--placement"],
+            ["--crosswalks-only"],
+            ["--status"],
+        ]:
+            args = ["scene-vectors.py", "test", "--crosswalk-preview", *extra]
+            with mock.patch.object(sys, "argv", args), mock.patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as error:
+                    scene_vectors.main()
+                self.assertEqual(error.exception.code, 2)
 
 
 class PublishedPlacementTest(unittest.TestCase):

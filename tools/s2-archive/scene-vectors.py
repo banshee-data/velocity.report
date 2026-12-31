@@ -64,6 +64,7 @@ Settings:
 
 import argparse
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -1459,6 +1460,82 @@ def status(sites, base=None):
             print(f"  ambiguous   {site:24s} {why}")
 
 
+def preview_parts(site, assets):
+    manifest = json.loads((assets / "manifest.json").read_bytes())
+    parts = []
+    if manifest["site"]["id"] != site or not manifest["parts"]:
+        raise ValueError("missing or mismatched recording")
+    for index, part in enumerate(manifest["parts"]):
+        directory = f"part-{index:03d}"
+        if part["url"] != f"./{directory}/":
+            raise ValueError("unexpected recording part")
+        header = json.loads((assets / directory / "header.json").read_bytes())
+        sha = header.get("source_vrlog_sha256")
+        start = header.get("start_ns")
+        if (
+            header.get("site") != site
+            or header.get("export") != "tracks"
+            or not isinstance(sha, str)
+            or not re.fullmatch("[0-9a-f]{64}", sha)
+            or not isinstance(start, str)
+            or not re.fullmatch("[0-9]+", start)
+        ):
+            raise ValueError("recording identity missing or mismatched")
+        parts.append({"source_vrlog_sha256": sha, "start_ns": start})
+    return parts
+
+
+def crosswalk_preview(site, token, scan, crossings):
+    """Bind a local display preview to the reviewed files, without rewriting them."""
+    assets = Path(SCENES) / site / "assets"
+    placement = json.loads((assets / "placement.json").read_bytes())
+    source = gzip.decompress((assets / OUT_DIR / OUT_FILE).read_bytes())
+    vectors = json.loads(source)
+    placed = vectors["placement"]
+    pose = scan["pose"]
+    record = placed["record_id"]
+    if (
+        site == "marina-broderick"
+        or vectors.get("crosswalks")
+        or not crossings
+        or any(not c.get("paint") for c in crossings)
+    ):
+        raise ValueError("preview needs new paint and no published crossings")
+    # A replacement registration can have a new record ID. Compare every
+    # component at the precision published in the placement sidecar.
+    rotation_q = pose["rotation"]
+    translation = tuple(float(pose["translationM"].get(k, 0)) for k in "xyz")
+    matrix = _matrix(city_frame.pose_matrix(rotation(rotation_q), translation))
+    if (
+        not record
+        or not scan.get("recordId")
+        or not scan.get("scanId")
+        or vectors["site"] != site
+        or placement["site"] != site
+        or placement["state"] != "placed"
+        or placed["check"]["passed"] is not True
+        or placement["record"]["record_id"] != record
+        or placed["site_frame_id"] != f"site/{token}"
+        or pose["siteFrameId"] != placed["site_frame_id"]
+        or pose["sensorFrameId"] != placed["sensor_frame_id"]
+        or not pose["sensorFrameId"]
+        or placement["frames"]["site"]["frame_id"] != pose["siteFrameId"]
+        or placement["frames"]["sensor"]["frame_id"] != pose["sensorFrameId"]
+        or placement["sensor_to_site"]["matrix"] != matrix
+    ):
+        raise ValueError("accepted scan does not match the published placement")
+    return {
+        "format": "crosswalk-preview-v1",
+        "site": site,
+        "scan_id": scan["scanId"],
+        "accepted_record": scan["recordId"],
+        "published_record": record,
+        "vectors_sha256": hashlib.sha256(source).hexdigest(),
+        "parts": preview_parts(site, assets),
+        "crossings": crossings,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument(
@@ -1480,7 +1557,13 @@ def main():
         help="write only assets/placement.json, from the record the scene's"
         " vectors were placed by (no geometry is fetched or rewritten)",
     )
-    parser.add_argument(
+    display = parser.add_mutually_exclusive_group()
+    display.add_argument(
+        "--crosswalk-preview",
+        action="store_true",
+        help="print a local camera preview for one published scene and --scan",
+    )
+    display.add_argument(
         "--crosswalks-only",
         action="store_true",
         help="read one site’s saved crosswalks and print the checked overlay as JSON",
@@ -1502,15 +1585,20 @@ def main():
         or args.placement
         or args.lane_review
         or args.crosswalks_only
+        or args.crosswalk_preview
         or args.scan is not None
     ):
         parser.error(
             "--check-lane-sources cannot be combined with another operation or --scan"
         )
-    if args.crosswalks_only:
+    if args.crosswalks_only or args.crosswalk_preview:
         if len(args.sites) != 1 or args.status or args.placement or args.lane_review:
-            parser.error("--crosswalks-only needs one scene")
+            parser.error("crosswalk inspection needs one scene and no other operation")
         site = args.sites[0]
+        if args.crosswalk_preview and (
+            not args.scan or site not in dict(published_sites())
+        ):
+            parser.error("--crosswalk-preview needs a published scene and --scan")
         l16, _ = scene_cell(site)
         if not l16:
             parser.error(f"no surveyed cell for {site}")
@@ -1518,9 +1606,22 @@ def main():
             _, scan, _ = accepted_scan(l16, args.scan, args.gerardus)
             collection = site_geometry(l16, ["street_use"], args.gerardus)
             crossings = scene_crosswalks(collection, into_sensor(scan["pose"]), scan)
-        except (NoPose, Unreachable, RuntimeError, ValueError) as why:
+            if args.crosswalk_preview:
+                crossings = crosswalk_preview(site, l16, scan, crossings)
+            output = json.dumps(
+                crossings, indent=None if args.crosswalk_preview else 2, allow_nan=False
+            )
+        except (
+            NoPose,
+            Unreachable,
+            RuntimeError,
+            ValueError,
+            OSError,
+            KeyError,
+            TypeError,
+        ) as why:
             parser.exit(1, f"{site}: {why}\n")
-        print(json.dumps(crossings, indent=2, allow_nan=False))
+        print(output)
         return 0
 
     if args.lane_review:

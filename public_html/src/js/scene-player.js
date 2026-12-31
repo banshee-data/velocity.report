@@ -23,6 +23,11 @@ import {
   SceneSession,
   SceneError,
 } from "./scene-reader.js";
+import {
+  mountCrosswalkPreview,
+  previewMesh,
+  vectorsHash,
+} from "./scene-crosswalk-preview.js";
 import { crossingView, mountCrosswalkView } from "./scene-crosswalk-view.js";
 import { createSceneCamera } from "./scene-camera.js";
 import { renderSceneSpeedStats } from "./scene-speed-stats.js";
@@ -1540,6 +1545,7 @@ export async function mountScenePlayer({
   let authoritativeCrosswalks;
   let crosswalkHeight;
   let vectorGroup = null;
+  let previewHash;
   let vectorsPlacement = null;
   let roadAlignment = null;
   let surveyLaneCollection;
@@ -1547,7 +1553,14 @@ export async function mountScenePlayer({
   let activeSurveyLanes = [];
   let surveyLaneGroup;
   if (ui.vectorsURL) {
-    const collection = await loadVectors(ui.vectorsURL).catch((err) => {
+    const collection = await loadVectors(
+      ui.vectorsURL,
+      ui.allowCrosswalkPreview
+        ? async (source) => {
+            previewHash = await vectorsHash(source).catch(() => null);
+          }
+        : undefined,
+    ).catch((err) => {
       console.warn(
         "Street geometry could not be loaded; continuing without it.",
         err,
@@ -1555,6 +1568,7 @@ export async function mountScenePlayer({
       return null;
     });
     if (collection) {
+      if (collection.site !== ui.siteId) previewHash = null;
       authoritativeCrosswalks = collection.crosswalks;
       if (surveyTraffic)
         crosswalkHeight = createCrosswalkHeight(collection.ground);
@@ -3267,30 +3281,101 @@ export async function mountScenePlayer({
       }
       markPreset(null);
     }
-    crossingInspection = mountCrosswalkView({
-      select: cameraDebug.querySelector("[data-crosswalk-view]"),
-      overlay: cameraDebug.querySelector("[data-crosswalk-overlay]"),
-      markDirty,
-      crossings: savedCrosswalks,
+    function inspect(crossings, listen, requestedId, requestedView) {
+      return mountCrosswalkView({
+        select: cameraDebug.querySelector("[data-crosswalk-view]"),
+        overlay: cameraDebug.querySelector("[data-crosswalk-overlay]"),
+        markDirty,
+        crossings,
+        on: listen,
+        requestedId,
+        requestedView,
+        frame(span, mode) {
+          const view = crossingView(
+            buildCrosswalks(span.paint),
+            mode,
+            northAzimuthDeg,
+          );
+          if (!view) return false;
+          useSurveyCamera();
+          sceneCamera.frameSphere(view);
+          return true;
+        },
+        reset() {
+          useSurveyCamera();
+          setCameraView(openingView);
+        },
+      });
+    }
+    crossingInspection = inspect(
+      savedCrosswalks,
       on,
-      requestedId: ui.requestedCrosswalk,
-      requestedView: ui.requestedCrosswalkView,
-      frame(span, mode) {
-        const view = crossingView(
-          buildCrosswalks(span.paint),
-          mode,
-          northAzimuthDeg,
-        );
-        if (!view) return false;
-        useSurveyCamera();
-        sceneCamera.frameSphere(view);
-        return true;
-      },
-      reset() {
-        useSurveyCamera();
-        setCameraView(openingView);
-      },
-    });
+      ui.requestedCrosswalk,
+      ui.requestedCrosswalkView,
+    );
+    const panel = cameraDebug.querySelector("[data-crosswalk-preview]");
+    const badge = cameraDebug.querySelector("[data-crosswalk-badge]");
+    if (
+      panel &&
+      badge &&
+      previewHash &&
+      surveyTraffic &&
+      vectorsPlacement?.check?.passed &&
+      !crosswalkPaint &&
+      !savedCrosswalks?.length &&
+      ui.crosswalkToggle
+    ) {
+      teardown.onDispose(
+        mountCrosswalkPreview({
+          panel,
+          badge,
+          on,
+          scene: {
+            site: ui.siteId,
+            placement: vectorsPlacement,
+            parts: session.parts,
+            hash: previewHash,
+          },
+          apply(crossings) {
+            const mesh = previewMesh(
+              crossings,
+              createCrosswalkPaint,
+              crosswalkHeight,
+            );
+            const temporary = new AbortController();
+            const listen = (node, type, fn) =>
+              node.addEventListener(type, fn, { signal: temporary.signal });
+            crossingInspection = inspect(
+              crossings,
+              listen,
+              crossings[0].id,
+              "overhead",
+            );
+            const wasChecked = ui.crosswalkToggle.checked;
+            ui.crosswalkToggle.checked = true;
+            if (crosswalkLabel) crosswalkLabel.hidden = false;
+            scene.add(mesh);
+            crosswalkPaint = mesh;
+            updateCrosswalkVisibility();
+            markDirty();
+            return () => {
+              temporary.abort();
+              crossingInspection?.dispose();
+              crossingInspection = undefined;
+              ui.crosswalkToggle.checked = wasChecked;
+              if (crosswalkLabel) crosswalkLabel.hidden = true;
+              mesh.removeFromParent();
+              mesh.geometry.dispose();
+              mesh.material.dispose();
+              crosswalkPaint = null;
+              useSurveyCamera();
+              if (openingView) setCameraView(openingView);
+              markDirty();
+            };
+          },
+        }),
+      );
+    }
     if (crossingInspection) teardown.onDispose(crossingInspection.dispose);
   }
 
