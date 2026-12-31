@@ -302,6 +302,9 @@ module.exports = async function (eleventyConfig) {
   });
   eleventyConfig.addPassthroughCopy({ "src/css/survey.css": "css/survey.css" });
   eleventyConfig.addPassthroughCopy({
+    "src/css/lane-palette.css": "css/lane-palette.css",
+  });
+  eleventyConfig.addPassthroughCopy({
     "src/css/stop-review.css": "css/stop-review.css",
   });
   eleventyConfig.addPassthroughCopy({ "src/css/header.css": "css/header.css" });

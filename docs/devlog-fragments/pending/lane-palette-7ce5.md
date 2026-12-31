@@ -1,0 +1,1 @@
+- Added a lane colour preview at `/surveys/lane-colours/` to compare GPS travel bearings across the published surveys. The homepage and individual replays can use the same palette through a preview link. Ordinary replays kept their existing colours.

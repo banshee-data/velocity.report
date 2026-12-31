@@ -1,4 +1,5 @@
 import { sceneFade } from "./scene-fade.js";
+import { laneColour } from "./lane-palette.js";
 import { SCENE_COLOURS } from "./scene-colours.js";
 // Gerardus's street geometry in a scene: kerbs, walls, roofs, trees, and registered
 // ground, as Gerardus measured or inferred them, drawn in the
@@ -393,7 +394,7 @@ export function createCrosswalkPaint(strokes, heightAt) {
  */
 export function createVectorGroup(
   collection,
-  { publicSurvey = false, wireframe = false } = {},
+  { publicSurvey = false, wireframe = false, lanePalette } = {},
 ) {
   if (publicSurvey) {
     // Basemap centrelines connect street-network nodes. Keep them out of the
@@ -456,7 +457,10 @@ export function createVectorGroup(
       group.add(lines);
     }
   }
-  for (const { kind, colour, positions } of savedLaneStrokes(collection)) {
+  for (const { kind, colour, positions, bearing } of savedLaneStrokes(
+    collection,
+    lanePalette,
+  )) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const marks = new THREE.Mesh(
@@ -464,7 +468,7 @@ export function createVectorGroup(
       sceneFade(
         new THREE.MeshBasicMaterial({
           color:
-            publicSurvey && !wireframe
+            !lanePalette && publicSurvey && !wireframe
               ? new THREE.Color(colour).lerp(new THREE.Color(0xe4ebee), 0.24)
               : colour,
           transparent: true,
@@ -475,10 +479,20 @@ export function createVectorGroup(
       ),
     );
     marks.name = `street_use:${kind}`;
+    if (lanePalette) marks.userData.laneBearing = bearing;
     marks.renderOrder = kind === "chevrons" ? -0.25 : -0.5;
     group.add(marks);
   }
   return group;
+}
+
+export function recolourLanes(marks, palette) {
+  for (const mark of marks) {
+    if ("laneBearing" in mark.userData)
+      mark.material.color.setHex(
+        laneColour(mark.userData.laneBearing, palette),
+      );
+  }
 }
 
 /** Draw the independent road markings over scenery without moving them. */

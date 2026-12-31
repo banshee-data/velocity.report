@@ -1,0 +1,43 @@
+---
+layout: survey.njk
+title: "Lane colours — velocity.report"
+permalink: /surveys/lane-colours/index.html
+eleventyExcludeFromCollections: true
+noindex: true
+---
+<link rel="stylesheet" href="{{ '/css/lane-palette.css' | url }}">
+<div class="lp-page" data-plans="{{ '/surveys/lane-colours/plans.json' | url }}">
+  <div class="lp-row lp-header">
+    <div>
+      <h1>Lane colours</h1>
+      <p>Turn the wheel to change the colour of north. Opposing traffic sits half a turn apart.</p>
+    </div>
+    <div class="lp-actions">
+      <button type="button" data-reset>Reset</button>
+      <button type="button" data-copy>Copy link</button>
+      <a href="{{ '/' | url }}" data-preview>Preview homepage ↗</a>
+    </div>
+  </div>
+  {% include "survey/lane-palette.njk" %}
+  <div class="lp-row lp-tools">
+    <h2>{{ surveys.playbackSites | length }} sites <span>· North up</span></h2>
+    <div class="lp-actions">
+      <label><input type="checkbox" data-compare> Compare wheels</label>
+      <div class="lp-segment lp-columns" role="group" aria-label="Grid columns">
+        {% for number in [3,4,5] %}<button type="button" data-columns="{{ number }}" aria-label="{{ number }} columns">{{ number }}</button>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <p data-load role="status">Loading lane plans…</p>
+  <div class="lp-grid">
+    {% for site in surveys.playbackSites %}
+      <article data-site="{{ site.id }}">
+        <a href="{{ site.page | url }}?recording={{ site.recordingId | urlencode }}#evidence">
+          <h3>{{ site.title | escape }} <span aria-hidden="true">↗</span></h3>
+        </a>
+        <div class="lp-maps"></div>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+<script type="module" src="{{ (modulesBase + '/js/lane-gallery.js') | url }}"></script>

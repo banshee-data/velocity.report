@@ -1,6 +1,7 @@
 // The saved-lane strokes used at Ashbury–Downey. Coordinates stay in the
 // registered scene frame, so the marks orbit and tilt with the street.
 import { horizonBasis } from "./scene-horizon.js";
+import { laneColour } from "./lane-palette.js";
 import { isSavedTravelLane, LANE_CLEARANCE_M } from "./scene-road-alignment.js";
 
 const LANE_AXIS_COLOURS = [
@@ -128,14 +129,13 @@ function chevrons(out, points) {
   }
 }
 
-export function savedLaneStrokes(collection) {
-  if (!savedLaneStyleEnabled(collection)) return [];
+// The plan previews and 3D player must agree even if the source points
+// run against travel or a curved lane's chord is nearly perpendicular.
+export function* savedLanePaths(collection) {
+  if (!savedLaneStyleEnabled(collection)) return;
   const { up_sensor: up, heading_deg: heading } = collection.placement;
   const basis = horizonBasis(up);
   const seen = new Set();
-  const marks = new Map();
-  const laneEnds = new Map();
-  const arrows = [];
   for (const feature of collection.features ?? []) {
     if (!isSavedTravelLane(feature)) continue;
     const {
@@ -165,9 +165,50 @@ export function savedLaneStrokes(collection) {
       Number.isFinite(azimuth) && azimuth >= 0 && azimuth <= 360;
     const chordBearing =
       heading + (Math.atan2(b[0] - a[0], a[2] - b[2]) * 180) / Math.PI;
-    const colour = laneAxisColour(hasBearing ? azimuth : chordBearing);
-    if (!marks.has(colour)) marks.set(colour, []);
-    const vertices = marks.get(colour);
+    const angle = ((azimuth - heading) * Math.PI) / 180;
+    const alignment =
+      (b[0] - a[0]) * Math.sin(angle) - (b[2] - a[2]) * Math.cos(angle);
+    const span = length(a, b);
+    yield {
+      points,
+      street,
+      bound,
+      type,
+      chordBearing,
+      bearing: hasBearing ? azimuth : null,
+      travel:
+        hasBearing && span > 1e-6 && Math.abs(alignment) >= span * 0.5
+          ? Math.sign(alignment)
+          : 0,
+    };
+  }
+}
+
+export function savedLaneStrokes(collection, palette = null) {
+  if (!savedLaneStyleEnabled(collection)) return [];
+  const basis = horizonBasis(collection.placement.up_sensor);
+  const marks = new Map();
+  const laneEnds = new Map();
+  const arrows = new Map();
+  // Keep separate bearings editable even when two start on the same swatch.
+  function batch(batches, bearing, colour) {
+    const key = palette ? bearing : colour;
+    if (!batches.has(key)) batches.set(key, { colour, bearing, vertices: [] });
+    return batches.get(key).vertices;
+  }
+  for (const {
+    points,
+    street,
+    bound,
+    type,
+    bearing,
+    chordBearing,
+    travel,
+  } of savedLanePaths(collection)) {
+    const colour = palette
+      ? laneColour(bearing, palette)
+      : laneAxisColour(bearing ?? chordBearing);
+    const vertices = batch(marks, bearing, colour);
     for (let i = 1; i < points.length; i++) {
       stroke(vertices, points[i - 1], points[i], LANE_WIDTH);
       if (i + 1 < points.length)
@@ -184,30 +225,23 @@ export function savedLaneStrokes(collection) {
         );
     }
 
-    if (!hasBearing) continue;
-    // Exported coordinates may run opposite to travel. Heading is the
-    // clockwise bearing of sensor +Y; the level frame retains that heading.
-    const angle = ((azimuth - heading) * Math.PI) / 180;
-    const alignment =
-      (b[0] - a[0]) * Math.sin(angle) - (b[2] - a[2]) * Math.cos(angle);
-    if (Math.abs(alignment) < length(a, b) * 0.5 || length(a, b) <= 1e-6)
-      continue;
-    chevrons(arrows, alignment < 0 ? points.toReversed() : points);
+    if (travel)
+      chevrons(
+        batch(arrows, bearing, palette ? colour : CHEVRON_GREY),
+        travel < 0 ? points.toReversed() : points,
+      );
   }
   for (const { vertices, ends } of laneEnds.values())
     joinLaneEnds(vertices, ends);
   return [
-    ...Array.from(marks, ([colour, vertices]) => ({
-      kind: "lines",
-      colour,
-      vertices,
-    })),
-    { kind: "chevrons", colour: CHEVRON_GREY, vertices: arrows },
+    ...Array.from(marks.values(), (mark) => ({ kind: "lines", ...mark })),
+    ...Array.from(arrows.values(), (mark) => ({ kind: "chevrons", ...mark })),
   ]
     .filter(({ vertices }) => vertices.length)
-    .map(({ kind, colour, vertices }) => ({
+    .map(({ kind, colour, vertices, bearing }) => ({
       kind,
       colour,
+      ...(palette ? { bearing } : {}),
       positions: Float32Array.from(vertices.flatMap(basis.fromLevel)),
     }));
 }

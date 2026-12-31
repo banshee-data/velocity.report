@@ -6,6 +6,7 @@
  */
 import legacyMarinaGeometry from "./marina-review-geometry.js";
 import { mountScenePlayer } from "./scene-player.js";
+import { readLanePalette } from "./lane-palette.js";
 import { sceneDevRequested } from "./scene-dev.js";
 import {
   mountReplaySource,
@@ -127,6 +128,7 @@ export async function mountSurveySite(
       pointCloudManifestURL: hasClip ? `${base}/clip/manifest.json` : null,
       ui: {
         siteId: config.siteId,
+        lanePalette: readLanePalette(params),
         fullRateTrailMode: source.path
           ? source.mode === "interpolated"
             ? "linear"
