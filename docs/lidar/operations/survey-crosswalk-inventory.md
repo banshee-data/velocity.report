@@ -130,6 +130,63 @@ Clearance was 19–101 mm with at most 5 × 10⁻¹⁵ m² area discrepancy per
 triangle. This measures display clearance. It leaves the outstanding
 physical checks open. The combined imagery comparisons follow below.
 
+#### Which original lane lines can we recover?
+
+**All 137 published paths still agree with earlier releases.** Keep them while
+checking new paint. At `411edcd433130f76a66bb45440a4e9019821c3bd`, I compared
+each `street_use` travel lane by ID, ordered sensor coordinates and
+all properties except `reviewed_lane_windows`. All 125 at the first
+24 sites agreed with `05b0daa1e5a575d6ae1403b1ea622fa627e062e7`.
+The other twelve agreed with `af22939e176215a32349383ea402a41c3d001d30`
+(six at California–Steiner, four at Polk–Jackson and two at Scott–Clay).
+These are display records. Check the [recording and interval](#would-fresh-street-vectors-keep-the-public-lanes)
+separately before using a line in a replay.
+
+For the first 24 sites I also checked the December site coordinates.
+The SHA-256 of `placement-release-20261202/final-corpus-agreement.json`
+is `08248b8c8857376194345a456f56145eff4563d349f7f50b87460369c5bdc792`.
+Verify each `final-corpus-inputs` file against its `lane_response_sha256`,
+cell and placement record. All 24 matched. Each lane ID had a distinct row
+within its site. Invert the published `sensor_to_site` transform by
+applying the transposed rotation after subtracting the translation
+in metres. Use `scene_features` from
+[the exporter](../../../tools/s2-archive/scene-vectors.py) to compare
+the ordered XYZ to the nearest centimetre and the same properties as above.
+
+| Comparison with the December inputs                                                     | Lines | With public windows |
+| --------------------------------------------------------------------------------------- | ----: | ------------------: |
+| Match at the same Arrow record, model and bundle                                        |    93 |                  58 |
+| Match at the same record with a different model or bundle at Embarcadero–Broadway       |    10 |                   0 |
+| Match only against the historical placement at Marina–Broderick and Van Ness–Sacramento | 7 + 6 |               0 + 6 |
+| Match the earlier Lombard–Laguna release only                                           |     9 |                   9 |
+
+**116 of 125** match the public geometry. The first row includes three
+Bryant inputs that already carry review windows. Excluding those leaves
+90 lines from inputs without embedded windows. Of these, 55 have windows
+in the public scene. The model check used the 30 December Arrow
+`GetSiteModel` responses. For 22 sites the accepted record, both frame
+IDs and the matrix at export precision agreed. For 21 of those the
+model and bundle IDs also agreed. A matching transform alone says
+nothing about the quality of the physical fit.
+
+Using the unrounded Arrow pose instead of the published matrix gave
+99 matches among those 22 sites. The published matrix gave 103.
+One coordinate moved by 1 cm after rounding on each of four lines
+(ID suffixes `BGJTW` at Columbus–North Point, `6ZZEK` at Columbus–Broadway,
+`YTD2K` at Embarcadero–Folsom and `P869W` at 3rd–Folsom). The matrix
+records translation to 0.1 mm and rotation to twelve decimal places.
+Reproduce the original precision before deciding that a lane moved.
+
+All nine Lombard–Laguna inputs reproduce the earlier lines at
+`ff12ec7c2ecc15569bac3e9b3c9d134d0633ffc1`. The later
+`315aaee` fitter preview matches five current paths. Four differ in
+both vertex count and source IDs. The preview SHA-256 is
+`0f5749639db7f09ebc439e2224005666e2d14b75a2fecf0bed97784f0208601e`.
+The [through-traffic fit](../../ui/survey-approach-speed.md#lombardlaguna-lane-review)
+at `137e916a4cfe93b8135ee77e4ec99e14ab9d516d` matches all nine.
+Keep that fit when comparing the paint. The earlier rows alone cannot establish
+the current path, its timing or the limits of a turn.
+
 ### What does the southern California crossing look like in the public frame?
 
 I reopened `gms:01MB4N7KSR9MANBFF9E8C88AE6` in Street Painter on
