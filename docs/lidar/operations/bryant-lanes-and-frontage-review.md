@@ -544,6 +544,58 @@ the public paths. Resolve the [Bryant ends](#which-paths-need-a-longer-view),
 [Lombard walls and canopy](#do-gerardus-wall-insets-explain-the-hits)
 separately. Matching a preview only checks the transfer of saved geometry.
 
+### Which of the six crossings can a viewer see?
+
+**All 21 published stripes at Bryant were visible.** At the other two sites
+the saved rows are intact, but the scenery hid parts of the local previews.
+Keep both releases on hold. Check the underlying returns before moving
+any measured stripe.
+
+On 31 December 2026 I compared Arrow-worker’s `GetSiteModel`, `ListStreetUse`
+and `ListLaneProposals` responses for the five sites with the
+[30 December VV review](#reopening-the-five-runs-on-30-december). All 15
+responses matched as parsed JSON. For each of the three accepted scans I
+compared a fresh `scene-vectors.py --crosswalks-only` export with the
+public array at Bryant or the [local receipt](survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes)
+at North Point and Lombard. All six arrays of painted strokes matched,
+along with their feature and row IDs. The three live placements and
+compressed vector files matched `943a12a2a3edb0ed10ced2d6a248d9017e57befd`.
+The other two sites had no registered scan or street markings. Both
+public manifest requests returned HTTP 404.
+
+I used [the updated viewer](https://github.com/banshee-data/velocity.report/pull/1606)
+with GEOID18 and Google imagery. The links open the published recordings.
+Use **Preview local paint** for the two unpublished comparisons. For each
+span select **Overhead** (90°) and **Oblique** (42°) with **Show paint
+through scenery** off. The control counts describe road matches across the scene.
+Check visibility at each stripe separately.
+
+| Site and playback time                                                                                                                                                                   | Span               | Distance | Controls | Result                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | -------: | -------: | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [Bryant at 533 s](https://velocity.report/surveys/embarcadero-bryant/?debug=true&replay-source=published&replay-paused=1&replay-time=533&scenery-height=geoid18#evidence)                | Northwest bay side |   12.0 m |    14/21 | Four bars visible in both views.                                                                                                       |
+| Bryant                                                                                                                                                                                   | West               |   24.8 m |    14/21 | Eleven visible, with a turning vehicle over the crossing.                                                                              |
+| Bryant                                                                                                                                                                                   | Southeast bay side |   15.1 m |    14/21 | Six visible in both views.                                                                                                             |
+| [North Point at 402.374 s](https://velocity.report/surveys/columbus-north-point/?debug=true&replay-source=published&replay-paused=1&replay-time=402.374&scenery-height=geoid18#evidence) | Northwest          |   33.8 m |    48/49 | Scenery cut across several bars overhead, including after returning from 42°. Showing the paint through scenery revealed all thirteen. |
+| North Point                                                                                                                                                                              | East               |   32.2 m |    48/49 | Eight bars, with the gap after the first pair in both views. Some ends were partly hidden.                                             |
+| [Lombard at 548.608 s](https://velocity.report/surveys/lombard-broderick/?debug=true&replay-source=published&replay-paused=1&replay-time=548.608&scenery-height=geoid18#evidence)        | North              |   17.4 m |    42/42 | Eight visible overhead. Scenery clipped central bars at 42°. Showing the paint through scenery restored their ends.                    |
+
+I restored normal depth testing after each diagnostic. These are in-session
+visual checks. No coordinates came from the imagery. Even 42 of 42 road
+matches at Lombard did not prevent clipping. The [road tilt test](survey-crosswalk-inventory.md#does-a-tilt-explain-the-low-southern-crossing)
+also failed the whole-scan check. Measure road heights on both sides of
+Lombard alongside the wall and canopy checks below.
+
+### Can the Union Street records settle the block?
+
+The [Public Works Commission packet, page 2](https://sfpublicworks.org/sites/default/files/Commissions/September%2024%2C%202026/Item%205c_PWC%20Union%20Street%20Pave%20award%202026-9-24%20v922b.pdf#page=2)
+for project `0000009168` lists the three Union blocks between Buchanan and
+Steiner. That includes both candidates. The packet has no measured corner
+controls to compare with the scanner. The [bid document portal](https://bsm.sfdpw.org/ContractAdmin/Login.aspx)
+requires sign-in. Look for existing-condition surveys of the two junctions,
+with survey dates and a height datum. A proposed kerb ramp cannot establish
+the kerb line on the recording date. The [drive comparison](#does-the-december-drive-locate-both-recordings)
+still favours Fillmore. Preserve the recording name until the corner is fixed.
+
 ### What would settle the five sites?
 
 | Site                   | Work with existing evidence                                                                                                                                                                                              | Field check if no dated survey resolves it                                                                                                                                                |
