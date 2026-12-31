@@ -482,6 +482,68 @@ The second half of `07H9V` missed the overlap test. The cycle proposal still
 lacks a second-half counterpart and the far right edge remains unseen.
 Window 3 has no qualified alternate placement. All ten proposals stay open.
 
+### Does the clip contain an independent position?
+
+**Keep Union–Webster as the capture name and investigate Union–Fillmore.**
+The [linked drive](#does-the-december-drive-locate-both-recordings) and
+[grades](#which-junctions-fit-the-city-grades) favour Fillmore. Neither
+December extract has a separate positioning stream. The coordinates
+beside a clip record the location saved for the clip. They cannot settle
+a dispute about that location.
+
+On 30 December 2026 I compared both extracts with their sidecars and
+the saved capture digests. Each file contained one pcapng section header,
+one interface description and the enhanced packet blocks counted below.
+I walked the blocks in order to end of file, checking alignment and both
+length fields. Every packet had 1,308 captured and original bytes, with
+the Pandar block marker `ff ee` at byte offset 42 in the captured frame.
+The packet counts and file sizes matched both sidecars. This check covers
+the two extracts only. Separate setup notes or a survey of the mount could
+still fix the location.
+
+| Recording | Clip ID                                |   Packets | Coordinates in sidecar |
+| --------- | -------------------------------------- | --------: | ---------------------- |
+| Union     | `4c457c8d-6982-44b8-851c-f01f3bc019f1` | 2,989,591 | 37.79724, −122.43400   |
+| Broadway  | `0968289a-a5ce-44c3-917a-bc24486f5998` | 2,690,964 | 37.79414, −122.43646   |
+
+Both sidecars report `0.5.1-pre53`. In
+[`extractSidecar`](https://github.com/banshee-data/velocity.report/blob/efed25f5cf9f9457b239af0c5b88623b1524c517/internal/lidar/server/clip_extract_api.go#L252-L289),
+the latitude and longitude come from `ClipLocation`. The label comes from
+the site or clip description. This code agrees at `8443b7f80a` and
+`efed25f5cf9f9457b239af0c5b88623b1524c517`. The sidecars identify the
+version only. They do not establish how the operator obtained those coordinates.
+
+| SHA-256 | Union                                                              | Broadway                                                           |
+| ------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Extract | `adc5ccab04e97786700cb516cb8055ab9a5f06e03c9991a2a98158caca3199ea` | `348432b8b3022270a657385103fc07ee585d1b61c36e19c20aa9036e0d861f90` |
+| Sidecar | `7f39b40383598f7b7369a5c1b3065391d733e39b3a1f934aa747141200731a4b` | `d741d1cae55387014f6dcb56afbec7ba2f335cf65a64ec0bdf4fc87f1fd2ff32` |
+
+### Which marks reached the public surveys?
+
+I checked Arrow again on 30 December. The five site models, street-use
+rows and lane proposals matched the [native review](#reopening-the-five-runs-on-30-december).
+Union and Broadway still had no registered scan. Both public survey manifests
+returned HTTP 404. At the other three sites, the live manifest, placement,
+first part header and compressed vectors matched the files at `efed25f5cf`.
+Each placement used the Arrow registration and bundle.
+
+I ran `scene-vectors.py --crosswalks-only` with the matching scan for each
+site. The full crossing arrays, including feature and row IDs, corners and
+paint, matched Bryant's public vectors and the two held previews. Each
+preview used the digest of the corresponding live vector content.
+
+| Site                 | Saved stripes by span | Public spans | Public lanes with windows / total | Open proposals |
+| -------------------- | --------------------- | -----------: | --------------------------------: | -------------: |
+| Embarcadero–Bryant   | 4, 11, 6              |            3 |                             3 / 3 |             10 |
+| Columbus–North Point | 13, 8                 |            0 |                             1 / 7 |              4 |
+| Lombard–Broderick    | 8                     |            0 |                             5 / 6 |              7 |
+
+Keep the existing lane windows. Replacing street use wholesale would remove
+the public paths. Resolve the [Bryant ends](#which-paths-need-a-longer-view),
+[Columbus frontage](#what-does-the-drive-past-north-point-show) and
+[Lombard walls and canopy](#do-gerardus-wall-insets-explain-the-hits)
+separately. Matching a preview only checks the transfer of saved geometry.
+
 ### What would settle the five sites?
 
 | Site                   | Work with existing evidence                                                                                                                                                                                              | Field check if no dated survey resolves it                                                                                                                                                |

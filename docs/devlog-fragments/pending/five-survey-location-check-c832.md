@@ -1,0 +1,1 @@
+- Checked [the December clip locations and six saved crossings](../../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-clip-contain-an-independent-position). Neither extract includes a separate position stream. Bryant’s three spans are public. The other three remain in review.
