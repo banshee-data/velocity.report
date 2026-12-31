@@ -210,6 +210,9 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
         if runReadFailed { return "Could not read the recording’s lane field." }
         if runField == nil { return "velocity.report has no field for this run." }
         if alignment.acceptedRecord == nil {
+            if let frames = LaneSteps.frameScope(alignment.drawnRecord?.captureRef)?.label {
+                return "The saved scan uses \(frames). \(LaneSteps.wholeRecordingHint)"
+            }
             return
                 "Accept a pose for this capture first: the field is placed by the accepted record."
         }

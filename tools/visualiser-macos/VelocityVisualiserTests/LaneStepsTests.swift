@@ -59,6 +59,35 @@ struct LaneStepsTests {
         #expect(accepted[0].title == "Pose accepted")
     }
 
+    @Test func accumulatedDecisionExplainsItsScopeEvenWhenTheRightRunIsOpen() {
+        var record = Gerardus_Align_V1alpha1_RegistrationRecord()
+        record.recordID = "gms:00000001"
+        record.captureRef = "d6f820e9-run#f9-108"
+        let decision = AlignmentFormat.recordIdentity(record)
+        #expect(decision == "Decision 00000001 · Capture d6f820e9 · frames 9–108")
+        var input = LaneStepsInput(
+            drawnDecision: decision, drawnCaptureRef: record.captureRef, runID: "d6f820e9-run",
+            runFieldTracks: 47)
+        for run in ["d6f820e9-run", "another-run", nil] {
+            input.runID = run
+            let steps = LaneSteps.steps(input)
+            #expect(steps[0].state == .next)
+            #expect(steps[0].detail.contains(decision))
+            #expect(steps[0].detail.contains("whole recording"))
+            #expect(!steps[0].detail.contains("Open the matching run"))
+        }
+        input.poseAccepted = true
+        #expect(LaneSteps.steps(input)[0].state == .done)
+    }
+
+    @Test func onlyCompleteFrameRangesGetALabel() {
+        #expect(LaneSteps.frameScope("tiny#f0-0")?.label == "frames 0–0")
+        for value in [
+            "", "run", "#f1-3", "run#f", "run#f3-1", "run#f-1-2", "run#f1-2-3", "run#f1-2#f3-4",
+            "run#f1-2extra", "run#f1-18446744073709551616",
+        ] { #expect(LaneSteps.frameScope(value) == nil) }
+    }
+
     @Test func onlyTheFirstStepNotDoneIsNext() {
         var input = LaneStepsInput(poseAccepted: true, runID: "abcdef0123456789")
         input.runFieldTracks = 21
