@@ -120,3 +120,47 @@ test("the scenery mesh is fitted to the road, with depth left on and no accumula
   assert.equal(group.matrix.elements[13], 2);
   assert.equal(next.diagnostics.state, "no-controls");
 });
+
+test("refining the road mesh gives the same fit as opening the close-up directly", () => {
+  const controls = Array.from({ length: 28 }, (_, i) => [i, 0, 0]);
+  function fitView(startWide) {
+    const group = new Group();
+    group.matrixAutoUpdate = false;
+    const road = new Mesh(new PlaneGeometry(28, 4), new MeshBasicMaterial());
+    road.rotation.x = -Math.PI / 2;
+    group.add(road);
+    const tiles = {
+      group,
+      visibleTiles: new Set([road]),
+      raycast(ray, hits) {
+        ray.intersectObject(road, false, hits);
+      },
+    };
+    const placement = createRoadPlacement(tiles, new Matrix4(), {
+      up: [0, 1, 0],
+      controls,
+    });
+    function frame(time, x, height) {
+      road.position.set(x, height, 0);
+      group.updateMatrixWorld(true);
+      placement.update(time);
+      return group.matrix.elements[13];
+    }
+
+    if (startWide) {
+      assert.equal(frame(0, 13.5, 1), -1);
+      assert.equal(placement.diagnostics.matches, 28);
+    }
+    // Refinement drops one control. The other 27 still agree.
+    const shift = frame(1600, 12.5, 1.25);
+    assert.equal(placement.diagnostics.matches, 27);
+    assert.equal(placement.diagnostics.state, "partial");
+    // A subsequent sliver only covers four stations. Keep the last valid fit.
+    assert.equal(frame(3200, -10.5, 2), shift);
+    assert.equal(placement.diagnostics.state, "insufficient");
+    return shift;
+  }
+  const direct = fitView(false);
+  assert.equal(direct, -1.25);
+  assert.equal(fitView(true), direct);
+});
