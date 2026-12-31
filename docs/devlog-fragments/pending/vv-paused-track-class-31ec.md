@@ -1,0 +1,1 @@
+- Refreshed the [Visualiser track list](../../../tools/visualiser-macos/README.md#labelling-tracks) on pause and single steps. A class change can now appear on the frame where it occurs even during slow replay.
