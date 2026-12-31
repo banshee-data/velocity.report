@@ -381,6 +381,33 @@ its reviewed footprint. Run the [crosswalk display check](../../docs/lidar/opera
 against the saved Gerardus rows before refreshing the web export. It describes the
 historical Marina round trip and the read-only check for other surveys.
 
+### Preview saved crossings before publication
+
+To inspect new paint without replacing the lanes or the ground, start with
+the published survey files and the reviewed scan. Set `GERARDUS_URL` to the
+reviewed service. Use only a scan already matched to the capture.
+
+```bash
+python3 tools/s2-archive/scene-vectors.py "$site" --scan "$scan" --crosswalk-preview
+```
+
+Open `/surveys/<site>/?debug=true&replay-source=published&replay-paused=1#evidence`.
+Under **Camera**, select **Preview local paint…**, paste the JSON from
+standard output and choose **Show preview**. The first crossing opens overhead.
+Select each crossing in turn and check both views, including ordinary occlusion
+before trying **Show paint through scenery**. **Clear preview** removes the
+temporary mesh. The receipt stays in the tab. A shared URL omits it.
+
+The command requires the same sensor and site frames and the same sensor-to-site
+matrix at published precision. The two record IDs may differ. It checks the
+primary published recording and refuses existing crossings, including Marina's
+legacy overlay. The viewer checks the decompressed vectors digest and the ordered
+replay hashes and part starts. Missing ground at a stripe vertex prevents display.
+These checks catch accidental substitutions. They cannot authenticate a pasted
+receipt or establish the physical fit. Keep the receipt local and check the
+[independent evidence](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes)
+before publication.
+
 ### Placement in the city
 
 Every scene also carries `assets/placement.json`, the only georeferenced file

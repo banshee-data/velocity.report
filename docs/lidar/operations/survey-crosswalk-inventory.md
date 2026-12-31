@@ -125,6 +125,32 @@ Clearance was 19–101 mm with at most 5 × 10⁻¹⁵ m² area discrepancy per
 triangle. This measures display clearance. It leaves the outstanding
 physical and combined imagery checks open.
 
+### Can we compare new paint without replacing lanes?
+
+On 30 December I read the five outstanding paint exports against the files at
+`13f8fac28c985bdbcba5c0d7a74a618d9c8da8ba`. The
+[preview command](../../../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
+checked the accepted scan against the published placement. For the four matches,
+the public vectors, placement, manifest and recording header each matched Git
+byte for byte. The comparison uses the [saved revisions](#saved-revisions-and-public-paint)
+and the later [Scott readback](#what-survived-saving-and-export).
+
+| Site                 | Spans | Stripes | Local comparison                                         |
+| -------------------- | ----: | ------: | -------------------------------------------------------- |
+| Scott–Clay           |     1 |       7 | Same matrix, different records. Pre-bump only            |
+| Laguna–Eddy          |     4 |      28 | Same placement. One gap gives 29 pieces                  |
+| Columbus–North Point |     2 |      21 | Same placement. The frontage question remains open       |
+| Lombard–Broderick    |     1 |       8 | Same placement. Check the disputed frontage separately   |
+| California–Steiner   |     1 |       7 | Refused. The public matrix differs from the accepted one |
+
+At 1,055.2 s the local Scott player rejected the Laguna receipt. With Scott's
+receipt the camera framed seven stripes at 90° and 42°, with both lane lines
+and the vehicle visible. Clearing twice, with a fresh preview in between,
+restored the opening view at 25° and 50 m each time without moving the clock.
+This exercised the local display without Google scenery. It changed no survey
+asset. The receipt binds the comparison to the published files. It cannot prove
+that the chosen scan belongs to the recording or settle a disputed kerb.
+
 ## Arrow and public display on 29 December 2026
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved

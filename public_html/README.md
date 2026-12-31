@@ -87,6 +87,9 @@ describes the replay, survey placement and speed-card data.
 The [roadside tree audit](../docs/lidar/operations/survey-background-tree-audit.md)
 checks the fitted trunk and canopy measurements carried by the survey exports.
 
+Use the [local crossing preview](../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
+in camera diagnostics to compare new paint with the published recording, ground and lanes.
+
 The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
 browser-key configuration, registration provenance and five-site validation procedure.
 

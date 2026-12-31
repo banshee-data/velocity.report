@@ -364,6 +364,7 @@ layout: survey.njk
               <path d="M8 1v4m0 6v4M1 8h4m6 0h4"/>
             </svg>
             <span>Camera</span>
+            <strong data-crosswalk-badge hidden>Local preview</strong>
           </summary>
           <dl>
             <div><dt>Elevation</dt><dd data-camera-elevation></dd></div>
@@ -374,6 +375,11 @@ layout: survey.njk
             <input type="checkbox" autocomplete="off">
             Show paint through scenery
           </label>
+          <div data-crosswalk-preview hidden>
+            <textarea aria-label="Local crossing receipt" placeholder="Paste preview JSON here. Stays in this tab. Esc to cancel." spellcheck="false" autocomplete="off" rows="4" hidden></textarea>
+            <button type="button" class="scene-chip">Preview local paint…</button>
+            <output role="status"></output>
+          </div>
         </details>
 
         <p id="scene-loading" class="scene-stage__overlay">Loading scene…</p>

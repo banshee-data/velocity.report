@@ -199,6 +199,7 @@ export async function mountSurveySite(
         fallbackCrosswalks: isMarina
           ? legacyMarinaGeometry.crosswalks
           : undefined,
+        allowCrosswalkPreview: cameraDebug && !source.path && !isMarina,
         requestedCrosswalk: replayDebug ? params.get("crosswalk") : null,
         requestedCrosswalkView: params.get("crosswalk-view"),
         crosswalkToggle: byId("scene-crosswalks"),
