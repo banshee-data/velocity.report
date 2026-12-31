@@ -193,10 +193,10 @@ I reopened `gms:01MB4N7KSR9MANBFF9E8C88AE6` in Street Painter on
 30 December. It showed four vertices and seven 0.67 m stripes. The
 Visualiser sources at `1a52bd9b2068e0d61ca15754ce375e2c91c767c5`
 matched the review build (Git tree `2034151584c02e810588800b8bbdab6fc7f93964`).
-I selected the saved decision by hand. The isolated replay database had
-no matching run in Runs, so VV displayed the record for inspection only.
-I checked the capture and replay identities
-[separately](#inputs-for-the-three-comparisons).
+I first selected the saved decision by hand. With the VRLOG alone,
+VV displayed the record for comparison. I then [opened the matching
+run](#which-field-belongs-to-this-recording) and checked the same mark at
+the accepted pose.
 
 The [standard preview](../../../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
 still refused the mismatch. Both placements share a site frame and
@@ -933,6 +933,181 @@ SHA-256 fingerprints for this comparison at
 | Filter record, compressed                                                                                                            | `78462bc26b0dbeb4790c160d94f90de90f9c7cec5037522de52c339363d0e3b4` |
 | 22 public chunks in order, compressed                                                                                                | `4ad676f3e3f6fc2e50005ceb7b27c3dc62f941b378a1de57f0b5a41873c9b17f` |
 | 9,502,566 sampled returns in order, little-endian float32 east, north, relative height, intensity, one-based laser and window second | `ea21b117e8df8ab5c54fe3370ec7c2a4f48aaf615bf9dbc45b5b0e7a0f3c7920` |
+
+### Which points reached the stations?
+
+**Keep both station frontages under review.** I recovered the cluster
+members for all 4,014 observed box hits at California–Steiner on 30 December 2026.
+At the two stations, 3,753 observations contain a member at least
+0.50 m inside the mapped outline. At the neighbouring buildings, just two
+do. Both fall after the [scanner began to move](survey-end-motion.md#did-the-scanner-move-at-californiasteiner).
+Changing the placement to clear the bus would move the whole street to
+correct a box error.
+
+The unit is one observed track in one frame against one footprint. Members
+are the points in its reproduced measurement cluster. Each deep member is
+at least 0.50 m inside the outline in plan. All members lie within the
+building height interval expanded by 0.50 m at either end. A low member
+is deep and 0.35–2.50 m above interpolated local ground.
+
+| Footprint           | Box hits | Members |    Deep |     Low | Observations with a deep member | With ≥5 low members | Greatest depth (m) |
+| ------------------- | -------: | ------: | ------: | ------: | ------------------------------: | ------------------: | -----------------: |
+| Northwest `0105430` |    2,808 | 238,429 | 179,159 | 112,617 |                           2,640 |               2,590 |              4.243 |
+| Southwest `0036821` |    1,148 | 289,342 | 244,360 | 228,407 |                           1,113 |               1,097 |              3.992 |
+| `0014941`           |       55 |   2,401 |       0 |       0 |                               0 |                   0 |              0.013 |
+| `0018009`           |        3 |   1,688 |      20 |      17 |                               2 |                   2 |              0.777 |
+| Total               |    4,014 | 531,860 | 423,539 | 341,041 |                           3,755 |               3,689 |                    |
+
+The two observations at `0018009` with at least five low members both
+belong to `37w`. They contain ten and seven low members at source frames
+80755 and 80756 (VV frames 13,148 and 13,149). Excluding frames from 80749
+removes both observations and three of `395`. This leaves 341,009 low
+members and 3,685 observations with at least five. The earlier limit at
+80711 gives the same result for these hits.
+Of the 4,009 remaining observations, 3,750 have deep members. Even setting
+aside the three narrow northwest tracks leaves 1,403 of 1,662 with deep
+members. The 55 hits at `0014941` include one point just 13 mm inside the
+outline. Keep that distinction when checking the edge.
+
+#### Where do the measured beams cross the outline?
+
+For each deep member, follow the straight line from the sensor to the
+return. Find its first intersection with the footprint boundary in plan
+and interpolate the beam height there. Count a beam as passing the edge
+when it crosses 0.35–2.50 m above local ground and continues over 2 m
+horizontally. The low member test uses height at the endpoint instead.
+Neither test identifies the object which returned the beam.
+
+| Track | VV frame | Footprint | Members | Deep | Low | Passing the edge |
+| ----- | -------: | --------- | ------: | ---: | --: | ---------------: |
+| `fi`  |    1,953 | `0014941` |      49 |    0 |   0 |                0 |
+| `gt`  |    1,953 | `0036821` |     282 |  272 | 234 |              272 |
+| `w6`  |    3,557 | `0036821` |     368 |  199 | 165 |              199 |
+| `1ua` |    7,396 | `0105430` |     414 |  162 | 140 |              134 |
+| `1ua` |    7,397 | `0105430` |     414 |  178 | 154 |              149 |
+| `1zb` |    7,755 | `0105430` |      60 |   60 |  34 |               34 |
+| `1ts` |    7,755 | `0018009` |   1,330 |    0 |   0 |                0 |
+
+At [154.502072 s](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=154.502072#evidence)
+the two clusters illustrate why the join needs the ID as well as the time.
+At [732.904504 s](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=732.904504#evidence)
+the public oblique view shows the broad green box. The nearest bus member
+is 6.263 m outside `0018009`. The site east and north spans of the returns
+are 2.60 and 12.07 m. Check how the tracker carried the 9.41 m box width
+into that frame.
+
+The earlier [centre-ray test](#how-to-repeat-the-measurement-check)
+lacked repeated evidence beyond the edge for `1ua` at 7,397. Its own
+beams pass the edge in that frame. The two measurements sample different
+directions and times. In all, 111,847 beams passed the northwest edge
+and 239,056 the southwest. The paths argue against treating
+each outline as a continuous wall. An opening, a projecting roof or a
+reflection could explain them. Check the low supports and pump positions
+against the actual paths before clearing either frontage.
+
+#### Does the narrow northwest shape persist?
+
+Compare all 140,258 members of `1zb`, `23j` and `2cn` with each of the
+[65 quarter-second windows](#inputs-for-the-three-comparisons). Measure
+nearest distance in east, north and height above terrain. At 0.20 m,
+14 windows from 750 through 1,030 s match 80.3–96.7% of the pooled
+members per window. The exception within that interval is 870 s. It and
+the other 50 windows match under 0.07% each. At 0.10 m the same 14 windows
+match 78.5–96.2%. The same surface can contribute many members.
+
+As a separate check, omit windows whose start is within 30.25 s of each
+member's observation. Require a match in at least three windows in each
+half. Of the trio's 78,998 low members, one passes at 0.20 m and none at
+0.10 m. Across the whole southwest footprint the counts are 41,643 and
+18,424 of 228,407. Check the southwest returns for fixed surfaces mixed
+into clusters. The northwest shape recurs over a limited interval. The
+gap at 870 s could be occlusion. These counts cannot establish permanence,
+a single vehicle identity or a clear route under either canopy.
+
+#### How to reproduce the assigned clusters
+
+Use the [frozen California inputs](#inputs-for-the-three-comparisons),
+[sidecar join and sample hashes](#how-to-repeat-the-measurement-check)
+and Arrow decision `gms:01M9E0B4NY2YT39D6DM2T8ZZY3`. I checked all 22 live
+compressed chunks in order against `59e93fb1b044deac1d29115c77566eb8e0486dfe`.
+Their combined hash matches the earlier comparison. The public vectors
+still contain six scoped lanes and no crossing. Arrow returned the
+[saved south crossing](#what-do-the-californiasteiner-drives-add) at
+revision `gms:01MB4N7KT6ZS054P4SY05MS0GG`. The native inspector confirmed
+the [track IDs](#which-observations-still-need-a-closer-look) on paused
+playback. The member counts come from packet analysis.
+
+1. Read the 3,708 selected native frames in index order. Match their
+   667,708 distinct packet keys uniquely among 2,360,160 data packets.
+   With the embedded Pandar40P calibration, use the recorded foreground
+   order and return index `400 × packet + 40 × block + channel − 1` with
+   one-based channels. Parse the original payloads. Transform into the
+   sensor frame and retain double precision. All 11,554,326 foreground
+   points agreed with stored XYZ at float32 precision and intensity exactly.
+2. Use the producing build's parser, frame and L4 code. Those packages
+   were unchanged at `8f6f93403a8d814b4f22293c317475f071e6d0b4`, used for
+   the read-only comparison. The archived `execution_config.json` SHA-256
+   is `93dc36f0f8683a0fefbde347fdd3899565e6572c6899df7165b82219fc2cf88c`.
+   Preserve source ordinals and apply the −2.8 to +1.5 m height band.
+   Run `dbscan_xy_v1` with 1 m radius, minimum eight points, mean centre,
+   diameter 0.05–20 m and maximum aspect ratio 60. Keep members. Preserve
+   the deterministic 8,000-point limit, exceeded in 234 frames.
+3. Require the recorded cluster ID and a unique XY mean matching the
+   sidecar at float32 precision. All 4,014 matched. No two reproduced
+   members shared a frame and source ordinal. The VRLOG does not store
+   these assignments as point masks.
+4. Transform each member to site metres. Use signed distance to the
+   original polygon boundary. Two member tests differ from intersecting
+   the tessellated negative buffer in Shapely 2.1.2. Keep the original
+   box sample fixed when testing the published matrix against the same
+   Arrow footprints. The largest horizontal shift is 13.72 mm. Of the
+   531,860 member tests, 67 change sides of the threshold. Only two
+   observations change whether they have any deep member, both northwest.
+
+Keep the accepted placement, public tracks and lane proposals unchanged.
+The checks isolate one box conflict and narrow the physical review to the
+station structures and the recording end. They do not qualify new paint.
+
+#### Which field belongs to this recording?
+
+At full speed the native window stopped responding. The local server
+reported 38 of 51 frames rejected in one five-second interval. I paused
+the replay and stepped through frames 7,754–7,757. The inspector showed
+bus `9d12` at widths 9.2, 9.4, 9.4 and 9.4 m. At 7,755 it showed
+2.1 m/s current and 6.4 m/s maximum. The nearby car label `77f3`
+measured 3.7 × 0.4 × 1.3 m with speeds 0.0 and 0.9 m/s. The inspector
+reports tracker estimates. A class label cannot identify the narrow shape.
+
+Opening a VRLOG by path leaves the saved pose in comparison mode on an
+empty server. To check the binding, I used an isolated database with an
+exact copy of the original run, its 3,951 track rows, clip, site, run
+configuration and parameter set. Row comparisons, foreign keys and the
+SQLite integrity check passed. The run's recording path resolved to the
+[fingerprinted replay](#inputs-for-the-three-comparisons).
+
+1. In Runs, select `replay-e7a77071-2280-4f60-b0db-7592def22707-81ec1d0b`
+   (21:51). Pause and refresh Records under Align. Select decision
+   `M2T8ZZY3` for capture `e7a77071`. At frame 91, Street Painter showed
+   **Pose accepted** and **Run open**. The south mark
+   `gms:01MB4N7KSR9MANBFF9E8C88AE6` showed four vertices and seven stripes
+   0.67 m wide in the overhead view.
+2. Wait for the whole recording. The sole lane field request with
+   `part=all&progress=1` returned HTTP 200 in 50.784 s. **The site** showed
+   one capture, 750 tracks and 46,804 cells. **This recording** showed
+   758 tracks and 47,829 cells at the five-track floor, with 39,005
+   vehicle, 532 cycle and 8,292 pedestrian cells. I checked Centres and
+   Extents. Keep the two sources separate.
+3. Leave the 13 site proposals open. The one high eastbound proposal
+   on California has 80 tracks, 0.25 m spread, 0.992 agreement and a
+   0.06 m difference between halves. The other twelve are medium.
+   Neither the grade nor a whole-run field rules out contamination by
+   the moving scanner. Check the passage windows against the six
+   published paths before approving any change.
+
+The native build was `a2d4594436a196a639a09d1918988520a3df2df1`.
+The Visualiser and protobuf sources matched main at
+`59e93fb1b044deac1d29115c77566eb8e0486dfe`. The isolated server was
+`2568f8ac67227d41d468ef09fc135a04a7fa769b`. No field was sent to Arrow.
 
 ### Which stripe ends still need evidence?
 
