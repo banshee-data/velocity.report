@@ -96,6 +96,8 @@ nearest the west crossing. At North Point use the
 to distinguish the transient returns from the stationary frontage.
 Check [which fixed surfaces remained visible](../lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations)
 before using either frontage to judge scanner movement.
+At North Point [inspect the foreground track](../lidar/operations/bryant-lanes-and-frontage-review.md#which-foreground-track-crossed-the-sightlines)
+before using the loss of wall returns as evidence for moving the crossing.
 
 Use the [linked December recordings](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
 to check the Broadway start and the competing Union locations. Keep the opening
