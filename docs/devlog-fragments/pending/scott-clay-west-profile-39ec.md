@@ -1,0 +1,1 @@
+- Compared [Scott–Clay’s western kerb](../../lidar/operations/survey-crosswalk-inventory.md#where-does-the-surface-rise-on-the-west-approach) with two drives, the stationary recording and airborne heights. The mapped boundary cuts through paint. The western crossing remains pending.
