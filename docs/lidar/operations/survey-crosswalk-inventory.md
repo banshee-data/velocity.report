@@ -1002,6 +1002,131 @@ footprint as a solid wall. At Van Ness the two strips differ on the same
 building. Recover the exact public replay to check observation support
 there. None of these comparisons establishes that a car went through a wall.
 
+### Could the Polk boxes be reflections?
+
+**Check the two low frontages before moving the sensor.** At Polk–Jackson
+two apparent cars line up with one bus when their measured centres are
+reflected across opposite building outlines. The match depends on the
+time of the bus pass. A mapped roof edge is only a proxy for a reflecting
+surface. The test cannot tell whether there is glass there, whether the
+laser took a direct path or how many vehicles passed.
+
+I checked the [published scene at 15:48](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=948.501735#evidence)
+on 31 December 2026. In VelocityVisualiser, frames **9910–9914** of
+14,598 show `825f car`, `2bfa bus` and `c662 car` together. They are
+source frames 24426–24430, or 948.301543–948.701968 s in the web scene.
+The run starts 39.998984030 s before web playback. The inspector narrows
+the view enough to hide one of the labels. Close it for the three-way
+comparison.
+
+| Web ID | Native suffix | Where VV places it | Observed overlaps tested | Reflected means inside the named road box |
+| ------ | ------------- | ------------------ | -----------------------: | ----------------------------------------: |
+| `2mw`  | `825f`        | West               |                       55 |                               55 in `2lj` |
+| `2nb`  | `c662`        | East               |                      355 |                              355 in `2lj` |
+| `hi`   | `f7fe`        | West               |                       16 |                                14 in `dw` |
+| `157`  | `55a0`        | West               |                       54 |                               54 in `122` |
+
+The bus `2lj` (`2bfa`) measures 12.36–12.48 m long across those five
+frames. The two other groups have distinct assigned points. Their
+counts change from 106 to 26 on the west and from 441 to 451 on the
+east. Both reflected means fall inside the bus box in each frame.
+At the [west peak](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=167.899232#evidence)
+the 47 assigned points of `hi` give a reflected mean inside `dw`
+(`7b85`). Two of the 16 observations lack an observed `dw` box.
+At the [east peak](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=985.902472#evidence)
+only 19 points belong to `2nb`. The earlier rectangle test counted 42.
+
+#### Which measurements lie behind the outlines?
+
+Use the [three-site inputs](#inputs-for-the-three-comparisons), accepted
+Polk decision `gms:01M9DYG129VWF6GDPQEZ92VP7X` and the
+[reported box dimensions](#where-are-the-vehicle-boxes-relative-to-the-buildings).
+I matched the public index and 24 compressed chunks byte for byte against
+`ef4bc1cbef9fa5e56b3f5da3f2bc4979f6bb64b0`. Of 34,815 observed car and
+bus boxes, 2,116 from 47 tracks meet the 0.50 m interior test. Exclude
+the 7,450 coasted boxes. Keep one observation when it meets two outlines.
+All 2,116 selected boxes have the car label.
+
+I used the [sidecar join](#how-to-repeat-the-measurement-check) and
+[packet and L4 method](#how-to-reproduce-the-assigned-clusters) with
+the same parser and configuration as California. The Polk
+`filter_record.ndjson.gz` SHA-256 is
+`041fba89f6b264199c007ac1dffed3d8e1771b8e76b7e27c5b7edda62ecd67c8`.
+The 2,065 frames required 372,264 distinct keys from 2,620,440 packets.
+All 13,539,727 foreground returns agreed at float32 precision and in
+intensity. The height band left 13,303,192 points. Of the 2,065 frames,
+541 exceeded the 8,000-point limit. All assigned cluster IDs and unique
+mean positions matched.
+
+Count an assigned point once if it reaches 0.50 m inside any outline
+flagged for that observation. Use the original polygon boundary. All
+such points fall inside the mapped height bounds. West uses `0001357`,
+east uses `0048546` and its adjoining outlines. Other covers `194`
+and `3ur` at `0002707` and `0003192`. The [building prefix](#which-beams-reached-the-frontage)
+is common to all six footprints.
+
+| Group | Observations | Assigned points | Deep points | Observations with deep points | Deep points repeated within 0.15 m |
+| ----- | -----------: | --------------: | ----------: | ----------------------------: | ---------------------------------: |
+| West  |          290 |          85,630 |      84,977 |                           285 |                                525 |
+| East  |        1,822 |         609,494 |     559,016 |                         1,822 |                            117,717 |
+| Other |            4 |             346 |         136 |                             2 |                                  9 |
+| Total |        2,116 |         695,470 |     644,129 |                         2,109 |                            118,251 |
+
+Five observations of `15v` and both of `194` have no deep assigned
+point. Holding those 2,116 observations and outlines fixed, switching to
+the published transform changes 6,190 point decisions. It changes none
+of the 2,109 positive observation decisions or the seven negatives.
+
+For recurrence, look for a neighbour in 3D in at least three windows in
+each half of the capture, using 73 quarter-second windows in total. Exclude window
+starts within 30 s of each tested frame. Use the same 2–62 m range
+limits without a terrain mask. At 0.10 and 0.25 m the totals are 18,936
+and 278,180. None of the 5,013 deep points of `hi` recur even at 0.25 m.
+Passing through the same part of an outline repeatedly does not require
+the final ranges to repeat. A stationary vehicle can also give repeated
+ranges.
+
+#### Does the match depend on the traffic at the time?
+
+For each west or east cluster, take the mean of **all** assigned points
+in site metres. Intersect the horizontal ray from the sensor through
+that mean with the exterior of `0001357` or `0048546` respectively.
+Take the first segment reached. Keep the mean only if the ray reaches
+the mean beyond the segment and at least 0.50 m past its supporting line,
+measured perpendicular to the line. This leaves 281 west and 1,822
+east observations. Reflect the mean across that line in plan. No
+vehicle or paint positions enter the choice of line.
+
+Count a match when the reflected point falls in a different observed
+car or bus box. Exclude the original track and all boxes flagged in
+the 2,116 observations. Use the same rounded public dimensions and
+Arrow transform as for the original screen. Count each reflected point
+once even if there are several matches. Keep the source frame numbers
+at least 300 from both ends of the observed car and bus range
+(14950–29098) in every column. A frame with no counterpart scores zero.
+
+| Side | Eligible | 300 frames earlier | 100 earlier | Same frame | 100 later | 300 later |
+| ---- | -------: | -----------------: | ----------: | ---------: | --------: | --------: |
+| West |      281 |                  1 |           0 |        263 |       112 |        59 |
+| East |    1,722 |                122 |         644 |      1,190 |       684 |       171 |
+
+The long stops make nearby frames correlated. These counts cannot
+estimate classification precision. Across all 1,822 eastern observations
+1,276 fall inside a same-frame counterpart. Even allowing 0.50 m
+outside the box only matches 59 of 225 observations of `2fa`.
+Keep that exception open.
+
+Use the web views for context. I checked these three times from overhead
+and obliquely with Google tiles enabled. Street Painter on `ef4bc1cbe`
+reopened the seven-stripe crossing on the accepted pose. Arrow returned
+feature `gms:01MB5PSNBR282V5BADR6V845A2` at revision
+`gms:01MB5PSNC2M74GZBWFSS2Y6NFK`. The public vectors lack that mark. The
+Arrow street layer lacks all four public lanes. Keep the existing public vectors. Inspect the west frontage near
+(34.12, −24.57) and the east near (55.04, −28.38) in site metres. These
+are median ray intercepts for `hi` and `2nb`. Measure the low face, openings
+and any setback from the roof edge. Do not suppress either track or use
+this comparison to move the placement.
+
 ### Do the two station footprints contain solid walls?
 
 Most of California's apparent incursions fall at two petrol stations.
@@ -5812,6 +5937,48 @@ The Lombard–Broderick VRLOG digest is
 The [follow-up sightline check](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage)
 compares those members with farther returns in separate windows. Both sites still need
 physical evidence at ground level.
+
+### Does the Polk pattern recur at these two sites?
+
+**No comparable match appeared in the 151 observations.** On 31 December
+2026 I tested the [Polk reflection hypothesis](#could-the-polk-boxes-be-reflections)
+on the assigned points above. At North Point even the closest eligible
+road box for `1py` was 12.08 m from the reflected mean. Check the opening
+and the two low faces at the garage. At Lombard check the supports and
+clear space beneath the canopy.
+
+| Site and track               | Observations | Means beyond the line by at least 0.50 m | Closest other box (m) |
+| ---------------------------- | -----------: | ---------------------------------------: | --------------------: |
+| North Point `3`              |           14 |                                        0 |                     — |
+| North Point `1py`            |            8 |                                        8 |                 12.08 |
+| North Point `4q`, `9i`, `fj` |           15 |                                        0 |                     — |
+| North Point `11k`            |            5 |                                        1 |                 11.85 |
+| Lombard `8`                  |           53 |                                       52 |                  7.17 |
+| Lombard `f`                  |            5 |                                        5 |                 18.53 |
+| Lombard `3`                  |           51 |                                       18 |                  5.65 |
+
+Use the full-rate VRLOG digests above. In the comparison assets they
+match `part-0`. The stride-two `part-000` headers name different replays.
+Match frame ID, timestamp and full native track ID and require zero
+misses. Test the mean of all members against the first exterior segment
+of the named footprint. Keep the mean separate from the individual
+returns. At Lombard, the 18 qualifying means of `3` lie 0.5001–0.5180 m
+inside the polygon. The deepest of the 7,219 members lies only 0.4910 m
+inside. The nearest edge can differ from one point to the next. Averaging
+positions before measuring depth changes the result.
+
+Use the native oriented boxes at that instant, with box-centre fallback
+to track position, track Z and heading projected into site XY. Include
+every other confirmed car or bus with zero misses, even one flagged at
+another building. The last column gives the shortest plan distance to
+any such rectangle over the eligible observations. Missing matches
+cannot exclude an untracked object, another surface or a different
+optical path.
+
+| Site                 | Arrow decision                   | SHA-256 of the comparison vectors (gzip)                           |
+| -------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| Columbus–North Point | `gms:01M678THXY2V5KK866E61J4353` | `99723e7876e38b79c1e251de9b4e691cff18ffe4217ab2f9e95786a8e4e8e828` |
+| Lombard–Broderick    | `gms:01M65C8GPFW8M1PEW4F9M54TZY` | `431d31bc5504a750013126d8dee40eb302c155185c3a52df6b848881d4d7e273` |
 
 ## What did the longer view add at Hyde, Howard and Ashbury?
 
