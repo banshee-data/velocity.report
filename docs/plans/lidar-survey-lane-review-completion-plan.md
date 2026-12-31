@@ -41,6 +41,8 @@ to check the Broadway start and the competing Union locations. Keep the opening
 stationary returns and the later sensor movement separate from verified traffic.
 At Union, [check the frontage at ground level](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage)
 before using the building outline to judge the lane.
+Use the [approach grades](../lidar/operations/bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades)
+to prioritise the two visits. Retain the independent kerb and façade checks.
 
 ## Baseline in PR #1396
 

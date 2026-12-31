@@ -1596,3 +1596,108 @@ These are the additional SHA-256 fingerprints.
 | Departure part 1                           | `58c701661593832e6a923c1a91743d3eada8a825500e72b1a7bcf4f4cc66f54b` |
 | Departure part 2                           | `27464e9b0d0c61502c5047f958f38038909af24374a7bf5412d69c1cad386e21` |
 | Departure part 3                           | `3a540aecf3c044020c064451b074a636bbd19b5ecc45e7abe00c3d007db590b1` |
+
+## Which junctions fit the city grades?
+
+**Check Fillmore first on Union and Steiner first on Broadway.** On 30 December
+2026 I compared the slope of each approach with San Francisco Public Works'
+[grade sheets](https://bsm.sfdpw.org/subdivision/keymap/keymap.aspx).
+The recorded ground rises east from Union. The block east of Fillmore rises
+towards Webster, where the following block falls towards Buchanan. The
+southern approach also favours Fillmore. The western approach fits Webster
+better. Keep both capture names and both registrations on hold.
+
+### Comparing the same returns on Union
+
+The table gives outward grades in per cent. A positive number means uphill
+away from the junction. The last column gives the root mean square vertical
+residual about the fitted plane, rounded to millimetres. It measures local
+scatter only. Each row uses the same returns for all three estimates.
+
+| Side  | Centres | Fillmore sheet | Fillmore persistent | Fillmore settled | Webster sheet | Webster settled | Scatter (mm) |
+| ----- | ------: | -------------: | ------------------: | ---------------: | ------------: | --------------: | -----------: |
+| East  |      13 |          +1.45 |               +1.66 |            +1.71 |         −1.45 |           +0.76 |           64 |
+| West  |      95 |          −3.52 |               −2.79 |            −2.85 |         −1.45 |           −1.90 |           35 |
+| South |     140 |         +14.55 |              +14.24 |           +14.17 |        +17.45 |          +14.91 |           31 |
+| North |       8 |          −8.36 |                   — |                — |         −8.00 |               — |            — |
+
+The northern points cover just 1.61 m. Webster's persistent hypothesis
+(`h6`) provides no southern or northern centres, and only three eastern
+ones over 1.04 m. Its 29 western centres give −2.62%. Including it in the
+common comparison would leave neither the east nor the south testable.
+The [terrain comparison](#where-does-the-ground-disagree) includes all
+four hypotheses.
+
+The east result is fragile. Widening the strip from 4 to 5 m either side
+gives 26 common points. The three grades in table order become +1.33%,
++1.39% and +0.44%. At 3 m only six points remain. The south and west
+preferences persist at both widths. As a check on tilt, adding the signed
+east and west grades approximately cancels a uniform pitch along Union.
+All three sums are near −1.14 percentage points, against −2.07 at Fillmore
+and −2.90 at Webster. The street grades describe whole blocks. The short
+patches cannot locate a corner or settle the [opening at
+`SF0540018`](#does-the-side-view-settle-the-union-frontage).
+
+### Testing the Broadway starting point
+
+All three [placements from the linked drive](#inputs-for-the-linked-drive)
+put the steep rise on the east and much flatter ground on the west.
+These are variants of one starting point. The table compares their common
+centres with the grades at Steiner. The last column shows the contrasting
+pattern one block east at Fillmore.
+
+| Side  | Centres | Steiner sheet | Terrain | Persistent refinement | Settled refinement | Fillmore sheet |
+| ----- | ------: | ------------: | ------: | --------------------: | -----------------: | -------------: |
+| East  |     134 |        +15.03 |  +15.68 |                +15.60 |             +15.61 |          +2.42 |
+| West  |      91 |         −0.97 |   −0.17 |                 −0.10 |              −0.11 |         −15.03 |
+| South |     264 |        +18.10 |  +17.23 |                +17.21 |             +17.17 |          +2.26 |
+| North |     184 |        −17.82 |  −15.63 |                −15.63 |             −15.59 |         −24.00 |
+
+Across all three widths and placements the east grade ranges from +15.57%
+to +15.71% and the west from −0.30% to +0.01%. The north differs from the
+Steiner sheet by more than two percentage points at 4 m. The original two
+Steiner fits each lack both western and southern points. Both original
+Fillmore fits lack western points. None provides a competing four-sided
+comparison. The [failed registration and kerb checks](#would-gerardus-accept-this-placement)
+still apply. Measure the kerbs across the slope, the corner at `SF0562003`
+and a second façade on a different axis, with heights on both sides.
+
+### Repeating the grade check
+
+Use the [frozen scan and pose identities](#frozen-december-inputs-and-poses)
+and the [two later scans](#repeating-the-comparison). I checked both kerb
+control file hashes, the four scan hashes and all eight starting pose hashes
+against those records. Reuse the 652 and 2,201 continuous patch centres from
+the 480 and 960 s comparison, before subtracting terrain height. No pose
+was fitted to the sheets.
+
+In each fixed control file take the `city_streets` features incident to the
+node below. The node is the origin. Use the horizontal chord towards the
+other node as the outward axis, reversing a line that ends at the junction.
+Use the nearest cardinal direction to name the side.
+
+| Junction          | Node       |
+| ----------------- | ---------- |
+| Union–Fillmore    | `26667000` |
+| Union–Webster     | `26666000` |
+| Broadway–Steiner  | `26671000` |
+| Broadway–Fillmore | `26670000` |
+
+Keep centres 12–40 m out and at most 4 m from the axis. Intersect the
+centre indices across each table's three placements per side. Repeat
+with 3 and 5 m half-widths. For each pose fit site height by ordinary
+least squares on outward and lateral distance and a constant. Multiply
+the outward coefficient by 100. Report a grade only with full rank,
+at least ten centres and at least 8 m of longitudinal spread. These
+are diagnostic cut-offs. The centres share neighbourhoods and may
+include raised surfaces. The checks establish neither survey accuracy
+nor present-day paint extents.
+
+Read magnitudes from the printed percentages and signs from the direction
+of increasing junction elevation. Use no absolute height from the sheets.
+
+| Public Works grade sheet                                      | Historical check or revision | TIFF SHA-256                                                       |
+| ------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------ |
+| [022](https://bsm.sfdpw.org/subdmap/subd/Key_Maps/022_gm.tif) | June 1971                    | `94fbd93a7105594eeb07a001428a03a952d3d146f87fb8566f89b8cc7983a7f3` |
+| [030](https://bsm.sfdpw.org/subdmap/subd/Key_Maps/030_gm.tif) | June 1977                    | `a98f3842fa48e19b99355bf36e98ebd85302cbdbff8b68d7361a4fa3bd3ecd76` |
+| [031](https://bsm.sfdpw.org/subdmap/subd/Key_Maps/031_gm.tif) | November 1977                | `03cc2c29204427ea665527787310f36a91235e6b08f1206fab4c89da473303b7` |
