@@ -43,7 +43,7 @@ All 28 saved spans now have [two survey-only views](#what-does-the-southern-cali
 | Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                                                        |
 | Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                                                          |
 | Columbus–North Point |           2 |          13 + 8 | Check [southeast and west ends](#which-north-point-stripes-repeat-on-the-drive).                                             |
-| Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Verify both inland spans and the waterfront access.                                                                          |
+| Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Check the [blind spots inland](#did-a-clear-interval-expose-both-inland-crossings-at-bryant) and the waterfront access.      |
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.                                    |
 | Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries.                                   |
 | Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                                                         |
@@ -412,6 +412,102 @@ leaves the low corner of parcel `SF0540018` unresolved. The [same 61 directions]
 reached beyond the mapped frontage both before and after the event.
 Compare the low frontage with the surface above 2.5 m on site.
 
+### Do the exported stripe ends match the saved paint?
+
+**Keep Marina’s two historical crossings paired with their published placement.**
+Changing just the placement would move their stripe ends by 0.917 to 1.154 m
+in the sensor plane. With each scene’s own placement, all 398 published
+ends agree with the saved paint to within 0.713 mm. This measures the
+conversion to web coordinates. The physical position of a kerb, the
+road height and clearance from a building need separate evidence.
+
+On 31 December 2026 I compared the 27 public surveys with Arrow. The eight
+sites showing paint had 24 spans and 198 stripes. One stripe at Laguna–Eddy
+has two pieces. Four more sites had five spans with 43 stripes in Gerardus
+only. I generated their coordinates in memory and kept them off the website.
+The two unplaced recordings have no public placement to test.
+
+Each column of distances uses the same sensor coordinates. **Public** uses
+the matrix served with the scene. **Arrow** uses the current pose of the
+scan named by the mark. The held rows show what would happen if we copied
+the generated paint into the existing public scene. No such copy was made.
+
+| Survey               | Display    | Ends | Public median (mm) | Public max (mm) | Arrow max (mm) |
+| -------------------- | ---------- | ---: | -----------------: | --------------: | -------------: |
+| Embarcadero–Bryant   | Public     |   42 |              0.401 |           0.602 |          0.581 |
+| Embarcadero–Broadway | Public     |   56 |              0.367 |           0.633 |          0.634 |
+| Embarcadero–Folsom   | Public     |   58 |              0.392 |           0.656 |          0.616 |
+| Hyde–O’Farrell       | Public     |   52 |              0.413 |           0.675 |          0.645 |
+| Laguna–Eddy          | Public     |   58 |              0.426 |           0.650 |          0.664 |
+| Lombard–Laguna       | Public     |   80 |              0.393 |           0.713 |          0.674 |
+| Marina–Broderick     | Historical |   38 |              0.419 |           0.507 |      1,154.017 |
+| Scott–Clay           | Pre-bump   |   14 |              0.414 |           0.660 |          0.660 |
+| Columbus–North Point | Held       |   42 |              0.378 |           0.602 |          0.604 |
+| Lombard–Broderick    | Held       |   16 |              0.372 |           0.603 |          0.577 |
+| California–Steiner   | Held       |   14 |             12.663 |          13.109 |          0.672 |
+| Polk–Jackson         | Held       |   14 |             47.140 |          47.407 |          0.671 |
+
+Rounding at this scale cannot explain the
+[North Point frontage overlap](bryant-lanes-and-frontage-review.md#what-hid-the-north-point-track)
+or the [height difference at Lombard–Broderick](#does-a-tilt-explain-the-low-southern-crossing).
+For California and Polk, keep both
+[placements](#six-differences-in-placement-records-or-models) in the review.
+The smallest differences in the public frame were 12.196 mm at California
+and 46.567 mm at Polk. These distances alone cannot select the better placement.
+
+#### Which reference changed?
+
+The [recording check](#which-recording-does-the-saved-decision-name)
+found six references that differed from plain run and clip IDs. Five
+identify [specific frame intervals](accumulated-scan-ground-review.md#what-did-vv-reopen).
+I matched the parent recordings and retained the intervals. The sixth names
+Scott’s pre-bump capture only.
+
+I compared the first record per scan in Arrow’s `ListRegistrationRecords`
+with `GetSiteModel` and `GetSite`. All 29 decisions agreed with their
+model on scan, record, capture, state and pose. The frame definitions
+agreed with the current sites, including the origins and datums. **Twenty-five
+decisions name earlier bundles.** Their review dates precede preparation
+of the current bundles. The sources or hashes for aerial points, kerbs and
+footprints changed at Bryant, North Point and Lombard–Broderick.
+A change in the source list or its hashes cannot tell us whether a specific
+kerb moved. Check control points against the bundle used for the export.
+
+#### Repeating the endpoint comparison
+
+Use `28c5a56776baef59ef48ff804607ef88d405aa92`. The live
+`placement.json` and compressed vectors matched that revision byte for byte
+at all 27 sites. The [saved revisions](#saved-revisions-and-public-paint)
+identify eight sets of marks. Use the additional revisions recorded below
+for Laguna–Eddy, Scott–Clay and California–Steiner. At Polk–Jackson I read
+`gms:01MB5PSNC2M74GZBWFSS2Y6NFK`. For Marina use
+`marina-review-geometry.js` with SHA-256
+`e47cf7088e06e90207a6772898bd7529643c64fefd2f9d934c24511c1c31595c`.
+The module’s two arrays matched the historical output exactly.
+
+1. Read `ListStreetUse` and `GetSiteModel` on Arrow. Bind each crossing to
+   its scan and decision. Use the historical replay reference at Marina.
+   Compare the standard arrays by feature and revision with
+   `scene-vectors.py` using `--crosswalks-only` and that scan. Check widths,
+   order and piece counts before comparing coordinates.
+2. Independently expand `crosswalk_pattern_enu_v1` in site metres. At each
+   zero-based position add the index times `step` to `first`. Skip omitted
+   positions. Add the appropriate fraction of `span` for each end, starting
+   at zero and finishing at one. For an interruption also use both break
+   fractions in order. North Point keeps its blank and Laguna keeps its gap.
+3. For each XYZ end subtract the placement translation. Solve the 3 × 3
+   rotation system for sensor XYZ. For Arrow use the rotation quaternion
+   in XYZW order and the translation in metres. For the public scene use
+   the upper three rows of `sensor_to_site.matrix`. Compare XY with the
+   corresponding end in `paint` by Euclidean distance. Take the median
+   and maximum across all ends at that site before rounding.
+
+I also repeated the calculation with `pattern_strokes` and the transposed
+rotation. Both methods gave the same public maximum of 0.713 mm.
+The web coordinates are rounded to millimetres and the public placement
+has finite precision. Keep the exact matrix check for previews even if an
+offset looks small on screen.
+
 ### What was visible in the browser?
 
 I opened all 27 public surveys in Aerial and Overhead with Google imagery on.
@@ -519,6 +615,85 @@ specific to the following approaches.
   last band beyond the proposed end. The
   [frontage observations](#which-ashbury-returns-did-the-tracker-assign) remain
   a separate question.
+
+## Which recording does the saved decision name?
+
+On 31 December 2026 I compared the 29 site models on Arrow with the local
+recording catalogue. Twenty-seven sites had placements. Of the 29 scan
+references at those sites, **18 matched run IDs**, five matched clip IDs
+and six matched neither in this catalogue. For all 18 runs the archived
+VRLOG directory name, sensor, source filename, frame window and configuration
+ID agreed with the run row. Seventeen also had a different clip ID. This
+explains why opening the exact recording could still leave a reviewer
+looking at **Comparing a saved pose**.
+
+On main at `28c5a56776baef59ef48ff804607ef88d405aa92`, Street Painter
+showed that message for Bryant even though both the open run and the
+decision named `7ef484b6`. The app had kept just the clip ID for matching.
+The fix keeps the original upload name and also recognises the exact run
+when the reviewer explicitly opens a saved decision. Only the current
+accepted decision for the scan qualifies. A run-specific match leaves the
+clip preference alone.
+
+To check the match, open **Runs**, select the original recording, pause
+and open **Align**. Refresh **Records**, select the saved decision before
+placing a hint, then choose **Paint streets → This recording**. Compare
+the full IDs below. The short forms help locate the rows in the app.
+
+| Recording              | Decision suffix | Native result          | Tracks |  Cells | Marks |
+| ---------------------- | --------------- | ---------------------- | -----: | -----: | ----: |
+| Bryant `7ef484b6`      | `6ZTABDS8`      | Pose accepted          |     54 |  2,038 |     3 |
+| North Point `b08c0b6a` | `E61J4353`      | Pose accepted          |     74 |    124 |     2 |
+| Bryant `9f4a5f41`      | `6ZTABDS8`      | Comparing a saved pose |  1,395 | 65,799 |     3 |
+
+These are the results in the patched Debug app on Hydra with the
+five-track floor. The two short recordings each contain 901 rotations.
+Both loaded their existing models and decisions from Arrow. I selected
+both North Point marks. The northwest mark had 13 stripes at 1.00 m width.
+The east mark retained eight at 0.80 m and one blank. I used the stored
+records without accepting a pose, uploading a field or changing a mark.
+
+Send stayed disabled on the longer Bryant control. It has the same clip, sensor and source file as
+the short run. The separately generated [Bryant full-rate release check](#bryant-full-rate-release-check)
+uses another run, `248883d2`, with no clip binding. Opening that one by path
+and then through Runs gave 1,456 tracks in 62,351 cells both times. The
+site aggregate had 1,312 tracks in 65,015 cells. The current public
+[turn at 8:53](https://velocity.report/surveys/embarcadero-bryant/?debug=true&replay-source=published&replay-paused=1&replay-time=533&scenery-height=geoid18#evidence)
+showed 4, 11 and 6 stripes overhead and at 42°. The two inland approaches
+are [still open](#did-a-clear-interval-expose-both-inland-crossings-at-bryant).
+Recognising a recording establishes which saved decision applies. It
+cannot establish the physical accuracy of that decision or resolve the
+[North Point frontage](bryant-lanes-and-frontage-review.md#what-hid-the-north-point-track).
+
+### Repeating the recording match
+
+Use the run, clip, capture list, site, configuration, parameters and track
+rows from the recording catalogue in an isolated review database. I checked
+the copied rows against their sources, including the clip associations,
+then ran SQLite foreign key and quick checks. Use the SHA-256 of the exact
+`header.json` bytes followed by `index.bin` for the replay fingerprints
+below. These identify the header and index. They do not cover frame payloads.
+
+- Bryant decision `gms:01M684AR57ZPDAHJKC6ZTABDS8` names run
+  `7ef484b6-8ada-4d17-a649-2eb40b24f321` on clip
+  `dcc58069-fd30-460d-b629-88823e4b97d7`. Frame timestamps span
+  `1788471697854391330`–`1788471787821846330` ns. The fingerprint is
+  `b7f219ea0b7aca47189c2457bae26971c8392712228237da02ef66610920bc5a`.
+- North Point decision `gms:01M678THXY2V5KK866E61J4353` names run
+  `b08c0b6a-084c-46a7-a14a-f6b3ec7bd38b` on clip
+  `1eb2cb1f-1e21-4efa-a114-794f375ed02c`. Frame timestamps span
+  `1788375274547966330`–`1788375364522197330` ns. The fingerprint is
+  `9d4f609f8785972520ff669480a0456387d443173c31f74e38baa3decc7836a4`.
+- The control on the same Bryant clip is
+  `9f4a5f41-ec66-4a24-9b50-7a432146209f`, with 13,625 rotations from
+  `1788471637854069330` to `1788473000171311300` ns. Its fingerprint is
+  `0b8c3b3c8cd5a54d08da6059ca76152eb938187796442ffb494e6b9df2963614`.
+
+Both full-frame sources record build `ab787541c3cd9bfb2ac08422f88867caea3d1fed`
+and configuration SHA-256
+`ba9d319f60138b520b4eace9bc1eef26e7c45589c5781f2b7a1bbcf92e1c2d56`.
+Keep the 90-second placement evidence separate from traffic counts for
+the complete observation.
 
 ## Three recordings with no saved crossings on 30 December 2026
 
@@ -2692,6 +2867,104 @@ at cell **808580d49**. The saved feature is **gms:01M9V4NG31HF6AQNMYX2VQKZ20**, 
 **gms:01M9V4NG39DA6Q7J85HYVMX0NM**. Fresh native and GeoJSON readback matched.
 The surface moved less than 0.001 m horizontally. The standard player rendered
 one eight-stripe mesh.
+
+### Did a clear interval expose both inland crossings at Bryant?
+
+**Use a different sightline for the ends nearest west Bryant.** The first three
+northwest and first two southeast search bands received no near-road points
+in the whole 22 min 42 s recording. On adjacent beams the scanner could see
+the far pavement. A longer sample from the same position cannot recover
+points missing from this recording.
+
+The test covers the two **inland** groups, separate from the three saved
+crossings. Number positions from west Bryant towards the rail median.
+Each cell counts individual returns in the search band. The last two
+columns count distinct one-second intervals with a near-road return in
+each end band. Repeated hits on one laser trace can leave most of a stripe
+unsampled.
+
+| Approach |  Position | Returns | Seconds at the first end | Seconds at the second end |
+| -------- | --------: | ------: | -----------------------: | ------------------------: |
+| NW       | 1–3, each |       0 |                        0 |                         0 |
+| NW       |         4 |  36,456 |                       16 |                     1,113 |
+| NW       |         5 |  40,199 |                      269 |                        47 |
+| NW       |         6 |  66,327 |                    1,045 |                        38 |
+| NW       |         7 |  69,581 |                      503 |                     1,136 |
+| NW       |         8 |  44,049 |                        4 |                        16 |
+| NW       |         9 |  54,927 |                       20 |                         4 |
+| NW       |        10 |  36,914 |                      228 |                         7 |
+| SE       | 1–2, each |       0 |                        0 |                         0 |
+| SE       |         3 | 277,135 |                        0 |                     1,362 |
+| SE       |         4 | 189,525 |                       24 |                        32 |
+| SE       |         5 | 167,587 |                       23 |                     1,341 |
+| SE       |         6 | 186,185 |                    1,336 |                        10 |
+
+I checked what stopped the beams in 46 half-second windows, starting at
+10 s and then every 30 s. For channels 22–25 at azimuths from 173° to
+178°, all 21,940 nonzero ranges ended within 12.512 m. The median was
+10.548 m. For channels 31–35 from 174° to 179°, all 28,643 nonzero ranges
+ended within 11.416 m, with a 5.528 m median. The respective controls at
+180–184° and 182–186° reached beyond 13 m in **every** window. Use corrected
+sensor azimuths and exclude the upper bound. This supports persistent
+occlusion. The ranges alone do not identify what blocked the view.
+
+The airborne evidence helps identify where to look. At northwest positions
+1–3 the April 2023 3DEP centre medians exceeded those of the adjacent gaps by
+14,831, 18,471 and 15,748 intensity units. The two passes of the
+[2025 airborne survey](#september-2025-airborne-reference-check)
+each gave positive contrasts over 10,000 at all three. At southeast position
+3 the differences were only 2,025, 506 and 2,472 respectively. This position
+had pavement returns in every roadside second, with median intensity 37 of 255. Check whether a complete stripe remains here. Compare contrasts within
+a source. The instruments have different scales.
+
+Widening the bands to 0.375 m either side and including the adjoining ends
+still left the first three northwest positions and the first southeast
+one empty. The second southeast position gained 201 returns. Moving the
+original bands 0.25 m towards the rail median instead gave two returns at
+northwest position 3 and 42,722 at southeast position 2. Treat the southeast
+edge as sensitive to placement. Verify both transverse limits, the join
+to west Bryant and the rail-side terminals from a clear side view. Preserve
+the intervening rail area. No inland paint was saved.
+
+#### Repeating the Bryant sightline check
+
+Use the [full capture and placement](#bryant-full-rate-release-check).
+I read 2,452,453 Pandar40P packets from the first host timestamp
+`1788471637854124000` ns. The last packet was 1,362.416740 s later.
+Use the angle and firetime corrections from
+`28c5a56776baef59ef48ff804607ef88d405aa92` and the RPM in each packet.
+Store grid coordinates, residual heights and elapsed seconds from that
+first timestamp in single precision before counting. Use the saved
+sensor-to-site matrix from the placement file (SHA-256
+`68d8c0e226f3e79a9e4bfd9bfe596ea892b9d96d62787f06ca07fc6e042fd5c0`).
+Interpolate the 1 m ground grid bilinearly from its stated origin, with
+no half-cell shift (SHA-256
+`cb182461351e462386f885cec8285c86dee9ea9aa6b770cfc882cce038b86334`).
+Keep returns within 0.15 m vertically. The wider check used less than 0.18 m.
+
+Use the February crop grid at 0.25 m per pixel. Its corner is at
+(553844.743511321, 4182430.166057896) m in EPSG:6339. In site east and
+north metres the corner is (−45.087812862, 57.270849218). Add
+(0.250085856, −0.001636940) per column and (−0.001636930, −0.250085867)
+per row. Retain fractional pixels. Convert the two search frames below to
+grid coordinates by adding u times the first vector and v times the second
+to the stated origin. These are sampling positions only.
+
+| Approach | Origin         | First vector | Second vector | u positions                                              |
+| -------- | -------------- | ------------ | ------------- | -------------------------------------------------------- |
+| NW       | (142, 183)     | (1, 0.03774) | (−0.077, 1)   | 0.25, 6.5, 12.75, 18.25, 25, 31.75, 39, 45.25, 51, 56.25 |
+| SE       | (142.5, 271.3) | (1, 0.05)    | (−0.054, 1)   | 0.5, 6.25, 13, 20, 26.75, 32.5                           |
+
+Use absolute u offsets below 0.92, with v between 2 and 25. The two ends
+occupy the first and last 1.4 pixels. The wider check used v from −1 to 28.
+For the airborne contrast test use the same centre bands and compare the
+pooled adjacent strips with absolute u offset between 2.2 and 3.3. Use
+positive-intensity 3DEP class 2 returns with flag mask 12 clear and
+unwithheld class 2 returns from
+`20250831_01531128`, sources 2247 and 2248 separately. The bounded cut has
+SHA-256 `d088d2b47bd5427a6ce4e22455b334983631e628f1887621a038d752055d19b9`.
+Correct the latter two by +0.280 m east and −0.427 m north in the site
+frame, keeping NAVD88 heights. Use the same ground band throughout.
 
 ## Embarcadero–Broadway southeast bay-side span
 

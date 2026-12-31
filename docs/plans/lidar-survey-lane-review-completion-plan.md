@@ -59,6 +59,7 @@ The [seven-stripe preview](../lidar/operations/survey-crosswalk-inventory.md#wha
 uses the published transform for comparison only.
 
 Run [the lane source check](../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
+and [compare the stripe ends](../lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
 before refreshing street geometry. Reconcile missing lanes with the saved reviews
 and check the original recording windows. At California–Steiner all six paths
 include the last 14 frames. Compare the [two drives past the stations](../lidar/operations/california-steiner-station-sightlines.md)
@@ -71,7 +72,11 @@ support the measured position. Keep the other three approaches pending.
 
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
-before approving any of the ten proposals. At North Point use the
+before approving any of the ten proposals. [Open the run named by the
+decision](../lidar/operations/survey-crosswalk-inventory.md#which-recording-does-the-saved-decision-name)
+when checking the pose. At Bryant, a second view must cover the
+[inland ends](../lidar/operations/survey-crosswalk-inventory.md#did-a-clear-interval-expose-both-inland-crossings-at-bryant)
+nearest the west crossing. At North Point use the
 [drive and fixed recording](../lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
 to distinguish the transient returns from the stationary frontage.
 

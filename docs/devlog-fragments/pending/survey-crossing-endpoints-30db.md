@@ -1,0 +1,1 @@
+- [Compared all 398 published stripe ends](../../lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint) with the paint in Gerardus. The largest difference was 0.713 mm in the scene’s own frame. Swapping the placement at Marina would shift some ends by over a metre. Kept five further spans off the public map.

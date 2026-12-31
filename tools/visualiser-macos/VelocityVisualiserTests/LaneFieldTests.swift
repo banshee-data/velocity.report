@@ -415,6 +415,21 @@ private let trafficSite = AlignmentSite(
         #expect(service.laneFieldUploads.isEmpty)
     }
 
+    @Test func aRunChangeBlocksSendingThePreviousFieldEvenWithinOneClip() async throws {
+        let (painter, service, _, _) = try await trafficPainter()
+        let traffic = painter.traffic
+        await traffic.load(runID: "run-1")
+        painter.alignment.noteLoadedRun(
+            fullFrames: true, captureRef: trafficSite.clipID, runID: "run-2")
+        #expect(painter.alignment.acceptedRecord != nil)
+        #expect(traffic.sendBlocker(pendingSave: false)?.contains("different run") == true)
+        await traffic.send(pendingSave: false)
+        #expect(service.laneFieldUploads.isEmpty)
+        painter.alignment.noteLoadedRun(
+            fullFrames: true, captureRef: trafficSite.clipID, runID: "run-1")
+        #expect(traffic.sendBlocker(pendingSave: false) == nil)
+    }
+
     @Test func sendIsBlockedWithoutAnAcceptedPose() async throws {
         let (painter, service, _, _) = try await trafficPainter(accepted: .rejected)
         await painter.traffic.load(runID: "run-1")

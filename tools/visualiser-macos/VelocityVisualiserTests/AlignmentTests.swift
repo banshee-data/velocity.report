@@ -2505,6 +2505,53 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         #expect(service.uploadedHeaders.isEmpty)
     }
 
+    @Test func explicitSavedPoseCanNameTheLoadedRunWithinAClip() async throws {
+        let suite = "alignment-run-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (session, service, clipRecord) = await switchToSavedSite(defaults: defaults)
+        let site = try #require(session.site)
+        let key = AlignmentSession.preferredScanKey(site)
+        var original = clipRecord
+        original.recordID = "first-run-decision"
+        original.scanID = "first-run-scan"
+        original.captureRef = "first-run"
+        var interval = original
+        interval.captureRef = "first-run#f9-108"
+        interval.recordID = "interval-decision"
+        interval.scanID = "interval-scan"
+        service.records = [clipRecord, original, interval]
+        await session.loadRecords()
+        session.noteLoadedRun(fullFrames: true, captureRef: site.clipID, runID: "first-run")
+        await session.openRecord(interval)
+        #expect(session.drawnRecord?.recordID == interval.recordID)
+        #expect(session.acceptedRecord == nil)
+        await session.openRecord(original)
+        #expect(session.acceptedRecord?.recordID == original.recordID)
+        // This run-specific decision must not become the default for the clip.
+        #expect(defaults.string(forKey: key) == nil)
+
+        session.noteLoadedRun(fullFrames: true, captureRef: site.clipID, runID: "first-run-extra")
+        #expect(session.acceptedRecord == nil)
+        await session.openRecord(clipRecord)
+        #expect(session.acceptedRecord?.recordID == clipRecord.recordID)
+        await session.openRecord(original)
+        #expect(session.acceptedRecord == nil)
+        session.noteLoadedRun(fullFrames: true, captureRef: site.clipID, runID: "first-run")
+        #expect(session.acceptedRecord?.recordID == original.recordID)
+        #expect(defaults.string(forKey: key) == clipRecord.scanID)
+        session.captureChanged()
+        #expect(session.acceptedRecord == nil)
+        session.noteLoadedRun(fullFrames: true, captureRef: site.clipID, runID: "first-run")
+        var withdrawn = original
+        withdrawn.recordID = "withdrawn"
+        withdrawn.state = .rejected
+        service.records = [clipRecord, original, withdrawn]
+        await session.loadRecords()
+        #expect(session.acceptedRecord == nil)
+        #expect(service.uploadedHeaders.isEmpty)
+    }
+
     @Test func openingTheSameDecisionWithUnavailableFacadeMeasurements() async throws {
         let (session, service, saved) = await switchToSavedSite()
         var initial = saved
