@@ -1867,6 +1867,153 @@ east (`5VQKDTK`) nor Bush west (`Y0D5AB2`) had a passing end. This
 checks coverage at the candidate boundaries without assigning a line
 width. A failed test leaves paint uncertain.
 
+### How many stripes cross the east side at Lyon and Baker?
+
+**Recheck twelve positions at Lyon and eleven at Baker.** At Lyon the two
+east rectangles sit side by side along the same run of stripes. The space
+between them also has twelve bright peaks. Counting the two proposals as
+separate crossings would double-count most of the paint. At Baker look
+south of the ten proposed stripes. An eleventh peak sits 1.175 m outside
+the rectangle. Neither count settles the endpoints or the registration.
+
+On December 31, 2026 I reopened the original California run in
+VelocityVisualiser at `d9d7944d48c878c0ba56cc993f6bfe47f9fd966f`.
+Street Painter showed Arrow decision `gms:01M64Y5S3BNZTY2CTTQJW155PV` for
+`d10fba15-aeab-445b-88b6-5e8d9fb6e895#f144-243` in comparison mode.
+At 19 seconds the view showed 71,085 registered points. I panned over both
+junctions, switching the 3DEP layer off to separate it from the recording.
+The recording field returned 30 tracks. VV showed three medium lane
+proposals, no high ones and no saved street marks. I left the pose and
+street layer unchanged.
+
+#### Which ends could the scanner reach?
+
+I checked all 2,253,780 matching Pandar40P packets in the original capture.
+The first packet was at 1788298401213380000 ns. The last followed
+1,252.118384 s later. The largest forward gap was 13.078 ms with no reversals.
+Use the [California packet and replay hashes](#matching-the-eleven-archived-replays-to-the-web)
+and [site inputs for 808580cb7](#inputs-for-the-eight-recordings). Apply the
+Pandar angle and firing corrections at packet RPM and the published
+sensor-to-site matrix. In 40 m squares centred at (−70, −15) and (74, 8) m
+east and north, 5,222,662 and 374 returns respectively fell within 0.20 m
+of bilinear ground. Those whole-file counts include the
+[late movement](survey-end-motion.md). Do not use the moving interval to place paint.
+
+For the table take the first 1,220 s from the first packet in consecutive
+five-second bins. Split at 610 s to keep whole bins before the earlier
+1,228.719 s cut. Centre the proposed pitch in each rectangle. Test the
+first and last 0.35 m inside each stripe at the supplied bar width. Count a
+stripe only if **both ends** have returns within 0.15 m of ground in three
+or more bins in **each** half. Bright requires intensity at least 80.
+
+The beam column tests whether the scanner could sample both ends even with
+an empty road. At 1 cm cell centres in each end, solve for the height of
+each calibrated beam at that horizontal position under the fixed rotation.
+Allow any azimuth. Count the bar if each end has at least one beam within
+0.15 m of ground somewhere on that grid. This ignores masking, beam spread
+and the actual azimuth steps. It cannot certify a clear view.
+
+| Approach                 | Proposal suffix | Proposed bars | Beam reaches both | Repeated returns | Repeated bright |
+| ------------------------ | --------------- | ------------: | ----------------: | ---------------: | --------------: |
+| Lyon north               | `DACC4F8`       |             7 |                 0 |                0 |               0 |
+| Lyon east, western strip | `T2FXH5N`       |            11 |                 5 |                0 |               0 |
+| Lyon east, eastern strip | `16H8MJF`       |            12 |                 9 |                0 |               0 |
+| Lyon south               | `9RFZ5JE`       |             7 |                 2 |                0 |               0 |
+| Lyon west                | `K9N4T5P`       |            12 |                 4 |                1 |               0 |
+| Baker north              | `4RK862G`       |             7 |                 0 |                0 |               0 |
+| Baker east               | `F1Q2A1C`       |            10 |                 0 |                0 |               0 |
+| Baker south              | `J30RRDT`       |             7 |                 1 |                0 |               0 |
+| Baker west               | `2G9688Z`       |            11 |                 0 |                0 |               0 |
+
+Even at 0.20 m the bright count stayed zero, including when I used the
+whole file and split at half the replay duration. At Baker east the nearest
+beam missed the sampled end surfaces by at least 0.964 m vertically. At
+Baker north the minimum was 0.477 m. Waiting longer at the same pose would
+still leave these gaps.
+
+#### Why the east counts differ
+
+Use metres in the proposal frame. From corner zero measure distance along
+the edge to corner three, towards the north. Measure across it towards
+corner one. In `T2FXH5N` coordinates the first strip ends at 1.589 m and
+the second starts between 3.154 and 3.356 m. Sample across 1.8–3.0 m,
+entirely between the strips. At Baker use 0.10–4.67 m across `F1Q2A1C`.
+
+Use class 2 returns in the local 3DEP bundle within 0.20 m of ground.
+Apply the same aerial flags mask as in the wall check below.
+Count intensities of at least 37,500 in 5 cm bins from 2 m before to 2 m
+after each rectangle. Smooth with a Gaussian of standard deviation 2.5
+bins. Require peaks at least 1 m apart, with height and prominence at
+least 25% and 15% of the maximum. At Lyon inspect 0–17 m along the gap.
+At Baker keep both extensions. Thresholds of 35,000 and 40,000 gave the
+same counts. In the gap each peak had at least 43 ground samples within
+0.20 m of its centre. The smallest median intensity advantage over strips
+0.60–0.80 m either side was 14,202. Baker's extra peak had 161 samples
+and a median advantage of 19,646.
+
+For the [NOAA crops](#sources-and-review-method), project site coordinates
+from NAD83(2011) to UTM zone 10N, EPSG 6339. Sample bilinear mean RGB at
+the same bin centres every 0.10 m across the strip. Average across it and
+look for peaks 1 m apart with prominence 12 on the 0–255 scale. Take
+0–18 m at Lyon, excluding a separate southern response. Compare peaks
+in order only where the counts agree.
+
+| East crossing | 3DEP positions | Pitch range (m) | 2022 peaks | February 2025 peaks | 2025 minus 3DEP along the crossing (m) |
+| ------------- | -------------: | --------------: | ---------: | ------------------: | -------------------------------------- |
+| Lyon gap      |             12 |       1.25–1.60 |         12 |                  12 | +0.90 to +1.05                         |
+| Baker         |             11 |       1.50–1.60 |          8 |                  11 | +0.85 to +1.00                         |
+
+The twelve Lyon centres in 2022 differed from 3DEP by +0.85 to +1.00 m.
+I applied no correction from stripes. The September 2025 NOAA 14673 tile
+index has no tile over either junction. Resolve the imagery offset on
+independent fixed points before fitting common widths or extrapolating
+through any island. Check the full west crossing at Lyon under the shadow.
+At Baker the seven north and seven south centres still need both ends.
+
+#### What distinguishes the saved position?
+
+I compared upright surfaces in the placed 0.20 m scan and 3DEP. Use the
+1.5 m site grid and a ball of radius 1.5 m around each occupied cell
+centre. Retain points 1.5–14 m above ground. Use scan points within 94 m
+east or west and 43 m north or south of the site origin. For airborne
+points take class 1 within 102 and 50 m respectively, elevations 59–86 m,
+requiring the aerial flags byte masked with 12 to equal zero. Require at least 15 scan or 32
+airborne points, 1.4 m vertical span, plane RMS at most 0.05 m, second
+principal spread at least 0.29 m and absolute vertical normal component
+at most 0.13. Match the nearest airborne patch centre within 1.5 m whose
+normal agrees within 7° up to sign. Measure absolute point-to-plane error.
+
+Of 59 scan patches, 21 had matches. All 21 fell within 0.20 m with p75
+of 0.042 m. **All 21 normals pointed mainly east or west.** Within 25 m
+of Lyon, 17 of 25 matched, with p75 of 0.035 m. At Baker there were no
+scan patches in that radius. The patches overlap. They cannot count as
+independent controls. Moving 1 m east or west or turning 3° either way
+about the scanner left no matches within tolerance. Moving 0.25 m north
+gave 24 and the same 0.042 m p75. Keep the
+[held-out ground check](#which-of-the-eight-placements-hold-up)
+and seek a perpendicular wall and a surveyed kerb on the opposite side
+at Lyon. At Baker take a closer view across the junction with both kerb
+returns and fixed controls. Do not move the survey to match paint.
+
+At [05:11](https://velocity.report/surveys/california-leon-baker/?debug=true&replay-source=published&replay-paused=1&replay-time=311.25#evidence)
+the two public lanes were visible. At [20:49](https://velocity.report/surveys/california-leon-baker/?debug=true&replay-source=published&replay-paused=1&replay-time=1249.15#evidence)
+the cluster beside the buildings remained in both overhead and oblique
+views with Google tiles. The fresh in-memory export reproduced all
+99,853 ground vertices and 198,685 triangles. Neither version had crossing
+paint. One building geometry differed. The fresh layer omitted both
+public lanes, each with a reviewed window. Keep the current files.
+
+| Additional input                                 | SHA-256                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| Original 900-frame VV excerpt, header then index | `1f327957fcbd87007ca2e7f1202a211cb2da64d291237daf53c4cb3281b36167` |
+| Placed scan, 37,184 XYZ triples                  | `0c8db6b5126011af2dcc27d5c6a80eaaddb6bd2a9e0fb9286b7baa35a80a11d5` |
+| Site aerial binary                               | `d50eccefc2f9b9702a6b10457d033f2fad227efa7f746101b67cb32ed4e1150a` |
+| Lyon 2022                                        | `71b1bb1719b7e9fc3f5f0351c07b0eb391bebfd91b7b96f580450dc336164c59` |
+| Lyon 2025                                        | `79d373cdda796fb63669fe539ec8512210db725b3aa107b36b4ba3016672e47a` |
+| Baker 2022                                       | `1a34a278ab196b819409b028d151d29cd582b387d581c2711a43db89d2097bba` |
+| Baker 2025                                       | `269d818da448e45704df237e881cb8925757ea82dc8b06013d9ad4bf45fd88af` |
+| NOAA 14673 tile index                            | `8953b7eba276c3940c9ed0712953b072813adcf85731f2ca0dfb4e3bde4c1a5d` |
+
 ### Inputs for the eight recordings
 
 These SHA-256 digests accompany the
@@ -1987,8 +2134,8 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                 | Independently check the manual placement.                                                                                                                                                        |
 | Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.       | Neither tested start placed the Dec 9 recording reliably. Recover setup controls and check both street grades.                                                                                   |
 | Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                    | Check the shadowed limits and the accepted manual placement.                                                                                                                                     |
-| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                 | Cross-source stripe comparisons are available. Independently check the manual pose at this node.                                                                                                 |
-| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                         | N and S each match seven stripe centres within 0.25 m before photo correction. The accepted pose had façade and hypothesis-separation failures on its automatic receipt.                         |
+| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                 | Cross-source stripe comparisons are available. Check the [twelve east positions](#how-many-stripes-cross-the-east-side-at-lyon-and-baker) and add perpendicular control.                         |
+| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                         | N and S each match seven centres within 0.25 m. Check the [extra east stripe](#how-many-stripes-cross-the-east-side-at-lyon-and-baker) and the failed façade and separation checks.              |
 | California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                               | South saved. Check the [other ends](#what-do-the-californiasteiner-drives-add) and low frontages.                                                                                                |
 | Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                        | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                                        |
 | Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                 | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node.                |
