@@ -955,11 +955,15 @@ is deep and 0.35–2.50 m above interpolated local ground.
 | Northwest `0105430` |    2,808 | 238,429 | 179,159 | 112,617 |                           2,640 |               2,590 |              4.243 |
 | Southwest `0036821` |    1,148 | 289,342 | 244,360 | 228,407 |                           1,113 |               1,097 |              3.992 |
 | `0014941`           |       55 |   2,401 |       0 |       0 |                               0 |                   0 |              0.013 |
-| `0018009`           |        3 |   1,688 |      20 |      17 |                               2 |                   0 |              0.777 |
+| `0018009`           |        3 |   1,688 |      20 |      17 |                               2 |                   2 |              0.777 |
 | Total               |    4,014 | 531,860 | 423,539 | 341,041 |                           3,755 |               3,689 |                    |
 
-Excluding frames from 80749 removes two observations of `37w` and three
-of `395`. The earlier limit at 80711 gives the same result for these hits.
+The two observations at `0018009` with at least five low members both
+belong to `37w`. They contain ten and seven low members at source frames
+80755 and 80756 (VV frames 13,148 and 13,149). Excluding frames from 80749
+removes both observations and three of `395`. This leaves 341,009 low
+members and 3,685 observations with at least five. The earlier limit at
+80711 gives the same result for these hits.
 Of the 4,009 remaining observations, 3,750 have deep members. Even setting
 aside the three narrow northwest tracks leaves 1,403 of 1,662 with deep
 members. The 55 hits at `0014941` include one point just 13 mm inside the
