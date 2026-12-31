@@ -424,6 +424,7 @@ replay hashes and part starts. Missing ground at a stripe vertex prevents displa
 These checks catch accidental substitutions. They cannot authenticate a pasted
 receipt or establish the physical fit. Keep the receipt local and check the
 [independent evidence](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes)
+and [compare stripe endpoints](../../docs/lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
 before publication.
 
 ### Placement in the city

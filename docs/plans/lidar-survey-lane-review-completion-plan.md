@@ -59,6 +59,7 @@ The [seven-stripe preview](../lidar/operations/survey-crosswalk-inventory.md#wha
 uses the published transform for comparison only.
 
 Run [the lane source check](../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
+and [compare the stripe ends](../lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
 before refreshing street geometry. Reconcile missing lanes with the saved reviews
 and check the original recording windows. At California–Steiner all six paths
 include the last 14 frames. Compare the [two drives past the stations](../lidar/operations/california-steiner-station-sightlines.md)

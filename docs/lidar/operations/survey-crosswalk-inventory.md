@@ -412,6 +412,102 @@ leaves the low corner of parcel `SF0540018` unresolved. The [same 61 directions]
 reached beyond the mapped frontage both before and after the event.
 Compare the low frontage with the surface above 2.5 m on site.
 
+### Do the exported stripe ends match the saved paint?
+
+**Keep Marina’s two historical crossings paired with their published placement.**
+Changing just the placement would move their stripe ends by 0.917 to 1.154 m
+in the sensor plane. With each scene’s own placement, all 398 published
+ends agree with the saved paint to within 0.713 mm. This measures the
+conversion to web coordinates. The physical position of a kerb, the
+road height and clearance from a building need separate evidence.
+
+On 31 December 2026 I compared the 27 public surveys with Arrow. The eight
+sites showing paint had 24 spans and 198 stripes. One stripe at Laguna–Eddy
+has two pieces. Four more sites had five spans with 43 stripes in Gerardus
+only. I generated their coordinates in memory and kept them off the website.
+The two unplaced recordings have no public placement to test.
+
+Each column of distances uses the same sensor coordinates. **Public** uses
+the matrix served with the scene. **Arrow** uses the current pose of the
+scan named by the mark. The held rows show what would happen if we copied
+the generated paint into the existing public scene. No such copy was made.
+
+| Survey               | Display    | Ends | Public median (mm) | Public max (mm) | Arrow max (mm) |
+| -------------------- | ---------- | ---: | -----------------: | --------------: | -------------: |
+| Embarcadero–Bryant   | Public     |   42 |              0.401 |           0.602 |          0.581 |
+| Embarcadero–Broadway | Public     |   56 |              0.367 |           0.633 |          0.634 |
+| Embarcadero–Folsom   | Public     |   58 |              0.392 |           0.656 |          0.616 |
+| Hyde–O’Farrell       | Public     |   52 |              0.413 |           0.675 |          0.645 |
+| Laguna–Eddy          | Public     |   58 |              0.426 |           0.650 |          0.664 |
+| Lombard–Laguna       | Public     |   80 |              0.393 |           0.713 |          0.674 |
+| Marina–Broderick     | Historical |   38 |              0.419 |           0.507 |      1,154.017 |
+| Scott–Clay           | Pre-bump   |   14 |              0.414 |           0.660 |          0.660 |
+| Columbus–North Point | Held       |   42 |              0.378 |           0.602 |          0.604 |
+| Lombard–Broderick    | Held       |   16 |              0.372 |           0.603 |          0.577 |
+| California–Steiner   | Held       |   14 |             12.663 |          13.109 |          0.672 |
+| Polk–Jackson         | Held       |   14 |             47.140 |          47.407 |          0.671 |
+
+Rounding at this scale cannot explain the
+[North Point frontage overlap](bryant-lanes-and-frontage-review.md#what-hid-the-north-point-track)
+or the [height difference at Lombard–Broderick](#does-a-tilt-explain-the-low-southern-crossing).
+For California and Polk, keep both
+[placements](#six-differences-in-placement-records-or-models) in the review.
+The smallest differences in the public frame were 12.196 mm at California
+and 46.567 mm at Polk. These distances alone cannot select the better placement.
+
+#### Which reference changed?
+
+The [recording check](#which-recording-does-the-saved-decision-name)
+found six references that differed from plain run and clip IDs. Five
+identify [specific frame intervals](accumulated-scan-ground-review.md#what-did-vv-reopen).
+I matched the parent recordings and retained the intervals. The sixth names
+Scott’s pre-bump capture only.
+
+I compared the first record per scan in Arrow’s `ListRegistrationRecords`
+with `GetSiteModel` and `GetSite`. All 29 decisions agreed with their
+model on scan, record, capture, state and pose. The frame definitions
+agreed with the current sites, including the origins and datums. **Twenty-five
+decisions name earlier bundles.** Their review dates precede preparation
+of the current bundles. The sources or hashes for aerial points, kerbs and
+footprints changed at Bryant, North Point and Lombard–Broderick.
+A change in the source list or its hashes cannot tell us whether a specific
+kerb moved. Check control points against the bundle used for the export.
+
+#### Repeating the endpoint comparison
+
+Use `28c5a56776baef59ef48ff804607ef88d405aa92`. The live
+`placement.json` and compressed vectors matched that revision byte for byte
+at all 27 sites. The [saved revisions](#saved-revisions-and-public-paint)
+identify eight sets of marks. Use the additional revisions recorded below
+for Laguna–Eddy, Scott–Clay and California–Steiner. At Polk–Jackson I read
+`gms:01MB5PSNC2M74GZBWFSS2Y6NFK`. For Marina use
+`marina-review-geometry.js` with SHA-256
+`e47cf7088e06e90207a6772898bd7529643c64fefd2f9d934c24511c1c31595c`.
+The module’s two arrays matched the historical output exactly.
+
+1. Read `ListStreetUse` and `GetSiteModel` on Arrow. Bind each crossing to
+   its scan and decision. Use the historical replay reference at Marina.
+   Compare the standard arrays by feature and revision with
+   `scene-vectors.py` using `--crosswalks-only` and that scan. Check widths,
+   order and piece counts before comparing coordinates.
+2. Independently expand `crosswalk_pattern_enu_v1` in site metres. At each
+   zero-based position add the index times `step` to `first`. Skip omitted
+   positions. Add the appropriate fraction of `span` for each end, starting
+   at zero and finishing at one. For an interruption also use both break
+   fractions in order. North Point keeps its blank and Laguna keeps its gap.
+3. For each XYZ end subtract the placement translation. Solve the 3 × 3
+   rotation system for sensor XYZ. For Arrow use the rotation quaternion
+   in XYZW order and the translation in metres. For the public scene use
+   the upper three rows of `sensor_to_site.matrix`. Compare XY with the
+   corresponding end in `paint` by Euclidean distance. Take the median
+   and maximum across all ends at that site before rounding.
+
+I also repeated the calculation with `pattern_strokes` and the transposed
+rotation. Both methods gave the same public maximum of 0.713 mm.
+The web coordinates are rounded to millimetres and the public placement
+has finite precision. Keep the exact matrix check for previews even if an
+offset looks small on screen.
+
 ### What was visible in the browser?
 
 I opened all 27 public surveys in Aerial and Overhead with Google imagery on.
