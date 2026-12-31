@@ -898,8 +898,11 @@ struct AlignmentRow: View {
 enum AlignmentFormat {
     /// Time and rounded position can coincide across captures of a site.
     static func recordIdentity(_ record: Gerardus_Align_V1alpha1_RegistrationRecord) -> String {
-        let capture = record.captureRef.isEmpty ? "unknown" : String(record.captureRef.prefix(8))
-        return "Decision \(record.recordID.suffix(8)) · Capture \(capture)"
+        let scope = LaneSteps.frameScope(record.captureRef)
+        let name = scope?.run ?? record.captureRef
+        let capture = name.isEmpty ? "unknown" : String(name.prefix(8))
+        let label = "Decision \(record.recordID.suffix(8)) · Capture \(capture)"
+        return scope.map { "\(label) · \($0.label)" } ?? label
     }
 
     /// "ground p95 0.18 m · facade p75 0.16 m · slope 0.0001 · inliers 82 %".

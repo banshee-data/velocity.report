@@ -43,6 +43,7 @@ struct LaneStepsInput: Equatable, Sendable {
     var serverSupportsFields = true
     var poseAccepted = false
     var drawnDecision: String?
+    var drawnCaptureRef: String?
     var runID: String?
     /// The run whose recording the server is replaying, when no run is open.
     var replayRunID: String?
@@ -68,11 +69,29 @@ enum LaneSteps {
     static let mediumTracks = 10
     static let highTracks = 30
 
+    /// Display only. A range from FrameAccumulator never establishes run identity.
+    static func frameScope(_ captureRef: String?) -> (run: String, label: String)? {
+        guard let parts = captureRef?.components(separatedBy: "#f"), parts.count == 2,
+            !parts[0].isEmpty
+        else { return nil }
+        let bounds = parts[1].split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2, let first = UInt64(bounds[0]), let last = UInt64(bounds[1]),
+            first <= last, parts[1] == "\(first)-\(last)"
+        else { return nil }
+        return (parts[0], "scan #f\(parts[1])")
+    }
+
+    static let wholeRecordingHint =
+        "VRLOG scan indices start at 0, the timeline at F1. To send the lane field, choose a current accepted decision for the whole recording in Records."
+
     static func steps(_ s: LaneStepsInput) -> [LaneStep] {
         var out: [LaneStep] = []
         if s.poseAccepted {
             out.append(
                 step(.pose, true, "Pose accepted", "The field and the lanes are placed by it."))
+        } else if let decision = s.drawnDecision, frameScope(s.drawnCaptureRef) != nil {
+            out.append(
+                step(.pose, false, "Comparing a saved pose", "\(decision). \(wholeRecordingHint)"))
         } else if let decision = s.drawnDecision {
             out.append(
                 step(

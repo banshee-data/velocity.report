@@ -2516,9 +2516,16 @@ final class FakeOverlaySink: ReferenceOverlaySink {
         original.recordID = "first-run-decision"
         original.scanID = "first-run-scan"
         original.captureRef = "first-run"
-        service.records = [clipRecord, original]
+        var interval = original
+        interval.captureRef = "first-run#f9-108"
+        interval.recordID = "interval-decision"
+        interval.scanID = "interval-scan"
+        service.records = [clipRecord, original, interval]
         await session.loadRecords()
         session.noteLoadedRun(fullFrames: true, captureRef: site.clipID, runID: "first-run")
+        await session.openRecord(interval)
+        #expect(session.drawnRecord?.recordID == interval.recordID)
+        #expect(session.acceptedRecord == nil)
         await session.openRecord(original)
         #expect(session.acceptedRecord?.recordID == original.recordID)
         // This run-specific decision must not become the default for the clip.

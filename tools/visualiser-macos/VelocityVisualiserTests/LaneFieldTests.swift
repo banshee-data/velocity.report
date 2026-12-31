@@ -400,6 +400,21 @@ private let trafficSite = AlignmentSite(
         #expect(traffic.sendBlocker(pendingSave: false) == nil)
     }
 
+    @Test func comparingAnIntervalDoesNotEnableSendingTheWholeField() async throws {
+        let (painter, service, _, _) = try await trafficPainter {
+            $0.records[0].captureRef = "run-1#f9-108"
+        }
+        painter.alignment.noteLoadedRun(fullFrames: true, captureRef: "run-1")
+        painter.alignment.showRecord(try #require(service.records.first), rememberSelection: false)
+        await painter.traffic.load(runID: "run-1")
+        #expect(painter.alignment.drawnRecord?.captureRef == "run-1#f9-108")
+        #expect(painter.alignment.acceptedRecord == nil)
+        let reason = try #require(painter.traffic.sendBlocker(pendingSave: false))
+        #expect(reason.contains("scan #f9-108"))
+        await painter.traffic.send(pendingSave: false)
+        #expect(service.laneFieldUploads.isEmpty)
+    }
+
     @Test func aRunChangeBlocksSendingThePreviousFieldEvenWithinOneClip() async throws {
         let (painter, service, _, _) = try await trafficPainter()
         let traffic = painter.traffic
