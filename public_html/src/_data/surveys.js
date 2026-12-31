@@ -315,6 +315,9 @@ function loadRecording(
     build: source.build_version ?? null,
     tuningHash: header?.tuning_hash ?? null,
     sourceSha256: header?.source_vrlog_sha256 ?? null,
+    ...(header?.whole_tracks && {
+      wholeTracksBeforeNs: header.whole_tracks.end_exclusive_ns,
+    }),
     generatedAt: header?.generated_at ?? null,
     assetsUrl: url,
     files: publishedFiles(dir, url),

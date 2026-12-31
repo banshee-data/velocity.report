@@ -26,13 +26,11 @@ neighbouring markings. A proposal count cannot establish coverage.
 
 On 30 December 2026, Arrow returned **28 saved crossing spans with 234 stripes
 across eleven sites**. The other 18 surveys have no saved crossing. The
-web export now carries **20 spans with 170 stripes** at seven sites, including
-[the Scott–Clay north crossing](#does-the-rendered-north-crossing-fit-the-recording).
-Eight spans with 64 stripes remain off the map.
-North Point and Lombard–Broderick need frontage checks. Laguna–Eddy needs
-a [shorter export and lane review](survey-end-motion.md#which-part-of-laguna-can-we-use).
-The [local player](survey-end-motion.md#what-changes-in-the-shorter-laguna-player)
-retains the eastbound path and shows all four crossings. The
+web export now carries **24 spans with 198 stripes at eight sites**, including
+[the Scott–Clay north crossing](#does-the-rendered-north-crossing-fit-the-recording)
+and [all four at Laguna–Eddy](survey-end-motion.md#what-did-the-regenerated-site-show).
+Four spans with 36 stripes remain off the map. Columbus–North Point and
+Lombard–Broderick need frontage checks. The
 [27 background comparisons](survey-end-motion.md#can-we-keep-the-published-background)
 found matching points even where the replay fingerprints differed.
 California–Steiner needs a stable interval and a
@@ -49,7 +47,7 @@ All 28 saved spans now have [two survey-only views](#what-does-the-southern-cali
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.                                    |
 | Embarcadero–Broadway |           3 |      7 + 9 + 12 | Verify the northwest bay-side and southeast inland spans and the rail and path boundaries.                                   |
 | Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                                                         |
-| Laguna–Eddy          |           4 |   7 + 7 + 7 + 7 | [All four saved](#saving-the-four-crossings-on-arrow). Resolve the recording end.                                            |
+| Laguna–Eddy          |           4 |   7 + 7 + 7 + 7 | [Four in the shorter replay](survey-end-motion.md#what-did-the-regenerated-site-show). The south stripe retains its gap.     |
 | California–Steiner   |           1 |               7 | [South saved](#what-do-the-californiasteiner-drives-add). Check the other ends and motion.                                   |
 | Scott–Clay           |           1 |               7 | [North in web export](#does-the-rendered-north-crossing-fit-the-recording). Verify east and south ends and the western kerb. |
 
@@ -58,7 +56,7 @@ vector files matched main at `73b36633b102fc82082e5d8134d4a1300f7d3eee`
 before adding Scott's northern span.
 Fresh exports matched the saved feature and row IDs on all eleven sites.
 Laguna's split stripe counts once, giving 235 painted pieces for 234
-stripes. The 18 spans in standard web arrays match Arrow. The two
+stripes. The 22 spans in standard web arrays match Arrow. The two
 remaining public spans use [Marina's historical overlay](#saved-revisions-and-public-paint).
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
@@ -1251,7 +1249,7 @@ cover the separate sites with paint.
 | [Marina–Webster–Beach](https://velocity.report/surveys/marina-webster-beach/?debug=true&replay-source=published&replay-paused=1&replay-time=864.5#evidence)     | `80858127f` | 05:30, 14:24   |       39,375 |                0 |               2 | Mid-block traffic is visible. Neither this view nor 330.4 s establishes both junctions.       |
 | [Embarcadero–Bay](https://velocity.report/surveys/embarcadero-bay/?debug=true&replay-source=published&replay-paused=1&replay-time=61.85#evidence)               | `808580f99` | 01:01, 07:55   |       54,957 |                3 |               3 | Through traffic is clear. The separate pier-side case needs its own sightline.                |
 | [Broadway–Franklin](https://velocity.report/surveys/broadway-franklin/?debug=true&replay-source=published&replay-paused=1&replay-time=1116.5#evidence)          | `808580c27` | 04:39, 18:36   |       32,580 |                9 |               5 | Lane arrows appear over a roof obliquely and on the road overhead. Check grade independently. |
-| [Laguna–Eddy](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=1310.35#evidence)                     | `808580bc5` | 08:20, 21:50   |       67,414 |                4 |               1 | Boxes break up across the frontage in the final second.                                       |
+| [Laguna–Eddy](https://github.com/banshee-data/velocity.report/tree/e014766d4b2d75db4d805d090d060c27596e7021/public_html/src/scenes/laguna-eddy/assets/part-000) | `808580bc5` | 08:20, 21:50   |       67,414 |                4 |               1 | Boxes break up across the frontage in the final second.                                       |
 | [1st–Mission](https://velocity.report/surveys/1st-mission/?debug=true&replay-source=published&replay-paused=1&replay-time=998.65#evidence)                      | `808580631` | 16:38, 00:59   |       52,681 |                5 |               4 | The through movement continues towards a dark overhead structure.                             |
 | [Franklin–McAllister](https://velocity.report/surveys/franklin-mcallister/?debug=true&replay-source=published&replay-paused=1&replay-time=1.46#evidence)        | `808580983` | 00:01, 07:45   |       37,392 |               12 |               6 | Several opening boxes lie at odd angles across the road under tree cover.                     |
 | [Bush–Powell](https://velocity.report/surveys/bush-powell/?debug=true&replay-source=published&replay-paused=1&replay-time=784.8#evidence)                       | `8085808c3` | 13:04, 11:55   |       43,791 |                5 |               5 | A box appears against a wall obliquely. The overhead view separates the two streets.          |
@@ -1588,7 +1586,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                      | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
 | Howard–6th · 23946000           | NE, NW, SE and SW show paint, with several ends in shadow.                                                                                     | Check both ends of the [northwest span](#northwest-howard-at-6th) and verify the manual placement.                                                                                               |
 | Hyde–O’Farrell · 25145000       | **North Hyde, south Hyde and west O’Farrell verified and saved.** East shows paint.                                                            | Locate the [short southern terminal](#east-ofarrell-at-hyde) and check its relationship to the other seven stripes.                                                                              |
-| Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | [Combined preview checked](#does-the-paint-clear-the-road-at-laguna). Recheck the shorter export and its lane window.                                                                            |
+| Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | [Four exported with the shorter replay](survey-end-motion.md#what-did-the-regenerated-site-show).                                                                                                |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                         | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                                              |
 | Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                            | All four spans cleared the full-rate footprint check.                                                                                                                                            |
 | Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access.  | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                                  |
@@ -4274,10 +4272,10 @@ eight survey-only screenshots, one per approach and angle. The imagery
 served as visual context only.
 
 The [full-rate recording check](survey-end-motion.md#which-part-of-laguna-can-we-use)
-found no building intersections on the proposed earlier interval. Prepare
-a separate export with complete tracks and a reviewed eastbound lane
-window. Check that export again with scenery enabled. The preview changed
-neither the public survey nor the saved marks.
+found no building intersections on the earlier interval. The
+[shorter replay](survey-end-motion.md#can-the-shorter-replay-keep-the-eddy-lane)
+keeps the eastbound path and shortens its time window. The survey layers
+and imagery have separate checks.
 
 ### Lombard–Broderick south approach height
 
