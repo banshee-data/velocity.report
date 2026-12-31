@@ -150,6 +150,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Survey lane approvals     | [Survey lane approval review](operations/survey-lane-approval-review.md)                           |
 | Survey end movement       | [Rotation checks and affected speed peaks](operations/survey-end-motion.md)                        |
 | Frontage checks           | [Bryant and two frontage checks](operations/bryant-lanes-and-frontage-review.md)                   |
+| Polk–Jackson              | [East crossing and checks on the other three approaches](operations/polk-jackson-east-crossing.md) |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
 | Marina placement          | [Four corners, the east rail and two crossings](operations/marina-four-corner-registration.md)     |
 | Recording-use guard plan  | [../plans/lidar-recording-use-guard-plan.md](../plans/lidar-recording-use-guard-plan.md)           |
