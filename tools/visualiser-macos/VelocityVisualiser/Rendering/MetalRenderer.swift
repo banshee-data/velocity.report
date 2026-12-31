@@ -2534,7 +2534,8 @@ class MetalRenderer: NSObject, MTKViewDelegate {
             labels.append(
                 TrackScreenLabel(
                     id: track.trackID, screenX: screenX, screenY: screenY,
-                    classLabel: track.classLabel, isSelected: selectedTrackID == track.trackID))
+                    classLabel: track.displayClassLabel,
+                    isSelected: selectedTrackID == track.trackID))
         }
 
         return labels

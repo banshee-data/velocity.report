@@ -1293,9 +1293,13 @@ type Track struct {
 	BboxCenterValid bool    `protobuf:"varint,38,opt,name=bbox_center_valid,json=bboxCenterValid,proto3" json:"bbox_center_valid,omitempty"`
 	// Optional motion estimate from the supported sensor-facing bumper end.
 	// The legacy state and speed above retain their original meaning.
-	BumperMotion  *BumperMotion `protobuf:"bytes,39,opt,name=bumper_motion,json=bumperMotion,proto3" json:"bumper_motion,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BumperMotion *BumperMotion `protobuf:"bytes,39,opt,name=bumper_motion,json=bumperMotion,proto3" json:"bumper_motion,omitempty"`
+	// The streaming server supplied a display class because the source
+	// track had no label. False also covers older servers with no marker.
+	// This flag is absent from recordings. It does not change class_confidence.
+	ClassInferredByStream bool `protobuf:"varint,40,opt,name=class_inferred_by_stream,json=classInferredByStream,proto3" json:"class_inferred_by_stream,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Track) Reset() {
@@ -1599,6 +1603,13 @@ func (x *Track) GetBumperMotion() *BumperMotion {
 		return x.BumperMotion
 	}
 	return nil
+}
+
+func (x *Track) GetClassInferredByStream() bool {
+	if x != nil {
+		return x.ClassInferredByStream
+	}
+	return false
 }
 
 type BumperMotion struct {
@@ -3606,7 +3617,7 @@ const file_visualiser_proto_rawDesc = "" +
 	"\bframe_id\x18\x01 \x01(\x04R\aframeId\x12!\n" +
 	"\ftimestamp_ns\x18\x02 \x01(\x03R\vtimestampNs\x12;\n" +
 	"\bclusters\x18\x03 \x03(\v2\x1f.velocity.visualiser.v1.ClusterR\bclusters\x12@\n" +
-	"\x06method\x18\x04 \x01(\x0e2(.velocity.visualiser.v1.ClusteringMethodR\x06method\"\xb3\v\n" +
+	"\x06method\x18\x04 \x01(\x0e2(.velocity.visualiser.v1.ClusteringMethodR\x06method\"\xec\v\n" +
 	"\x05Track\x12\x19\n" +
 	"\btrack_id\x18\x01 \x01(\tR\atrackId\x12\x1b\n" +
 	"\tsensor_id\x18\x02 \x01(\tR\bsensorId\x128\n" +
@@ -3654,7 +3665,8 @@ const file_visualiser_proto_rawDesc = "" +
 	"\rbbox_center_x\x18$ \x01(\x02R\vbboxCenterX\x12\"\n" +
 	"\rbbox_center_y\x18% \x01(\x02R\vbboxCenterY\x12*\n" +
 	"\x11bbox_center_valid\x18& \x01(\bR\x0fbboxCenterValid\x12I\n" +
-	"\rbumper_motion\x18' \x01(\v2$.velocity.visualiser.v1.BumperMotionR\fbumperMotion\"\xb7\x01\n" +
+	"\rbumper_motion\x18' \x01(\v2$.velocity.visualiser.v1.BumperMotionR\fbumperMotion\x127\n" +
+	"\x18class_inferred_by_stream\x18( \x01(\bR\x15classInferredByStream\"\xb7\x01\n" +
 	"\fBumperMotion\x12\x1c\n" +
 	"\tsupported\x18\x01 \x01(\bR\tsupported\x12\x18\n" +
 	"\astopped\x18\x02 \x01(\bR\astopped\x12\x1b\n" +

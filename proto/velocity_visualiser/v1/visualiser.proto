@@ -289,6 +289,11 @@ message Track {
   // Optional motion estimate from the supported sensor-facing bumper end.
   // The legacy state and speed above retain their original meaning.
   BumperMotion bumper_motion = 39;
+
+  // The streaming server supplied a display class because the source
+  // track had no label. False also covers older servers with no marker.
+  // This flag is absent from recordings. It does not change class_confidence.
+  bool class_inferred_by_stream = 40;
 }
 
 message BumperMotion {
