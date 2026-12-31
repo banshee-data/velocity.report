@@ -15,6 +15,11 @@ For [Beach and Buchanan](../lidar/operations/beach-buchanan-drive.md),
 check the two sides of the island separately. Keep the mobile correction
 local to the drive and verify the Webster junction on its own evidence.
 
+At [Broadway and Franklin](../lidar/operations/broadway-franklin-placement.md),
+check the elevated returns and the second wall direction on a recording
+limited to the stationary interval. Recheck the east crossing ends before
+changing the count. Preserve all nine lane proposals for review.
+
 Before changing a placement, [compare the points used for the ground check](../lidar/operations/accumulated-scan-ground-review.md).
 At Fulton–Divisadero and Lombard–Broderick, changing the time window can
 select a different surface. Check fixed kerbs and the disputed returns independently.

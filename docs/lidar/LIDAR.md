@@ -153,6 +153,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Survey end movement       | [Rotation checks and affected speed peaks](operations/survey-end-motion.md)                        |
 | Frontage checks           | [Bryant and two frontage checks](operations/bryant-lanes-and-frontage-review.md)                   |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
+| Broadway and Franklin     | [Stationary placement and end movement](operations/broadway-franklin-placement.md)                 |
 | Beach and Buchanan        | [Two crossings at the island](operations/beach-buchanan-drive.md)                                  |
 | Station frontages         | [California](operations/survey-crosswalk-inventory.md#which-points-reached-the-stations)           |
 | Marina placement          | [Four corners, the east rail and two crossings](operations/marina-four-corner-registration.md)     |

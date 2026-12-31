@@ -1530,6 +1530,12 @@ height, two non-parallel walls and a kerb on the far side. I kept the
 trial offline. At Franklin–McAllister and Bay, identify the actual façades
 behind the nearer returns before considering either translation.
 
+The [Broadway and Franklin follow-up](broadway-franklin-placement.md)
+matched two kerbs at right angles and found a candidate for the stationary
+interval. All three late tracks with boxes over buildings began after the
+scanner moved. Keep the correction offline and check the short band beyond
+the east proposal before assigning a stripe count.
+
 I repeated the [beam stability check](#when-did-the-measured-scene-move).
 Bay used 475, 820 and 190 s because the recording ends before 960 s.
 The first sampled 100 ms interval below 70% agreement in the final
