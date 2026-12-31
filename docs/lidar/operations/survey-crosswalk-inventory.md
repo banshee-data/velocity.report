@@ -3212,8 +3212,8 @@ most 0.20 m in both bands and across the footprint. North passed from
   exceeds 0.20 m. Locate the end independently before fitting a pattern.
 - **West** had good agreement and 54 clear windows. The predicted kerb
   snap to DataSF `emxt-b6yg/2054` moves a corner 0.376 m inwards, leaving
-  paint outside the outline. Verify the kerb against the paint at that
-  corner. Keep both the measured width and the containment check.
+  paint outside the outline. Check the [change in level](#where-does-the-surface-rise-on-the-west-approach)
+  there. Keep both the measured width and the containment check.
 
 The conflict is at the **northwestern end of the northernmost stripe
 on the west approach**. Its trial footprint overlaps the mapped kerb
@@ -3237,8 +3237,83 @@ polygon in the first test were 0.025, 0.029 and 0.031 m below the
 terrain. The conflict repeats in all three samples. They share the same
 reference and include repeated beams. These counts cannot identify a
 kerb face or determine whether a dropped kerb, a mapping error or a
-placement error explains the overlap. Check the change in level across
-this corner before changing either layer.
+placement error explains the overlap. The height profiles below test where the
+surface rises.
+
+##### Where does the surface rise on the west approach?
+
+The mapped kerb cuts through measured paint on the west approach. At the
+disputed corner the surface **falls** towards the inside of the polygon
+in all four samples.
+A rise of about 16 cm occurs farther in. It fades towards the west.
+This makes the mapped line a poor place to end the stripe.
+
+Project the disputed corner onto the closest segment of DataSF
+`emxt-b6yg/2054`. This gives (−28.975906, −43.714915) m. Measure distance
+along the boundary from there, increasing eastwards. Call this distance
+the station. Across the line measure signed distance to the nearest
+segment, positive inside the polygon. Take 3DEP points
+within 12 m on each horizontal axis of (−29, −43) m and ground recordings
+within 5 m on each axis of the same point. The corner is **+0.376 m**.
+Take sections within 0.25 m of each station. Use site heights within
+0.35 m of the ground grid, regardless of intensity.
+
+Compare the median height in [−0.45, −0.10) m with [+0.10, +0.45) m.
+Then compare [+0.70, +1.05) m with [+1.35, +1.70) m. The second pair
+brackets the rise seen in the original height profiles. Take inside minus
+outside for each pair. Pair returns within each rotation or stationary
+window and take the median of those differences. Require ten contributing
+rotations or windows per pair. For April 2023 3DEP take class 2 with flag
+bit 0x04 clear and at least three points per band. Compare the two band
+medians directly. A dash means insufficient support.
+
+| Station (m) | Pair       | 3DEP (cm) | Stationary (cm) | Drive A (cm) | Drive B (cm) |
+| ----------: | ---------- | --------: | --------------: | -----------: | -----------: |
+|       −2.50 | Map line   |      −1.0 |            −2.2 |         −1.8 |         −1.8 |
+|       −2.50 | Farther in |      +4.0 |            +1.2 |         +0.9 |         +1.3 |
+|        0.00 | Map line   |      −3.0 |            −1.7 |         −2.7 |         −2.7 |
+|        0.00 | Farther in |     +16.5 |               — |        +15.6 |        +16.0 |
+|       +0.50 | Map line   |      −1.5 |            −2.2 |         −2.8 |         −2.4 |
+|       +0.50 | Farther in |     +15.0 |           +14.5 |        +14.8 |        +14.9 |
+|       +1.50 | Map line   |      −5.0 |            −4.7 |         −4.7 |         −3.9 |
+|       +1.50 | Farther in |     +14.0 |           +14.2 |        +14.0 |        +13.7 |
+
+At station zero, **none** of 60 stationary windows, 48 rotations in A
+or 16 in B showed a rise over 10 cm across the map line. Farther in,
+30 of 31 rotations in A and all 19 in B did. The stationary beams missed
+one of those bands. Half a metre east, 60 of 60 stationary windows,
+41 of 41 rotations in A and 20 of 21 in B exceeded 10 cm farther in.
+At station −2.50 m none of 58 windows, 40 rotations in A or 15 in B did.
+Between stations −1.00 and −0.50 m, the median rise farther in increased
+from 3.4 to 14.5 cm in A, 3.8 to 15.0 cm in B and 6 to 15 cm in 3DEP.
+
+For a narrower check, move a section centre from +0.55 to +1.70 m into
+the polygon in 0.05 m steps. Take 0.20 m bands on either side with a
+0.05 m gap from the centre to each band. At station +0.50 m the largest
+median rise occurs at **+1.15 m** in all three ground recordings.
+At station zero only B has a narrow pair with ten or more contributing
+rotations and a median rise of at least 10 cm. Its maximum is at +1.20 m.
+The step size describes sampling. It cannot establish 5 cm accuracy.
+
+These checks use the same [two drives](#which-scott-crossing-can-we-save),
+stationary sample, accepted pose, terrain and
+[airborne array](#would-a-different-placement-explain-the-discrepancy).
+The fixed feature collection has SHA-256
+`71e728e32e949c3b48fec17097995d4140849f698b80a4d799b2963a7347d33a`.
+Start each whole-pass fit at identity and refit each rotation as above.
+Both retained time hashes match. In B the whole-pass north translation
+rounds to −0.313 m here and the held-out north and ground p95 to 0.124
+and 0.082 m. These differ by 1 mm from the earlier rounded results.
+The passes share a reference. Their agreement cannot remove common error.
+
+**Keep west pending.** At this corner Gerardus would snap the outline
+0.376 m onto the mapped boundary, cutting off paint. Moving the entire
+kerb by 1.15 m would ignore the change west of the corner. Check the
+local kerb face and the transition between stations −1.00 and −0.50 m
+against an independent survey or a close transverse profile. If confirmed,
+correct the local kerb reference, repeat the snap and containment checks
+and reopen the saved result before export. Keep the measured bar width
+and the accepted recording position.
 
 ##### What survived saving and export?
 
@@ -3422,8 +3497,35 @@ The following SHA-256 values identify the comparison inputs and export.
 The only decoded change is the `crosswalks` array from the accepted Arrow
 scan. Both reviewed lane IDs, both time windows, the ground, the placement,
 the 11,939 frames and the speed summaries remain as published. The crossing
-is for historical display only. The west kerb and the other two approaches
-still need verification.
+is for historical display only. The [west kerb](#where-does-the-surface-rise-on-the-west-approach)
+and the other two approaches still need verification.
+
+###### What did the public replay show?
+
+On 30 December 2026 the [deployment of #1585](https://github.com/banshee-data/velocity.report/actions/runs/52883861761)
+served the compressed vectors above. The manifest, placement, part header,
+index and timeline also matched commit
+`f4de568e5502feb05ee48c4c878c8445a8a85ca0` byte for byte. A fresh export
+from the same scan matched the public crossing array.
+
+Open [04:04](https://velocity.report/surveys/scott-clay/?debug=true&replay-source=published&replay-paused=1&replay-time=244.8#evidence)
+or [17:35](https://velocity.report/surveys/scott-clay/?debug=true&replay-source=published&replay-paused=1&replay-time=1055.2#evidence).
+Use **Frame a saved crossing** in the camera controls. At both times,
+**Overhead** (90°) and **Oblique** (42°) showed seven parallel stripes
+between the kerbs, both lane directions and a vehicle over the crossing.
+The road texture looked offset with Google 3D imagery on. At 17:35,
+turning off **Crosswalks** removed the white overlay and left the texture.
+**Show paint through scenery** revealed no missing stripe in either view.
+The [return and ground checks](#does-the-rendered-north-crossing-fit-the-recording)
+still govern position and height.
+
+The two local 830 × 410 JPEGs at 17:35 show the survey with Google 3D
+imagery switched off. Their SHA-256 digests identify this inspection only.
+
+| View     | SHA-256                                                            |
+| -------- | ------------------------------------------------------------------ |
+| Overhead | `3af6cd3f5ee9fb181f52793ba4a2a2a171e9d8f272a3783d794706943a64204e` |
+| Oblique  | `ca81070b850c79cb0f0e6758e9b705365dcce51379bc7a2b8ee62fef5343864f` |
 
 ### California–Steiner and Polk–Jackson placement differences
 
