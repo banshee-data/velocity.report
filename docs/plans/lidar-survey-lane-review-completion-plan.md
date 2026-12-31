@@ -100,6 +100,8 @@ At Union, [check the frontage at ground level](../lidar/operations/bryant-lanes-
 before using the building outline to judge the lane. Include the [change in
 depth between 2.5 and 3 m](../lidar/operations/bryant-lanes-and-frontage-review.md#what-did-the-same-beams-see-at-union)
 above the mapped base. The two heights favour different placements.
+Use [the selected Union track](../lidar/operations/bryant-lanes-and-frontage-review.md#can-we-identify-the-union-object-in-the-inspector)
+to compare identical points across all four placements.
 Use the [approach grades](../lidar/operations/bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades)
 to prioritise the two visits. The [longer sections](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-aerial-survey-cover-the-fillmore-kerb)
 identify two places to measure. Check both halves of `5084#2` at Broadway
