@@ -54,7 +54,9 @@ and 6,307 packets, yielding 2,332,721 and 2,334,197 returns.
 Use the [Beach and Buchanan wall method](beach-buchanan-drive.md#ground-and-walls)
 with a 68 m half-width on each airborne horizontal axis around the stated
 centre. Use 2023 USGS 3DEP `sf-b23` classes 1 and 2, excluding flags
-matching mask 12. Of 5,329 airborne plane centres, reserve the 1,649
+matching mask 12. Use every third parked point and every mobile point
+before selecting one per 0.10 m voxel. Of 5,329 airborne plane centres,
+reserve the 1,649
 where floor(east / 6) + 2 × floor(north / 6) is divisible by three.
 Fit 1,952 of the first 2,830 street centres to the other 3,680 airborne
 centres. All six starting poses in that method and four extra starts

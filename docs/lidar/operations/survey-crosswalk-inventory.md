@@ -4959,6 +4959,11 @@ Alta Plaza staircase shows Clay at Pierce, a different intersection from Scott�
 [SFCTA safety study, Figure 3-18](https://www.sfcta.org/sites/default/files/2026-04/R26-42%20Distrct%202%20Safety%20Study%20Final%20Report%20NTP.pdf#page=22),
 [SF Recreation and Park staircase location](https://recpark.sf.gov/Facilities/Facility/Details/Alta-Plaza-Park-147)
 
+A [separate check at the Fillmore alternative](bryant-lanes-and-frontage-review.md#does-the-aerial-survey-cover-the-fillmore-kerb)
+found 33,659 airborne ground points in an 80 m square. The nearest lay
+1.90 m from the kerb section that repeated in the two street scans.
+Keep the original Union–Webster capture name pending independent controls.
+
 The Bay–Delta survey control report places its NAD83(2011) coordinates at epoch 2025.00.
 The first comparison used the UTM coordinates directly, giving an apparent stripe shift
 of up to 0.625 m along the west Lombard–Laguna crossing. NOAA's HTDP predicts motion of
