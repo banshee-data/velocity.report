@@ -1390,6 +1390,26 @@ at 1.5 m/s with a peak of 7.5 m/s. The changes are present in the source.
 Inspect the points at the length jump before deciding whether the ID
 followed one physical object. No class or identity was changed.
 
+With the [paused list fix](https://github.com/banshee-data/velocity.report/pull/1626)
+at `9372768fa7c2af090e9b319a731c5e99c1ee9a98` I rewound the same recording.
+The row and inspector agreed through both changes, including dynamic at
+F10816 and car at F10817. The list retained the 7.5 m/s session peak.
+
+**Why could a 3.0 m wide box carry a car label?** In the recording build
+`caa4b62dc`, the L9 adapter displayed the oriented box width at F10906.
+The L6 bus rule required a mean length above 7 m and a mean width above
+2.3 m, plus speed or height support. L5 averaged the measured cluster
+dimensions. The final `lidar_run_tracks` row for this ID had 571 observations,
+means of 9.905 × 2.096 × 2.588 m and a `rule-based-v1.2` car label at 0.85.
+The read-only database SHA-256 was
+`0fa20674ea239517f7b52058a106a8cffbcfb09a9cbd6971c11e378b2be157c9`.
+
+The pipeline normally reclassified every fifth observation. Even if the
+last cluster had zero width, the mean at observation 570 could have been
+at most 571 × 2.096252 / 570, below 2.101 m allowing for rounding.
+That rules out the bus width test at that update. It cannot establish
+the earlier means, the physical vehicle type or the cause of the length jump.
+
 [The published replay](https://velocity.report/surveys/columbus-north-point/?debug=true&replay-source=published&replay-paused=1&replay-time=1086.873&scenery-height=geoid18#evidence)
 retained frames 21900, 21902, 21904 and 21906. Their times and entire
 `1nj` rows matched. Those four frames account for 395 of the 800
