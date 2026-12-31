@@ -59,6 +59,72 @@ shared footprint before export. The published Marina overlay can be rebuilt exac
 from Arrow for its original capture. The rules and read-only rebuilding command are in
 the [crosswalk display check](survey-crosswalk-display.md).
 
+### Would fresh street vectors keep the public lanes?
+
+**Twenty-six surveys risk losing lanes on a full export.** Compare the
+published vectors at `0f698676276a5953473e06c33647a85c0b361ef4` with
+Arrow on 30 December 2026. The 27 public surveys have **137 saved travel
+lanes**. Of these, 85 carry one or more reviewed time windows. Only
+Ashbury–Downey still has matching IDs on Arrow, five of the eleven native
+lanes at that site. The other 26 sites have no saved travel lane IDs in
+the current street-use response. A replacement from that layer would
+omit **132 lanes, including 80 with windows**. This comparison cannot
+tell us why the two stores differ.
+
+Run [the read-only check](../../../tools/s2-archive/README.md#street-geometry-from-gerardus)
+with `GERARDUS_URL` set to the intended server. I compared
+`ListStreetUse` feature IDs with the site-frame GeoJSON used by the
+exporter. Both checks counted only saved `street_use` features of kind
+`travel_lane`. The 27 served vector files matched the repository. The
+unlocated SoMa demo has no vectors. The two unpublished December surveys
+have no public baseline.
+
+| Site                  | Public lanes | With windows | Missing IDs |
+| --------------------- | -----------: | -----------: | ----------: |
+| Ashbury–Downey        |            5 |            5 |           0 |
+| Embarcadero–Bryant    |            3 |            3 |           3 |
+| Columbus–North Point  |            7 |            1 |           7 |
+| Lombard–Broderick     |            6 |            5 |           6 |
+| Laguna–Eddy           |            1 |            1 |           1 |
+| California–Steiner    |            6 |            6 |           6 |
+| Scott–Clay            |            2 |            2 |           2 |
+| Other 20 public sites |          107 |           62 |         107 |
+
+I checked the recording references separately. Across all 27 public sites
+the 85 lanes with windows have 93 intervals. Each interval had a start
+before its end and matched a published part header on both
+`source_vrlog_sha256` and `start_ns` (the window's `part_start_ns`).
+This checks identity and ordering only. It does not test the support
+for every passage or whether the window fits inside a stable interval.
+
+The [earlier review files](survey-lane-approval-review.md#provenance)
+matched all four documented hashes for preflight, approval, readback
+and follow-up. I also compared the 24 `reviewed-lanes.json` receipts
+at `becbe1dd87b06fbcd2050ff6c3834e8df3f1636c` with the 125 published
+lanes at those sites. All 72 former IDs still occurred. For 57 of them,
+the geometry and every `REVIEWED_LANE_IDENTITY` property agreed exactly.
+All 57 also matched on the sorted triples of part start, window start
+and window end. **None of those 57 matched on replay fingerprint.**
+The current windows matched the current part headers. Retain that
+distinction if the earlier lane evidence is recovered. These receipts
+alone cannot authorise a transfer between recordings or site frames.
+
+Use the [Scott crossing-only comparison](#what-survived-saving-and-export)
+when checking paint at an unchanged transform. An ID match alone proves
+neither placement nor scope. Before replacing a whole scene, reconcile
+the original lane geometry, pose, source recording, part start and timed
+windows. A proposal cannot substitute for a missing review.
+
+The current viewer also passed the [terrain check](#does-any-paint-go-under-the-survey-surface)
+for all 28 saved spans. Use the public ground with the checked overlay
+at ten sites, including Marina's historical projection. At California–Steiner
+use the full Arrow export with its own placement. Sample `createCrosswalkHeight`
+in sensor axes before levelling both meshes. The 234 stripes gave 235
+pieces, 2,908 supported vertices, 2,438 triangles and 11,345 intersections.
+Clearance was 19–101 mm with at most 5 × 10⁻¹⁵ m² area discrepancy per
+triangle. This measures display clearance. It leaves the outstanding
+physical and combined imagery checks open.
+
 ## Arrow and public display on 29 December 2026
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved

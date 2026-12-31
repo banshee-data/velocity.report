@@ -261,6 +261,23 @@ and `SCENE_SPEED_MODE` if an experiment needs different ones.
 
 ### Street geometry from Gerardus
 
+Before refreshing a survey, set `GERARDUS_URL` to the intended Gerardus server
+and check that it still has the published travel lane IDs.
+
+```sh
+python3 tools/s2-archive/scene-vectors.py --check-lane-sources
+python3 tools/s2-archive/scene-vectors.py --check-lane-sources scott-clay
+```
+
+This read-only command compares the existing scene vectors with the site's
+`street_use` GeoJSON. It lists missing IDs and counts those carrying a
+non-empty `reviewed_lane_windows` array. Exit 1 means lanes are missing,
+a site could not be checked or no site was checked. An unlocated demo with
+no vectors is skipped. The command changes no files or Gerardus records.
+A match checks ID presence only. Compare the placement, geometry and
+recording windows separately. See the [survey comparison](../../docs/lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
+before replacing vectors to update a crossing.
+
 A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
 `python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
 carries review windows forward when the placement record, saved lane geometry and recording
