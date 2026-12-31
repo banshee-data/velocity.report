@@ -193,10 +193,10 @@ I reopened `gms:01MB4N7KSR9MANBFF9E8C88AE6` in Street Painter on
 30 December. It showed four vertices and seven 0.67 m stripes. The
 Visualiser sources at `1a52bd9b2068e0d61ca15754ce375e2c91c767c5`
 matched the review build (Git tree `2034151584c02e810588800b8bbdab6fc7f93964`).
-I selected the saved decision by hand. The isolated replay database had
-no matching run in Runs, so VV displayed the record for inspection only.
-I checked the capture and replay identities
-[separately](#inputs-for-the-three-comparisons).
+I first selected the saved decision by hand. With the VRLOG alone,
+VV displayed the record for comparison. I then [opened the matching
+run](#which-field-belongs-to-this-recording) and checked the same mark at
+the accepted pose.
 
 The [standard preview](../../../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
 still refused the mismatch. Both placements share a site frame and
@@ -1029,10 +1029,9 @@ compressed chunks in order against `59e93fb1b044deac1d29115c77566eb8e0486dfe`.
 Their combined hash matches the earlier comparison. The public vectors
 still contain six scoped lanes and no crossing. Arrow returned the
 [saved south crossing](#what-do-the-californiasteiner-drives-add) at
-revision `gms:01MB4N7KT6ZS054P4SY05MS0GG`. The isolated replay server
-loaded the matching VRLOG. The native window timed out on this pass.
-The [earlier native checks](#which-observations-still-need-a-closer-look)
-cover the tracks. The member counts come from packet analysis.
+revision `gms:01MB4N7KT6ZS054P4SY05MS0GG`. The native inspector confirmed
+the [track IDs](#which-observations-still-need-a-closer-look) on paused
+playback. The member counts come from packet analysis.
 
 1. Read the 3,708 selected native frames in index order. Match their
    667,708 distinct packet keys uniquely among 2,360,160 data packets.
@@ -1064,6 +1063,47 @@ cover the tracks. The member counts come from packet analysis.
 Keep the accepted placement, public tracks and lane proposals unchanged.
 The checks isolate one box conflict and narrow the physical review to the
 station structures and the recording end. They do not qualify new paint.
+
+#### Which field belongs to this recording?
+
+At full speed the native window stopped responding. The local server
+reported 38 of 51 frames rejected in one five-second interval. I paused
+the replay and stepped through frames 7,754–7,757. The inspector showed
+bus `9d12` at widths 9.2, 9.4, 9.4 and 9.4 m. At 7,755 it showed
+2.1 m/s current and 6.4 m/s maximum. The nearby car label `77f3`
+measured 3.7 × 0.4 × 1.3 m with speeds 0.0 and 0.9 m/s. The inspector
+reports tracker estimates. A class label cannot identify the narrow shape.
+
+Opening a VRLOG by path leaves the saved pose in comparison mode on an
+empty server. To check the binding, I used an isolated database with an
+exact copy of the original run, its 3,951 track rows, clip, site, run
+configuration and parameter set. Row comparisons, foreign keys and the
+SQLite integrity check passed. The run's recording path resolved to the
+[fingerprinted replay](#inputs-for-the-three-comparisons).
+
+1. In Runs, select `replay-e7a77071-2280-4f60-b0db-7592def22707-81ec1d0b`
+   (21:51). Pause and refresh Records under Align. Select decision
+   `M2T8ZZY3` for capture `e7a77071`. At frame 91, Street Painter showed
+   **Pose accepted** and **Run open**. The south mark
+   `gms:01MB4N7KSR9MANBFF9E8C88AE6` showed four vertices and seven stripes
+   0.67 m wide in the overhead view.
+2. Wait for the whole recording. The sole lane field request with
+   `part=all&progress=1` returned HTTP 200 in 50.784 s. **The site** showed
+   one capture, 750 tracks and 46,804 cells. **This recording** showed
+   758 tracks and 47,829 cells at the five-track floor, with 39,005
+   vehicle, 532 cycle and 8,292 pedestrian cells. I checked Centres and
+   Extents. Keep the two sources separate.
+3. Leave the 13 site proposals open. The one high eastbound proposal
+   on California has 80 tracks, 0.25 m spread, 0.992 agreement and a
+   0.06 m difference between halves. The other twelve are medium.
+   Neither the grade nor a whole-run field rules out contamination by
+   the moving scanner. Check the passage windows against the six
+   published paths before approving any change.
+
+The native build was `a2d4594436a196a639a09d1918988520a3df2df1`.
+The Visualiser and protobuf sources matched main at
+`59e93fb1b044deac1d29115c77566eb8e0486dfe`. The isolated server was
+`2568f8ac67227d41d468ef09fc135a04a7fa769b`. No field was sent to Arrow.
 
 ### Which stripe ends still need evidence?
 
