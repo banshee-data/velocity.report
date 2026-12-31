@@ -143,6 +143,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Label sets                | [operations/label-sets.md](operations/label-sets.md)                                               |
 | Labelling workspace       | [operations/labelling-workspace.md](operations/labelling-workspace.md)                             |
 | Site location correction  | [Broadway at Franklin](operations/broadway-franklin-location-correction.md)                        |
+| Station sightlines        | [Two drives at California–Steiner](operations/california-steiner-station-sightlines.md)            |
 | Label set migration       | [operations/annotation-label-set-migration.md](operations/annotation-label-set-migration.md)       |
 | Per-frame evaluation      | [operations/per-frame-evaluation.md](operations/per-frame-evaluation.md)                           |
 | Grey boxes in lanes       | [Lane visit audit](operations/grey-box-lane-visit-audit.md)                                        |
