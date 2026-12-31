@@ -616,6 +616,31 @@ class AssetsTests(unittest.TestCase):
             },
         )
 
+    def test_swap_checks_the_actual_candidate_before_retiring_any_files(self):
+        vectors = publish_scenes.scene_vectors
+        lane = {
+            "id": "north",
+            "properties": {"layer": "street_use", "kind": "travel_lane"},
+        }
+        with tempfile.TemporaryDirectory() as root:
+            live, new = os.path.join(root, "assets"), os.path.join(root, "assets.new")
+            os.mkdir(new)
+            os.mkdir(live + ".old")
+            previous = {"site": "placed", "features": [lane]}
+            path = vectors.write_collection(previous, live)
+            for candidate in (None, {**previous, "features": []}):
+                if candidate is not None:
+                    vectors.write_collection(candidate, new)
+                with self.assertRaisesRegex(RuntimeError, "north"):
+                    publish_scenes.swap_assets(new, live)
+                self.assertEqual(vectors.read_background(path), previous)
+                self.assertTrue(os.path.isdir(live + ".old"))
+                self.assertTrue(os.path.isdir(new))
+            vectors.write_collection(previous, new)
+            publish_scenes.swap_assets(new, live)
+            self.assertEqual(vectors.read_background(path), previous)
+            self.assertFalse(os.path.exists(new))
+
     def test_a_swap_replaces_the_live_assets_whole(self):
         with tempfile.TemporaryDirectory() as root:
             live, new = os.path.join(root, "assets"), os.path.join(root, "assets.new")
