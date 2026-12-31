@@ -98,7 +98,12 @@ enum VisualiserClientError: Error, LocalizedError {
 
     init(address: String) { self.address = address }
 
-    deinit { disconnect() }
+    deinit {
+        // A delegate can retain the client in a main-actor task. Never hand it
+        // a reference to an object whose last owner has already released it.
+        delegate = nil
+        disconnect()
+    }
 
     // MARK: - Connection
 
