@@ -408,7 +408,9 @@ favours Union–Fillmore. The new Broadway starting point still failed registrat
 The [city grade sheets](bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades)
 support checking Fillmore and Steiner first. Both surveys remain on hold.
 The [side view at Union](bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage)
-leaves the low corner of parcel `SF0540018` unresolved.
+leaves the low corner of parcel `SF0540018` unresolved. The [same 61 directions](bryant-lanes-and-frontage-review.md#what-did-the-same-beams-see-at-union)
+reached beyond the mapped frontage both before and after the event.
+Compare the low frontage with the surface above 2.5 m on site.
 
 ### What was visible in the browser?
 

@@ -1936,3 +1936,138 @@ The tile index SHA-256 is
 The [NOAA HTDP](https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml)
 Webster receipt SHA-256 is
 `8bc8122800142a2f05a3dacff07498b135a4f019d334ce77594bcb5e2cd2de64`.
+
+## What did the same beams see at Union?
+
+**Check both the low frontage and the edge above it.** At the Fillmore
+candidate, every disputed direction on `z3` repeatedly reached more than
+a metre beyond the mapped outline before and after the event. Higher up,
+the scanner repeatedly saw a much closer surface. The two heights favour
+different candidates when compared with city footprints. Neither comparison
+locates the sensor.
+
+At parcel `SF0540018`, check the [rounded corner](#does-the-side-view-settle-the-union-frontage)
+from the side. Include any glazing, recess, posts and overhang, the kerb
+and a separate height reference. Look especially between 2.5 and 3 m
+above the mapped base. Retain the [independent kerb check](#does-the-aerial-survey-cover-the-fillmore-kerb)
+and both street names in the search. I left the recording name, registration,
+crossings and lanes unchanged.
+
+### Five observations in VelocityVisualiser
+
+On 31 December 2026 I opened the [Union recording](survey-crosswalk-inventory.md#frozen-inputs-for-the-street-tree-comparison)
+in an isolated copy of the run database. The build at
+`59e93fb1b044deac1d29115c77566eb8e0486dfe` had the same visualiser sources as
+`53e04cce058e6fae5aae15cfcdb255924945010b`. **Use current replay for labels**
+identified run `4626e162-12f6-4999-9f85-26e6399ff387`. The Inspector reported
+no recorded clip binding. Align attributed the cell to the capture name.
+Refreshing Records on Arrow returned **None for this site**.
+
+In the Inspector I stepped through the five capture times below.
+The [packet assignments](#do-the-union-boxes-contain-returns-inside-the-footprint)
+identify the object as `trk_72543420-6a7a-4c33-9e81-7c30a6cd6f5a`.
+Use those assignments for membership. The track selected in the Inspector
+was a different object. The last column counts members
+at least 0.50 m inside footprint `201006.0012199` at the persistent
+Fillmore placement.
+
+| Capture time (ns)   | Assigned | Inside |
+| ------------------- | -------: | -----: |
+| 1796867972273076330 |      178 |     21 |
+| 1796867972373029330 |      171 |     15 |
+| 1796867972472977330 |      171 |     13 |
+| 1796867972573371330 |      170 |     12 |
+| 1796867972672943330 |       30 |      0 |
+
+The cluster measurement times were 51.311–52.244 ms after the frame times.
+Searching within 50 ms of each frame found only one matching direction
+and range in 720 searches. Even that match came from an earlier rotation.
+Within 10 ms of the recorded **measurement** time each member had one
+matching raw return on its channel, within 0.0001° and 0.0001 m. Packet
+timestamps followed measurement times by 0.019–3.828 ms. These are host
+packet times. Individual laser firings occur earlier.
+
+### Did the outline stop the beam?
+
+Use the [two frozen Fillmore poses](#frozen-december-inputs-and-poses).
+Keep the same 61 directions under both. Use the [range comparison](#repeating-the-range-check)
+with the median azimuth of all 720 assignments to define each revolution.
+Take the closest azimuth on the same channel within 0.11°. Use the
+full corrected direction of the matched return to compute the [first
+intersection with the footprint](#where-do-the-sightlines-meet-the-mapped-outline).
+Count a nonzero return once per block and channel. Compare its horizontal
+range with the distance to that intersection.
+
+| Period                    | Revolutions | Returns | Within 0.20 m of outline | Over 1 m beyond | Fewest revolutions over 1 m beyond per direction |
+| ------------------------- | ----------: | ------: | -----------------------: | --------------: | -----------------------------------------------: |
+| 14–1 s before first frame |         130 |   2,983 |                        0 |           2,834 |                                              122 |
+| 1–14 s after last frame   |         130 |   2,978 |                        0 |           2,962 |                                              121 |
+
+Both placements gave the same counts. The last column requires an intercept
+within 1 cm of the target in distance along the outline and height above its
+base, combined by Euclidean distance. A return can support several directions.
+At 0.01° the minima were still 32 and 25 revolutions. In the original comparison
+each direction also reached over 0.50 m beyond its **assigned return** on at
+least 119 revolutions in each period. These observations argue against a
+permanent opaque face across the low sightlines. They cannot distinguish a
+recess from transmission through glazing or an incorrect placement.
+
+### Why compare two heights?
+
+At the persistent Fillmore pose the 61 intercepts span 35.336–35.827 m
+along the outer ring from vertex zero. Use the unrounded limits. Take all
+nonzero returns within 4° of the median target bearing whose intercept
+falls on that interval. Use packet times in the two periods above. From
+1.1 to 2 m above the mapped base the median horizontal range extended
+5.95 m beyond the outline in both periods. From 3 to 4 m it extended
+0.46 m. The [480 and 960 s scans](#inputs-for-the-kerb-and-wall-checks)
+also showed the upper surface, with medians of 0.447 and 0.453 m from
+26 and 27 returns. At 2 to 2.5 m all 25 and 28 returns reached over a
+metre beyond the outline. At 2.5 to 3 m only 9 of 19 and 12 of 21 did.
+Low returns in those scans often stopped short. These height bands
+describe the intercepts, not the heights of the distant returns.
+
+Keep the selected returns fixed across all four transforms. For each
+group choose the city footprint with the smallest median horizontal
+distance from the points to its outer ring segments. Report unsigned
+distances in metres before and after the five observations. The upper
+group has 2,730 returns per period. The lower has 3,487 and 3,499.
+
+| Candidate              | Upper footprint | Upper medians | Lower footprint | Lower medians |
+| ---------------------- | --------------- | ------------- | --------------- | ------------- |
+| Fillmore persistent h1 | 0012199         | 0.325 / 0.325 | 0012199         | 1.031 / 1.030 |
+| Fillmore settled h1    | 0012199         | 0.361 / 0.361 | 0012199         | 1.087 / 1.087 |
+| Webster persistent h6  | 0021974         | 2.950 / 2.946 | 0015267         | 0.663 / 0.660 |
+| Webster settled h4     | 0017779         | 0.996 / 0.995 | 0017779         | 0.137 / 0.135 |
+
+Prefix each footprint with `datasf:ynuv-fyni/201006.`. The selection used
+the Fillmore outline. This is a sensitivity check on one patch, with
+repeated observations from one sensor. The lower returns could be from a
+surface behind the street frontage. Neither height supplies an independent
+survey control. The [linked drive](#does-the-december-drive-locate-both-recordings)
+still makes Fillmore the first place to check.
+
+### Repeating the Union beam check
+
+Use the [original capture and held-out scans](survey-crosswalk-inventory.md#frozen-inputs-for-the-street-tree-comparison)
+and the [angle and firing tables](#frozen-inputs-for-the-north-point-drive).
+I verified the extract SHA-256
+`adc5ccab04e97786700cb516cb8055ab9a5f06e03c9991a2a98158caca3199ea`.
+The clip ID is `4c457c8d-6982-44b8-851c-f01f3bc019f1`. Interface zero
+uses nanoseconds. The first data packet is `1796867333872853000` ns and
+the replay starts at `1796867333872798330` ns. Use absolute times and
+half-open time and height intervals. The 15 s margins around the five
+frames include 54,718 packets. The largest host time gap was 24.966 ms.
+
+The replay header followed by the index has SHA-256
+`a558e91347816d9bc026353ff4e392e99d67e21dae6e36c7877e4c90b29fbb47`.
+The replay used build `caa4b62dc2e64b50ee936a5b78a371aaca729594`,
+configuration SHA-256
+`247a4a648fa76ddd120d8a0a09a53bf5562571afb7c7777f133cc2121e9bd90b`
+and tuning SHA-256
+`74bd4288c9b820a47572d578a3836fb07259f01d9918d2467d01e7e1dfad8d2b`.
+The assignment receipt SHA-256 is
+`15cb9333be9691d517e6f4f15c7218250087611d9623265597d90f51a4339e01`.
+Use key `z3` in the [member archive](#repeating-the-side-view-check).
+The retained range reader before the clock and window changes has SHA-256
+`43d9670cd1673cc8a635e7a38f045b52527a4d6c4892cb995be45c19b8c548e4`.
