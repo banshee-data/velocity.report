@@ -44,7 +44,9 @@ uses the published transform for comparison only.
 
 Run [the lane source check](../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
 before refreshing street geometry. Reconcile missing lanes with the saved reviews
-and check the original recording windows.
+and check the original recording windows. At California–Steiner all six paths
+include the last 14 frames. Compare the [two drives past the stations](../lidar/operations/california-steiner-station-sightlines.md)
+with the parked returns before deciding which parts of the forecourt are clear.
 
 Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
 is in the pre-bump scene with both reviewed lane windows. The
