@@ -31,6 +31,10 @@ web export now carries **20 spans with 170 stripes** at seven sites, including
 Eight spans with 64 stripes remain off the map.
 North Point and Lombard–Broderick need frontage checks. Laguna–Eddy needs
 a [shorter export and lane review](survey-end-motion.md#which-part-of-laguna-can-we-use).
+The [local player](survey-end-motion.md#what-changes-in-the-shorter-laguna-player)
+retains the eastbound path and shows all four crossings. The
+[27 background comparisons](survey-end-motion.md#can-we-keep-the-published-background)
+found matching points even where the replay fingerprints differed.
 California–Steiner needs a stable interval and a
 [check of the station frontages](#do-the-two-station-footprints-contain-solid-walls).
 All 28 saved spans now have [two survey-only views](#what-does-the-southern-california-crossing-look-like-in-the-public-frame).
