@@ -4375,6 +4375,279 @@ The north row reopened in Visualiser. The four window receipts, raw airborne
 comparison and held-out ground fit live under
 **work/survey-registration-review-20261214/lombard-broderick** on the LiDAR volume.
 
+### Does a tilt explain the low southern crossing?
+
+**Keep the current Lombard–Broderick placement under review.** On 30 December 2026
+I found a tilt that explains most of the north–south height difference on the road.
+It fails the whole-scan check. Leave the [eight northern stripes](#lombardbroderick-north-crossing)
+in Gerardus, keep the southern and adjoining spans pending and hold the public overlay.
+
+I fitted the road outside the four candidate crossings, then tested the same rigid
+rotation and height change on later returns. The first table gives errors in metres against
+the April 2023 USGS ground. The p95 columns use absolute errors. Each row compares
+the same cells with reference support before and after the change. The middle
+alternative raises the sensor by 0.206167 m without turning it.
+
+| Later sample                        | Matched / eligible | Current median | Current p95 | Height only p95 | Tilt median | Tilt p95 | Over 0.20 with tilt |
+| ----------------------------------- | -----------------: | -------------: | ----------: | --------------: | ----------: | -------: | ------------------: |
+| Held-out road patches               |          799 / 809 |         −0.197 |       0.573 |           0.375 |      −0.006 |    0.095 |                  34 |
+| Other road patches                  |          817 / 833 |         −0.212 |       0.586 |           0.383 |      −0.011 |    0.084 |                  14 |
+| Remaining margins outside crossings |          452 / 526 |         −0.276 |       0.478 |           0.332 |      −0.011 |    0.260 |                  35 |
+| South                               |            33 / 33 |         −0.421 |       0.481 |           0.275 |      −0.009 |    0.091 |                   0 |
+| West                                |            68 / 68 |         −0.174 |       0.364 |           0.184 |       0.000 |    0.082 |                   0 |
+| East                                |          157 / 157 |         −0.189 |       0.385 |           0.179 |      −0.016 |    0.062 |                   0 |
+| North                               |            53 / 53 |         +0.019 |       0.070 |           0.276 |      +0.012 |    0.045 |                   0 |
+
+One laser sees both sides. On channel 24, the later median errors were −0.445 m
+in the south and +0.017 m in the north. With the tilt they became −0.064 m and
++0.004 m. I used returns within 0.09 m of each recurring cell centre and kept the
+median per centre with support in four windows or more. Nineteen southern and
+sixteen northern centres qualified. A constant offset on that channel cannot
+account for the difference.
+
+The [September 2025 NOAA survey](#september-2025-airborne-reference-check) gives a
+similar change in slope. On the same crossing cells the south minus north median
+went from −0.452 m to −0.018 m. The individual medians after rotation were still
++0.101 m south, +0.114 m west, +0.100 m east and +0.119 m north. At 783 common
+held-out road cells the absolute p95 went from 0.466 to 0.203 m. I retained the
+vertical difference between surveys.
+
+#### Why the registration stays open
+
+I called `EvaluatePose` on Arrow with the original 301,840-point accumulated scan.
+The last row uses local ICP with a 5 m search radius from the tilt. All other rows
+score the given pose unchanged. The service returned rank six each time and
+reported weak horizontal translation. The existing limits are 0.20 m for each
+of ground p95 and façade p75.
+
+| Placement            | Matched points | Inliers | Ground p95 (m) |       Façade p75 (m) |
+| -------------------- | -------------: | ------: | -------------: | -------------------: |
+| Current              |         19,021 |  34.94% |          0.299 |                0.198 |
+| Height only          |         17,024 |  34.57% |          0.304 |                0.236 |
+| Tilt and height      |         16,737 |  38.63% |          0.316 |                0.203 |
+| Local ICP after tilt |         20,029 |  32.46% |          0.268 | Insufficient support |
+
+Gerardus `8ba93b3a3425` matches held-out scan points within 1 m. Its ground
+statistic uses near-horizontal reference normals and points within 0.15 m of
+the scan's ground plane. The matched population changes with the pose. The
+road check uses recurring low returns at fixed locations. The point comparison
+below separates these populations. ICP also moved the sensor roughly 1.57 m
+horizontally. These results rule out choosing the rotation by road fit alone.
+
+Ten extra 100 ms windows starting each second from 61 through 70 s check the
+period of the saved scan. Among 1,353 matched road controls, p95 fell from 0.504
+to 0.083 m. In the margins it was still 0.439 m. Just five southern cells
+qualified. In the west p95 rose from 0.354 to 0.380 m. Five of 56 western cells
+missed 0.20 m. All five had the minimum four windows of support. The nearest
+later recurrent centres were 0.42–1.42 m away. Their surfaces remain unidentified.
+
+I checked fixed features independently of the road fit.
+
+- Four of 325 kerb sections passed in both recording halves and in 3DEP.
+  Three lay on DataSF kerb 2075 and one on 4785. Later step centres lay
+  within 0.11 m of 3DEP. Both kerbs run along Lombard. They give little
+  information about displacement along the street.
+- Eight façade panels had enough support. Six became closer to vertical and
+  two leaned further. Median absolute lean fell from 11.8 to 7.4 mm per metre.
+  Median absolute panel offset changed by less than 1 mm. One panel on building `201006.0025467` still missed
+  its mapped face by 0.333 m. A mapped outline can include a projection.
+
+The [point comparison](#which-ground-did-the-saved-scan-score) below shows why
+the scan missed nearby ground. Seek a kerb along the other axis. If no
+remaining view resolves it, measure the Broderick kerb returns and road heights
+on both sides against a common height reference. Keep the
+[2525 Lombard frontage](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage)
+as a separate vehicle-clearance check.
+
+#### Repeating the Lombard road check
+
+Use the original [southern capture](#lombardbroderick-south-approach-height)
+and the accepted north placement in site ENU metres. Keep the reference
+bundle and saved decision fixed. The following inputs identify the two
+recordings in VelocityVisualiser and the scan used by Gerardus.
+
+| Input                                 | Identifier                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| Accumulated scan                      | `sha256:6eadd4c836b4237950a794158206dc6621709e1d6d6e8e5ddbbd39240a5a553d` |
+| Full frames                           | `d6f820e9-6f9f-43e9-8b7d-8fac67fc2b18#f9-108`                             |
+| Full-frame header then index, SHA-256 | `8384321a9db7dc2c568053c363c8c6301b6ee859b663e5066bb285252041894e`        |
+| Long replay                           | `58e5e516-63ce-46c7-bbfc-eae7421f9888`                                    |
+| Proposal IDs, south then west         | `gms:01M65CD1KGC7M44BM1C2ZWY7YY`, `gms:01M65CD1KGTEX91AQ7E53NW38X`        |
+| Proposal IDs, east then north         | `gms:01M65CD1KGGYH5GKHD0YZ0YQXN`, `gms:01M65CD1KG8S6C4FTPA65DY50G`        |
+| USGS 3DEP aerial binary, SHA-256      | `0a5ff35000443f5d731b958f4c2900064e5cd1b61580251a522175c51c02d0bb`        |
+| NOAA crop, SHA-256                    | `671318783282785e7740cb9b0b076d28451b6720bce2f190d93583ff3ecd556f`        |
+| Reference features, SHA-256           | `d32c4486839f1f91b61b006207a1b38711a594ef58c1bb0562dd0047a012250c`        |
+| Proposal collection, SHA-256          | `bbe7a254d8ae684b61b4b198d386e103e5efb9c09550267132f7a6ee9efa4943`        |
+| Ground grid, SHA-256                  | `871a2385feb7f8e82428405ef5f3f6480bd1c7521b64be39a691105d966e88fb`        |
+
+The shorter run starts 60.000276 s after the first capture packet. In
+[Street Painter](../../ui/visualiser/gerardus-alignment.md#from-traffic-to-lanes-the-steps),
+the saved decision and short run displayed the same capture prefix. The decision
+uses an accumulated interval. At frame 85 of 904, [#1601](https://github.com/banshee-data/velocity.report/pull/1601)
+at `a01adab2dd0b5aa5b86f44c5bef280ba915783f3` showed frames 9–108, 47 tracks
+and a disabled **Send lane field**. The north mark showed four vertices and
+eight stripes 0.76 m wide. On the long replay the field held 1,336 tracks and
+61,600 cells. Frame 5,506 of 12,059 was 548.607 s from the packet origin.
+The [public recording](https://velocity.report/surveys/lombard-broderick/?debug=true&replay-source=published&replay-paused=1&replay-time=548.608#evidence)
+opened at 09:08. Its served vector file matched main at
+`59e93fb1b044deac1d29115c77566eb8e0486dfe`. It has six lane paths and no
+crossing array with paint. The saved north row still returned eight stripes
+through the exporter. A marking visible in the imagery cannot verify the overlay.
+
+1. Decode the original packets over 24 half-open 250 ms windows starting at
+   25, 75, …, 1,175 s from packet timestamp `1788367102219275000` ns.
+   Apply the Pandar40P angle and firing corrections at the packet RPM using
+   the tables at the main revision above. Keep ranges between 2 and 62 m,
+   east and north within 45 m of (32, 56) and heights from −2 to +9 m
+   relative to the grid. The windows supplied 10,799 packets and 2,579,802
+   returns after clipping.
+2. Centre the road axes at (24.83, 55.11). Take unit vectors along (1, 0.16)
+   and (−0.16, 1). Keep the first corridor from −29 to +51 m with half-width
+   12 m and the second from −31 to +31 m with half-width 6.2 m. Remove
+   DataSF kerb and island polygon interiors. In each 0.40 m square on the site
+   grid take the lowest return per window. In each half separately take
+   the median position of the lowest group spanning at most 0.12 m in height
+   across at least four windows. This gives 2,331 early and 2,479 late cells.
+   Repetition alone can include a stationary object.
+3. Compare against the median height of the four nearest non-withheld ground
+   points, all within 0.48 m horizontally for 3DEP or 0.80 m for NOAA, with
+   height range below 0.12 m. Use the epoch correction above for NOAA.
+   Recompute these neighbours after transforming each point. Keep membership
+   of each approach fixed at the current placement.
+4. Exclude cells within 0.80 m of kerbs or 1 m of any proposal. Keep the early
+   cells where the value of `floor(east / 5) + floor(north / 5)` is even. These 748 cells in 42 patches fit a plane
+   to observed minus 3DEP height. Start with least squares. Do 30 reweighted
+   fits with equal total base weight per patch and a 0.05 m Huber threshold.
+   The height-only alternative uses the median of those same errors.
+5. From the sensor, the plane has intercept −0.098834905 m and slopes
+   −0.003642157 east and +0.014117064 north. Rotate the placed returns about
+   the sensor by the site rotation vector (−0.014117064, −0.003642157, 0)
+   radians and raise the sensor 0.098834905 m. For the later odd patches
+   the independent slopes were −0.0034 and +0.0139 against 3DEP, −0.0034
+   and +0.0141 against NOAA.
+
+For the auxiliary checks use one return per window per 3D cell, averaged
+across at least four windows per half. Use 0.10 m voxels near the road
+(within 1.25 m vertically) and 0.15 m voxels for panels (0.60–8.95 m above
+the grid). At 1 m stations on straight kerbs, sample 0.70 m each way along
+the kerb and 0.95 m across it on each side. Fit a shared slope and a single
+step to 0.10 m bin medians. Require four bins per side, a step of 0.07–0.22 m,
+absolute slope below 9% and RMS below 0.034 m. For DataSF building faces
+at least 4 m long, search within 1.5 m of the face, excluding the outer
+0.35 m at each end. Fit the strongest early plane by counting points
+within 0.08 m for each of 600 three-point hypotheses per panel (NumPy
+seed 66, both absolute slopes at most 0.08, six least-squares refits). Use the early
+plane to select later points within the same tolerance. Require 90 points
+and a 3 m span along the face and vertically in both halves. Measure lean
+as the coefficient of height in a fit of signed offset against position
+along the face and height. Treat these screens as checks on the direction
+of change. Neither establishes a surveyed building edge.
+
+#### Which frames supplied the saved scan?
+
+The stored `#f9-108` refers to **zero-based VRLOG indices 9 through 108**,
+shown as **F10 through F109** on the timeline. The first and last indexed
+timestamps are `1788367163027185330` and `1788367172926747330` ns. I checked
+the interval against the points that Arrow actually served.
+
+From each full frame take finite background and ground returns (classes 0
+and 2). The 100 frames supplied 4,416,133 returns. Follow VV's
+`FrameAccumulation.thinned` at `0d02894a0b9fb7f60b2ed20bab10d3d5df7696f7`.
+Bin by the floor of sensor XYZ times the reciprocal of the Float32 voxel
+size 0.05 m, average within each voxel in double precision and keep the
+centres as Float32 in XYZ voxel order. Apply the saved pose in site metres.
+For each point returned by `StreamReference` with `REGISTERED_SCANS`,
+find its nearest centre in three dimensions. Require the same model,
+record, scan and capture reference throughout. Shift both ends by one
+frame either way as controls.
+
+| Indices, inclusive | Local centres | Served points within 1 mm | Largest distance (m) |
+| ------------------ | ------------: | ------------------------: | -------------------: |
+| 8–107              |       300,080 |                   116,974 |                2.519 |
+| 9–108              |       301,840 |                   119,967 |             0.000026 |
+| 10–109             |       303,183 |                   117,157 |                1.200 |
+
+Only the middle interval reproduced the stored point count. All 119,967
+served points matched distinct centres in strictly increasing order.
+Gerardus can remove transient returns and keeps one placed point per 0.10 m
+voxel. The comparison covers the served points. It establishes neither
+the identity of every omitted point nor the geographical accuracy of the
+pose, which both sides use.
+
+#### Which ground did the saved scan score?
+
+**Check how accumulation affects the ground plane before collecting more data.**
+The plane fitted to the 100 frames together was 1.387 m below the sensor.
+Fitting each frame separately gave 2.156–2.239 m, median 2.194 m. The current
+pose puts the sensor 2.220 m above the ground grid at its location. The grid
+depends on placement. Neither estimate measures the mounting height directly.
+
+I requested signed point residuals from Arrow for the same two fixed poses
+and applied the ground selection locally. Of 24,774 held-out points, 4,361
+fell within 0.15 m of the accumulated plane. Among those, 1,568 lay within
+20 m of the sensor. **None of those 1,568 qualified for the ground score.**
+Even the closest to the reference grid was 0.306 m above it at the current
+pose and 0.512 m above it with the tilt. Conversely, 1,523 held-out points
+within 20 m were less than 0.20 m from the current grid. Their median height
+was 0.703 m below the scan plane.
+
+| Ground matches                        |    Current | Tilt and height |
+| ------------------------------------- | ---------: | --------------: |
+| Range below 20 m                      |          0 |               0 |
+| Range 20 to below 40 m                |        107 |               0 |
+| Range 40 to 60 m                      |        199 |              87 |
+| Represented by one original return    | 242 of 306 |        61 of 87 |
+| Absolute residual over 0.20 m         | 205 of 306 |        56 of 87 |
+| Over 0.20 m among the same 65 matches |         24 |              54 |
+| Absolute p95 on the same 65 (m)       |      0.254 |           0.308 |
+
+The tilt loses 241 ground matches and gains 22. The nearest remaining
+match is 43.39 m away. Errors also grew on the shared points, so changing
+the sample explains only part of the problem. A single return in a 5 cm
+voxel says little about the persistence of the surface around it.
+
+For a sensitivity check, keep the held-out indices, point residuals and
+reference tests fixed for each pose. Replace only the scan plane in the
+0.15 m test, once per individual frame. The table gives the median across
+100 choices, with the full range of p95 values.
+
+| Placement       | Ground matches | Absolute p95 (m) | Range of p95 (m) | At or below 0.20 m |
+| --------------- | -------------: | ---------------: | ---------------: | -----------------: |
+| Current         |          2,900 |            0.270 |      0.247–0.278 |           0 of 100 |
+| Tilt and height |          3,013 |            0.246 |      0.216–0.264 |           0 of 100 |
+
+The tilt reduced p95 in 97 paired checks. Neither pose passed even once.
+These frames share the same scene and contribute to the accumulated scan.
+They test sensitivity to point selection and cannot count as independent
+confirmation. The façade and horizontal constraints still apply. No service
+setting, accepted decision or export changed.
+
+To repeat the check on the interval above, follow Gerardus `8ba93b3a3425`,
+`src/register.rs` and `src/align.rs`.
+
+1. In sensor coordinates retain the first point per 0.15 m voxel at
+   ranges 1–60 m. Keep the original order. This gives 123,870 points.
+   Hold out every fifth starting at index 4. Fit `ground_plane` on the
+   full prepared set with seed `0x5ca1ab1e`. Its upward sensor normal is
+   (0.01874554, −0.00784093, 0.99979354). For each single frame repeat
+   the 5 cm averaging and 15 cm selection from scratch with the same seed.
+2. Request `EvaluatePose` with point residuals enabled and refinement off.
+   Sample the local Float32 grid bilinearly from the cell centres. Its
+   binary SHA-256 is
+   `5ce22efc053b83a41141235445859ded196f578f85c2d8e6ea7bd24150d3a678`.
+   The exported grid above agrees within 0.51 mm at corresponding cells.
+3. Use the first 16,320,913 aerial points at the 0.15 m reference spacing
+   cut. Use the service cache centre (50, 75) m and radius 125 m. Exclude
+   withheld and noise returns, keep the first point per voxel, then select
+   class 2. This leaves 634,576 points. For a finite match within 0.30 m
+   of the grid, check the nearest plane within 1 m using its 12 neighbours.
+   Require absolute vertical normal component above 0.9 for ground.
+4. The local signed distances agreed with Arrow within 0.002 mm on all
+   6,896 and 5,140 finite held-out matches in the grid band respectively.
+   The local ground medians and p95 values using the accumulated plane
+   reproduced both service summaries. For percentiles sort absolute errors
+   and round the zero-based fractional index to nearest, ties upwards.
+
 ### Lombard–Broderick full-rate web release check
 
 The existing north crossing reopened in VelocityVisualiser at accepted pose

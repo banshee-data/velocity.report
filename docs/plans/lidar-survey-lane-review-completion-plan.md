@@ -22,6 +22,10 @@ retains the original extent in the shorter replay. Check the bend near
 the east end before adopting a different path. The revised window covers
 this recording only.
 
+At Lombard–Broderick, [the tilt check](../lidar/operations/survey-crosswalk-inventory.md#does-a-tilt-explain-the-low-southern-crossing)
+improved the road heights but failed the whole-scan check. Leave extensions pending
+until the placement and the 2525 Lombard frontage pass independently.
+
 [Check the original lane lines](../lidar/operations/survey-crosswalk-inventory.md#which-original-lane-lines-can-we-recover)
 before replacing scene vectors. The 137 public paths have matching
 lines in Git. Use the later through-traffic fit at Lombard–Laguna.

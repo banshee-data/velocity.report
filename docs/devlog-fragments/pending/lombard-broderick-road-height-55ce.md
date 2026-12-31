@@ -1,0 +1,1 @@
+- Checked [road heights at Lombard–Broderick](../../lidar/operations/survey-crosswalk-inventory.md#does-a-tilt-explain-the-low-southern-crossing) against two airborne surveys. A small rotation reduced the southern p95 from 0.481 to 0.091 m but worsened the whole-scan fit. The placement and public overlay remain under review.

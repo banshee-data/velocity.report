@@ -455,6 +455,9 @@ The [Broderick VV walkthrough](operations/broderick-vv-walkthrough-2026-11.md) r
 recording-bound retrieval, visual relationship checks, uncertain audit persistence and the
 attached-drive build diagnosis, without qualifying physical following measurements.
 
+The [Lombard–Broderick road check](operations/survey-crosswalk-inventory.md#does-a-tilt-explain-the-low-southern-crossing)
+compares recurring road returns with the whole-scan registration and two airborne surveys.
+
 The [Lombard–Broderick corpus exposure record](operations/lombard-broderick-corpus-exposure.md)
 separates its retained validation assignment from observed software-development/QA exposure
 and the resulting limits on independent validation claims.
