@@ -325,9 +325,12 @@ The [local Gerardus recovery](../../docs/ui/visualiser/gerardus-local-focus-reco
 records the working set on lidar, restart command, initial cold checks with NAS access blocked,
 and the later native five-site checks with NAS shares unmounted. Ashbury's existing foreground
 recording is a 90-second preview; the four focus recordings cover their complete captures.
-Choosing a current accepted registration in Alignment remembers its scan for that clip across
-review runs and app restarts. If that scan loses its accepted head, placement asks for another
-accepted record rather than silently choosing a different scan.
+Choosing a current accepted registration for the clip in Alignment remembers its scan across
+review runs and app restarts. Some older decisions name a particular run. Open that exact
+run in **Runs**, then select the decision in **Align → Records** before placing a hint.
+Street Painter can use it for that run alone. The [Bryant and North Point checks](../../docs/lidar/operations/survey-crosswalk-inventory.md#which-recording-does-the-saved-decision-name)
+show how to distinguish it from another recording of the same clip. If the preferred scan
+loses its accepted head, placement asks for another accepted record.
 
 ### Running tests
 

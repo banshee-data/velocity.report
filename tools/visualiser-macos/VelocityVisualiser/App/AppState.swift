@@ -587,7 +587,7 @@ private let logger = DevLogger(category: "AppState")
             }
             let clip = run.clipId?.trimmingCharacters(in: .whitespaces) ?? ""
             alignment.noteLoadedRun(
-                fullFrames: run.holdsFullFrames, captureRef: clip.isEmpty ? id : clip)
+                fullFrames: run.holdsFullFrames, captureRef: clip.isEmpty ? id : clip, runID: id)
             currentRunID = id
             runBrowserState.selectedRunID = id
         } catch {

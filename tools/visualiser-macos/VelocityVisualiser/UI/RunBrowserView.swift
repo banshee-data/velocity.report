@@ -42,7 +42,8 @@ private enum RunBrowserLayout {
     // run id), never the site picker's, which may be another position.
     let clip = run?.clipId?.trimmingCharacters(in: .whitespaces) ?? ""
     appState.alignment.noteLoadedRun(
-        fullFrames: run?.holdsFullFrames == true, captureRef: clip.isEmpty ? runID : clip)
+        fullFrames: run?.holdsFullFrames == true, captureRef: clip.isEmpty ? runID : clip,
+        runID: runID)
     // Set currentRunID so labels route to run-track API
     appState.currentRunID = runID
     // enterSite clears the shared browser's previous selection too.

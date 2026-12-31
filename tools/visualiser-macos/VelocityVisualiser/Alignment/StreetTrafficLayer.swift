@@ -206,6 +206,9 @@ enum StreetTrafficError: Error, LocalizedError, Equatable {
         }
         if pendingSave { return "Save or discard the street-use changes first." }
         if runID == nil { return "Open a recorded run: the field is the run's." }
+        if let loaded = alignment.loadedRunID, loaded != runID {
+            return "The field belongs to a different run. Read the open recording’s field again."
+        }
         if isLoading { return "Reading this recording’s lane field…" }
         if runReadFailed { return "Could not read the recording’s lane field." }
         if runField == nil { return "velocity.report has no field for this run." }

@@ -71,7 +71,11 @@ support the measured position. Keep the other three approaches pending.
 
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
-before approving any of the ten proposals. At North Point use the
+before approving any of the ten proposals. [Open the run named by the
+decision](../lidar/operations/survey-crosswalk-inventory.md#which-recording-does-the-saved-decision-name)
+when checking the pose. At Bryant, a second view must cover the
+[inland ends](../lidar/operations/survey-crosswalk-inventory.md#did-a-clear-interval-expose-both-inland-crossings-at-bryant)
+nearest the west crossing. At North Point use the
 [drive and fixed recording](../lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
 to distinguish the transient returns from the stationary frontage.
 

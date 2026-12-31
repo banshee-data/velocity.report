@@ -502,6 +502,9 @@ struct ReferenceSummary: Equatable {
     /// A background replayed from it is uploaded under this name, not the
     /// site picker's clip, which may be another position at the same site.
     private var loadedRunCaptureRef: String?
+    /// An earlier registration may name the run itself, even when the
+    /// recording also belongs to a clip shared with other runs.
+    private(set) var loadedRunID: String?
     /// How the pose drawn now was made, for what Accept records.
     private var poseSource: Gerardus_Align_V1alpha1_PoseSource = .hint
     private var registering: Task<Void, Never>?
@@ -1423,7 +1426,11 @@ struct ReferenceSummary: Equatable {
         // In a saved-reference comparison the displayed decision must itself
         // place this recording. Never send against a previous selection.
         if savedSensorID != nil, hintPose == nil {
-            guard let selected = drawnRecord, matchesOpenCapture(selected) else { return nil }
+            // A registration made under the exact run ID is valid for that run
+            // alone. Keep it out of clip defaults and the background upload name.
+            guard let selected = drawnRecord, !selected.captureRef.isEmpty,
+                matchesOpenCapture(selected) || selected.captureRef == loadedRunID
+            else { return nil }
             return Self.acceptedRecord(
                 [selected], heads: recordHeads, captureRef: selected.captureRef, scanID: nil)
         }
@@ -1768,6 +1775,7 @@ struct ReferenceSummary: Equatable {
         logEndNs = 0
         loadedRunHoldsFullFrames = false
         loadedRunCaptureRef = nil
+        loadedRunID = nil
         scan = nil
         uploadedSnapshot = nil
         registration = nil
@@ -2143,7 +2151,8 @@ struct ReferenceSummary: Equatable {
     /// frames (its frame_mode), which is what lets Accumulate use it, and the
     /// name its background is uploaded under. Called after captureChanged,
     /// which forgets the previous run's.
-    func noteLoadedRun(fullFrames: Bool, captureRef: String? = nil) {
+    func noteLoadedRun(fullFrames: Bool, captureRef: String? = nil, runID: String? = nil) {
+        loadedRunID = runID
         loadedRunHoldsFullFrames = fullFrames
         let named = captureRef?.trimmingCharacters(in: .whitespaces) ?? ""
         loadedRunCaptureRef = named.isEmpty ? nil : named
