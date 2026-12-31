@@ -78,11 +78,11 @@ enum LaneSteps {
         guard bounds.count == 2, let first = UInt64(bounds[0]), let last = UInt64(bounds[1]),
             first <= last, parts[1] == "\(first)-\(last)"
         else { return nil }
-        return (parts[0], "frames \(first)–\(last)")
+        return (parts[0], "scan #f\(parts[1])")
     }
 
     static let wholeRecordingHint =
-        "To send the lane field, choose a current accepted decision for the whole recording in Records."
+        "VRLOG scan indices start at 0, the timeline at F1. To send the lane field, choose a current accepted decision for the whole recording in Records."
 
     static func steps(_ s: LaneStepsInput) -> [LaneStep] {
         var out: [LaneStep] = []

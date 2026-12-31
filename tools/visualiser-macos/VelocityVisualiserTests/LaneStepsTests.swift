@@ -64,7 +64,7 @@ struct LaneStepsTests {
         record.recordID = "gms:00000001"
         record.captureRef = "d6f820e9-run#f9-108"
         let decision = AlignmentFormat.recordIdentity(record)
-        #expect(decision == "Decision 00000001 · Capture d6f820e9 · frames 9–108")
+        #expect(decision == "Decision 00000001 · Capture d6f820e9 · scan #f9-108")
         var input = LaneStepsInput(
             drawnDecision: decision, drawnCaptureRef: record.captureRef, runID: "d6f820e9-run",
             runFieldTracks: 47)
@@ -73,6 +73,7 @@ struct LaneStepsTests {
             let steps = LaneSteps.steps(input)
             #expect(steps[0].state == .next)
             #expect(steps[0].detail.contains(decision))
+            #expect(steps[0].detail.contains("timeline at F1"))
             #expect(steps[0].detail.contains("whole recording"))
             #expect(!steps[0].detail.contains("Open the matching run"))
         }
@@ -81,7 +82,7 @@ struct LaneStepsTests {
     }
 
     @Test func onlyCompleteFrameRangesGetALabel() {
-        #expect(LaneSteps.frameScope("tiny#f0-0")?.label == "frames 0–0")
+        #expect(LaneSteps.frameScope("tiny#f0-0")?.label == "scan #f0-0")
         for value in [
             "", "run", "#f1-3", "run#f", "run#f3-1", "run#f-1-2", "run#f1-2-3", "run#f1-2#f3-4",
             "run#f1-2extra", "run#f1-18446744073709551616",

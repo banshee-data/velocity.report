@@ -410,7 +410,7 @@ private let trafficSite = AlignmentSite(
         #expect(painter.alignment.drawnRecord?.captureRef == "run-1#f9-108")
         #expect(painter.alignment.acceptedRecord == nil)
         let reason = try #require(painter.traffic.sendBlocker(pendingSave: false))
-        #expect(reason.contains("frames 9–108"))
+        #expect(reason.contains("scan #f9-108"))
         await painter.traffic.send(pendingSave: false)
         #expect(service.laneFieldUploads.isEmpty)
     }
