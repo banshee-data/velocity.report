@@ -28,6 +28,9 @@ lines in Git. Use the later through-traffic fit at Lombard–Laguna.
 Check the Arrow row and the replay window separately.
 At Marina, [test the published placement first](../lidar/operations/marina-four-corner-registration.md)
 against the complete current bundle before transferring lane or paint coordinates.
+Include the [west Broderick kerb](../lidar/operations/marina-four-corner-registration.md#does-the-west-kerb-distinguish-the-placements)
+at corresponding positions along the street. Check the last two east crossing
+stripes and the northern access from a second viewpoint.
 
 At California–Steiner, [the south crossing](../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
 is saved. Check [movement in the last 14 published frames](../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner)

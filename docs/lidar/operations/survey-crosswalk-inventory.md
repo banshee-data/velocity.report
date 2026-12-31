@@ -39,7 +39,7 @@ All 28 saved spans now have [two survey-only views](#what-does-the-southern-cali
 
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                                                              |
 | -------------------- | ----------: | --------------: | ---------------------------------------------------------------------------------------------------------------------------- |
-| Marina–Broderick     |           2 |          7 + 12 | Exact historical display. Verify disputed physical marking ends and the west approach.                                       |
+| Marina–Broderick     |           2 |          7 + 12 | Historical display. Check the physical ends and northern access. West provisionally unmarked.                                |
 | Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                                                        |
 | Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                                                          |
 | Columbus–North Point |           2 |          13 + 8 | Check [southeast and west ends](#which-north-point-stripes-repeat-on-the-drive).                                             |
@@ -1646,7 +1646,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Laguna–Eddy · 25964000          | [Two mobile passes](#what-did-the-mobile-passes-at-lagunaeddy-show) support 7 stripes on each of N, W, E and S. One southern stripe has a gap. | [Four exported with the shorter replay](survey-end-motion.md#what-did-the-regenerated-site-show).                                                                                                |
 | Lombard–Broderick · 26976000    | **North Broderick saved.** South paint is visible. Vehicles obscure parts of the east and west groups.                                         | The broader pose evaluation and southern footprint miss the ground gate. Reconcile these before expanding coverage.                                                                              |
 | Lombard–Laguna · 26722000       | **North, east, south and west verified and saved.**                                                                                            | All four spans cleared the full-rate footprint check.                                                                                                                                            |
-| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W Marina is unmarked in the 2024 and 2025 city aerials. Northern leg is marina access.  | Recover original ENU evidence or validate the disputed edges against independent fixed anchors.                                                                                                  |
+| Marina–Broderick · 27014000     | **S Broderick and E Marina historical display saved.** W provisionally unmarked. North access unresolved.                                      | [West kerb and four approaches](marina-four-corner-registration.md#does-the-west-kerb-distinguish-the-placements). Verify both disputed ends.                                                    |
 | Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                           | Check each road and access crossing against the in-view recording and manual placement.                                                                                                          |
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                         | Confirm which individual paths lie in the survey and bind their placement.                                                                                                                       |
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                                | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
@@ -2018,6 +2018,13 @@ exact scan. Its four groups of recurring returns miss the airborne centres by
 0.042–0.101 m on the published placement and 0.978–1.262 m on Arrow. The east
 rail still gives mixed results. Review the published placement first on the
 complete current bundle. Keep the two historical patterns pending physical review.
+
+The [west Broderick kerb](marina-four-corner-registration.md#does-the-west-kerb-distinguish-the-placements)
+also favours the published placement at corresponding positions along the street.
+The [other approach checks](marina-four-corner-registration.md#what-did-the-other-two-approaches-show)
+found no repeated west pattern. Keep the north access open. On the east,
+[the same beam in 55 windows](marina-four-corner-registration.md#which-marina-stripes-can-the-recording-distinguish)
+favours moving stripe nine. The last two stripes still lack a reliable common fit.
 
 ### Marina paint and surveyed control leads
 
