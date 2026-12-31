@@ -143,6 +143,55 @@ bar merges with brighter paving in B and the largest difference from the
 in the 3.9–4.0 m band to 69 at 4.0–4.1 m and 64 at 4.1–4.2 m. Treat this
 as a regular display array. It is unsuitable for scoring edge contacts.
 
+### Are the short ends simply missing returns?
+
+**The west sixth stripe has a well sampled dark end.** The parked scanner
+recorded 1,855 near-ground returns there across 60 of the 73 windows. None
+reached intensity 80. The two moving groups found the same contrast with
+the fifth stripe. A further 34 returns in the 303–309 s height window were
+also below 80. This additional check did not enter the fit. Leave the west
+array open. Extending both short stripes to a common end would cover
+observed dark pavement.
+
+The table counts returns of intensity at least 80 over all returns within
+0.14 m of terrain. A dash means no sample. The groups and positions follow
+the [moving comparison](#how-did-the-moving-samples-agree) and the axes
+defined above. For each test strip, let `v` run along it in the half-open
+interval shown and `u` across it. In metres, keep
+`abs(u − c − k × v) < 0.20`, with `k` equal to 0.010 on the north and west
+and 0.015 on the south. These bands sample the profiles. They do not set
+the stripe edges.
+
+| Approach and station | c (m) | v (m)     |           A |         B |      Parked |
+| -------------------- | ----: | --------- | ----------: | --------: | ----------: |
+| North 1              |  0.30 | 2.70–3.30 |        4/56 |    11/250 |         7/8 |
+| North 2              |  1.85 | 1.55–3.75 |      29/179 | 149/1,047 |           — |
+| North 3              |  3.40 | 0.15–1.10 |     244/323 |   134/172 | 2,129/3,776 |
+| North 3              |  3.40 | 1.60–3.60 |      55/431 |    32/858 |           — |
+| North 4              |  5.05 | 1.60–3.60 | 1,089/1,198 |   791/880 | 3,604/3,612 |
+| West 4               |  4.85 | 3.50–3.70 |        0/32 |      0/48 |           — |
+| West 5               |  6.40 | 2.55–3.65 |     445/491 |   304/310 |         5/5 |
+| West 6               |  7.90 | 2.55–3.65 |       0/368 |     0/279 |     0/1,855 |
+| South 8              | 11.34 | 0.20–1.60 |     476/487 |     32/33 |         3/3 |
+| South 9              | 13.05 | 0.20–1.60 |     103/711 |    29/118 |         0/1 |
+| South 9              | 13.05 | 3.50–4.45 |     597/600 |      9/29 |     605/764 |
+
+All eight parked samples in the north first band came from one window.
+The third station has a bright start, so omitting a whole stripe would lose
+observed paint. The middle needs a dated close view to distinguish wear,
+patching and a deliberate break.
+
+On the south, the bright fragment near the far end alone cannot establish
+a ninth bar. A 0.60 m wide rectangle centred on that test line from 0 to
+4.65 m along the proposed axis intersects 0.944 m of DataSF kerb line `5152`.
+Confirm the eastern kerb and whether this is paint on the road or a
+return from its edge. This is a conflict in the reference frame. Leave
+the accepted pose and all three proposals unchanged.
+
+The north, west and south proposal IDs respectively are
+`gms:01M9DYGH87TA4V48Y4J0Z443A9`, `gms:01M9DYGH8781JQKV8FKPHG88YN`
+and `gms:01M9DYGH87TQ23KBK621ERVG0S`.
+
 ## What did Arrow and the player return?
 
 An offline Gerardus trial used a copy of the prepared reference. The ground
