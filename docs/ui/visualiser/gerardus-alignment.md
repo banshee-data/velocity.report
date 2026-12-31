@@ -375,8 +375,16 @@ The values offered are those Gerardus's contract lists: `surface` carriageway, s
 The **From traffic to lanes** section, at the top of the painter, lists the steps from a recording
 to lanes velocity.report reports by, each done, next or waiting, with what the next one needs:
 
-1. **Accept a pose** for the capture: leave Paint streets, Register, then Accept in Decision. The
-   field and the lanes are placed by it.
+1. **Check the pose.** A saved pose shows the decision and capture IDs. For an accumulated
+   scan, **Records** also shows which frames supplied the points. **Comparing a saved pose**
+   means you can inspect the reference but the decision cannot place this recording's lane
+   field. A VRLOG scan labelled `#f9-108` uses zero-based indices. Its first and last
+   frames appear as **F10** and **F109** on the timeline. For a stream without a log
+   position, the numbers are source frame IDs. Reopening the same run leaves the decision
+   unchanged. Choose the current accepted decision for the recording in **Records**.
+   If none exists, leave the field unsent until the placement passes review. A site field
+   can appear during a comparison. For a new placement, leave Paint streets, register the
+   capture and check the fit before accepting the pose.
 2. **Open a run.** A field belongs to a run; Live is counted on screen and never sent. When the
    server is replaying a VRLOG and no run is open here (a replay started from the web, or before
    the app restarted), the step names the run whose recording it is, matched by the replayed path

@@ -1,0 +1,1 @@
+- Show the frame range of an accumulated scan in [Street Painter](../../ui/visualiser/gerardus-alignment.md#from-traffic-to-lanes-the-steps). A reviewer comparing a saved pose can now see why reopening the same recording leaves its lane field unsent.

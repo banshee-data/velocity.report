@@ -44,8 +44,8 @@ import SwiftUI
                 serverSupportsFields: traffic.serverSupportsFields,
                 poseAccepted: session.acceptedRecord != nil,
                 drawnDecision: session.drawnRecord.map(AlignmentFormat.recordIdentity),
-                runID: appState.currentRunID, replayRunID: replayRunID,
-                fieldsLoading: traffic.isLoading,
+                drawnCaptureRef: session.drawnRecord?.captureRef, runID: appState.currentRunID,
+                replayRunID: replayRunID, fieldsLoading: traffic.isLoading,
                 runReadFailed: traffic.runID == appState.currentRunID && traffic.runReadFailed,
                 runFieldTracks: traffic.runID == appState.currentRunID
                     ? traffic.runField.map { $0.grid.trackCount } : nil,
