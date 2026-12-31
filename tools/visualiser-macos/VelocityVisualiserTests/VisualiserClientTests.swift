@@ -209,6 +209,29 @@ struct RecordingStatusTests {
 
 @available(macOS 15.0, *) final class VisualiserClientDelegateTests: XCTestCase {
 
+    func testReleasingConnectedClientDoesNotPassItToDelegate() {
+        let delegate = CountingClientDelegate()
+        var client: VisualiserClient? = VisualiserClient(address: "localhost:50051")
+        client?.delegate = delegate
+        client?._isConnected.value = true
+        weak var released = client
+        client = nil
+        XCTAssertNil(released)
+        XCTAssertEqual(delegate.disconnectCallCount, 0)
+    }
+
+    func testExplicitDisconnectNotifiesOnceBeforeRelease() {
+        let delegate = CountingClientDelegate()
+        var client: VisualiserClient? = VisualiserClient(address: "localhost:50051")
+        client?.delegate = delegate
+        client?._isConnected.value = true
+        client?.disconnect()
+        XCTAssertEqual(client?.isConnected, false)
+        client?.disconnect()
+        client = nil
+        XCTAssertEqual(delegate.disconnectCallCount, 1)
+    }
+
     func testDelegateCanBeSet() throws {
         let client = VisualiserClient(address: "localhost:50051")
         let delegate = MockClientDelegate()

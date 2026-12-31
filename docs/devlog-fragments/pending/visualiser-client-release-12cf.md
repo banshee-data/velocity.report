@@ -1,0 +1,1 @@
+- Fixed a VelocityVisualiser crash when a connected replay client lost its last owner. Cleanup now detaches the delegate before closing the stream. An explicit disconnect still notifies the delegate once.
