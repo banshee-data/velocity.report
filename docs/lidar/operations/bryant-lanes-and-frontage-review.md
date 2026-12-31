@@ -1815,3 +1815,124 @@ of increasing junction elevation. Use no absolute height from the sheets.
 | [022](https://bsm.sfdpw.org/subdmap/subd/Key_Maps/022_gm.tif) | June 1971                    | `94fbd93a7105594eeb07a001428a03a952d3d146f87fb8566f89b8cc7983a7f3` |
 | [030](https://bsm.sfdpw.org/subdmap/subd/Key_Maps/030_gm.tif) | June 1977                    | `a98f3842fa48e19b99355bf36e98ebd85302cbdbff8b68d7361a4fa3bd3ecd76` |
 | [031](https://bsm.sfdpw.org/subdmap/subd/Key_Maps/031_gm.tif) | November 1977                | `03cc2c29204427ea665527787310f36a91235e6b08f1206fab4c89da473303b7` |
+
+## Does the aerial survey cover the Fillmore kerb?
+
+**The 2025 flight reached the proposed sensor location, but missed the
+repeating kerb section.** The earlier [Webster crop](survey-crosswalk-inventory.md#september-2025-airborne-reference-check)
+stops about 108 m east of the sensor under the Fillmore hypothesis.
+On 31 December 2026 I checked that hypothesis in its own part of the tile.
+A separate test at Broadway found that the apparent agreement over ten
+metres breaks down on the northern half.
+
+Keep Fillmore first on the Union field list. Keep the recording name
+Union–Webster. Neither site has an accepted registration or a published
+scene. I changed no pose, street mark or lane.
+
+### What repeated in the two street scans?
+
+I used the [eight fixed placements](#frozen-december-inputs-and-poses)
+and the [three Broadway placements from the drive](#inputs-for-the-linked-drive).
+In each case I kept the transform unchanged at 480 and 960 seconds.
+I tested longer sections than the [one-metre station check](#which-kerb-steps-have-independent-support).
+The positions count separate fits of the same returns. They are not
+independent observations.
+
+| Position                                      | Sections tested | 2023 airborne steps | Street steps at 480 / 960 s | Repeated street sections | All three agree |
+| --------------------------------------------- | --------------: | ------------------: | --------------------------: | -----------------------: | --------------: |
+| Union–Fillmore, persistent                    |              28 |                   5 |                       1 / 3 |                        1 |               0 |
+| Union–Fillmore, settled                       |              28 |                   5 |                       1 / 2 |                        1 |               0 |
+| Union–Webster, persistent                     |              18 |                   3 |                       0 / 0 |                        0 |               0 |
+| Union–Webster, settled                        |              17 |                   3 |                       1 / 1 |                        0 |               0 |
+| Broadway–Steiner, persistent                  |              13 |                   5 |                       1 / 0 |                        0 |               0 |
+| Broadway–Steiner, settled                     |              13 |                   5 |                       0 / 0 |                        0 |               0 |
+| Broadway–Fillmore, persistent                 |              26 |                   3 |                       0 / 1 |                        0 |               0 |
+| Broadway–Fillmore, settled                    |              24 |                   2 |                       0 / 0 |                        0 |               0 |
+| Broadway–Steiner, drive terrain               |               9 |                   2 |                       1 / 1 |                        1 |               0 |
+| Broadway–Steiner, drive persistent refinement |               9 |                   2 |                       1 / 1 |                        1 |               0 |
+| Broadway–Steiner, drive settled refinement    |               9 |                   2 |                       1 / 1 |                        1 |               0 |
+
+Use the [fixed controls and 3DEP digests](#inputs-for-the-kerb-and-wall-checks)
+and the [longer kerb sections](broadway-franklin-placement.md#which-controls-constrain-the-horizontal-fit)
+with the following scope. Include DataSF `emxt-b6yg` line strings with
+either end of the initial segment within 45 m of the proposed sensor.
+Keep airborne class 2 with flag mask 12 clear within 60 m on each horizontal
+axis. Use street points within 0.32 m of bilinear terrain. Test both sides
+of the line out to 1 m. Require the [step test](beach-buchanan-drive.md#kerbs-independent-of-the-fit)
+to pass separately, with matching signs and offsets within four 35 mm
+increments of each other. Offsets are positive left of the stored direction.
+
+**Union.** At Fillmore, line `5106`, zero-based vertex 48 starts a
+9.851 m section at (−74.2887, 38.1983) in site metres, heading south.
+This is a different line from `5106#2` above. The persistent placement
+gave steps of −132 and −125 mm at offset −0.315 m. The settled placement
+gave −123 and −119 mm at −0.245 m. At these fixed offsets the 2023
+airborne steps were only −25 and −9 mm. The initial plane mean squared
+error was 0.000882 m², below the required 0.0012 m². Even the repeated
+street signal depends on length. In the first half the best persistent
+offsets move to −0.630 and −0.595 m. The second half has only 16 and
+17 retained street points.
+
+**Broadway.** Check DataSF `5084#2`, vertex 174. It starts at (−48.8287,
+46.8235) in site metres and runs north for 9.975 m. Both drive refinements
+put a step at +0.315 m in both windows. With the settled refinement,
+the apparent agreement at that offset depends on which half one checks.
+
+| Part          | Airborne, 480 s, 960 s retained points | Airborne plane error (m²) | Airborne rise (mm) | Street rises (mm) |
+| ------------- | -------------------------------------- | ------------------------: | -----------------: | ----------------: |
+| Whole section | 1,181 / 258 / 230                      |                  0.001134 |                 87 |           88 / 85 |
+| Southern half | 634 / 218 / 196                        |                  0.000927 |                 86 |           86 / 83 |
+| Northern half | 575 / 62 / 41                          |                  0.000897 |                 85 |         215 / 198 |
+
+These fixed-offset estimates describe the disagreement even where the
+test fails. None of the three airborne fits meets the initial plane
+error threshold. The last street sample also falls short of the required
+support. Each half retains the usual 0.10 m margin at either end, so
+counts overlap near the middle. Check both ends and an independent
+perpendicular kerb alongside the two façade controls.
+
+### Where did the 2025 flight see the street?
+
+I screened the [NOAA Bay–Delta tile index](https://www.fisheries.noaa.gov/inport/item/80225)
+against the two candidate sections. At Broadway the nearest indexed polygon
+was about 85 m from the section. At Union the whole segment is inside the
+tile bounds. A bounding polygon gives no guarantee of returns.
+
+I read [tile 20250927_00131168](https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/14673/zone_3/20250927_00131168.copc.laz)
+under CC0 1.0 with laspy 2.6.1 and lazrs 0.7.0. Both reads returned
+161,144 points, including 33,659 non-withheld class 2 returns. Ground
+GPS times span 31 August to 27 September 2025 UTC. I used the measured
+heights on NAVD88. The query used EPSG:6339 bounds (549646, 4183405)
+to (549726, 4183485) m. Transform to EPSG:6318 and then the site's
+GRS80 axes. For this coverage check subtract the nearby Webster
+2010–2025 horizontal displacement of −0.286 m east and +0.440 m north.
+The displacement is a local approximation. I did not fit a shift to
+the LiDAR.
+
+Of the 28 Fillmore sections, 21 had ground returns in the test strip.
+Only `5066` at vertex 72 passed the airborne step test. Neither street
+scan showed that step. At `5106` vertex 48 there were **zero** ground
+returns in the strip. The closest ground point was 1.90 m from the
+segment. The nearest to the street returns in the strip was over
+1.4 m away in each window and placement. A new crop of the same flight
+cannot resolve that step.
+
+Across the crop, airborne ground minus the one-metre terrain grid had
+5th, 50th and 95th percentiles of −0.137, −0.108 and −0.083 m. With the
+persistent placement, the two street windows had 13,750 and 13,456
+returns within 0.18 m in plan of a ground point. They matched just 4,565
+and 4,596 distinct aerial returns. Street minus airborne median height
+was +0.115 m in each window. Street samples include raised objects.
+Keep these differences as observations and leave the site height alone.
+
+For a repeat query check the 19,986,777 byte object against ETag
+`4d11ce187200819da595657a0b544365-3`. Read all octree levels with
+`CopcReader.query` and the bounds above. SHA-256 of the returned rows
+in query order, with x, y, z, classification, withheld, intensity and
+GPS time as little-endian float64 values, is
+`cd3ee5fda2e7a32cfb1da4e278597efbbe23a8f3ddd1aff7afad07460d0c9723`.
+The tile index SHA-256 is
+`8953b7eba276c3940c9ed0712953b072813adcf85731f2ca0dfb4e3bde4c1a5d`.
+The [NOAA HTDP](https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml)
+Webster receipt SHA-256 is
+`8bc8122800142a2f05a3dacff07498b135a4f019d334ce77594bcb5e2cd2de64`.

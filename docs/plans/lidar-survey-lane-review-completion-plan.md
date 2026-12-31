@@ -81,7 +81,10 @@ stationary returns and the later sensor movement separate from verified traffic.
 At Union, [check the frontage at ground level](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage)
 before using the building outline to judge the lane.
 Use the [approach grades](../lidar/operations/bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades)
-to prioritise the two visits. Retain the independent kerb and façade checks.
+to prioritise the two visits. The [longer sections](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-aerial-survey-cover-the-fillmore-kerb)
+identify two places to measure. Check both halves of `5084#2` at Broadway
+and the uncovered step on `5106` at Union. Retain the independent kerb
+and façade checks.
 
 ## Baseline in PR #1396
 
