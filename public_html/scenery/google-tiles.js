@@ -79,7 +79,6 @@ export function createRoadPlacement(tiles, ecefToScene, roadAlignment) {
   const normal = new Vector3();
   const normalMatrix = new Matrix3();
   let offset = 0;
-  let bestMatches = 0;
   let lastFitAt = -Infinity;
 
   return {
@@ -117,16 +116,16 @@ export function createRoadPlacement(tiles, ecefToScene, roadAlignment) {
         }
       }
       const fit = fitImageryHeight(residuals, controls.length);
-      if (fit && fit.matches >= bestMatches) {
-        bestMatches = fit.matches;
-        if (Math.abs(fit.offset - offset) >= 0.02) {
-          offset = fit.offset;
-          group.matrix.copy(ecefToScene);
-          for (let i = 0; i < 3; i++)
-            group.matrix.elements[12 + i] += offset * roadAlignment.up[i];
-          group.matrixWorldNeedsUpdate = true;
-          group.updateMatrixWorld(true);
-        }
+      // A coarse overview can cover more stations than the detailed road.
+      // Judge each visible mesh on its own support, keeping the previous
+      // translation when this view cannot establish a coherent fit.
+      if (fit && Math.abs(fit.offset - offset) >= 0.02) {
+        offset = fit.offset;
+        group.matrix.copy(ecefToScene);
+        for (let i = 0; i < 3; i++)
+          group.matrix.elements[12 + i] += offset * roadAlignment.up[i];
+        group.matrixWorldNeedsUpdate = true;
+        group.updateMatrixWorld(true);
       }
       const masked = residuals.filter(
         (value) => value + offset > LANE_CLEARANCE_M,

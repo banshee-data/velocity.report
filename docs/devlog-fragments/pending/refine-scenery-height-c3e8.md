@@ -1,0 +1,1 @@
+- Fixed a [scenery height check](../../ui/google-3d-scenery.md#when-a-close-up-loses-a-control) that could leave crossing paint hidden after zooming in. A coherent close-up fit can now replace the overview even if it covers fewer lane controls.

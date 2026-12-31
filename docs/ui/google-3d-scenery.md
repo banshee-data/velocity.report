@@ -255,6 +255,35 @@ time windows still apply to the survey lanes.
 The **Developer alignment** panel shows whether the imagery found a usable fit and how many
 controls matched. Each fit is specific to a loaded set of tiles and a camera view.
 
+### When a close-up loses a control
+
+At [Polk and Jackson](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=985.902472&scenery-height=geoid18#evidence)
+on 31 December 2026 the initial 50 m view matched all 28 controls. Framing
+the east [local comparison](../../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
+at 42° and 14.9 m left 27 matches. Scenery hid all seven overlay stripes.
+Cycling imagery at the same camera revealed all seven with 27 matches and
+**Show paint through scenery** still off. Both views reported **occluded**.
+That warning covers lane controls across the scene. It cannot identify an
+obstruction at a particular crossing.
+
+The renderer used to reject a valid fit whenever an earlier view had more
+matches. A detailed view can lose a station as the visible tiles change.
+The renderer now checks each fit against the same support and agreement
+thresholds. It keeps the last translation when support fails or the change
+is less than 2 cm. Each accepted translation starts from the registered
+transform, so repeated adjustments cannot accumulate.
+
+The [regression test](../../public_html/src/js/__tests__/scene-road-alignment.test.mjs)
+uses a synthetic surface. The wide view needs a −1.00 m correction and the
+close-up needs −1.25 m. Opening the close-up directly and going through the
+wide view now give the same answer. A four-control view cannot replace it.
+In a local browser with the published Polk replay, a copy of its ground
+mesh shifted by those amounts and one control withheld in the close-up,
+all seven bars were visible at 90° and 42°. Repeating the change of view
+gave the same correction. The imposed shifts are test inputs. Recheck the
+revised player with live tiles before drawing conclusions about the
+obstruction at Polk. No imagery or fitted translation was saved.
+
 ### Marking draw checks
 
 On 4 December 2026, the live preview on port 8091 loaded Google imagery after opt-in.
