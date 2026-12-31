@@ -82,6 +82,8 @@ Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.m
 is in the pre-bump scene with both reviewed lane windows. The
 [stationary returns and fixed surfaces](../lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording)
 support the measured position. Keep the other three approaches pending.
+At the [west kerb](../lidar/operations/survey-crosswalk-inventory.md#can-one-rotation-locate-the-western-kerb)
+measure across the rise at the stripe end and where the rise fades to the west.
 
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed

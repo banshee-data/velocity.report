@@ -4455,6 +4455,70 @@ correct the local kerb reference, repeat the snap and containment checks
 and reopen the saved result before export. Keep the measured bar width
 and the accepted recording position.
 
+##### Can one rotation locate the western kerb?
+
+**The rise repeats. Its exact position remains uncertain.** At the
+disputed corner the closest ordered pairs in a single rotation
+were 0.49 m apart in A and 0.43 m in B. Neither drive locates
+the face closely enough to settle where the striped outline should end.
+
+On 31 December 2026 I reprocessed recordings from the [two drives](#which-moving-measurements-agree)
+and matched both retained time hashes. I used the [same station and distance axes](#where-does-the-surface-rise-on-the-west-approach)
+and compared one rotation at a time. For the stationary sample I used
+one quarter-second window at a time. For April 2023 3DEP I pooled the
+ground points within each section. The airborne array has SHA-256
+`1152cd526f5558e9929490be16199f102a8ba9186b144153f05edf50ebbe5af3`.
+Keep the same class and flag filters for 3DEP and the same height limit
+for all four samples. Use points within 3.8 m east or west of −29 m
+and between −45 and −40 m north.
+
+1. Centre eleven sections at stations −1.25 to +1.25 m, every 0.25 m.
+   Use points less than 0.125 m along the boundary from the centre.
+2. Take the median site height in each of two bands inside the polygon,
+   [0.50, 0.85) and [1.50, 1.85) m. Count a pair when both bands have
+   at least one point in the same section and sample. Subtract the first
+   median from the second.
+3. For rises of 0.10 to 0.21 m inclusive, look between 0.65 m inclusive
+   and 1.65 m exclusive. Take the greatest distance within 0.035 m in
+   height of the lower median and the least distance within 0.035 m of
+   the upper median. Count an ordered pair only when both returns exist
+   and the second lies farther inside. The difference is the gap.
+
+| Source     | Pairs | Ordered | Gap ≤ 0.20 m | Gap ≤ 0.35 m | Median ordered gap (m) |
+| ---------- | ----: | ------: | -----------: | -----------: | ---------------------: |
+| A          |   293 |      72 |            0 |            2 |                   0.54 |
+| B          |   111 |      45 |            0 |            0 |                   0.52 |
+| Stationary |   178 |      58 |            0 |            0 |                   0.55 |
+| 3DEP       |    11 |       9 |            2 |            8 |                   0.25 |
+
+Each rotation can contribute to several sections. The counts describe
+sampling, and the two gap limits illustrate its sensitivity. Neither
+limit gives a position error bound. At station zero A supplied 27 pairs
+with a median rise of 0.152 m and B supplied 11 with 0.160 m. Seven and
+six respectively were ordered. Even the intersection of those gaps
+extends from +0.888 to +1.187 m for A and +0.956 to +1.234 m for B.
+The stationary sample missed a band. The 3DEP gap ran from +1.120 to
++1.370 m. A sloping transition can also give ordered returns.
+
+Changing the height tolerance to 0.025 or 0.045 m left all three
+ground recordings without a gap of 0.20 m or less on the original
+grid. Centring ten sections at −1.125 to +1.125 m instead, with the
+original tolerance, gave **one** such gap in A at −0.625 m. It was
+0.1995 m wide and at least one band had only one point. B had three ordered
+pairs there. Its smallest gap was 0.60 m. The short gap did not recur.
+
+Measure a transverse profile from +0.50 to +1.85 m at station zero and
+across the transition from −1.00 to −0.50 m. Tie the kerb face, dropped
+section if present and paint end to a fixed control. Keep west pending.
+
+I also reopened the pre-bump VRLOG in VelocityVisualiser
+at `854026c1ccb14423fa79ac5ffaec07c5de67b7e2` with the existing server
+at `2568f8ac67227d41d468ef09fc135a04a7fa769b`. I selected the saved
+pose for comparison. Street Painter showed four vertices and seven
+0.60 m stripes on the **north** crossing. The [saved revision and both
+array hashes](#what-survived-saving-and-export) still matched the public
+vectors when I read Arrow again. Both reviewed lane windows remain.
+
 ##### What survived saving and export?
 
 The northern road crown put the pattern inferred from four corner heights

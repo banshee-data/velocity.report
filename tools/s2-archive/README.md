@@ -331,6 +331,8 @@ indicates supplied lane review metadata with no verified window for the exported
 
 See the [December survey scene review](../../docs/ui/december-survey-scene-review.md)
 for the accepted poses, lane evidence and preparation of the Scott pre-bump export.
+At Scott keep the [west crossing](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-one-rotation-locate-the-western-kerb)
+out of the export until a transverse profile resolves the kerb position.
 
 The public survey overlay reads the saved `street_use` travel lanes used by the
 VelocityVisualiser painter. Generate lane evidence from the complete recording with
