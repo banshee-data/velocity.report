@@ -49,6 +49,11 @@ Include the [west Broderick kerb](../lidar/operations/marina-four-corner-registr
 at corresponding positions along the street. Check the last two east crossing
 stripes and the northern access from a second viewpoint.
 
+At Polk–Jackson, [check both low faces during the same bus pass](../lidar/operations/survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections).
+Keep the four public lanes and verify the openings before changing the
+placement. The [same comparison at North Point and Lombard](../lidar/operations/survey-crosswalk-inventory.md#does-the-polk-pattern-recur-at-these-two-sites)
+leaves both sites awaiting ground-level checks.
+
 At California–Steiner, [the south crossing](../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
 is saved. Check [movement in the last 14 published frames](../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner)
 before using the traffic field to judge the 13 proposals. Check the [station frontages](../lidar/operations/survey-crosswalk-inventory.md#do-the-two-station-footprints-contain-solid-walls)
@@ -65,10 +70,20 @@ and check the original recording windows. At California–Steiner all six paths
 include the last 14 frames. Compare the [two drives past the stations](../lidar/operations/california-steiner-station-sightlines.md)
 with the parked returns before deciding which parts of the forecourt are clear.
 
+At Embarcadero–Broadway, keep the ten public lanes. Check the
+[northwest stripe ends and the southeast rail median](../lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
+from a second position that reaches the three gaps in the first recording.
+
+At California keep both lane windows. Check the [east crossings at Lyon and Baker](../lidar/operations/survey-crosswalk-inventory.md#how-many-stripes-cross-the-east-side-at-lyon-and-baker)
+from a second position. Find a wall across the first set of controls at Lyon
+and a closer view of all four approaches at Baker.
+
 Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
 is in the pre-bump scene with both reviewed lane windows. The
 [stationary returns and fixed surfaces](../lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording)
 support the measured position. Keep the other three approaches pending.
+At the [west kerb](../lidar/operations/survey-crosswalk-inventory.md#can-one-rotation-locate-the-western-kerb)
+measure across the rise at the stripe end and where the rise fades to the west.
 
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
@@ -85,6 +100,8 @@ Retain both heights if a second scan is needed.
 At North Point use the
 [drive and fixed recording](../lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
 to distinguish the transient returns from the stationary frontage.
+Check [which fixed surfaces remained visible](../lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations)
+before using either frontage to judge scanner movement.
 
 Use the [linked December recordings](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
 to check the Broadway start and the competing Union locations. Keep the opening
@@ -93,6 +110,8 @@ At Union, [check the frontage at ground level](../lidar/operations/bryant-lanes-
 before using the building outline to judge the lane. Include the [change in
 depth between 2.5 and 3 m](../lidar/operations/bryant-lanes-and-frontage-review.md#what-did-the-same-beams-see-at-union)
 above the mapped base. The two heights favour different placements.
+Use [the selected Union track](../lidar/operations/bryant-lanes-and-frontage-review.md#can-we-identify-the-union-object-in-the-inspector)
+to compare identical points across all four placements.
 Use the [approach grades](../lidar/operations/bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades)
 to prioritise the two visits. The [longer sections](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-aerial-survey-cover-the-fillmore-kerb)
 identify two places to measure. Check both halves of `5084#2` at Broadway

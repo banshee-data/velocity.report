@@ -8,6 +8,7 @@
 
 import Foundation
 import MetalKit
+import SwiftProtobuf
 import SwiftUI
 import Testing
 import XCTest
@@ -328,6 +329,37 @@ struct VisualiserClientDecodeTests {
         #expect(result.clusters?.clusters.first?.obb != nil)
         #expect(result.clusters?.clusters.first?.obb?.length == 4.0)
         #expect(result.clusters?.clusters.first?.obb?.headingRad == 1.57)
+    }
+
+    @Test func streamEstimateIsVisibleUntilTheSourceSuppliesTheSameClass() throws {
+        let client = VisualiserClient(address: "localhost:50051")
+        var proto = Velocity_Visualiser_V1_FrameBundle()
+        var track = Velocity_Visualiser_V1_Track()
+        track.trackID = "test"
+        track.objectClass = .car
+        track.classInferredByStream = true
+        proto.tracks.tracks = [track]
+
+        let data = try proto.serializedData()
+        let received = try Velocity_Visualiser_V1_FrameBundle(serializedBytes: data)
+        let estimated = try #require(client.decodeFrameBundle(received).tracks?.tracks.first)
+        #expect(estimated.classLabel == "car")
+        #expect(estimated.displayClassLabel == "car (inferred)")
+        #expect(frameTrackTags(estimated, userLabels: [:]).first?.0 == "car (inferred)")
+        #expect(frameTrackTags(estimated, userLabels: ["test": "bus"]).first?.0 == "bus")
+
+        // A supplied class or an older server has no marker. Zero confidence
+        // alone cannot distinguish the two.
+        proto.tracks.tracks[0].classInferredByStream = false
+        let supplied = try #require(client.decodeFrameBundle(proto).tracks?.tracks.first)
+        #expect(supplied.displayClassLabel == "car")
+        #expect(supplied.classConfidence == estimated.classConfidence)
+
+        proto.tracks.tracks[0].objectClass = .unspecified
+        proto.tracks.tracks[0].classInferredByStream = true
+        let empty = try #require(client.decodeFrameBundle(proto).tracks?.tracks.first)
+        #expect(empty.displayClassLabel.isEmpty)
+        #expect(frameTrackTags(empty, userLabels: [:]).isEmpty)
     }
 
     @Test func decodeWithTrackDetails() throws {

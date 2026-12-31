@@ -115,6 +115,13 @@ policy. The report explains how to locate the original rotations in VV.
 
 ### Labelling tracks
 
+On a live or replayed frame, **car (inferred)** means the streaming server
+estimated a class because the source track had none. The inspector, box
+label and frame list show the estimate. A reviewer’s label still takes
+precedence on the box. The estimate does not change the recording or the
+web export. Older servers send no marker, so an unmarked class alone
+cannot establish when the recorded classification began.
+
 1. Click on a track in the 3D view to select it
 2. Use the Label panel (press L) to assign a class
 3. Export labels via File → Export Labels (⌘E)
@@ -325,6 +332,11 @@ The [local Gerardus recovery](../../docs/ui/visualiser/gerardus-local-focus-reco
 records the working set on lidar, restart command, initial cold checks with NAS access blocked,
 and the later native five-site checks with NAS shares unmounted. Ashbury's existing foreground
 recording is a 90-second preview; the four focus recordings cover their complete captures.
+
+In **Choose site** on the toolbar or in **Align**, search by name or paste a Gerardus
+L16 token. Both `808580ced` and `80858-0ced` find Scott at Clay. Several recordings
+can share a cell. Check the capture and decision in **Records** before using a placement.
+
 Choosing a current accepted registration for the clip in Alignment remembers its scan across
 review runs and app restarts. Some older decisions name a particular run. Open that exact
 run in **Runs**, then select the decision in **Align → Records** before placing a hint.

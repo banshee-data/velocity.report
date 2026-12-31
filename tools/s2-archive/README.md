@@ -291,9 +291,36 @@ This read-only command compares the existing scene vectors with the site's
 non-empty `reviewed_lane_windows` array. Exit 1 means lanes are missing,
 a site could not be checked or no site was checked. An unlocated demo with
 no vectors is skipped. The command changes no files or Gerardus records.
-A match checks ID presence only. Compare the placement, geometry and
+
+An in-place vector refresh and the final asset swap also compare the output
+with the live file. Both refuse a missing saved lane ID or the loss of a
+`reviewed_lane_windows` array, including an empty one. Without the array the
+viewer could draw a lane throughout the recording. An explicit empty array
+still means that no interval is verified. If a previously populated array
+becomes empty, the replacement stops for review too. The check does not
+validate each interval. A staged
+rebuild uses the live survey as the source of reviewed windows and checks
+the proposed recording headers. A different recording fingerprint or part
+start cannot inherit the old interval.
+
+Run the source check before replaying. Even with `SCENE_VECTORS=auto` or
+`off`, a rebuild without vectors cannot replace a survey with saved lanes.
+After a failed swap, inspect `assets.new` before rerunning the batch, which
+clears that staging directory. For an intentional removal, review the change
+to the affected lanes and recording separately. To inspect only the paint,
+[preview the saved crossings](#preview-saved-crossings-before-publication).
+
+A match in the source check confirms ID presence only. Compare the placement, geometry and
 recording windows separately. See the [survey comparison](../../docs/lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
-before replacing vectors to update a crossing.
+before replacing vectors to update a crossing. At [Embarcadero–Broadway](../../docs/lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
+the ground mesh and all three crossing arrays matched, yet the current
+street layer would omit all ten published lanes. At
+[California between Lyon and Baker](../../docs/lidar/operations/survey-crosswalk-inventory.md#how-many-stripes-cross-the-east-side-at-lyon-and-baker)
+both reviewed lanes disappear even though the ground mesh agrees.
+At [Polk–Jackson](../../docs/lidar/operations/survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections),
+check both frontages before treating a box inside a building as a placement error.
+The [five-site check](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#what-reached-the-five-public-sites)
+compares the saved crossings with the public arrays and lists the outstanding observations.
 
 A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
 `python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
@@ -304,6 +331,8 @@ indicates supplied lane review metadata with no verified window for the exported
 
 See the [December survey scene review](../../docs/ui/december-survey-scene-review.md)
 for the accepted poses, lane evidence and preparation of the Scott pre-bump export.
+At Scott keep the [west crossing](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-one-rotation-locate-the-western-kerb)
+out of the export until a transverse profile resolves the kerb position.
 
 The public survey overlay reads the saved `street_use` travel lanes used by the
 VelocityVisualiser painter. Generate lane evidence from the complete recording with
@@ -425,7 +454,11 @@ These checks catch accidental substitutions. They cannot authenticate a pasted
 receipt or establish the physical fit. Keep the receipt local and check the
 [independent evidence](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes)
 and [compare stripe endpoints](../../docs/lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
-before publication. Where coverage stops, check whether beams
+before publication. At North Point and Lombard, compare the
+[fixed controls](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations)
+with the returns visible during each track.
+
+Where coverage stops, check whether beams
 [passed either side of the road surface](../../docs/lidar/operations/survey-crosswalk-inventory.md#why-did-a-longer-recording-miss-the-inland-paint)
 or [stopped short of it](../../docs/lidar/operations/survey-crosswalk-inventory.md#which-bryant-positions-need-a-side-view).
 

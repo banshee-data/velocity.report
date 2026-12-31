@@ -7,6 +7,41 @@ import (
 	"github.com/banshee-data/velocity.report/internal/lidar/l9endpoints/pb"
 )
 
+// TestStreamClassProvenance distinguishes equal labels on either side of a
+// track's first classified frame. The recorder and scene exporter use the
+// original Track, which must still have its empty label.
+func TestStreamClassProvenance(t *testing.T) {
+	missing := Track{
+		ObservationCount: 20,
+		BBoxLength:       4.5, BBoxWidth: 2, BBoxHeight: 1.5,
+		AvgSpeedMps: 12, MaxSpeedMps: 15,
+	}
+	car := missing
+	car.ObjectClass = "car" // Even a supplied label with zero confidence is explicit.
+	unknown := missing
+	unknown.ObjectClass = "unrecognised"
+	frame := &FrameBundle{Tracks: &TrackSet{Tracks: []Track{missing, car, unknown, {}}}}
+	stream := frameBundleToProto(frame, &pb.StreamRequest{IncludeTracks: true})
+	checks := []struct {
+		class    pb.ObjectClass
+		inferred bool
+	}{
+		{pb.ObjectClass_OBJECT_CLASS_CAR, true},
+		{pb.ObjectClass_OBJECT_CLASS_CAR, false},
+		{pb.ObjectClass_OBJECT_CLASS_UNSPECIFIED, false},
+		{pb.ObjectClass_OBJECT_CLASS_DYNAMIC, true},
+	}
+	for i, want := range checks {
+		got := stream.Tracks.Tracks[i]
+		if got.ObjectClass != want.class || got.GetClassInferredByStream() != want.inferred || got.ClassConfidence != 0 {
+			t.Fatalf("track %d: got %v; want class %v, inferred %t, original confidence", i, got, want.class, want.inferred)
+		}
+	}
+	if frame.Tracks.Tracks[0].ObjectClass != "" || frame.Tracks.Tracks[3].ObjectClass != "" {
+		t.Fatal("stream classification changed source tracks")
+	}
+}
+
 // TestObjectClassFromString tests the conversion of string labels to proto enums.
 func TestObjectClassFromString(t *testing.T) {
 	tests := []struct {

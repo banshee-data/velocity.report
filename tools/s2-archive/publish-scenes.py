@@ -67,9 +67,12 @@ The environment the batch expects, in full:
       Gerardus's street geometry in the scene (scene-vectors.py), placed by
       the site's accepted pose and checked against the new background. "auto"
       writes it where it can and logs why where it cannot, so a machine with
-      no Gerardus still publishes; "required" fails a scene whose site has an
-      accepted pose when Gerardus cannot be read or the pose fails its check;
+      no Gerardus can still publish a first scene. "required" fails a scene
+      whose site has an accepted pose when Gerardus cannot be read or the
+      pose fails its check;
       "off" writes none. A site with no accepted pose has none in any mode.
+      In every mode a staged scene missing published travel lane IDs or their
+      review scope is held for inspection before replacing the live assets.
       GERARDUS_URL names the server (default http://127.0.0.1:50061).
 
       Every scene also gets assets/placement.json, from the record and check
@@ -526,6 +529,10 @@ def write_assets_manifest(assets, site, title):
 
 def swap_assets(new, live):
     """Retire the old assets and put the new ones in their place, whole."""
+    path = os.path.join(new, scene_vectors.OUT_DIR, scene_vectors.OUT_FILE)
+    scene_vectors.check_lane_replacement(
+        live, scene_vectors.read_background(path) if os.path.exists(path) else None
+    )
     retired = live + ".old"
     shutil.rmtree(retired, ignore_errors=True)
     if os.path.exists(live):
@@ -566,7 +573,9 @@ def build_scene(scene):
         log("    " + line.strip())
     export(vrlog, os.path.join(assets, "background"), site, title, kind="background")
     carry_over(vrlog, live, assets, site, title)
-    vectors = scene_vectors.export_scene_vectors(site, title, assets, VECTORS, say=log)
+    vectors = scene_vectors.export_scene_vectors(
+        site, title, assets, VECTORS, say=log, live_assets=live
+    )
     # Every scene gets a placement sidecar, from the record and check the
     # vectors were just placed by; a scene without them is not_placed.
     placement = scene_vectors.export_scene_placement(site, assets, VECTORS, say=log)

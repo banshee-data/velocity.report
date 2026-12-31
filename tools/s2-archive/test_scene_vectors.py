@@ -1381,6 +1381,155 @@ class LaneSourceCheckTest(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), before)
         return status, out.getvalue(), fetch
 
+    def test_refresh_cannot_replace_a_lane_with_another_id_or_proposal(self):
+        before = self.path.read_bytes()
+        for replacement in (
+            [],
+            [{**self.lane, "id": "south"}],
+            [
+                {
+                    "id": "north",
+                    "properties": {"layer": "proposed", "kind": "travel_lane"},
+                }
+            ],
+        ):
+            candidate = {**self.export, "features": replacement}
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(
+                RuntimeError, "north"
+            ):
+                scene_vectors.write_collection(candidate, self.path.parents[1])
+            self.assertEqual(self.path.read_bytes(), before)
+
+    def test_refresh_cannot_turn_a_scoped_lane_into_an_unrestricted_lane(self):
+        for windows in ([], [{"start_ns": "1"}]):
+            self.lane["properties"]["reviewed_lane_windows"] = windows
+            self.save()
+            before = self.path.read_bytes()
+            for invalid in (None, "missing"):
+                candidate = deepcopy(self.export)
+                props = candidate["features"][0]["properties"]
+                if invalid is None:
+                    props["reviewed_lane_windows"] = None
+                else:
+                    del props["reviewed_lane_windows"]
+                with self.assertRaisesRegex(RuntimeError, "north"):
+                    scene_vectors.write_collection(candidate, self.path.parents[1])
+                self.assertEqual(self.path.read_bytes(), before)
+
+    def test_refresh_accepts_additions_and_explicit_empty_scope(self):
+        self.lane["properties"]["reviewed_lane_windows"] = []
+        self.save()
+        candidate = deepcopy(self.export)
+        candidate["features"].append({**self.lane, "id": "south"})
+        scene_vectors.write_collection(candidate, self.path.parents[1])
+        self.assertEqual(scene_vectors.read_background(self.path), candidate)
+
+    def test_a_corrupt_baseline_is_never_treated_as_an_empty_layer(self):
+        self.path.write_bytes(b"bad vectors")
+        with self.assertRaisesRegex(RuntimeError, "cannot check saved lanes"):
+            scene_vectors.write_collection(self.export, self.path.parents[1])
+        self.assertEqual(self.path.read_bytes(), b"bad vectors")
+
+    def test_staging_reads_old_windows_but_checks_the_new_recording(self):
+        window = {
+            "source_vrlog_sha256": "a" * 64,
+            "part_start_ns": "100",
+            "start_ns": "110",
+            "end_ns": "120",
+        }
+        self.export["placement"]["record_id"] = "pose"
+        self.lane["geometry"] = {
+            "type": "LineString",
+            "coordinates": [[1, 2, 3], [3, 4, 5]],
+        }
+        fresh = deepcopy(self.export)
+        fresh["layers"] = {"street_use": 1}
+        fresh["placement"]["check"] = {"at_pose": 0.3, "moved": {"east": 0.2}}
+        self.lane["properties"]["reviewed_lane_windows"] = [window]
+        self.save()
+        before = self.path.read_bytes()
+        for digest, start, expected in (
+            ("a" * 64, "100", [window]),
+            ("b" * 64, "100", []),
+            ("a" * 64, "101", []),
+        ):
+            with self.subTest(
+                digest=digest, start=start
+            ), tempfile.TemporaryDirectory() as new:
+                part = Path(new, "part-000")
+                part.mkdir()
+                (part / "header.json").write_text(
+                    json.dumps(
+                        {
+                            "site": "placed",
+                            "source_vrlog_sha256": digest,
+                            "start_ns": start,
+                        }
+                    )
+                )
+                with mock.patch.object(
+                    scene_vectors, "build_collection", return_value=deepcopy(fresh)
+                ):
+                    scene_vectors.export_scene_vectors(
+                        "placed",
+                        "Placed",
+                        new,
+                        live_assets=self.path.parents[1],
+                        say=lambda msg: None,
+                    )
+                result = scene_vectors.read_background(
+                    Path(new, "vectors", "vectors.geojson.gz")
+                )
+                self.assertEqual(
+                    result["features"][0]["properties"]["reviewed_lane_windows"],
+                    expected,
+                )
+                if expected:
+                    scene_vectors.check_lane_replacement(self.path.parents[1], result)
+                else:
+                    with self.assertRaisesRegex(
+                        RuntimeError, "lost review scope: north"
+                    ):
+                        scene_vectors.check_lane_replacement(
+                            self.path.parents[1], result
+                        )
+                self.assertEqual(self.path.read_bytes(), before)
+
+    def test_no_published_lanes_does_not_prevent_a_first_lane(self):
+        self.path.write_text(json.dumps({**self.export, "features": []}))
+        scene_vectors.write_collection(self.export, self.path.parents[1])
+        self.assertEqual(scene_vectors.read_background(self.path), self.export)
+
+    def test_refresh_refuses_malformed_or_cross_site_replacement(self):
+        before = self.path.read_bytes()
+        for candidate in (
+            [],
+            {**self.export, "site": "elsewhere"},
+            {**self.export, "features": [self.lane, self.lane]},
+        ):
+            with self.assertRaises(RuntimeError):
+                scene_vectors.write_collection(candidate, self.path.parents[1])
+            self.assertEqual(self.path.read_bytes(), before)
+
+    def test_cli_reports_the_loss_and_leaves_the_published_vectors_alone(self):
+        before = self.path.read_bytes()
+        with mock.patch.object(
+            scene_vectors, "SCENES", str(self.base)
+        ), mock.patch.object(
+            scene_vectors, "published_sites", return_value=[("placed", "Placed")]
+        ), mock.patch.object(
+            scene_vectors,
+            "build_collection",
+            return_value={**self.export, "features": []},
+        ), mock.patch.object(
+            sys, "argv", ["scene-vectors.py", "placed"]
+        ), mock.patch.object(
+            scene_vectors, "log"
+        ) as log:
+            self.assertEqual(scene_vectors.main(), 1)
+        self.assertIn("north", str(log.call_args_list))
+        self.assertEqual(self.path.read_bytes(), before)
+
     def test_id_present_among_other_rows_does_not_require_a_new_pose(self):
         self.snapshot["features"].append(
             {"id": "other", "properties": {"kind": "surface", "layer": "street_use"}}

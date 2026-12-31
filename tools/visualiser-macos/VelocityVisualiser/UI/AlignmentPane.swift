@@ -139,9 +139,7 @@ import SwiftUI
                 SiteChoicePopover(
                     title: session.site.map { "\($0.name) · \($0.l16Display)" } ?? "Choose a site",
                     selection: session.site?.id ?? "",
-                    rows: session.siteChoices.map {
-                        SiteChoiceRow(id: $0.id, title: "\($0.name) · \($0.l16Display)")
-                    }
+                    rows: session.siteChoices.map(SiteChoiceRow.alignment)
                 ) { session.chooseSite(id: $0) }
                 Button(action: {
                     Task {

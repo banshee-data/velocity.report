@@ -1047,6 +1047,7 @@ def build_collection(
 
 def write_collection(collection, assets):
     """Write vectors/vectors.geojson.gz under assets, whole or not at all."""
+    check_lane_replacement(assets, collection)
     out = os.path.join(assets, OUT_DIR)
     os.makedirs(out, exist_ok=True)
     data = json.dumps(collection, separators=(",", ":")).encode()
@@ -1064,7 +1065,9 @@ def write_collection(collection, assets):
     return os.path.join(out, OUT_FILE)
 
 
-def export_scene_vectors(site, title, assets, mode="auto", base=None, say=log):
+def export_scene_vectors(
+    site, title, assets, mode="auto", base=None, say=log, *, live_assets=None
+):
     """Write a scene's vectors into its assets, as publish-scenes.py asks.
 
     mode is SCENE_VECTORS: "off" writes nothing; "auto" writes them where it
@@ -1085,6 +1088,12 @@ def export_scene_vectors(site, title, assets, mode="auto", base=None, say=log):
             raise
         say(f"  vectors: none ({why})")
         return None
+    # A staged rebuild starts with an empty vectors directory. Read the
+    # previous windows from the live survey, but match the NEW part headers.
+    if live_assets is not None:
+        previous = Path(live_assets, OUT_DIR, OUT_FILE)
+        if previous.is_file():
+            retain_reviewed_lane_windows(collection, read_background(previous), assets)
     path = write_collection(collection, assets)
     layers = ", ".join(f"{k} {v}" for k, v in collection["layers"].items())
     check = collection["placement"]["check"]
@@ -1388,6 +1397,46 @@ def saved_lanes_by_id(collection):
     return lanes
 
 
+def check_lane_replacement(assets, candidate):
+    """Compare the actual output to the live file before either kind of replacement."""
+    path = Path(assets, OUT_DIR, OUT_FILE)
+    if not path.exists():
+        return
+    try:
+        previous = read_background(path)
+        lanes = saved_lanes_by_id(previous)
+        if not lanes:
+            return
+        if candidate is None:
+            fresh = {}
+        else:
+            fresh = saved_lanes_by_id(candidate)
+            if not previous.get("site") or previous["site"] != candidate.get("site"):
+                raise ValueError("different survey")
+    except (OSError, EOFError, ValueError) as why:
+        raise RuntimeError(f"cannot check saved lanes against {path}: {why}") from why
+
+    missing = sorted(lanes.keys() - fresh.keys())
+    # [] explicitly says that no recording interval is verified. Omitting
+    # the key instead would turn even that lane into an unrestricted one.
+    lost_scope = []
+    for key in sorted(lanes.keys() & fresh.keys()):
+        if REVIEWED_LANE_WINDOWS not in lanes[key]:
+            continue
+        windows = fresh[key].get(REVIEWED_LANE_WINDOWS)
+        if not isinstance(windows, list) or (
+            lanes[key][REVIEWED_LANE_WINDOWS] and not windows
+        ):
+            lost_scope.append(key)
+    if missing or lost_scope:
+        raise RuntimeError(
+            f"{previous.get('site')}: refusing to replace published vectors"
+            f" (missing lanes: {', '.join(missing) or 'none'};"
+            f" lost review scope: {', '.join(lost_scope) or 'none'})."
+            " Run --check-lane-sources and compare the proposed changes with the live file."
+        )
+
+
 def check_lane_sources(sites, base=None):
     """Compare IDs before a full export, without writing or transferring scope."""
     checked = missing = scoped = total = failed = affected = 0
@@ -1675,6 +1724,7 @@ def main():
             collection = build_collection(
                 site, title, assets, args.gerardus, args.scan, args.radius
             )
+            path = write_collection(collection, assets)
         except NoPose as why:
             log(f"  none: {why}")
             continue
@@ -1682,7 +1732,6 @@ def main():
             log(f"  FAILED: {why}")
             failed += 1
             continue
-        path = write_collection(collection, assets)
         check = collection["placement"]["check"]
         log(
             f"  {len(collection['features'])} features, {os.path.getsize(path) / 1024:.0f} KiB;"

@@ -740,7 +740,9 @@ final class LockedState<Value>: @unchecked Sendable {
                         bboxHeadingRad: t.bboxHeadingRad, heightP95Max: t.heightP95Max,
                         intensityMeanAvg: t.intensityMeanAvg, avgSpeedMps: t.avgSpeedMps,
                         maxSpeedMps: t.maxSpeedMps, classLabel: objectClassLabel(t.objectClass),
-                        classConfidence: t.classConfidence, trackLengthMetres: t.trackLengthMetres,
+                        classConfidence: t.classConfidence,
+                        classInferredByStream: t.classInferredByStream,
+                        trackLengthMetres: t.trackLengthMetres,
                         trackDurationSecs: t.trackDurationSecs,
                         occlusionCount: Int(t.occlusionCount), confidence: t.confidence,
                         occlusionState: OcclusionState(rawValue: Int(t.occlusionState.rawValue))

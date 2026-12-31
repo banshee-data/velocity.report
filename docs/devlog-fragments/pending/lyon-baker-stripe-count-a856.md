@@ -1,0 +1,1 @@
+- Checked the [two California junctions](../../lidar/operations/survey-crosswalk-inventory.md#how-many-stripes-cross-the-east-side-at-lyon-and-baker) in VelocityVisualiser and the full recording. The east crossings show twelve likely stripe positions at Lyon and eleven at Baker. Both need independent control before placement.

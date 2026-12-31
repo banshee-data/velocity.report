@@ -607,7 +607,7 @@ specific to the following approaches.
 
 - At [Folsom](#southeast-inland-folsom-approach-and-rail-median) separate the
   inland ends from the rail median.
-- At [Broadway](#remaining-embarcaderobroadway-carriageways) check both ends
+- At [Broadway](#remaining-embarcaderobroadway-carriageways) [check both ends](#what-did-the-full-broadway-recording-add)
   of the narrow bay-side mark and the two inland stations beside the rails.
 - At [Hyde](#east-ofarrell-at-hyde) establish where the short terminal on east
   O’Farrell stops before fitting the group.
@@ -1001,6 +1001,131 @@ outline. Check for projecting roofs or open access before treating a
 footprint as a solid wall. At Van Ness the two strips differ on the same
 building. Recover the exact public replay to check observation support
 there. None of these comparisons establishes that a car went through a wall.
+
+### Could the Polk boxes be reflections?
+
+**Check the two low frontages before moving the sensor.** At Polk–Jackson
+two apparent cars line up with one bus when their measured centres are
+reflected across opposite building outlines. The match depends on the
+time of the bus pass. A mapped roof edge is only a proxy for a reflecting
+surface. The test cannot tell whether there is glass there, whether the
+laser took a direct path or how many vehicles passed.
+
+I checked the [published scene at 15:48](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=948.501735#evidence)
+on 31 December 2026. In VelocityVisualiser, frames **9910–9914** of
+14,598 show `825f car`, `2bfa bus` and `c662 car` together. They are
+source frames 24426–24430, or 948.301543–948.701968 s in the web scene.
+The run starts 39.998984030 s before web playback. The inspector narrows
+the view enough to hide one of the labels. Close it for the three-way
+comparison.
+
+| Web ID | Native suffix | Where VV places it | Observed overlaps tested | Reflected means inside the named road box |
+| ------ | ------------- | ------------------ | -----------------------: | ----------------------------------------: |
+| `2mw`  | `825f`        | West               |                       55 |                               55 in `2lj` |
+| `2nb`  | `c662`        | East               |                      355 |                              355 in `2lj` |
+| `hi`   | `f7fe`        | West               |                       16 |                                14 in `dw` |
+| `157`  | `55a0`        | West               |                       54 |                               54 in `122` |
+
+The bus `2lj` (`2bfa`) measures 12.36–12.48 m long across those five
+frames. The two other groups have distinct assigned points. Their
+counts change from 106 to 26 on the west and from 441 to 451 on the
+east. Both reflected means fall inside the bus box in each frame.
+At the [west peak](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=167.899232#evidence)
+the 47 assigned points of `hi` give a reflected mean inside `dw`
+(`7b85`). Two of the 16 observations lack an observed `dw` box.
+At the [east peak](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=985.902472#evidence)
+only 19 points belong to `2nb`. The earlier rectangle test counted 42.
+
+#### Which measurements lie behind the outlines?
+
+Use the [three-site inputs](#inputs-for-the-three-comparisons), accepted
+Polk decision `gms:01M9DYG129VWF6GDPQEZ92VP7X` and the
+[reported box dimensions](#where-are-the-vehicle-boxes-relative-to-the-buildings).
+I matched the public index and 24 compressed chunks byte for byte against
+`ef4bc1cbef9fa5e56b3f5da3f2bc4979f6bb64b0`. Of 34,815 observed car and
+bus boxes, 2,116 from 47 tracks meet the 0.50 m interior test. Exclude
+the 7,450 coasted boxes. Keep one observation when it meets two outlines.
+All 2,116 selected boxes have the car label.
+
+I used the [sidecar join](#how-to-repeat-the-measurement-check) and
+[packet and L4 method](#how-to-reproduce-the-assigned-clusters) with
+the same parser and configuration as California. The Polk
+`filter_record.ndjson.gz` SHA-256 is
+`041fba89f6b264199c007ac1dffed3d8e1771b8e76b7e27c5b7edda62ecd67c8`.
+The 2,065 frames required 372,264 distinct keys from 2,620,440 packets.
+All 13,539,727 foreground returns agreed at float32 precision and in
+intensity. The height band left 13,303,192 points. Of the 2,065 frames,
+541 exceeded the 8,000-point limit. All assigned cluster IDs and unique
+mean positions matched.
+
+Count an assigned point once if it reaches 0.50 m inside any outline
+flagged for that observation. Use the original polygon boundary. All
+such points fall inside the mapped height bounds. West uses `0001357`,
+east uses `0048546` and its adjoining outlines. Other covers `194`
+and `3ur` at `0002707` and `0003192`. The [building prefix](#which-beams-reached-the-frontage)
+is common to all six footprints.
+
+| Group | Observations | Assigned points | Deep points | Observations with deep points | Deep points repeated within 0.15 m |
+| ----- | -----------: | --------------: | ----------: | ----------------------------: | ---------------------------------: |
+| West  |          290 |          85,630 |      84,977 |                           285 |                                525 |
+| East  |        1,822 |         609,494 |     559,016 |                         1,822 |                            117,717 |
+| Other |            4 |             346 |         136 |                             2 |                                  9 |
+| Total |        2,116 |         695,470 |     644,129 |                         2,109 |                            118,251 |
+
+Five observations of `15v` and both of `194` have no deep assigned
+point. Holding those 2,116 observations and outlines fixed, switching to
+the published transform changes 6,190 point decisions. It changes none
+of the 2,109 positive observation decisions or the seven negatives.
+
+For recurrence, look for a neighbour in 3D in at least three windows in
+each half of the capture, using 73 quarter-second windows in total. Exclude window
+starts within 30 s of each tested frame. Use the same 2–62 m range
+limits without a terrain mask. At 0.10 and 0.25 m the totals are 18,936
+and 278,180. None of the 5,013 deep points of `hi` recur even at 0.25 m.
+Passing through the same part of an outline repeatedly does not require
+the final ranges to repeat. A stationary vehicle can also give repeated
+ranges.
+
+#### Does the match depend on the traffic at the time?
+
+For each west or east cluster, take the mean of **all** assigned points
+in site metres. Intersect the horizontal ray from the sensor through
+that mean with the exterior of `0001357` or `0048546` respectively.
+Take the first segment reached. Keep the mean only if the ray reaches
+the mean beyond the segment and at least 0.50 m past its supporting line,
+measured perpendicular to the line. This leaves 281 west and 1,822
+east observations. Reflect the mean across that line in plan. No
+vehicle or paint positions enter the choice of line.
+
+Count a match when the reflected point falls in a different observed
+car or bus box. Exclude the original track and all boxes flagged in
+the 2,116 observations. Use the same rounded public dimensions and
+Arrow transform as for the original screen. Count each reflected point
+once even if there are several matches. Keep the source frame numbers
+at least 300 from both ends of the observed car and bus range
+(14950–29098) in every column. A frame with no counterpart scores zero.
+
+| Side | Eligible | 300 frames earlier | 100 earlier | Same frame | 100 later | 300 later |
+| ---- | -------: | -----------------: | ----------: | ---------: | --------: | --------: |
+| West |      281 |                  1 |           0 |        263 |       112 |        59 |
+| East |    1,722 |                122 |         644 |      1,190 |       684 |       171 |
+
+The long stops make nearby frames correlated. These counts cannot
+estimate classification precision. Across all 1,822 eastern observations
+1,276 fall inside a same-frame counterpart. Even allowing 0.50 m
+outside the box only matches 59 of 225 observations of `2fa`.
+Keep that exception open.
+
+Use the web views for context. I checked these three times from overhead
+and obliquely with Google tiles enabled. Street Painter on `ef4bc1cbe`
+reopened the seven-stripe crossing on the accepted pose. Arrow returned
+feature `gms:01MB5PSNBR282V5BADR6V845A2` at revision
+`gms:01MB5PSNC2M74GZBWFSS2Y6NFK`. The public vectors lack that mark. The
+Arrow street layer lacks all four public lanes. Keep the existing public vectors. Inspect the west frontage near
+(34.12, −24.57) and the east near (55.04, −28.38) in site metres. These
+are median ray intercepts for `hi` and `2nb`. Measure the low face, openings
+and any setback from the roof edge. Do not suppress either track or use
+this comparison to move the placement.
 
 ### Do the two station footprints contain solid walls?
 
@@ -1867,6 +1992,153 @@ east (`5VQKDTK`) nor Bush west (`Y0D5AB2`) had a passing end. This
 checks coverage at the candidate boundaries without assigning a line
 width. A failed test leaves paint uncertain.
 
+### How many stripes cross the east side at Lyon and Baker?
+
+**Recheck twelve positions at Lyon and eleven at Baker.** At Lyon the two
+east rectangles sit side by side along the same run of stripes. The space
+between them also has twelve bright peaks. Counting the two proposals as
+separate crossings would double-count most of the paint. At Baker look
+south of the ten proposed stripes. An eleventh peak sits 1.175 m outside
+the rectangle. Neither count settles the endpoints or the registration.
+
+On December 31, 2026 I reopened the original California run in
+VelocityVisualiser at `d9d7944d48c878c0ba56cc993f6bfe47f9fd966f`.
+Street Painter showed Arrow decision `gms:01M64Y5S3BNZTY2CTTQJW155PV` for
+`d10fba15-aeab-445b-88b6-5e8d9fb6e895#f144-243` in comparison mode.
+At 19 seconds the view showed 71,085 registered points. I panned over both
+junctions, switching the 3DEP layer off to separate it from the recording.
+The recording field returned 30 tracks. VV showed three medium lane
+proposals, no high ones and no saved street marks. I left the pose and
+street layer unchanged.
+
+#### Which ends could the scanner reach?
+
+I checked all 2,253,780 matching Pandar40P packets in the original capture.
+The first packet was at 1788298401213380000 ns. The last followed
+1,252.118384 s later. The largest forward gap was 13.078 ms with no reversals.
+Use the [California packet and replay hashes](#matching-the-eleven-archived-replays-to-the-web)
+and [site inputs for 808580cb7](#inputs-for-the-eight-recordings). Apply the
+Pandar angle and firing corrections at packet RPM and the published
+sensor-to-site matrix. In 40 m squares centred at (−70, −15) and (74, 8) m
+east and north, 5,222,662 and 374 returns respectively fell within 0.20 m
+of bilinear ground. Those whole-file counts include the
+[late movement](survey-end-motion.md). Do not use the moving interval to place paint.
+
+For the table take the first 1,220 s from the first packet in consecutive
+five-second bins. Split at 610 s to keep whole bins before the earlier
+1,228.719 s cut. Centre the proposed pitch in each rectangle. Test the
+first and last 0.35 m inside each stripe at the supplied bar width. Count a
+stripe only if **both ends** have returns within 0.15 m of ground in three
+or more bins in **each** half. Bright requires intensity at least 80.
+
+The beam column tests whether the scanner could sample both ends even with
+an empty road. At 1 cm cell centres in each end, solve for the height of
+each calibrated beam at that horizontal position under the fixed rotation.
+Allow any azimuth. Count the bar if each end has at least one beam within
+0.15 m of ground somewhere on that grid. This ignores masking, beam spread
+and the actual azimuth steps. It cannot certify a clear view.
+
+| Approach                 | Proposal suffix | Proposed bars | Beam reaches both | Repeated returns | Repeated bright |
+| ------------------------ | --------------- | ------------: | ----------------: | ---------------: | --------------: |
+| Lyon north               | `DACC4F8`       |             7 |                 0 |                0 |               0 |
+| Lyon east, western strip | `T2FXH5N`       |            11 |                 5 |                0 |               0 |
+| Lyon east, eastern strip | `16H8MJF`       |            12 |                 9 |                0 |               0 |
+| Lyon south               | `9RFZ5JE`       |             7 |                 2 |                0 |               0 |
+| Lyon west                | `K9N4T5P`       |            12 |                 4 |                1 |               0 |
+| Baker north              | `4RK862G`       |             7 |                 0 |                0 |               0 |
+| Baker east               | `F1Q2A1C`       |            10 |                 0 |                0 |               0 |
+| Baker south              | `J30RRDT`       |             7 |                 1 |                0 |               0 |
+| Baker west               | `2G9688Z`       |            11 |                 0 |                0 |               0 |
+
+Even at 0.20 m the bright count stayed zero, including when I used the
+whole file and split at half the replay duration. At Baker east the nearest
+beam missed the sampled end surfaces by at least 0.964 m vertically. At
+Baker north the minimum was 0.477 m. Waiting longer at the same pose would
+still leave these gaps.
+
+#### Why the east counts differ
+
+Use metres in the proposal frame. From corner zero measure distance along
+the edge to corner three, towards the north. Measure across it towards
+corner one. In `T2FXH5N` coordinates the first strip ends at 1.589 m and
+the second starts between 3.154 and 3.356 m. Sample across 1.8–3.0 m,
+entirely between the strips. At Baker use 0.10–4.67 m across `F1Q2A1C`.
+
+Use class 2 returns in the local 3DEP bundle within 0.20 m of ground.
+Apply the same aerial flags mask as in the wall check below.
+Count intensities of at least 37,500 in 5 cm bins from 2 m before to 2 m
+after each rectangle. Smooth with a Gaussian of standard deviation 2.5
+bins. Require peaks at least 1 m apart, with height and prominence at
+least 25% and 15% of the maximum. At Lyon inspect 0–17 m along the gap.
+At Baker keep both extensions. Thresholds of 35,000 and 40,000 gave the
+same counts. In the gap each peak had at least 43 ground samples within
+0.20 m of its centre. The smallest median intensity advantage over strips
+0.60–0.80 m either side was 14,202. Baker's extra peak had 161 samples
+and a median advantage of 19,646.
+
+For the [NOAA crops](#sources-and-review-method), project site coordinates
+from NAD83(2011) to UTM zone 10N, EPSG 6339. Sample bilinear mean RGB at
+the same bin centres every 0.10 m across the strip. Average across it and
+look for peaks 1 m apart with prominence 12 on the 0–255 scale. Take
+0–18 m at Lyon, excluding a separate southern response. Compare peaks
+in order only where the counts agree.
+
+| East crossing | 3DEP positions | Pitch range (m) | 2022 peaks | February 2025 peaks | 2025 minus 3DEP along the crossing (m) |
+| ------------- | -------------: | --------------: | ---------: | ------------------: | -------------------------------------- |
+| Lyon gap      |             12 |       1.25–1.60 |         12 |                  12 | +0.90 to +1.05                         |
+| Baker         |             11 |       1.50–1.60 |          8 |                  11 | +0.85 to +1.00                         |
+
+The twelve Lyon centres in 2022 differed from 3DEP by +0.85 to +1.00 m.
+I applied no correction from stripes. The September 2025 NOAA 14673 tile
+index has no tile over either junction. Resolve the imagery offset on
+independent fixed points before fitting common widths or extrapolating
+through any island. Check the full west crossing at Lyon under the shadow.
+At Baker the seven north and seven south centres still need both ends.
+
+#### What distinguishes the saved position?
+
+I compared upright surfaces in the placed 0.20 m scan and 3DEP. Use the
+1.5 m site grid and a ball of radius 1.5 m around each occupied cell
+centre. Retain points 1.5–14 m above ground. Use scan points within 94 m
+east or west and 43 m north or south of the site origin. For airborne
+points take class 1 within 102 and 50 m respectively, elevations 59–86 m,
+requiring the aerial flags byte masked with 12 to equal zero. Require at least 15 scan or 32
+airborne points, 1.4 m vertical span, plane RMS at most 0.05 m, second
+principal spread at least 0.29 m and absolute vertical normal component
+at most 0.13. Match the nearest airborne patch centre within 1.5 m whose
+normal agrees within 7° up to sign. Measure absolute point-to-plane error.
+
+Of 59 scan patches, 21 had matches. All 21 fell within 0.20 m with p75
+of 0.042 m. **All 21 normals pointed mainly east or west.** Within 25 m
+of Lyon, 17 of 25 matched, with p75 of 0.035 m. At Baker there were no
+scan patches in that radius. The patches overlap. They cannot count as
+independent controls. Moving 1 m east or west or turning 3° either way
+about the scanner left no matches within tolerance. Moving 0.25 m north
+gave 24 and the same 0.042 m p75. Keep the
+[held-out ground check](#which-of-the-eight-placements-hold-up)
+and seek a perpendicular wall and a surveyed kerb on the opposite side
+at Lyon. At Baker take a closer view across the junction with both kerb
+returns and fixed controls. Do not move the survey to match paint.
+
+At [05:11](https://velocity.report/surveys/california-leon-baker/?debug=true&replay-source=published&replay-paused=1&replay-time=311.25#evidence)
+the two public lanes were visible. At [20:49](https://velocity.report/surveys/california-leon-baker/?debug=true&replay-source=published&replay-paused=1&replay-time=1249.15#evidence)
+the cluster beside the buildings remained in both overhead and oblique
+views with Google tiles. The fresh in-memory export reproduced all
+99,853 ground vertices and 198,685 triangles. Neither version had crossing
+paint. One building geometry differed. The fresh layer omitted both
+public lanes, each with a reviewed window. Keep the current files.
+
+| Additional input                                 | SHA-256                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| Original 900-frame VV excerpt, header then index | `1f327957fcbd87007ca2e7f1202a211cb2da64d291237daf53c4cb3281b36167` |
+| Placed scan, 37,184 XYZ triples                  | `0c8db6b5126011af2dcc27d5c6a80eaaddb6bd2a9e0fb9286b7baa35a80a11d5` |
+| Site aerial binary                               | `d50eccefc2f9b9702a6b10457d033f2fad227efa7f746101b67cb32ed4e1150a` |
+| Lyon 2022                                        | `71b1bb1719b7e9fc3f5f0351c07b0eb391bebfd91b7b96f580450dc336164c59` |
+| Lyon 2025                                        | `79d373cdda796fb63669fe539ec8512210db725b3aa107b36b4ba3016672e47a` |
+| Baker 2022                                       | `1a34a278ab196b819409b028d151d29cd582b387d581c2711a43db89d2097bba` |
+| Baker 2025                                       | `269d818da448e45704df237e881cb8925757ea82dc8b06013d9ad4bf45fd88af` |
+| NOAA 14673 tile index                            | `8953b7eba276c3940c9ed0712953b072813adcf85731f2ca0dfb4e3bde4c1a5d` |
+
 ### Inputs for the eight recordings
 
 These SHA-256 digests accompany the
@@ -1987,8 +2259,8 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Broadway–Franklin · 26555000    | N, E and W visible. S is partial under shadow.                                                                                                 | Independently check the manual placement.                                                                                                                                                        |
 | Broadway–Steiner · 26671000     | Summer imagery shows faint transverse lines on both Broadway approaches. The Steiner approaches and complete terminals remain uncertain.       | Neither tested start placed the Dec 9 recording reliably. Recover setup controls and check both street grades.                                                                                   |
 | Bush–Powell · 24976000          | N, E, S and W show stripe groups. Some ends fall in shadow.                                                                                    | Check the shadowed limits and the accepted manual placement.                                                                                                                                     |
-| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                 | Cross-source stripe comparisons are available. Independently check the manual pose at this node.                                                                                                 |
-| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                         | N and S each match seven stripe centres within 0.25 m before photo correction. The accepted pose had façade and hypothesis-separation failures on its automatic receipt.                         |
+| California at Lyon · 26843000   | N, E, S and W visible. The W approach is partial under shadow.                                                                                 | Cross-source stripe comparisons are available. Check the [twelve east positions](#how-many-stripes-cross-the-east-side-at-lyon-and-baker) and add perpendicular control.                         |
+| California at Baker · 26827000  | N, E, S and W visible.                                                                                                                         | N and S each match seven centres within 0.25 m. Check the [extra east stripe](#how-many-stripes-cross-the-east-side-at-lyon-and-baker) and the failed façade and separation checks.              |
 | California–Steiner · 26633000   | N, E, S and W visible, with shadow at some ends.                                                                                               | South saved. Check the [other ends](#what-do-the-californiasteiner-drives-add) and low frontages.                                                                                                |
 | Columbus–Broadway · 25321000    | E, W, NW and SE show paint. The northwest comparison resolves twelve shared stripes and leaves the terminal unresolved.                        | Match each component independently. Separate nearby junctions and partial 3DEP proposals.                                                                                                        |
 | Columbus–North Point · 25573000 | **NW Columbus and east North Point reviewed extent saved.** SE Columbus and W North Point show partial groups.                                 | The east row keeps the documented gap open. Resolve the southeast junction terminal and the west approach. The seven-stripe comparison at Leavenworth belongs to a separate node.                |
@@ -3292,6 +3564,188 @@ pending a measured check at the ends of the earlier four-bar layout and
 at the narrow outside marking. Keep both carriageways in review.
 [NOAA September airborne survey](https://www.fisheries.noaa.gov/inport/item/80225)
 
+#### What did the full Broadway recording add?
+
+**Keep the three published spans.** At the two missing spans we can now
+separate a choice of stripe count from a limit of the scanner. At the
+northwest bay-side crossing the four broad bars fit the city drawing. At
+the southeast inland crossing, two proposed ends beside the rail median
+sit below even the lowest beam. Waiting for traffic to clear cannot
+supply those two observations.
+
+In VelocityVisualiser at `7de3a94a225d0681e48b94f79e9561d5ffdad9ef` I
+opened run `ddf262a9-2e0b-4802-8a4a-b13d191f3694`, loaded decision
+`gms:01M67BVJCNT7A4DSBZKRX5GJEG` in Align and selected **This recording**
+in Paint streets. The run supplied 66 tracks in 7,950 cells. Selecting each
+saved mark showed 7 stripes at 0.75 m northwest inland, 9 at 0.75 m
+southeast bay-side and 12 at 0.65 m on west Broadway. The local server
+ran at `2568f8ac67227d41d468ef09fc135a04a7fa769b`. The original
+registration clip has 900 frames, first and last timestamps
+`1788387829667434330` and `1788387919585954300` ns, and VRLOG SHA-256
+`8d5c03b3cf5153c69f7301fb64ae50e209146c72e1de209e82be076ee5280353`.
+The following measurements use the full [original capture](#west-broadway-crossing).
+
+**The change of reference preserved the drawn surfaces.** On 31 December
+2026, the deployed placement and vectors matched that commit. The
+published bundle starts `3dbf3281` and the Arrow bundle starts `831f2cac`.
+Both name the same pose. The translations differ by 0.055 mm and the
+rotations agree within 0.000001°. I ran `scene-vectors.py`'s
+`build_collection` in memory against Arrow with the published background
+and that decision. The pose scored 0.036 against at most 0.024 for the six
+translated or rotated alternatives on 8,000 samples. This coarse test
+cannot locate a paint edge.
+
+The entire ground mesh agreed, including 78,972 vertices and 156,527
+triangles. The three crossing arrays agreed exactly, including source rows.
+Comparing geometry by layer, kind and multiplicity matched 45 building
+footprints, 2,974 wall surfaces, 378 roof planes, seven roads, six trees
+and five observed kerbs. **A full refresh would drop all ten travel lanes.**
+Keep the published vectors. The [earlier browser views](../../ui/google-3d-scenery.md#live-crossing-views-on-30-december-2026)
+show the three groups with Google scenery. Imagery served only as a visual check.
+
+##### Which ends could the scanner see?
+
+I read all 2,177,315 Pandar40P packets. The first packet arrived at
+`1788387769667000000` ns on the capture host. Over 1,209.615043 s the
+largest interval was 16.348 ms and time never went backwards. I used
+4 mm range units and corrected each block azimuth by the channel offset
+and firing time at the recorded rotation rate. A check with no beam
+range prefilter matched all six stored fields for 1,980 northwest and
+43,265 southeast returns. It used 248 ms starting 1 ms after each of
+22, 120, 229, 367, 420, 780, 1,040 and 1,209 s. The fields were the two
+local coordinates, intensity, signed height above the surface, channel
+and elapsed time.
+
+For the earlier low road samples I reproduced the stored residuals by
+interpolating half a metre southwest of each point. The grid's first
+position already lies at the centre of the first metre cell. Sampling
+at the point itself changed the absolute ground p95 from 0.091 to 0.061 m
+on the same 464 northwest points, and from 0.086 to 0.095 m on 2,351
+southeast points. Those numbers describe the retained subset across
+the four windows. The full pass used the corrected origin throughout.
+
+Use site east and north in metres. Subtract the origin in the table,
+then take the dot product with each row to obtain `u` across the bars
+and `v` along them. One unit is about 0.25 m. Both axes belong to the
+earlier search areas and stayed fixed.
+
+| Area      | Origin                  | Row for u            | Row for v             |
+| --------- | ----------------------- | -------------------- | --------------------- |
+| Northwest | (17.034481, −17.571304) | (3.217783, 2.374145) | (2.334705, −3.246513) |
+| Southeast | (9.546794, −54.037173)  | (3.239798, 2.343646) | (2.322867, −3.254728) |
+
+The southeast search used the seven earlier centres and ends at
+`v = 9.5` and `32.5`. Each band covers less than 1.5 units either
+side of the centre and two units either side of its end, lower bound
+included and upper bound excluded along v. Count returns within 0.15 m
+of the bilinear surface. Parentheses give distinct whole seconds.
+Repeated samples of one patch establish neither paint nor its end.
+
+| Centre u |          At 9.5 |         At 32.5 | Smallest absolute beam offset at 32.5 on separate 3DEP points |
+| -------: | --------------: | --------------: | ------------------------------------------------------------: |
+|     0.75 | 197,887 (1,187) | 299,470 (1,204) |                                                       0.024 m |
+|     6.25 | 124,605 (1,187) | 324,292 (1,203) |                                                       0.001 m |
+|    13.75 | 285,426 (1,208) |               0 |                                                       0.199 m |
+|    20.25 | 322,158 (1,209) |      1,549 (83) |                                                       0.008 m |
+|    26.25 |      1,392 (62) | 299,782 (1,209) |                                                       0.001 m |
+|    32.88 |        442 (49) |               0 |                                                       0.488 m |
+|    38.38 |        378 (82) |               0 |                                                       0.902 m |
+
+At each fixed horizontal position solve for the height at which the
+dot product of the unit sightline with the sensor's vertical axis equals
+the sine of each calibrated elevation. Compare all 40 heights with the
+road. This allows every azimuth and ignores intervening objects. Actual
+visibility can be worse. At `u = 13.75`, 70 airborne road samples fell
+between channels 38 and 39. At the final two stations all 67 and 68
+airborne samples were below channel 40 (−24.569°). Those points come
+from the 3DEP source of the grid and check the interpolation only.
+
+A 61 by 81 lattice including each band's edges gave minimum clearances
+of 0.475 and 0.881 m at the last two stations. Widening the half sizes
+to two and three units still gave 0.369 and 0.763 m. The sparser hits
+at the other end of those stripes had median intensities 31 and 28
+out of 255. Neither band had a 3DEP point within 0.06 m of a beam.
+
+##### Does the narrow mark belong to the crossing?
+
+The northwest mark is consistently narrow. Over `6 ≤ v < 21` the
+centre was at `u = 0.87–1.04` across four dates. In the same coordinates
+the approaching line at `27 ≤ v < 33` lay at `−1.02 to −0.81`. A
+straight continuation would miss by about half a metre. In the full
+recording at `24 ≤ v < 26`, the strip within 0.25 units of `u = −0.5`
+gave 534 returns in 305 seconds with median intensity 117. At `u = 1`
+the figures were 71 in 59 seconds and 43. At the opposite end, within
+0.8 units of `u = 1` and one unit of `v = 5`, only three returns met
+the height test. A bright return anywhere in the wider band would
+give a misleading impression of coverage.
+
+I fitted both interpretations with the [standard fitter](../../../tools/s2-archive/crosswalk_pattern.py).
+At the southeast span I also removed the narrow rail-side mark as a
+sensitivity test. A closer fit after removing a station cannot justify
+discarding a visible mark. SFMTA STR-7617.2 shows four and seven
+respectively. The [signal inventory](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/BROADWAY_EMBARCADERO.pdf)
+has symbols over the crossing and supplies no independent edge measurement.
+
+| Span and stations     |   Width |   Pitch | Largest centre shift | Common length at 40%, 50%, 60% contrast |
+| --------------------- | ------: | ------: | -------------------: | --------------------------------------: |
+| Northwest, four broad | 0.696 m | 1.546 m |              0.102 m |                 5.535 / 4.922 / 4.599 m |
+| Northwest, all five   | 0.686 m | 1.437 m |              0.332 m |                 6.142 / 5.153 / 4.964 m |
+| Southeast, six broad  | 0.649 m | 1.561 m |              0.130 m |                 3.935 / 5.418 / 5.355 m |
+| Southeast, all seven  | 0.640 m | 1.528 m |              0.269 m |                 5.972 / 5.402 / 5.407 m |
+
+For this comparison I sampled every quarter unit in both directions.
+I aligned the August 2022 and February 2025 NOAA images on the
+separate southeast bay-side group against April 2023 3DEP intensity.
+The sampling offsets in image columns and rows were (−3.60, −1.74)
+and (−0.74, −3.95) pixels. I kept the site pose fixed. For each image
+I took the median profile over `6 ≤ v < 21` northwest or `12 ≤ v < 30`
+southeast. I measured the centre and width at half the local prominence
+in a 25-sample window. I bilinearly interpolated the mean RGB value
+of the optical pixels. For the airborne profiles I divided the smoothed
+intensity sum by the smoothed point count, omitting bins at or below
+0.02 count. Gaussian smoothing used one sample for 3DEP and 1.52 for
+September. The September 2025 airborne check used ground
+returns shifted 0.26 m east and 0.51 m south from the same control.
+Its sparse samples served only to check the transverse profile.
+
+For the ends I used centres 1, 6.1, 11.9, 18.25 and 24.75 northwest
+and 1, 6.8, 13.4, 20.1, 26.6, 32.6 and 38.2 southeast. Subtract the
+mean of the two neighbouring profiles 2.75 units away, taking medians
+within half a unit of each profile. At each fraction of the median
+interior contrast, keep the continuous interval with the most interior
+samples. Fit the median centres, widths and ends across the three
+earlier dates to the convex hull of the stroke corners at zero height.
+Changing the threshold moves that hull too. These lengths measure
+sensitivity to shadows and joining lines. They do not fix a common end.
+
+**Next observation.** At the northwest crossing obtain a side view of the
+narrow mark at the island and its junction with the approaching line,
+including both limits of the four broad bars. Southeast, use an offset
+view that reaches all three gaps in the table, especially the two
+closest to the median at horizontal ranges of 2.61 and 1.59 m. Include
+the adjacent rail markings and both ends. A dated measured plan showing
+those limits could also settle the question. Leave the rail and path
+areas separate.
+
+##### Broadway input fingerprints
+
+All digests are SHA-256. The published placement and current grid are
+in the same `site/8085805e5` frame. The recording and saved revisions
+are listed above.
+
+| Input                                                         | Digest                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Published placement                                           | `2efc5918430f1e5a0946b60ed44086e48b53614b2028dc1375009b8d9aeab66c` |
+| Published compressed vectors                                  | `23a000201243bddbde5fb4e03acad7ef724d5fb159d3a9b23311134caedea685` |
+| Arrow ground                                                  | `f8e3458af91411326f73e51a607a342c5c1831b4f948f37f603f710ff5f77b3c` |
+| Pandar40P angles                                              | `d0f15c636fa70ebe5217e7f8ff96e75eefc0ff7b9b4e8f41f3cb085ec6c3084f` |
+| Pandar40P firing times                                        | `72e01a3fa27fef59e237d3717f167d822700045d957976860123d8531e91fa1d` |
+| 3DEP B23 aerial                                               | `6f8448ab26bff8ec4a93f28f7be15cafdb4f271041e0583d69d665ee1ce6d7ab` |
+| NOAA August 2022 crop                                         | `a917ef22088f3b222266a04c242ddf4653cc87be568b78ad29edfd71a6895493` |
+| NOAA February 2025 crop                                       | `62c9fbb861e7151491b621943111ff8a0ef7cc7251ed420aef9777a08462f282` |
+| NOAA 14673, 27 September 2025, 01331188 bounded ground source | `eb47032c703e76b3114719b96a8ac4f2f26ea1e85bfea883635896725a9b1737` |
+| SFMTA signal sheet                                            | `28f4f1c800ee79b4507965d0ceb24a08fd6af49ae8d7a32d639394d70d30191a` |
+
 ## Hyde–O’Farrell west crossing
 
 The April 2023 3DEP reflectivity image and the August 2022 and February 2025 NOAA
@@ -4154,6 +4608,70 @@ against an independent survey or a close transverse profile. If confirmed,
 correct the local kerb reference, repeat the snap and containment checks
 and reopen the saved result before export. Keep the measured bar width
 and the accepted recording position.
+
+##### Can one rotation locate the western kerb?
+
+**The rise repeats. Its exact position remains uncertain.** At the
+disputed corner the closest ordered pairs in a single rotation
+were 0.49 m apart in A and 0.43 m in B. Neither drive locates
+the face closely enough to settle where the striped outline should end.
+
+On 31 December 2026 I reprocessed recordings from the [two drives](#which-moving-measurements-agree)
+and matched both retained time hashes. I used the [same station and distance axes](#where-does-the-surface-rise-on-the-west-approach)
+and compared one rotation at a time. For the stationary sample I used
+one quarter-second window at a time. For April 2023 3DEP I pooled the
+ground points within each section. The airborne array has SHA-256
+`1152cd526f5558e9929490be16199f102a8ba9186b144153f05edf50ebbe5af3`.
+Keep the same class and flag filters for 3DEP and the same height limit
+for all four samples. Use points within 3.8 m east or west of −29 m
+and between −45 and −40 m north.
+
+1. Centre eleven sections at stations −1.25 to +1.25 m, every 0.25 m.
+   Use points less than 0.125 m along the boundary from the centre.
+2. Take the median site height in each of two bands inside the polygon,
+   [0.50, 0.85) and [1.50, 1.85) m. Count a pair when both bands have
+   at least one point in the same section and sample. Subtract the first
+   median from the second.
+3. For rises of 0.10 to 0.21 m inclusive, look between 0.65 m inclusive
+   and 1.65 m exclusive. Take the greatest distance within 0.035 m in
+   height of the lower median and the least distance within 0.035 m of
+   the upper median. Count an ordered pair only when both returns exist
+   and the second lies farther inside. The difference is the gap.
+
+| Source     | Pairs | Ordered | Gap ≤ 0.20 m | Gap ≤ 0.35 m | Median ordered gap (m) |
+| ---------- | ----: | ------: | -----------: | -----------: | ---------------------: |
+| A          |   293 |      72 |            0 |            2 |                   0.54 |
+| B          |   111 |      45 |            0 |            0 |                   0.52 |
+| Stationary |   178 |      58 |            0 |            0 |                   0.55 |
+| 3DEP       |    11 |       9 |            2 |            8 |                   0.25 |
+
+Each rotation can contribute to several sections. The counts describe
+sampling, and the two gap limits illustrate its sensitivity. Neither
+limit gives a position error bound. At station zero A supplied 27 pairs
+with a median rise of 0.152 m and B supplied 11 with 0.160 m. Seven and
+six respectively were ordered. Even the intersection of those gaps
+extends from +0.888 to +1.187 m for A and +0.956 to +1.234 m for B.
+The stationary sample missed a band. The 3DEP gap ran from +1.120 to
++1.370 m. A sloping transition can also give ordered returns.
+
+Changing the height tolerance to 0.025 or 0.045 m left all three
+ground recordings without a gap of 0.20 m or less on the original
+grid. Centring ten sections at −1.125 to +1.125 m instead, with the
+original tolerance, gave **one** such gap in A at −0.625 m. It was
+0.1995 m wide and at least one band had only one point. B had three ordered
+pairs there. Its smallest gap was 0.60 m. The short gap did not recur.
+
+Measure a transverse profile from +0.50 to +1.85 m at station zero and
+across the transition from −1.00 to −0.50 m. Tie the kerb face, dropped
+section if present and paint end to a fixed control. Keep west pending.
+
+I also reopened the pre-bump VRLOG in VelocityVisualiser
+at `854026c1ccb14423fa79ac5ffaec07c5de67b7e2` with the existing server
+at `2568f8ac67227d41d468ef09fc135a04a7fa769b`. I selected the saved
+pose for comparison. Street Painter showed four vertices and seven
+0.60 m stripes on the **north** crossing. The [saved revision and both
+array hashes](#what-survived-saving-and-export) still matched the public
+vectors when I read Arrow again. Both reviewed lane windows remain.
 
 ##### What survived saving and export?
 
@@ -5637,6 +6155,48 @@ The Lombard–Broderick VRLOG digest is
 The [follow-up sightline check](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage)
 compares those members with farther returns in separate windows. Both sites still need
 physical evidence at ground level.
+
+### Does the Polk pattern recur at these two sites?
+
+**No comparable match appeared in the 151 observations.** On 31 December
+2026 I tested the [Polk reflection hypothesis](#could-the-polk-boxes-be-reflections)
+on the assigned points above. At North Point even the closest eligible
+road box for `1py` was 12.08 m from the reflected mean. Check the opening
+and the two low faces at the garage. At Lombard check the supports and
+clear space beneath the canopy.
+
+| Site and track               | Observations | Means beyond the line by at least 0.50 m | Closest other box (m) |
+| ---------------------------- | -----------: | ---------------------------------------: | --------------------: |
+| North Point `3`              |           14 |                                        0 |                     — |
+| North Point `1py`            |            8 |                                        8 |                 12.08 |
+| North Point `4q`, `9i`, `fj` |           15 |                                        0 |                     — |
+| North Point `11k`            |            5 |                                        1 |                 11.85 |
+| Lombard `8`                  |           53 |                                       52 |                  7.17 |
+| Lombard `f`                  |            5 |                                        5 |                 18.53 |
+| Lombard `3`                  |           51 |                                       18 |                  5.65 |
+
+Use the full-rate VRLOG digests above. In the comparison assets they
+match `part-0`. The stride-two `part-000` headers name different replays.
+Match frame ID, timestamp and full native track ID and require zero
+misses. Test the mean of all members against the first exterior segment
+of the named footprint. Keep the mean separate from the individual
+returns. At Lombard, the 18 qualifying means of `3` lie 0.5001–0.5180 m
+inside the polygon. The deepest of the 7,219 members lies only 0.4910 m
+inside. The nearest edge can differ from one point to the next. Averaging
+positions before measuring depth changes the result.
+
+Use the native oriented boxes at that instant, with box-centre fallback
+to track position, track Z and heading projected into site XY. Include
+every other confirmed car or bus with zero misses, even one flagged at
+another building. The last column gives the shortest plan distance to
+any such rectangle over the eligible observations. Missing matches
+cannot exclude an untracked object, another surface or a different
+optical path.
+
+| Site                 | Arrow decision                   | SHA-256 of the comparison vectors (gzip)                           |
+| -------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| Columbus–North Point | `gms:01M678THXY2V5KK866E61J4353` | `99723e7876e38b79c1e251de9b4e691cff18ffe4217ab2f9e95786a8e4e8e828` |
+| Lombard–Broderick    | `gms:01M65C8GPFW8M1PEW4F9M54TZY` | `431d31bc5504a750013126d8dee40eb302c155185c3a52df6b848881d4d7e273` |
 
 ## What did the longer view add at Hyde, Howard and Ashbury?
 

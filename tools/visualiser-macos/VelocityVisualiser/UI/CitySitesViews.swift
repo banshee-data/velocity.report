@@ -50,7 +50,7 @@ enum CitySiteText {
                 }.help("Previous site")
                 SiteChoicePopover(
                     title: menuTitle, selection: city.currentSite?.id ?? "",
-                    rows: city.sites.map { SiteChoiceRow(id: $0.id, title: CitySiteText.row($0)) }
+                    rows: city.sites.map(SiteChoiceRow.city)
                         + (city.currentSite == nil
                             ? []
                             : [
@@ -490,6 +490,25 @@ struct CityMarkerLabel: View {
 struct SiteChoiceRow: Identifiable {
     let id: String
     let title: String
+    var l16Token = ""
+
+    static func alignment(_ site: AlignmentSite) -> Self {
+        Self(id: site.id, title: "\(site.name) · \(site.l16Display)", l16Token: site.l16Token)
+    }
+
+    static func city(_ site: CitySite) -> Self {
+        Self(id: site.id, title: CitySiteText.row(site), l16Token: site.cells.l16)
+    }
+
+    /// The cell narrows the list. Only the selected row identifies a clip.
+    func matches(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty || title.localizedCaseInsensitiveContains(term) { return true }
+        guard !l16Token.isEmpty else { return false }
+        let suffix = term.dropFirst(5)
+        let token = suffix.first == "-" ? String(term.prefix(5) + suffix.dropFirst()) : term
+        return l16Token.localizedCaseInsensitiveContains(token)
+    }
 }
 
 @available(macOS 15.0, *) struct SiteChoicePopover: View {
@@ -520,11 +539,7 @@ struct SiteChoiceRow: Identifiable {
                 }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(
-                            rows.filter {
-                                search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
-                            }
-                        ) { row in
+                        ForEach(rows.filter { $0.matches(search) }) { row in
                             Button {
                                 presented = false
                                 choose(row.id)
