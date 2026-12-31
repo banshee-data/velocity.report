@@ -1641,7 +1641,7 @@ export async function mountScenePlayer({
         {
           publicSurvey: Boolean(ui.surveyTraffic),
           wireframe: ui.wireframe,
-          lanePalette: ui.lanePalette,
+          laneColour: ui.laneColour,
         },
       );
       scene.add(vectorGroup);
@@ -1694,7 +1694,7 @@ export async function mountScenePlayer({
             ...surveyLaneCollection,
             features: active.map(({ feature }) => feature),
           },
-          { lanePalette: ui.lanePalette },
+          { laneColour: ui.laneColour },
         )
       : null;
     if (surveyLaneGroup) scene.add(surveyLaneGroup);
@@ -4338,8 +4338,8 @@ export async function mountScenePlayer({
     },
   };
   if (ui.fixedCamera) session.setCameraView = setCameraView;
-  if (ui.lanePalette && ui.wireframe)
-    session.setLanePalette = (palette) => recolourLanes(lanes, palette);
+  if (ui.laneColour && ui.wireframe)
+    session.setLaneColour = (colourFor) => recolourLanes(lanes, colourFor);
   teardown.onDispose(() => clockListeners.clear());
 
   playbackWallClock?.reset();

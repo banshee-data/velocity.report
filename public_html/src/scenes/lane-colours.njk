@@ -5,7 +5,7 @@ permalink: /surveys/lane-colours/index.html
 eleventyExcludeFromCollections: true
 noindex: true
 ---
-<link rel="stylesheet" href="{{ '/css/lane-palette.css' | url }}">
+<link rel="stylesheet" href="{{ (modulesBase + '/lane-tools/lane-palette.css') | url }}">
 <div class="lp-page" data-plans="{{ '/surveys/lane-colours/plans.json' | url }}">
   <div class="lp-row lp-header">
     <div>
@@ -40,4 +40,4 @@ noindex: true
     {% endfor %}
   </div>
 </div>
-<script type="module" src="{{ (modulesBase + '/js/lane-gallery.js') | url }}"></script>
+<script type="module" src="{{ (modulesBase + '/lane-tools/lane-gallery.mjs') | url }}"></script>

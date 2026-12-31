@@ -1,1 +1,1 @@
-- Added a lane colour preview at `/surveys/lane-colours/` to compare GPS travel bearings across the published surveys. The homepage and individual replays can use the same palette through a preview link. Ordinary replays kept their existing colours.
+- Coloured saved lane lines and arrows by geographic travel bearing in the homepage and survey replays. The [continuous CIELAB wheel](../../ui/DESIGN.md#34-lane-direction-colours-in-web-replays) put opposing traffic half a turn apart and kept speed colours separate. The comparison tool stayed on the development server.

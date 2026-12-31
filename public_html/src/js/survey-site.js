@@ -6,7 +6,6 @@
  */
 import legacyMarinaGeometry from "./marina-review-geometry.js";
 import { mountScenePlayer } from "./scene-player.js";
-import { readLanePalette } from "./lane-palette.js";
 import { sceneDevRequested } from "./scene-dev.js";
 import {
   mountReplaySource,
@@ -122,13 +121,17 @@ export async function mountSurveySite(
   )
     rate.value = replayRate;
   try {
+    const canvas = byId("scene-canvas");
+    const preview = canvas?.dataset?.laneTools
+      ? (await import(canvas.dataset.laneTools)).lanePreview(params)
+      : null;
     const session = await mountScenePlayer({
-      canvas: byId("scene-canvas"),
+      canvas,
       manifestURL: `${tracksBase}/manifest.json`,
       pointCloudManifestURL: hasClip ? `${base}/clip/manifest.json` : null,
       ui: {
         siteId: config.siteId,
-        lanePalette: readLanePalette(params),
+        laneColour: preview?.colour,
         fullRateTrailMode: source.path
           ? source.mode === "interpolated"
             ? "linear"

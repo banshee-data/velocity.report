@@ -13,7 +13,7 @@ module.exports = class {
   }
 
   async render({ surveys }) {
-    const { lanePlan } = await import("../js/lane-plan.js");
+    const { lanePlan } = await import("../lane-tools/lane-plan.mjs");
     const plans = {};
     for (const { id } of surveys.playbackSites) {
       const file = path.join(

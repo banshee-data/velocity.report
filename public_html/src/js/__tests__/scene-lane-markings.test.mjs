@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { savedLaneStrokes, laneAxisColour } from "../scene-lane-markings.js";
+import { savedLaneStrokes } from "../scene-lane-markings.js";
+import { laneColour } from "../lane-palette.js";
 import { createVectorGroup } from "../scene-vectors.js";
 
 const lane = (overrides = {}) => ({
@@ -31,12 +32,12 @@ const collection = (features, overrides = {}) => ({
 
 test("saved lane chevrons use travel bearing, not the order of the coordinates", () => {
   const [line, arrows] = savedLaneStrokes(collection([lane(), lane()]));
-  assert.equal(line.colour, 0xa06f56);
+  assert.equal(line.colour, laneColour(90));
   assert.equal(line.positions.length, 18, "coincident duplicates draw once");
   assert.ok(
     Math.abs(Math.abs(line.positions[0] - line.positions[3]) - 0.092) < 1e-6,
   );
-  assert.equal(arrows.colour, 0xaeb7c2);
+  assert.equal(arrows.colour, line.colour);
   assert.equal(arrows.positions.length, 3 * 2 * 6 * 3);
   // The first stroke's third vertex is its tip end. Travel is towards scene -Z.
   const p = arrows.positions;
@@ -61,18 +62,27 @@ test("chevron tips stay on the lane centreline through a sloped corner", () => {
     assert.ok(Math.abs(tip[axis] - expected) < 1e-6);
 });
 
-test("the nearest compass axes use four colours and share them across opposite bearings", () => {
-  assert.equal(laneAxisColour(5), laneAxisColour(185));
-  assert.equal(laneAxisColour(35), laneAxisColour(215));
-  assert.equal(laneAxisColour(93), laneAxisColour(273));
-  assert.equal(laneAxisColour(132), laneAxisColour(312));
-  assert.equal(laneAxisColour(-1), laneAxisColour(359));
-  assert.equal(new Set([0, 45, 90, 135].map(laneAxisColour)).size, 4);
+test("lane colour follows the geographic bearing across camera and sensor headings", () => {
+  const east = lane({ bearing_deg: "80.8" });
+  const west = lane({ bearing_deg: "260.9" });
+  for (const heading_deg of [80, 260]) {
+    const marks = savedLaneStrokes(
+      collection([east, west], { placement: { heading_deg } }),
+    );
+    assert.deepEqual(
+      marks.map((mark) => mark.colour),
+      [0x069900, 0xb755f2, 0x069900, 0xb755f2],
+    );
+  }
 });
 
 test("neutral fallback omits arrows when bearing metadata is absent or sideways", () => {
   for (const bearing_deg of [null, "", false, 541, "north", 180]) {
     const marks = savedLaneStrokes(collection([lane({ bearing_deg })]));
+    assert.equal(
+      marks[0].colour,
+      bearing_deg === 180 ? laneColour(180) : 0xaeb7c2,
+    );
     assert.deepEqual(
       marks.map((mark) => mark.kind),
       ["lines"],
@@ -117,12 +127,14 @@ test("placed surveys use the same saved lane strokes as Ashbury", () => {
       "lane_proposals:lines",
       "street_use:lines",
       "street_use:lines",
+      "street_use:lines",
+      "street_use:chevrons",
       "street_use:chevrons",
     ],
   );
   assert.deepEqual(
     group.children.slice(1).map((mesh) => mesh.material.color.getHex()),
-    [0xa06f56, 0xf6db55, 0xaeb7c2],
+    [90, 270, 180, 90, 270].map((bearing) => laneColour(bearing)),
   );
   assert.ok(group.children.slice(1).every((mesh) => !mesh.material.map));
   const otherSite = createVectorGroup(

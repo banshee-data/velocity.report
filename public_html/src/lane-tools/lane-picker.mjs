@@ -1,4 +1,22 @@
-import { LANE_DEFAULTS, laneColour, writeLanePalette } from "./lane-palette.js";
+import { LANE_DEFAULTS } from "../js/lane-palette.js";
+import { previewColour, readLanePalette, writeLanePalette } from "./wheels.mjs";
+
+// Loaded only by the local server when a preview link supplies a wheel.
+export function lanePreview(params) {
+  const initial = readLanePalette(params);
+  if (!initial) return null;
+  return {
+    colour: (bearing) => previewColour(bearing, initial),
+    mount(template, setColour) {
+      const drawer = template.content.querySelector(".lp-drawer");
+      template.replaceWith(template.content);
+      drawer.open = matchMedia("(min-width: 960px)").matches;
+      mountLanePicker(drawer, initial, (palette) => {
+        setColour((bearing) => previewColour(bearing, palette));
+      });
+    },
+  };
+}
 
 const explanation = {
   rgb: "RGB hues at constant HSL lightness.",
@@ -7,7 +25,7 @@ const explanation = {
   lab: "Even lightness, with chroma limited to sRGB.",
 };
 export function swatch(bearing, palette) {
-  return "#" + laneColour(bearing, palette).toString(16).padStart(6, "0");
+  return "#" + previewColour(bearing, palette).toString(16).padStart(6, "0");
 }
 
 function drawWheel(canvas, palette) {

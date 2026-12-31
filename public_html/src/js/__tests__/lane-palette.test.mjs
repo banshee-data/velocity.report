@@ -1,17 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LANE_DEFAULTS, laneColour, laneHue } from "../lane-palette.js";
 import {
-  LANE_DEFAULTS,
   LANE_WHEELS,
   LANE_SNAPS,
-  laneColour,
-  laneHue,
+  previewColour,
   readLanePalette,
   writeLanePalette,
-} from "../lane-palette.js";
-import { lanePlan } from "../lane-plan.js";
+} from "../../lane-tools/wheels.mjs";
+import { lanePlan } from "../../lane-tools/lane-plan.mjs";
 import { createVectorGroup, recolourLanes } from "../scene-vectors.js";
 
+test("the shipped palette matches the selected continuous CIELAB wheel", () => {
+  const selected = readLanePalette(
+    new URLSearchParams(
+      "lane-wheel=lab&lane-snap=0&lane-rotation=55&lane-lightness=55&lane-strength=90",
+    ),
+  );
+  assert.deepEqual(LANE_DEFAULTS, selected);
+  const axes = [0xda5e00, 0x00983d, 0x008fb3, 0xd143df];
+  axes.forEach((value, i) => assert.equal(laneColour(i * 90), value));
+  assert.equal(laneColour(80.8), 0x069900);
+  assert.equal(laneColour(260.9), 0xb755f2);
+  for (let bearing = 0; bearing < 360; bearing++)
+    assert.equal(laneColour(bearing), previewColour(bearing, selected));
+});
 test("geographic opposites stay half a turn apart across every snap setting", () => {
   for (const wheel of LANE_WHEELS)
     for (const snap of LANE_SNAPS) {
@@ -21,8 +34,14 @@ test("geographic opposites stay half a turn apart across every snap setting", ()
           (laneHue(d, options) + 180) % 360,
           laneHue(d + 180, options),
         );
-        assert.notEqual(laneColour(d, options), laneColour(d + 180, options));
-        assert.equal(laneColour(d, options), laneColour(d - 360, options));
+        assert.notEqual(
+          previewColour(d, options),
+          previewColour(d + 180, options),
+        );
+        assert.equal(
+          previewColour(d, options),
+          previewColour(d - 360, options),
+        );
       }
     }
 });
@@ -38,9 +57,10 @@ test("grid alignment is optional and applied before rotating the wheel", () => {
 });
 test("saturated wheel axes and CIELAB lightness match their definitions", () => {
   const sample = (wheel, angle) =>
-    laneColour(angle, {
+    previewColour(angle, {
       ...LANE_DEFAULTS,
       wheel,
+      rotation: 0,
       lightness: 50,
       strength: 100,
     });
@@ -140,7 +160,11 @@ test("live recolouring of both stroke kinds preserves geometry", () => {
   const palette = { ...LANE_DEFAULTS, snap: 45 };
   const group = createVectorGroup(
     { ...site, features: [lane(90, 0), lane(92, 3), lane(270, 6)] },
-    { lanePalette: palette, wireframe: true, publicSurvey: true },
+    {
+      laneColour: (bearing) => previewColour(bearing, palette),
+      wireframe: true,
+      publicSurvey: true,
+    },
   );
   const marks = group.children;
   const original = marks.map((mark) => mark.geometry);
@@ -149,7 +173,7 @@ test("live recolouring of both stroke kinds preserves geometry", () => {
     marks[0].material.color.getHex(),
     marks[1].material.color.getHex(),
   );
-  recolourLanes(marks, LANE_DEFAULTS);
+  recolourLanes(marks, laneColour);
   assert.notEqual(
     marks[0].material.color.getHex(),
     marks[1].material.color.getHex(),

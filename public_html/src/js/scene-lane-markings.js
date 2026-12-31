@@ -4,21 +4,9 @@ import { horizonBasis } from "./scene-horizon.js";
 import { laneColour } from "./lane-palette.js";
 import { isSavedTravelLane, LANE_CLEARANCE_M } from "./scene-road-alignment.js";
 
-const LANE_AXIS_COLOURS = [
-  0xf6db55, // N/S, yellow
-  0xf47cbb, // NE/SW, pink
-  0xa06f56, // E/W, brown
-  0xece1bd, // SE/NW, ivory
-];
-const CHEVRON_GREY = 0xaeb7c2;
 const LANE_WIDTH = 0.092;
 const CHEVRON_WIDTH = 0.072;
 const MAX_LANE_SEAM_METRES = 0.75;
-
-export function laneAxisColour(bearing) {
-  const axis = ((Math.round(bearing / 45) % 4) + 4) % 4;
-  return LANE_AXIS_COLOURS[axis];
-}
 
 export function savedLaneStyleEnabled(collection) {
   return Number.isFinite(collection?.placement?.heading_deg);
@@ -163,8 +151,6 @@ export function* savedLanePaths(collection) {
         : NaN;
     const hasBearing =
       Number.isFinite(azimuth) && azimuth >= 0 && azimuth <= 360;
-    const chordBearing =
-      heading + (Math.atan2(b[0] - a[0], a[2] - b[2]) * 180) / Math.PI;
     const angle = ((azimuth - heading) * Math.PI) / 180;
     const alignment =
       (b[0] - a[0]) * Math.sin(angle) - (b[2] - a[2]) * Math.cos(angle);
@@ -174,7 +160,6 @@ export function* savedLanePaths(collection) {
       street,
       bound,
       type,
-      chordBearing,
       bearing: hasBearing ? azimuth : null,
       travel:
         hasBearing && span > 1e-6 && Math.abs(alignment) >= span * 0.5
@@ -184,7 +169,7 @@ export function* savedLanePaths(collection) {
   }
 }
 
-export function savedLaneStrokes(collection, palette = null) {
+export function savedLaneStrokes(collection, colourFor = laneColour) {
   if (!savedLaneStyleEnabled(collection)) return [];
   const basis = horizonBasis(collection.placement.up_sensor);
   const marks = new Map();
@@ -192,22 +177,14 @@ export function savedLaneStrokes(collection, palette = null) {
   const arrows = new Map();
   // Keep separate bearings editable even when two start on the same swatch.
   function batch(batches, bearing, colour) {
-    const key = palette ? bearing : colour;
-    if (!batches.has(key)) batches.set(key, { colour, bearing, vertices: [] });
-    return batches.get(key).vertices;
+    if (!batches.has(bearing))
+      batches.set(bearing, { colour, bearing, vertices: [] });
+    return batches.get(bearing).vertices;
   }
-  for (const {
-    points,
-    street,
-    bound,
-    type,
-    bearing,
-    chordBearing,
-    travel,
-  } of savedLanePaths(collection)) {
-    const colour = palette
-      ? laneColour(bearing, palette)
-      : laneAxisColour(bearing ?? chordBearing);
+  for (const { points, street, bound, type, bearing, travel } of savedLanePaths(
+    collection,
+  )) {
+    const colour = colourFor(bearing);
     const vertices = batch(marks, bearing, colour);
     for (let i = 1; i < points.length; i++) {
       stroke(vertices, points[i - 1], points[i], LANE_WIDTH);
@@ -227,7 +204,7 @@ export function savedLaneStrokes(collection, palette = null) {
 
     if (travel)
       chevrons(
-        batch(arrows, bearing, palette ? colour : CHEVRON_GREY),
+        batch(arrows, bearing, colour),
         travel < 0 ? points.toReversed() : points,
       );
   }
@@ -241,7 +218,7 @@ export function savedLaneStrokes(collection, palette = null) {
     .map(({ kind, colour, vertices, bearing }) => ({
       kind,
       colour,
-      ...(palette ? { bearing } : {}),
+      bearing,
       positions: Float32Array.from(vertices.flatMap(basis.fromLevel)),
     }));
 }

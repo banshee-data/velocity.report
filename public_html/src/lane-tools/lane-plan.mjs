@@ -1,9 +1,9 @@
-import { horizonBasis } from "./scene-horizon.js";
+import { horizonBasis } from "../js/scene-horizon.js";
 import {
   savedLanePaths,
   savedLaneStyleEnabled,
-} from "./scene-lane-markings.js";
-import { marinaDisplayLanes } from "./marina-travel-lanes.js";
+} from "../js/scene-lane-markings.js";
+import { marinaDisplayLanes } from "../js/marina-travel-lanes.js";
 
 // Keep a stretch of every approach visible, even where the recorder
 // was well back from the junction. Keep north up and a common scale

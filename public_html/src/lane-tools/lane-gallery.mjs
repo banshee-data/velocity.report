@@ -1,10 +1,6 @@
-import {
-  LANE_DEFAULTS,
-  LANE_WHEELS,
-  readLanePalette,
-  writeLanePalette,
-} from "./lane-palette.js";
-import { mountLanePicker, swatch } from "./lane-picker.js";
+import { LANE_WHEELS, readLanePalette, writeLanePalette } from "./wheels.mjs";
+import { LANE_DEFAULTS } from "../js/lane-palette.js";
+import { mountLanePicker, swatch } from "./lane-picker.mjs";
 
 const root = document.querySelector(".lp-page");
 const grid = root.querySelector(".lp-grid");
@@ -58,7 +54,7 @@ function chevrons(path) {
   return result;
 }
 
-function prepare({ buildings, lanes, frame = { x: 0, y: 0, width: 120 } }) {
+function prepare({ buildings, lanes, frame }) {
   const blocks = new Path2D();
   for (const ring of buildings) blocks.addPath(trace(ring));
   return {

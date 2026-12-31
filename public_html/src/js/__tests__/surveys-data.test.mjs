@@ -12,7 +12,7 @@ import {
 } from "../scene-lane-windows.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 import { isSavedTravelLane, savedLaneStrokes } from "../scene-lane-markings.js";
-import { lanePlan } from "../lane-plan.js";
+import { lanePlan } from "../../lane-tools/lane-plan.mjs";
 
 const require = createRequire(import.meta.url);
 const { loadSurveys, readSurveyDRAC } = require("../../_data/surveys.js");

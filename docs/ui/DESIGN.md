@@ -95,6 +95,31 @@ The single source of truth for each renderer:
 - **Web:** [web/src/lib/palette.ts](../../web/src/lib/palette.ts) (`PERCENTILE_COLOURS`)
 - **Go PDF:** [internal/report/chart/palette.go](../../internal/report/chart/palette.go) (`ColourP50`, `ColourP85`, …)
 
+### 3.4 Lane direction colours in web replays
+
+The homepage and survey replays use the same [lane palette](../../public_html/src/js/lane-palette.js).
+Each saved travel lane and its chevrons share one colour. The exported `bearing_deg` gives
+the direction of travel clockwise from geographic north. Camera rotation, sensor heading and
+the order of points in the path leave the colour unchanged.
+
+Use a continuous CIELAB wheel with a D65 white point. Set lightness L\* to 55, target
+chroma C\* to 90 and hue to `(bearing_deg + 55) mod 360` degrees. Keep the fractional
+bearing without snapping. Opposing directions sit 180° apart. When a colour falls
+outside sRGB, reduce chroma until it fits, keeping lightness and hue fixed.
+
+| Travel | Bearing | sRGB stroke and chevrons |
+| ------ | ------- | ------------------------ |
+| North  | 0°      | `#DA5E00`                |
+| East   | 90°     | `#00983D`                |
+| South  | 180°    | `#008FB3`                |
+| West   | 270°    | `#D143DF`                |
+
+These are reference samples before blending. Keep the chevrons so direction remains
+legible without colour. If the bearing is missing or invalid, draw a neutral
+`#AEB7C2` stroke without arrows. A valid bearing still determines the colour when the
+path direction is too ambiguous to place arrows. The [speed scale](survey-3d-lens.md#speed-colours-and-traffic-timeline)
+continues to govern moving objects, trails, badges and charts.
+
 ## 4. Chart alignment rules (required vs allowed)
 
 ### 4.1 Required alignment

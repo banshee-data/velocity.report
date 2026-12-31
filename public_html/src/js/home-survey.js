@@ -1,5 +1,4 @@
 import { mountScenePlayer } from "./scene-player.js";
-import { readLanePalette } from "./lane-palette.js";
 import {
   HOME_MINIMUM_TRACK_SECONDS,
   homeCameraVantage,
@@ -31,7 +30,10 @@ async function mountHomeSurvey(root) {
   const loading = find("loading");
   const panel = find("google");
   const params = new URLSearchParams(location.search);
-  const lanePalette = readLanePalette(params);
+  const template = find("palette");
+  const preview = template
+    ? (await import(template.dataset.module)).lanePreview(params)
+    : null;
   const debug = params.get("debug") === "true" || params.has("debug-true");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const {
@@ -65,7 +67,7 @@ async function mountHomeSurvey(root) {
       manifestURL: `${replayAssets}/manifest.json`,
       ui: {
         siteId,
-        lanePalette,
+        laneColour: preview?.colour,
         reviewFrameFor: marinaHomepageTrackReview,
         fullRateTrailMode: "hold",
         northAzimuthDeg,
@@ -112,14 +114,7 @@ async function mountHomeSurvey(root) {
   }
 
   const controller = new AbortController();
-  if (lanePalette) {
-    const { mountLanePicker } = await import("./lane-picker.js");
-    const template = find("palette");
-    template.replaceWith(template.content.cloneNode(true));
-    const drawer = root.querySelector(".lp-drawer");
-    drawer.open = matchMedia("(min-width: 960px)").matches;
-    mountLanePicker(drawer, lanePalette, session.setLanePalette);
-  }
+  preview?.mount(template, session.setLaneColour);
   const { signal } = controller;
   tracks = mountFeaturedTrack(
     find,
