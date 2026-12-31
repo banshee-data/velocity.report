@@ -458,7 +458,7 @@ func runTrackTags(
 /// Extracted from TrackListView for testability.
 func frameTrackTags(_ track: Track, userLabels: [String: String]) -> [(String, Color)] {
     var tags: [(String, Color)] = []
-    let displayLabel = userLabels[track.trackID] ?? track.classLabel
+    let displayLabel = userLabels[track.trackID] ?? track.displayClassLabel
     if !displayLabel.isEmpty { tags.append((displayLabel, .confirmedGreen)) }
     return tags
 }
@@ -1327,9 +1327,10 @@ struct TrackInspectorDetailCards: View {
                         HStack {
                             Text("Class").font(.caption).foregroundColor(.secondary)
                             Spacer()
-                            Text(t.classLabel.isEmpty ? "Not classified" : t.classLabel).font(
-                                .caption
-                            ).foregroundColor(t.classLabel.isEmpty ? .secondary : .confirmedGreen)
+                            Text(t.classLabel.isEmpty ? "Not classified" : t.displayClassLabel)
+                                .font(.caption).foregroundColor(
+                                    t.classLabel.isEmpty || t.classInferredByStream
+                                        ? .secondary : .confirmedGreen)
                         }
                         DetailRow(label: "Hits", value: "\(t.hits)")
                     }

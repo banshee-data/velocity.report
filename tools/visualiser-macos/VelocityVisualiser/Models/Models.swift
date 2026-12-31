@@ -300,6 +300,12 @@ struct Track: Sendable {
 
     var classLabel: String = ""
     var classConfidence: Float = 0
+    var classInferredByStream: Bool = false
+
+    /// Keep the display qualifier out of the classifier vocabulary and lane grouping.
+    var displayClassLabel: String {
+        classInferredByStream && !classLabel.isEmpty ? "\(classLabel) (inferred)" : classLabel
+    }
 
     var trackLengthMetres: Float = 0
     var trackDurationSecs: Float = 0

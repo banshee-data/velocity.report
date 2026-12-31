@@ -6,8 +6,7 @@ import (
 )
 
 // replayClassifier re-classifies tracks during VRLOG replay when the
-// recorded FrameBundle has empty ObjectClass (recordings made before
-// classification was added to the pipeline).
+// source frame has no class, including the first frames of newer tracks.
 var replayClassifier = l6objects.NewTrackClassifierWithMinObservations(3)
 
 // objectClassFromString converts a classifier string label to the proto enum.
@@ -184,6 +183,8 @@ func frameBundleToProto(frame *FrameBundle, req *pb.StreamRequest) *pb.FrameBund
 				MotionModel:       pb.MotionModel(t.MotionModel),
 				Alpha:             t.Alpha,
 				HeadingSource:     int32(t.HeadingSource),
+
+				ClassInferredByStream: t.ObjectClass == "",
 			}
 		}
 
