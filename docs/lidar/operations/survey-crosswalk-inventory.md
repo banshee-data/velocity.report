@@ -31,7 +31,9 @@ web export now carries **20 spans with 170 stripes** at seven sites, including
 Eight spans with 64 stripes remain off the map.
 North Point and Lombard–Broderick need frontage checks. Laguna–Eddy needs
 a [shorter export and lane review](survey-end-motion.md#which-part-of-laguna-can-we-use).
-California–Steiner needs a stable interval and frontage review.
+California–Steiner needs a stable interval and a
+[check of the station frontages](#do-the-two-station-footprints-contain-solid-walls).
+All 28 saved spans now have [two survey-only views](#what-does-the-southern-california-crossing-look-like-in-the-public-frame).
 
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                                                              |
 | -------------------- | ----------: | --------------: | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -124,7 +126,48 @@ in sensor axes before levelling both meshes. The 234 stripes gave 235
 pieces, 2,908 supported vertices, 2,438 triangles and 11,345 intersections.
 Clearance was 19–101 mm with at most 5 × 10⁻¹⁵ m² area discrepancy per
 triangle. This measures display clearance. It leaves the outstanding
-physical and combined imagery checks open.
+physical checks open. The combined imagery comparisons follow below.
+
+### What does the southern California crossing look like in the public frame?
+
+I reopened `gms:01MB4N7KSR9MANBFF9E8C88AE6` in Street Painter on
+30 December. It showed four vertices and seven 0.67 m stripes. The
+Visualiser sources at `1a52bd9b2068e0d61ca15754ce375e2c91c767c5`
+matched the review build (Git tree `2034151584c02e810588800b8bbdab6fc7f93964`).
+I selected the saved decision by hand. The isolated replay database had
+no matching run in Runs, so VV displayed the record for inspection only.
+I checked the capture and replay identities
+[separately](#inputs-for-the-three-comparisons).
+
+The [standard preview](../../../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
+still refused the mismatch. Both placements share a site frame and
+reference bundle. For a [separate display comparison](survey-crosswalk-display.md#comparing-the-two-california-placements)
+I projected the saved site coordinates into each sensor frame. The four
+outline vertices and fourteen stripe ends differed by 12.6–12.8 mm in
+plan. That is the effect of choosing a transform on these points.
+Absolute placement accuracy remains open.
+
+I used the published projection in the
+[deployed player at 697.207262 s](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=697.207262&scenery-height=geoid18#evidence).
+The manifest, first part header, placement and compressed vectors matched
+the Git revision above. The camera reported GEOID18 −32.536 m. At both
+90° and 42° the scenery hid parts of several stripes. **Show paint through
+scenery** revealed all seven. Switching off the imagery left seven intact
+stripes across the two opposing lanes. Clearing the preview restored the
+25° camera at 11:37. The link opens the unmodified recording. It does
+not carry the comparison.
+
+All 28 saved spans across eleven sites now have paired overhead and oblique
+survey-only screenshots. California's pair records the private comparison. The two filenames start with `california-steiner-0-`.
+The SHA-256 digests are
+`eec29067e73bee59d04803fdfb6ef56ab264afdf4b8458c9e8c71d4496856a18`
+for `overhead.jpg` and
+`fbc6aeff39383f4fe5ec524bd40b955d55b0192bc66e8f7ffb771c396aa8e006`
+for `oblique.jpg`. These are local review files. No imagery supplied
+coordinates or heights. Keep the export on hold for the
+[station frontage check](#do-the-two-station-footprints-contain-solid-walls),
+the [moving end](survey-end-motion.md#did-the-scanner-move-at-californiasteiner)
+and reconciliation of all six lane windows.
 
 ### Can we compare new paint without replacing lanes?
 
@@ -722,6 +765,115 @@ outline. Check for projecting roofs or open access before treating a
 footprint as a solid wall. At Van Ness the two strips differ on the same
 building. Recover the exact public replay to check observation support
 there. None of these comparisons establishes that a car went through a wall.
+
+### Do the two station footprints contain solid walls?
+
+Most of California's apparent incursions fall at two petrol stations.
+**Keep all 4,014 observations in the review.** At 3,521 of the 3,522
+measured centres at least 0.50 m inside a footprint, repeated low beams
+went more than 2 m beyond its near edge. That is evidence against treating
+the whole outline as a wall. A post, pump, vehicle or reflected path can
+still affect an individual measurement.
+
+The parcel keys come from the Arrow footprints. The
+[2013 Planning packet, page 1](https://commissions.sfplanning.org/cpcpackets/2012.0759D.pdf#page=1)
+places a Chevron station on block 0634 including lot 004, northwest of
+the junction. For the southwest corner the
+[Planning motion](https://commissions.sfplanning.org/cpcpackets/2013.1407C.pdf#page=22)
+identifies lots 001 and 002 on block 0655. The
+[existing site plan](https://commissions.sfplanning.org/cpcpackets/2013.1407C.pdf#page=144)
+shows a fuel canopy and the
+[proposal](https://commissions.sfplanning.org/cpcpackets/2013.1407C.pdf#page=141)
+would replace it. These are historical use records. They cannot locate
+supports in December 2026. I used no drawing or image coordinates.
+
+| Footprint | Parcel       | Box hits | Measured centres ≥0.50 m inside | Beyond in both halves | Beyond with no near return | Both near and beyond repeatedly |
+| --------- | ------------ | -------: | ------------------------------: | --------------------: | -------------------------: | ------------------------------: |
+| `0105430` | `SF0634004`  |    2,808 |                           2,554 |                 2,553 |                      2,552 |                               1 |
+| `0036821` | `SF0655001`  |    1,148 |                             968 |                   968 |                        820 |                              34 |
+| `0014941` | `SF0655002`  |       55 |                               0 |                     — |                          — |                               — |
+| `0018009` | `SF0635010A` |        3 |                               0 |                     — |                          — |                               — |
+
+The two station outlines account for 3,956 box hits. The public transform
+has two fewer hits on `0105430` and the same hits elsewhere. Three
+northwest IDs (`1zb`, `23j`, `2cn`) account for 2,347 hits. Each has
+median length 3.71 m, width 0.39 m and height 1.28 m. Median speeds
+are 0.02, 0.01 and 0.02 m/s. A 0.60 m square centred on site (24.65,
+−18.25) has returns in only 14 of the 65 windows, between 750 and
+1,030 s from the first packet. The persistence of a narrow shape during
+that interval cannot establish a permanent obstruction or one vehicle.
+
+At the other two outlines even the nearest measured centres stay 1.98 m
+and 1.44 m outside. The nearest trail samples stay 2.04 m and 1.50 m
+outside respectively. The boxes still reach the inset. Check `fi` at
+154.502072–159.601816 s (52 observations), `gf` twice and `186` once at
+`0014941`. At `0018009` the single `1ts` bus box is 12.47 × 9.41 m.
+The two `37w` samples at 1,270.407621 and 1,270.507598 s are inside the
+[recording end under review](survey-end-motion.md#did-the-scanner-move-at-californiasteiner).
+Do not move either building or trim the track to fix an oversized box.
+
+#### Which observations still need a closer look?
+
+Open the public recording at the stated second. The Visualiser frame
+number is one-based and includes background entries and the initial
+40.002983 s omitted from the web. I selected the native tracks at the
+first three frames and confirmed the bus label in the fourth frame.
+The inspector shows current speed and maximum separately.
+
+| Web track |                                                                                                                                        Public second | VV frame | Native ID suffix | Observation                                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------: | -------: | ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `1ua`     |                                                                                                                                           697.107237 |    7,396 | `1185`           | Northwest. Repeated returns both near and beyond the edge.                                                      |
+| `1ua`     | [697.207262](https://velocity.report/surveys/california-steiner/?debug=true&replay-source=published&replay-paused=1&replay-time=697.207262#evidence) |    7,397 | `1185`           | Only centre missing repeated evidence beyond. Same ID, 1.7 m/s current, 2.3 m/s maximum.                        |
+| `w6`      |                                                                                                                                           314.403532 |    3,557 | `9e86`           | Southwest. First of 14 mixed observations ending at 315.703871 s. VV shows 0.9 m/s current and 4.8 m/s maximum. |
+| `1ts`     |                                                                                                                                           732.904504 |    7,755 | `9d12`           | Bus label on the frame. Dimensions from the matched export.                                                     |
+
+The other 20 mixed southwest observations are `ib` (7), `353` (5),
+`176` (4), `1qj` (3) and `zf` (1). Check the assigned members and
+low obstacles along those paths before classifying the conflicts.
+A further 114 southwest observations have some near evidence below
+the repeat threshold. Keep them distinct from the 820 with none.
+
+#### How to repeat the measurement check
+
+Use the [California inputs](#inputs-for-the-three-comparisons) and
+the [inset test](#where-are-the-vehicle-boxes-relative-to-the-buildings)
+at the accepted pose. Match native frame number and integer microseconds
+from the published start. Remove deleted IDs and require the same row
+count, consistent ID mapping in both directions and agreement on XY,
+velocity components and speed within 0.005001 of each web value.
+Join the tracker sidecar by exact frame timestamp and full native ID.
+Require a confirmed observed update with measurement time, zero misses
+and no refused update. All 4,014 rows on 32 IDs in 3,708 frames passed.
+All measurements used `cluster_mean_v1`. None had its assigned cluster
+in the frame's unassociated cluster list. The sidecar supplies measured
+XY only. This test does not recover individual assigned returns.
+
+Project measured XY at the recorded web track Z. The table uses this
+estimate. Varying site height from −0.75 to 5 m above the local ground
+at that estimate changes horizontal position by at most 0.340 m.
+Bounding by the horizontal length of the sensor Z axis times the largest
+height change divided by its vertical component leaves 3,496 centres
+definitely inside the inset and 471 short of it under that assumption.
+The other 47 depend on height.
+
+For each nominal deep centre, take the first plan intersection on the
+ray from the sensor. Compare the first boundary intersections of actual
+beams within 0.25 m of it. Interpolate beam height at the edge and keep
+0.35–2.50 m above local terrain. Count endpoints within 0.30 m along
+the ray as near and over 2 m past as beyond. Require at least three
+distinct quarter-second windows in each of the first 32 and last 33
+windows for each repeat test. Several samples can share the same beams.
+The test measures visibility through a neighbourhood over time, without
+assigning those beams to the vehicle.
+
+SHA-256 fingerprints for this comparison at
+`1a52bd9b2068e0d61ca15754ce375e2c91c767c5` are as follows.
+
+| Input                                                                                                                                | SHA-256                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Filter record, compressed                                                                                                            | `78462bc26b0dbeb4790c160d94f90de90f9c7cec5037522de52c339363d0e3b4` |
+| 22 public chunks in order, compressed                                                                                                | `4ad676f3e3f6fc2e50005ceb7b27c3dc62f941b378a1de57f0b5a41873c9b17f` |
+| 9,502,566 sampled returns in order, little-endian float32 east, north, relative height, intensity, one-based laser and window second | `ea21b117e8df8ab5c54fe3370ec7c2a4f48aaf615bf9dbc45b5b0e7a0f3c7920` |
 
 ### Which stripe ends still need evidence?
 
