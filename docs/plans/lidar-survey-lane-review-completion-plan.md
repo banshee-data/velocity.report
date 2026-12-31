@@ -65,6 +65,10 @@ and check the original recording windows. At California–Steiner all six paths
 include the last 14 frames. Compare the [two drives past the stations](../lidar/operations/california-steiner-station-sightlines.md)
 with the parked returns before deciding which parts of the forecourt are clear.
 
+At Embarcadero–Broadway, keep the ten public lanes. Check the
+[northwest stripe ends and the southeast rail median](../lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
+from a second position that reaches the three gaps in the first recording.
+
 Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
 is in the pre-bump scene with both reviewed lane windows. The
 [stationary returns and fixed surfaces](../lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording)

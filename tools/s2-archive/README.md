@@ -293,7 +293,9 @@ a site could not be checked or no site was checked. An unlocated demo with
 no vectors is skipped. The command changes no files or Gerardus records.
 A match checks ID presence only. Compare the placement, geometry and
 recording windows separately. See the [survey comparison](../../docs/lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
-before replacing vectors to update a crossing.
+before replacing vectors to update a crossing. At [Embarcadero–Broadway](../../docs/lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
+the ground mesh and all three crossing arrays matched, yet the current
+street layer would omit all ten published lanes.
 
 A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
 `python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
