@@ -23,6 +23,7 @@ placement fails that check and nothing is written.
 
 Usage, with Gerardus serving on its default port:
 
+    python3 tools/s2-archive/scene-vectors.py --check-lane-sources
     python3 tools/s2-archive/scene-vectors.py columbus-broadway
     python3 tools/s2-archive/scene-vectors.py --status       # which sites can have vectors
     python3 tools/s2-archive/scene-vectors.py --placement    # only assets/placement.json
@@ -74,6 +75,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -329,6 +331,8 @@ def site_sources(l16, base=None):
 def site_geometry(l16, layers, base=None):
     query = urllib.parse.urlencode({"layers": ",".join(layers), "frame": "site"})
     collection = http_json(f"/api/v1/sites/{l16}/geojson?{query}", base)
+    if not isinstance(collection, dict):
+        raise RuntimeError(f"{l16}: invalid site geometry")
     if collection.get("frame") != "site":
         raise RuntimeError(f"{l16}: Gerardus sent frame {collection.get('frame')!r}")
     return collection
@@ -1361,6 +1365,85 @@ def published_sites():
     ]
 
 
+def saved_lanes_by_id(collection):
+    """The native travel lanes only. A proposal is not a saved lane."""
+    if not isinstance(collection, dict) or not isinstance(
+        collection.get("features"), list
+    ):
+        raise ValueError("missing feature list")
+    lanes = {}
+    for feature in collection["features"]:
+        if not isinstance(feature, dict) or not isinstance(
+            feature.get("properties"), dict
+        ):
+            raise ValueError("invalid feature properties")
+        props = feature["properties"]
+        if props.get("layer") != "street_use" or props.get("kind") != "travel_lane":
+            continue
+        key = feature.get("id")
+        if not isinstance(key, str) or not key.strip() or key in lanes:
+            raise ValueError("missing or duplicate travel lane ID")
+        lanes[key] = props
+    return lanes
+
+
+def check_lane_sources(sites, base=None):
+    """Compare IDs before a full export, without writing or transferring scope."""
+    checked = missing = scoped = total = failed = affected = 0
+    for site in sites:
+        cell, _ = scene_cell(site)
+        path = Path(SCENES, site, "assets", OUT_DIR, OUT_FILE)
+        if not cell and not path.exists():
+            print(f"  {site}: unlocated, no vectors to check")
+            continue
+        try:
+            previous = read_background(path)
+            lanes = saved_lanes_by_id(previous)
+            placement = previous.get("placement")
+            if (
+                not cell
+                or previous.get("site") != site
+                or not isinstance(placement, dict)
+                or placement.get("site_frame_id") != f"site/{cell}"
+            ):
+                raise ValueError(
+                    "published vectors do not match the survey and site frame"
+                )
+            current = site_geometry(cell, ["street_use"], base)
+            if current.get("l16_token") != cell:
+                raise ValueError("Gerardus returned a different site")
+            absent = lanes.keys() - saved_lanes_by_id(current).keys()
+            with_windows = sum(
+                bool(lanes[key].get(REVIEWED_LANE_WINDOWS)) for key in absent
+            )
+        except (
+            OSError,
+            EOFError,
+            zlib.error,
+            ValueError,
+            RuntimeError,
+            Unreachable,
+        ) as why:
+            print(f"  {site}: unchecked ({why})")
+            failed += 1
+            continue
+        checked += 1
+        affected += int(bool(absent))
+        total += len(lanes)
+        missing += len(absent)
+        scoped += with_windows
+        print(
+            f"  {site}: {len(absent)}/{len(lanes)} lane IDs missing ({with_windows} with windows)"
+        )
+        for key in sorted(absent):
+            print(f"    {key}")
+    print(
+        f"Sites checked {checked}, unchecked {failed}, affected {affected}. "
+        f"Missing {missing}/{total} lane IDs ({scoped} with windows)."
+    )
+    return int(not checked or failed > 0 or missing > 0)
+
+
 def status(sites, base=None):
     for site, _ in sites:
         l16, _ = scene_cell(site)
@@ -1407,8 +1490,23 @@ def main():
         type=Path,
         help="attach one verified lane review to the existing site vectors",
     )
+    parser.add_argument(
+        "--check-lane-sources",
+        action="store_true",
+        help="list published lane IDs missing from Gerardus and exit without writing",
+    )
     args = parser.parse_args()
 
+    if args.check_lane_sources and (
+        args.status
+        or args.placement
+        or args.lane_review
+        or args.crosswalks_only
+        or args.scan is not None
+    ):
+        parser.error(
+            "--check-lane-sources cannot be combined with another operation or --scan"
+        )
     if args.crosswalks_only:
         if len(args.sites) != 1 or args.status or args.placement or args.lane_review:
             parser.error("--crosswalks-only needs one scene")
@@ -1447,6 +1545,8 @@ def main():
     if unknown:
         parser.error(f"no published scene: {', '.join(unknown)}")
     sites = [(s, known[s]) for s in wanted]
+    if args.check_lane_sources:
+        return check_lane_sources(dict.fromkeys(wanted), args.gerardus)
     if args.status:
         status(sites, args.gerardus)
         return 0

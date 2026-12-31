@@ -1310,6 +1310,163 @@ class PlacementTest(unittest.TestCase):
             self.assertNotIn("refused", fh.read())
 
 
+class LaneSourceCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.TemporaryDirectory()
+        self.addCleanup(self.root.cleanup)
+        self.base = Path(self.root.name)
+        self.lane = {
+            "id": "north",
+            "properties": {"layer": "street_use", "kind": "travel_lane"},
+        }
+        self.snapshot = {"features": [self.lane], "frame": "site", "l16_token": "cell"}
+        self.path = self.base / "placed" / "assets" / "vectors" / "vectors.geojson.gz"
+        self.path.parent.mkdir(parents=True)
+        self.export = {
+            "site": "placed",
+            "placement": {"site_frame_id": "site/cell"},
+            "features": [self.lane],
+        }
+        self.save()
+
+    def save(self):
+        self.path.write_bytes(gzip.compress(json.dumps(self.export).encode()))
+
+    def check(self, *args, sites=None, response=None):
+        from contextlib import ExitStack
+        from io import StringIO
+
+        before = self.path.read_bytes()
+        catalogue = self.base / "scenes.json"
+        entries = [
+            {"id": site, "cells": {} if site == "demo" else {"site": {"token": "cell"}}}
+            for site in sites or ["placed"]
+        ]
+        catalogue.write_text(json.dumps({"sites": entries}))
+        for entry in entries:
+            (self.base / entry["id"] / "assets").mkdir(parents=True, exist_ok=True)
+        argv = [
+            "scene-vectors.py",
+            "--check-lane-sources",
+            "--gerardus",
+            "https://example.test",
+            *args,
+        ]
+        out = StringIO()
+        with ExitStack() as stack:
+            enter = stack.enter_context
+            enter(mock.patch.object(scene_vectors, "SCENES", str(self.base)))
+            enter(mock.patch.object(scene_vectors, "SCENES_DATA", str(catalogue)))
+            fetch = enter(
+                mock.patch.object(
+                    scene_vectors,
+                    "http_json",
+                    return_value=self.snapshot,
+                    side_effect=response,
+                )
+            )
+            enter(
+                mock.patch.object(
+                    scene_vectors, "write_collection", side_effect=AssertionError
+                )
+            )
+            enter(
+                mock.patch.object(
+                    scene_vectors, "write_placement", side_effect=AssertionError
+                )
+            )
+            enter(mock.patch.object(sys, "argv", argv))
+            enter(mock.patch.object(sys, "stdout", out))
+            status = scene_vectors.main()
+        self.assertEqual(self.path.read_bytes(), before)
+        return status, out.getvalue(), fetch
+
+    def test_id_present_among_other_rows_does_not_require_a_new_pose(self):
+        self.snapshot["features"].append(
+            {"id": "other", "properties": {"kind": "surface", "layer": "street_use"}}
+        )
+        status, output, fetch = self.check("placed", "placed")
+        self.assertEqual(status, 0)
+        self.assertIn("Missing 0/1", output)
+        fetch.assert_called_once_with(
+            "/api/v1/sites/cell/geojson?layers=street_use&frame=site",
+            "https://example.test",
+        )
+
+    def test_proposal_cannot_replace_a_lane_and_only_nonempty_windows_count(self):
+        for key, windows in (("west", [{"start_ns": "10"}]), ("east", [])):
+            self.export["features"].append(
+                {
+                    "id": key,
+                    "properties": {
+                        **self.lane["properties"],
+                        "reviewed_lane_windows": windows,
+                    },
+                }
+            )
+        self.save()
+        self.snapshot["features"] = [
+            {
+                "id": "west",
+                "properties": {"kind": "travel_lane", "layer": "lane_proposals"},
+            }
+        ]
+        status, output, _ = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("3/3 lane IDs missing (1 with windows)", output)
+        self.assertIn("    east\n    north\n    west\n", output)
+        self.assertIn("affected 1", output)
+
+    def test_incomplete_response_is_not_an_empty_layer(self):
+        for doc in (
+            None,
+            {},
+            {"frame": "sensor"},
+            {**self.snapshot, "l16_token": "other"},
+            {**self.snapshot, "features": None},
+            {**self.snapshot, "features": [self.lane] * 2},
+            {**self.snapshot, "features": [{}]},
+        ):
+            with self.subTest(doc=doc):
+                status, output, _ = self.check(response=[doc])
+                self.assertEqual(status, 1)
+                self.assertIn("unchecked 1", output)
+        self.snapshot["features"] = []
+        status, output, _ = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("1/1 lane IDs missing", output)
+
+    def test_bad_scene_does_not_stop_the_inventory(self):
+        status, output, fetch = self.check(sites=["demo", "missing", "placed"])
+        self.assertEqual(status, 1)
+        self.assertIn("unlocated", output)
+        self.assertIn("Sites checked 1, unchecked 1", output)
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(self.check(sites=["demo"])[0], 1)
+        self.assertEqual(
+            self.check(response=scene_vectors.Unreachable("offline"))[0], 1
+        )
+        self.export["placement"]["site_frame_id"] = "site/wrong"
+        self.save()
+        self.assertEqual(self.check()[2].call_count, 0)
+        self.path.write_bytes(b"\x1f\x8b")
+        self.assertIn("unchecked", self.check()[1])
+
+    def test_incompatible_operations_are_rejected(self):
+        for args in (
+            ("--status",),
+            ("--placement",),
+            ("--lane-review", "receipt"),
+            ("--crosswalks-only",),
+            ("--scan", "id"),
+            ("not-published",),
+        ):
+            with self.subTest(args=args), mock.patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as exit_code:
+                    self.check(*args)
+                self.assertEqual(exit_code.exception.code, 2)
+
+
 class PublishedPlacementTest(unittest.TestCase):
     """Every committed sidecar: placement and provenance, and agreeing with its vectors."""
 

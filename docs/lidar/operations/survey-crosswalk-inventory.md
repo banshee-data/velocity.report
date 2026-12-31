@@ -59,6 +59,53 @@ shared footprint before export. The published Marina overlay can be rebuilt exac
 from Arrow for its original capture. The rules and read-only rebuilding command are in
 the [crosswalk display check](survey-crosswalk-display.md).
 
+### Would fresh street vectors keep the public lanes?
+
+**Twenty-six surveys risk losing lanes on a full export.** Compare the
+published vectors at `0f698676276a5953473e06c33647a85c0b361ef4` with
+Arrow on 30 December 2026. The 27 public surveys have **137 saved travel
+lanes**. Of these, 85 carry one or more reviewed time windows. Only
+Ashbury–Downey still has matching IDs on Arrow, five of the eleven native
+lanes at that site. The other 26 sites have no saved travel lane IDs in
+the current street-use response. A replacement from that layer would
+omit **132 lanes, including 80 with windows**. This comparison cannot
+tell us why the two stores differ.
+
+Run [the read-only check](../../../tools/s2-archive/README.md#street-geometry-from-gerardus)
+with `GERARDUS_URL` set to the intended server. I compared
+`ListStreetUse` feature IDs with the site-frame GeoJSON used by the
+exporter. Both checks counted only saved `street_use` features of kind
+`travel_lane`. The 27 served vector files matched the repository. The
+unlocated SoMa demo has no vectors. The two unpublished December surveys
+have no public baseline.
+
+| Site                  | Public lanes | With windows | Missing IDs |
+| --------------------- | -----------: | -----------: | ----------: |
+| Ashbury–Downey        |            5 |            5 |           0 |
+| Embarcadero–Bryant    |            3 |            3 |           3 |
+| Columbus–North Point  |            7 |            1 |           7 |
+| Lombard–Broderick     |            6 |            5 |           6 |
+| Laguna–Eddy           |            1 |            1 |           1 |
+| California–Steiner    |            6 |            6 |           6 |
+| Scott–Clay            |            2 |            2 |           2 |
+| Other 20 public sites |          107 |           62 |         107 |
+
+Use the [Scott crossing-only comparison](#what-survived-saving-and-export)
+when checking paint at an unchanged transform. An ID match alone proves
+neither placement nor scope. Before replacing a whole scene, reconcile
+the original lane geometry, pose, source recording, part start and timed
+windows. A proposal cannot substitute for a missing review.
+
+The current viewer also passed the [terrain check](#does-any-paint-go-under-the-survey-surface)
+for all 28 saved spans. Use the public ground with the checked overlay
+at ten sites, including Marina's historical projection. At California–Steiner
+use the full Arrow export with its own placement. Sample `createCrosswalkHeight`
+in sensor axes before levelling both meshes. The 234 stripes gave 235
+pieces, 2,908 supported vertices, 2,438 triangles and 11,345 intersections.
+Clearance was 19–101 mm with at most 5 × 10⁻¹⁵ m² area discrepancy per
+triangle. This measures display clearance. It leaves the outstanding
+physical and combined imagery checks open.
+
 ## Arrow and public display on 29 December 2026
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved

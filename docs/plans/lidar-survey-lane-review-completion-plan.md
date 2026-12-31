@@ -21,6 +21,10 @@ is saved. Check [movement in the last 14 published frames](../lidar/operations/s
 before using the traffic field to judge the 13 proposals. Keep the low frontage
 review separate.
 
+Run [the lane source check](../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
+before refreshing street geometry. Reconcile missing lanes with the saved reviews
+and check the original recording windows.
+
 Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
 is saved for the pre-bump interval. Keep the reviewed northbound and southbound
 lane windows when adding it to the scene. Check the crossing and lanes together
