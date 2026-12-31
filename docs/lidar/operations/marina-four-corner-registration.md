@@ -389,6 +389,45 @@ over 29 and 28 windows. Raw medians across the three bands were 32/82/35 and
 37.5/82/41.5. This locates a bright edge. The beam samples different positions
 along the span as it moves across the paint. It cannot establish the far end.
 
+## Why do some Marina stripes disappear in the viewer?
+
+The public viewer still has all 19 stripes. On 30 December 2026 I paused
+the published recording at 65 s in a 1,265 × 712 window. I checked each
+crossing at 90° and 42° with Google 3D scenery. I switched **Show paint
+through scenery** on and off at each angle, then repeated all four views
+with the [local height conversion](../../ui/google-3d-scenery.md#comparing-local-geoid18-with-the-city-height).
+The camera showed GEOID18 −32.530 m.
+
+- [Broderick](https://velocity.report/surveys/marina-broderick/?debug=true&replay-source=published&replay-paused=1&replay-time=65&crosswalk=gms%3A01M927R3XJ9RK6H63Q7T3PA38Q&crosswalk-view=overhead#evidence)
+  showed all seven stripes at both angles with ordinary occlusion.
+- [Marina Boulevard](https://velocity.report/surveys/marina-broderick/?debug=true&replay-source=published&replay-paused=1&replay-time=65&crosswalk=gms%3A01M927R3XKD8DFQQ61NCV95WRT&crosswalk-view=oblique#evidence)
+  lost several stripes towards the waterfront at both angles. Drawing through
+  the scenery revealed all twelve. The local height conversion left the
+  obstruction in place.
+
+In viewer `4d042fa71f`, the served copies of `scene-player.js`,
+`scene-vectors.js`, `scene-horizon.js`, `scene-coords.js` and
+`marina-review-geometry.js` matched `67fab1b3e79bde4ad75fe4384497306125bc8fa9`
+byte for byte. The live placement and compressed vectors also matched.
+The historical module supplied the paint. Both stroke arrays matched the
+[historical projection](survey-crosswalk-inventory.md#saved-revisions-and-public-paint)
+of the two saved rows. Use the displayed feature IDs in the links above.
+
+I repeated the [triangle check](survey-crosswalk-inventory.md#does-any-paint-go-under-the-survey-surface)
+one stripe at a time with this viewer's `createCrosswalkHeight` in sensor
+axes. All vertices had terrain support. The largest area discrepancy per
+triangle was below 2 × 10⁻¹⁵ m².
+
+| Crossing         | Stripes | Vertices | Paint triangles | Intersections | Clearance (mm) |
+| ---------------- | ------: | -------: | --------------: | ------------: | -------------: |
+| Broderick        |       7 |      112 |              98 |           410 |          52–75 |
+| Marina Boulevard |      12 |      144 |             120 |           597 |          54–69 |
+
+The exported road surface clears every stripe. The scenery comparison
+cannot distinguish an obstruction from a difference in the two surfaces.
+Keep the measured heights and the ordinary depth check. I retained no
+Google imagery and took no measurements from it.
+
 ## What would change the decision?
 
 1. Use a disposable copy of the exact current bundle and the verified scan.
