@@ -1322,6 +1322,107 @@ upright surfaces without identifying the obstruction. A small relative fit
 cannot verify the absolute position of either façade. Keep the
 [garage, wall and canopy checks](#what-would-settle-the-five-sites) open.
 
+#### Which foreground track crossed the sightlines?
+
+**Use `1nj` to review the obstruction.** All 800 returns under 20 m in
+the [eight rotations above](#what-happened-to-the-upright-controls-at-north-point)
+are foreground points in the recording. All fall inside the observed
+rectangle of `1nj` and outside the other observed rectangles in plan.
+This sample follows the directions of the upright controls. The earlier
+test followed the directions of the returns assigned to `1py`. Keep the
+two saved crossings under review.
+
+On 31 December 2026 I matched each return to the full-rate recording
+by its packet key, block and channel. Use the first eight bytes of the
+UDP payload SHA-256 as a big-endian integer. Look up the packet's index
+in the frame and form the return reference as 400 times the index plus
+40 times the zero-based block plus the zero-based channel. Each reference
+appeared exactly once in its frame with classification 1 and a 3D position
+within 0.001 m of the decoded packet. None of the eight frames contained
+a debug association identifying a track for each point.
+
+Use the [full-rate rectangles](#last-observation-and-first-predictions)
+on the same frame number. Require a frame time within a microsecond of
+the recorded timestamp after adding the part start. Exclude predictions.
+The last two columns count returns inside `1nj` alone, first at its
+reported size and then after reducing each side by 0.10 m.
+
+| Frames inclusive | Short returns | Reported | Inset |
+| ---------------- | ------------: | -------: | ----: |
+| 21849–21898      |         2,275 |    2,271 | 2,264 |
+| 21899–21906      |           800 |      800 |   800 |
+| 21907–21956      |         4,694 |    4,687 | 4,665 |
+
+Before the eight observations one more point lay inside both `1nj` and
+`1pb`. During them, 793 of 800 remained inside `1nj` even with a 0.25 m
+inset. As a time check, hold the 800 points fixed and move the boxes.
+Fifty frames earlier none fell in any observed box. Ten frames earlier
+all 800 still fell in `1nj`. Fifty frames later 625 did. The long box
+and slow motion make this a poor test of exact timing or ownership.
+Use it to find the obstruction in playback. It cannot identify the
+surface behind it.
+
+##### Did the viewer change the class?
+
+The same native track ends in `9f40`. From frames 21503 to 22074
+inclusive I checked every one of its 572 rows. The recording and the
+full-rate export agreed on class and coasted state. Position and velocity
+in plan, speed and three dimensions agreed to the rounding of the
+export (0.005001 m or m/s tolerance). The only predicted row was 21504.
+
+| Native frames | Recorded class | Rows |
+| ------------- | -------------- | ---: |
+| 21503–21507   | Unspecified    |    5 |
+| 21508–21522   | Pedestrian     |   15 |
+| 21523–21552   | Dynamic        |   30 |
+| 21553–21807   | Pedestrian     |  255 |
+| 21808–21817   | Dynamic        |   10 |
+| 21818–22074   | Car            |  257 |
+
+I opened the [review run](#did-the-scanner-move-during-the-frontage-observations)
+directly in VelocityVisualiser at `fc0cc17682af52c84c47d824a6546823e578710e`
+with server `2568f8ac67227d41d468ef09fc135a04a7fa769b`. I kept `9f40`
+selected in Inspector. Player indices **F10806–F10808** correspond to
+frames 21807–21809. The inspector showed a pedestrian, then two dynamic
+observations. Box length went from 4.7 to 10.9 and back to 4.5 m.
+F10817 showed a 15.0 m car. At F10906 it showed an 18.4 m car moving
+at 1.5 m/s with a peak of 7.5 m/s. The changes are present in the source.
+Inspect the points at the length jump before deciding whether the ID
+followed one physical object. No class or identity was changed.
+
+With the [paused list fix](https://github.com/banshee-data/velocity.report/pull/1626)
+at `9372768fa7c2af090e9b319a731c5e99c1ee9a98` I rewound the same recording.
+The row and inspector agreed through both changes, including dynamic at
+F10816 and car at F10817. The list retained the 7.5 m/s session peak.
+
+**Why could a 3.0 m wide box carry a car label?** In the recording build
+`caa4b62dc`, the L9 adapter displayed the oriented box width at F10906.
+The L6 bus rule required a mean length above 7 m and a mean width above
+2.3 m, plus speed or height support. L5 averaged the measured cluster
+dimensions. The final `lidar_run_tracks` row for this ID had 571 observations,
+means of 9.905 × 2.096 × 2.588 m and a `rule-based-v1.2` car label at 0.85.
+The read-only database SHA-256 was
+`0fa20674ea239517f7b52058a106a8cffbcfb09a9cbd6971c11e378b2be157c9`.
+
+The pipeline normally reclassified every fifth observation. Even if the
+last cluster had zero width, the mean at observation 570 could have been
+at most 571 × 2.096252 / 570, below 2.101 m allowing for rounding.
+That rules out the bus width test at that update. It cannot establish
+the earlier means, the physical vehicle type or the cause of the length jump.
+
+[The published replay](https://velocity.report/surveys/columbus-north-point/?debug=true&replay-source=published&replay-paused=1&replay-time=1086.873&scenery-height=geoid18#evidence)
+retained frames 21900, 21902, 21904 and 21906. Their times and entire
+`1nj` rows matched. Those four frames account for 395 of the 800
+returns in the source recording. Review all eight in the recording.
+
+Use the [packet, replay and chunk 18 hashes](#repeating-the-range-check).
+Full-rate chunk 17 has SHA-256
+`bfd6c250051a6fa40d59aad7e58a44b51a947028d9c0b2eaec0ec1899cd4c4d0`.
+The live stride-two chunk 18 matched
+`2d3e8f5f378e10c0e9aeb5a21632527072ea53d663ac8e929e6ecbef6c695474`.
+The full track ID in UTF-8 has SHA-256
+`81145a8c2b8bb12b50a12e8f8b96a09021fd66830856984102432531ed5cd8dc`.
+
 ## What does the drive past North Point show?
 
 **Keep the placement fixed and the two crossings under review.** The

@@ -457,6 +457,8 @@ and [compare stripe endpoints](../../docs/lidar/operations/survey-crosswalk-inve
 before publication. At North Point and Lombard, compare the
 [fixed controls](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations)
 with the returns visible during each track.
+For the [North Point obstruction](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#which-foreground-track-crossed-the-sightlines)
+check all eight full-rate frames. The public export retains four.
 
 ### Placement in the city
 
