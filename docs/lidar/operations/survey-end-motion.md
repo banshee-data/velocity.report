@@ -855,8 +855,34 @@ At one second and at the last frame it was visible. No car remained
 at the cut. Eastbound Eddy still selected 49 of the 231 qualifying
 tracks. The [earlier imagery check](survey-crosswalk-inventory.md#does-the-paint-clear-the-road-at-laguna)
 used the same paint, terrain and placement with the longer replay.
-The local build used survey layers alone. Repeat the imagery check on
-the served page. No pose, tracker default or source recording changed.
+The local build used survey layers alone. No pose, tracker default or
+source recording changed.
+
+After [#1593](https://github.com/banshee-data/velocity.report/pull/1593)
+shipped on 30 December 2026, I reopened the [west crossing](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=1204.714541&crosswalk=gms%3A01MB4D5SV26C6CJKTW7W1E1VFK&crosswalk-view=oblique#evidence)
+in the public player at 20:04. The page reported the shorter recording
+scope and showed 21:45 at the end of the timeline. All approaches gave
+p85 of 23.1 mph across 231 vehicles. Selecting Eastbound Eddy gave
+26.7 mph across 49 vehicles.
+
+I used the saved crossing selector at 90° and 42° with Google 3D
+imagery enabled. East was clear. Scenery hid parts of three northern
+stripes, the middle of the west crossing under the eastbound trail
+and parts of the southern ends. **Show paint through scenery** restored
+the missing pieces. The [gap in the sixth southern stripe](https://velocity.report/surveys/laguna-eddy/?debug=true&replay-source=published&replay-paused=1&replay-time=1204.714541&crosswalk=gms%3A01MB4D5SVH6N7K7AZBB34KD1M7&crosswalk-view=overhead#evidence)
+remained visible at both angles with either setting. The imagery served
+as visual context only. I kept no imagery and moved no endpoints.
+
+All 29 Laguna asset files and the 27 public surveys’ compressed vector
+files matched `411edcd433130f76a66bb45440a4e9019821c3bd` byte for byte.
+The served player used module revision `4d042fa71f`. The 22 standard
+crossings at seven sites matched fresh Arrow exports, including feature
+and row IDs, outlines and strokes. Count 179 stripes in those arrays.
+The southern gap at Laguna gives 180 pieces. Both
+[historical Marina patterns](survey-crosswalk-inventory.md#saved-revisions-and-public-paint)
+matched the 19 strokes in the served module. Corresponding outline
+vertices differed by less than 2 × 10⁻¹⁴ m. These two spans retain
+their earlier IDs and placement.
 
 ### Are the earlier conflicts observations?
 

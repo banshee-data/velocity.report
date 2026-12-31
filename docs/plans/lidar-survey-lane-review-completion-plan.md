@@ -22,6 +22,11 @@ retains the original extent in the shorter replay. Check the bend near
 the east end before adopting a different path. The revised window covers
 this recording only.
 
+[Check the original lane lines](../lidar/operations/survey-crosswalk-inventory.md#which-original-lane-lines-can-we-recover)
+before replacing scene vectors. The 137 public paths have matching
+lines in Git. Use the later through-traffic fit at Lombard–Laguna.
+Check the Arrow row and the replay window separately.
+
 At California–Steiner, [the south crossing](../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
 is saved. Check [movement in the last 14 published frames](../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner)
 before using the traffic field to judge the 13 proposals. Check the [station frontages](../lidar/operations/survey-crosswalk-inventory.md#do-the-two-station-footprints-contain-solid-walls)
