@@ -11,6 +11,10 @@ and ship verified changes in site batches.
 
 The [crosswalk inventory](../lidar/operations/survey-crosswalk-inventory.md) tracks marked pedestrian crossings and their own source and placement evidence. A lane review and a crossing review each keep their own disposition.
 
+Before changing a placement, [compare the points used for the ground check](../lidar/operations/accumulated-scan-ground-review.md).
+At Fulton–Divisadero and Lombard–Broderick, changing the time window can
+select a different surface. Check fixed kerbs and the disputed returns independently.
+
 For Laguna–Eddy, California–Lyon–Baker, Broadway–Franklin and Franklin–McAllister,
 check [the cost of shortening the recording](../lidar/operations/survey-end-motion.md#what-would-a-cut-cost-over-the-full-recording)
 before reusing a lane window. Recheck both ends, the source fingerprint and
