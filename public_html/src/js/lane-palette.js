@@ -3,8 +3,8 @@
 export const LANE_DEFAULTS = Object.freeze({
   wheel: "lab",
   rotation: 55,
-  lightness: 55,
-  strength: 90,
+  lightness: 40,
+  strength: 80,
   snap: 0,
 });
 const wrap = (value) => ((value % 360) + 360) % 360;

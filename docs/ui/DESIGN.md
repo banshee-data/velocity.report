@@ -102,17 +102,17 @@ Each saved travel lane and its chevrons share one colour. The exported `bearing_
 the direction of travel clockwise from geographic north. Camera rotation, sensor heading and
 the order of points in the path leave the colour unchanged.
 
-Use a continuous CIELAB wheel with a D65 white point. Set lightness L\* to 55, target
-chroma C\* to 90 and hue to `(bearing_deg + 55) mod 360` degrees. Keep the fractional
+Use a continuous CIELAB wheel with a D65 white point. Set lightness L\* to 40, target
+chroma C\* to 80 and hue to `(bearing_deg + 55) mod 360` degrees. Keep the fractional
 bearing without snapping. Opposing directions sit 180° apart. When a colour falls
 outside sRGB, reduce chroma until it fits, keeping lightness and hue fixed.
 
 | Travel | Bearing | sRGB stroke and chevrons |
 | ------ | ------- | ------------------------ |
-| North  | 0°      | `#DA5E00`                |
-| East   | 90°     | `#00983D`                |
-| South  | 180°    | `#008FB3`                |
-| West   | 270°    | `#D143DF`                |
+| North  | 0°      | `#9E4300`                |
+| East   | 90°     | `#006E2A`                |
+| South  | 180°    | `#006781`                |
+| West   | 270°    | `#9E20AB`                |
 
 These are reference samples before blending. Keep the chevrons so direction remains
 legible without colour. If the bearing is missing or invalid, draw a neutral

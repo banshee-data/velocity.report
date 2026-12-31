@@ -71,7 +71,7 @@ test("lane colour follows the geographic bearing across camera and sensor headin
     );
     assert.deepEqual(
       marks.map((mark) => mark.colour),
-      [0x069900, 0xb755f2, 0x069900, 0xb755f2],
+      [0x036e00, 0x8834bb, 0x036e00, 0x8834bb],
     );
   }
 });

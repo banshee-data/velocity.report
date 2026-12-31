@@ -14,14 +14,14 @@ import { createVectorGroup, recolourLanes } from "../scene-vectors.js";
 test("the shipped palette matches the selected continuous CIELAB wheel", () => {
   const selected = readLanePalette(
     new URLSearchParams(
-      "lane-wheel=lab&lane-snap=0&lane-rotation=55&lane-lightness=55&lane-strength=90",
+      "lane-wheel=lab&lane-snap=0&lane-rotation=55&lane-lightness=40&lane-strength=80",
     ),
   );
   assert.deepEqual(LANE_DEFAULTS, selected);
-  const axes = [0xda5e00, 0x00983d, 0x008fb3, 0xd143df];
+  const axes = [0x9e4300, 0x006e2a, 0x006781, 0x9e20ab];
   axes.forEach((value, i) => assert.equal(laneColour(i * 90), value));
-  assert.equal(laneColour(80.8), 0x069900);
-  assert.equal(laneColour(260.9), 0xb755f2);
+  assert.equal(laneColour(80.8), 0x036e00);
+  assert.equal(laneColour(260.9), 0x8834bb);
   for (let bearing = 0; bearing < 360; bearing++)
     assert.equal(laneColour(bearing), previewColour(bearing, selected));
 });

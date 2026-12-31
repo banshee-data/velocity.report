@@ -113,7 +113,7 @@ selected band outlines its bar and fades the others. A label dims with its box.
 
 The homepage and survey replays use the [shared direction wheel](DESIGN.md#34-lane-direction-colours-in-web-replays)
 for saved lane lines and arrows. At Marina and Broderick the 80.8° and 260.9° lanes
-use `#069900` and `#B755F2` respectively. Orbiting the camera leaves them unchanged.
+use `#036E00` and `#8834BB` respectively. Orbiting the camera leaves them unchanged.
 
 For local comparison, run `pnpm --dir public_html dev` and open
 `/surveys/lane-colours/` on the development server. **Reset** restores the shared
