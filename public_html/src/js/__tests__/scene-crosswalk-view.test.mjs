@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import { crossingView, mountCrosswalkView } from "../scene-crosswalk-view.js";
-import {
-  createCrosswalkPaint,
-  setRoadMarkingsOverImagery,
-} from "../scene-vectors.js";
+import { createCrosswalkPaint } from "../scene-vectors.js";
 import { createSceneCamera } from "../scene-camera.js";
 
 const west = {
@@ -111,58 +108,127 @@ test("inspection depth tests paint against scenery and can show the full span wi
   const mesh = createCrosswalkPaint(east.paint, () => 0);
   const points = Array.from(mesh.geometry.attributes.position.array);
   function draw(scenery, visible) {
-    setRoadMarkingsOverImagery([mesh], view.overImagery(scenery, visible));
-    return mesh.material.depthTest;
+    mesh.visible = visible;
+    view.updatePaint(mesh, scenery);
+    assert.equal(mesh.material.depthTest, true);
+    assert.equal(mesh.material.depthFunc, THREE.LessEqualDepth);
+    assert.equal(mesh.material.color.getHex(), 0xffffff);
+    return mesh.children[0];
   }
-  assert.equal(draw(true, true), true);
+  assert.equal(draw(true, true), undefined);
   assert.equal(overlay.hidden, false);
   assert.equal(through.checked, false);
   through.checked = true;
   through.change();
   assert.deepEqual(calls, [["east", "oblique"], "redraw"]);
-  assert.equal(draw(true, true), false);
-  assert.equal(draw(false, true), true);
+  const hidden = draw(true, true);
+  assert.equal(hidden.geometry, mesh.geometry);
+  assert.equal(hidden.material.depthTest, true);
+  assert.equal(hidden.material.depthFunc, THREE.GreaterDepth);
+  assert.equal(hidden.material.depthWrite, false);
+  assert.equal(hidden.material.color.getHex(), 0xffb020);
+  for (const key of [
+    "side",
+    "polygonOffset",
+    "polygonOffsetFactor",
+    "polygonOffsetUnits",
+  ])
+    assert.equal(hidden.material[key], mesh.material[key]);
+  assert.equal(hidden.renderOrder, mesh.renderOrder);
+  assert.equal(draw(true, true), hidden);
+  assert.equal(mesh.children.length, 1);
+  let disposed = 0;
+  hidden.material.addEventListener("dispose", () => disposed++);
+  let geometryDisposals = 0;
+  mesh.geometry.addEventListener("dispose", () => geometryDisposals++);
+  assert.equal(draw(false, true), undefined);
+  assert.equal(disposed, 1);
   assert.equal(overlay.hidden, true);
-  draw(true, false);
+  assert.equal(draw(true, false), undefined);
   assert.equal(overlay.hidden, true);
-  assert.equal(draw(true, true), false);
+  const restored = draw(true, true);
+  assert.ok(restored);
   assert.equal(overlay.hidden, false);
   select.value = "1-overhead";
   select.change();
-  assert.equal(draw(true, true), false);
+  assert.equal(draw(true, true), restored);
   select.value = "0-overhead";
   select.change();
-  assert.equal(draw(true, true), true);
+  assert.equal(draw(true, true), undefined);
   assert.equal(through.checked, false);
   assert.deepEqual(Array.from(mesh.geometry.attributes.position.array), points);
   assert.equal(mesh.material.depthWrite, false);
+  view.dispose();
+  assert.equal(geometryDisposals, 0);
   mesh.geometry.dispose();
   mesh.material.dispose();
 });
 
+test("preview replacement and clearing release only the comparison material", () => {
+  const { through, view } = menu([west], "west");
+  const first = createCrosswalkPaint(west.paint, () => 0);
+  const next = createCrosswalkPaint(east.paint, () => 1);
+  through.checked = true;
+  let disposed = 0;
+  for (const mesh of [first, next]) {
+    view.updatePaint(mesh, true);
+    const [comparison] = mesh.children;
+    assert.equal(comparison.geometry, mesh.geometry);
+    comparison.material.addEventListener("dispose", () => disposed++);
+  }
+  assert.equal(first.children.length, 0);
+  assert.equal(disposed, 1);
+  view.updatePaint(null, true);
+  assert.equal(disposed, 2);
+  view.updatePaint(next, true);
+  through.checked = false;
+  view.updatePaint(next, true);
+  assert.equal(next.children.length, 0);
+  through.checked = true;
+  view.updatePaint(next, true);
+  view.dispose();
+  assert.equal(next.children.length, 0);
+  assert.equal(through.checked, false);
+  for (const mesh of [first, next]) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+});
+
 test("the overview keeps paint legible and no comparison leaks into another visit", () => {
   const { select, overlay, through, view } = menu([west], "missing");
-  assert.equal(view.overImagery(true, true), true);
+  const mesh = createCrosswalkPaint(west.paint, () => 0);
+  view.updatePaint(mesh, true);
+  assert.equal(mesh.material.depthTest, false);
   assert.equal(overlay.hidden, true);
   select.value = "0-overhead";
   select.change();
-  assert.equal(view.overImagery(true, true), false);
+  view.updatePaint(mesh, true);
+  assert.equal(mesh.material.depthTest, true);
   through.checked = true;
+  view.updatePaint(mesh, true);
+  assert.equal(mesh.children.length, 1);
   select.value = "sensor";
   select.change();
   assert.equal(through.checked, false);
   assert.equal(overlay.hidden, true);
-  assert.equal(view.overImagery(true, true), true);
-  assert.equal(view.overImagery(false, true), false);
+  assert.equal(mesh.children.length, 0);
+  view.updatePaint(mesh, true);
+  assert.equal(mesh.material.depthTest, false);
+  view.updatePaint(mesh, false);
+  assert.equal(mesh.material.depthTest, true);
   select.value = "0-oblique";
   select.change();
-  assert.equal(view.overImagery(true, true), false);
+  view.updatePaint(mesh, true);
+  assert.equal(mesh.material.depthTest, true);
   assert.equal(overlay.hidden, false);
   view.dispose();
   assert.equal(select.hidden, true);
   assert.equal(select.dataset.crosswalkFocus, undefined);
   assert.equal(overlay.hidden, true);
   assert.equal(menu([]).overlay.hidden, true);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
 });
 
 test("frame the full draped stripe mesh on portrait and landscape screens", () => {

@@ -89,6 +89,8 @@ checks the fitted trunk and canopy measurements carried by the survey exports.
 
 Use the [local crossing preview](../tools/s2-archive/README.md#preview-saved-crossings-before-publication)
 in camera diagnostics to compare new paint with the published recording, ground and lanes.
+In a framed view with imagery enabled, **Show paint through scenery** highlights
+hidden paint in amber and leaves visible paint white.
 
 The [Google 3D scenery spike](../docs/ui/google-3d-scenery.md) documents the opt-in viewer,
 browser-key configuration, registration provenance and five-site validation procedure.
