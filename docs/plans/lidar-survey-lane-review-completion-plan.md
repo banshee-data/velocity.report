@@ -21,6 +21,11 @@ is saved. Check [movement in the last 14 published frames](../lidar/operations/s
 before using the traffic field to judge the 13 proposals. Keep the low frontage
 review separate.
 
+Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
+is saved for the pre-bump interval. Keep the reviewed northbound and southbound
+lane windows when adding it to the scene. Check the crossing and lanes together
+with Google imagery on an authorised preview before release.
+
 The [Bryant proposal review](../lidar/operations/bryant-lanes-and-frontage-review.md)
 records the full recording check, the four alternate placements and the evidence needed
 before approving any of the ten proposals. At North Point use the
