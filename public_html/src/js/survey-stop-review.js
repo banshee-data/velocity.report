@@ -387,6 +387,20 @@ function candidateRow(track, active, hovered, suggested, metric) {
   return item;
 }
 
+// The control can be used while the player is still loading. Read its current
+// selection when mounting and on later changes, including a restored page.
+export function watchTrackMetric(picker, signal, apply) {
+  const read = () => {
+    const metric =
+      TRACK_REVIEW_METRICS.find(({ key }) => key === picker.value) ??
+      TRACK_REVIEW_METRICS[0];
+    if (picker.value !== metric.key) picker.value = metric.key;
+    apply(metric);
+  };
+  picker.addEventListener("change", read, { signal });
+  read();
+}
+
 export function mountStopReview(
   root,
   session,
@@ -454,7 +468,7 @@ export function mountStopReview(
   let chartWidth;
   let layout;
   let showDistribution = false;
-  let metric = TRACK_REVIEW_METRICS[0];
+  let metric;
   let distributions = new Map();
 
   const chartTrack = () =>
@@ -723,7 +737,6 @@ export function mountStopReview(
 
   function refreshMetric() {
     highMinimum = metric.key === "minimum" ? highMinimumPassages(filtered) : [];
-    metricUnit.textContent = metric.shortLabel;
     renderDistribution();
     if (!filtered.includes(active)) pinned = false;
     refreshAt(session.playback.snapshot().seconds, true);
@@ -873,19 +886,14 @@ export function mountStopReview(
     { signal },
   );
 
-  metricPicker.addEventListener(
-    "change",
-    () => {
-      metric = TRACK_REVIEW_METRICS.find(
-        ({ key }) => key === metricPicker.value,
-      );
-      if (candidates) {
-        refreshMetric();
-        redraw();
-      } else renderDistribution();
-    },
-    { signal },
-  );
+  watchTrackMetric(metricPicker, signal, (selected) => {
+    metric = selected;
+    metricUnit.textContent = metric.shortLabel;
+    if (candidates) {
+      refreshMetric();
+      redraw();
+    } else renderDistribution();
+  });
   distributionToggle.addEventListener(
     "click",
     () => {

@@ -662,6 +662,115 @@ window extends 5.100076 s past the proposed end. Recheck the lane,
 background, crossings and trajectories together in the shorter scene.
 No source recording, Arrow feature or public asset changed.
 
+#### Can we keep the published background?
+
+**Yes for the local comparison.** The first frame time alone gives a
+misleading answer. On 30 December 2026 I checked the opening background
+against the track source for all 27 published street surveys. The new
+exports reproduced **628,178 of 628,178 displayed points**, in order,
+including the confidence value. No background file needs replacing on
+account of a different run ID alone. Matching points do not validate a
+placement or prove that a particular laser return contributed to the grid.
+
+| Source of the public tracks                      | Surveys | Displayed points | Background and tracks name the same VRLOG |
+| ------------------------------------------------ | ------: | ---------------: | ----------------------------------------- |
+| December pre53 batch, excluding Marina–Broderick |      23 |          528,862 | No                                        |
+| Marina–Broderick bumper run                      |       1 |           22,092 | No                                        |
+| California–Steiner and Polk–Jackson              |       2 |           52,639 | Yes                                       |
+| Scott–Clay, complete tracks before the bump      |       1 |           24,585 | Yes                                       |
+
+The 24 older backgrounds say pre52 and have the same start as the
+corresponding pre53 track parts. California and Polk start playback 400
+rotations into their recordings. Their backgrounds describe the full
+source interval. Scott already uses the shorter source. Keep both real
+producer identities wherever they differ. Union and Broadway have no
+public scene to compare. SoMa 1 is an unlocated demo.
+
+For Laguna, entry zero carries the time of the last rotation of the
+settling pass. In producer `8443b7f80a6ecd26f8b5677fb1b5e5f9cabd1a16`,
+`prepareSettledPCAPReplay` drains the frame builder, resets the pipeline
+and restores the saved grid for the source path. The recorder calls
+`SendBackgroundSnapshot` **before** starting the recorded pass.
+The publisher uses the last foreground clock for the enclosing frame.
+The embedded snapshot has its own wall clock. It was made 8.492 ms
+after the recording header, before any recorded rotation.
+
+Laguna had periodic background writes disabled, a minimum warm-up of 50
+frames and a 30 s ceiling. The grid saves its cells as the regions settle.
+The initial 69,779 points had a median observation count of 59 and a
+maximum of 98. The next two snapshots had medians of 359 and 648.
+The later candidate at entry 12,942 had a median of 12,623 and a maximum
+of 13,960. Selecting it by timestamp would replace the background with
+a much later estimate. The archived file does not identify a last input
+packet for every cell. Retain the full acquisition interval and distinguish
+it from the shorter track window.
+
+To repeat the comparison, use the 27 site directories with a published
+track part at `5ecae93fc1b88c1cc76882f396f3dd4134809182`, excluding SoMa 1.
+For each site I compared the live background and first part header
+byte for byte with that tree. Match the part's `source_vrlog_sha256`
+against the native header followed by the index. Require agreement on the
+build and tuning. At Marina use [the bumper recording](marina-bumper-stop-study.md)
+`b3639a51-9d39-4b89-bdc8-1e56dbb69e24`. The December batch copy beginning
+`e8fad59d` gives the same background but fails the track fingerprint check.
+
+I ran `velocity scene export --export background` through the scene command
+at `170aff3808503c95ea794db170ddc6781f437a24`, giving it each original site
+ID and title. Compare the decompressed objects after setting aside only
+the generation time, build version, build SHA, tuning hash and source
+fingerprint. All agreed, including bounds and ground height. I separately
+decoded the first settled protobuf snapshot. Keep the first XYZ in each
+0.25 m voxel, flooring each index and rounding coordinates to centimetres
+after selection. Compare the ordered XYZ and confidence values directly.
+
+For a catalogue receipt, sort by site ID. Join the ID, point count, background
+source fingerprint, track source fingerprint, compressed background SHA-256
+and raw track header SHA-256 with single spaces. Append LF to every line.
+SHA-256 of those bytes was
+`46f4160b8b2b62d2447fec70bb169301b21565f3dc422e18b46d0251274b15b0`.
+
+#### What changes in the shorter Laguna player?
+
+In VelocityVisualiser I selected car `4747` at the [peak](#can-the-first-box-use-the-sampled-peak).
+The inspector showed 4.7 m/s. One step later the speed fell to 3.9 m/s
+and the maximum stayed at 4.7 m/s. I then stepped from the last retained
+rotation to the first withheld one. Car `2242` stayed at 0.0 m/s with
+a 3.5 m/s maximum. Its hit count rose from 64 to 65. The local export
+excludes its entire passage. I used the recording fingerprint to identify
+the source. The standalone inspector had no clip binding.
+
+I kept the public background and eastbound Eddy geometry in a local
+preview. I intersected the existing lane window with the new track
+interval in the preview only. Its first instant is 6,670 ns into the recording.
+Only the exclusive end changed. I added the four saved crossings from
+the [checked preview](survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes).
+At 222.700538 s the viewer offered overhead and oblique views of all
+four groups of seven stripes. The southern stripe break remained visible.
+I checked the western turn at 413.703773 s, the eastbound passage at
+652.606939 s and the empty final frame at 1,305.615393 s. These were
+local views with survey geometry. The earlier Google imagery comparison
+used the original replay.
+
+Regenerate the survey page with the track part. The previous page retained
+241 car tracks after a file-only swap. With the new timeline, the survey
+loader and scene template gave 231 qualifying cars and p85 of 23.1 mph.
+In the browser, choosing eastbound Eddy gave 49 tracks with a median of
+18.4 mph and p85 of 26.7 mph. The other 182 had no confirmed origin.
+The comparison is conditional on the single available lane. It cannot
+establish the turning ratio or a distribution for the opposite direction.
+
+The through car `ax` first appears in this export at 649.106650 s at
+2.57 m/s. Its observed peak occurs 3.500289 s later. Choosing **Max mph**
+while the page loaded left the menu on maximum and the list on minimum.
+After reading the selection as the review opens, I repeated that sequence
+at 649.106651 s. The list and graph both showed **23.95 mph**. Switching
+to **Min mph** showed 5.74 mph on the same track. This checks the track
+review controls. Timed minimum badges on the scene have a separate purpose.
+
+Keep the candidate local until the eastbound lane and its time window
+have a verified source for release. Check the complete regenerated site,
+including its camera views with imagery, before changing the public files.
+
 ### Are the earlier conflicts observations?
 
 At Broadway–Franklin all three earlier web conflicts were predictions.

@@ -1,4 +1,4 @@
-import { timeChart } from "../survey-stop-review.js";
+import { timeChart, watchTrackMetric } from "../survey-stop-review.js";
 import { TRACK_NEAR_ZERO_MPH } from "../survey-track-speed.js";
 import { HOME_CHART_START_TRIM_SECONDS } from "../home-survey-model.js";
 import { MPS_TO_MPH } from "../survey-model.js";
@@ -14,6 +14,36 @@ import {
   trackMetricDistribution,
   trackSpeedMilestones,
 } from "../survey-stop-metrics.js";
+
+test("track review honours a maximum selected before loading completes", () => {
+  const picker = new EventTarget();
+  picker.value = "maximum";
+  const controller = new AbortController();
+  const seen = [];
+  watchTrackMetric(picker, controller.signal, (metric) =>
+    seen.push(metric.key),
+  );
+  assert.deepEqual(seen, ["maximum"]);
+  picker.value = "minimum";
+  picker.dispatchEvent(new Event("change"));
+  assert.deepEqual(seen, ["maximum", "minimum"]);
+  controller.abort();
+  picker.value = "maximum";
+  picker.dispatchEvent(new Event("change"));
+  assert.equal(seen.length, 2);
+});
+
+test("a missing metric falls back to the same option in the menu and chart", () => {
+  const picker = new EventTarget();
+  picker.value = "retired";
+  const controller = new AbortController();
+  watchTrackMetric(picker, controller.signal, (metric) => {
+    assert.equal(metric.key, "minimum");
+    assert.equal(picker.value, metric.key);
+  });
+  assert.equal(picker.value, "minimum");
+  controller.abort();
+});
 
 const track = (id, spd, changes = {}) => ({
   id,

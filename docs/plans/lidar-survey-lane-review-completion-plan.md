@@ -16,8 +16,10 @@ check [the cost of shortening the recording](../lidar/operations/survey-end-moti
 before reusing a lane window. Recheck both ends, the source fingerprint and
 the observed passages against the exact interval proposed for publication.
 The [Laguna export check](../lidar/operations/survey-end-motion.md#how-to-export-just-the-complete-tracks)
-keeps the complete IDs and their observed peaks. Check the background's
-settling interval and preserve the reviewed lane before releasing the scene.
+keeps the complete IDs and their observed peaks. The [background points agree](../lidar/operations/survey-end-motion.md#can-we-keep-the-published-background).
+Preserve the reviewed lane, check its shorter window and regenerate the
+[survey page and tracks together](../lidar/operations/survey-end-motion.md#what-changes-in-the-shorter-laguna-player)
+before releasing the scene.
 
 At California–Steiner, [the south crossing](../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add)
 is saved. Check [movement in the last 14 published frames](../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner)

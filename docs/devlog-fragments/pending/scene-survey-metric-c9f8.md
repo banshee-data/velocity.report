@@ -1,0 +1,1 @@
+- Kept the [track speed selection](../../lidar/operations/survey-end-motion.md#what-changes-in-the-shorter-laguna-player) when a reader chooses Max mph while the survey loads. Checked the shorter Laguna–Eddy player and [all 27 published backgrounds](../../lidar/operations/survey-end-motion.md#can-we-keep-the-published-background) against the original track recordings.
