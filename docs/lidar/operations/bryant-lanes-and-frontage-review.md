@@ -1246,6 +1246,82 @@ to the web viewer. It cannot establish the shape of either frontage or
 guarantee identical cluster members across builds. Keep the
 [ground-level checks](#what-would-settle-the-five-sites) open.
 
+### Did the scanner move during the frontage observations?
+
+On 31 December 2026 I checked whether a single change in scanner position could
+explain the disputed returns. **Keep both placements unchanged.** At Lombard the
+largest fitted translation was 5.4 mm. At North Point, nearer returns obscured
+most of the upright controls during `1py`. The ground stayed visible. The missing
+controls limit what we can say about motion along the road or rotation about
+the vertical axis.
+
+I matched the [review IDs](#which-ids-should-a-reviewer-follow-on-the-website)
+by native frame number, nanosecond timestamp and full tracker ID. Each had one
+row with zero misses. The recordings already carried all 151 class labels,
+147 car and four pedestrian. This rules out a class supplied by the viewer as
+the explanation for those labels. It does not establish what produced the returns.
+The 42 North Point observations occupied 42 rotations. The 109 Lombard
+observations overlapped in just 53.
+
+Use the [packet and replay hashes](#repeating-the-range-check) for the full-rate
+review runs. I checked the SHA-256 of each header followed by its binary index.
+Use [the fixed controls and fit](survey-end-motion.md#how-to-repeat-the-check)
+from `50a01bf7bc1b480ff28bd580cb8a0a8ed74785b9`. Pick the rotations at or
+immediately after 480, 960 and 190 s from the replay start. Counts below give
+ground, then upright surfaces with predominantly east or north normals.
+
+| Site             | North Point                            | Lombard                                |
+| ---------------- | -------------------------------------- | -------------------------------------- |
+| Review run       | `ce3e0c3f-5c61-4f70-814a-52299cd8b85c` | `58e5e516-63ce-46c7-bbfc-eae7421f9888` |
+| Pose             | `gms:01M678THXY2V5KK866E61J4353`       | `gms:01M65C8GPFW8M1PEW4F9M54TZY`       |
+| Reference frames | 15838, 20638, 12939                    | 16819, 21619, 13919                    |
+| Fitted controls  | 345, 87, 654                           | 182, 153, 480                          |
+| Held out         | 160, 18, 98                            | 146, 23, 106                           |
+
+Fit once per rotation. Start at identity after each gap and carry the fit
+forward through consecutive rotations. Report the largest translation norm
+and rotation angle from identity separately, without subtracting a baseline.
+Each percentage is the minimum share of held-out controls matching with
+the original pose. Repeating the check with the fitted correction gave
+the same minima to the precision shown.
+
+| Site        | Review ID | Native frames inclusive | Shift (mm) | Rotation (°) | Ground / east / north (%) |
+| ----------- | --------- | ----------------------- | ---------: | -----------: | ------------------------- |
+| North Point | `3`       | 11060–11073             |       2.44 |      0.00987 | 100 / 100 / 100           |
+| North Point | `4q`      | 11619–11623             |       2.15 |      0.00697 | 96.88 / 100 / 100         |
+| North Point | `9i`      | 12210–12214             |       3.28 |      0.00640 | 95.62 / 100 / 100         |
+| North Point | `fj`      | 13432–13436             |       1.99 |      0.00381 | 100 / 100 / 100           |
+| North Point | `11k`     | 17565–17569             |       2.48 |      0.00957 | 100 / 100 / 100           |
+| North Point | `1py`     | 21899–21906             |      21.01 |      0.08179 | 100 / 16.67 / 8.16        |
+| Lombard     | `8`       | 12023–12075             |       5.36 |      0.02239 | 81.51 / 95.65 / 99.06     |
+| Lombard     | `3`       | 12023–12073             |       5.36 |      0.02239 | 81.51 / 95.65 / 99.06     |
+| Lombard     | `f`       | 12023–12027             |       5.36 |      0.01740 | 93.15 / 100 / 100         |
+
+#### What happened to the upright controls at North Point?
+
+Check each of the 116 held-out upright controls once per rotation, separately
+from the returns assigned to the track. Recover its channel from the sensor
+elevation within 0.000001 radian. Take the closest corrected azimuth on that
+channel within 0.11° and require a nonzero range. No two controls used the
+same block and channel in a rotation. A control matches if its nearest 3D
+return lies within 0.38 m with absolute plane residual at most 0.10 m. For a
+failed match, count the selected beam as nearer if its range falls more than
+0.50 m short of the control. The last column is a subset of the nearer readings.
+
+| Native frames                | Possible checks | Usable | Matched | Nearer | Nearer and under 20 m |
+| ---------------------------- | --------------: | -----: | ------: | -----: | --------------------: |
+| 21849–21898                  |           5,800 |  5,769 |   3,467 |  2,299 |                 2,275 |
+| 21899–21906, observed `1py`  |             928 |    927 |     126 |    801 |                   800 |
+| 21907–21956                  |           5,800 |  5,797 |   1,101 |  4,696 |                 4,694 |
+| 21957–22074, through the end |          13,688 | 13,682 |   3,137 | 10,544 |                 9,794 |
+
+At the last observation, frame 21906, 11 of 116 upright controls matched.
+All other 105 directions returned a range below 20 m. All 160 ground controls
+matched on every observed frame of `1py`. This explains the weak view of the
+upright surfaces without identifying the obstruction. A small relative fit
+cannot verify the absolute position of either façade. Keep the
+[garage, wall and canopy checks](#what-would-settle-the-five-sites) open.
+
 ## What does the drive past North Point show?
 
 **Keep the placement fixed and the two crossings under review.** The

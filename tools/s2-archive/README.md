@@ -452,7 +452,9 @@ These checks catch accidental substitutions. They cannot authenticate a pasted
 receipt or establish the physical fit. Keep the receipt local and check the
 [independent evidence](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes)
 and [compare stripe endpoints](../../docs/lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
-before publication.
+before publication. At North Point and Lombard, compare the
+[fixed controls](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations)
+with the returns visible during each track.
 
 ### Placement in the city
 

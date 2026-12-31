@@ -92,6 +92,8 @@ when checking the pose. At Bryant, a second view must cover the
 nearest the west crossing. At North Point use the
 [drive and fixed recording](../lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show)
 to distinguish the transient returns from the stationary frontage.
+Check [which fixed surfaces remained visible](../lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations)
+before using either frontage to judge scanner movement.
 
 Use the [linked December recordings](../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
 to check the Broadway start and the competing Union locations. Keep the opening
