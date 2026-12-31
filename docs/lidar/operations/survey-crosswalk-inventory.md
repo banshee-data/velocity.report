@@ -174,6 +174,27 @@ lane windows. The [end of the Laguna recording](survey-end-motion.md) and
 the [two frontage checks](bryant-lanes-and-frontage-review.md#what-would-settle-the-five-sites)
 remain separate release decisions. No coordinates came from the imagery.
 
+#### Did the local height explain the offset?
+
+I repeated all eight previews at the same times and angles on 30 December
+2026 with `scenery-height=geoid18` in deployed viewer `862b4aae08`
+(`d1ea481b2f48684b8dba335d7fdc8c6e215c6a55`). I toggled **Show paint
+through scenery** at both angles. All 64 stripes were present. The height
+in the table is the geoid separation shown in the camera panel.
+
+| Survey               | Height (m) | What changed with the local conversion                                                                                                                                              |
+| -------------------- | ---------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scott–Clay           |    −32.539 | All seven stripes remained visible. Hiding and restoring the crossing still showed an apparent offset at the ends.                                                                  |
+| Columbus–North Point |    −32.497 | Scenery obscured portions of several northwest stripes and clipped eastern ends. Drawing through the scenery restored the missing portions and kept the blank after the first pair. |
+| Lombard–Broderick    |    −32.536 | All eight stripes showed overhead. At 42° parts of the middle stripes disappeared near the vehicle and returned with the diagnostic switch.                                         |
+| Laguna–Eddy          |    −32.534 | North and west remained partly hidden. East remained visible. At 128 s the southern break persisted in both modes.                                                                  |
+
+Keep this comparison optional. Better agreement with a datum conversion
+does not guarantee agreement with a particular patch of the scenery mesh.
+Neither raising individual stripes to clear obstructions nor shifting
+their ends to match a texture would verify the underlying survey.
+No registration, crossing or public scene asset changed in this check.
+
 ## Arrow and public display on 29 December 2026
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved
@@ -281,7 +302,8 @@ The two December surveys without public scenes are covered in the
 
 The [December drive](bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings)
 favours Union–Fillmore. The new Broadway starting point still failed registration.
-Both surveys remain on hold.
+The [city grade sheets](bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades)
+support checking Fillmore and Steiner first. Both surveys remain on hold.
 The [side view at Union](bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage)
 leaves the low corner of parcel `SF0540018` unresolved.
 
