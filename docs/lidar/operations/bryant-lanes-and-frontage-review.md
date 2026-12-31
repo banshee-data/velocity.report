@@ -1987,6 +1987,105 @@ matching raw return on its channel, within 0.0001° and 0.0001 m. Packet
 timestamps followed measurement times by 0.019–3.828 ms. These are host
 packet times. Individual laser firings occur earlier.
 
+### Can we identify the Union object in the inspector?
+
+**Yes. The recording still cannot settle the junction.** On 31 December
+2026 I reopened the run above in VelocityVisualiser at `ef4bc1cbe`.
+I selected the cluster under `6f5a car` in the wide view and checked
+the full track and run IDs in Track Inspector. They matched the packet
+assignments at all five timestamps. The inspector still reported no
+recorded clip binding. Align took the cell from the capture name.
+Refreshing Arrow returned no registration.
+
+To repeat the selection, pause and click the elapsed time twice to show
+frame numbers. Seek to **F6407 of 16662**. Zoom out to include the
+points about 24 m along the negative Y axis, near (−3.5, −24.1) m in sensor XY.
+Check the full ID above after clicking. Step forward to F6411 and compare
+each timestamp with the table. These are source frames 22991–22995.
+Selecting this track identifies the series to inspect. It does not turn
+the tracker's car label into a physical identification.
+
+I kept the 720 assigned points fixed in sensor coordinates. For each
+[frozen Union transform](#frozen-december-inputs-and-poses) I checked
+all 478 building polygons. Measure the shortest plan distance to an
+outline, positive inside and negative outside. Count points at least
+0.50 m inside. For the last two columns, follow the same 61 points
+selected under the persistent Fillmore transform. Heights are metres
+above the bilinearly interpolated 1 m grid with SHA-256
+`68bf59b186036440773b6758e4e3f4591baeae6dccef6b3a1d4bba5b370d312e`.
+
+| Placement              | Inside | At least 0.50 m inside | Median signed distance of the 61 (m) | Median height of the 61 (m) |
+| ---------------------- | -----: | ---------------------: | -----------------------------------: | --------------------------: |
+| Fillmore persistent h1 |    232 |                     61 |                               +0.732 |                       0.476 |
+| Fillmore settled h1    |    249 |                     61 |                               +0.769 |                       0.490 |
+| Webster persistent h6  |      0 |                      0 |                               −3.451 |                       0.346 |
+| Webster settled h4     |      0 |                      0 |                               −0.847 |                       0.479 |
+
+Every interior point at Fillmore belongs to `201006.0012199`. The
+settled placements put the disputed group at nearly the same height
+despite the different distances to buildings. Choosing the placement
+with the fewest overlaps would favour Webster even if the low space at
+Fillmore were open. The [linked drive](#does-the-december-drive-locate-both-recordings)
+and [approach grades](#which-junctions-fit-the-city-grades) still make
+Fillmore the first corner to check.
+
+#### Could the individual beams be reflections?
+
+At both Fillmore placements all five Union cluster means miss the
+[Polk reflection test](survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections).
+I repeated it on individual points. Use the
+[Union packet assignments](#repeating-the-union-beam-check) and the
+[full-rate North Point and Lombard inputs](survey-crosswalk-inventory.md#does-the-polk-pattern-recur-at-these-two-sites).
+Take members at least 0.50 m inside the named polygon and between the
+lowest ring vertex and the highest plus the recorded building height.
+For each point reflect its XY across the first exterior segment's line
+on the ray from the sensor. Compare with every other confirmed car or
+bus rectangle with zero misses in that native frame. Report the closest
+plan distance over the selected points.
+
+| Site and track                            |    Points tested |           Closest box (m) |
+| ----------------------------------------- | ---------------: | ------------------------: |
+| Union `z3`, Fillmore persistent / settled |          61 / 61 |             30.08 / 30.02 |
+| North Point `3`                           |               40 |                      1.33 |
+| North Point `1py`                         |              277 |                     10.20 |
+| North Point `4q`, `9i`, `fj`, `11k`       | 5, 262, 134, 172 | 10.30, 10.80, 9.40, 10.19 |
+| Lombard `8`, `f`                          |        2,211, 42 |               6.38, 18.18 |
+
+These observations lack the simultaneous match at Polk. A different
+surface, optical path or untracked object remains possible. The same
+test also found matches during likely sensor movement. At Union, 24 of 126
+points on `2gy` came within 0.50 m of another box under the persistent
+placement and 20 of 118 under the settled placement. Both comparisons
+had matches in two of four frames near 1,660 s. Keep the
+[late movement](#which-junction-fits-the-december-recordings) outside
+the placement evidence.
+
+### What reached the five public sites?
+
+On 31 December 2026 I compared Arrow's site models, street marks,
+proposal IDs, paths, profiles and field references with the five
+recording reviews. All five proposal lists matched. I compared the public
+placement, vector file and replay header for each available site
+with `e8a806941267e6cf48f69a5470ed76c179bd2e4c`. All three headers
+name stride-two replays. Preserve the separate full-rate inputs for
+the point checks.
+
+| Site                   | Proposals | Arrow spans / stripes | Public spans / stripes | Next observation                                                                                                                                                              |
+| ---------------------- | --------: | --------------------: | ---------------------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Union, likely Fillmore |         0 |                 0 / 0 |                No page | Check the kerb and two frontage heights at `SF0540018`.                                                                                                                       |
+| Broadway–Steiner       |         0 |                 0 / 0 |                No page | Measure the cross-slope kerbs, corner `SF0562003` and a second face on another axis.                                                                                          |
+| Embarcadero–Bryant     |        10 |                3 / 21 |                 3 / 21 | Check the [inland ends](survey-crosswalk-inventory.md#did-a-clear-interval-expose-both-inland-crossings-at-bryant) and repeat the 37 m and 25 m exits in independent traffic. |
+| Columbus–North Point   |         4 |                2 / 21 |                  0 / 0 | Check the garage opening, kerb cut and southeast approach.                                                                                                                    |
+| Lombard–Broderick      |         7 |                 1 / 8 |                  0 / 0 | Check both road levels, the wall at 2525 and canopy clearance at 2601.                                                                                                        |
+
+Both unpublished routes returned HTTP 404 and both cells lacked an
+accepted scan. At Bryant the three public paint arrays matched the
+reviewed arrays and all three feature and row IDs matched Arrow. Count
+eight stripes on the nine-position east North Point span because the
+saved pattern omits index 2. The [field checklist](#what-would-settle-the-five-sites)
+still applies. I left the capture names, poses, lane decisions and
+exports unchanged.
+
 ### Did the outline stop the beam?
 
 Use the [two frozen Fillmore poses](#frozen-december-inputs-and-poses).

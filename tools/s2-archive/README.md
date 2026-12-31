@@ -319,6 +319,8 @@ street layer would omit all ten published lanes. At
 both reviewed lanes disappear even though the ground mesh agrees.
 At [Polk–Jackson](../../docs/lidar/operations/survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections),
 check both frontages before treating a box inside a building as a placement error.
+The [five-site check](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#what-reached-the-five-public-sites)
+compares the saved crossings with the public arrays and lists the outstanding observations.
 
 A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
 `python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
