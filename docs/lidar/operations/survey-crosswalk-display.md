@@ -183,6 +183,108 @@ that capture.
 Physical verification of the disputed road marking ends and acceptance of the public pose
 against Arrow's current bundle remain open.
 
+## Comparing the two California placements
+
+This read-only calculation reproduces the
+[California–Steiner display comparison](survey-crosswalk-inventory.md#what-does-the-southern-california-crossing-look-like-in-the-public-frame).
+It applies only to the checked capture and revisions. The standard
+`--crosswalk-preview` command must still refuse this pair. Keep both
+poses in the record. Never use the comparison to write an export,
+change a lane window or accept a registration.
+
+Use the repository root at `1a52bd9b2068e0d61ca15754ce375e2c91c767c5`
+and set `GERARDUS_URL` to the reviewed Arrow instance. Check the
+[recording identity](survey-crosswalk-inventory.md#inputs-for-the-three-comparisons)
+first. The public files pin the old record, matrix, replay and unmodified
+vectors. Arrow supplies the current decision and the original site-space
+points in metres. The two projections use the same site axes. The calculation
+takes the transpose of the published rotation after subtracting translation,
+before the exporter rounds the horizontal coordinates. It checks the
+result as well as the inputs. Stop if either has changed.
+
+Run this block with Python 3. Paste only its standard output into
+**Preview local paint…** in the published player. The tab labels the
+crossing **Published pose comparison only**. Use **Clear preview** to
+remove it. The tab cannot authenticate the input or certify that the two
+registrations agree.
+
+```python
+import gzip
+import hashlib
+import json
+import math
+import os
+import runpy
+from pathlib import Path
+from types import SimpleNamespace
+
+sv = SimpleNamespace(**runpy.run_path("tools/s2-archive/scene-vectors.py"))
+site = "california-steiner"
+cell = "808580c89"
+assets = Path(sv.SCENES) / site / "assets"
+base = os.environ["GERARDUS_URL"]
+scan = "sha256:8b6af9094fbc398663fab7a7192d1dc83a7358b1ac8e783a9aa61d49a81b2341"
+capture = "e7a77071-2280-4f60-b0db-7592def22707"
+
+
+def check(condition):
+    if not condition:
+        raise ValueError("The California comparison inputs have changed")
+
+
+def digest(value):
+    if not isinstance(value, bytes):
+        value = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(value).hexdigest()
+
+
+sidecar = (assets / "placement.json").read_bytes()
+vectors = gzip.decompress((assets / sv.OUT_DIR / sv.OUT_FILE).read_bytes())
+check(digest(sidecar) == "dca6f7f39c9328e6a243a006577aace640e16d7cef3164d4e1c193b4a2c42eb1")
+check(digest(vectors) == "bfc179e3ed6b4359266e1590bc95dc8e0f774f39c0e439a2e2b11a8f133fe2b1")
+parts = sv.preview_parts(site, assets)
+check(parts == [{
+    "source_vrlog_sha256": "134af2e0d6f2e2c1e16ee55bba72c1477db3a42b24b1a4a3db7fa5c134953337",
+    "start_ns": "1796695353425163330",
+}])
+published = json.loads(sidecar)
+model, accepted, record = sv.accepted_scan(cell, scan, base)
+check(accepted["recordId"] == record["recordId"] == "gms:01M9E0B4NY2YT39D6DM2T8ZZY3")
+check(accepted["captureRef"] == record["captureRef"] == capture)
+check(model["bundleId"] == record["bundleId"] == published["record"]["bundle_id"])
+check(model["modelId"] == "sha256:17596eae9ce67fe0dadea82dbec7ab8fbf66ca61a55d39348888d59ea326636a")
+pose = accepted["pose"]
+check(pose == record["pose"])
+check(digest(pose) == "1cf6cd2cd812bd2d2cb3a53f824c91e650f60e5e62d09df61cdbbac65b0143cc")
+features = sv.site_geometry(cell, ["street_use"], base)
+project = sv.into_sensor(pose)
+current = sv.scene_crosswalks(features, project, accepted)
+check(digest(current) == "6a6cad3716a460237a3d22f3e686f474c481a612704eefafb93784502712f512")
+matrix = published["sensor_to_site"]["matrix"]
+offsets = []
+
+
+def compare(point):
+    check(len(point) == 3)
+    delta = [point[i] - matrix[i][3] for i in range(3)]
+    local = [sum(matrix[i][j] * delta[i] for i in range(3)) for j in range(3)]
+    offsets.append(math.dist(local[:2], project(point)[:2]))
+    return local
+
+
+crossing, = sv.scene_crosswalks(features, compare, accepted)
+check(len(offsets) == 18 and len(crossing["paint"]) == 7)
+crossing["label"] = "Published pose comparison only · " + crossing["label"]
+check(digest(crossing) == "ceae9b25fadb110721abde7fec67c0dd2547a0c3e28f959d9d1a23b5e28c1c53")
+print(json.dumps({
+    "format": "crosswalk-preview-v1", "site": site, "scan_id": scan,
+    "accepted_record": accepted["recordId"],
+    "published_record": published["record"]["record_id"],
+    "vectors_sha256": digest(vectors), "parts": parts, "crossings": [crossing],
+    "comparison": {"projection": "published", "max_xy_m": max(offsets)},
+}, allow_nan=False))
+```
+
 ## Arrow review
 
 The new revisions read back through both `ListStreetUse` and the site GeoJSON endpoint.
