@@ -207,8 +207,11 @@ vectors carry 22 spans with 179 stripes in 180 pieces. The separately
 accounts for two more spans and 19 stripes. This file comparison does not
 retest rendering, occlusion or Marina's historical alignment.
 
-Arrow has 28 spans and 234 stripes across eleven surveys. Keep the following
-four saved spans out of the standard release until the placement checks close.
+At the time of this check, before the east Jackson save at Polk, Arrow
+held 28 spans and 234 stripes across eleven surveys. See the
+[current inventory](survey-crosswalk-inventory.md#current-coverage) for later
+saves. Keep these four spans out of the standard release until the
+placement checks close.
 
 | Junction             | Spans / stripes held | Evidence still needed                                                                                                                                                                                   |
 | -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
