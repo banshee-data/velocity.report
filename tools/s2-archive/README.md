@@ -425,7 +425,9 @@ These checks catch accidental substitutions. They cannot authenticate a pasted
 receipt or establish the physical fit. Keep the receipt local and check the
 [independent evidence](../../docs/lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes)
 and [compare stripe endpoints](../../docs/lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
-before publication.
+before publication. Where coverage stops, check whether beams
+[passed either side of the road surface](../../docs/lidar/operations/survey-crosswalk-inventory.md#why-did-a-longer-recording-miss-the-inland-paint)
+or [stopped short of it](../../docs/lidar/operations/survey-crosswalk-inventory.md#which-bryant-positions-need-a-side-view).
 
 ### Placement in the city
 
