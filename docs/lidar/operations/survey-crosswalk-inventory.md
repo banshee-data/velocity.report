@@ -90,6 +90,25 @@ have no public baseline.
 | Scott–Clay            |            2 |            2 |           2 |
 | Other 20 public sites |          107 |           62 |         107 |
 
+I checked the recording references separately. Across all 27 public sites
+the 85 lanes with windows have 93 intervals. Each interval had a start
+before its end and matched a published part header on both
+`source_vrlog_sha256` and `start_ns` (the window's `part_start_ns`).
+This checks identity and ordering only. It does not test the support
+for every passage or whether the window fits inside a stable interval.
+
+The [earlier review files](survey-lane-approval-review.md#provenance)
+matched all four documented hashes for preflight, approval, readback
+and follow-up. I also compared the 24 `reviewed-lanes.json` receipts
+at `becbe1dd87b06fbcd2050ff6c3834e8df3f1636c` with the 125 published
+lanes at those sites. All 72 former IDs still occurred. For 57 of them,
+the geometry and every `REVIEWED_LANE_IDENTITY` property agreed exactly.
+All 57 also matched on the sorted triples of part start, window start
+and window end. **None of those 57 matched on replay fingerprint.**
+The current windows matched the current part headers. Retain that
+distinction if the earlier lane evidence is recovered. These receipts
+alone cannot authorise a transfer between recordings or site frames.
+
 Use the [Scott crossing-only comparison](#what-survived-saving-and-export)
 when checking paint at an unchanged transform. An ID match alone proves
 neither placement nor scope. Before replacing a whole scene, reconcile
