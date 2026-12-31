@@ -43,6 +43,7 @@ type timelineAccumulator struct {
 	buckets       map[int]*bucketTally
 	carTrackMax   map[string]float64
 	replayTracks  map[string]replayTrackSpeed
+	peakTimes     map[string]string
 	maxOffsetUs   int64
 	// cars holds what directions need of each track, in memory only: its
 	// maximum, its mean heading while moving and, with lanes, its instants.
@@ -151,6 +152,10 @@ func (a *timelineAccumulator) observeAt(f Frame, absNs int64) {
 		}
 		if t.SpeedSource != "coasted" {
 			c.maxMPS = math.Max(c.maxMPS, math.Max(t.Speed, t.MaxSpeed))
+		}
+		if t.Support == "coasted" {
+			// Keep predictions for playback only in an observation-checked export.
+			continue
 		}
 		if t.Speed >= headingMovingMPS && (t.VX != 0 || t.VY != 0) {
 			h := math.Atan2(t.VY, t.VX)
@@ -300,11 +305,12 @@ func (a *timelineAccumulator) vehicleSpeedSummary() *VehicleSpeedSummary {
 // there to answer.
 func (a *timelineAccumulator) summary() TimelineSummary {
 	out := TimelineSummary{
-		Version:       FormatVersion,
-		BucketSeconds: a.bucketSeconds,
-		DurationSec:   float64(a.maxOffsetUs) / 1e6,
-		Buckets:       []TimelineBucket{},
-		VehicleSpeed:  a.vehicleSpeedSummary(),
+		Version:                  FormatVersion,
+		BucketSeconds:            a.bucketSeconds,
+		DurationSec:              float64(a.maxOffsetUs) / 1e6,
+		Buckets:                  []TimelineBucket{},
+		VehicleSpeed:             a.vehicleSpeedSummary(),
+		ReplayVehiclePeakFrameNS: a.peakTimes,
 	}
 	if len(a.buckets) == 0 {
 		return out

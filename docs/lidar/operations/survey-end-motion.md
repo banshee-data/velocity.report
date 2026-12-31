@@ -596,6 +596,72 @@ values identify the inputs to the 30 December 2026 check.
 | Arrow ground               | `835d9063bdbd6e4d79428459309061c6dc11326b8217d25dc3f7acc7d31b6b0a` |
 | Four-crossing preview      | `7bc4dd45bdb7095c97c05797f7dca9ecacd1007094bc313d0fef042c4517d308` |
 
+#### How to export just the complete tracks
+
+I ran the scene export command on the [December recording](#how-to-check-the-published-source)
+with the [reviewed Laguna interval](#which-part-of-laguna-can-we-use).
+Here `$VRLOG` is the original run directory and `$PART` a fresh local output directory.
+
+```sh
+velocity scene export --vrlog "$VRLOG" --out "$PART" --export tracks \
+  --site laguna-eddy --title 'Laguna at Eddy' --stride 1 \
+  --whole-tracks-before-ns 1788304102295932330
+```
+
+The end is the absolute timestamp of the first withheld rotation, frame
+26,166. The last retained frame is 26,165 at 1,788,304,102,195,976,330 ns.
+The exporter reads through the **entire** recording and filter record to
+catch IDs that appear again after the cut. It compares clocks, sensor,
+track IDs, confirmed state, misses and the four horizontal position and
+velocity components. A measured step needs an applied observation with a
+positive measurement time. The [whole-track rule](#keeping-whole-tracks)
+uses native rotations, including any skipped by the display stride.
+
+The header retains the original VRLOG fingerprint. Its `whole_tracks`
+entry binds the exclusive end, filter digest and counts before sampling.
+I checked the 22 compressed chunks independently against the protobuf
+track sets and the compressed filter record. I joined on rotation number
+and source time, checked the order of eligible rows and required a
+one-to-one mapping between original IDs and the new local keys.
+
+| Check                                              | Local export |
+| -------------------------------------------------- | -----------: |
+| Native rotations read                              |       13,108 |
+| Rotations retained                                 |       13,057 |
+| IDs touching or spanning a boundary                |           23 |
+| Further IDs without a confirmed observation        |          840 |
+| Complete IDs retained                              |          793 |
+| Confirmed observations                             |       69,144 |
+| Confirmed predictions shown for continuity         |       25,249 |
+| Vehicle peaks with matching source frame and speed |          233 |
+
+All 94,393 rows matched the native positions, velocities and speeds
+within display rounding. Each row states whether the tracker observed
+the object or coasted. The timeline carries the speed, source and
+absolute frame timestamp of each vehicle peak. The first maximum wins
+ties. A supported bumper reading takes precedence when available.
+Tentative rows and predictions cannot set a peak. The distribution uses
+the unrounded speeds, so the 231 qualifying car IDs give p85 of 23.08 mph.
+
+The car previously called `5x` is now `2t`. Its maximum at
+1,788,303,019,281,121,330 ns is 4.75 m/s on display and 10.62 mph
+when converted before rounding. The timeline can supply that value
+from the first box. This check leaves the website's speed badges unchanged.
+The through and turning examples `lm` and `d6` now have keys `ax` and
+`6b`. Recheck references to local keys before using a shorter replay.
+
+For this run, SHA-256 of the compressed chunks concatenated in ascending
+index order was `d3fb1233450697a90d04f2565c60226a1260b1a3dbdee2b39066e4843e6abad7`.
+The timeline digest was `1f3a366c4bf2fea3db484eba493d2cb8501dda124aacf43d31af6d59c05a8b8f`.
+
+**Keep this export local.** The first stored background carries the final
+rotation time, five seconds beyond the cut. [December entry 12,942](#inputs-and-repeat-checks)
+precedes it, but the settling pass used the full capture. Check its
+inputs before selecting a background. The eastbound lane's reviewed
+window extends 5.100076 s past the proposed end. Recheck the lane,
+background, crossings and trajectories together in the shorter scene.
+No source recording, Arrow feature or public asset changed.
+
 ### Are the earlier conflicts observations?
 
 At Broadway–Franklin all three earlier web conflicts were predictions.

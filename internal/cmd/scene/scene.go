@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	sqlite "github.com/banshee-data/velocity.report/internal/lidar/storage/sqlite"
@@ -64,6 +65,14 @@ func exportMain(args []string) int {
 	fs.StringVar(&kind, "export", "tracks", "What to export: tracks, clip, or background")
 	fs.IntVar(&opts.Stride, "stride", 1, "Retain every Nth rotation (a retention interval, not a frame rate)")
 	fs.IntVar(&opts.StartFrame, "start-frame", 0, "First rotation to export; background snapshots are not counted")
+	fs.Func("whole-tracks-before-ns", "Tracks only: require complete IDs before this exact withheld rotation (absolute ns, needs the matching filter record)", func(value string) error {
+		end, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || end <= 0 {
+			return fmt.Errorf("want a positive decimal timestamp in nanoseconds")
+		}
+		opts.WholeTracksBeforeNS = end
+		return nil
+	})
 	fs.IntVar(&opts.FrameCount, "frame-count", 0, "Rotations to export from the start (0 = to the end)")
 	fs.Float64Var(&opts.ChunkSeconds, "chunk-seconds", sceneexport.DefaultChunkSeconds, "Target span of one chunk file in seconds")
 	fs.StringVar(&opts.Site, "site", "", "Site identifier recorded in the export header")

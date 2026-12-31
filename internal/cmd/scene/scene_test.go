@@ -36,6 +36,23 @@ func recordedVRLOG(t *testing.T) string {
 	return dir
 }
 
+func TestWholeTracksBeforeNSFlag(t *testing.T) {
+	src := recordedVRLOG(t)
+	out := filepath.Join(t.TempDir(), "out")
+	for _, end := range []string{"0", "-1", "1.3", "17883041022959323300"} {
+		if code := Main([]string{"export", "--vrlog", src, "--out", out, "--whole-tracks-before-ns", end}); code != 2 {
+			t.Fatalf("invalid end %q returned %d", end, code)
+		}
+	}
+	// A full recording can be exported without a sidecar. A whole-track view cannot.
+	if code := Main([]string{"export", "--vrlog", src, "--out", out, "--whole-tracks-before-ns", "1792324800100000000"}); code != 1 {
+		t.Fatalf("unverified cut returned %d", code)
+	}
+	if code := Main([]string{"export", "--vrlog", src, "--out", out}); code != 0 {
+		t.Fatalf("ordinary export returned %d", code)
+	}
+}
+
 func TestExportSmoothedTrailFlag(t *testing.T) {
 	src := recordedVRLOG(t)
 	out := filepath.Join(t.TempDir(), "out")

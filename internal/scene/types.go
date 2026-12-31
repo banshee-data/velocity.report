@@ -51,7 +51,8 @@ type Header struct {
 	// is one sensor rotation, and rotation rate varies within a capture, so
 	// playback must be driven by the recorded timestamps rather than by any
 	// interval inferred from this value.
-	FrameStride int `json:"frame_stride"`
+	FrameStride int               `json:"frame_stride"`
+	WholeTracks *WholeTrackWindow `json:"whole_tracks,omitempty"`
 
 	// DroppedNonMonotonic counts source frames discarded because their
 	// timestamp did not advance past the previous retained frame.
@@ -240,7 +241,9 @@ type TrackJSON struct {
 	MaxSpeed float64 `json:"mspd,omitempty"`
 	// Coasted marks a prediction after a missed observation. The box and
 	// trail still render, and speed charts can end before the predicted tail.
-	Coasted bool    `json:"coasted,omitempty"`
+	Coasted bool `json:"coasted,omitempty"`
+	// Support is explicit on exports checked against the filter record.
+	Support string  `json:"support,omitempty"`
 	Heading float64 `json:"hdg"`
 	Length  float64 `json:"l"`
 	Width   float64 `json:"w"`
@@ -364,6 +367,8 @@ type TimelineSummary struct {
 	// in the selected capture range, including rotations hidden by stride.
 	ReplayVehiclePeaksMPS    map[string]float64 `json:"replay_vehicle_peaks_mps,omitempty"`
 	ReplayVehiclePeakSources map[string]string  `json:"replay_vehicle_peak_sources,omitempty"`
+	// Absolute capture timestamp of the native rotation at the peak.
+	ReplayVehiclePeakFrameNS map[string]string `json:"replay_vehicle_peak_frame_ns,omitempty"`
 }
 
 // VehicleSpeedSummary applies the radar report's aggregate speed semantics to
