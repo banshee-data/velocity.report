@@ -17,8 +17,8 @@ function geodeticToEcef(lat, lon, height, flattening) {
 
 // San Francisco is far from the poles. Iterating latitude here avoids an
 // approximation in the displayed sensor coordinates.
-function ecefToGeodetic({ x, y, z }) {
-  const e2 = wgs84F * (2 - wgs84F);
+function ecefToGeodetic({ x, y, z }, flattening = wgs84F) {
+  const e2 = flattening * (2 - flattening);
   const p = Math.hypot(x, y);
   let latitude = Math.atan2(z, p * (1 - e2));
   let n;
@@ -91,6 +91,58 @@ function nad83ToItrf2014(epoch) {
     .invert();
 }
 
+// NOAA NGS GEOID18, CONUS. NAVD88 zero in metres above the NAD83(2011)
+// ellipsoid. One arc-minute nodes from 37°45′ to 37°49′ north (rows),
+// 122°28′ to 122°22′ west (columns). Public domain. Source, grid fingerprint
+// and comparison with PROJ in docs/ui/google-3d-scenery.md.
+// prettier-ignore
+const geoid18 = [
+  [-32.6286, -32.5877, -32.5702, -32.5580, -32.5450, -32.5353, -32.5254],
+  [-32.6101, -32.5741, -32.5547, -32.5418, -32.5278, -32.5161, -32.5052],
+  [-32.5927, -32.5601, -32.5384, -32.5214, -32.5081, -32.4973, -32.4854],
+  [-32.5668, -32.5429, -32.5206, -32.5002, -32.4895, -32.4783, -32.4660],
+  [-32.5405, -32.5204, -32.5018, -32.4855, -32.4724, -32.4590, -32.4467],
+];
+
+export function localGeoidHeight(latDeg, lonDeg) {
+  if (
+    !Number.isFinite(latDeg) ||
+    !Number.isFinite(lonDeg) ||
+    latDeg < 37 + 45 / 60 ||
+    latDeg > 37 + 49 / 60 ||
+    lonDeg < -122 - 28 / 60 ||
+    lonDeg > -122 - 22 / 60
+  )
+    return null;
+  const x = (lonDeg + 122) * 60 + 28;
+  const y = (latDeg - 37) * 60 - 45;
+  const i = Math.max(0, Math.min(Math.floor(x), geoid18[0].length - 2));
+  const j = Math.max(0, Math.min(Math.floor(y), geoid18.length - 2));
+  const row = (r) =>
+    geoid18[r][i] + (x - i) * (geoid18[r][i + 1] - geoid18[r][i]);
+  return row(j) + (y - j) * (row(j + 1) - row(j));
+}
+
+// The city pose already contains the surveyed height and Earth's curvature.
+// Apply the geoid separation once along the local normal, before the Helmert
+// transform. Keep the entire scene rigid, including the road and paint.
+function localHeightTransform(sceneToCity, origin) {
+  const nad83 = cityToNad83Ecef(
+    origin.lat_deg * radians,
+    origin.lon_deg * radians,
+    0,
+  ).multiply(sceneToCity);
+  const sensor = new Vector3().setFromMatrixPosition(nad83);
+  const { latDeg, lonDeg } = ecefToGeodetic(sensor, grs80F);
+  const separation = localGeoidHeight(latDeg, lonDeg);
+  if (separation === null) return null;
+  const up = new Vector3(0, 0, 1).transformDirection(
+    cityToNad83Ecef(latDeg * radians, lonDeg * radians, 0),
+  );
+  nad83.setPosition(sensor.addScaledVector(up, separation));
+  return { nad83, separation };
+}
+
 function poseMatrix(rows) {
   if (
     rows?.length !== 4 ||
@@ -115,7 +167,12 @@ function poseMatrix(rows) {
 }
 
 /** Read the placement shipped alongside the selected recording's own vectors. */
-export function sceneGeography(placement, vectorsPlacement, siteId) {
+export function sceneGeography(
+  placement,
+  vectorsPlacement,
+  siteId,
+  { useLocalHeight = false } = {},
+) {
   const { record, frames } = placement ?? {};
   const city = frames?.city;
   const origin = city?.origin;
@@ -156,15 +213,24 @@ export function sceneGeography(placement, vectorsPlacement, siteId) {
   // Inverse of scene-coords.js: renderer [x,z,-y] back to sensor [x,y,z].
   const renderToSensor = new Matrix4().makeRotationX(Math.PI / 2);
   const sceneToCity = sensorToCity.multiply(renderToSensor);
-  const sceneToEcef = nad83ToItrf2014(epoch)
-    .multiply(
-      cityToNad83Ecef(
-        origin.lat_deg * radians,
-        origin.lon_deg * radians,
-        city.navd88_zero_ellipsoidal_m,
-      ),
-    )
-    .multiply(sceneToCity);
+  const local = useLocalHeight
+    ? localHeightTransform(sceneToCity, origin)
+    : null;
+  if (useLocalHeight && !local) return null;
+  const sceneToEcef = nad83ToItrf2014(epoch);
+  if (local) {
+    sceneToEcef.multiply(local.nad83);
+  } else {
+    sceneToEcef
+      .multiply(
+        cityToNad83Ecef(
+          origin.lat_deg * radians,
+          origin.lon_deg * radians,
+          city.navd88_zero_ellipsoidal_m,
+        ),
+      )
+      .multiply(sceneToCity);
+  }
   // The camera, overlays and final tile model matrices remain close to zero.
   // Three composes this inverse with the tile transforms in JS double precision.
   const ecefToScene = sceneToEcef.clone().invert();
@@ -198,6 +264,7 @@ export function sceneGeography(placement, vectorsPlacement, siteId) {
     sceneToCity,
     sensor: ecefToGeodetic(new Vector3().applyMatrix4(sceneToEcef)),
     cityOrigin: origin,
+    localGeoidM: local?.separation,
     navd88ZeroEllipsoidalM: city.navd88_zero_ellipsoidal_m,
     sensorLocalUpM,
     controlPoints,

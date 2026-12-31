@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Vector3 } from "../../vendor/three/three.module.js";
-import { sceneGeography } from "../scene-geography.js";
+import { localGeoidHeight, sceneGeography } from "../scene-geography.js";
 
 const record = {
   record_id: "test-pose",
@@ -127,5 +127,72 @@ test("independent controls use the inverse sensor-to-site pose", () => {
   assert.equal(g.controlPoints[0].id, "c1");
   assert.ok(
     g.controlPoints[0].position.distanceTo(new Vector3(1, 3, -2)) < 1e-10,
+  );
+});
+
+test("local GEOID18 height uses NAD83 latitude and west longitude without extrapolation", () => {
+  assert.ok(
+    Math.abs(localGeoidHeight(37 + 45 / 60, -122 - 28 / 60) + 32.6286) < 1e-9,
+  );
+  assert.ok(
+    Math.abs(localGeoidHeight(37 + 49 / 60, -122 - 22 / 60) + 32.4467) < 1e-9,
+  );
+  assert.ok(
+    Math.abs(localGeoidHeight(37 + 47.5 / 60, -122 - 25.5 / 60) + 32.52015) <
+      1e-9,
+  );
+  for (const [lat, lon] of [
+    [37.74, -122.4],
+    [37.83, -122.4],
+    [37.79, -122.47],
+    [37.79, -122.36],
+    [NaN, -122.4],
+    [37.79, null],
+  ])
+    assert.equal(localGeoidHeight(lat, lon), null);
+});
+
+test("local height moves the imagery anchor once and leaves the survey rigid", () => {
+  const ordinary = sceneGeography(placement, record, "fixture");
+  const local = sceneGeography(placement, record, "fixture", {
+    useLocalHeight: true,
+  });
+  assert.equal(ordinary.localGeoidM, undefined);
+  assert.deepEqual(local.sceneToCity.elements, ordinary.sceneToCity.elements);
+  assert.equal(local.sensorLocalUpM, ordinary.sensorLocalUpM);
+  assert.ok(Math.abs(local.localGeoidM + 32.56663) < 0.0001);
+  // PROJ with us_noaa_g2018u0, GRS80 and inverse EPSG:8970 at epoch 2026.
+  const point = new Vector3(1, 3, -2);
+  const at = point.clone().applyMatrix4(local.sceneToEcef);
+  const expected = new Vector3(
+    -2708094.621976,
+    -4261163.468351,
+    3884270.269663,
+  );
+  assert.ok(at.distanceTo(expected) < 0.001);
+  assert.ok(
+    at.clone().applyMatrix4(local.ecefToScene).distanceTo(point) < 1e-7,
+  );
+  const shifted = structuredClone(placement);
+  shifted.frames.city.navd88_zero_ellipsoidal_m = -28;
+  assert.deepEqual(
+    sceneGeography(shifted, record, "fixture", { useLocalHeight: true })
+      .sceneToEcef.elements,
+    local.sceneToEcef.elements,
+  );
+  shifted.frames.city.origin.lat_deg = 36;
+  assert.equal(
+    sceneGeography(shifted, record, "fixture", { useLocalHeight: true }),
+    null,
+  );
+  assert.ok(sceneGeography(shifted, record, "fixture"));
+  assert.equal(
+    sceneGeography(
+      placement,
+      { ...record, record_id: "unrelated" },
+      "fixture",
+      { useLocalHeight: true },
+    ),
+    null,
   );
 });

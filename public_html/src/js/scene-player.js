@@ -3988,7 +3988,21 @@ export async function mountScenePlayer({
           sidecar,
           vectorsPlacement,
           ui.siteId,
+          { useLocalHeight: ui.scenery.useLocalHeight },
         );
+        if (cameraDebug && ui.scenery.useLocalHeight) {
+          const height = cameraDebug.querySelector("[data-camera-height]");
+          if (height) {
+            height.textContent = Number.isFinite(geography?.localGeoidM)
+              ? `GEOID18 ${geography.localGeoidM.toFixed(3)} m`
+              : "GEOID18 unavailable";
+            height.hidden = false;
+            teardown.onDispose(() => {
+              height.hidden = true;
+              height.textContent = "";
+            });
+          }
+        }
         sceneryGeography = geography;
         scenery = controller.mountSceneScenery({
           panel,

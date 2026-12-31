@@ -209,6 +209,10 @@ export async function mountSurveySite(
         scenery:
           config.googleScenery && !captureView
             ? {
+                useLocalHeight:
+                  cameraDebug &&
+                  !source.path &&
+                  params.get("scenery-height") === "geoid18",
                 placementURL: `${base}/placement.json`,
                 panel: byId("scene-scenery"),
                 cameraSelect: byId("scene-scenery-camera"),

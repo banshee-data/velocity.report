@@ -6,7 +6,9 @@ Extend the Street Painter so an operator can trace a crosswalk, edit it on a lat
 - **Owners:** Gerardus stores site geometry and its revisions. Velocity Visualiser (VV) edits it. velocity.report defines what a scoring region means for a recording and publishes the reviewed revision.
 
 Read the [crosswalk display check and Arrow verification](../lidar/operations/survey-crosswalk-display.md)
-before exporting a reviewed crossing.
+before exporting a reviewed crossing. For a mismatch with imagery, check the
+[local height comparison](../ui/google-3d-scenery.md#comparing-local-geoid18-with-the-city-height)
+and independent ground evidence before editing paint.
 
 ## Marina spike results
 

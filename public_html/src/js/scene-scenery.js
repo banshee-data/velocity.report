@@ -219,7 +219,9 @@ export function mountSceneScenery({
     registration.textContent = [
       `Sensor estimate (WGS84)  ${sensor.latDeg.toFixed(6)}°, ${sensor.lonDeg.toFixed(6)}°, ${sensor.ellipsoidalM.toFixed(1)} m ellipsoidal`,
       `City ENU origin  ${cityOrigin.lat_deg}°, ${cityOrigin.lon_deg}° NAD83(2011), 0 m NAVD88`,
-      `Vertical approximation  NAVD88 zero at ${geography.navd88ZeroEllipsoidalM} m ellipsoidal at city origin`,
+      Number.isFinite(geography.localGeoidM)
+        ? `GEOID18 comparison  NAVD88 zero at ${geography.localGeoidM.toFixed(3)} m ellipsoidal at sensor`
+        : `Vertical approximation  NAVD88 zero at ${geography.navd88ZeroEllipsoidalM} m ellipsoidal at city origin`,
       `Sensor up in site frame  ${geography.sensorLocalUpM.toFixed(2)} m relative to NAVD88 zero`,
       `Datum transform epoch  ${epoch.toFixed(3)}`,
       `Placement  ${record.registration_state}, ${record.pose_source}, ${record.record_id}`,
