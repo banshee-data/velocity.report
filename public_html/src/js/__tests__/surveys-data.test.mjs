@@ -222,7 +222,30 @@ test("Scott's pre-bump replay and summaries use the same observed frames", () =>
   assert.equal(BigInt(background.acquired_interval.start_ns), start);
   assert.ok(BigInt(background.acquired_interval.end_ns) < end);
   assert.equal(vectors.placement.registration_state, "manually_placed");
-  for (const lane of vectors.features.filter(isSavedTravelLane)) {
+  assert.equal(vectors.crosswalks.length, 1);
+  const [north] = vectors.crosswalks;
+  assert.equal(north.id, "gms:01MB4Q58RVZNBG28QPVZNSTVBZ");
+  assert.equal(north.source_row, "gms:01MB4Q58SDFZGD1S2HNB7EQ7Q2");
+  assert.equal(north.paint.length, 7);
+  // Sensor XY is rounded to millimetres. The road crown is applied in the viewer.
+  const [first, last] = [north.paint[0], north.paint.at(-1)];
+  assert.deepEqual(first.slice(0, 4), [0.366, -4.019, 0.727, -8.433]);
+  assert.deepEqual(last.slice(0, 4), [9.38, -3.175, 9.74, -7.588]);
+  for (const [i, stroke] of north.paint.entries()) {
+    assert.equal(stroke[4], first[4]);
+    assert.equal(stroke[4].toFixed(3), "0.597");
+    for (let axis = 0; axis < 4; axis++) {
+      const expected = first[axis] + ((last[axis] - first[axis]) * i) / 6;
+      assert.ok(Math.abs(stroke[axis] - expected) < 0.0011);
+    }
+  }
+
+  const lanes = vectors.features.filter(isSavedTravelLane);
+  assert.deepEqual(lanes.map(({ id }) => id).sort(), [
+    "gms:01M9HD1M9NFWZKQ7GQZRBEG7QK",
+    "gms:01M9HD1M9VE4JHQ4YS87CPRV6J",
+  ]);
+  for (const lane of lanes) {
     assert.deepEqual(lane.properties.reviewed_lane_windows, [
       {
         source_vrlog_sha256: header.source_vrlog_sha256,
