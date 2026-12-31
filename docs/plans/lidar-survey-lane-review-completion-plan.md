@@ -69,6 +69,10 @@ At Embarcadero–Broadway, keep the ten public lanes. Check the
 [northwest stripe ends and the southeast rail median](../lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
 from a second position that reaches the three gaps in the first recording.
 
+At California keep both lane windows. Check the [east crossings at Lyon and Baker](../lidar/operations/survey-crosswalk-inventory.md#how-many-stripes-cross-the-east-side-at-lyon-and-baker)
+from a second position. Find a wall across the first set of controls at Lyon
+and a closer view of all four approaches at Baker.
+
 Scott–Clay's [north crossing](../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save)
 is in the pre-bump scene with both reviewed lane windows. The
 [stationary returns and fixed surfaces](../lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording)

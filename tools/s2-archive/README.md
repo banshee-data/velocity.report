@@ -295,7 +295,9 @@ A match checks ID presence only. Compare the placement, geometry and
 recording windows separately. See the [survey comparison](../../docs/lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
 before replacing vectors to update a crossing. At [Embarcadero–Broadway](../../docs/lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add)
 the ground mesh and all three crossing arrays matched, yet the current
-street layer would omit all ten published lanes.
+street layer would omit all ten published lanes. At
+[California between Lyon and Baker](../../docs/lidar/operations/survey-crosswalk-inventory.md#how-many-stripes-cross-the-east-side-at-lyon-and-baker)
+both reviewed lanes disappear even though the ground mesh agrees.
 
 A frozen `reviewed_lane_scope_v1` receipt can be attached to an existing export with
 `python3 tools/s2-archive/scene-vectors.py <site> --lane-review <receipt>`. The exporter
