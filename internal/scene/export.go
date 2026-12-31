@@ -64,6 +64,10 @@ type Options struct {
 	// from three different rotations.
 	StartFrame int
 	FrameCount int
+	// WholeTracksBeforeNS selects only complete tracks in a measured interval,
+	// ending just before this native rotation. Zero leaves the usual export alone.
+	WholeTracksBeforeNS int64
+	window              *trackWindow
 	// ChunkSeconds is the target span of one chunk file. Chunks also rotate at
 	// MaxChunkFrames so a dense scene cannot produce an outsized fetch.
 	ChunkSeconds float64
@@ -213,6 +217,14 @@ func Export(opts Options) (*Result, error) {
 		end = start + opts.FrameCount
 	}
 
+	if opts.WholeTracksBeforeNS != 0 {
+		opts.window, err = wholeTracks(rep, opts)
+		if err != nil {
+			return nil, err
+		}
+		end = start + opts.window.meta.Rotations
+	}
+
 	if err := os.MkdirAll(filepath.Join(opts.OutDir, "frames"), 0o755); err != nil {
 		return nil, fmt.Errorf("create export dir: %w", err)
 	}
@@ -263,7 +275,7 @@ func Export(opts Options) (*Result, error) {
 			return
 		}
 		lastSpeedNS = speedFrame.TimestampNanos
-		if speedFrame.Tracks != nil {
+		if speedFrame.Tracks != nil && opts.window == nil {
 			recordBumperPeaks(sourcePeaks, speedFrame.Tracks.Tracks)
 		}
 	}
@@ -314,6 +326,9 @@ func Export(opts Options) (*Result, error) {
 		// snapshots, whose number varies with the replay's speed, shift
 		// which rotations survive.
 		rotationIdx := rotationsSeen
+		if opts.window != nil && fb.TimestampNanos != opts.window.clock[rotationIdx] {
+			return nil, fmt.Errorf("recording clock changed at rotation %d", rotationIdx)
+		}
 		rotationsSeen++
 		if rotationIdx < start {
 			continue
@@ -411,6 +426,12 @@ func Export(opts Options) (*Result, error) {
 		}
 	}
 
+	if opts.window != nil {
+		if rotationsSeen != end+1 || nonMonotonic != 0 {
+			return nil, fmt.Errorf("recording changed during whole-track export")
+		}
+		opts.window.apply(timeline, keys, opts.KeepTrackIDs)
+	}
 	for source, peak := range sourcePeaks {
 		id := keys.seen[source]
 		if opts.KeepTrackIDs {
@@ -492,6 +513,12 @@ func Export(opts Options) (*Result, error) {
 		hdr.SourceVRLOGSHA256 = sum
 	}
 
+	if opts.window != nil {
+		if hdr.SourceVRLOGSHA256 == "" {
+			return nil, fmt.Errorf("missing whole-track recording fingerprint")
+		}
+		hdr.WholeTracks = &opts.window.meta
+	}
 	if err := writeJSON(filepath.Join(opts.OutDir, "header.json"), hdr); err != nil {
 		return nil, err
 	}
@@ -562,7 +589,7 @@ func projectFrame(fb *l9endpoints.FrameBundle, opts Options, keys *trackKeyer, t
 			for i := range fb.Tracks.Tracks {
 				t := &fb.Tracks.Tracks[i]
 				// Deleted tracks are pruning bookkeeping, not observations.
-				if t.State == l9endpoints.TrackStateDeleted {
+				if t.State == l9endpoints.TrackStateDeleted || (opts.window != nil && (opts.window.tracks[t.TrackID] == nil || t.State != l9endpoints.TrackStateConfirmed)) {
 					continue
 				}
 				// The four state components are the only thing a smoothed
@@ -587,6 +614,16 @@ func projectFrame(fb *l9endpoints.FrameBundle, opts Options, keys *trackKeyer, t
 					Conf:     round2(t.ClassConfidence),
 				})
 				projected := &out.Tracks[len(out.Tracks)-1]
+				if opts.window != nil {
+					// The source running maximum can include tentative and
+					// predicted rows. The verified peak travels in the timeline.
+					projected.MaxSpeed = 0
+					projected.Support = "observed"
+					if projected.Coasted {
+						projected.Support = "coasted"
+						projected.SpeedSource = "coasted"
+					}
+				}
 				if t.BBoxCenterValid {
 					bx, by := round2(t.BBoxCenterX), round2(t.BBoxCenterY)
 					projected.BoxX, projected.BoxY = &bx, &by

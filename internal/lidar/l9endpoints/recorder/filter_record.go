@@ -158,7 +158,14 @@ func ReadFilterRecord(basePath string, visit func(l5tracks.FilterFrame) error) (
 		return header, fmt.Errorf("filter record: %w", err)
 	}
 	defer func() { _ = file.Close() }()
-	gz, err := gzip.NewReader(bufio.NewReaderSize(file, 1<<20))
+	return ReadFilterRecordFrom(file, visit)
+}
+
+// ReadFilterRecordFrom decodes a compressed filter record. Callers that need
+// a digest can hash the exact bytes being joined without reopening the file.
+func ReadFilterRecordFrom(r io.Reader, visit func(l5tracks.FilterFrame) error) (FilterRecordHeader, error) {
+	var header FilterRecordHeader
+	gz, err := gzip.NewReader(bufio.NewReaderSize(r, 1<<20))
 	if err != nil {
 		return header, fmt.Errorf("filter record: %w", err)
 	}

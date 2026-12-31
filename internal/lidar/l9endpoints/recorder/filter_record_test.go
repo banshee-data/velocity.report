@@ -25,6 +25,26 @@ func (r *recordedFrames) ObserveFilterFrame(frame l5tracks.FilterFrame) {
 	r.frames = append(r.frames, frame)
 }
 
+func TestReadFilterRecordFromCompressedStream(t *testing.T) {
+	w, err := NewFilterRecordWriter(t.TempDir(), FilterRecordHeader{EstimatorID: "cv_kf_v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.ObserveFilterFrame(l5tracks.FilterFrame{FrameUnixNanos: 41})
+	if err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(w.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []int64
+	hdr, err := ReadFilterRecordFrom(bytes.NewReader(raw), func(f l5tracks.FilterFrame) error { seen = append(seen, f.FrameUnixNanos); return nil })
+	if err != nil || hdr.EstimatorID != "cv_kf_v1" || !reflect.DeepEqual(seen, []int64{41}) {
+		t.Fatalf("header %v frames %v err %v", hdr, seen, err)
+	}
+}
+
 func TestFilterRecordSharedDetectionEvidence(t *testing.T) {
 	dir := t.TempDir()
 	w, err := NewFilterRecordWriter(dir, FilterRecordHeader{EstimatorID: "cv_kf_v1"})

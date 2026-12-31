@@ -259,6 +259,23 @@ model's transient. It doubles the replay. The reasoning is in
 `publish-scenes.py`. Override them with `SCENE_SPEED_RATIO`, `SCENE_SETTLE`
 and `SCENE_SPEED_MODE` if an experiment needs different ones.
 
+### Reviewing a shorter interval
+
+For an online track export with a matching filter record, pass
+`--whole-tracks-before-ns` to `velocity scene export` with the absolute
+nanosecond timestamp of the first rotation to withhold. Use a fresh output
+directory. The [Laguna example](../../docs/lidar/operations/survey-end-motion.md#how-to-export-just-the-complete-tracks)
+shows how to check the result. An optional `--start-frame` counts rotations
+from zero. The command checks the entire recording before writing tracks.
+Use stride one to retain all eligible observations. With a larger stride
+an ID can disappear from view. The header counts IDs before sampling and
+the timeline gives full-rate vehicle peaks only for IDs shown.
+
+The option excludes tracks touching either boundary and keeps predictions
+distinct from observations. It cannot be combined with a frame count,
+smoothed trails, following estimates, clips or background export. Review
+the background and lane windows separately before publication.
+
 ### Street geometry from Gerardus
 
 Before refreshing a survey, set `GERARDUS_URL` to the intended Gerardus server

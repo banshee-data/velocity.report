@@ -29,6 +29,9 @@ const DefaultBackgroundVoxel = 0.25
 // It is written as one file rather than chunks because a viewer fetches it once
 // and keeps it for the whole session; there is nothing to seek through.
 func ExportBackground(opts Options) (*Result, error) {
+	if opts.WholeTracksBeforeNS != 0 {
+		return nil, fmt.Errorf("whole tracks do not select a background snapshot")
+	}
 	opts.applyDefaults()
 	voxel := opts.VoxelMetres
 	if voxel <= 0 {
