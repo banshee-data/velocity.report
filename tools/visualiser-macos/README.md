@@ -122,6 +122,11 @@ precedence on the box. The estimate does not change the recording or the
 web export. Older servers send no marker, so an unmarked class alone
 cannot establish when the recorded classification began.
 
+When you open a VRLOG directly, pause and step to compare the frame list
+with the inspector. The list refreshes on each paused step, even at low
+frame rates. Its speed column keeps the highest speed seen for the track
+during the session. Read the inspector for speed at the current frame.
+
 1. Click on a track in the 3D view to select it
 2. Use the Label panel (press L) to assign a class
 3. Export labels via File → Export Labels (⌘E)

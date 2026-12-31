@@ -21,6 +21,18 @@ struct TrackListRefreshTests {
         #expect(shouldRefreshTrackList(index: 100, previousIndex: .max, fps: 5))
     }
 
+    @Test func pauseAndSingleStepsRefreshEvenAtLowFrameRates() {
+        // Pausing may leave the frame index unchanged. A single step can change class.
+        for index: UInt64 in [10_805, 10_806, 10_807, 10_809] {
+            #expect(
+                shouldRefreshTrackList(index: index, previousIndex: 10_805, fps: 5, isPaused: true))
+            #expect(
+                !shouldRefreshTrackList(
+                    index: index, previousIndex: 10_805, fps: 5, isPaused: false))
+        }
+        #expect(shouldRefreshTrackList(index: 0, previousIndex: .max, fps: 5, isPaused: true))
+    }
+
     @Test func slowForwardPlaybackKeepsFiveFrameThrottle() {
         #expect(!shouldRefreshTrackList(index: 100, previousIndex: 100, fps: 5))
         #expect(!shouldRefreshTrackList(index: 104, previousIndex: 100, fps: 5))
@@ -477,8 +489,8 @@ struct SparklineViewTests {
             frame.frameID = i
             frame.timestampNanos = Int64(i) * 50_000_000
             frame.playbackInfo = PlaybackInfo(
-                logStartNs: 0, logEndNs: 1_000_000_000, playbackRate: 1.0,
-                paused: false, currentFrameIndex: i, totalFrames: 100)
+                logStartNs: 0, logEndNs: 1_000_000_000, playbackRate: 1.0, paused: false,
+                currentFrameIndex: i, totalFrames: 100)
             frame.tracks = TrackSet(
                 frameID: i, timestampNanos: Int64(i) * 50_000_000,
                 tracks: [

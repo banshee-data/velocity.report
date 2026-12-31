@@ -479,10 +479,12 @@ func bestRunTrackHits(trackId: String, frameTrack: Track?, trackMaxHits: [String
     max(frameTrack?.hits ?? 0, trackMaxHits[trackId] ?? 0)
 }
 
-/// A seek or new source can rewind the index. It must refresh immediately,
-/// rather than waiting for the new source to reach the previous source's index.
-func shouldRefreshTrackList(index: UInt64, previousIndex: UInt64, fps: Double) -> Bool {
-    if index < previousIndex { return true }
+/// Rewinds and paused steps must show the class at the playhead.
+/// Only continuous playback can rely on another frame to refresh the list.
+func shouldRefreshTrackList(
+    index: UInt64, previousIndex: UInt64, fps: Double, isPaused: Bool = false
+) -> Bool {
+    if isPaused || index < previousIndex { return true }
     if fps <= 0 || fps >= 18 { return true }
     return index - previousIndex >= 5
 }
@@ -1692,6 +1694,19 @@ struct TrackListView: View {
             sortOrder: sortOrder)
     }
 
+    private func refreshAtPlayhead() {
+        let index = appState.currentFrameIndex
+        guard
+            shouldRefreshTrackList(
+                index: index, previousIndex: lastSyncedFrameIndex, fps: appState.fps,
+                isPaused: appState.isPaused)
+        else { return }
+        if index < lastSyncedFrameIndex { previousRanks = [:] }
+        lastSyncedFrameIndex = index
+        if sortOrder.usesLeaderboardMetric { updateRanks() }
+        syncTrackListOrder()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Track count badge + sort picker
@@ -1729,18 +1744,11 @@ struct TrackListView: View {
             }
         }.onChange(of: appState.userLabels) { _, _ in
             if isRunMode && !isSyncingAPILabels { fetchRunTracks() }
-        }.onChange(of: appState.currentFrameIndex) { _, newIndex in
-            // Throttle the track-list re-sort when FPS drops below 18.
-            // Skip frames to avoid the O(n·log·n) sort + SwiftUI diff on
-            // every single frame — only sync every 5th frame when lagging.
-            guard
-                shouldRefreshTrackList(
-                    index: newIndex, previousIndex: lastSyncedFrameIndex, fps: appState.fps)
-            else { return }
-            if newIndex < lastSyncedFrameIndex { previousRanks = [:] }
-            lastSyncedFrameIndex = newIndex
-            if sortOrder.usesLeaderboardMetric { updateRanks() }
-            syncTrackListOrder()
+        }.onChange(of: appState.currentFrameIndex) { _, _ in refreshAtPlayhead() }.onChange(
+            of: appState.isPaused
+        ) { _, paused in
+            // A pause between scheduled refreshes can leave the last playing frame on screen.
+            if paused && appState.currentFrameIndex != lastSyncedFrameIndex { refreshAtPlayhead() }
         }.onChange(of: sortOrder) { _, newOrder in
             if newOrder.usesLeaderboardMetric {
                 updateRanks(resetClimbState: true)
