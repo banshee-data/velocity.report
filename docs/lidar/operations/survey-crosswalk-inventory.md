@@ -4423,8 +4423,8 @@ of ground p95 and façade p75.
 Gerardus `8ba93b3a3425` matches held-out scan points within 1 m. Its ground
 statistic uses near-horizontal reference normals and points within 0.15 m of
 the scan's ground plane. The matched population changes with the pose. The
-road check uses recurring low returns at fixed locations. It cannot explain
-which of the service's matches failed. ICP also moved the sensor roughly 1.57 m
+road check uses recurring low returns at fixed locations. The point comparison
+below separates these populations. ICP also moved the sensor roughly 1.57 m
 horizontally. These results rule out choosing the rotation by road fit alone.
 
 Ten extra 100 ms windows starting each second from 61 through 70 s check the
@@ -4445,8 +4445,8 @@ I checked fixed features independently of the road fit.
   Median absolute panel offset changed by less than 1 mm. One panel on building `201006.0025467` still missed
   its mapped face by 0.333 m. A mapped outline can include a projection.
 
-Next, compare the original scan's near-sensor matches with stepped road and
-pavement heights, and locate a repeatable kerb across the other axis. If no
+The [point comparison](#which-ground-did-the-saved-scan-score) below shows why
+the scan missed nearby ground. Seek a kerb along the other axis. If no
 remaining view resolves it, measure the Broderick kerb returns and road heights
 on both sides against a common height reference. Keep the
 [2525 Lombard frontage](bryant-lanes-and-frontage-review.md#can-a-vehicle-clear-either-frontage)
@@ -4566,6 +4566,80 @@ Gerardus can remove transient returns and keeps one placed point per 0.10 m
 voxel. The comparison covers the served points. It establishes neither
 the identity of every omitted point nor the geographical accuracy of the
 pose, which both sides use.
+
+#### Which ground did the saved scan score?
+
+**Check how accumulation affects the ground plane before collecting more data.**
+The plane fitted to the 100 frames together was 1.387 m below the sensor.
+Fitting each frame separately gave 2.156–2.239 m, median 2.194 m. The current
+pose puts the sensor 2.220 m above the ground grid at its location. The grid
+depends on placement. Neither estimate measures the mounting height directly.
+
+I requested signed point residuals from Arrow for the same two fixed poses
+and applied the ground selection locally. Of 24,774 held-out points, 4,361
+fell within 0.15 m of the accumulated plane. Among those, 1,568 lay within
+20 m of the sensor. **None of those 1,568 qualified for the ground score.**
+Even the closest to the reference grid was 0.306 m above it at the current
+pose and 0.512 m above it with the tilt. Conversely, 1,523 held-out points
+within 20 m were less than 0.20 m from the current grid. Their median height
+was 0.703 m below the scan plane.
+
+| Ground matches                        |    Current | Tilt and height |
+| ------------------------------------- | ---------: | --------------: |
+| Range below 20 m                      |          0 |               0 |
+| Range 20 to below 40 m                |        107 |               0 |
+| Range 40 to 60 m                      |        199 |              87 |
+| Represented by one original return    | 242 of 306 |        61 of 87 |
+| Absolute residual over 0.20 m         | 205 of 306 |        56 of 87 |
+| Over 0.20 m among the same 65 matches |         24 |              54 |
+| Absolute p95 on the same 65 (m)       |      0.254 |           0.308 |
+
+The tilt loses 241 ground matches and gains 22. The nearest remaining
+match is 43.39 m away. Errors also grew on the shared points, so changing
+the sample explains only part of the problem. A single return in a 5 cm
+voxel says little about the persistence of the surface around it.
+
+For a sensitivity check, keep the held-out indices, point residuals and
+reference tests fixed for each pose. Replace only the scan plane in the
+0.15 m test, once per individual frame. The table gives the median across
+100 choices, with the full range of p95 values.
+
+| Placement       | Ground matches | Absolute p95 (m) | Range of p95 (m) | At or below 0.20 m |
+| --------------- | -------------: | ---------------: | ---------------: | -----------------: |
+| Current         |          2,900 |            0.270 |      0.247–0.278 |           0 of 100 |
+| Tilt and height |          3,013 |            0.246 |      0.216–0.264 |           0 of 100 |
+
+The tilt reduced p95 in 97 paired checks. Neither pose passed even once.
+These frames share the same scene and contribute to the accumulated scan.
+They test sensitivity to point selection and cannot count as independent
+confirmation. The façade and horizontal constraints still apply. No service
+setting, accepted decision or export changed.
+
+To repeat the check on the interval above, follow Gerardus `8ba93b3a3425`,
+`src/register.rs` and `src/align.rs`.
+
+1. In sensor coordinates retain the first point per 0.15 m voxel at
+   ranges 1–60 m. Keep the original order. This gives 123,870 points.
+   Hold out every fifth starting at index 4. Fit `ground_plane` on the
+   full prepared set with seed `0x5ca1ab1e`. Its upward sensor normal is
+   (0.01874554, −0.00784093, 0.99979354). For each single frame repeat
+   the 5 cm averaging and 15 cm selection from scratch with the same seed.
+2. Request `EvaluatePose` with point residuals enabled and refinement off.
+   Sample the local Float32 grid bilinearly from the cell centres. Its
+   binary SHA-256 is
+   `5ce22efc053b83a41141235445859ded196f578f85c2d8e6ea7bd24150d3a678`.
+   The exported grid above agrees within 0.51 mm at corresponding cells.
+3. Use the first 16,320,913 aerial points at the 0.15 m reference spacing
+   cut. Use the service cache centre (50, 75) m and radius 125 m. Exclude
+   withheld and noise returns, keep the first point per voxel, then select
+   class 2. This leaves 634,576 points. For a finite match within 0.30 m
+   of the grid, check the nearest plane within 1 m using its 12 neighbours.
+   Require absolute vertical normal component above 0.9 for ground.
+4. The local signed distances agreed with Arrow within 0.002 mm on all
+   6,896 and 5,140 finite held-out matches in the grid band respectively.
+   The local ground medians and p95 values using the accumulated plane
+   reproduced both service summaries. For percentiles sort absolute errors
+   and round the zero-based fractional index to nearest, ties upwards.
 
 ### Lombard–Broderick full-rate web release check
 
