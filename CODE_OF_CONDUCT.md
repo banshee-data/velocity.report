@@ -1,4 +1,8 @@
-# Contributor covenant code of conduct
+```
+▄▀▀▀ ▄▀▀▄ █▀▀▄ █▀▀▀     ▄▀▀▄ █▀▀▀     ▄▀▀▀ ▄▀▀▄ █▄  █ █▀▀▄ █  █ ▄▀▀▀ ▀▀█▀▀ 
+█    █  █ █  █ █▀▀      █  █ █▀▀      █    █  █ █ ▀▄█ █  █ █  █ █      █   
+ ▀▀▀  ▀▀  ▀▀▀  ▀▀▀▀      ▀▀  ▀         ▀▀▀  ▀▀  ▀   ▀ ▀▀▀   ▀▀   ▀▀▀   ▀   
+```
 
 People should be able to contribute here without being harassed, belittled, or made to pay an
 emotional entrance fee. This Code of Conduct sets the standard and the response when somebody
