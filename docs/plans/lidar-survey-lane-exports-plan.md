@@ -214,6 +214,18 @@ printing a score even when its `passed` field is false, so the corpus wrapper mu
 verify that a reference exists and use the field and clause results for its own outcome. Report
 missing evidence, failures and ambiguous matches per site; never auto-approve lanes from the score.
 
+### Recover missing reviews and protect future edits
+
+Before replacing any lane-bearing survey, follow the
+[Arrow recovery and backup plan](lidar-arrow-lane-recovery-plan.md).
+
+1. Reconcile each missing feature with its original painter history, starting with the
+   ten Embarcadero–Broadway paths. Verify the result against the published placement
+   and review the recording windows separately.
+2. Make Arrow's recovery sets independently restorable. Require a canonical read-back
+   or a protected pending handoff for each isolated edit. Rehearse restoring the
+   ten paths and three crossings before expanding recovery to the other surveys.
+
 ### Representation for existing and new lanes
 
 The shared logical representation is one directed `LineString` per lane or lossless

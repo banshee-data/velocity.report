@@ -842,6 +842,23 @@ def lane_review_features(receipt):
     return {**receipt, "features": list(features.values())}
 
 
+def reviewed_window_key(window, identifier):
+    """A review applies to one recording part and one half-open interval."""
+    if isinstance(window, dict):
+        sha, part_start, start, end = (window.get(key) for key in WINDOW_KEYS)
+        if (
+            isinstance(sha, str)
+            and re.fullmatch(r"[0-9a-f]{64}", sha)
+            and all(
+                isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,18}", value)
+                for value in (part_start, start, end)
+            )
+            and int(start) < int(end)
+        ):
+            return sha, part_start, start, end
+    raise ValueError(f"invalid reviewed lane window for {identifier}")
+
+
 def retain_reviewed_lane_windows(collection, previous, assets):
     """Carry verified windows across exports with identical placement and lanes."""
     site = collection["site"]
@@ -883,20 +900,7 @@ def retain_reviewed_lane_windows(collection, previous, assets):
             continue
         windows = []
         for window in original[REVIEWED_LANE_WINDOWS]:
-            sha, part_start, start, end = (window[key] for key in WINDOW_KEYS)
-            times = (part_start, start, end)
-            if not (
-                isinstance(sha, str)
-                and re.fullmatch(r"[0-9a-f]{64}", sha)
-                and all(
-                    isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,18}", value)
-                    for value in times
-                )
-                and int(start) < int(end)
-            ):
-                raise ValueError(
-                    f"{site}: invalid reviewed lane window for {feature['id']}"
-                )
+            sha, part_start, _, _ = reviewed_window_key(window, feature["id"])
             if (sha, part_start) in parts:
                 public_window = {key: window[key] for key in WINDOW_KEYS}
                 if public_window not in windows:
@@ -1045,9 +1049,9 @@ def build_collection(
     return result
 
 
-def write_collection(collection, assets):
+def write_collection(collection, assets, *, lane_review=False):
     """Write vectors/vectors.geojson.gz under assets, whole or not at all."""
-    check_lane_replacement(assets, collection)
+    check_lane_replacement(assets, collection, lane_review=lane_review)
     out = os.path.join(assets, OUT_DIR)
     os.makedirs(out, exist_ok=True)
     data = json.dumps(collection, separators=(",", ":")).encode()
@@ -1393,11 +1397,46 @@ def saved_lanes_by_id(collection):
         key = feature.get("id")
         if not isinstance(key, str) or not key.strip() or key in lanes:
             raise ValueError("missing or duplicate travel lane ID")
-        lanes[key] = props
+        lanes[key] = feature
     return lanes
 
 
-def check_lane_replacement(assets, candidate):
+def lane_scope(feature):
+    props = feature["properties"]
+    if REVIEWED_LANE_WINDOWS not in props:
+        return None
+    windows = props[REVIEWED_LANE_WINDOWS]
+    if not isinstance(windows, list):
+        raise ValueError(f"invalid review scope for {feature['id']}")
+    return {reviewed_window_key(window, feature["id"]) for window in windows}
+
+
+def lane_content(feature):
+    return feature.get("geometry"), {
+        key: value
+        for key, value in feature["properties"].items()
+        if key != REVIEWED_LANE_WINDOWS
+    }
+
+
+def lane_placement(collection):
+    placement = collection.get("placement", {})
+    if not isinstance(placement, dict):
+        raise ValueError("invalid lane placement")
+    # Recomputed alignment diagnostics do not identify a different pose.
+    return tuple(
+        placement.get(key)
+        for key in (
+            "record_id",
+            "site_frame_id",
+            "sensor_frame_id",
+            "heading_deg",
+            "up_sensor",
+        )
+    )
+
+
+def check_lane_replacement(assets, candidate, *, lane_review=False):
     """Compare the actual output to the live file before either kind of replacement."""
     path = Path(assets, OUT_DIR, OUT_FILE)
     if not path.exists():
@@ -1417,21 +1456,26 @@ def check_lane_replacement(assets, candidate):
         raise RuntimeError(f"cannot check saved lanes against {path}: {why}") from why
 
     missing = sorted(lanes.keys() - fresh.keys())
-    # [] explicitly says that no recording interval is verified. Omitting
-    # the key instead would turn even that lane into an unrestricted one.
+    changed = []
     lost_scope = []
-    for key in sorted(lanes.keys() & fresh.keys()):
-        if REVIEWED_LANE_WINDOWS not in lanes[key]:
-            continue
-        windows = fresh[key].get(REVIEWED_LANE_WINDOWS)
-        if not isinstance(windows, list) or (
-            lanes[key][REVIEWED_LANE_WINDOWS] and not windows
-        ):
-            lost_scope.append(key)
-    if missing or lost_scope:
+    try:
+        for key in sorted(lanes.keys() & fresh.keys()):
+            if lane_placement(previous) != lane_placement(candidate) or lane_content(
+                lanes[key]
+            ) != lane_content(fresh[key]):
+                changed.append(key)
+            old, new = lane_scope(lanes[key]), lane_scope(fresh[key])
+            # Absent means legacy display, [] means no verified interval. Only
+            # --lane-review can add intervals, and never erase a prior one.
+            if old != new and not (lane_review and new and (old or set()) <= new):
+                lost_scope.append(key)
+    except ValueError as why:
+        raise RuntimeError(f"cannot check saved lanes against {path}: {why}") from why
+    if missing or changed or lost_scope:
         raise RuntimeError(
             f"{previous.get('site')}: refusing to replace published vectors"
             f" (missing lanes: {', '.join(missing) or 'none'};"
+            f" changed lanes or placement: {', '.join(changed) or 'none'};"
             f" lost review scope: {', '.join(lost_scope) or 'none'})."
             " Run --check-lane-sources and compare the proposed changes with the live file."
         )
@@ -1464,7 +1508,8 @@ def check_lane_sources(sites, base=None):
                 raise ValueError("Gerardus returned a different site")
             absent = lanes.keys() - saved_lanes_by_id(current).keys()
             with_windows = sum(
-                bool(lanes[key].get(REVIEWED_LANE_WINDOWS)) for key in absent
+                bool(lanes[key]["properties"].get(REVIEWED_LANE_WINDOWS))
+                for key in absent
             )
         except (
             OSError,
@@ -1685,7 +1730,7 @@ def main():
         reference = lane_review_features(json.loads(args.lane_review.read_bytes()))
         count = retain_reviewed_lane_windows(vectors, reference, assets)
         if count:
-            write_collection(vectors, assets)
+            write_collection(vectors, assets, lane_review=True)
         log(f"  {site}: reviewed windows retained on {count} lane features")
         return 0
 
