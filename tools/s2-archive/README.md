@@ -319,6 +319,8 @@ street layer would omit all ten published lanes. At
 both reviewed lanes disappear even though the ground mesh agrees.
 At [Polk–Jackson](../../docs/lidar/operations/survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections),
 check both frontages before treating a box inside a building as a placement error.
+[Check the last eight frames](../../docs/lidar/operations/survey-end-motion.md#did-the-scanner-move-at-polk-and-jackson)
+before carrying the published peaks to another export.
 The [five-site check](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#what-reached-the-five-public-sites)
 compares the saved crossings with the public arrays and lists the outstanding observations.
 

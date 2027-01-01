@@ -1091,6 +1091,11 @@ is common to all six footprints.
 | Other |            4 |             346 |         136 |                             2 |                                  9 |
 | Total |        2,116 |         695,470 |     644,129 |                         2,109 |                            118,251 |
 
+[The last eight Polk frames](survey-end-motion.md#did-the-scanner-move-at-polk-and-jackson)
+include both observations of `3ur`. Allowing for scanner movement
+raises the count of its 136 deep points repeated within 0.15 m from
+nine to 126. Check the earlier bus passes separately.
+
 Five observations of `15v` and both of `194` have no deep assigned
 point. Holding those 2,116 observations and outlines fixed, switching to
 the published transform changes 6,190 point decisions. It changes none

@@ -50,6 +50,8 @@ at corresponding positions along the street. Check the last two east crossing
 stripes and the northern access from a second viewpoint.
 
 At Polk–Jackson, [check both low faces during the same bus pass](../lidar/operations/survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections).
+[Review the last eight frames](../lidar/operations/survey-end-motion.md#what-would-a-cut-change-at-polk)
+before using the peak of `3te` to count the vehicle.
 Keep the four public lanes and verify the openings before changing the
 placement. The [same comparison at North Point and Lombard](../lidar/operations/survey-crosswalk-inventory.md#does-the-polk-pattern-recur-at-these-two-sites)
 leaves both sites awaiting ground-level checks.

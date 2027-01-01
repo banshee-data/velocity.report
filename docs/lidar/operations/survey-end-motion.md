@@ -1032,3 +1032,133 @@ point does. Either boundary leaves **4,009 observed box hits and 3,526
 observed trail hits** against Arrow buildings. The earlier boundary also
 removes one predicted box and trail hit on `351`. Check the low frontages
 separately. Neither cut was applied.
+
+## Did the scanner move at Polk and Jackson?
+
+**Yes. Treat the last eight frames as suspect.** A late car label belongs
+to points that mostly recur on earlier surfaces once we allow for scanner
+movement. An earlier track crosses the histogram threshold during
+the same interval. Keep the original recording and review that passage
+before choosing a cut. Moving the whole survey would change the street
+under the earlier traffic.
+
+I repeated the [150-rotation check](#how-to-repeat-the-check) for
+[the December Polk recording](survey-crosswalk-inventory.md#inputs-for-the-three-comparisons).
+The California–Steiner control reproduced the six control counts, warning
+frame 80749 and final translation and rotation above. At Polk use Arrow
+decision `gms:01M9DYG129VWF6GDPQEZ92VP7X`, packet times 54,670 ns after
+the tested rotation stamps and sequences 3,265,008–3,292,009 inclusive.
+Use rotations 19349, 24143 and 16451 for the earlier controls. Fit on
+178 ground, 587 east-normal and 833 north-normal points. Hold out
+145, 181 and 407 respectively.
+
+The first sustained warning was frame **29091**, at 1415.107545 s on the
+web clock (Unix ns `1796693262020790330`). The largest displacement and
+turn came at the end. Each percentage below counts matches among the
+same held-out points in the order above.
+
+| Frame | Shift (m) | Turn (°) |        Fixed pose (%) |   Fitted change (%) |
+| ----- | --------: | -------: | --------------------: | ------------------: |
+| 29090 |     0.012 |    0.108 |     73.79 / 100 / 100 |   74.48 / 100 / 100 |
+| 29091 |     0.022 |    0.161 | 71.72 / 92.82 / 96.81 |   71.72 / 100 / 100 |
+| 29096 |     0.127 |    0.766 |  52.41 / 19.89 / 3.19 | 57.24 / 100 / 99.75 |
+| 29097 |     0.165 |    1.014 |  42.07 / 14.92 / 1.97 |   48.97 / 100 / 100 |
+| 29098 |     0.208 |    1.274 |   33.10 / 7.73 / 0.98 |   48.28 / 100 / 100 |
+
+### Was the late car on the frontage moving?
+
+The evidence favours a false detection. I selected
+`trk_9450c8e7-f5a2-472b-9356-01796dd9a0ea` in VelocityVisualiser.
+This is web ID `3ur`. For the last 50 frames, pair each non-deleted native
+track with its web row in order. Require a consistent ID and agreement
+within 0.005001 in metres or metres per second for X, Y, both velocity
+components and speed. All 98 IDs passed.
+
+| VV index of 14,598 | Source frame | Inspector          | Recorded and exported class |          Speed (m/s) |
+| ------------------ | ------------ | ------------------ | --------------------------- | -------------------: |
+| 14592–14593        | 29092–29093  | Tentative, dynamic | Unspecified                 |            0.00–0.02 |
+| 14594              | 29094        | Tentative, car     | Unspecified                 |                 0.18 |
+| 14595              | 29095        | Confirmed, car     | Unspecified                 |                 0.26 |
+| 14596              | 29096        | Car, five hits     | Car                         |                 0.62 |
+| 14597              | 29097        | Car, six hits      | Car                         |                 2.06 |
+| 14598              | 29098        | Car, zero hits     | Car, coasted                | 2.06 carried forward |
+
+VV displayed 0.6 and 2.1 m/s on the two observed car frames. The
+[stream converter](../../../internal/lidar/l9endpoints/grpc_frames.go)
+classifies a track when the recorded label is empty. The first four
+frames lack field 26 in the archived track. The next two have class 7
+and confidence 0.8. Use the recorded fields to time the first car label.
+The last row adds no measurement.
+
+I repeated the fit **without controls within 10 m horizontally of
+(60, −57) m** in the site frame. That left 114, 546 and 781 fitting
+points. The warning still began at 29091. The final shift was 0.205 m
+and the turn 1.270°. For each of the 175 and 94 assigned returns on
+29096 and 29097, transform the point about the sensor by that frame's
+fit to the earlier controls. Keep the earlier windows fixed and repeat
+the [Polk recurrence test](survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections).
+
+| Points compared                              | Count | Repeated within 0.10 m | Within 0.15 m | Within 0.25 m |
+| -------------------------------------------- | ----: | ---------------------: | ------------: | ------------: |
+| All, original placement                      |   269 |                      7 |             9 |            54 |
+| Same points, allowing for motion             |   269 |                    105 |           197 |           232 |
+| Originally at least 0.50 m inside an outline |   136 |                      7 |             9 |            36 |
+| Same 136, allowing for motion                |   136 |                     68 |           126 |           136 |
+
+Allowing for motion increases the count inside the mapped outlines
+from 136 to 172 and the greatest depth from 0.955 to 1.244 m. Repetition
+supports stationary returns. It cannot identify the surface or prove
+the ground-floor wall position. Do not shift a registration to remove
+a box. Eight of the 2,116 observed conflicts fall in the warning
+interval, two each on `3ur` and `3u4` and four on `3u5`. Earlier
+conflicts still involve 2,108 observations on 44 IDs, including
+2,101 observations with deep assigned points. Continue the separate
+[frontage check](survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections).
+
+### What would a cut change at Polk?
+
+The deployed player showed [four vehicles before the warning](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=1415.007442&scenery-height=geoid18#evidence)
+and [nine at the peak of `3ur`](https://velocity.report/surveys/polk-jackson/?debug=true&replay-source=published&replay-paused=1&replay-time=1415.707696&scenery-height=geoid18#evidence).
+The corresponding export rows include one coasted vehicle at each time.
+I checked both times from overhead and the later one from an oblique view
+with Google scenery enabled. The display showed GEOID18 −32.513 m.
+I reopened the east crossing under the accepted decision in Street
+Painter. It has four vertices and seven 0.66 m bars. The public vector
+file still has no crossing. Scenery supplied no geometry.
+
+All 14,149 public frame IDs and times match the native rotation sequence
+after 400 rotations, allowing for 49 background entries. Use stride
+one and subtract 39.998984030 s. The 24 compressed frame chunks
+in filename order give SHA-256
+`c565322ddc0b4d3948dcdf6e009306608271fa7fa041bdb5dbfd4480f5eae40f`.
+The served manifest, header, index, final chunk, placement, vectors and
+timeline matched `50a01bf7bc1b480ff28bd580cb8a0a8ed74785b9` on
+31 December 2026. The timeline SHA-256 is
+`87fff798fbb3a737865d674e631f412aa8977584f49a7bebcc5f4aa0aeb25b40`.
+I used the same revision of VV and server build `2568f8ac67227d41d468ef09fc135a04a7fa769b`.
+The converter and L6 sources agree between these two revisions.
+
+The timeline has 335 replay peaks and 267 histogram entries. Excluding
+the final eight frames would split 44 IDs, seven with replay peaks and
+four in the histogram. Another 25 IDs appear only in those frames.
+Two have replay peaks, `3ur` and `3us`, and neither enters the histogram.
+
+| Shared ID | Highest observed before warning (m/s) | Published peak (m/s) | In histogram |
+| --------- | ------------------------------------: | -------------------: | ------------ |
+| `3rt`     |                                  3.09 |                 3.09 | Yes          |
+| `3sj`     |                                  6.44 |                 6.44 | Yes          |
+| `3sv`     |                                  3.69 |                 3.69 | Yes          |
+| `3te`     |                                  1.92 |                 2.62 | Yes          |
+| `3tk`     |                                  1.15 |                 1.57 | No           |
+| `3u4`     |                                  0.00 |                 0.67 | No           |
+| `3u5`     |                                  0.00 |                 0.34 | No           |
+
+Keep all classes for each ID and exclude coasted samples. The zeros
+precede the first non-zero estimate. For `3te` (native suffix `cdfc`),
+the native maximum before the warning is 1.91551 m/s (4.28 mph).
+The published 5.86 mph clears the
+strict 5 mph threshold. The last observed reading is at 29097. A cut
+five seconds from the end, before 29049, would remove this entire ID.
+Review its passage from 29050 before deciding which tracks to retain.
+Recompute the colours and eligibility from the accepted interval.
+Neither comparison changes the tracker, placement or public scene.
