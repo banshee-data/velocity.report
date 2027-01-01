@@ -3841,7 +3841,7 @@ common footprint failed at three contrast levels. Keep this approach open.
 The exact candidate adds the three saved spans and preserves the published
 placement, street geometry, lanes and playback. Its vector SHA-256 is
 `f0021173131b89122bd039a434782f8b39bddf417accf9a5c18695389ef8cae6`.
-All 26 stripes render together. The overhead candidate and the published
+The candidate rendered all 26 stripes together in its survey-only view. The overhead candidate and the published
 survey with Google imagery show the corresponding spans at 01:40 at the
 same zoom. The playback shows the eastbound movement at 00:13, the southbound
 movement at 00:53 and the southbound-to-eastbound turn at 02:08.
@@ -3860,6 +3860,38 @@ geometry. These samples remain visible in playback, including around 08:52.
 
 The two vector digests, case results and exact replay matches are on the
 LiDAR volume under **work/survey-registration-review-20261214/hyde-ofarrell**.
+
+#### What does the published scene show with Google scenery?
+
+On 1 January 2027 I reopened the original `d40c419e` recording in
+VelocityVisualiser at build `9eb392c2a863db883b29813e09d9eacb55c7e727`.
+The saved Arrow pose was drawn in comparison mode because the isolated
+replay server had no matching run record. Street Painter showed three
+saved crossings, with 9, 8 and 9 stripes. No geometry was edited.
+
+Fresh Arrow crossing readback matched the three `crosswalks` entries in
+the published vector, including feature IDs, row IDs, outlines and paint.
+The live vector SHA-256 remained
+`f0021173131b89122bd039a434782f8b39bddf417accf9a5c18695389ef8cae6`.
+
+In the live player I selected each saved crossing at 01:40, with Google 3D
+imagery enabled and the camera at 90° and 42°. Under normal occlusion,
+parts of the west, north and south stripes disappeared behind the scenery.
+The **Show paint through scenery** diagnostic marked hidden portions amber
+at the west and south crossings. It was switched off after checking. The
+Google view is contextual and does not determine physical stripe position.
+The screenshots were not retained. Repeat both views when fixing the display.
+
+The [west view](https://velocity.report/surveys/hyde-ofarrell/?debug=true&replay-source=published&replay-paused=1&replay-time=100&crosswalk=gms%3A01M9VAGTJZXFF0CJFT3679CFPK&crosswalk-view=overhead#evidence),
+[north view](https://velocity.report/surveys/hyde-ofarrell/?debug=true&replay-source=published&replay-paused=1&replay-time=100&crosswalk=gms%3A01M9VDGJCH6N0D7BW63GPJ9QR5&crosswalk-view=overhead#evidence) and
+[south view](https://velocity.report/surveys/hyde-ofarrell/?debug=true&replay-source=published&replay-paused=1&replay-time=100&crosswalk=gms%3A01M9VDGJD2NMEQBAC44SW7QMBG&crosswalk-view=overhead#evidence)
+provide the same entry points. Use `crosswalk-view=oblique` for the other angle.
+
+The lane-source preflight against Arrow reported all four published lane IDs
+missing, including one with review windows. Preserve the current export and
+recover or reconcile those records before regenerating it. The east crossing
+remains open for the [short terminal check](#east-ofarrell-at-hyde). This
+display check does not settle that physical evidence.
 
 ## Ashbury–Downey full-rate footprint review
 
