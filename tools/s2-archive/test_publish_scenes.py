@@ -641,6 +641,46 @@ class AssetsTests(unittest.TestCase):
             self.assertEqual(vectors.read_background(path), previous)
             self.assertFalse(os.path.exists(new))
 
+    def test_swap_rejects_same_id_with_changed_shape_or_partial_scope(self):
+        vectors = publish_scenes.scene_vectors
+        a = dict(
+            source_vrlog_sha256="a" * 64,
+            part_start_ns="100",
+            start_ns="101",
+            end_ns="120",
+        )
+        b = dict(a, start_ns="121", end_ns="140")
+
+        def collection(line, windows):
+            return {
+                "site": "placed",
+                "features": [
+                    {
+                        "id": "north",
+                        "geometry": {"type": "LineString", "coordinates": line},
+                        "properties": {
+                            "layer": "street_use",
+                            "kind": "travel_lane",
+                            "reviewed_lane_windows": windows,
+                        },
+                    }
+                ],
+            }
+
+        line = [[0, 1], [2, 3]]
+        previous = collection(line, [a, b])
+        for candidate in (collection(line[::-1], [a, b]), collection(line, [b])):
+            with tempfile.TemporaryDirectory() as root:
+                live, new = os.path.join(root, "assets"), os.path.join(
+                    root, "assets.new"
+                )
+                path = vectors.write_collection(previous, live)
+                vectors.write_collection(candidate, new)
+                with self.assertRaisesRegex(RuntimeError, "north"):
+                    publish_scenes.swap_assets(new, live)
+                self.assertEqual(vectors.read_background(path), previous)
+                self.assertTrue(os.path.isdir(new))
+
     def test_a_swap_replaces_the_live_assets_whole(self):
         with tempfile.TemporaryDirectory() as root:
             live, new = os.path.join(root, "assets"), os.path.join(root, "assets.new")

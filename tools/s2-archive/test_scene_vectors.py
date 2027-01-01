@@ -1416,6 +1416,125 @@ class LaneSourceCheckTest(unittest.TestCase):
                     scene_vectors.write_collection(candidate, self.path.parents[1])
                 self.assertEqual(self.path.read_bytes(), before)
 
+    def test_same_id_cannot_hide_a_changed_lane_or_pose(self):
+        self.lane["geometry"] = {
+            "type": "LineString",
+            "coordinates": [[1, 2], [3, 4], [5, 6]],
+        }
+        self.save()
+        before = self.path.read_bytes()
+        for field, value in (
+            ("geometry", {"coordinates": [[5, 6], [3, 4], [1, 2]]}),
+            ("geometry", {"coordinates": [[1, 2], [5, 6]]}),
+            ("properties", {"width_m": "3.10"}),
+            ("properties", {"bound": "SW"}),
+            ("properties", {"speed_limit_mph": 30}),
+            ("placement", {"record_id": "different"}),
+            ("placement", {"heading_deg": 90}),
+        ):
+            candidate = deepcopy(self.export)
+            target = candidate if field == "placement" else candidate["features"][0]
+            target[field].update(value)
+            with self.subTest(value=value), self.assertRaisesRegex(
+                RuntimeError, "north"
+            ):
+                scene_vectors.write_collection(
+                    candidate, self.path.parents[1], lane_review=True
+                )
+            self.assertEqual(self.path.read_bytes(), before)
+
+    def test_lane_review_cli_adds_only_new_matching_intervals_and_is_repeatable(self):
+        a = dict(
+            source_vrlog_sha256="a" * 64,
+            part_start_ns="100",
+            start_ns="101",
+            end_ns="120",
+        )
+        b = dict(a, start_ns="121", end_ns="140")
+        self.export["placement"]["record_id"] = "pose"
+        self.lane["geometry"] = {"type": "LineString", "coordinates": [[0, 1], [2, 3]]}
+        feature = deepcopy(self.lane)
+        self.lane["properties"]["reviewed_lane_windows"] = [a]
+        self.save()
+        part = self.path.parents[1] / "part-000"
+        part.mkdir()
+        (part / "header.json").write_text(
+            json.dumps(
+                dict(site="placed", source_vrlog_sha256="a" * 64, start_ns="100")
+            )
+        )
+        receipt = self.base / "review.json"
+        receipt.write_text(
+            json.dumps(
+                {
+                    "site": "placed",
+                    "placement": self.export["placement"],
+                    "reviewed_travel_lanes": {
+                        "schema": "reviewed_lane_scope_v1",
+                        "features": [feature],
+                        "scopes": [
+                            dict(window, feature_ids=["north"])
+                            for window in (b, b, dict(b, part_start_ns="99"))
+                        ],
+                    },
+                }
+            )
+        )
+        with mock.patch.object(
+            scene_vectors, "SCENES", str(self.base)
+        ), mock.patch.object(
+            scene_vectors, "published_sites", return_value=[("placed", "Placed")]
+        ), mock.patch.object(
+            sys, "argv", ["scene-vectors.py", "placed", "--lane-review", str(receipt)]
+        ):
+            for _ in range(2):
+                self.assertEqual(scene_vectors.main(), 0)
+                actual = scene_vectors.read_background(self.path)["features"][0][
+                    "properties"
+                ]
+                self.assertEqual(actual["reviewed_lane_windows"], [a, b])
+
+    def test_review_scope_is_a_set_and_only_a_receipt_can_extend_it(self):
+        a = dict(
+            source_vrlog_sha256="a" * 64,
+            part_start_ns="100",
+            start_ns="101",
+            end_ns="120",
+        )
+        b = dict(a, start_ns="121", end_ns="140")
+        key = "reviewed_lane_windows"
+
+        def candidate(windows):
+            result = deepcopy(self.export)
+            result["features"][0]["properties"][key] = windows
+            return result
+
+        assets = self.path.parents[1]
+        for windows in ([], [a]):
+            with self.assertRaisesRegex(RuntimeError, "north"):
+                scene_vectors.write_collection(candidate(windows), assets)
+        scene_vectors.write_collection(candidate([a]), assets, lane_review=True)
+        with self.assertRaisesRegex(RuntimeError, "north"):
+            scene_vectors.write_collection(candidate([a, b]), assets)
+        scene_vectors.write_collection(candidate([a, b]), assets, lane_review=True)
+        scene_vectors.check_lane_replacement(assets, candidate([b, a, a]))
+        before = self.path.read_bytes()
+        for windows in (
+            [a],
+            [a, dict(b, end_ns="141")],
+            [a, dict(b, source_vrlog_sha256="b" * 64)],
+            [a, dict(b, part_start_ns="99")],
+            [a, dict(b, start_ns="140")],
+            [a, None],
+        ):
+            with self.subTest(windows=windows), self.assertRaisesRegex(
+                RuntimeError, "north"
+            ):
+                scene_vectors.write_collection(
+                    candidate(windows), assets, lane_review=True
+                )
+            self.assertEqual(self.path.read_bytes(), before)
+
     def test_refresh_accepts_additions_and_explicit_empty_scope(self):
         self.lane["properties"]["reviewed_lane_windows"] = []
         self.save()
