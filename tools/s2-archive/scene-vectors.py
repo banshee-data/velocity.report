@@ -859,7 +859,7 @@ def reviewed_window_key(window, identifier):
     raise ValueError(f"invalid reviewed lane window for {identifier}")
 
 
-def retain_reviewed_lane_windows(collection, previous, assets):
+def retain_reviewed_lane_windows(collection, previous, assets, *, extend=False):
     """Carry verified windows across exports with identical placement and lanes."""
     site = collection["site"]
     if previous["site"] != site:
@@ -899,12 +899,18 @@ def retain_reviewed_lane_windows(collection, previous, assets):
         ):
             continue
         windows = []
-        for window in original[REVIEWED_LANE_WINDOWS]:
+        # A receipt can cover just the new passages. Revalidate the live
+        # intervals against the same part headers and preserve their order.
+        existing = properties.get(REVIEWED_LANE_WINDOWS, []) if extend else []
+        for window in existing + original[REVIEWED_LANE_WINDOWS]:
             sha, part_start, _, _ = reviewed_window_key(window, feature["id"])
             if (sha, part_start) in parts:
                 public_window = {key: window[key] for key in WINDOW_KEYS}
                 if public_window not in windows:
                     windows.append(public_window)
+        if extend and not windows:
+            # No matching passage must not disable a legacy lane.
+            continue
         preserved.append((properties, windows))
 
     for properties, windows in preserved:
@@ -1728,7 +1734,7 @@ def main():
         path = os.path.join(assets, OUT_DIR, OUT_FILE)
         vectors = read_background(path)
         reference = lane_review_features(json.loads(args.lane_review.read_bytes()))
-        count = retain_reviewed_lane_windows(vectors, reference, assets)
+        count = retain_reviewed_lane_windows(vectors, reference, assets, extend=True)
         if count:
             write_collection(vectors, assets, lane_review=True)
         log(f"  {site}: reviewed windows retained on {count} lane features")

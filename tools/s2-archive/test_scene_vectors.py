@@ -1443,6 +1443,57 @@ class LaneSourceCheckTest(unittest.TestCase):
                 )
             self.assertEqual(self.path.read_bytes(), before)
 
+    def test_lane_review_cli_adds_only_new_matching_intervals_and_is_repeatable(self):
+        a = dict(
+            source_vrlog_sha256="a" * 64,
+            part_start_ns="100",
+            start_ns="101",
+            end_ns="120",
+        )
+        b = dict(a, start_ns="121", end_ns="140")
+        self.export["placement"]["record_id"] = "pose"
+        self.lane["geometry"] = {"type": "LineString", "coordinates": [[0, 1], [2, 3]]}
+        feature = deepcopy(self.lane)
+        self.lane["properties"]["reviewed_lane_windows"] = [a]
+        self.save()
+        part = self.path.parents[1] / "part-000"
+        part.mkdir()
+        (part / "header.json").write_text(
+            json.dumps(
+                dict(site="placed", source_vrlog_sha256="a" * 64, start_ns="100")
+            )
+        )
+        receipt = self.base / "review.json"
+        receipt.write_text(
+            json.dumps(
+                {
+                    "site": "placed",
+                    "placement": self.export["placement"],
+                    "reviewed_travel_lanes": {
+                        "schema": "reviewed_lane_scope_v1",
+                        "features": [feature],
+                        "scopes": [
+                            dict(window, feature_ids=["north"])
+                            for window in (b, b, dict(b, part_start_ns="99"))
+                        ],
+                    },
+                }
+            )
+        )
+        with mock.patch.object(
+            scene_vectors, "SCENES", str(self.base)
+        ), mock.patch.object(
+            scene_vectors, "published_sites", return_value=[("placed", "Placed")]
+        ), mock.patch.object(
+            sys, "argv", ["scene-vectors.py", "placed", "--lane-review", str(receipt)]
+        ):
+            for _ in range(2):
+                self.assertEqual(scene_vectors.main(), 0)
+                actual = scene_vectors.read_background(self.path)["features"][0][
+                    "properties"
+                ]
+                self.assertEqual(actual["reviewed_lane_windows"], [a, b])
+
     def test_review_scope_is_a_set_and_only_a_receipt_can_extend_it(self):
         a = dict(
             source_vrlog_sha256="a" * 64,
