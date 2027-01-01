@@ -36,7 +36,11 @@ The [offline lane visit audit](../lidar/operations/grey-box-lane-visit-audit.md)
 checked whether an existing car label could explain grey boxes elsewhere
 on the same ID. Review physical identity through interruptions before
 borrowing later measurements. A continuous lane match alone cannot
-distinguish a car from a cyclist.
+distinguish a car from a cyclist. In the
+[Kirkham mask check](../lidar/operations/grey-box-lane-visit-audit.md#did-larger-footprints-recover-reviewed-cars),
+using the five clusters with the most returns left the car count at 68 of
+107 decisions on reviewed cars. Include slow trucks and cyclists in the
+next independent review.
 
 ## Import lanes once per recording
 
