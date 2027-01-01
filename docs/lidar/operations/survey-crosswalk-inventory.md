@@ -6556,3 +6556,43 @@ The previous review method script has SHA-256 `8f12ec36e45707d792ca3ece2bd3d9b47
 The source receipts and local screen are retained under
 `work/survey-registration-review-20261214` on the directly attached LiDAR volume.
 No Arrow row or web export changed in this check.
+
+## City sheets near Haight and Divisadero
+
+Three neighbouring surveys have additional city drawing leads. These sheets describe
+historical design or signal inventory, not measured 2026 paint. Their reuse terms for
+geometry have not been established. No crossing was traced, saved or exported from them.
+The drawings help name the approaches and identify where independent evidence is needed.
+
+| Survey            | Source and scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What remains                                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Haight–Divisadero | [SFMTA signal inventory, revision 2](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/DIVISADERO_HAIGHT.PDF), dated 4 February 2019, depicts four crossings and median breaks on Divisadero. [STR-8036.1, revision 11](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/H_Streets/Haight%20St/Haight%20St_Str-8036.1%20%28Central%20Ave%20to%20Pierce%20St%29.pdf), revised 27 April 2026, includes this junction and shows white staggered markings. | Confirm capture-era stripe counts and both ends against registered observations. The plan is not proof of the 2026 as-built condition.                                                                            |
+| Pierce–Haight     | [STR-8036.2, revision 7](https://safitwebapps.blob.core.windows.net/%24web/Striping%20Drawings/H_Streets/Haight%20St/Haight%20St_Str-8036.2%20%28Pierce%20St%20to%20Octavia%20St%29.pdf), revised 6 October 2025, includes the junction.                                                                                                                                                                                                                                                                 | The [offline tilt correction](#how-far-does-the-pierce-correction-get) still needs independent mounting-height and horizontal controls; keep the end-of-recording motion separate. Confirm observed marking ends. |
+| Fulton–Divisadero | [Public Works signal plan E-9.0](https://safitwebapps.blob.core.windows.net/%24web/Signal_Inventory/Current_PDF/DIVISADERO_FULTON.PDF) names this junction on its first page, with a 2022 design date, December 2023 revision and January 2025 annotation. Its PDF metadata names another location, so use the page title rather than the metadata as the scope.                                                                                                                                         | Check the early wide box and the scanner's late movement separately. Confirm the placement and crossing ends with independent observations.                                                                       |
+
+On 1 January 2027 I opened the original Haight run
+`1b7ef28a-476f-48b1-96ec-9198258ac54b` in VelocityVisualiser with accepted
+record `gms:01M64EW11AT2MM4RZYNGGKNA1W` and scan
+`sha256:b59d15efad5d8c4e0bdf7e8206fd5dac37b79772215c399c15e981e4866a190a`.
+The isolated run record and all 103 track rows matched the retained review database;
+only the relocated VRLOG path differed. The source header and index fingerprint was
+`99408d80f9ea25855b3ff0abfe8368f102c167b73076993e111be033a891b27b`.
+The native review has six blocked overview bookmarks: east and west, plus separate
+north and south spans on either side of the historical median. The bookmarks do not
+assert that the 2019 schematic matches the 2026 paint. Arrow returned zero crossing
+rows. Its current street-use response lacked the one published lane ID, which carries
+a reviewed window, so preserve the published vectors until lane recovery.
+
+The four source files, in the order above with STR-8036.1 after the signal inventory,
+have SHA-256:
+
+- Haight signal inventory: `fbc6cc6eb1f1c3f9b689a1e505a0a88e44482e21d0fef298058455b2605a2bbb`.
+- STR-8036.1: `b982561dc11fc0216f467df73602da3b5b1b0d2b341c5d9a84110e8b73ad5416`.
+- STR-8036.2: `af354a32dec40de0251d93df118c10bf72eb004c359642fa3922d462b08aaff6`.
+- Fulton signal plan: `d11a4faa2445f2525333831272e6713ed1146f8d81950364fb487da53d80b7f2`.
+
+The source copies, receipts, Haight queue and isolated review database are under
+`work/survey-registration-review-20261214` on the attached LiDAR volume. The
+[earlier full-rate checks](#the-divisadero-and-pierce-recordings-on-30-december-2026)
+remain the basis for their reported placement and motion limitations. No Arrow or
+published survey data changed in this review.
