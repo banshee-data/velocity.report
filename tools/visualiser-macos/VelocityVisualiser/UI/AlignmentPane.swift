@@ -90,6 +90,8 @@ import SwiftUI
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Alignment").font(.headline)
+            SurveyReviewButton(
+                session: session, painter: painter, browser: appState.runBrowserState)
             if case .available(let version) = session.availability {
                 Text("Gerardus \(version) at \(session.serviceAddress.description)").font(.caption)
                     .foregroundStyle(.secondary).help("Change the server in Settings (⌘,)")
