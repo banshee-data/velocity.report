@@ -6506,5 +6506,8 @@ A fresh `--check-lane-sources` read from Arrow found all **nine of nine**
 affected published lane IDs absent, all nine carrying reviewed windows. Keep
 the existing published vector file until those histories and windows have been
 reconciled under the [lane recovery plan](../../plans/lidar-arrow-lane-recovery-plan.md).
-The crossing preview refused this site because it already has published
+A separate current preflight checked 27 published survey vector files: 26
+had missing lane sources, totalling 132 of 137 lane IDs, including 80 with
+reviewed windows. Pending surveys without published vectors are outside this
+check. The crossing preview refused this site because it already has published
 crossings. No Arrow features or published assets were changed in this check.
