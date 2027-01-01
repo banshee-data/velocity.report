@@ -6549,8 +6549,8 @@ hold out separate controls before using the pose; obtain dated evidence for both
 ends of each crossing. Keep the four published lane paths and their reviewed scope
 until the [lane recovery](../../plans/lidar-arrow-lane-recovery-plan.md) is complete.
 
-The cropped files have SHA-256 `fff0a4a18b5241c157e40f76498ff9c8331c39e23bcdcd84ca633167d242676b`
-and `c3ec0aad6bb294f84ce61e428dde431ebe6ba4ad1cf514b4bdab03bfeae9a888`.
+Crop `01131148` has SHA-256 `fff0a4a18b5241c157e40f76498ff9c8331c39e23bcdcd84ca633167d242676b`.
+Crop `01331148` has SHA-256 `c3ec0aad6bb294f84ce61e428dde431ebe6ba4ad1cf514b4bdab03bfeae9a888`.
 The ground grid has SHA-256 `350a8fc3c291e3f71a383805fbd037bda14ddfba822edaa21988c04e5c427f38`.
 The previous review method script has SHA-256 `8f12ec36e45707d792ca3ece2bd3d9b47da7b578fae7f765c13583ddb6cf7a98`.
 The source receipts and local screen are retained under
