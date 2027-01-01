@@ -6511,3 +6511,48 @@ had missing lane sources, totalling 132 of 137 lane IDs, including 80 with
 reviewed windows. Pending surveys without published vectors are outside this
 check. The crossing preview refused this site because it already has published
 crossings. No Arrow features or published assets were changed in this check.
+
+## 1st–Mission: two ground references
+
+The accepted manual decision at `site/808580631` is
+`gms:01M682WRJ332JKT7FHT6NY0818`. The original 90-second recording
+`2d0b6280-ee46-4606-9025-9adfd03ed843` opens in VelocityVisualiser with that
+decision. The recovered run record identifies it as full-frame. A prior
+comparison-only session could not establish that mode. This binding does not
+qualify the placement or establish that every recorded frame contains all returns.
+At 44 seconds the plan view did not resolve the crossing ends or the physical
+clearance under the mapped frontage. The four approaches remain blocked.
+
+Can the 2025 airborne returns help check the reference ground? I compared two
+retained bounded crops of the [2025 Bay–Delta LiDAR survey](https://www.fisheries.noaa.gov/inport/item/80225)
+with the retained 2023 3DEP ground grid. Both crop hashes matched their acquisition
+receipts. Use unwithheld class 2 returns within 20 m of the crop centre and sample
+the one-metre grid bilinearly. Apply the site's HTDP-predicted 2010-to-2025
+horizontal displacement in reverse: 0.281 m east and 0.430 m south. Keep NAVD88
+heights unchanged. The reference frame conversion and grid sampling follow the
+existing epoch-aligned ground review. Split samples by east and north relative
+to the corrected crop centre. The two files may overlap; do not add their counts.
+
+| Crop suffix | Area              |            Finite returns |        Median NOAA minus grid (m) |              Absolute p95 (m) |
+| ----------- | ----------------- | ------------------------: | --------------------------------: | ----------------------------: |
+| `01131148`  | Within 20 m       |                     8,032 |                            -0.100 |                         0.138 |
+| `01131148`  | NE / NW / SE / SW | 764 / 3,220 / 938 / 3,110 | -0.101 / -0.098 / -0.107 / -0.100 | 0.126 / 0.136 / 0.158 / 0.133 |
+| `01331148`  | Within 20 m       |                     4,128 |                            -0.105 |                         0.148 |
+| `01331148`  | NE / SE           |             2,036 / 2,092 |                   -0.106 / -0.104 |                 0.144 / 0.156 |
+| `01331148`  | NW / SW           |                     0 / 0 |                                 — |                             — |
+
+These are vertical differences between reference surfaces, not a held-out fit of
+the roadside sensor. The roughly 0.10 m median difference needs consideration in
+any local height gate. The check does not establish horizontal placement, wall
+locations, stripe presence or endpoints. Identify nonparallel fixed controls and
+hold out separate controls before using the pose; obtain dated evidence for both
+ends of each crossing. Keep the four published lane paths and their reviewed scope
+until the [lane recovery](../../plans/lidar-arrow-lane-recovery-plan.md) is complete.
+
+Crop `01131148` has SHA-256 `fff0a4a18b5241c157e40f76498ff9c8331c39e23bcdcd84ca633167d242676b`.
+Crop `01331148` has SHA-256 `c3ec0aad6bb294f84ce61e428dde431ebe6ba4ad1cf514b4bdab03bfeae9a888`.
+The ground grid has SHA-256 `350a8fc3c291e3f71a383805fbd037bda14ddfba822edaa21988c04e5c427f38`.
+The previous review method script has SHA-256 `8f12ec36e45707d792ca3ece2bd3d9b47da7b578fae7f765c13583ddb6cf7a98`.
+The source receipts and local screen are retained under
+`work/survey-registration-review-20261214` on the directly attached LiDAR volume.
+No Arrow row or web export changed in this check.
