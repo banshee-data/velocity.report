@@ -1534,15 +1534,12 @@ the shadowed south resolved. At Pierce, the saved pose's ground mismatch and the
 crossing ends remain open. Neither the offline trial nor a comparison pose was sent
 to Arrow. No crossing, lane, replay or public export was changed.
 
-The [SFMTA Haight striping sheet](https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/H_Streets/Haight%20St/Haight%20St_Str-8036.2%20%28Pierce%20St%20to%20Octavia%20St%29.pdf),
-`STR-8036.2` sheet 3 of 4, revision 7 dated 6 October 2025, depicts four crossing
-groups at Pierce–Haight and calls the southern group white staggered. Its SHA-256 is
-`af354a32dec40de0251d93df118c10bf72eb004c359642fa3922d462b08aaff6`. It is a
-design record, not as-built proof of the capture-era paint, stripe count, endpoints
-or sensor placement. Its geometry was not copied. Establish independent fixed
-controls and mounting height before checking the ends against recorded surfaces and
-dated imagery. The copied review databases, queues and source receipt are retained
-on the attached LiDAR volume.
+The [Pierce city sheet](#city-sheets-near-haight-and-divisadero) shows the
+crossing layout as a design record. It does not prove capture-era paint or sensor
+placement, and its geometry was not copied. Establish independent fixed controls and
+mounting height before checking the ends against recorded surfaces and dated
+imagery. The copied review databases, queues and source receipt are retained on the
+attached LiDAR volume.
 
 ## The Divisadero and Pierce recordings on 30 December 2026
 
