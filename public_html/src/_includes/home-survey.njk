@@ -21,6 +21,16 @@
         </div>
         {% endif %}
       </div>
+      {% if laneTools %}
+      <template data-home-palette data-module="{{ (modulesBase + '/lane-tools/lane-picker.mjs') | url }}">
+        <link rel="stylesheet" href="{{ (modulesBase + '/lane-tools/lane-palette.css') | url }}">
+        <details class="lp-drawer" open>
+          <summary>Lane colours</summary>
+          {% include "survey/lane-palette.njk" %}
+          <a href="{{ '/surveys/lane-colours/' | url }}" data-preview>All sites →</a>
+        </details>
+      </template>
+      {% endif %}
     </div>
     <div class="home-survey__trail-controls" data-home-trail-controls role="group" aria-label="Track filter debug" hidden>
       <label for="home-trail-cutoff">Minimum track duration</label>
@@ -89,6 +99,7 @@
     <label for="home-camera-view">Camera view JSON</label>
     <textarea id="home-camera-view" data-camera-view readonly rows="8"></textarea>
     <button type="button" class="hc-btn ghost" data-home-copy-view>Copy camera view</button>
+    {% if laneTools %}<a class="hc-btn ghost" href="{{ '/surveys/lane-colours/' | url }}">Compare lane colours</a>{% endif %}
   </details>
   <script type="application/json" data-home-config>{{ homepageSurvey | dump | safe }}</script>
 </section>

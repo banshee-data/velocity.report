@@ -12,6 +12,7 @@ import {
 } from "../scene-lane-windows.js";
 import { MPS_TO_MPH } from "../survey-model.js";
 import { isSavedTravelLane, savedLaneStrokes } from "../scene-lane-markings.js";
+import { lanePlan } from "../../lane-tools/lane-plan.mjs";
 
 const require = createRequire(import.meta.url);
 const { loadSurveys, readSurveyDRAC } = require("../../_data/surveys.js");
@@ -50,6 +51,19 @@ test("all 24 street surveys ship placed, drawable travel lanes", async () => {
 
     const lanes = collection.features.filter(isSavedTravelLane);
     assert.ok(lanes.length > 0, id);
+    const plan = lanePlan(collection);
+    assert.ok(plan.lanes.length > 0, id);
+    const { x, y, width } = plan.frame;
+    for (const lane of plan.lanes) {
+      assert.ok(Number.isFinite(lane.bearing), id);
+      assert.ok(
+        lane.path.some(
+          ([east, south]) =>
+            Math.abs(east - x) < width / 2 && Math.abs(south - y) < width * 0.3,
+        ),
+        `${id} · ${lane.street} lies outside the lane preview`,
+      );
+    }
     assert.equal(lanes.length, collection.layers.street_use, id);
     assert.equal(new Set(lanes.map((f) => f.id)).size, lanes.length, id);
     for (const { geometry, properties: p } of lanes) {

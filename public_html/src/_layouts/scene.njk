@@ -341,6 +341,7 @@ layout: survey.njk
       <div class="scene-stage">
         <canvas
           id="scene-canvas"
+          {% if laneTools %}data-lane-tools="{{ (modulesBase + '/lane-tools/lane-picker.mjs') | url }}"{% endif %}
           class="scene-stage__canvas"
           width="960"
           height="540"

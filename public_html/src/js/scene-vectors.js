@@ -393,7 +393,7 @@ export function createCrosswalkPaint(strokes, heightAt) {
  */
 export function createVectorGroup(
   collection,
-  { publicSurvey = false, wireframe = false } = {},
+  { publicSurvey = false, wireframe = false, laneColour } = {},
 ) {
   if (publicSurvey) {
     // Basemap centrelines connect street-network nodes. Keep them out of the
@@ -456,17 +456,17 @@ export function createVectorGroup(
       group.add(lines);
     }
   }
-  for (const { kind, colour, positions } of savedLaneStrokes(collection)) {
+  for (const { kind, colour, positions, bearing } of savedLaneStrokes(
+    collection,
+    laneColour,
+  )) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const marks = new THREE.Mesh(
       geo,
       sceneFade(
         new THREE.MeshBasicMaterial({
-          color:
-            publicSurvey && !wireframe
-              ? new THREE.Color(colour).lerp(new THREE.Color(0xe4ebee), 0.24)
-              : colour,
+          color: colour,
           transparent: true,
           opacity: publicSurvey && !wireframe ? 1 : 0.9,
           side: THREE.DoubleSide,
@@ -475,10 +475,18 @@ export function createVectorGroup(
       ),
     );
     marks.name = `street_use:${kind}`;
+    if (laneColour) marks.userData.laneBearing = bearing;
     marks.renderOrder = kind === "chevrons" ? -0.25 : -0.5;
     group.add(marks);
   }
   return group;
+}
+
+export function recolourLanes(marks, colourFor) {
+  for (const mark of marks) {
+    if ("laneBearing" in mark.userData)
+      mark.material.color.setHex(colourFor(mark.userData.laneBearing));
+  }
 }
 
 /** Draw the independent road markings over scenery without moving them. */

@@ -99,6 +99,7 @@ import {
   createCrosswalkPaint,
   createGroundGroup,
   createVectorGroup,
+  recolourLanes,
   setRoadMarkingsOverImagery,
   loadVectors,
 } from "./scene-vectors.js";
@@ -1637,7 +1638,11 @@ export async function mountScenePlayer({
               ),
             }
           : display,
-        { publicSurvey: Boolean(ui.surveyTraffic), wireframe: ui.wireframe },
+        {
+          publicSurvey: Boolean(ui.surveyTraffic),
+          wireframe: ui.wireframe,
+          laneColour: ui.laneColour,
+        },
       );
       scene.add(vectorGroup);
       teardown.onDispose(() =>
@@ -1684,10 +1689,13 @@ export async function mountScenePlayer({
     }
     // Build each stroke and join from the same features available to picking.
     surveyLaneGroup = active.length
-      ? createVectorGroup({
-          ...surveyLaneCollection,
-          features: active.map(({ feature }) => feature),
-        })
+      ? createVectorGroup(
+          {
+            ...surveyLaneCollection,
+            features: active.map(({ feature }) => feature),
+          },
+          { laneColour: ui.laneColour },
+        )
       : null;
     if (surveyLaneGroup) scene.add(surveyLaneGroup);
   }
@@ -4326,6 +4334,8 @@ export async function mountScenePlayer({
     },
   };
   if (ui.fixedCamera) session.setCameraView = setCameraView;
+  if (ui.laneColour && ui.wireframe)
+    session.setLaneColour = (colourFor) => recolourLanes(lanes, colourFor);
   teardown.onDispose(() => clockListeners.clear());
 
   playbackWallClock?.reset();

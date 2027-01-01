@@ -183,7 +183,22 @@ module.exports = async function (eleventyConfig) {
   const versionInput = digest.digest("hex");
   const modulesDir = `modules/${moduleVersion("src/js", versionInput)}`;
   eleventyConfig.addGlobalData("modulesBase", `/${modulesDir}`);
-  eleventyConfig.addPassthroughCopy({ "src/js": `${modulesDir}/js` });
+  eleventyConfig.addPassthroughCopy(
+    { "src/js": `${modulesDir}/js` },
+    { filter: (path) => !path.split(/[\\/]/).includes("__tests__") },
+  );
+  // Emit the comparison page, plans and controls only for Eleventy's dev
+  // server. Both hosted and appliance builds ship just the lane colours.
+  const laneTools = process.env.ELEVENTY_RUN_MODE === "serve" && !pathPrefix;
+  eleventyConfig.addGlobalData("laneTools", laneTools);
+  if (laneTools) {
+    eleventyConfig.addPassthroughCopy({
+      "src/lane-tools": `${modulesDir}/lane-tools`,
+    });
+  } else {
+    eleventyConfig.ignores.add("src/scenes/lane-colours.njk");
+    eleventyConfig.ignores.add("src/scenes/lane-plans.11ty.js");
+  }
   for (const file of ["leaflet.js", "leaflet.css", "images"]) {
     eleventyConfig.addPassthroughCopy({
       [`${leaflet}/dist/${file}`]: `${modulesDir}/vendor/leaflet/${file}`,

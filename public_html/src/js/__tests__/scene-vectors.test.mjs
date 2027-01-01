@@ -112,7 +112,7 @@ test("lane lines, arrows and crossing paint can draw over imagery at their surve
     const original = wireframe.getObjectByName(mark.name);
     assert.equal(mark.material.opacity, 1);
     assert.equal(original.material.opacity, 0.9);
-    assert.notEqual(
+    assert.equal(
       mark.material.color.getHex(),
       original.material.color.getHex(),
     );

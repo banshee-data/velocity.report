@@ -1,0 +1,30 @@
+<form class="lp-controls" data-lane-controls aria-label="Lane palette">
+  <div class="lp-dial">
+    <canvas width="360" height="360" data-wheel aria-hidden="true"></canvas>
+    <div class="lp-centre"><strong data-offset></strong><span>Rotation</span></div>
+  </div>
+  <div class="lp-choices">
+    <div class="lp-segment" role="group" aria-label="Colour wheel">
+      {% for wheel in ["RGB", "BYB", "RYB", "CIELAB"] %}
+        <button type="button" data-model="{{ 'lab' if wheel == 'CIELAB' else wheel | lower }}">{{ wheel }}</button>
+      {% endfor %}
+    </div>
+    <p data-explanation></p>
+    <label class="lp-snap">Snap bearings
+      <select name="snap">
+        <option value="0">Continuous</option>
+        {% for step in [5,10,15,30,45] %}<option value="{{ step }}">{{ step }}°</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="lp-sliders">
+    <label>Rotation <input name="rotation" type="range" min="0" max="359"><output></output></label>
+    <label>Lightness <input name="lightness" type="range" min="30" max="90"><output></output></label>
+    <label><span data-strength>Chroma</span> <input name="strength" type="range" min="10" max="100"><output></output></label>
+  </div>
+  <div class="lp-pairs">
+    {% for point in ["N", "S", "E", "W"] %}
+      <span><i></i>{{ point }} <code></code></span>
+    {% endfor %}
+  </div>
+</form>

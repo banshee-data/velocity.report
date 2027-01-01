@@ -1,0 +1,461 @@
+/* The colour reference surface stays dark, matching the vector replay. */
+.lp-page,
+.lp-drawer {
+  font:
+    14px/1.45 Geist,
+    system-ui,
+    sans-serif;
+  --lp-mono: "JetBrains Mono", monospace;
+}
+.lp-page {
+  width: min(96%, 1740px);
+  margin: 0 auto;
+  padding: 1.6rem 0 4rem;
+}
+.lp-row,
+.lp-actions,
+.lp-snap,
+.lp-pairs span,
+.lp-page h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.lp-row,
+.lp-snap,
+.lp-page h3 {
+  justify-content: space-between;
+}
+.lp-row {
+  flex-wrap: wrap;
+}
+.lp-header {
+  margin-bottom: 1.25rem;
+}
+.lp-page h1,
+.lp-page h2,
+.lp-page h3,
+.lp-header p,
+.lp-controls p {
+  margin: 0;
+}
+.lp-page h1 {
+  font-size: clamp(1.7rem, 3vw, 2.35rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+.lp-header p {
+  color: var(--soft);
+  margin-top: 0.35rem;
+}
+.lp-actions {
+  flex-wrap: wrap;
+}
+.lp-actions button,
+.lp-actions a,
+.lp-controls button,
+.lp-controls select {
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--site-line-strong);
+  background: var(--site-panel);
+  text-decoration: none;
+  border-radius: 7px;
+}
+.lp-actions button:hover,
+.lp-actions a:hover,
+.lp-controls button:hover {
+  border-color: var(--scene-primary);
+}
+.lp-actions a[data-preview] {
+  background: #047857;
+  color: white;
+  border-color: #059669;
+  font-weight: 600;
+}
+.lp-controls,
+.lp-drawer {
+  color-scheme: dark;
+  color: #e6edf4;
+  border: 1px solid #2a3845;
+  background: #0e151d;
+  border-radius: 12px;
+}
+.lp-controls {
+  display: grid;
+  grid-template-columns: 148px minmax(245px, 0.85fr) minmax(230px, 1.3fr) auto;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 3.25rem);
+  padding: 0.5rem 1.5rem;
+  font-size: 13px;
+}
+.lp-dial {
+  position: relative;
+}
+.lp-dial [data-wheel] {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: grab;
+}
+.lp-dial [data-wheel]:active {
+  cursor: grabbing;
+}
+.lp-centre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: 11px;
+  color: #adbdce;
+}
+.lp-centre strong {
+  font: 600 18px/1.2 var(--lp-mono);
+  color: #f1f6fb;
+}
+.lp-segment {
+  background: var(--site-bg-soft);
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--site-line);
+}
+.lp-segment button {
+  flex: 1;
+  padding: 0.32rem 0.65rem;
+  border-radius: 5px;
+  background: none;
+  border: 1px solid transparent;
+}
+.lp-controls .lp-segment,
+.lp-controls select {
+  background: #080e14;
+  border-color: #32404c;
+}
+.lp-segment button[aria-pressed="true"] {
+  background: #114937;
+  color: #acf6dc;
+  border-color: #22715a;
+}
+.lp-controls p {
+  margin: 0.6rem 0;
+  color: #acbccb;
+  font-size: 12px;
+}
+.lp-controls select {
+  padding: 0.25rem 0.45rem;
+}
+.lp-controls input,
+.lp-actions input {
+  accent-color: #10b981;
+  cursor: pointer;
+}
+.lp-sliders {
+  display: grid;
+  gap: 0.85rem;
+}
+.lp-sliders label {
+  display: grid;
+  grid-template-columns: 68px 1fr 38px;
+  align-items: center;
+  gap: 0.75rem;
+}
+.lp-sliders input {
+  width: 100%;
+  margin: 0;
+}
+.lp-sliders output {
+  font: 12px var(--lp-mono);
+  text-align: right;
+}
+.lp-pairs {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.9rem 1.3rem;
+}
+.lp-pairs span {
+  gap: 0.46rem;
+  font-weight: 600;
+}
+.lp-pairs code {
+  color: #b6c6d5;
+  font: 12px var(--lp-mono);
+}
+.lp-pairs i {
+  display: inline-block;
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+}
+.lp-tools {
+  margin: 1.3rem 0 0.75rem;
+}
+.lp-tools h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.lp-tools h2 span {
+  font-size: 14px;
+  color: var(--mute);
+  font-weight: 400;
+}
+.lp-tools .lp-actions {
+  gap: 1.25rem;
+  font-size: 13px;
+}
+.lp-tools label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+.lp-columns button {
+  padding: 0.18rem 0.65rem;
+}
+.lp-columns:has(:disabled) {
+  opacity: 0.4;
+}
+.lp-columns :disabled {
+  cursor: default;
+}
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 1rem;
+}
+.lp-grid article {
+  overflow: hidden;
+  background: #0b1118;
+  border: 1px solid #2b3a46;
+  border-radius: 10px;
+}
+.lp-grid article:hover {
+  border-color: #549786;
+}
+.lp-grid a {
+  display: block;
+  text-decoration: none;
+  color: #eef4fb;
+}
+.lp-grid a:focus-visible {
+  outline-offset: -3px;
+  outline: 2px solid #10b981;
+}
+.lp-page h3 {
+  font-weight: 550;
+  font-size: 14px;
+  line-height: 1.3;
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid #24303b;
+  background: #111a23;
+}
+.lp-page h3 span {
+  color: #96a9ba;
+}
+.lp-grid a:hover h3,
+.lp-grid a:hover h3 span {
+  color: #7adfc0;
+}
+.lp-maps {
+  display: grid;
+  gap: 1px;
+  background: #293846;
+}
+.lp-maps a {
+  position: relative;
+  background: #0a1016;
+}
+.lp-maps canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lp-maps span {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 3px 7px;
+  background: #081018eb;
+  border-radius: 4px;
+  font: 12px var(--lp-mono);
+}
+.lp-compare .lp-grid {
+  grid-template-columns: 1fr;
+}
+.lp-compare .lp-maps {
+  grid-template-columns: repeat(4, 1fr);
+}
+.lp-drawer {
+  position: absolute;
+  z-index: 6;
+  top: 1rem;
+  right: 1rem;
+  width: min(310px, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  box-shadow: 0 8px 26px #03091266;
+}
+.lp-drawer:not([open]) {
+  width: auto;
+}
+.lp-drawer summary {
+  cursor: pointer;
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+}
+.lp-drawer .lp-controls {
+  border: none;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding: 0.25rem 1rem;
+}
+.lp-drawer .lp-dial {
+  width: 135px;
+  justify-self: center;
+}
+.lp-drawer .lp-pairs {
+  display: none;
+}
+.lp-drawer a {
+  color: #63e1bc;
+  display: block;
+  padding: 0.75rem 1rem;
+}
+@media (min-width: 960px) {
+  .home-survey__stage:has(.lp-drawer[open]) .home-survey__title {
+    padding-right: 355px;
+  }
+  .home-survey__stage:has(.lp-drawer[open]) .home-survey__title h1 {
+    font-size: clamp(2rem, 4.25vw, 4.5rem);
+  }
+}
+@media (max-width: 959px) {
+  .lp-drawer {
+    top: auto;
+    bottom: 4.6rem;
+    right: 0.6rem;
+    max-height: calc(100% - 5.2rem);
+  }
+}
+@media (min-width: 960px) and (min-height: 650px) {
+  .lp-page .lp-controls {
+    position: sticky;
+    top: calc(var(--site-header-height, 60px) + 6px);
+    z-index: 3;
+    box-shadow: 0 5px 18px #05090c33;
+  }
+}
+@media (max-width: 1099px) {
+  .lp-controls {
+    grid-template-columns: 130px 1fr 1fr;
+    gap: 1.3rem;
+  }
+  .lp-pairs {
+    display: none;
+  }
+}
+@media (max-width: 959px) {
+  .lp-page {
+    width: 94%;
+  }
+  .lp-controls {
+    grid-template-columns: 135px minmax(0, 1fr);
+    gap: 0.5rem 1.25rem;
+    padding: 0.75rem 1rem;
+  }
+  .lp-page .lp-sliders {
+    grid-column: 1/-1;
+  }
+  .lp-grid {
+    gap: 0.65rem;
+  }
+  .lp-page h3 {
+    font-size: 13px;
+  }
+}
+@media (max-width: 759px) {
+  .lp-page {
+    padding-top: 1rem;
+  }
+  .lp-header {
+    gap: 1rem;
+  }
+  .lp-columns {
+    display: none;
+  }
+  .lp-page .lp-grid,
+  .lp-compare .lp-maps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp-compare .lp-grid {
+    grid-template-columns: 1fr;
+  }
+  .lp-grid h3 {
+    padding: 0.5rem;
+    font-size: 12px;
+    min-height: 3.4rem;
+  }
+  .lp-compare h3 {
+    min-height: 0;
+  }
+  .lp-grid h3 span {
+    display: none;
+  }
+  .lp-actions {
+    font-size: 13px;
+  }
+  .lp-actions :is(button, a) {
+    padding: 0.4rem 0.55rem;
+  }
+}
+@media (max-width: 530px) {
+  .lp-controls {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.7rem;
+  }
+  .lp-centre strong {
+    font-size: 14px;
+  }
+  .lp-centre span {
+    display: none;
+  }
+  .lp-choices .lp-segment button {
+    padding: 0.25rem 0.18rem;
+    font-size: 11px;
+  }
+  .lp-controls p {
+    font-size: 11px;
+    margin: 0.4rem 0;
+  }
+  .lp-snap,
+  .lp-snap select {
+    font-size: 11px;
+  }
+  .lp-snap select {
+    padding: 0.2rem;
+  }
+  .lp-sliders {
+    gap: 0.4rem;
+  }
+  .lp-page .lp-tools {
+    margin: 0.8rem 0 0.6rem;
+  }
+}
+@media (max-width: 380px) {
+  .lp-controls {
+    grid-template-columns: 1fr;
+  }
+  .lp-dial {
+    width: 108px;
+    justify-self: center;
+  }
+}

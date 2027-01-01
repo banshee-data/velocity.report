@@ -109,6 +109,18 @@ export without the list shows no band buttons.
 The band buttons are the accessible control, and clicking a bar presses the same button. A
 selected band outlines its bar and fades the others. A label dims with its box.
 
+## Lane direction colours
+
+The homepage and survey replays use the [shared direction wheel](DESIGN.md#34-lane-direction-colours-in-web-replays)
+for saved lane lines and arrows. At Marina and Broderick the 80.8° and 260.9° lanes
+use `#036E00` and `#8834BB` respectively. Orbiting the camera leaves them unchanged.
+
+For local comparison, run `pnpm --dir public_html dev` and open
+`/surveys/lane-colours/` on the development server. **Reset** restores the shared
+palette. **Compare wheels** shows the same surveyed streets on each wheel.
+**Preview homepage** carries the settings into the moving replay. The picker, plans
+and preview links are available only during local development.
+
 ## Speed colours and traffic timeline
 
 The homepage and survey views share one [speed scale](../../public_html/src/js/speed-harm.js) for
