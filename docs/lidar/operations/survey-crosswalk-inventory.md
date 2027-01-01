@@ -1511,6 +1511,39 @@ and the accepted decision names
 | Public compressed vectors | `8c80b9af26b7c9a7d805f9880436273e726217fec88631989dd4f20ddcb4269b` | `63ebb72014f14390ac1def774950de3800cb4e1ab626b67fa8737e309eaf5b5a` | `aa1b4ec5cd32ba87306456387da8e7ead24f465751f9da6546b0a487dc235f50` |
 | Public frame chunks       | `4ad676f3e3f6fc2e50005ceb7b27c3dc62f941b378a1de57f0b5a41873c9b17f` | `c565322ddc0b4d3948dcdf6e009306608271fa7fa041bdb5dbfd4480f5eae40f` | `5b4793b760c464b652452d4e468e163d4e750df05402afead158b354e093d1bb` |
 
+## Reopening the Fulton and Pierce scan runs
+
+On 1 January 2027 I reopened the original short runs in VelocityVisualiser built at
+`9eb392c2a863db883b29813e09d9eacb55c7e727`, connected to Arrow-worker. These runs
+are separate from the longer archived replays below. Their run metadata and track rows
+were copied from the original database into an isolated review database. All source
+track rows matched: 336 for Fulton and 107 for Pierce. Only the local VRLOG path
+changed in each copied run row. The databases passed SQLite's quick and foreign-key
+checks. The recorded source remains unchanged.
+
+| Site              | Run                                    | Arrow decision                   | Scan reference  | Replay state                |
+| ----------------- | -------------------------------------- | -------------------------------- | --------------- | --------------------------- |
+| Fulton–Divisadero | `a8e10ca8-51a2-4d80-9c51-3f974e84466e` | `gms:01M64SA0EFBKQK6ZB9Q5B8C0HS` | Run `#f141-240` | Frame 39 of 905, zero-based |
+| Pierce–Haight     | `e305c080-21b5-40d0-bcea-eb944112ca21` | `gms:01M64QWTNPJC43T8PTB8HJ4XZJ` | Run `#f1-100`   | Frame 38 of 905, zero-based |
+
+Each scan reference identifies the frames accumulated for that scan. Visualiser drew
+the saved pose for comparison; it did not show an accepted decision for the whole
+recording. Four named approach overview bookmarks at each site remain blocked, not
+inspected or approved. Fulton needs the north, east and west endpoints confirmed and
+the shadowed south resolved. At Pierce, the saved pose's ground mismatch and the
+crossing ends remain open. Neither the offline trial nor a comparison pose was sent
+to Arrow. No crossing, lane, replay or public export was changed.
+
+The [SFMTA Haight striping sheet](https://safitwebapps.blob.core.windows.net/$web/Striping%20Drawings/H_Streets/Haight%20St/Haight%20St_Str-8036.2%20%28Pierce%20St%20to%20Octavia%20St%29.pdf),
+`STR-8036.2` sheet 3 of 4, revision 7 dated 6 October 2025, depicts four crossing
+groups at Pierce–Haight and calls the southern group white staggered. Its SHA-256 is
+`af354a32dec40de0251d93df118c10bf72eb004c359642fa3922d462b08aaff6`. It is a
+design record, not as-built proof of the capture-era paint, stripe count, endpoints
+or sensor placement. Its geometry was not copied. Establish independent fixed
+controls and mounting height before checking the ends against recorded surfaces and
+dated imagery. The copied review databases, queues and source receipt are retained
+on the attached LiDAR volume.
+
 ## The Divisadero and Pierce recordings on 30 December 2026
 
 Two problems coincide at Pierce–Haight. The recorded street tips away
