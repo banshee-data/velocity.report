@@ -152,6 +152,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Recorded road surfaces    | [Ground selection in five accumulated scans](operations/accumulated-scan-ground-review.md)         |
 | Survey end movement       | [Rotation checks and affected speed peaks](operations/survey-end-motion.md)                        |
 | Frontage checks           | [Bryant and two frontage checks](operations/bryant-lanes-and-frontage-review.md)                   |
+| Polk–Jackson              | [East crossing and checks on the other three approaches](operations/polk-jackson-east-crossing.md) |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
 | Broadway and Franklin     | [Stationary placement and end movement](operations/broadway-franklin-placement.md)                 |
 | Beach and Buchanan        | [Two crossings at the island](operations/beach-buchanan-drive.md)                                  |

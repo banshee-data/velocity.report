@@ -24,18 +24,21 @@ Arrow returned 114 proposed markings within 38 m of the 31 named nodes, with at
 least one proposal at 26 nodes. This proximity screen includes partial groups and
 neighbouring markings. A proposal count cannot establish coverage.
 
-On 30 December 2026, Arrow returned **28 saved crossing spans with 234 stripes
-across eleven sites**. The other 18 surveys have no saved crossing. The
+On 31 December 2026, Arrow returned **29 saved crossing spans with 241 stripes
+across twelve sites**. The other 17 surveys have no saved crossing. The
 web export now carries **24 spans with 198 stripes at eight sites**, including
 [the Scott–Clay north crossing](#does-the-rendered-north-crossing-fit-the-recording)
 and [all four at Laguna–Eddy](survey-end-motion.md#what-did-the-regenerated-site-show).
-Four spans with 36 stripes remain off the map. Columbus–North Point and
+Five spans with 43 stripes remain off the map. Columbus–North Point and
 Lombard–Broderick need frontage checks. The
 [27 background comparisons](survey-end-motion.md#can-we-keep-the-published-background)
 found matching points even where the replay fingerprints differed.
 California–Steiner needs a stable interval and a
 [check of the station frontages](#do-the-two-station-footprints-contain-solid-walls).
-All 28 saved spans now have [two survey-only views](#what-does-the-southern-california-crossing-look-like-in-the-public-frame).
+At Polk–Jackson, [the east crossing](polk-jackson-east-crossing.md) passed the local
+height checks and the [viewer retest](polk-jackson-east-crossing.md#did-the-close-up-still-hide-the-stripes).
+The two frontages, placement and four lane windows remain open.
+The previous 28 saved spans have [two survey-only views](#what-does-the-southern-california-crossing-look-like-in-the-public-frame).
 
 | Survey               | Saved spans |         Stripes | Remaining scope                                                                                                              |
 | -------------------- | ----------: | --------------: | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -49,15 +52,31 @@ All 28 saved spans now have [two survey-only views](#what-does-the-southern-cali
 | Hyde–O’Farrell       |           3 |       8 + 9 + 9 | Resolve the shortened terminal and uniform fit on the east approach.                                                         |
 | Laguna–Eddy          |           4 |   7 + 7 + 7 + 7 | [Four in the shorter replay](survey-end-motion.md#what-did-the-regenerated-site-show). The south stripe retains its gap.     |
 | California–Steiner   |           1 |               7 | [South saved](#what-do-the-californiasteiner-drives-add). Check the other ends and motion.                                   |
+| Polk–Jackson         |           1 |               7 | [East saved](polk-jackson-east-crossing.md). Verify north gaps, west short ends and the south limit.                         |
 | Scott–Clay           |           1 |               7 | [North in web export](#does-the-rendered-north-crossing-fit-the-recording). Verify east and south ends and the western kerb. |
 
 All 27 public manifests, first-part headers, placements and compressed
 vector files matched main at `73b36633b102fc82082e5d8134d4a1300f7d3eee`
 before adding Scott's northern span.
-Fresh exports matched the saved feature and row IDs on all eleven sites.
-Laguna's split stripe counts once, giving 235 painted pieces for 234
-stripes. The 22 spans in standard web arrays match Arrow. The two
-remaining public spans use [Marina's historical overlay](#saved-revisions-and-public-paint).
+On 31 December I read the models and street features at all 29 sites from
+Arrow. All 27 served placements, 27 compressed vector files and the Marina
+overlay matched `388bfa4cd9660be8c81ef22b4a6159a4c9264521` byte for byte.
+
+I ran `scene-vectors.py --crosswalks-only` against Arrow for the twelve
+sites with paint. I used each saved source scan or the unique scan matching
+its pose, and the historical replay at Marina. All 29 feature and revision
+pairs matched. Count fitted stripes after omissions. Laguna’s split stripe
+counts once, giving 242 painted pieces for 241 stripes.
+
+The 22 spans in standard web arrays matched the fresh exports exactly,
+including the row IDs. For the [two historical spans at Marina](#saved-revisions-and-public-paint)
+I compared the seven and twelve projected strokes separately. Every component
+differed by less than `0.00001` in the stored units. This checks the
+published coordinates. At 65 s, with normal Google scenery depth testing,
+all seven Broderick stripes were visible at 90° and 42°. Part of the
+twelve-stripe waterfront span remained hidden at both angles. Showing
+paint through scenery revealed all twelve overhead. Keep the measured
+heights and investigate that local obstruction separately.
 
 Each saved pattern uses one width, one span and regular spacing. The fitter checks the
 shared footprint before export. The published Marina overlay can be rebuilt exactly
@@ -120,7 +139,7 @@ neither placement nor scope. Before replacing a whole scene, reconcile
 the original lane geometry, pose, source recording, part start and timed
 windows. A proposal cannot substitute for a missing review.
 
-The current viewer also passed the [terrain check](#does-any-paint-go-under-the-survey-surface)
+On 30 December the viewer passed the [terrain check](#does-any-paint-go-under-the-survey-surface)
 for all 28 saved spans. Use the public ground with the checked overlay
 at ten sites, including Marina's historical projection. At California–Steiner
 use the full Arrow export with its own placement. Sample `createCrosswalkHeight`
@@ -216,7 +235,7 @@ stripes across the two opposing lanes. Clearing the preview restored the
 25° camera at 11:37. The link opens the unmodified recording. It does
 not carry the comparison.
 
-All 28 saved spans across eleven sites now have paired overhead and oblique
+The 28 spans saved by 30 December across eleven sites had paired overhead and oblique
 survey-only screenshots. California's pair records the private comparison. The two filenames start with `california-steiner-0-`.
 The SHA-256 digests are
 `eec29067e73bee59d04803fdfb6ef56ab264afdf4b8458c9e8c71d4496856a18`
@@ -2280,7 +2299,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Marina at Webster · 26795000    | SE and NW Marina spans and Webster mouth show paint. Tree and vehicle cover leave some ends partial.                                           | Check each road and access crossing against the in-view recording and manual placement.                                                                                                          |
 | Marina at Beach · 26758000      | Paint visible at the Marina arms and across the Beach/Buchanan area. Lower Fort Mason and some divided ends uncertain.                         | Confirm which individual paths lie in the survey and bind their placement.                                                                                                                       |
 | Pierce–Haight · 25999000        | NAIP shows N, E, S and W paint.                                                                                                                | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
-| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                      | Check the [two frontage locations](#which-beams-reached-the-frontage) and local ground errors. Recheck the shaded west ends.                                                                     |
+| Polk–Jackson · 25304000         | N, E, S and W show paint.                                                                                                                      | [East saved](polk-jackson-east-crossing.md). Check the [two frontages](#which-beams-reached-the-frontage), north gaps, short west bars and south limit.                                          |
 | Scott–Clay · 26819000           | N, E, S and W show paint.                                                                                                                      | North saved, pre-bump only. [Check the east and south ends and western kerb](#what-do-the-four-approaches-show).                                                                                 |
 | Union–Webster · 26666000        | The city sheet depicts four transverse pairs. Summer imagery shows E and W paint. N and S and the current endpoints remain uncertain.          | Confirm the Dec 9 location first. [Terrain favours Fillmore](bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings). Keep Webster’s markings separate from that capture. |
 | Van Ness–Sacramento · 26536000  | N, E, S and W show markings. The divided Van Ness groups include separated spans.                                                              | Check the [three bundle versions and island ends](#three-placements-and-the-buildings-beside-them). Recover the public replay.                                                                   |

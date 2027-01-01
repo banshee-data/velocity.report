@@ -63,6 +63,11 @@ and the bus box width before clearing the remaining conflicts.
 The [seven-stripe preview](../lidar/operations/survey-crosswalk-inventory.md#what-does-the-southern-california-crossing-look-like-in-the-public-frame)
 uses the published transform for comparison only.
 
+At Polk–Jackson, [the east crossing](../lidar/operations/polk-jackson-east-crossing.md)
+reopened on the matching run. Keep the four public lane windows until their
+sources are reconciled. Check the two frontages and both placements before
+releasing new vectors. All nine lane proposals remain open.
+
 Run [the lane source check](../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes)
 and [compare the stripe ends](../lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint)
 before refreshing street geometry. Reconcile missing lanes with the saved reviews
