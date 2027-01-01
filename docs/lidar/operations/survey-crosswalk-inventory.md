@@ -44,7 +44,7 @@ The previous 28 saved spans have [two survey-only views](#what-does-the-southern
 | -------------------- | ----------: | --------------: | ---------------------------------------------------------------------------------------------------------------------------- |
 | Marina–Broderick     |           2 |          7 + 12 | Historical display. Check the physical ends and northern access. West provisionally unmarked.                                |
 | Lombard–Laguna       |           4 | 6 + 14 + 6 + 14 | All four approaches are verified for the web release.                                                                        |
-| Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Resolve the southeast inland and rail median spans.                                                                          |
+| Embarcadero–Folsom   |           4 |   7 + 9 + 4 + 9 | Check [the inland beam gap](#why-did-a-longer-recording-miss-the-inland-paint) and the rail median separately.               |
 | Columbus–North Point |           2 |          13 + 8 | Check [southeast and west ends](#which-north-point-stripes-repeat-on-the-drive).                                             |
 | Embarcadero–Bryant   |           3 |      4 + 11 + 6 | Check the [blind spots inland](#did-a-clear-interval-expose-both-inland-crossings-at-bryant) and the waterfront access.      |
 | Lombard–Broderick    |           1 |               8 | Resolve the south approach placement and the partially obscured east and west approaches.                                    |
@@ -2286,7 +2286,7 @@ explicitly saved approach and spans passed the two-source geometry review and re
 | Embarcadero–Bay · 24881000      | NW Embarcadero group visible. The other Embarcadero side and Bay have partial groups near the rail and shoreline.                              | Distinguish street, rail and path spans. Review the manual pose.                                                                                                                                 |
 | Embarcadero–Broadway · 24570000 | **SE bay-side Embarcadero, NW inland and west Broadway saved.** Street and waterfront-side continuations show partial groups.                  | Verify the remaining carriageway endpoints and rail boundaries.                                                                                                                                  |
 | Embarcadero–Bryant · 23601000   | **NW and SE bay-side Embarcadero and west Bryant saved.** Inland spans and east waterfront access are unresolved.                              | Check measured ends and capture-window placement.                                                                                                                                                |
-| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                      | Verify the southeast inland and rail median independently. Keep the two carriageways separate when checking span boundaries.                                                                     |
+| Embarcadero–Folsom · 24545000   | **NW bay-side and inland, SE bay-side and southwest Folsom spans saved.**                                                                      | Check the [inland beam gap](#why-did-a-longer-recording-miss-the-inland-paint) and rail median independently. Keep the two carriageways separate when checking span boundaries.                  |
 | Franklin–McAllister · 24467000  | N and E visible. W and S partial or shadowed.                                                                                                  | Verify endpoints and the manual placement.                                                                                                                                                       |
 | Fulton–Divisadero · 26057000    | NAIP shows N, E and W. S is partial in shadow.                                                                                                 | Obtain ground evidence and verify manual placement.                                                                                                                                              |
 | Haight–Divisadero · 26026000    | NAIP shows N, E, S and W.                                                                                                                      | Obtain finer evidence and verify the manual pose.                                                                                                                                                |
@@ -2556,6 +2556,122 @@ then 36 and 14, pavement returns near its two proposed ends. These counts
 establish pavement beneath the footprint. Confirm each stripe and both paint
 limits in a clear view to resolve the inland crossing; the rail median needs
 its own evidence.
+
+#### Why did a longer recording miss the inland paint?
+
+At Embarcadero–Folsom the road falls between two laser channels across
+part of the southeast inland span. Keep the four saved crossings and leave
+the rail median separate. To check the inland paint, look for a clear,
+dated view across the street. If another fixed scan is needed, retain the
+original height and try a second, independently placed view about 10 cm
+higher. Check both ends in the returns before leaving.
+
+I reopened runs `b417f666` and `10715f01` in VelocityVisualiser at
+`7de3a94a225d0681e48b94f79e9561d5ffdad9ef`. Both belonged to clip
+`3a06421b-78de-4657-8a47-f49d77b5a7b9`. I selected its saved decision
+`7FCWWY6S` in each run. Street Painter showed four marks with 7, 9, 4
+and 9 stripes. **This recording** returned 81 tracks in 245 cells and
+78 tracks in 493 cells respectively at the five-track floor. The runs
+sample the same installation. The traffic layer cannot identify paint.
+The published placement and compressed vectors matched Git byte for byte.
+All four crossing objects matched the Arrow export, including the row IDs.
+
+I searched all 2,183,019 packets from 3 September 2026. The six positions
+below follow peaks in the April 2023 airborne intensity. They are search
+bands. A stripe, a lane line and a pavement edge can all give a peak.
+Only position 5 had a strong broad peak on both airborne dates and
+roadside returns close to the mapped surface in both end bands.
+Position 6 still gave a peak beyond the crossing.
+
+The three roadside columns count individual returns within 6 cm vertically
+of the Arrow ground grid. The final columns count **airborne ground points**
+within 6 cm vertically of any nominal beam centre at the point’s horizontal
+location, before checking for obstructions. The last column includes a
+second hypothetical sensor position 10 cm higher. Count each airborne
+point only once.
+
+| Position | Station | First end | Interior | Second end | Ground points | Original height | Either height |
+| -------- | ------: | --------: | -------: | ---------: | ------------: | --------------: | ------------: |
+| 1        |    2.25 |         0 |        0 |          0 |           313 |               0 |           313 |
+| 2        |    8.50 |         0 |        0 |          0 |           315 |               0 |           315 |
+| 3        |   12.25 |         0 |        0 |          0 |           338 |               5 |           338 |
+| 4        |   18.25 |    30,435 |    3,124 |          0 |           348 |             242 |           348 |
+| 5        |   24.00 |     4,961 |  204,227 |     18,963 |           344 |             296 |           344 |
+| 6        |   29.50 |        32 |      950 |          0 |           355 |             340 |           355 |
+
+At the first three positions the median vertical distances to the nearest
+beam were 10.3, 10.3 and 8.6 cm. All returns there within 18 cm came from
+channels 20 and 21 (−2.372° and −2.712°). Increasing the 6 cm band to 10 cm
+admits 132, 13 and 2,297 returns respectively. At 18 cm the counts reach
+568, 1,587 and 5,368. The narrow band tests sampling sensitivity. These
+counts cannot establish missing paint.
+
+Raising the sensor **alone** would reduce the fifth position’s nominal
+coverage from 296 to 105 points. The two heights together cover all 2,013
+airborne test points in this calculation. The calculation omits beam
+divergence, azimuth sampling, traffic, other obstructions and changes in
+the road or the instrument. It gives no expected detection rate. At
+[Bryant](#which-bryant-positions-need-a-side-view) the beams stopped well
+short of the road of interest.
+
+#### Repeating the Folsom beam check
+
+Use the [Folsom pose and reference](#embarcaderofolsom-verified-spans)
+with the published sensor-to-site matrix. SHA-256 fingerprints follow.
+
+| Input                                                                | SHA-256                                                            |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Original Pandar40P capture, first packet at `1788466668154867000` ns | `b7a232e54c639e2fd79b886f8faf57ea578279fa09019123fd92873993296ce1` |
+| Placement JSON                                                       | `a8fdd0a0eac5eef1e5e973740a428931ce7133f0394e167a1e515b0647747f4f` |
+| Arrow ground JSON                                                    | `0f38932e75dbd555f0409b3fa369997830f2e3409f92e1889b0d0b451e76d5ae` |
+| April 2023 3DEP site aerial binary                                   | `cc944c73d3c3bdcbeac4c5e446b1d00d5a20487b986a0d8f30fc5918dfc6c6a6` |
+| September 2025 NOAA bounded cut, `20250927_01531148`                 | `c9c5e5e9ff29f8740e3a6220c720d8e6115e5ad80146a118ab2d6806f11533f3` |
+
+Use the [Bryant packet corrections and grid convention](#repeating-the-bryant-sightline-check).
+The last host timestamp came 1,212.737901 s after the first. In site east
+and north metres start at (−62.407543575052, −88.709709690075). Add
+(0.177992371009, 0.175682565591) per u and (0.192521588878, −0.159627974423)
+per v. The station is u + 0.09 × (v − 14). Take absolute station differences
+below 0.75, about 19 cm. The v intervals are [−1, 3), [4, 22) and [25, 29).
+Keep fractional coordinates. Use single precision for roadside u, v and
+vertical residuals, with strict height limits.
+
+Use positive-intensity 3DEP class 2 points with flag mask 12 clear. For each
+point find the site height of each beam at the same horizontal coordinates.
+The dot product of the unit direction from the sensor with the sensor’s
+up axis in site coordinates equals the sine of that channel’s elevation.
+Solve for height, take the smallest absolute vertical difference from
+the measured point and repeat after adding 0.10 m to the sensor height,
+holding orientation fixed. Never apply this offset to the saved pose.
+
+For a separate intensity check use the same 3DEP selection and unwithheld
+class 2 [NOAA ground](#september-2025-airborne-reference-check). Convert
+EPSG:6339 to the February crop grid from (553646.7943064085,
+4182842.6987552284) m with 0.25 m columns east and rows south. The pixel
+origin for (u, v) is (215, 316). The two pixel vectors are (0.70710678,
+−0.70710678) and (0.77395730, 0.63323779). Add (−0.73, 1.81) to NOAA
+(u, v) only. For a check away from the crossing, correlate the two mean
+intensity grids over the rail refuges. At u between 32 and 82 and v between −74 and −43,
+the best offset was (−0.73, 1.83). At u between 28 and 85 and v between
+−32 and −4 it was (−0.72, 1.81). Both correlations exceeded 0.92. Use
+half-unit grid spacing in u and v, smoothing the sums and counts separately
+with a Gaussian of one cell standard deviation before dividing. Exclude
+smoothed counts at or below 0.3 for 3DEP and 0.075 for NOAA. Interpolate
+NOAA bilinearly and search within four units of zero on each axis.
+The shift does not change the registration.
+
+Keep points within 0.18 m of the grid. Take the median intensity within
+half a station unit at quarter-unit steps from −3 to 37, using v from 3
+inclusive to 25 exclusive. Use SciPy’s `find_peaks` with prominence 2,000,
+distance 9 and width 2 in samples. Convert widths at 0.0625 m per sample.
+At position 5 the April and September peaks were at
+24.00 and 23.75 with widths at half prominence of 0.71 and 0.72 m.
+The other five April peaks were 0.29–0.40 m wide. As a control, the four
+saved northwest inland centres gave April widths of 0.70–0.76 m.
+Use v from −99 inclusive to −80 exclusive there and station
+u + 0.136 × (v + 89). At station 29.50 the April peak persisted across
+v from 38 to 52. Widths describe the measured intensity profiles. The
+evidence still cannot identify four painted stripes and both limits.
 
 ## Columbus–North Point verified crossing
 
@@ -3256,6 +3372,44 @@ unwithheld class 2 returns from
 SHA-256 `d088d2b47bd5427a6ce4e22455b334983631e628f1887621a038d752055d19b9`.
 Correct the latter two by +0.280 m east and −0.427 m north in the site
 frame, keeping NAVD88 heights. Use the same ground band throughout.
+
+#### Which Bryant positions need a side view?
+
+Check the three northwest positions nearest west Bryant and the first
+southeast position from the side. A change in scanner height alone would
+still leave an untested obstruction. The second southeast position needs
+a clear view of the edge towards the rail median.
+
+I narrowed the [46 sightline windows](#did-a-clear-interval-expose-both-inland-crossings-at-bryant)
+to the bearings and channels for each position. The last two columns count
+nonzero roadside ranges and give the longest. Every row had returns in all
+46 windows. Each sector covers more than the search band at some ranges.
+
+| Position | Bearing in sensor frame | Channels | Distance to ground points | Ranges | Longest range |
+| -------- | ----------------------- | -------: | ------------------------: | -----: | ------------: |
+| NW 1     | 173.01–174.21°          |    23–24 |             37.11–42.82 m |  2,633 |      11.456 m |
+| NW 2     | 175.43–176.34°          |    23–24 |             37.07–42.80 m |  2,028 |      10.576 m |
+| NW 3     | 177.81–178.49°          |    23–24 |             37.09–42.82 m |  1,376 |      12.424 m |
+| SE 1     | 173.20–175.36°          |    31–33 |             15.13–20.80 m |  7,371 |      11.272 m |
+| SE 2     | 178.16–180.29°          |    31–33 |             15.11–20.81 m |  7,189 |      20.620 m |
+
+At SE 2, 364 ranges reached at least the nearest ground point’s distance,
+all on channel 31. Of these, 352 fell within 0.15 m of the ground grid
+and within the v limits. All lay towards the median beyond the u band.
+The closest was 1.276 pixels from the centre. The original half-width
+was 0.92 pixels. The nearest point missed the band by about 9 cm.
+Do not extend the lane or move the crossing to match these returns.
+
+Use the [Bryant inputs and search bands](#repeating-the-bryant-sightline-check)
+and the 3DEP site aerial binary with SHA-256
+`d61eb535b6ad978f3d7c9e8bb27da3b16112b4154756bc167ba2db490416f7db`.
+For each band take 3DEP ground points within 0.15 m of the grid.
+Use the transpose of the published rotation on each point relative to
+the sensor. Take the minimum and maximum bearing clockwise from sensor
+`+y`, inclusive, before rounding. Include each channel nearest in
+[vertical distance](#repeating-the-folsom-beam-check) to at least one
+of those points. Compare the measured ranges to the shortest 3D distance
+in that band and project the longer returns back to the grid.
 
 ## Embarcadero–Broadway southeast bay-side span
 

@@ -460,6 +460,10 @@ with the returns visible during each track.
 For the [North Point obstruction](../../docs/lidar/operations/bryant-lanes-and-frontage-review.md#which-foreground-track-crossed-the-sightlines)
 check all eight full-rate frames. The public export retains four.
 
+Where coverage stops, check whether beams
+[passed either side of the road surface](../../docs/lidar/operations/survey-crosswalk-inventory.md#why-did-a-longer-recording-miss-the-inland-paint)
+or [stopped short of it](../../docs/lidar/operations/survey-crosswalk-inventory.md#which-bryant-positions-need-a-side-view).
+
 ### Placement in the city
 
 Every scene also carries `assets/placement.json`, the only georeferenced file
