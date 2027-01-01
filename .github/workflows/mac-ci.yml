@@ -101,6 +101,8 @@ jobs:
           -only-testing:VelocityVisualiserTests/GeneratedPackOpeningTests
           -only-testing:VelocityVisualiserTests/AnnotationWiringTests
           -only-testing:VelocityVisualiserTests/IdentityReviewTests
+          -only-testing:VelocityVisualiserTests/SurveyReviewTests
+          -only-testing:VelocityVisualiserTests/RunBrowserStateTests
           -only-testing:VelocityVisualiserTests/FollowingManagedReviewTests
           -only-testing:VelocityVisualiserTests/FollowingAuditTests
           -only-testing:VelocityVisualiserTests/FollowingEvidenceTests

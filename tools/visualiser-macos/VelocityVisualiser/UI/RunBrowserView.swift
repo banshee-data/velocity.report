@@ -80,6 +80,11 @@ private enum RunBrowserLayout {
             // Header
             HStack {
                 Text("Analysis Runs").font(.headline)
+                if let opening = runBrowserState.openingReplay {
+                    ProgressView().controlSize(.small)
+                    Text("Opening \(opening.run.prefix(12))…")
+                    Text(opening.started, style: .timer).monospacedDigit()
+                }
                 Spacer()
                 Button(action: { Task { await runBrowserState.refresh() } }) {
                     Image(systemName: "arrow.clockwise")

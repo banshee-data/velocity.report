@@ -6,6 +6,7 @@
 //  stopReplay, and refresh.
 //
 
+import Combine
 import XCTest
 
 @testable import VelocityVisualiser
@@ -28,6 +29,7 @@ import XCTest
         XCTAssertNil(state.error)
         XCTAssertNil(state.selectedRunID)
         XCTAssertFalse(state.isLoadingReplay)
+        XCTAssertNil(state.openingReplay)
     }
 
     // MARK: - fetchRuns
@@ -157,10 +159,15 @@ import XCTest
             return (response, body.data(using: .utf8)!)
         }
 
+        var opening: [String] = []
+        let observer = state.$openingReplay.compactMap { $0?.run }.sink { opening.append($0) }
         let loadResponse = await state.loadRunForReplay("run-001")
+        observer.cancel()
+        XCTAssertEqual(opening, ["run-001"])
         XCTAssertEqual(loadResponse?.frameEncoding, "proto")
         XCTAssertEqual(state.selectedRunID, "run-001")
         XCTAssertFalse(state.isLoadingReplay)
+        XCTAssertNil(state.openingReplay)
         XCTAssertNil(state.error)
     }
 
@@ -220,6 +227,7 @@ import XCTest
         XCTAssertNotNil(state.error)
         XCTAssertTrue(state.error!.contains("Failed to load VRLOG"))
         XCTAssertFalse(state.isLoadingReplay)
+        XCTAssertNil(state.openingReplay)
         XCTAssertNil(state.selectedRunID)
     }
 

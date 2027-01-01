@@ -258,6 +258,32 @@ Before this, accepting a refinement left the pane busy for good. When the model 
 
 The accepted record is not yet written back to velocity.report: that needs `PUT /api/lidar/sites/{l16}/pose` (Gerardus MVP step 2), and the code marks the place with a TODO.
 
+## Resume a survey review
+
+Open **Align → Review…** during a seekable recording. The run browser shows the opening
+run and elapsed time while the server loads it. The review panel waits for replay frames,
+a bound run and a placed reference. **Copy review context** copies JSON to the clipboard.
+It includes recording identity, replay frame, the displayed and accepted decisions when
+present, local edit state and crossing revisions. Times in nanoseconds are decimal strings.
+Check the service address before sharing the copied text.
+
+**Registration** shows fixed reference controls. **Crossing** switches to the painter's
+plan view with traffic and lane proposals hidden. To keep your current layer settings,
+use **Add view** before switching. Each view stores the review layer switches, camera and
+replay frame. **Restore** requests a paused seek. Check the displayed frame when it lands.
+A changed pose or an unfinished street edit prevents a restore.
+
+In **Crossing**, **Add saved crossings** creates local views centred on the loaded
+crossing surfaces. A new row gets a new view. Old views remain local bookmarks.
+Use **Add view** for other approaches and name each span separately. **Update view**
+replaces the selected bookmark and returns it to **Pending**. **Next unresolved** cycles
+through pending views. Use the menu to revisit **Blocked** or **Inspected** views.
+
+The list lives in this Mac's app preferences, scoped to the service, site, recording,
+reference model and decisions. A changed scope opens its own list. These labels have no
+effect on Gerardus approvals or published assets. Record evidence and unresolved work
+separately using the [survey review workflow](../../../.claude/skills/vv-survey-review/SKILL.md).
+
 ## Which site
 
 Gerardus keys everything by the site's S2 L16 token, and its hint needs the eye-read latitude and longitude. The pane reads both from velocity.report's clips (`GET /api/lidar/clip-locations`), and finds the open capture’s clip by, in order:

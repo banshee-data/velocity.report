@@ -1061,6 +1061,16 @@ struct StreetReference: Sendable {
     }
 
     /// Selects a mark and, while painting, centres the view on it.
+    /// Restore a review bookmark through the same plan camera as pan and zoom.
+    func restoreReviewPlan(_ view: PlanView) {
+        guard isPainting else { return }
+        plan = PlanView(
+            centre: view.centre, groundZ: reference.groundZ(at: view.centre),
+            halfHeight: view.halfHeight)
+        pushCamera()
+        refresh()
+    }
+
     func focus(_ mark: StreetMark) {
         selectedKey = mark.key
         guard isPainting, !mark.points.isEmpty else { return }

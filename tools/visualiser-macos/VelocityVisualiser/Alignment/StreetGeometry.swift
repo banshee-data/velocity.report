@@ -531,7 +531,7 @@ struct GroundSurface: Sendable {
 /// into the sensor frame by the same inverse. Because the view looks straight
 /// down, a pixel maps to a site-frame (east, north) without any depth: a
 /// click lands on the ground under it, whatever the ground's height.
-struct PlanView: Equatable, Sendable {
+struct PlanView: Codable, Equatable, Sendable {
     /// The site point at the view's centre.
     var centre: PlanPoint
     /// The height the camera looks at: the ground near the centre.

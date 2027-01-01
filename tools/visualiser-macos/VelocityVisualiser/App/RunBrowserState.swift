@@ -87,6 +87,7 @@ private func computeRunLabelRollup(from snapshots: [RunTrackLabelSnapshot]) -> R
     @Published var error: String?
     @Published var selectedRunID: String?
     @Published var isLoadingReplay: Bool = false
+    @Published private(set) var openingReplay: (run: String, started: Date)?
 
     // MARK: - Dependencies
 
@@ -198,6 +199,11 @@ private func computeRunLabelRollup(from snapshots: [RunTrackLabelSnapshot]) -> R
         }
 
         isLoadingReplay = true
+        openingReplay = (runID, Date())
+        defer {
+            openingReplay = nil
+            isLoadingReplay = false
+        }
         error = nil
 
         do {
@@ -205,12 +211,10 @@ private func computeRunLabelRollup(from snapshots: [RunTrackLabelSnapshot]) -> R
             selectedRunID = runID
             let frameEncoding = (loadResponse.frameEncoding ?? "unknown").lowercased()
             logger.info("Loaded VRLOG for run \(runID) using \(frameEncoding) frames")
-            isLoadingReplay = false
             return loadResponse
         } catch {
             self.error = "Failed to load VRLOG: \(error.localizedDescription)"
             logger.error("Failed to load VRLOG: \(error.localizedDescription)")
-            isLoadingReplay = false
             return nil
         }
     }

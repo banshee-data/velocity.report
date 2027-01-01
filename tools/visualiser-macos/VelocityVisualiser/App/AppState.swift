@@ -750,6 +750,8 @@ private let logger = DevLogger(category: "AppState")
         showFrame(min(pending.frame, last))
     }
 
+    var canRequestReviewFrame: Bool { playbackRPCClient != nil && isConnected && isStreamOpen }
+
     /// Pause on a frame index (from 0), as stepping does.
     func showFrame(_ frame: UInt64) {
         guard displayPlaybackMode == .replaySeekable, totalFrames > 0, !playbackControlsBusy else {
@@ -1626,6 +1628,7 @@ private let logger = DevLogger(category: "AppState")
         let previousPaused = isPaused
         isSeekingInProgress = true
         pendingSeekTargetFrameIndex = targetFrame
+        let generation = playbackStateGeneration
 
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -1639,6 +1642,12 @@ private let logger = DevLogger(category: "AppState")
                 }
                 let seekAck = try await client.seek(toFrame: targetFrame)
                 self.applyPlaybackAck(seekAck)
+                // A paused seek may deliver its only frame before the RPC replies.
+                if kind == .seek, self.playbackStateGeneration == generation,
+                    self.currentFrameIndex == targetFrame
+                {
+                    self.clearFrameSeek()
+                }
                 if wasFinished {
                     // The server pauses at EOF and stays alive, so a seek is
                     // enough — the streaming loop already picked up the seek
@@ -1647,10 +1656,20 @@ private let logger = DevLogger(category: "AppState")
                     self.replayFinished = false
                 }
             } catch {
+                if kind == .seek, self.playbackStateGeneration == generation {
+                    self.clearFrameSeek()
+                }
                 self.isPaused = previousPaused
                 logger.error("Failed step command: \(error.localizedDescription)")
             }
         }
+    }
+
+    private func clearFrameSeek() {
+        isSeekingInProgress = false
+        pendingSeekTargetTimestamp = nil
+        pendingSeekTargetFrameIndex = nil
+        seekWaitFrameCount = 0
     }
 
     // Available playback rates: 0.5x, 1x, 2x, 4x, 8x, 16x, 32x, 64x
@@ -2013,6 +2032,7 @@ private let logger = DevLogger(category: "AppState")
     // on an open stream. Keep the last known identifiers across reconnects.
     // A seek, epoch change or omitted field alone doesn't identify a new file.
     private var siteRecording: PlaybackInfo?
+    var reviewRecordingHeader: String? { siteRecording?.recordingHeaderSHA256 }
     private var heldFrame: FrameBundle?
     @Published private(set) var holdingRecording = false
 
@@ -2376,12 +2396,7 @@ private let logger = DevLogger(category: "AppState")
             } else {
                 seekLanded = true  // No target known — clear immediately
             }
-            if seekLanded || seekWaitFrameCount > 10 {
-                isSeekingInProgress = false
-                pendingSeekTargetTimestamp = nil
-                pendingSeekTargetFrameIndex = nil
-                seekWaitFrameCount = 0
-            }
+            if seekLanded || seekWaitFrameCount > 10 { clearFrameSeek() }
         }
 
         // Update replay progress (skip if user is interacting with slider).

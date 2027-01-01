@@ -383,6 +383,7 @@ The following repository workflow skills are available as Claude Code slash comm
 | decision-review-integrate | `/decision-review-integrate <packet>` | High-capability review, downstream updates, PR, and focused return questions               |
 | free-space                | `/free-space [--min-mb N]`            | Find disk space to free; keep required evidence on lidar and archive optional copies       |
 | repo-docs                 | `/repo-docs [topic or link]`          | Write or move a document as repository Markdown, never in agent-native storage             |
+| vv-survey-review          | `/vv-survey-review`                   | Resume VV registration, crossing and browser checks by approach                            |
 | game-design               | `/game-design [topic/files/PR]`       | Frame game discussion and review with World, Physics, Traffic, Goals, UI, and Data         |
 
 Skill definitions: [.claude/skills/\*/SKILL.md](.claude/skills/).
