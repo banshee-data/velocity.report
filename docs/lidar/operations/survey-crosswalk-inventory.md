@@ -3878,7 +3878,8 @@ In the live player I selected each saved crossing at 01:40, with Google 3D
 imagery enabled and the camera at 90° and 42°. Under normal occlusion,
 parts of the west, north and south stripes disappeared behind the scenery.
 The **Show paint through scenery** diagnostic marked hidden portions amber
-at the west and south crossings. It was switched off after checking. The
+at all three crossings. In the north overhead view most of the sixth stripe
+from the left was amber. The diagnostic was switched off after checking. The
 Google view is contextual and does not determine physical stripe position.
 The screenshots were not retained. Repeat both views when fixing the display.
 
