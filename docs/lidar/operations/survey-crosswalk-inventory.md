@@ -6475,3 +6475,39 @@ captures and review the public versus Arrow pose revisions. Marina’s disputed 
 ends still need corroboration. Seek first-party observations or an official dated measured
 record for shadows and uncertain endpoints. Read the saved geometry back through the native
 painter and carry verified rows into a local web export before proposing a public scene refresh.
+
+## Lombard–Laguna browser and source check
+
+On 1 January 2027 the current Arrow readback for scan
+`sha256:b5cbb728acf1ff5980a0b15fc359273f4c9c67e298879f0e5c005f27a80cc7ef`
+matched the four crossings in the checked-in vector file. The accepted record
+was `gms:01M65JQPJ01KGD7PQ8P8FHDPNM`. The live compressed vector file and the
+checked-in file both had SHA-256
+`e9f9bde1d054dd83d20419d22fd89814c189136c19cf6da16cc6d2ff21accbc2`.
+This confirms the served file matched the checked-in file at the time of the
+check; it is not a new registration or a new survey of the paint.
+
+| Approach | Feature                          | Revision                         | Stripes |
+| -------- | -------------------------------- | -------------------------------- | ------: |
+| North    | `gms:01M9SGNB67NK022A26WZMDB8X4` | `gms:01M9TKR2SVKGSDZY2MR4GKJ47G` |       6 |
+| East     | `gms:01M9SK8BM5904E8XR05D2Q18V8` | `gms:01M9TKR2T0NK5P7Q1389P1E4T9` |      14 |
+| South    | `gms:01M9WHWTV6XXM9H2492GA40EPY` | `gms:01M9WHWTVJE47GCTNN1PERZ266` |       6 |
+| West     | `gms:01M9WHWTVJ32M2ZYY6RTXASDD9` | `gms:01M9WHWTVXXFJ7JZP898C2FG2M` |      14 |
+
+I viewed the published recording at 310 s in overhead and oblique views with
+Google 3D scenery loaded. The north and east sets were visible. Parts of the
+south and west sets were obscured in the normal view; the through-scenery
+control identified hidden paint there. The control was reset afterwards. The
+views were not retained as screenshots, so repeat and save both normal views
+for each approach before closing the browser evidence requirement. These
+observations do not validate physical stripe endpoints.
+
+A fresh `--check-lane-sources` read from Arrow found all **nine of nine**
+affected published lane IDs absent, all nine carrying reviewed windows. Keep
+the existing published vector file until those histories and windows have been
+reconciled under the [lane recovery plan](../../plans/lidar-arrow-lane-recovery-plan.md).
+A separate current preflight checked 27 published survey vector files: 26
+had missing lane sources, totalling 132 of 137 lane IDs, including 80 with
+reviewed windows. Pending surveys without published vectors are outside this
+check. The crossing preview refused this site because it already has published
+crossings. No Arrow features or published assets were changed in this check.
