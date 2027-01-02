@@ -135,7 +135,7 @@ are retained as `drill-receipt.json` and its referenced files under the attached
 exports and all live Arrow rows stayed in place. See the
 [published crossing screenshot checks](../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027).
 
-#### Twenty scoped lanes across six surveys
+#### Twenty-four scoped lanes across seven surveys
 
 The early December store contains the original rows and proposal histories for two reviewed
 3rd–Folsom lanes and one Columbus–North Point lane. Their author, time, tags and every native
@@ -189,6 +189,15 @@ check preserved all five recording intervals. The source and proof are retained 
 `lombard-broderick-original` and `lombard-broderick-scoped-rehearsal` under the same evidence
 root. The separate placement and frontage checks remain open.
 
+At Bush–Powell, four lane rows match the published geometry and identity. The original
+database and matching write-ahead log contain four mutation responses, eight proposal
+revisions and two fields. All field and proposal profile blobs matched their content IDs.
+The isolated destination retained its existing equivalent field, imported the second field,
+eight proposal revisions and four lane rows. A repeat added no rows. Native Gerardus returned
+all four heads and the window-retention check preserved their four recording intervals. The
+source and proof are retained in `bush-powell-original` and `bush-powell-scoped-rehearsal`
+under the same evidence root. The survey placement and physical approach checks remain open.
+
 The other unscoped rows still need their proposal histories. One Columbus–Broadway receipt
 does not match the current published geometry and remains unresolved.
 
@@ -209,6 +218,7 @@ on the attached LiDAR volume.
 | `scoped-lane-rehearsal/receipt.json`              | `4f7bf4a99360b061ffcee62b896dda1180f7219d2ac5e5ff8a323e2b43e8cefa` |
 | `columbus-broadway-scoped-rehearsal/receipt.json` | `0a7c1849f8379429d746206480271f52591ef620631065bdd546015ece22ce80` |
 | `broadway-franklin-scoped-rehearsal/receipt.json` | `53847046e28d2218e4e20d213af0f04c7e8175c6dded5dda812b25b40141052e` |
+| `bush-powell-scoped-rehearsal/receipt.json`       | `e128683362307a34b256cd47d4a102d16467649e2a478230b8505b5c70db25fd` |
 | `lombard-broderick-scoped-rehearsal/receipt.json` | `3d62c3ff843d2029106c9548fd39c4caf1e5346cfd7c9bbe83cfec3e87474262` |
 
 #### Early native rows across the public corpus
@@ -217,7 +227,7 @@ The December isolated store contains 67 original lane feature IDs that are missi
 current Arrow readback. For each archived current head, project the native vertices with the
 published sensor-to-site placement and compare the directed line at export precision and the
 lane identity properties. Fifty-four heads match across 20 sites. Every matching public path
-has a reviewed window. The twenty rehearsed above are included in that count. The remaining 13
+has a reviewed window. The twenty-four rehearsed above are included in that count. The remaining 13
 heads differ in geometry or lane identity and need their later revisions investigated.
 
 | Survey                | Archived IDs | Match public lane | Differ |
