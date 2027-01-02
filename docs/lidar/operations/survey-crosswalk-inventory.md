@@ -317,6 +317,33 @@ Neither raising individual stripes to clear obstructions nor shifting
 their ends to match a texture would verify the underlying survey.
 No registration, crossing or public scene asset changed in this check.
 
+## Retained browser views on 2 January 2027
+
+All 24 public crossing spans across eight surveys have paired 90° and 42° screenshots at the
+same paused replay time, with Google 3D scenery enabled and normal occlusion. The eight
+public compressed vector files match the frozen copies. SHA-256 receipts and screenshot files
+are retained in `browser-evidence-20270102` on the attached LiDAR volume. Use the published
+replay, debug camera menu and **Frame a saved crossing** to repeat each view. Seven pairs came
+from the Bryant and Lombard–Laguna review. This pass added the other 17 pairs.
+
+| Survey               | Paused time | Spans | Observation                                                                                                                                  |
+| -------------------- | ----------: | ----: | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embarcadero–Broadway |       160 s |     3 | The west pattern remains visible. Scenery clips part of the southeast bay-side and northwest inland ends.                                    |
+| Embarcadero–Bryant   |       533 s |     3 | All published groups were visible in both views.                                                                                             |
+| Embarcadero–Folsom   |       160 s |     4 | Parts of both bay-side groups and the southwest group sit behind the scenery in at least one view. All four northwest inland stripes appear. |
+| Hyde–O’Farrell       |       100 s |     3 | The viewer warned of partial tile loading. The junction rendered in both views with part of each group clipped by scenery.                   |
+| Laguna–Eddy          |       128 s |     4 | The north and west groups are partly obscured. All seven east positions show. The intentional gap in the south remains visible.              |
+| Lombard–Laguna       |       310 s |     4 | The north and east groups are visible. Parts of the south and west groups are obscured in the normal oblique view.                           |
+| Marina–Broderick     |       100 s |     2 | All seven Broderick stripes show. The diagnostic reveals the hidden Marina Boulevard paint in amber. Normal occlusion was restored.          |
+| Scott–Clay           |   1,055.2 s |     1 | All seven stripes and both lane directions show in the pre-bump replay. The apparent offset at the stripe ends remains visible.              |
+
+Check that scenery has actually rendered before saving the overhead view. At Laguna–Eddy the
+camera and credits appeared before the scenery. A second view after tile rendering gives the
+retained north screenshot. Differences between the overlay and context imagery remain a
+prompt for the [field checks](survey-fieldwork.md). The screenshots contain contextual imagery.
+No measured coordinates came from the imagery. The five saved spans outside the public exports
+remain in their existing review states. This check did not change Arrow or publish geometry.
+
 ## Arrow and public display on 29 December 2026
 
 **The public viewer carries 19 spans and 163 stripes.** The other three saved

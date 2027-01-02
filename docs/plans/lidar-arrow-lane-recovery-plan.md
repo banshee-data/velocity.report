@@ -99,6 +99,42 @@ under `/Volumes/lidar/evidence`. Resolve the following paths relative to that ro
   violations in `observed_features`. Quarantine that source and extract only verified
   lane history. Require a clean integrity and foreign-key check on the destination.
 
+#### Embarcadero–Broadway offline recovery on 2 January 2027
+
+The four proposal profile blobs missing from the archived store were reproduced with Gerardus
+`0.2.0+683b09dac4bc` and the original whole and half recording fields. The refreshed reference
+bundle produced eleven proposals and matched model `lanes:85034c97…`. It reproduced the three
+missing profile blobs used by current proposal heads. The original pre-refresh bundle matched
+its preparation receipt and produced five proposals under model `lanes:292d77e5…`. It reproduced
+the fourth blob, used by the superseded proposal row `gms:01M8VTA0AJGD8NY70Q1DVWZ4W6`.
+All four matched the original content hashes exactly. The checked-in defaults and the accepted
+scan and record were the same for both reproductions.
+
+On a disposable copy of Arrow snapshot `20270101T122046Z-snapshot-8ba93b3a3425`, the rehearsal
+added 25 original proposal revisions and 12 original lane revisions. The second application added
+zero rows. SQLite integrity and referential checks passed. Native `ListStreetUse` returned ten
+lane heads with the original feature and row IDs, all vertices, authors, timestamps and tags.
+The three crossing records matched the baseline exactly. Opening an independently copied
+baseline through a separate local Gerardus endpoint returned those three crossings and zero
+lanes. Site-frame GeoJSON using the pinned Arrow site descriptor kept the three crossing
+outlines. Projecting the ten lanes with the published placement matched all 57 ordered display
+vertices and their lane identity properties. The normal lane-source check reported zero of ten
+missing. The production importer, concurrent-writer and interrupted-apply checks, independent
+maintenance drill, VV reopen and isolated full export remain open.
+
+The corpus readback found 36 exact missing native lane receipts across four sites and 111
+December geometry matches. The freeze retains 88 missing feature-window intervals across
+80 lanes with the exact original recording fingerprints and part starts. Some windows begin
+300 or 330 ns before their matching part start. Keep the original bounds. The ten pilot lanes
+carry no window fields in the current public replay, so the rehearsal leaves them without
+windows. The source evidence supports no transfer of the old windows to that replay.
+
+The hash manifest, restored test database, source receipts and independent native readbacks
+are retained as `drill-receipt.json` and its referenced files under the attached LiDAR volume's
+`lane-recovery-20270102/embarcadero-broadway-verified-drill` directory. The existing public
+exports and all live Arrow rows stayed in place. See the
+[published crossing screenshot checks](../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027).
+
 ### 1.2 Build a selective, repeatable import
 
 - [ ] Add a dry-run planner in Gerardus. Read a closed, consistent source copy. For each
