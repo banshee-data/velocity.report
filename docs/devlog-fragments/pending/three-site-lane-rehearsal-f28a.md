@@ -1,0 +1,1 @@
+- Verified [fifteen lane decisions and their recording windows](../../plans/lidar-arrow-lane-recovery-plan.md#three-more-isolated-lane-rehearsals) against isolated Arrow snapshots at three surveys.
