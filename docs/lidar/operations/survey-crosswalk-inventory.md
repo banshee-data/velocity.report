@@ -2297,6 +2297,55 @@ The Marina replay provides the reference for the shared display treatment. The p
 scenes and scoring use their pinned assets. Separate historic survey placement, observed
 paint and the simplified display pattern when recording a review.
 
+## Lane recovery and browser evidence on 1 January 2027
+
+The [field checklist](survey-fieldwork.md) records the remaining physical measurements at all
+31 named junctions. Use the approach ledger below for source context and saved revisions.
+
+Native `ListStreetUse` and site-frame GeoJSON agreed on the 27 public sites. Against
+`abc2b52586175d16d83d188249d0659842ff8d2c`, the readback found 132 of 137 public lane IDs
+absent from Arrow. The recovery package retains each missing lane's published geometry,
+placement identity and scope. The 80 scoped lanes carry 88 distinct feature intervals.
+Every interval matches its part on fingerprint and start. Thirty-seven interval starts fall
+300 or 330 ns before the named part's start. The recovery package preserves the original
+bounds and leaves their interpretation tied to the original playback clock.
+
+Thirty-six missing lane heads match ordered geometry and exported lane identity in native
+save receipts from 3rd–Folsom, Columbus–Broadway, Columbus–North Point and Embarcadero–Broadway.
+At Embarcadero–Broadway the original SQLite and WAL, read on a disposable copy, reproduce
+all 12 source revisions for the 10 lanes against retained native responses. The recovered
+rows agree on IDs, parents, vertices, tags, authors and timestamps. The 11 recorded edits
+also agree on notes and expected revision. The source has 9,536 unrelated observed-feature
+foreign-key findings. The edited lane table has none.
+
+The 1 January Arrow pilot cell copied from the successful `20270101T122046Z` snapshot
+matches its manifest (`b909fb945f71b99aef79652798b96cf9e98682b07f140fd3f0814a14b70ebcf8`).
+SQLite integrity and foreign-key checks passed. The cell contains five surface history
+rows at the pilot site and no lane history there. Native live readback returned the same
+three current crossings. Eight original proposal IDs used by the lane heads are absent from the snapshot. Their
+25 revisions refer to four lane fields. I recovered three from retained reducer inputs
+with the offline Gerardus uploader, reproducing the immutable field IDs and keeping
+the fourth from the Arrow snapshot. The two older recovered fields have 48,096 and
+41,077 cells. The full field used by the current proposal heads has 65,733 cells.
+The recovered fields and their input fingerprints are in the local evidence package.
+The trial restore is held on four original proposal profile blobs that the source cell
+references and the checked blob stores lack. Restore requires these exact profiles
+and a selective import that retains the three current crossings and original lane IDs.
+
+At Lombard–Laguna I checked all four saved spans in the public `2026-09-02T1758Z`
+recording at 310 s, overhead at 90° and oblique at 42°. Google 3D scenery was on, with
+normal occlusion. The north and east overlays were visible at both angles. The south
+and west near ends were partly concealed obliquely. The eight JPEGs and their digests
+are in the local `browser-evidence-20270102` review folder. The lane reconciliation,
+source chain check and verified pilot snapshot are in the neighbouring `lane-recovery-20270102`
+folder. Full export remains held where Arrow lacks the published lanes.
+
+At Embarcadero–Bryant I repeated the two views at 533 s. The browser showed all four
+northwest, eleven west and six southeast stripes with Google 3D scenery and normal
+occlusion. The six images and their digests are in the same local browser evidence
+folder. The two inland ends and the east waterfront access still need the measurements
+in the field checklist.
+
 ## Approach screen
 
 Directions indicate approach sides on the photo, with north up. **Visible** means paint

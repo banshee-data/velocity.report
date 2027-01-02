@@ -67,6 +67,8 @@ checkpoint. Use that list to advance. Do not spend a turn looking for the newer 
    `replay-time`, URL-encoded `crosswalk` ID and `crosswalk-view=overhead` then `oblique`.
    Check both ends, road height, kerbs and spacing with normal occlusion. Use **Show paint
    through scenery** only to diagnose a failure. Keep screenshots of both normal views.
+   If the browser returns JPEG bytes without a file, use the
+   [local screenshot receiver](#retaining-browser-screenshots).
 4. Record site, node, approach, span, recording and window, pose, source revisions, stripe
    count, evidence paths, separate save/readback/export/browser states and the next action.
    Record a supported absence separately from missing evidence. **Inspected** only records
@@ -78,3 +80,21 @@ checkpoint. Use that list to advance. Do not spend a turn looking for the newer 
 6. Checkpoint at each approach and before a budget stop. When no eligible work remains,
    report verified, pending and blocked counts with the remaining evidence needs. Never
    report an empty local queue as completed survey coverage.
+
+## Retaining browser screenshots
+
+Start the receiver with an existing directory on the attached LiDAR volume and the exact
+capture names for this review. The names are lower-case slugs, without file extensions.
+
+```sh
+python3 tools/s2-archive/survey-review-screenshots.py \
+  /Volumes/lidar/work/survey-browser-review north-overhead north-oblique
+```
+
+Use the browser's ordinary screenshot action after the replay, camera and scenery have
+settled. If the browser provides JPEG bytes only, open the receiver on the same machine at
+`http://127.0.0.1:18265/`. Select the capture name, fill **JPEG payload** with the base64 of
+the JPEG bytes and use **Save local screenshot**. The receiver reports the filename, size
+and SHA-256 and refuses to overwrite an earlier image. Verify the file and record its hash,
+recording, replay time, feature ID and view in the checkpoint. Keep the visible scenery
+attribution on the image. Close the receiver when the batch is done.
