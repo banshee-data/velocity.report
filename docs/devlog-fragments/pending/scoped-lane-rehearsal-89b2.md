@@ -1,1 +1,1 @@
-- Verified [nine recording-scoped lane restores](../../plans/lidar-arrow-lane-recovery-plan.md#nine-scoped-lanes-across-three-surveys) on isolated Arrow snapshots and retained their original windows.
+- Verified [ten recording-scoped lane restores](../../plans/lidar-arrow-lane-recovery-plan.md#ten-scoped-lanes-across-four-surveys) on isolated Arrow snapshots and retained their original windows.
