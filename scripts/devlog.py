@@ -136,6 +136,26 @@ def check_pr(base, body, maintenance):
         )
 
 
+def select_merged_pull(pulls, sha, repository, path):
+    """Prefer an exact merge commit already present in the checked-out main history."""
+    merged = [
+        p
+        for p in pulls
+        if p.get("merged_at")
+        and p["base"]["repo"]["full_name"] == repository
+    ]
+    # A stacked PR can retain its original base branch. An exact merge SHA
+    # identifies its introducing PR; consolidate() obtains sha from HEAD history,
+    # after checking that HEAD is an ancestor of origin/main.
+    exact = [p for p in merged if p.get("merge_commit_sha") == sha]
+    candidates = exact or [p for p in merged if p["base"]["ref"] == "main"]
+    if len(candidates) != 1:
+        raise ValueError(
+            f"{path}: expected one merged PR, found {len(candidates)}; resolve provenance before folding"
+        )
+    return candidates[0]
+
+
 def consolidate():
     if command("git", "status", "--porcelain"):
         raise ValueError("consolidation requires a clean checkout")
@@ -161,18 +181,7 @@ def consolidate():
                 f"repos/{{owner}}/{{repo}}/commits/{sha}/pulls?per_page=100",
             )
         )
-        pulls = [
-            p
-            for p in pulls
-            if p.get("merged_at")
-            and p["base"]["ref"] == "main"
-            and p["base"]["repo"]["full_name"] == repository
-        ]
-        if len(pulls) != 1:
-            raise ValueError(
-                f"{path}: expected one merged PR, found {len(pulls)}; resolve provenance before folding"
-            )
-        pull = pulls[0]
+        pull = select_merged_pull(pulls, sha, repository, path)
         records.append((pull["merged_at"], pull["number"], path, lines))
     if not records:
         print("No pending fragments")

@@ -107,6 +107,37 @@ class Fragments(unittest.TestCase):
                 devlog.check_pr(base, "<!-- devlog-skip: journal -->", False)
             devlog.check_pr(base, "", True)
 
+    def test_stacked_merge_provenance(self):
+        repo = "owner/repository"
+        sha = "introducing-commit"
+        path = Path(devlog.PENDING) / "change-ab12.md"
+
+        def pull(number, ref, commit, repository=repo, merged=True):
+            return {
+                "number": number,
+                "merged_at": "2026-11-10T00:01:00Z" if merged else None,
+                "merge_commit_sha": commit,
+                "base": {"ref": ref, "repo": {"full_name": repository}},
+            }
+
+        stacked = pull(42, "stacked-base", sha)
+        main = pull(43, "main", "later-merge")
+        self.assertEqual(devlog.select_merged_pull([stacked], sha, repo, path), stacked)
+        self.assertEqual(
+            devlog.select_merged_pull([main, stacked], sha, repo, path), stacked
+        )
+        self.assertEqual(devlog.select_merged_pull([main], sha, repo, path), main)
+        for candidates in [
+            [],
+            [pull(44, "stacked-base", "different-commit")],
+            [pull(44, "stacked-base", sha, "different/repository")],
+            [pull(44, "stacked-base", sha, merged=False)],
+            [stacked, pull(44, "other-stack", sha)],
+            [main, pull(44, "main", "different-commit")],
+        ]:
+            with self.subTest(candidates=candidates), self.assertRaises(ValueError):
+                devlog.select_merged_pull(candidates, sha, repo, path)
+
     def test_consolidation_provenance_atomicity_and_rerun(self):
         with checkout():
             path = Path(devlog.PENDING) / "change-ab12.md"
