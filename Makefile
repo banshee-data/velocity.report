@@ -1254,6 +1254,7 @@ PYTHON_TEST_PATHS = \
 	scripts/test_lidar_figure_sensitivity.py \
 	scripts/test_lidar_flip_cost.py \
 	scripts/test_lidar_jump_candidates.py \
+	scripts/test_lidar_pointpillars.py \
 	scripts/test_lidar_reference_speed.py \
 	scripts/test_lidar_track_defect_scan.py \
 	scripts/test_list_matrix_fields.py \
@@ -3217,6 +3218,11 @@ build-lidar-ego-track: ## Build the ego-track kinematics tool (speed, jerk, jitt
 
 # Offline harness builds are cached by commit outside the checkout.
 EXPERIMENT_TOOLS_DIR ?= $(CURDIR)/.tmp/experiment-tools
+
+.PHONY: build-lidar-pillars
+build-lidar-pillars: ## Build the offline PointPillars comparison driver
+	@mkdir -p "$(EXPERIMENT_TOOLS_DIR)"
+	go build -tags=pcap -ldflags "$(LDFLAGS)" -o "$(EXPERIMENT_TOOLS_DIR)/lidar-pillars" ./cmd/tools/lidar-pillars
 .PHONY: build-following-review
 build-following-review: ## Build the stamped operator following-review preparer
 	@mkdir -p "$(EXPERIMENT_TOOLS_DIR)"

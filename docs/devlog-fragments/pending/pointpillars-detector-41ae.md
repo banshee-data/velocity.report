@@ -1,0 +1,1 @@
+- [Compared offline PointPillars with native tracking](../../lidar/operations/pointpillars-traffic-trials.md#pointpillars-result-on-kirkham) on 771 scored Kirkham rotations. Reviewed matches fell from 90.0% to 48.9% and RMS speed changes rose 17.5% on shared transitions. Kept native defaults and recorded both missed truck speed checks.

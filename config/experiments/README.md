@@ -16,6 +16,15 @@ The unchanged [weekend baseline](weekend-following-baseline.json) also underpins
 [fresh calibration/window rerun](../../docs/lidar/operations/following-identity-rerun-2026-11.md)
 and the [three-site full-capture review](../../docs/lidar/operations/lifecycle-following-three-sites-2026-11.md).
 
+### Offline detector comparison
+
+Both [Kirkham arms](../../docs/lidar/operations/pointpillars-traffic-trials.md)
+reuse `association-student-t-only.json` without changing tuning keys.
+
+| Recipe                                  | Inputs and settings                                                                                                                                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [PointPillars](pointpillars/kirk0.json) | `capture_sha256`, `tuning`, `tuning_sha256`, `sensor`, `port`, `warmup_seconds`, `rotations`, `first_scored`, `split`, `split_sha256`, `ignore_objects`, detector `weights_sha256`, `score_min`, `nms_iou`, `max_boxes`, `max_pillars`, `points_per_pillar`, `threads` |
+
 ### Offline route measurements
 
 The [IMU-free drive study](../../docs/lidar/operations/route-facade-passes-2026-12.md) runs

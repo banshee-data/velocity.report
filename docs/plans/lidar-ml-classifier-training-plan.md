@@ -11,6 +11,13 @@ This plan establishes measured classification accuracy and compares explainable 
 
 ## Motivation
 
+The [PointPillars comparison](../lidar/operations/pointpillars-traffic-trials.md)
+found that a KITTI detector lost both truck speed checks and increased paired speed
+changes. Keep native detections for the next class-only test. Use the scorecard
+below on frozen tracks and preserve abstentions and truck confusions. The later
+[per-frame class measure](../../internal/lidar/perframeeval/class.go) covers the
+following gate on runs with solid-body evidence. The full scorecard remains open.
+
 The project has a standing rule that classification must stay explainable, and a
 standing question about whether that rule costs accuracy. Neither can be settled,
 because **nothing in the repository measures classification accuracy**. The

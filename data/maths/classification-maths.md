@@ -382,6 +382,6 @@ corrected in `references.bib`.
 | Caesar et al. (2020) | `Caesar2020`               | nuScenes: 32-class AV taxonomy; candidate for future learned classifier in L6                                     |
 | Fong et al. (2021)   | `Fong2021PanopticNuScenes` | Panoptic nuScenes: 32 raw → 16 eval LiDAR panoptic segmentation and tracking                                      |
 | Mei et al. (2022)    | `Mei2022Waymo`             | Waymo panoptic: 28 classes in `CameraSegmentation.Type` (north star); 22-type LiDAR subset in `Segmentation.Type` |
-| Lang et al. (2019)   | `Lang2019`                 | PointPillars: learned detector occupying the same architectural slot as our rule-based L6                         |
+| Lang et al. (2019)   | `Lang2019`                 | PointPillars supplies per-frame boxes at L4 and potential class evidence for L6 after association                 |
 
 Full BibTeX entries: [data/maths/references.bib](references.bib)

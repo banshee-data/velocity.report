@@ -456,7 +456,10 @@ packages define that boundary; the reference driver is not a runtime dependency.
 
 **Our approach:** Rule-based feature accumulation from confirmed tracks; classification by dimensional/kinematic heuristics (size, speed profile, aspect ratio). Local classes: `car`, `pedestrian`, `cyclist`, `bird`, `other`. AV taxonomy mapping as an export concern (see [classification-maths.md §11](../../../data/maths/classification-maths.md) for the three-way mapping).
 
-**Literature context:** Our current classifier is heuristic rather than learned, occupying the same architectural slot as deep-learning detectors (PointPillars, CenterPoint) but with deterministic rules suited to our privacy-first, edge-compute constraints.
+**Literature context:** The rule-based classifier reads track histories. A learned
+detector such as PointPillars reads points and supplies per-frame boxes at L4.
+Associating its scores with tracks would give L6 an additional source of class evidence.
+The [PointPillars comparison](../operations/pointpillars-traffic-trials.md) separates those tests.
 
 | Reference                                                          | Relevance                                                                                                                                                      |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -475,7 +478,7 @@ packages define that boundary; the reference driver is not a runtime dependency.
 
 | Reference                           | Relevance                                                                                                                                                 |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lang et al. (2019): PointPillars    | Point-pillar feature extraction as an alternative feature representation; could replace our hand-crafted 13 features                                      |
+| Lang et al. (2019): PointPillars    | Per-frame class scores from encoded point clouds could supplement the track features once matched to L5 tracks                                            |
 | Geiger et al. (2012): KITTI         | Training and evaluation benchmark; our classification rules were calibrated against KITTI class definitions                                               |
 | Caesar et al. (2020): nuScenes      | 23-class taxonomy and large-scale labelled dataset; primary target for future learned classifier training                                                 |
 | Behley et al. (2019): SemanticKITTI | 19 eval-class point-level semantic segmentation; see [classification-maths.md §11](../../../data/maths/classification-maths.md) for the three-way mapping |
@@ -561,7 +564,7 @@ These capabilities might emerge in the future. They would extend existing layers
 
 | Concept                                            | Likely home   | Rationale                                                                                                |
 | -------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Deep-learning detector (PointPillars, CenterPoint) | L4 or L6      | Replaces heuristic clustering/classification; same architectural slot                                    |
+| Deep-learning detector (PointPillars, CenterPoint) | L4 and L6     | Proposes detections at L4 and supplies class evidence to L6                                              |
 | SLAM / ego-motion (mobile sensor)                  | L2–L3         | Frame motion compensation and grid update in ego-moving frame                                            |
 | Radar speed annotation                             | L5, L6, or L7 | See [§ Multi-modality: radar + LiDAR](#multi-modality-radar--lidar) — open tradeoff with current sensors |
 | Predictive trajectory (motion forecasting)         | L5 or L7      | Extends track state with predicted future positions                                                      |
