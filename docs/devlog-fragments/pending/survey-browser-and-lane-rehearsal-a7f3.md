@@ -1,0 +1,1 @@
+- Retained paired browser views for [all 24 published crossing spans](../../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027) and [verified the ten-lane Embarcadero–Broadway recovery on an isolated Arrow copy](../../plans/lidar-arrow-lane-recovery-plan.md#embarcaderobroadway-offline-recovery-on-2-january-2027).
