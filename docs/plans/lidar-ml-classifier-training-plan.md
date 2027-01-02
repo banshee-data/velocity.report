@@ -11,6 +11,13 @@ This plan establishes measured classification accuracy and compares explainable 
 
 ## Motivation
 
+The [PointPillars comparison](../lidar/operations/pointpillars-traffic-trials.md)
+sets a separate baseline for a detector that reads complete rotations. Its class-only
+test can reuse the scorecard below on frozen tracks. Its position and detection tests
+also change the inputs to L5 and need passage and speed checks. The later
+[per-frame class measure](../../internal/lidar/perframeeval/class.go) covers the
+following gate on runs with solid-body evidence. The full scorecard remains open.
+
 The project has a standing rule that classification must stay explainable, and a
 standing question about whether that rule costs accuracy. Neither can be settled,
 because **nothing in the repository measures classification accuracy**. The
