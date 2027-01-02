@@ -1,6 +1,6 @@
 # Field checks for the street surveys
 
-Use this checklist with the [crosswalk inventory](survey-crosswalk-inventory.md). It identifies the measurements that the retained survey evidence leaves open across 29 surveys and 31 named junctions. Dated first-party as-built surveys or an independent retained recording can close a check when they show the same physical control or paint end at the relevant date.
+Use this checklist with the [crosswalk inventory](survey-crosswalk-inventory.md). It identifies the measurements that the retained survey evidence leaves open across 29 surveys and 31 named junctions. Dated first-party measurements or an independent retained recording can close a check when they show the same physical control or paint end at the relevant date.
 
 ## What to bring back
 

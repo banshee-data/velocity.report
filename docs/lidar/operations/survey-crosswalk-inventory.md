@@ -2327,7 +2327,7 @@ from the snapshot. Their current proposal revisions reference `sha256:4f6aea29e1
 which survives in the original source. Earlier proposal revisions also name
 `sha256:c355af1e2e005e62a9ae487266f7221186f53e125236dff60e79a4fe054b10c0` and
 `sha256:cae54fb94ebdc5b8b1e0119b5801bf843ac191759c2b576b736131a7a5236c7b`,
-missing from both checked copies. The pilot awaits a complete evidence chain and a
+missing from the two checked copies and six other local cell archives. The pilot awaits a complete evidence chain and a
 selective restore that preserves the current crossings and the original lane IDs.
 
 At Lombard–Laguna I checked all four saved spans in the public `2026-09-02T1758Z`
@@ -2337,6 +2337,12 @@ and west near ends were partly concealed obliquely. The eight JPEGs and their di
 are in the local `browser-evidence-20270102` review folder. The lane reconciliation,
 source chain check and verified pilot snapshot are in the neighbouring `lane-recovery-20270102`
 folder. Full export remains held where Arrow lacks the published lanes.
+
+At Embarcadero–Bryant I repeated the two views at 533 s. The browser showed all four
+northwest, eleven west and six southeast stripes with Google 3D scenery and normal
+occlusion. The six images and their digests are in the same local browser evidence
+folder. The two inland ends and the east waterfront access still need the measurements
+in the field checklist.
 
 ## Approach screen
 
