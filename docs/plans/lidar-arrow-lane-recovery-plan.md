@@ -135,6 +135,140 @@ are retained as `drill-receipt.json` and its referenced files under the attached
 exports and all live Arrow rows stayed in place. See the
 [published crossing screenshot checks](../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027).
 
+#### Twenty-four scoped lanes across seven surveys
+
+The early December store contains the original rows and proposal histories for two reviewed
+3rd–Folsom lanes and one Columbus–North Point lane. Their author, time, tags and every native
+vertex matched the saved review responses. Arrow snapshot
+`20270101T122046Z-snapshot-8ba93b3a3425` contains both original whole-run lane fields. The
+two cells passed SQLite integrity and foreign-key checks, and both cell hashes matched the
+snapshot manifest. The field-cell blobs also matched their stored content hashes.
+
+In disposable copies of those cells, the pilot imported the three original lane rows and their
+three proposal rows. Repeating the import added no rows. Native Gerardus `ListStreetUse`
+returned both 3rd–Folsom heads and the North Point head. The existing two North Point crossing
+surfaces stayed in the snapshot. Using the published registration and recording headers, the
+window-retention function reproduced all three original half-open intervals exactly, including
+the recording hashes and nanosecond bounds. The scoped rehearsal did not reopen the site in
+VelocityVisualiser or build a complete scene export.
+
+Six scoped Columbus–Broadway lane rows and their proposals match the retained review responses.
+Their two field records were recovered from the write-ahead log of the earlier focus database.
+Both field-cell blob hashes and both complete field IDs matched. Their registration record
+also exists in the frozen Arrow cell. A separate rehearsal imported the two field rows, six
+proposal rows and six lane rows. A second application added zero rows. Native Gerardus returned
+all six heads, and window retention reproduced their six original recording-bound intervals.
+The source database and its matching log were copied and hashed before inspection.
+
+For 1st–Mission, the original database and matching write-ahead log contain the native lane
+row, two proposal revisions and the original mutation response. Both field blobs matched their
+content IDs. On the isolated snapshot, one field already existed with the same content and a
+different upload time. The rehearsal preserved the destination time and imported the second
+field, both proposal revisions and the lane row. A repeated application added no rows. Native
+Gerardus returned the lane head and the exporter retained its original recording-bound window.
+The physically held placement remains open. The copied source pair and isolated proof are in
+`first-mission-original` and `first-mission-scoped-rehearsal` under the same evidence root.
+
+At Broadway–Franklin, five native lane rows matched the published directed geometry and
+identity properties. The original database and write-ahead log contain the five mutation
+responses and ten proposal revisions. Both field blobs and all ten proposal profile blobs
+matched their content IDs. The isolated destination retained its existing equivalent field,
+imported the second field, the ten proposal revisions and five lane rows. A repeat added no
+rows. Native Gerardus returned all five lane heads, and the window-retention check preserved
+all five published recording intervals. The source pair and the isolated proof are retained
+in `broadway-franklin-original` and `broadway-franklin-scoped-rehearsal` under the same
+evidence root. The comparison does not qualify the survey placement.
+
+At Lombard–Broderick, five lane rows match the published directed geometry and identity.
+The source database and matching write-ahead log contain the original five mutation responses,
+ten proposal revisions and two fields. The field and proposal profile blobs matched their
+content IDs. The isolated destination kept its existing equivalent field, imported the second
+field, ten proposal revisions and five lane rows, and retained the existing crossing surface.
+Repeating the import added no rows. Gerardus returned all five heads, and the window-retention
+check preserved all five recording intervals. The source and proof are retained in
+`lombard-broderick-original` and `lombard-broderick-scoped-rehearsal` under the same evidence
+root. The separate placement and frontage checks remain open.
+
+At Bush–Powell, four lane rows match the published geometry and identity. The original
+database and matching write-ahead log contain four mutation responses, eight proposal
+revisions and two fields. All field and proposal profile blobs matched their content IDs.
+The isolated destination retained its existing equivalent field, imported the second field,
+eight proposal revisions and four lane rows. A repeat added no rows. Native Gerardus returned
+all four heads and the window-retention check preserved their four recording intervals. The
+source and proof are retained in `bush-powell-original` and `bush-powell-scoped-rehearsal`
+under the same evidence root. The survey placement and physical approach checks remain open.
+
+The other unscoped rows still need their proposal histories. One Columbus–Broadway receipt
+does not match the current published geometry and remains unresolved.
+
+The frozen cell hashes, copied field blobs, source chain, isolated native readbacks, exact
+window checks and test scripts are retained under `lane-recovery-20270102/scoped-lane-rehearsal`
+on the attached LiDAR volume. The Columbus–Broadway evidence is in the adjacent
+`columbus-broadway-scoped-rehearsal` directory. The live service and public scenes were unchanged. The production
+importer, independent restore drill and full export checks remain required.
+
+The following SHA-256 digests identify the local rehearsal receipts. Each receipt lists the
+hashes of its staged database, source comparison, native readback, window proof and referenced
+blobs. The paths are relative to `work/survey-registration-review-20261214/lane-recovery-20270102`
+on the attached LiDAR volume.
+
+| Rehearsal receipt                                 | SHA-256                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| `first-mission-scoped-rehearsal/receipt.json`     | `8d5504f7f5bc3957c0ce2fd542ae5f100fc79335c9454bc5b3c6457002b0ac19` |
+| `scoped-lane-rehearsal/receipt.json`              | `4f7bf4a99360b061ffcee62b896dda1180f7219d2ac5e5ff8a323e2b43e8cefa` |
+| `columbus-broadway-scoped-rehearsal/receipt.json` | `0a7c1849f8379429d746206480271f52591ef620631065bdd546015ece22ce80` |
+| `broadway-franklin-scoped-rehearsal/receipt.json` | `53847046e28d2218e4e20d213af0f04c7e8175c6dded5dda812b25b40141052e` |
+| `bush-powell-scoped-rehearsal/receipt.json`       | `e128683362307a34b256cd47d4a102d16467649e2a478230b8505b5c70db25fd` |
+| `lombard-broderick-scoped-rehearsal/receipt.json` | `3d62c3ff843d2029106c9548fd39c4caf1e5346cfd7c9bbe83cfec3e87474262` |
+
+#### Early native rows across the public corpus
+
+The December isolated store contains 67 original lane feature IDs that are missing on the
+current Arrow readback. For each archived current head, project the native vertices with the
+published sensor-to-site placement and compare the directed line at export precision and the
+lane identity properties. Fifty-four heads match across 20 sites. Every matching public path
+has a reviewed window. The twenty-four rehearsed above are included in that count. The remaining 13
+heads differ in geometry or lane identity and need their later revisions investigated.
+
+| Survey                | Archived IDs | Match public lane | Differ |
+| --------------------- | -----------: | ----------------: | -----: |
+| 1st-mission           |            1 |                 1 |      0 |
+| 3rd-folsom            |            2 |                 2 |      0 |
+| broadway-franklin     |            5 |                 5 |      0 |
+| bush-powell           |            4 |                 4 |      0 |
+| california-leon-baker |            2 |                 2 |      0 |
+| columbus-broadway     |            6 |                 6 |      0 |
+| columbus-north-point  |            1 |                 1 |      0 |
+| embarcadero-bay       |            1 |                 1 |      0 |
+| embarcadero-broadway  |            1 |                 0 |      1 |
+| embarcadero-bryant    |            2 |                 2 |      0 |
+| embarcadero-folsom    |            3 |                 3 |      0 |
+| franklin-mcallister   |            6 |                 6 |      0 |
+| fulton-divisadero     |            6 |                 6 |      0 |
+| haight-divisadero     |            1 |                 1 |      0 |
+| howard-6th            |            1 |                 1 |      0 |
+| hyde-ofarrell         |            1 |                 1 |      0 |
+| laguna-eddy           |            1 |                 1 |      0 |
+| lombard-broderick     |            5 |                 5 |      0 |
+| lombard-laguna        |            8 |                 0 |      8 |
+| marina-broderick      |            3 |                 0 |      3 |
+| marina-webster-beach  |            2 |                 2 |      0 |
+| pierce-haight         |            2 |                 2 |      0 |
+| van-ness-sacramento   |            3 |                 2 |      1 |
+
+The current Gerardus `GetLaneField` response includes all archived proposal field IDs for
+44 of the matching lanes across 17 sites. This is a current aggregate-field identity check.
+It does not establish that every historical proposal revision or field blob can be restored.
+The six Columbus–Broadway candidates and four other lanes have different current aggregate
+field IDs. The separate Columbus–Broadway rehearsal recovered its original field records.
+
+A matching line and ID do not establish an approval history. Each remaining candidate needs
+its native decision chain, proposal dependencies, accepted registration, original recording
+scope and destination conflict checks before import. Recovered paths are not yet available on
+Arrow. The per-feature comparison, source database hashes and verification scripts are retained
+in `lane-recovery-20270102/early-archive-geometry.json` and adjacent files on the attached
+LiDAR volume.
+
 ### 1.2 Build a selective, repeatable import
 
 - [ ] Add a dry-run planner in Gerardus. Read a closed, consistent source copy. For each
