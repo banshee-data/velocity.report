@@ -1,0 +1,1 @@
+- Built an [offline PointPillars comparison](../../lidar/operations/pointpillars-traffic-trials.md#running-the-offline-detector) on full Pandar40P rotations. Reused the native tracker and evaluator and added paired speed steps to separate changes in tracking coverage from changes in filtered speed.

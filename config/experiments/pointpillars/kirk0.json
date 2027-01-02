@@ -1,0 +1,22 @@
+{
+  "capture_sha256": "sha256:2864ebde38e736b496d33361e9bcdc9246aa5147459ec48aee0f8f11f1f58b9a",
+  "tuning": "config/experiments/association-student-t-only.json",
+  "tuning_sha256": "sha256:4d1908656b71bb3ac37e8c6a98fd4b6c8e442f1ff80697c374540636bf0da6d6",
+  "sensor": "hesai-pandar40p",
+  "port": 2369,
+  "warmup_seconds": 6,
+  "rotations": 832,
+  "first_scored": 61,
+  "split": "kirk0-tuning",
+  "split_sha256": "sha256:ff085f201203be5cd0bd24f11498cb21f690de7efed27c78cf8aac73ab5bc6d5",
+  "ignore_objects": ["obj_788622b5"],
+  "detector": {
+    "weights_sha256": "sha256:053113b0c99a36191f9eccc8ceade76856ec7b39d4e374bc3737d501c67debb6",
+    "score_min": 0.3,
+    "nms_iou": 0.01,
+    "max_boxes": 500,
+    "max_pillars": 40000,
+    "points_per_pillar": 32,
+    "threads": 3
+  }
+}

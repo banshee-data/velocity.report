@@ -4,7 +4,7 @@ Test PointPillars first as a second reader of complete LiDAR rotations. Keep the
 tracker, score class evidence on unchanged tracks, then test whether changing the measured
 position or separating adjacent vehicles earns the cost of inference.
 
-- **Status:** Four classical controls measured on Kirkham. Learned arms proposed. No model ran and no default changed.
+- **Status:** Four classical controls measured on Kirkham. The offline detector comparison is implemented. Production defaults are unchanged.
 - **Experiments:** [Kirkham controls](../../../data/experiments/l4clus/l4clus0013.md) and [detector comparison](../../../data/experiments/l4clus/l4clus0014.md).
 - **Scope:** Single fixed Pandar40P first. Motion and simultaneous sensors require separate evidence.
 
@@ -30,7 +30,7 @@ is the sole gain.
 flowchart TD
     F["L1 and L2 · timed Pandar returns per rotation"] --> G["L3 · background and foreground mask"]
     G --> D["L4 · height band, XY DBSCAN, visible support"]
-    F -. proposed full scan .-> P["PointPillars · boxes and class scores"]
+    F -. offline full scan .-> P["PointPillars · boxes and class scores"]
     D --> O["Frozen L4 observations"]
     O --> T["L5 · assignment, filter and box model"]
     T --> C["L6 · rules on track history"]
@@ -217,6 +217,96 @@ before attributing the truck errors to detection.
   The reference uses independent fits to the same returns. It cannot establish absolute
   accuracy against an external instrument.
 
+## Running the offline detector
+
+The [Go driver](../../../cmd/tools/lidar-pillars/main.go) has two phases around one
+[Python worker](../../../scripts/lidar_pointpillars.py). The
+[recipe](../../../config/experiments/pointpillars/kirk0.json) binds both arms to the same
+capture, native tuning, window and development split. The server, Pi binary, database
+schema and web export are unchanged.
+
+1. **Export.** Run the native pipeline once through `replayeval`. Its frame tap reads
+   every L2 return before any mask selection, including warm-up. Save ordered little-endian
+   float32 XYZI and an index with ordinal, timestamp, payload SHA-256 and the native
+   confirmed estimates with an accepted measurement. Keep the original capture for
+   packet, channel and firing-time provenance. The local cache is disposable given the
+   capture and the exact exporter.
+2. **Detect.** The worker checks the checkpoint, model configuration and rotation bytes.
+   It uses the [converted KITTI PointPillars weights](https://huggingface.co/torch-pointcloud/pointpillars.kitti.openpcdet/tree/749c705d349afa50037f1baa86a42236a437142d)
+   and the [torch-pointcloud implementation](https://pypi.org/project/torch-pointcloud/0.0.23/).
+   The card lists Apache 2.0. Acquire the weights separately and check the applicable
+   terms before any distribution.
+3. **Compare.** The [scorer](../../../cmd/tools/lidar-pillars/score.go) joins each
+   prediction to its exact rotation, including the warm-up. Missing inference, a changed
+   digest, an extra row or a timestamp mismatch invalidates the run. A successful empty
+   array advances the tracker once with no detections. Score only the named tuning episode,
+   requiring every scoring timestamp to equal its reviewed frame timestamp. The two
+   arms share the repository's online observation rule and
+   [per-frame evaluator](../../../internal/lidar/perframeeval/score.go).
+
+### Transfer assumptions
+
+Use sensor X as the forward direction of the first view. A half turn about Z maps
+negative X into a second forward view. X equal to zero belongs to the first view.
+Both views have a 69.12 m depth, a ±39.68 m lateral limit and a vertical interval
+[−3, 1) m. These two crops can split a vehicle on the seam. They also omit distant
+and high returns. No tilt, ground height, intensity calibration or deskew was fitted.
+In particular, the first rotation's close negative-X road returns sit around −2.2 m
+in sensor Z. KITTI's car anchor bottom is −1.78 m. This difference motivates testing
+a measured road transform on separate development data.
+
+Scale intensity by 1/255. Fill 0.16 × 0.16 × 4 m pillars in input order, with 32
+returns per pillar and 40,000 pillars per view. Use the model's pillar encoder,
+backbone, three-class head and box decoder in evaluation mode at float32 precision.
+Keep scores ≥ 0.30. Rotate boxes back, wrap yaw to [−π, π) and suppress duplicates
+jointly by rotated bird's-eye IoU above 0.01, across classes, up to 500 boxes.
+The box has a centre XYZ, length, width, height and heading in radians. The count
+of returns inside it measures geometric support and can include road points or
+points inside another box. It provides no exclusive membership.
+
+D sends these centres and extents to a fresh L5 tracker with A's tuning, including
+Student-t association. It selects `obb_centre_v1` and uses rotation start as the
+measurement time. A uses its native cluster mean and cluster acquisition time. Thus D
+tests a whole replacement including timing and viewpoint effects. There is no DBSCAN
+fallback or detector-class feedback to the filter. The class audit takes the highest
+score of the proposal associated to the matched track on that frame. A truck or bus
+has no exact KITTI class. This audit cannot establish an improvement over L6.
+
+### Reproduction
+
+Start at the repository root. Use a development machine with libpcap, the
+[eligibility environment](labelling-workspace.md#development-eligibility) configured
+and the same verified PCAP, pack, split and physical reference revision as the
+[controls](#reproducing-the-screen). Set `PCAP`, `PACK`, `SPLIT` and `REFERENCES` to
+those inputs. Set `MODEL` to a local directory and `RUN` to a fresh path on the evidence
+volume. Keep all generated files outside Git. The two model files are `config.json`
+and `model.safetensors` from the pinned revision above. The worker checks their hashes
+before loading weights.
+
+```bash
+make build-lidar-pillars
+driver=.tmp/experiment-tools/lidar-pillars
+"$driver" -pcap "$PCAP" -run "$RUN" export
+
+python3.12 -m venv "$RUN/env"
+py="$RUN/env/bin/python"
+"$py" -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.9.1+cpu'
+"$py" -m pip install torch-pointcloud==0.0.23 torch-geometric==2.8.0 \
+  numpy==2.5.5 safetensors==0.7.0 cloudpickle
+"$py" scripts/lidar_pointpillars.py --model "$MODEL" --run "$RUN"
+"$driver" -pcap "$PCAP" -run "$RUN" -pack "$PACK" -split "$SPLIT" score
+for arm in native pillars
+do
+  "$py" scripts/lidar_reference_speed.py "$REFERENCES" "$RUN/comparison/$arm.csv"
+done
+```
+
+Read `comparison/scores.json` for the match, identity, speed and timing summaries.
+To check tracker repeatability, export to another fresh path and reuse the completed
+`detections.jsonl` there after checking both rotation indexes. Compare both CSV files
+and the summary with the first run. This repeats association and scoring. It leaves
+neural inference repeatability as a separate check.
+
 ## How the detector would fit
 
 [Lang et al. (CVPR 2019)](https://arxiv.org/abs/1812.05784) group points into vertical
@@ -284,9 +374,9 @@ and provenance. Recompute neither speed nor identity from a decimated browser tr
 
 ## Paired experiments to run next
 
-These are proposed controls. The current strict tuning loader has no PointPillars engine.
-Keep A fixed and add each learned option only with a tested adapter. Resist combining
-class evidence, position and association changes in the same first comparison.
+The offline pilot covers the shadow export and D on one development capture. The strict
+server tuning loader has no PointPillars engine.
+Keep A fixed when testing the remaining interventions separately.
 
 | Test against A    | One intervention                                                                                                                  | Primary comparison                                                                                     | What must hold                                                                               |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
