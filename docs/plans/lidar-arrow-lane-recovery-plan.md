@@ -169,6 +169,48 @@ on the attached LiDAR volume. The Columbus–Broadway evidence is in the adjacen
 `columbus-broadway-scoped-rehearsal` directory. The live service and public scenes were unchanged. The production
 importer, independent restore drill and full export checks remain required.
 
+#### Early native rows across the public corpus
+
+The December isolated store contains 67 original lane feature IDs that are missing on the
+current Arrow readback. For each archived current head, project the native vertices with the
+published sensor-to-site placement and compare the directed line at export precision and the
+lane identity properties. Fifty-four heads match across 20 sites. Every matching public path
+has a reviewed window. The nine rehearsed above are included in that count. The remaining 13
+heads differ in geometry or lane identity and need their later revisions investigated.
+
+| Survey                | Archived IDs | Match public lane | Differ |
+| --------------------- | -----------: | ----------------: | -----: |
+| 1st-mission           |            1 |                 1 |      0 |
+| 3rd-folsom            |            2 |                 2 |      0 |
+| broadway-franklin     |            5 |                 5 |      0 |
+| bush-powell           |            4 |                 4 |      0 |
+| california-leon-baker |            2 |                 2 |      0 |
+| columbus-broadway     |            6 |                 6 |      0 |
+| columbus-north-point  |            1 |                 1 |      0 |
+| embarcadero-bay       |            1 |                 1 |      0 |
+| embarcadero-broadway  |            1 |                 0 |      1 |
+| embarcadero-bryant    |            2 |                 2 |      0 |
+| embarcadero-folsom    |            3 |                 3 |      0 |
+| franklin-mcallister   |            6 |                 6 |      0 |
+| fulton-divisadero     |            6 |                 6 |      0 |
+| haight-divisadero     |            1 |                 1 |      0 |
+| howard-6th            |            1 |                 1 |      0 |
+| hyde-ofarrell         |            1 |                 1 |      0 |
+| laguna-eddy           |            1 |                 1 |      0 |
+| lombard-broderick     |            5 |                 5 |      0 |
+| lombard-laguna        |            8 |                 0 |      8 |
+| marina-broderick      |            3 |                 0 |      3 |
+| marina-webster-beach  |            2 |                 2 |      0 |
+| pierce-haight         |            2 |                 2 |      0 |
+| van-ness-sacramento   |            3 |                 2 |      1 |
+
+A matching line and ID do not establish an approval history. Each remaining candidate needs
+its native decision chain, proposal dependencies, accepted registration, original recording
+scope and destination conflict checks before import. Recovered paths are not yet available on
+Arrow. The per-feature comparison, source database hashes and verification scripts are retained
+in `lane-recovery-20270102/early-archive-geometry.json` and adjacent files on the attached
+LiDAR volume.
+
 ### 1.2 Build a selective, repeatable import
 
 - [ ] Add a dry-run planner in Gerardus. Read a closed, consistent source copy. For each
