@@ -1,6 +1,7 @@
 """Journal fragments must survive parallel PRs and deterministic consolidation."""
 
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -135,8 +136,54 @@ class Fragments(unittest.TestCase):
             [stacked, pull(44, "other-stack", sha)],
             [main, pull(44, "main", "different-commit")],
         ]:
-            with self.subTest(candidates=candidates), self.assertRaises(ValueError):
+            with (
+                self.subTest(candidates=candidates),
+                patch.object(devlog, "verified_merge_hint", return_value=None),
+                self.assertRaises(ValueError),
+            ):
                 devlog.select_merged_pull(candidates, sha, repo, path)
+
+    def test_missing_index_verified_hint(self):
+        sha = "introducing-commit"
+        repository = "owner/repository"
+        path = Path(devlog.PENDING) / "change-ab12.md"
+        record = {
+            "number": 42,
+            "merged_at": "2026-11-10T00:01:00Z",
+            "merge_commit_sha": sha,
+            "base": {"ref": "main", "repo": {"full_name": repository}},
+        }
+        with patch.object(
+            devlog, "command", side_effect=["Squashed change (#42)", json.dumps(record)]
+        ) as lookup:
+            self.assertEqual(
+                devlog.select_merged_pull([], sha, repository, path), record
+            )
+            self.assertEqual(lookup.call_count, 2)
+        for invalid in [
+            {**record, "number": 43},
+            {**record, "merge_commit_sha": "unrelated-commit"},
+            {**record, "merged_at": None},
+            {**record, "base": {"ref": "main", "repo": {"full_name": "other/repo"}}},
+        ]:
+            with (
+                self.subTest(invalid=invalid),
+                patch.object(
+                    devlog,
+                    "command",
+                    side_effect=["Squashed change (#42)", json.dumps(invalid)],
+                ),
+                self.assertRaises(ValueError),
+            ):
+                devlog.select_merged_pull([], sha, repository, path)
+        with patch.object(devlog, "command", return_value="No PR suffix") as lookup:
+            with self.assertRaises(ValueError):
+                devlog.select_merged_pull([], sha, repository, path)
+            self.assertEqual(lookup.call_count, 1)
+        with patch.object(devlog, "verified_merge_hint") as lookup:
+            with self.assertRaises(ValueError):
+                devlog.select_merged_pull([record, record], sha, repository, path)
+            lookup.assert_not_called()
 
     def test_consolidation_provenance_atomicity_and_rerun(self):
         with checkout():

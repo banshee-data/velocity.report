@@ -39,7 +39,9 @@ The helper finds each fragment's introducing commit and its merged PR through Gi
 It uses the UTC merge date, adds the PR number, adjusts relative inline links, and inserts bullets
 under one daily heading. For stacked PRs, an exact merge commit in the checked-out main history
 identifies the introducing PR, even if GitHub retains its original base branch. Existing headings
-retain their titles; new days use “Engineering updates”.
+retain their titles; new days use “Engineering updates”. If the commit-to-PR index has no match,
+a squash commit's PR-number suffix is only a lookup hint; the PR record must independently confirm
+the exact merge SHA, number, repository and merge date.
 It preserves reviewed wording and historical entries. It stops before writing if provenance is
 missing or ambiguous, including direct pushes with no associated PR. Resolve these cases in a
 maintenance PR; do not guess dates or PR numbers.
