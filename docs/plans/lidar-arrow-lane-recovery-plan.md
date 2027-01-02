@@ -198,6 +198,19 @@ on the attached LiDAR volume. The Columbus–Broadway evidence is in the adjacen
 `columbus-broadway-scoped-rehearsal` directory. The live service and public scenes were unchanged. The production
 importer, independent restore drill and full export checks remain required.
 
+The following SHA-256 digests identify the local rehearsal receipts. Each receipt lists the
+hashes of its staged database, source comparison, native readback, window proof and referenced
+blobs. The paths are relative to `work/survey-registration-review-20261214/lane-recovery-20270102`
+on the attached LiDAR volume.
+
+| Rehearsal receipt                                 | SHA-256                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| `first-mission-scoped-rehearsal/receipt.json`     | `8d5504f7f5bc3957c0ce2fd542ae5f100fc79335c9454bc5b3c6457002b0ac19` |
+| `scoped-lane-rehearsal/receipt.json`              | `4f7bf4a99360b061ffcee62b896dda1180f7219d2ac5e5ff8a323e2b43e8cefa` |
+| `columbus-broadway-scoped-rehearsal/receipt.json` | `0a7c1849f8379429d746206480271f52591ef620631065bdd546015ece22ce80` |
+| `broadway-franklin-scoped-rehearsal/receipt.json` | `53847046e28d2218e4e20d213af0f04c7e8175c6dded5dda812b25b40141052e` |
+| `lombard-broderick-scoped-rehearsal/receipt.json` | `3d62c3ff843d2029106c9548fd39c4caf1e5346cfd7c9bbe83cfec3e87474262` |
+
 #### Early native rows across the public corpus
 
 The December isolated store contains 67 original lane feature IDs that are missing on the
