@@ -1574,8 +1574,11 @@ def check_reference_replacement(assets, candidate):
                 not previous.get("site") or previous["site"] != candidate.get("site")
             ):
                 raise ValueError("different survey")
+            if protected:
+                lane_placement(previous)
+                lane_placement(candidate)
             frame_changed = protected and (
-                lane_placement(previous) != lane_placement(candidate)
+                previous.get("placement") != candidate.get("placement")
                 or any(
                     previous.get(key) != candidate.get(key)
                     for key in (
@@ -1656,7 +1659,7 @@ def check_placement_replacement(assets, candidate):
             not record.get("record_id") or any(key not in placement for key in keys)
         ):
             raise ValueError("incomplete placed sidecar")
-        return (record.get("record_id"), *(placement.get(key) for key in keys))
+        return (record, *(placement.get(key) for key in keys))
 
     try:
         previous = json.loads(path.read_bytes())

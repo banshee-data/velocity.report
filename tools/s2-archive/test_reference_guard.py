@@ -30,6 +30,9 @@ def scene():
             "sensor_frame_id": "sensor/a",
             "heading_deg": 10,
             "up_sensor": [0, 0, 1],
+            "model_id": "model-a",
+            "bundle_id": "bundle-a",
+            "check": {"passed": True, "samples": 50},
         },
         "features": [
             {"id": "wall-a", "properties": {"layer": "wall_surfaces"}},
@@ -56,7 +59,16 @@ def placed():
         "export": "placement",
         "site": "test-junction",
         "state": "placed",
-        "record": {"record_id": "pose-a"},
+        "record": {
+            "record_id": "pose-a",
+            "registration_state": "accepted",
+            "pose_source": "icp",
+            "model_id": "model-a",
+            "bundle_id": "bundle-a",
+            "reviewed_at": "2026-01-01T00:00:00Z",
+            "sigma_horizontal_m": 0.1,
+            "check": {"passed": True, "samples": 50},
+        },
         "frames": {"sensor": {"frame_id": "sensor/a"}, "site": {"frame_id": "site/a"}},
         "matrix_layout": "row-major",
         "sensor_to_site": {"matrix": deepcopy(matrix)},
@@ -134,6 +146,9 @@ class ReferenceReplacementTest(unittest.TestCase):
             "sensor_frame_id",
             "heading_deg",
             "up_sensor",
+            "model_id",
+            "bundle_id",
+            "check",
             "units",
             "crs",
             "vertical_reference",
@@ -187,6 +202,27 @@ class ReferenceReplacementTest(unittest.TestCase):
                 sv.write_placement(missing, root)
             self.assertEqual(path.read_bytes(), before)
 
+    def test_sidecar_provenance_cannot_change_under_the_same_record_id(self):
+        for key in (
+            "registration_state",
+            "pose_source",
+            "model_id",
+            "bundle_id",
+            "reviewed_at",
+            "sigma_horizontal_m",
+            "check",
+        ):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as root:
+                path = Path(sv.write_placement(placed(), root))
+                before = path.read_bytes()
+                changed = deepcopy(placed())
+                changed["record"][key] = "changed"
+                with self.assertRaisesRegex(
+                    RuntimeError, "refusing to replace published placement"
+                ):
+                    sv.write_placement(changed, root)
+                self.assertEqual(path.read_bytes(), before)
+
     def test_placement_is_protected_even_without_a_vectors_file(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(sv.write_placement(placed(), root))
@@ -200,7 +236,7 @@ class ReferenceReplacementTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before)
 
     def test_staged_swap_refuses_changed_or_absent_placement(self):
-        for mode in ("changed", "absent"):
+        for mode in ("changed", "provenance", "absent"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as root:
                 live, new = Path(root) / "live", Path(root) / "new"
                 path = Path(sv.write_collection(scene(), live))
@@ -210,9 +246,12 @@ class ReferenceReplacementTest(unittest.TestCase):
                     placement_path.read_bytes(),
                 )
                 sv.write_collection(scene(), new)
-                if mode == "changed":
+                if mode in ("changed", "provenance"):
                     changed = deepcopy(placed())
-                    changed["sensor_to_site"]["matrix"][0][3] = 1
+                    if mode == "changed":
+                        changed["sensor_to_site"]["matrix"][0][3] = 1
+                    else:
+                        changed["record"]["bundle_id"] = "bundle-b"
                     sv.write_placement(changed, new)
                 with self.assertRaisesRegex(
                     RuntimeError, "refusing to replace published placement"
