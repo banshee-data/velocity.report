@@ -376,3 +376,50 @@ with the Arrow operator before rollout.
       owning repository. Keep raw manifests and snapshots outside Git. Close the
       work only after the independent drill meets both targets and all discrepancies
       have an owner and disposition.
+
+## Three more isolated lane rehearsals
+
+The early painter store retains six Fulton–Divisadero lanes, six Franklin–McAllister lanes
+and three Embarcadero–Folsom lanes whose directed geometry and lane identity match the
+published paths. Each has a reviewed window. The copied source database and matching
+write-ahead log supplied each original lane row, its mutation request and response, and the
+proposal history. The saved responses match the original feature and row IDs, author, edit
+time, tags and every native vertex. The original request author and note match the lane row.
+The archive rows used for the public comparison match the recovered source rows exactly.
+
+The destination was a disposable copy of Arrow snapshot
+`20270101T122046Z-snapshot-8ba93b3a3425`. Its cell hashes match the snapshot manifest. The
+field and profile blobs used by the historical proposal chains match their content IDs. A
+single transaction per isolated cell added the verified lane and proposal rows. The existing
+field was retained when it had the same content. A second application added zero rows.
+SQLite integrity and foreign-key checks passed on the copied cells.
+
+| Survey              | Lane heads | Proposal revisions | Original windows | Other native features after import |
+| ------------------- | ---------: | -----------------: | ---------------: | ---------------------------------: |
+| Fulton–Divisadero   |          6 |                 12 |                6 |                                  0 |
+| Franklin–McAllister |          6 |                 12 |                6 |                                  0 |
+| Embarcadero–Folsom  |          3 |                  3 |                3 |                4 crossing surfaces |
+
+Native Gerardus `ListStreetUse` returned all fifteen lane heads. With each published
+placement and recording header, the exporter window-retention function preserved all fifteen
+intervals exactly, including recording fingerprints and nanosecond bounds. This was a scoped
+window check. Reopening the results in VelocityVisualiser and building a complete candidate
+export remain open. The physical placement and crossing field checks for these sites also
+remain open. No live Arrow row or public export changed.
+
+The source pairs and rehearsal receipts are on the attached LiDAR volume under
+`work/survey-registration-review-20261214/lane-recovery-20270102`. Each receipt names and
+hashes its staged database, native readback, window comparison and copied blobs. The separate
+mutation verification records all fifteen row and request IDs. Its script and frozen protobuf
+descriptor remain alongside it.
+
+| Local receipt or verification                                            | SHA-256                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `fulton-divisadero-scoped-rehearsal/receipt.json`                        | `c1cdd2324915300b52d5bd31d4ad1b5e59b6f463aa0bf4ee630f12de6f942152` |
+| `franklin-mcallister-scoped-rehearsal/receipt.json`                      | `8b14f13a0f24ff8012eced2dde013333ae26a46182f09acf8588eef36511d8b2` |
+| `embarcadero-folsom-scoped-rehearsal/receipt.json`                       | `7d0d0878ea3e81eec252f8e8aafcc09c47b3bc6c1185e4558340f1d9538364b6` |
+| `three-site-mutation-verification/three-site-mutation-verification.json` | `f2ec0da396eca1602e37e8f57828c47db30c0129abcda13658d1f36499e90890` |
+
+The production importer, independent restore drill and publication checks in this plan
+remain required. The source records and receipts support an import candidate; a geometry
+match alone does not authorise a new placement or expand an old review interval.
