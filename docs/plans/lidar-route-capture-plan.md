@@ -365,8 +365,9 @@ The [sensor clock replay](../lidar/operations/route-sensor-clock.md) recovered t
 angled drive's two apparent breaks. Check the packet sequence and sensor cadence
 before fitting motion, and retain receipt times to diagnose transport delays.
 The [Captures check](../lidar/operations/route-edges.md#reviewing-the-two-clocks) keeps
-the fitted receipt legs and sensor scans separate. Repeat the vertical fit on the sensor
-sequence and collect independent control before assessing global placement.
+the fitted receipt legs and sensor scans separate. The [vertical fit on sensor time](../lidar/operations/route-sensor-clock.md#levelled-replay)
+left 318.88 m of endpoint disagreement. Collect independent controls along the route
+and at both ends before assessing global placement.
 
 1. Select a short frontage with stable wall planes, recesses, projections and blank controls.
    Measure independent check points, step depths, edges and heights. Include targets at 10, 20

@@ -128,9 +128,10 @@ JSON file, or choose **Load odometry** in Motion review. The **Import** button i
 range each retain their own draft.
 
 Use `VELOCITY_PANDAR_MOTION_REVIEW` for an independently computed sensor-time trajectory.
-Without one the sensor view still shows scans, timings and a separate draft. The existing
-[one-leg replay](route-sensor-clock.md) recorded aggregate checks only. Its raw directions
-disagreed by 11,325.12 m. The three-leg controls and fitted paths belong to receipt time.
+Without one the sensor view still shows scans, timings and a separate draft. The
+[retained levelled export](route-sensor-clock.md#retained-motion-review) has one leg
+and 318.88 m of forward/reverse endpoint disagreement. It supports local review.
+The three-leg controls and fitted paths belong to receipt time.
 Re-establish the observations on sensor sweeps before using them on a new trajectory.
 
 For a new compact export, select `--clock pandar` or `--clock pcap` with

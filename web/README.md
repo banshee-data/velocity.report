@@ -84,7 +84,8 @@ The [review queue](../docs/lidar/operations/motion-capture.md#clocks-and-review-
 provisional ends, drift, checks and packet delays to the source scan. The strongest available
 outline set opens first in a fresh map fit. Select inferred edges explicitly. Receipt and validated
 sensor time keep distinct drafts and trajectories. See the
-[six-part browser check](../docs/lidar/operations/route-edges.md#reviewing-the-two-clocks).
+[six-part browser check](../docs/lidar/operations/route-edges.md#reviewing-the-two-clocks) and the
+[levelled sensor export](../docs/lidar/operations/route-sensor-clock.md#retained-motion-review).
 
 Click the map to place the sensor, set the bearing of +Y clockwise from north and save the point.
 Mark a stop or intersection if you recognise one. **Load local streets** accepts one or more
