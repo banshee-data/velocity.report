@@ -1,0 +1,1 @@
+- Guarded full survey exports against loss or silent changes to [published reference context and crossings](../../lidar/operations/survey-export-reference-guard.md).

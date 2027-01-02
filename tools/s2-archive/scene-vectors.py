@@ -1058,6 +1058,7 @@ def build_collection(
 def write_collection(collection, assets, *, lane_review=False):
     """Write vectors/vectors.geojson.gz under assets, whole or not at all."""
     check_lane_replacement(assets, collection, lane_review=lane_review)
+    check_reference_replacement(assets, collection)
     out = os.path.join(assets, OUT_DIR)
     os.makedirs(out, exist_ok=True)
     data = json.dumps(collection, separators=(",", ":")).encode()
@@ -1331,6 +1332,7 @@ def build_placement(site, assets, base=None, *, vector_placement=None):
 
 def write_placement(placement, assets):
     """Write assets/placement.json, whole or not at all."""
+    check_placement_replacement(assets, placement)
     os.makedirs(assets, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=assets, prefix=".placement-")
     try:
@@ -1484,6 +1486,208 @@ def check_lane_replacement(assets, candidate, *, lane_review=False):
             f" changed lanes or placement: {', '.join(changed) or 'none'};"
             f" lost review scope: {', '.join(lost_scope) or 'none'})."
             " Run --check-lane-sources and compare the proposed changes with the live file."
+        )
+
+
+def check_reference_replacement(assets, candidate):
+    """Refuse unreviewed loss or change of published reference context.
+
+    Compare the actual features, ground and crossings; a layer count alone
+    cannot establish that the same geometry survived. Intentional changes
+    require a separate reviewed release, not a silent full-scene replacement.
+    """
+    path = Path(assets, OUT_DIR, OUT_FILE)
+    if not path.exists():
+        return
+
+    def inventory(collection):
+        if not isinstance(collection, dict):
+            raise ValueError("invalid vector collection")
+        features = collection.get("features")
+        crossings = collection.get("crosswalks", [])
+        if not isinstance(features, list) or not isinstance(crossings, list):
+            raise ValueError("invalid features or crossings")
+        references = {}
+        for feature in features:
+            if not isinstance(feature, dict) or not isinstance(
+                feature.get("properties"), dict
+            ):
+                raise ValueError("invalid feature")
+            properties = feature["properties"]
+            layer = properties.get("layer")
+            if not isinstance(layer, str) or not layer:
+                raise ValueError("invalid reference layer")
+            # The lane guard handles only operator-saved travel lanes. Keep
+            # proposals, other street-use kinds and unknown layers protected.
+            if layer == "street_use" and properties.get("kind") == "travel_lane":
+                continue
+            identifier = feature.get("id")
+            if not isinstance(identifier, str) or not identifier:
+                raise ValueError("invalid reference feature ID")
+            key = (layer, identifier)
+            if key in references:
+                raise ValueError("duplicate reference feature ID")
+            references[key] = feature
+        crossing_by_id = {}
+        for crossing in crossings:
+            if (
+                not isinstance(crossing, dict)
+                or not isinstance(crossing.get("id"), str)
+                or not crossing["id"]
+            ):
+                raise ValueError("invalid crossing ID")
+            identifier = crossing["id"]
+            if identifier in crossing_by_id:
+                raise ValueError("duplicate crossing ID")
+            crossing_by_id[identifier] = crossing
+        ground = collection.get("ground")
+        if ground is not None and (
+            not isinstance(ground, dict)
+            or not isinstance(ground.get("positions"), list)
+            or not ground["positions"]
+            or not isinstance(ground.get("indices"), list)
+            or not ground["indices"]
+        ):
+            raise ValueError("invalid ground mesh")
+        return references, crossing_by_id, ground
+
+    def describe(values):
+        values = sorted(values)
+        shown = [
+            "/".join(value) if isinstance(value, tuple) else value
+            for value in values[:8]
+        ]
+        suffix = f" (+{len(values) - 8} more)" if len(values) > 8 else ""
+        return ", ".join(shown) + suffix if values else "none"
+
+    try:
+        previous = read_background(path)
+        old_refs, old_crossings, old_ground = inventory(previous)
+        protected = bool(
+            previous["features"]
+            or old_crossings
+            or old_ground is not None
+            or any(
+                key in previous
+                for key in (
+                    "placement",
+                    "coordinate_frame",
+                    "crs",
+                    "units",
+                    "vertical_reference",
+                )
+            )
+        )
+        if candidate is None:
+            new_refs, new_crossings, new_ground = {}, {}, None
+            frame_changed = protected
+        else:
+            new_refs, new_crossings, new_ground = inventory(candidate)
+            if protected and (
+                not previous.get("site") or previous["site"] != candidate.get("site")
+            ):
+                raise ValueError("different survey")
+            if protected:
+                lane_placement(previous)
+                lane_placement(candidate)
+            frame_changed = protected and (
+                previous.get("placement") != candidate.get("placement")
+                or any(
+                    previous.get(key) != candidate.get(key)
+                    for key in (
+                        "coordinate_frame",
+                        "crs",
+                        "units",
+                        "vertical_reference",
+                    )
+                )
+            )
+    except (OSError, EOFError, ValueError, TypeError) as why:
+        raise RuntimeError(
+            f"cannot check reference context against {path}: {why}"
+        ) from why
+
+    missing_refs = old_refs.keys() - new_refs.keys()
+    changed_refs = {
+        key
+        for key in old_refs.keys() & new_refs.keys()
+        if old_refs[key] != new_refs[key]
+    }
+    missing_crossings = old_crossings.keys() - new_crossings.keys()
+    changed_crossings = {
+        key
+        for key in old_crossings.keys() & new_crossings.keys()
+        if old_crossings[key] != new_crossings[key]
+    }
+    ground_changed = old_ground is not None and old_ground != new_ground
+    if (
+        missing_refs
+        or changed_refs
+        or missing_crossings
+        or changed_crossings
+        or ground_changed
+        or frame_changed
+    ):
+        raise RuntimeError(
+            f"{previous.get('site')}: refusing to replace published vectors"
+            f" (missing reference features: {describe(missing_refs)};"
+            f" changed reference features: {describe(changed_refs)};"
+            f" missing crossings: {describe(missing_crossings)};"
+            f" changed crossings: {describe(changed_crossings)};"
+            f" changed or missing ground: {'yes' if ground_changed else 'no'};"
+            f" changed frame or placement: {'yes' if frame_changed else 'no'})."
+            " Check the prepared site bundle and review the reference changes."
+        )
+
+
+def check_placement_replacement(assets, candidate):
+    """Keep a published placed scene's sidecar frame and transforms intact."""
+    path = Path(assets, PLACEMENT_FILE)
+    if not path.exists():
+        return
+
+    def identity(placement):
+        if not isinstance(placement, dict):
+            raise ValueError("invalid placement sidecar")
+        record = placement.get("record", {})
+        if not isinstance(record, dict):
+            raise ValueError("invalid placement record")
+        keys = (
+            "version",
+            "export",
+            "site",
+            "state",
+            "frames",
+            "matrix_layout",
+            "sensor_to_site",
+            "site_to_city",
+            "sensor_to_city",
+            "heading_deg",
+            "up_sensor",
+            "marker",
+        )
+        if placement.get("state") == "placed" and (
+            not record.get("record_id") or any(key not in placement for key in keys)
+        ):
+            raise ValueError("incomplete placed sidecar")
+        return (record, *(placement.get(key) for key in keys))
+
+    try:
+        previous = json.loads(path.read_bytes())
+        if not isinstance(previous, dict):
+            raise ValueError("invalid placement sidecar")
+        if previous.get("state") == "not_placed":
+            return
+        if previous.get("state") != "placed":
+            raise ValueError("invalid placement state")
+        unchanged = candidate is not None and identity(previous) == identity(candidate)
+    except (OSError, EOFError, ValueError, TypeError, zlib.error) as why:
+        raise RuntimeError(f"cannot check placement against {path}: {why}") from why
+    if not unchanged:
+        raise RuntimeError(
+            f"{previous.get('site')}: refusing to replace published placement"
+            " (frame, record or transform changed or missing)."
+            " Review the placement and its reference context together."
         )
 
 

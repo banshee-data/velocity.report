@@ -154,6 +154,7 @@ a standalone PCL splitting arm and records the evidence required by the existing
 | Frontage checks           | [Bryant and two frontage checks](operations/bryant-lanes-and-frontage-review.md)                   |
 | Polk–Jackson              | [East crossing and checks on the other three approaches](operations/polk-jackson-east-crossing.md) |
 | Survey crosswalks         | [Crosswalk inventory and placement checks](operations/survey-crosswalk-inventory.md)               |
+| Export reference guard    | [Preserving context during scene replacement](operations/survey-export-reference-guard.md)         |
 | Broadway and Franklin     | [Stationary placement and end movement](operations/broadway-franklin-placement.md)                 |
 | Beach and Buchanan        | [Two crossings at the island](operations/beach-buchanan-drive.md)                                  |
 | Station frontages         | [California](operations/survey-crosswalk-inventory.md#which-points-reached-the-stations)           |

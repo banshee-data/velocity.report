@@ -1278,6 +1278,7 @@ PYTHON_TEST_PATHS = \
 	tools/s2-archive/test_publish_scenes.py \
 	tools/s2-archive/test_lane_fields.py \
 	tools/s2-archive/test_scene_vectors.py \
+	tools/s2-archive/test_reference_guard.py \
 	tools/s2-archive/test_city_frame.py \
 	tools/s2-archive/test_export_scene_variants.py \
 	tools/s2-archive/test_replay_speed_sweep.py \
