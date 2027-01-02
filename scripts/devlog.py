@@ -136,6 +136,24 @@ def check_pr(base, body, maintenance):
         )
 
 
+def verified_merge_hint(sha, repository):
+    """Recover a missing association only from a separately verified merge record."""
+    subject = command("git", "show", "-s", "--format=%s", sha)
+    match = re.search(r" \(#(\d+)\)$", subject)
+    if not match:
+        return None
+    number = int(match[1])
+    pull = json.loads(command("gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{number}"))
+    if (
+        pull.get("number") == number
+        and pull.get("merged_at")
+        and pull.get("merge_commit_sha") == sha
+        and pull["base"]["repo"]["full_name"] == repository
+    ):
+        return pull
+    return None
+
+
 def select_merged_pull(pulls, sha, repository, path):
     """Prefer an exact merge commit already present in the checked-out main history."""
     merged = [
@@ -149,6 +167,12 @@ def select_merged_pull(pulls, sha, repository, path):
     # after checking that HEAD is an ancestor of origin/main.
     exact = [p for p in merged if p.get("merge_commit_sha") == sha]
     candidates = exact or [p for p in merged if p["base"]["ref"] == "main"]
+    if not candidates:
+        # GitHub can omit even an exact squash merge from commits/{sha}/pulls.
+        # A conventional PR suffix is a lookup hint, never proof of provenance.
+        hinted = verified_merge_hint(sha, repository)
+        if hinted:
+            candidates = [hinted]
     if len(candidates) != 1:
         raise ValueError(
             f"{path}: expected one merged PR, found {len(candidates)}; resolve provenance before folding"

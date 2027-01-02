@@ -1,0 +1,1 @@
+- Recovered missing GitHub commit-to-PR associations in development log consolidation only when the squash subject's PR-number hint resolves to a merged record with the exact same repository and merge SHA.
