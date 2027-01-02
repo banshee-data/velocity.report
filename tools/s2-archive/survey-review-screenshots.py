@@ -5,10 +5,12 @@ import argparse
 import base64
 import hashlib
 import html
+import os
 import re
 from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs
 
 MAX_FORM_BYTES = 4 * 1024 * 1024
@@ -80,8 +82,10 @@ class Receiver(BaseHTTPRequestHandler):
             return
         target = self.output / f"{name}.jpg"
         try:
-            with target.open("xb") as file:
-                file.write(data)
+            with TemporaryDirectory(prefix=".screenshot-", dir=self.output) as scratch:
+                candidate = Path(scratch) / "capture.jpg"
+                candidate.write_bytes(data)
+                os.link(candidate, target)
         except FileExistsError:
             self.render(
                 409, f"{target.name} already exists. The saved file is unchanged."

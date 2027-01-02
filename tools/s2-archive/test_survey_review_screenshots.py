@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest import mock
 from urllib.parse import urlencode
 
 SCRIPT = Path(__file__).with_name("survey-review-screenshots.py")
@@ -56,6 +57,15 @@ class BrowserReceiverTest(unittest.TestCase):
                 self.assertEqual(post("north-overhead", "http://example.test")[0], 403)
                 self.assertEqual(post("../north-overhead", origin)[0], 400)
                 self.assertEqual(post("north-overhead", origin, "broken!")[0], 400)
+                real_write = Path.write_bytes
+
+                def partial_write(path, payload):
+                    real_write(path, payload[:4])
+                    raise OSError("write interrupted")
+
+                with mock.patch.object(Path, "write_bytes", partial_write):
+                    self.assertEqual(post("north-overhead", origin)[0], 500)
+                self.assertEqual(list(output.iterdir()), [])
                 status, receipt = post("north-overhead", origin)
                 self.assertEqual(status, 201)
                 self.assertIn(hashlib.sha256(data).hexdigest().encode(), receipt)

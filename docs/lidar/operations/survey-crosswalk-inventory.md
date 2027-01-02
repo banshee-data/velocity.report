@@ -2322,13 +2322,15 @@ The 1 January Arrow pilot cell copied from the successful `20270101T122046Z` sna
 matches its manifest (`b909fb945f71b99aef79652798b96cf9e98682b07f140fd3f0814a14b70ebcf8`).
 SQLite integrity and foreign-key checks passed. The cell contains five surface history
 rows at the pilot site and no lane history there. Native live readback returned the same
-three current crossings. Eight original proposal IDs used by the lane heads are absent
-from the snapshot. Their current proposal revisions reference `sha256:4f6aea29e1741e2288b70fa79c129c1d9bea080ce0a69fdc05532517ec867f8e`,
-which survives in the original source. Earlier proposal revisions also name
-`sha256:c355af1e2e005e62a9ae487266f7221186f53e125236dff60e79a4fe054b10c0` and
-`sha256:cae54fb94ebdc5b8b1e0119b5801bf843ac191759c2b576b736131a7a5236c7b`,
-missing from the two checked copies and six other local cell archives. The pilot awaits a complete evidence chain and a
-selective restore that preserves the current crossings and the original lane IDs.
+three current crossings. Eight original proposal IDs used by the lane heads are absent from the snapshot. Their
+25 revisions refer to four lane fields. I recovered three from retained reducer inputs
+with the offline Gerardus uploader, reproducing the immutable field IDs and keeping
+the fourth from the Arrow snapshot. The two older recovered fields have 48,096 and
+41,077 cells. The full field used by the current proposal heads has 65,733 cells.
+The recovered fields and their input fingerprints are in the local evidence package.
+The trial restore is held on four original proposal profile blobs that the source cell
+references and the checked blob stores lack. Restore requires these exact profiles
+and a selective import that retains the three current crossings and original lane IDs.
 
 At Lombard–Laguna I checked all four saved spans in the public `2026-09-02T1758Z`
 recording at 310 s, overhead at 90° and oblique at 42°. Google 3D scenery was on, with
