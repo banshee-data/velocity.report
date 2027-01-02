@@ -135,7 +135,7 @@ are retained as `drill-receipt.json` and its referenced files under the attached
 exports and all live Arrow rows stayed in place. See the
 [published crossing screenshot checks](../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027).
 
-#### Fifteen scoped lanes across five surveys
+#### Twenty scoped lanes across six surveys
 
 The early December store contains the original rows and proposal histories for two reviewed
 3rd–Folsom lanes and one Columbus–North Point lane. Their author, time, tags and every native
@@ -179,6 +179,16 @@ all five published recording intervals. The source pair and the isolated proof a
 in `broadway-franklin-original` and `broadway-franklin-scoped-rehearsal` under the same
 evidence root. The comparison does not qualify the survey placement.
 
+At Lombard–Broderick, five lane rows match the published directed geometry and identity.
+The source database and matching write-ahead log contain the original five mutation responses,
+ten proposal revisions and two fields. The field and proposal profile blobs matched their
+content IDs. The isolated destination kept its existing equivalent field, imported the second
+field, ten proposal revisions and five lane rows, and retained the existing crossing surface.
+Repeating the import added no rows. Gerardus returned all five heads, and the window-retention
+check preserved all five recording intervals. The source and proof are retained in
+`lombard-broderick-original` and `lombard-broderick-scoped-rehearsal` under the same evidence
+root. The separate placement and frontage checks remain open.
+
 The other unscoped rows still need their proposal histories. One Columbus–Broadway receipt
 does not match the current published geometry and remains unresolved.
 
@@ -194,7 +204,7 @@ The December isolated store contains 67 original lane feature IDs that are missi
 current Arrow readback. For each archived current head, project the native vertices with the
 published sensor-to-site placement and compare the directed line at export precision and the
 lane identity properties. Fifty-four heads match across 20 sites. Every matching public path
-has a reviewed window. The fifteen rehearsed above are included in that count. The remaining 13
+has a reviewed window. The twenty rehearsed above are included in that count. The remaining 13
 heads differ in geometry or lane identity and need their later revisions investigated.
 
 | Survey                | Archived IDs | Match public lane | Differ |
