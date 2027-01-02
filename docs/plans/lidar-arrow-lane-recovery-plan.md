@@ -424,6 +424,28 @@ descriptor remain alongside it.
 | `three-site-mutation-verification/three-site-mutation-verification.json` | `f2ec0da396eca1602e37e8f57828c47db30c0129abcda13658d1f36499e90890` |
 | `three-site-mutation-verification/three-site-baseline-preservation.json` | `4c959b60ad7386d47efdadbcf2d690af76a3e5b29f877256a62ff1ac6b69cf18` |
 
+A separate read-only audit by the same operator rehashed all 53 receipt-listed files, the three
+source database and WAL pairs, and the destination cells against the frozen snapshot manifest.
+It compared both directions of the unchanged registration, scan, observation, mutation and review
+tables, then checked every baseline field, proposal and street-use row remained in the staged cell.
+The only additions were site-scoped field, proposal and lane rows: respectively 1/12/6 for
+Fulton–Divisadero, 1/12/6 for Franklin–McAllister and 0/3/3 for Embarcadero–Folsom. SQLite
+integrity and foreign-key checks passed. The audit matched all fifteen native head IDs to the
+candidate IDs, then matched the candidate geometry, lane identity and windows to the pinned public
+vectors and original recording headers. The four Folsom non-lane records matched the baseline
+readback. It did not open or decode the source WAL and is not an
+independent operator review or a full-scene export.
+
+The snapshot manifest under `arrow-pilot-baseline/snapshot-manifest.json` has SHA-256
+`b17cd2312b81ccf7fa7f2aa744099ab6503a7cce06451af8923cbe89b9aef353`. The source pairs retained
+under the three `*-original` directories have these SHA-256 values:
+
+| Survey              | Database                                                           | WAL                                                                |
+| ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Fulton–Divisadero   | `4829722deb89aafb0bb5e244899d4d4f51a220e6eeff4465d995b46133810066` | `645c68ef92e658b69494ae1055ad54ff03155dd5858d258cbc0c7ee87527e30b` |
+| Franklin–McAllister | `05b0426c5dbf686fecd4ffaa87e9ac8e80cb19eea0afe5c3f5478077e9241b53` | `d66f42589564c464a9dfe6ac7854a5d9c4ec444bf96830a3470581cbfe6b60b4` |
+| Embarcadero–Folsom  | `5b35b8f2848d49728f27fb474c361fe4cee9ebbaa352aeb0d00d75384fd69712` | `1cf5396914486f3afbb2f39afcd986d3bd304372290a49e71193099668e24db6` |
+
 The production importer, independent restore drill and publication checks in this plan
 remain required. The source records and receipts support an import candidate; a geometry
 match alone does not authorise a new placement or expand an old review interval.
