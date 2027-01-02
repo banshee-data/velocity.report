@@ -135,6 +135,35 @@ are retained as `drill-receipt.json` and its referenced files under the attached
 exports and all live Arrow rows stayed in place. See the
 [published crossing screenshot checks](../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027).
 
+#### Three scoped lanes on 3rd–Folsom and North Point
+
+The early December store contains the original rows and proposal histories for two reviewed
+3rd–Folsom lanes and one Columbus–North Point lane. Their author, time, tags and every native
+vertex matched the saved review responses. Arrow snapshot
+`20270101T122046Z-snapshot-8ba93b3a3425` contains both original whole-run lane fields. The
+two cells passed SQLite integrity and foreign-key checks, and both cell hashes matched the
+snapshot manifest. The field-cell blobs also matched their stored content hashes.
+
+In disposable copies of those cells, the pilot imported the three original lane rows and their
+three proposal rows. Repeating the import added no rows. Native Gerardus `ListStreetUse`
+returned both 3rd–Folsom heads and the North Point head. The existing two North Point crossing
+surfaces stayed in the snapshot. Using the published registration and recording headers, the
+window-retention function reproduced all three original half-open intervals exactly, including
+the recording hashes and nanosecond bounds. The scoped rehearsal did not reopen the site in
+VelocityVisualiser or build a complete scene export.
+
+Six scoped Columbus–Broadway lane rows and their proposals also match the retained review
+responses. Their two field IDs `sha256:d66134b8…` and `sha256:e7a9a454…` are absent from the
+early database and frozen Arrow cell. The current Arrow field is a different ID. Recover those
+field records and their content before attempting a history-preserving import. The other
+unscoped rows still need their proposal histories. One Columbus–Broadway receipt does not
+match the current published geometry and remains unresolved.
+
+The frozen cell hashes, copied field blobs, source chain, isolated native readbacks, exact
+window checks and test scripts are retained under `lane-recovery-20270102/scoped-lane-rehearsal`
+on the attached LiDAR volume. The live service and public scenes were unchanged. The production
+importer, independent restore drill and full export checks remain required.
+
 ### 1.2 Build a selective, repeatable import
 
 - [ ] Add a dry-run planner in Gerardus. Read a closed, consistent source copy. For each
