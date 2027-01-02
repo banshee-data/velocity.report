@@ -1,1 +1,0 @@
-- Recovered [California–Steiner cluster members](../../lidar/operations/survey-crosswalk-inventory.md#which-points-reached-the-stations) for 4,014 observed box hits. The nearest bus return lay 6.26 m outside the neighbouring building. Reopened the saved crossing and recording field in Street Painter. Both station frontages still need checks at vehicle height.

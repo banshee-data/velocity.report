@@ -1,1 +1,0 @@
-- Located [two kerb sections to measure on Union and Broadway](../../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-aerial-survey-cover-the-fillmore-kerb). The 2025 airborne survey missed the repeated Union step. At Broadway the apparent agreement over ten metres breaks down on the northern half.

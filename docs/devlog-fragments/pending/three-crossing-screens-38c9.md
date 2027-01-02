@@ -1,1 +1,0 @@
-- Compared the [three recordings with no saved crossings](../../lidar/operations/survey-crosswalk-inventory.md#three-recordings-with-no-saved-crossings-on-30-december-2026) against fixed registrations, sampled stripe ends and the public viewer. Columbus’s current placement matched 613 of 617 repeated surfaces. The end samples left all three sites open.

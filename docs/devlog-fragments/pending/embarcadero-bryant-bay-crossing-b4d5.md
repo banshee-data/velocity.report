@@ -1,1 +1,0 @@
-- Added the [six-stripe southeast bay-side crossing](../../lidar/operations/survey-crosswalk-inventory.md#southeast-bryant-bay-side-crossing) to Bryant using dated aerial paint and the original roadside LiDAR.

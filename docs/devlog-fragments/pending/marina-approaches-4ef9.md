@@ -1,1 +1,0 @@
-- Checked the [west Broderick kerb and all four Marina approaches](../../lidar/operations/marina-four-corner-registration.md#does-the-west-kerb-distinguish-the-placements). Located stripe six at its western edge and confirmed a spacing discrepancy at stripe nine. Kept the historical display.

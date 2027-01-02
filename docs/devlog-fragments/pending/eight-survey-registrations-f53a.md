@@ -1,1 +1,0 @@
-- Checked [eight recordings covering ten junctions](../../lidar/operations/survey-crosswalk-inventory.md#eight-recordings-covering-ten-junctions-on-30-december-2026) in Street Painter and the public viewer. Measured the tilt at Broadway–Franklin and checked the buildings beside the traffic at 1st–Mission and Bush–Powell. All ten junctions still need evidence at the crossing ends.

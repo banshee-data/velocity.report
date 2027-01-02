@@ -1,1 +1,0 @@
-- Cleared the previous survey’s registration, marks and run selection when the server supplied a different VRLOG outside the run browser. Velocity Visualiser held the new recording back while the reviewer had unfinished edits. Tests covered a replaced file, a seek, an explicit run selection and a Street Painter draft.

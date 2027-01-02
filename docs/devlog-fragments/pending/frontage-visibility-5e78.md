@@ -1,1 +1,0 @@
-- Followed [the same laser directions](../../lidar/operations/bryant-lanes-and-frontage-review.md#what-hid-the-north-point-track) through the last observation at North Point and compared the two Lombard frontages. Nearer returns obscured the view at North Point. At 2525 Lombard most of the surface reappeared.

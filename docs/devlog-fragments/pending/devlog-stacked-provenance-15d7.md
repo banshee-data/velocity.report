@@ -1,1 +1,0 @@
-- Fixed development log consolidation for stacked PRs by preferring an exact same-repository merge commit already present in main history; ambiguous or unverified provenance still stops consolidation before writing.

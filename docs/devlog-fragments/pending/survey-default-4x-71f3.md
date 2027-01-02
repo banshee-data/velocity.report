@@ -1,1 +1,0 @@
-- Set the survey playback default to 4× and retained the viewer's chosen speed across playlist site changes.

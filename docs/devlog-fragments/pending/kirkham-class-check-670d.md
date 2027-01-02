@@ -1,1 +1,0 @@
-- Recovered the [Kirkham classifier comparison](../../lidar/operations/grey-box-lane-visit-audit.md#did-larger-footprints-recover-reviewed-cars) and verified its original tuning split. Of 38 extra car labels, the only one with a reviewed match belonged to a truck.

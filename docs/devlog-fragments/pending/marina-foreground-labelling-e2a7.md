@@ -1,1 +1,0 @@
-- Extended the [Marina–Broderick foreground labelling baseline](../../lidar/operations/marina-identity-spike.md#foreground-labelling-baseline) from sparse anchors to native-frame draft masks and measured the remaining unassigned returns around the tracker occlusion cases.

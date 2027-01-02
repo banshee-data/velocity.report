@@ -1,1 +1,0 @@
-- Added Ethernet address selection, a live packet-arrival chart, storage controls and a persistent interruption notice to the [iPhone and iPad field recorder](../../../tools/ipad-capture/README.md). Captures use a full-screen Files copy picker and remain in the device’s library for retry or direct transfer. The iPad simulator test exercises capture, export cancellation and retry.

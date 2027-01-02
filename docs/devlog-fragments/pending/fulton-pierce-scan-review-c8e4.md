@@ -1,1 +1,0 @@
-- Reopened the original Fulton–Divisadero and Pierce–Haight scan runs and recorded the [remaining pose and crossing evidence](../../lidar/operations/survey-crosswalk-inventory.md#reopening-the-fulton-and-pierce-scan-runs).

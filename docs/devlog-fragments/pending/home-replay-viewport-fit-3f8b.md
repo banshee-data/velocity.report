@@ -1,1 +1,0 @@
-- Removed inherited section spacing from the homepage replay and fitted the mobile scene, controls and chart into the small viewport used with the browser toolbar visible.

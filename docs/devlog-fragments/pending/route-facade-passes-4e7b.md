@@ -1,1 +1,0 @@
-- Ran IMU-free scan matching on the archived drives and December motion intervals, including the angled recording. The [façade study](../../lidar/operations/route-facade-passes-2026-12.md) measured repeat support at six pitches, kept the observations separate from accepted Gerardus geometry and set a four-pass field target.

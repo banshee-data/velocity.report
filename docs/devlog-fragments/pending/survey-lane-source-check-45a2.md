@@ -1,1 +1,0 @@
-- Added a [read-only lane check](../../lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes) before a scene refresh. It found 132 public lane IDs missing from Gerardus, including 80 with review windows. No published lanes changed.

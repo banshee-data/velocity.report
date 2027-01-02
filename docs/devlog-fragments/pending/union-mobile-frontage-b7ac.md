@@ -1,1 +1,0 @@
-- Checked [the Union frontage from two drives](../../lidar/operations/bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage). The tilted departure gave a side view, but its low returns left the ground-floor wall unresolved.

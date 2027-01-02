@@ -1,1 +1,0 @@
-- Kept measured breaks within a crosswalk stripe in Street Painter and the web export. Both readers preserved the shared spacing and height and rejected overlapping or misplaced breaks. The [display checks](../../lidar/operations/survey-crosswalk-display.md#check-before-export) describe the saved intervals.

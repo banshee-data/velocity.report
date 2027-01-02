@@ -1,1 +1,0 @@
-- Opened the [Marina–Broderick identity spike](../../plans/lidar-marina-identity-spike-plan.md) and recorded the [discontinuity screen](../../lidar/operations/marina-identity-spike.md) for native-frame review.

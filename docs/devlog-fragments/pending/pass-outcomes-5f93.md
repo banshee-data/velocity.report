@@ -1,1 +1,0 @@
-- Added [planned and actual pass comparisons](../../ui/city-view.md#compare-planned-and-actual-passes) to the private SLAM planner. Replay a previous drive or match later captures to the plan, then compare held-out registration errors, façade coverage by height and offline fixes where paired tests exist.

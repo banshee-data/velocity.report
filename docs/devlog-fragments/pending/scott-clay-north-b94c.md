@@ -1,1 +1,0 @@
-- Saved and reopened the [seven northern stripes at Scott–Clay](../../lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save) on Arrow. The crossing-only preview kept both reviewed lanes. The combined imagery check remains open.

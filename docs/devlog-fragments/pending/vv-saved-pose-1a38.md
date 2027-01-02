@@ -1,1 +1,0 @@
-- Fixed the [Street Painter guidance](../../ui/visualiser/gerardus-alignment.md#from-traffic-to-lanes-the-steps) when viewing a saved pose beside an unlinked recording. VV showed the decision and capture IDs and directed the operator to the matching run. Lane uploads still required an accepted placement for the recording.

@@ -1,1 +1,0 @@
-- Compared [Broadway and Franklin](../../lidar/operations/broadway-franklin-placement.md) against the drive and two kerbs. The three late tracks with boxes over buildings started after the scanner moved. The east crossing appears to extend beyond its proposed end. Both the placement and the crossing remain under review.

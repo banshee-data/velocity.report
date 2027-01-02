@@ -1,1 +1,0 @@
-- Rechecked [six crossings and both unplaced recordings](../../lidar/operations/bryant-lanes-and-frontage-review.md#which-of-the-six-crossings-can-a-viewer-see) against Arrow. All 21 Bryant stripes were visible. Parts of the North Point and Lombard previews remained hidden by scenery.

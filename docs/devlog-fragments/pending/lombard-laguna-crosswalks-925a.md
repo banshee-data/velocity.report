@@ -1,1 +1,0 @@
-- Added all four Lombard–Laguna crossings to the survey web export and recorded the exact playback, assigned returns and open-canopy evidence in the [crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#lombardlaguna-full-rate-release-check).

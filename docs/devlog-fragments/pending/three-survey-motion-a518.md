@@ -1,1 +1,0 @@
-- Checked [the Divisadero and Pierce recordings](../../lidar/operations/survey-crosswalk-inventory.md#the-divisadero-and-pierce-recordings-on-30-december-2026) in Street Painter and the public viewer. Separated the tilt at Pierce from movement at the end of two recordings and matched eleven replay timelines.

@@ -1,1 +1,0 @@
-- Documented the [three higher-rate trail options](../../plans/lidar-higher-rate-trails-plan.md), the Astera review questions and the [Columbus playback comparison](../../lidar/operations/higher-rate-trails-spike.md), including the pre53 recheck.

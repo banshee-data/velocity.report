@@ -1,1 +1,0 @@
-- Included the circuit and QR modules in the SF game’s offline cache so downloaded drives can start without a network connection.

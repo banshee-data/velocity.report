@@ -1,1 +1,0 @@
-- Traced [800 foreground returns at North Point](../../lidar/operations/bryant-lanes-and-frontage-review.md#which-foreground-track-crossed-the-sightlines) to the recorded packets. They lay within one observed box in plan. The recording also showed the change from pedestrian to dynamic to car. Kept the frontage check open.

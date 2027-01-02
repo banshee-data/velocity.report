@@ -1,1 +1,0 @@
-- Compared the [competing Union and Broadway locations](../../lidar/operations/survey-crosswalk-inventory.md#competing-union-and-broadway-locations) with an independent city inventory and documented the limits of the placement evidence.

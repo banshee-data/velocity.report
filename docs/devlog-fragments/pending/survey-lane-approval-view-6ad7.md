@@ -1,1 +1,0 @@
-- Added a live lane approvals view to the Web app and verified the local Gerardus survey review against saved proposal links. [Survey lane approval review](../../lidar/operations/survey-lane-approval-review.md).

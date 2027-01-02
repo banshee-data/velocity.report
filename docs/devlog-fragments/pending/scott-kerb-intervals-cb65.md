@@ -1,1 +1,0 @@
-- Measured the [west kerb at Scott and Clay](../../lidar/operations/survey-crosswalk-inventory.md#can-one-rotation-locate-the-western-kerb) one rotation at a time. Both drives showed the rise. The closest points across it at the disputed corner were still 43 cm apart. Kept the seven northern stripes and both reviewed lanes.

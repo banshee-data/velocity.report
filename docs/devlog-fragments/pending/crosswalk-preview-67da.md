@@ -1,1 +1,0 @@
-- Added a [local crossing preview](../../lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes) to survey camera diagnostics. It checked the placement, recording, street vectors and ground before showing new paint alongside the existing lanes.

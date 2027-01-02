@@ -1,1 +1,0 @@
-- Saved the south and west Lombard–Laguna historical crossing patterns in Gerardus and reopened all four in VelocityVisualiser. The [crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#lombardlaguna-south-and-west-crossing-save) records the evidence and the pending full-rate web release check.

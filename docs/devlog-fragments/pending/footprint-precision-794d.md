@@ -1,1 +1,0 @@
-- Kept narrow corners in [exported building footprints](../../plans/lidar-web-scene-export-plan.md#12-context-travels-with-the-export) when centimetre rounding would fold a simple outline. The player receives the original vertices at a finer storage step.

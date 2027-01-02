@@ -1,1 +1,0 @@
-- Compared [California–Steiner station sightlines](../../lidar/operations/california-steiner-station-sightlines.md) on arrival, while parked and on departure. The two drives reached beyond 307,304 of 341,009 low returns. The parked check narrowed the remaining review to two southwest tracks. All six published lane windows included the moving end of the recording.

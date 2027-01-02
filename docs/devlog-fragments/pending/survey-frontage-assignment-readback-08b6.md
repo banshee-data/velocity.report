@@ -1,1 +1,0 @@
-- Recovered the [assigned LiDAR returns at the North Point and Lombard frontages](../../lidar/operations/survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages). Matched all 80 reviewed assignments and documented which overlaps contain recurring static returns and which need physical corroboration.
