@@ -1,3 +1,9 @@
+```
+▄▀▀▀ ▄▀▀▄ █▀▀▄ █▀▀▀     ▄▀▀▄ █▀▀▀     ▄▀▀▀ ▄▀▀▄ █▄  █ █▀▀▄ █  █ ▄▀▀▀ ▀▀█▀▀
+█    █  █ █  █ █▀▀      █  █ █▀▀      █    █  █ █ ▀▄█ █  █ █  █ █      █
+ ▀▀▀  ▀▀  ▀▀▀  ▀▀▀▀      ▀▀  ▀         ▀▀▀  ▀▀  ▀   ▀ ▀▀▀   ▀▀   ▀▀▀   ▀
+```
+
 # Contributor covenant code of conduct
 
 People should be able to contribute here without being harassed, belittled, or made to pay an
