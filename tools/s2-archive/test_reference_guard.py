@@ -20,6 +20,17 @@ sv = publish.scene_vectors
 def scene():
     return {
         "site": "test-junction",
+        "coordinate_frame": {"frame_id": "sensor/a", "reference_frame": "ENU"},
+        "crs": "sensor frame",
+        "units": {"length": "m"},
+        "vertical_reference": "sensor_origin",
+        "placement": {
+            "record_id": "pose-a",
+            "site_frame_id": "site/a",
+            "sensor_frame_id": "sensor/a",
+            "heading_deg": 10,
+            "up_sensor": [0, 0, 1],
+        },
         "features": [
             {"id": "wall-a", "properties": {"layer": "wall_surfaces"}},
             {"id": "street-a", "properties": {"layer": "city_streets"}},
@@ -35,6 +46,25 @@ def scene():
                 "paint": [[0, 0, 1, 1, 0.6]],
             }
         ],
+    }
+
+
+def placed():
+    matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    return {
+        "version": 1,
+        "export": "placement",
+        "site": "test-junction",
+        "state": "placed",
+        "record": {"record_id": "pose-a"},
+        "frames": {"sensor": {"frame_id": "sensor/a"}, "site": {"frame_id": "site/a"}},
+        "matrix_layout": "row-major",
+        "sensor_to_site": {"matrix": deepcopy(matrix)},
+        "site_to_city": {"matrix": deepcopy(matrix)},
+        "sensor_to_city": {"matrix": deepcopy(matrix)},
+        "heading_deg": 10,
+        "up_sensor": [0, 0, 1],
+        "marker": {"city_enu_m": [0, 0, 0]},
     }
 
 
@@ -95,6 +125,103 @@ class ReferenceReplacementTest(unittest.TestCase):
                 sv.read_background(Path(root) / "vectors" / "vectors.geojson.gz"),
                 candidate,
             )
+
+    def test_frame_and_placement_identity_cannot_change_without_lanes(self):
+        for key in (
+            "coordinate_frame",
+            "record_id",
+            "site_frame_id",
+            "sensor_frame_id",
+            "heading_deg",
+            "up_sensor",
+            "units",
+            "crs",
+            "vertical_reference",
+        ):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as root:
+                old = scene()
+                path = Path(sv.write_collection(old, root))
+                before = path.read_bytes()
+                candidate = deepcopy(old)
+                if key in candidate["placement"]:
+                    candidate["placement"][key] = "changed"
+                else:
+                    candidate[key] = "changed"
+                with self.assertRaisesRegex(RuntimeError, "changed frame or placement"):
+                    sv.write_collection(candidate, root)
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_frame_identity_also_protects_a_lane_only_scene(self):
+        with tempfile.TemporaryDirectory() as root:
+            old = scene()
+            old["ground"] = None
+            old["crosswalks"] = []
+            old["features"] = [
+                {
+                    "id": "lane",
+                    "properties": {"layer": "street_use", "kind": "travel_lane"},
+                }
+            ]
+            sv.write_collection(old, root)
+            candidate = deepcopy(old)
+            candidate["coordinate_frame"]["frame_id"] = "sensor/other"
+            with self.assertRaisesRegex(RuntimeError, "changed frame or placement"):
+                sv.write_collection(candidate, root)
+
+    def test_direct_placement_write_refuses_a_changed_or_missing_transform(self):
+        with tempfile.TemporaryDirectory() as root:
+            sv.write_collection(scene(), root)
+            path = Path(sv.write_placement(placed(), root))
+            before = path.read_bytes()
+            for key in ("sensor_to_site", "site_to_city", "sensor_to_city"):
+                candidate = deepcopy(placed())
+                candidate[key]["matrix"][0][3] = 1
+                with self.subTest(key=key), self.assertRaisesRegex(
+                    RuntimeError, "refusing to replace published placement"
+                ):
+                    sv.write_placement(candidate, root)
+                self.assertEqual(path.read_bytes(), before)
+            missing = deepcopy(placed())
+            del missing["sensor_to_site"]
+            with self.assertRaisesRegex(RuntimeError, "cannot check placement"):
+                sv.write_placement(missing, root)
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_placement_is_protected_even_without_a_vectors_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(sv.write_placement(placed(), root))
+            before = path.read_bytes()
+            changed = deepcopy(placed())
+            changed["sensor_to_city"]["matrix"][0][3] = 1
+            with self.assertRaisesRegex(
+                RuntimeError, "refusing to replace published placement"
+            ):
+                sv.write_placement(changed, root)
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_staged_swap_refuses_changed_or_absent_placement(self):
+        for mode in ("changed", "absent"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as root:
+                live, new = Path(root) / "live", Path(root) / "new"
+                path = Path(sv.write_collection(scene(), live))
+                placement_path = Path(sv.write_placement(placed(), live))
+                before, before_placement = (
+                    path.read_bytes(),
+                    placement_path.read_bytes(),
+                )
+                sv.write_collection(scene(), new)
+                if mode == "changed":
+                    changed = deepcopy(placed())
+                    changed["sensor_to_site"]["matrix"][0][3] = 1
+                    sv.write_placement(changed, new)
+                with self.assertRaisesRegex(
+                    RuntimeError, "refusing to replace published placement"
+                ):
+                    publish.swap_assets(str(new), str(live))
+                self.assertEqual(path.read_bytes(), before)
+                self.assertEqual(placement_path.read_bytes(), before_placement)
+                self.assertTrue(new.is_dir())
+                self.assertFalse(Path(str(live) + ".old").exists())
 
     def test_unknown_layers_and_non_lane_street_use_remain_protected(self):
         for layer, kind in (

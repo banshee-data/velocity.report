@@ -1332,6 +1332,7 @@ def build_placement(site, assets, base=None, *, vector_placement=None):
 
 def write_placement(placement, assets):
     """Write assets/placement.json, whole or not at all."""
+    check_placement_replacement(assets, placement)
     os.makedirs(assets, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=assets, prefix=".placement-")
     try:
@@ -1502,7 +1503,7 @@ def check_reference_replacement(assets, candidate):
     def inventory(collection):
         if not isinstance(collection, dict):
             raise ValueError("invalid vector collection")
-        features = collection.get("features", [])
+        features = collection.get("features")
         crossings = collection.get("crosswalks", [])
         if not isinstance(features, list) or not isinstance(crossings, list):
             raise ValueError("invalid features or crossings")
@@ -1566,10 +1567,27 @@ def check_reference_replacement(assets, candidate):
             new_refs, new_crossings, new_ground = {}, {}, None
         else:
             new_refs, new_crossings, new_ground = inventory(candidate)
-            if (old_refs or old_crossings or old_ground is not None) and (
+            protected = bool(
+                previous["features"] or old_crossings or old_ground is not None
+            )
+            if protected and (
                 not previous.get("site") or previous["site"] != candidate.get("site")
             ):
                 raise ValueError("different survey")
+            frame_changed = protected and (
+                lane_placement(previous) != lane_placement(candidate)
+                or any(
+                    previous.get(key) != candidate.get(key)
+                    for key in (
+                        "coordinate_frame",
+                        "crs",
+                        "units",
+                        "vertical_reference",
+                    )
+                )
+            )
+        if candidate is None:
+            frame_changed = False
     except (OSError, EOFError, ValueError, TypeError) as why:
         raise RuntimeError(
             f"cannot check reference context against {path}: {why}"
@@ -1594,6 +1612,7 @@ def check_reference_replacement(assets, candidate):
         or missing_crossings
         or changed_crossings
         or ground_changed
+        or frame_changed
     ):
         raise RuntimeError(
             f"{previous.get('site')}: refusing to replace published vectors"
@@ -1601,8 +1620,60 @@ def check_reference_replacement(assets, candidate):
             f" changed reference features: {describe(changed_refs)};"
             f" missing crossings: {describe(missing_crossings)};"
             f" changed crossings: {describe(changed_crossings)};"
-            f" changed or missing ground: {'yes' if ground_changed else 'no'})."
+            f" changed or missing ground: {'yes' if ground_changed else 'no'};"
+            f" changed frame or placement: {'yes' if frame_changed else 'no'})."
             " Check the prepared site bundle and review the reference changes."
+        )
+
+
+def check_placement_replacement(assets, candidate):
+    """Keep a published placed scene's sidecar frame and transforms intact."""
+    path = Path(assets, PLACEMENT_FILE)
+    if not path.exists():
+        return
+
+    def identity(placement):
+        if not isinstance(placement, dict):
+            raise ValueError("invalid placement sidecar")
+        record = placement.get("record", {})
+        if not isinstance(record, dict):
+            raise ValueError("invalid placement record")
+        keys = (
+            "version",
+            "export",
+            "site",
+            "state",
+            "frames",
+            "matrix_layout",
+            "sensor_to_site",
+            "site_to_city",
+            "sensor_to_city",
+            "heading_deg",
+            "up_sensor",
+            "marker",
+        )
+        if placement.get("state") == "placed" and (
+            not record.get("record_id") or any(key not in placement for key in keys)
+        ):
+            raise ValueError("incomplete placed sidecar")
+        return (record.get("record_id"), *(placement.get(key) for key in keys))
+
+    try:
+        previous = json.loads(path.read_bytes())
+        if not isinstance(previous, dict):
+            raise ValueError("invalid placement sidecar")
+        if previous.get("state") == "not_placed":
+            return
+        if previous.get("state") != "placed":
+            raise ValueError("invalid placement state")
+        unchanged = candidate is not None and identity(previous) == identity(candidate)
+    except (OSError, EOFError, ValueError, TypeError, zlib.error) as why:
+        raise RuntimeError(f"cannot check placement against {path}: {why}") from why
+    if not unchanged:
+        raise RuntimeError(
+            f"{previous.get('site')}: refusing to replace published placement"
+            " (frame, record or transform changed or missing)."
+            " Review the placement and its reference context together."
         )
 
 
