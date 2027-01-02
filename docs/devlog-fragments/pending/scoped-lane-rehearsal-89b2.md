@@ -1,1 +1,1 @@
-- Verified [three recording-scoped lane restores](../../plans/lidar-arrow-lane-recovery-plan.md#three-scoped-lanes-on-3rdfolsom-and-north-point) on isolated Arrow snapshots and retained their original windows.
+- Verified [nine recording-scoped lane restores](../../plans/lidar-arrow-lane-recovery-plan.md#nine-scoped-lanes-across-three-surveys) on isolated Arrow snapshots and retained their original windows.

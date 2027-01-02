@@ -135,7 +135,7 @@ are retained as `drill-receipt.json` and its referenced files under the attached
 exports and all live Arrow rows stayed in place. See the
 [published crossing screenshot checks](../lidar/operations/survey-crosswalk-inventory.md#retained-browser-views-on-2-january-2027).
 
-#### Three scoped lanes on 3rd–Folsom and North Point
+#### Nine scoped lanes across three surveys
 
 The early December store contains the original rows and proposal histories for two reviewed
 3rd–Folsom lanes and one Columbus–North Point lane. Their author, time, tags and every native
@@ -152,16 +152,21 @@ window-retention function reproduced all three original half-open intervals exac
 the recording hashes and nanosecond bounds. The scoped rehearsal did not reopen the site in
 VelocityVisualiser or build a complete scene export.
 
-Six scoped Columbus–Broadway lane rows and their proposals also match the retained review
-responses. Their two field IDs `sha256:d66134b8…` and `sha256:e7a9a454…` are absent from the
-early database and frozen Arrow cell. The current Arrow field is a different ID. Recover those
-field records and their content before attempting a history-preserving import. The other
-unscoped rows still need their proposal histories. One Columbus–Broadway receipt does not
-match the current published geometry and remains unresolved.
+Six scoped Columbus–Broadway lane rows and their proposals match the retained review responses.
+Their two field records were recovered from the write-ahead log of the earlier focus database.
+Both field-cell blob hashes and both complete field IDs matched. Their registration record
+also exists in the frozen Arrow cell. A separate rehearsal imported the two field rows, six
+proposal rows and six lane rows. A second application added zero rows. Native Gerardus returned
+all six heads, and window retention reproduced their six original recording-bound intervals.
+The source database and its matching log were copied and hashed before inspection.
+
+The other unscoped rows still need their proposal histories. One Columbus–Broadway receipt
+does not match the current published geometry and remains unresolved.
 
 The frozen cell hashes, copied field blobs, source chain, isolated native readbacks, exact
 window checks and test scripts are retained under `lane-recovery-20270102/scoped-lane-rehearsal`
-on the attached LiDAR volume. The live service and public scenes were unchanged. The production
+on the attached LiDAR volume. The Columbus–Broadway evidence is in the adjacent
+`columbus-broadway-scoped-rehearsal` directory. The live service and public scenes were unchanged. The production
 importer, independent restore drill and full export checks remain required.
 
 ### 1.2 Build a selective, repeatable import
