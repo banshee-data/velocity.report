@@ -10,6 +10,1574 @@ older entries stay put, however tempting hindsight may be.
 
 Pending updates are recorded in [devlog fragments](devlog-fragments/pending/); see the [workflow](devlog-fragments/README.md).
 
+## January 2, 2027 - Engineering updates
+
+- Verified the [levelled replay of the angled drive](lidar/operations/route-sensor-clock.md#levelled-replay). The two directions still ended 318.88 m apart. The recorded inputs and worker procedure let us repeat the comparison while keeping the 25 receipt-time checks separate (#1557).
+
+- Fixed development log consolidation for stacked PRs by preferring an exact same-repository merge commit already present in main history; ambiguous or unverified provenance still stops consolidation before writing (#1637).
+
+- Recovered missing GitHub commit-to-PR associations in development log consolidation only when the squash subject's PR-number hint resolves to a merged record with the exact same repository and merge SHA (#1639).
+
+## January 1, 2027 - Engineering updates
+
+- Coloured saved lane lines and arrows by geographic travel bearing in the homepage and survey replays. The [continuous CIELAB wheel](ui/DESIGN.md#34-lane-direction-colours-in-web-replays) put opposing traffic half a turn apart and kept speed colours separate. The comparison tool stayed on the development server (#1596).
+
+- Recovered the [Kirkham classifier comparison](lidar/operations/grey-box-lane-visit-audit.md#did-larger-footprints-recover-reviewed-cars) and verified its original tuning split. Of 38 extra car labels, the only one with a reviewed match belonged to a truck (#1599).
+
+- Saved the seven stripes on [east Jackson at Polk](lidar/operations/polk-jackson-east-crossing.md) for historical display on Arrow and reopened them in VelocityVisualiser. Both export paths agreed. All seven appeared in the updated viewer’s local preview. The public scene still awaits checks on the frontages, placement and four lane windows (#1605).
+
+- [Checked the full Folsom recording](lidar/operations/survey-crosswalk-inventory.md#why-did-a-longer-recording-miss-the-inland-paint) and found three bands between laser channels. At [Bryant](lidar/operations/survey-crosswalk-inventory.md#which-bryant-positions-need-a-side-view) nearer surfaces intercepted the beams. Kept the inland paint pending and identified where another view would help (#1615).
+
+- Traced [scanner movement at Polk and Jackson](lidar/operations/survey-end-motion.md#did-the-scanner-move-at-polk-and-jackson) through the native inspector, recorded packets and public player. Identified one car that clears the histogram threshold only during the final eight frames (#1621).
+
+- Added [survey review controls](ui/visualiser/gerardus-alignment.md#resume-a-survey-review) to VelocityVisualiser. Reviewers can copy the current context, check replay readiness, switch layers and resume a named approach without changing a Gerardus decision (#1630).
+
+- Traced the ten published Embarcadero–Broadway lanes to twelve painter revisions and reproduced all 57 vertices in memory. Direct exports and staged swaps now refuse changes to existing lane geometry, placement identity or reviewed intervals during ordinary refreshes. The [Arrow recovery and backup plan](plans/lidar-arrow-lane-recovery-plan.md) covers selective recovery, recording checks and a restore drill independent of the live store (#1631).
+
+- Checked [Hyde’s published crossings](lidar/operations/survey-crosswalk-inventory.md#what-does-the-published-scene-show-with-google-scenery) against Arrow and Google scenery, and recorded the hidden stripe portions and lane-source hold (#1632).
+
+- Recorded the Lombard–Laguna crossing readback and scenery check and held the export pending reconciliation of nine lane IDs and their reviewed windows. See the [crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md#lombardlaguna-browser-and-source-check) (#1633).
+
+- Recorded the 1st–Mission ground-reference comparison and retained the placement and crossing holds. See the [crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md#1stmission-two-ground-references) (#1634).
+
+- Recorded city drawing leads for Haight–Divisadero, Pierce–Haight and Fulton–Divisadero, preserving the placement and crossing holds. See the [crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md#city-sheets-near-haight-and-divisadero) (#1635).
+
+- Reopened the original Fulton–Divisadero and Pierce–Haight scan runs and recorded the [remaining pose and crossing evidence](lidar/operations/survey-crosswalk-inventory.md#reopening-the-fulton-and-pierce-scan-runs) (#1636).
+
+## December 31, 2026 - Engineering updates
+
+- Saved and reopened the [seven northern stripes at Scott–Clay](lidar/operations/survey-crosswalk-inventory.md#which-scott-crossing-can-we-save) on Arrow. The crossing-only preview kept both reviewed lanes. The combined imagery check remains open (#1580).
+
+- Added a [read-only lane check](lidar/operations/survey-crosswalk-inventory.md#would-fresh-street-vectors-keep-the-public-lanes) before a scene refresh. It found 132 public lane IDs missing from Gerardus, including 80 with review windows. No published lanes changed (#1581).
+
+- Added a [local crossing preview](lidar/operations/survey-crosswalk-inventory.md#can-we-compare-new-paint-without-replacing-lanes) to survey camera diagnostics. It checked the placement, recording, street vectors and ground before showing new paint alongside the existing lanes (#1582).
+
+- Compared [eight saved crossings](lidar/operations/survey-crosswalk-inventory.md#what-did-the-combined-preview-show) with imagery and added an optional [GEOID18 height check](ui/google-3d-scenery.md#comparing-local-geoid18-with-the-city-height). At 27 sensors the city approximation placed the viewer 286–372 mm above the local conversion. The comparison left registrations and normal playback unchanged (#1583).
+
+- Compared the [recorded ground with the city grades](lidar/operations/bryant-lanes-and-frontage-review.md#which-junctions-fit-the-city-grades) at Union and Broadway. The slopes favour checking Fillmore and Steiner first. Both placements remain open. [Eight crossing previews](lidar/operations/survey-crosswalk-inventory.md#did-the-local-height-explain-the-offset) showed where the scenery obscured saved paint (#1584).
+
+- Added [Scott–Clay's seven northern stripes](lidar/operations/survey-crosswalk-inventory.md#does-the-rendered-north-crossing-fit-the-recording) to the pre-bump replay after checking the rendered edges against the recording. Both reviewed lane windows and the speed summaries are unchanged (#1585).
+
+- Compared [Scott–Clay’s western kerb](lidar/operations/survey-crosswalk-inventory.md#where-does-the-surface-rise-on-the-west-approach) with two drives, the stationary recording and airborne heights. The mapped boundary cuts through paint. The western crossing remains pending (#1586).
+
+- Checked [Laguna–Eddy at full rate](lidar/operations/survey-end-motion.md#which-part-of-laguna-can-we-use) and [all four crossings in the player](lidar/operations/survey-crosswalk-inventory.md#does-the-paint-clear-the-road-at-laguna). The fixed height band loses support on the southern approach. The original recording and public export remain unchanged (#1588).
+
+- Checked [the December clip locations and six saved crossings](lidar/operations/bryant-lanes-and-frontage-review.md#does-the-clip-contain-an-independent-position). Neither extract includes a separate position stream. Bryant’s three spans are public. The other three remain in review (#1589).
+
+- Checked [4,014 box overlaps at California–Steiner](lidar/operations/survey-crosswalk-inventory.md#do-the-two-station-footprints-contain-solid-walls) against tracker measurements and repeated beams. [Both views of the southern crossing](lidar/operations/survey-crosswalk-inventory.md#what-does-the-southern-california-crossing-look-like-in-the-public-frame) show scenery clipping the paint. The public files and both placements are unchanged (#1590).
+
+- Added an optional [whole-track export for a measured time window](lidar/operations/survey-end-motion.md#how-to-export-just-the-complete-tracks). At Laguna–Eddy all 233 vehicle peaks matched the original observations and their timestamps. The published scene is unchanged (#1591).
+
+- Kept the [track speed selection](lidar/operations/survey-end-motion.md#what-changes-in-the-shorter-laguna-player) when a reader chooses Max mph while the survey loads. Checked the shorter Laguna–Eddy player and [all 27 published backgrounds](lidar/operations/survey-end-motion.md#can-we-keep-the-published-background) against the original track recordings (#1592).
+
+- Added [all four Laguna–Eddy crossings](lidar/operations/survey-end-motion.md#what-did-the-regenerated-site-show) to the web survey. Kept complete tracks before the scanner moved, verified 233 observed peaks and [checked the eastbound lane](lidar/operations/survey-end-motion.md#can-the-shorter-replay-keep-the-eddy-lane) against both halves of the shorter replay (#1593).
+
+- Traced [all 137 public lanes](lidar/operations/survey-crosswalk-inventory.md#which-original-lane-lines-can-we-recover) to their published fits and checked the [Laguna–Eddy release](lidar/operations/survey-end-motion.md#what-did-the-regenerated-site-show) against Arrow and the live viewer (#1594).
+
+- Compared [seven Marina placements](lidar/operations/marina-four-corner-registration.md) using four corners, the registration scan and separate recording windows. Kept the east rail and crossing ends open for review (#1595).
+
+- Preserved versioned agent authorship in published label proposals and separated physical generation from operator review (#1598).
+- Verified the original Kirk0 pack on Arrow and enabled the registered per-frame tuning protocol for reacquisition, retaining the existing domain and held-out gates (#1598).
+
+- Checked the [west Broderick kerb and all four Marina approaches](lidar/operations/marina-four-corner-registration.md#does-the-west-kerb-distinguish-the-placements). Located stripe six at its western edge and confirmed a spacing discrepancy at stripe nine. Kept the historical display (#1597).
+
+- Checked [road heights at Lombard–Broderick](lidar/operations/survey-crosswalk-inventory.md#does-a-tilt-explain-the-low-southern-crossing) against two airborne surveys. A small rotation reduced the southern p95 from 0.481 to 0.091 m but worsened the whole-scan fit. The placement and public overlay remain under review (#1602).
+
+- Fixed a [scenery height check](ui/google-3d-scenery.md#when-a-close-up-loses-a-control) that could leave crossing paint hidden after zooming in. A coherent close-up fit can now replace the overview even if it covers fewer lane controls (#1606).
+
+- Compared [California–Steiner station sightlines](lidar/operations/california-steiner-station-sightlines.md) on arrival, while parked and on departure. The two drives reached beyond 307,304 of 341,009 low returns. The parked check narrowed the remaining review to two southwest tracks. All six published lane windows included the moving end of the recording (#1604).
+
+- Reopened [five accumulated scans](lidar/operations/accumulated-scan-ground-review.md) in VelocityVisualiser. At Fulton the ground check changed from a fail to a pass at the same pose. Neither nine-stripe group had repeated returns at both ends of a single stripe. All five placements remain unchanged (#1603).
+
+- Recovered [California–Steiner cluster members](lidar/operations/survey-crosswalk-inventory.md#which-points-reached-the-stations) for 4,014 observed box hits. The nearest bus return lay 6.26 m outside the neighbouring building. Reopened the saved crossing and recording field in Street Painter. Both station frontages still need checks at vehicle height (#1600).
+
+- Rechecked [six crossings and both unplaced recordings](lidar/operations/bryant-lanes-and-frontage-review.md#which-of-the-six-crossings-can-a-viewer-see) against Arrow. All 21 Bryant stripes were visible. Parts of the North Point and Lombard previews remained hidden by scenery (#1607).
+
+- Compared the [Beach and Buchanan drive](lidar/operations/beach-buchanan-drive.md) with seven kerb sections and found a second three-bar span at the island. Kept both spans pending because the stationary sensor missed their ends and the drive left their limits uncertain (#1608).
+
+- Compared [Broadway and Franklin](lidar/operations/broadway-franklin-placement.md) against the drive and two kerbs. The three late tracks with boxes over buildings started after the scanner moved. The east crossing appears to extend beyond its proposed end. Both the placement and the crossing remain under review (#1609).
+
+- Located [two kerb sections to measure on Union and Broadway](lidar/operations/bryant-lanes-and-frontage-review.md#does-the-aerial-survey-cover-the-fillmore-kerb). The 2025 airborne survey missed the repeated Union step. At Broadway the apparent agreement over ten metres breaks down on the northern half (#1610).
+
+- Made [hidden crossing paint](ui/google-3d-scenery.md) visible in amber during camera comparisons. A synthetic obstruction covered parts of four Lombard stripes in both views. The comparison preserved the visible white paint and the spaces between stripes (#1611).
+
+- Checked [the Union corner](lidar/operations/bryant-lanes-and-frontage-review.md#what-did-the-same-beams-see-at-union) across five recorded frames. All 61 disputed directions repeatedly reached beyond the mapped outline. The higher surface and lower returns favoured different placements, leaving both candidates open (#1612).
+
+- Show the frame range of an accumulated scan in [Street Painter](ui/visualiser/gerardus-alignment.md#from-traffic-to-lanes-the-steps). A reviewer comparing a saved pose can now see why reopening the same recording leaves its lane field unsent (#1601).
+
+- Fixed VelocityVisualiser’s handling of an explicitly selected registration that names the open run within a clip. Kept the clip default separate and blocked sending a previous run’s field. [Checked the recording identities](lidar/operations/survey-crosswalk-inventory.md#which-recording-does-the-saved-decision-name) and [where the scanner could see the inland markings at Bryant](lidar/operations/survey-crosswalk-inventory.md#did-a-clear-interval-expose-both-inland-crossings-at-bryant) (#1613).
+
+- [Compared all 398 published stripe ends](lidar/operations/survey-crosswalk-inventory.md#do-the-exported-stripe-ends-match-the-saved-paint) with the paint in Gerardus. The largest difference was 0.713 mm in the scene’s own frame. Swapping the placement at Marina would shift some ends by over a metre. Kept five further spans off the public map (#1613).
+
+- Fixed a VelocityVisualiser crash when a connected replay client lost its last owner. Cleanup now detaches the delegate before closing the stream. An explicit disconnect still notifies the delegate once (#1614).
+
+- Checked [both remaining Embarcadero–Broadway spans](lidar/operations/survey-crosswalk-inventory.md#what-did-the-full-broadway-recording-add) against the full recording. Two ends lay below the lowest beam. Reopening the original clip confirmed the three saved crossings. A fresh street export matched the surface and paint but would lose ten public lanes (#1616).
+
+- Checked the [two California junctions](lidar/operations/survey-crosswalk-inventory.md#how-many-stripes-cross-the-east-side-at-lyon-and-baker) in VelocityVisualiser and the full recording. The east crossings show twelve likely stripe positions at Lyon and eleven at Baker. Both need independent control before placement (#1617).
+
+- A survey refresh now checks the proposed vectors before replacing the public file or swapping the whole asset directory. Missing lane IDs or a missing review array leave the old survey in place. See the [source check](../tools/s2-archive/README.md#street-geometry-from-gerardus) (#1618).
+
+- Checked [two apparent cars beside one Polk bus](lidar/operations/survey-crosswalk-inventory.md#could-the-polk-boxes-be-reflections) in the original recording and VelocityVisualiser. The [North Point and Lombard comparison](lidar/operations/survey-crosswalk-inventory.md#does-the-polk-pattern-recur-at-these-two-sites) found no similar match. All three placements stayed unchanged (#1619).
+
+- Verified [the selected Union track](lidar/operations/bryant-lanes-and-frontage-review.md#can-we-identify-the-union-object-in-the-inspector) through five frames in VelocityVisualiser and compared 720 assigned returns under four placements. Checked [the five sites](lidar/operations/bryant-lanes-and-frontage-review.md#what-reached-the-five-public-sites) against Arrow and the public surveys (#1620).
+
+- Checked [scanner motion at North Point and Lombard](lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations) against 95 rotations. Nearer returns obscured most upright controls during the final North Point observations. Both frontages remained open for measurement (#1623).
+
+- Marked [classes inferred by the streaming server](../tools/visualiser-macos/README.md#labelling-tracks) in VelocityVisualiser so an operator can distinguish them from the source track’s class (#1622).
+
+- Measured the [west kerb at Scott and Clay](lidar/operations/survey-crosswalk-inventory.md#can-one-rotation-locate-the-western-kerb) one rotation at a time. Both drives showed the rise. The closest points across it at the disputed corner were still 43 cm apart. Kept the seven northern stripes and both reviewed lanes (#1625).
+
+- Enabled searches by compact or hyphenated Gerardus cell in both VelocityVisualiser site pickers. Recordings in the same cell remain separate choices (#1624).
+
+- Traced [800 foreground returns at North Point](lidar/operations/bryant-lanes-and-frontage-review.md#which-foreground-track-crossed-the-sightlines) to the recorded packets. They lay within one observed box in plan. The recording also showed the change from pedestrian to dynamic to car. Kept the frontage check open (#1627).
+
+- Refreshed the [Visualiser track list](../tools/visualiser-macos/README.md#labelling-tracks) on pause and single steps. A class change can now appear on the frame where it occurs even during slow replay (#1626).
+
+## December 30, 2026 - Engineering updates
+
+- Checked [five survey recordings](lidar/operations/bryant-lanes-and-frontage-review.md#five-recordings-checked-on-29-december-2026) against the map and web exports. Union–Fillmore gave the stronger fit, but held-out ground errors and uncertain kerbs kept the registration open. Packet checks separated a bus box overlap from assigned returns at another frontage (#1535).
+
+- Compared [repeated terrain patches and frontage returns](lidar/operations/bryant-lanes-and-frontage-review.md#independent-checks-on-the-five-recordings) at the five open surveys. Fillmore remained the stronger Union location. The [public display comparison](lidar/operations/survey-crosswalk-inventory.md#arrow-and-public-display-on-29-december-2026) accounted for all 192 saved stripes, including 29 still held at North Point and Lombard–Broderick (#1537).
+
+- Added a **Crosswalks** switch to surveys with recorded paint. In the [camera controls](ui/google-3d-scenery.md#framing-a-saved-crossing), reviewers can frame each saved span from above or at an angle, then return to the sensor (#1538).
+
+- Checked the [mapped kerbs and exported walls](lidar/operations/bryant-lanes-and-frontage-review.md#kerb-and-wall-checks-on-29-december-2026) against two December recordings and 151 packet-matched observations at North Point and Lombard. The wall estimates narrow the check at 2525 Lombard to three panels. Both registrations and both crossing releases remain open (#1539).
+
+- Checked all 19 published crossings [from overhead and at an angle](ui/google-3d-scenery.md#live-crossing-views-on-30-december-2026) with live imagery. The views show where the overlay obscures nearer objects and which approaches need a survey check (#1540).
+
+- Followed [the same laser directions](lidar/operations/bryant-lanes-and-frontage-review.md#what-hid-the-north-point-track) through the last observation at North Point and compared the two Lombard frontages. Nearer returns obscured the view at North Point. At 2525 Lombard most of the surface reappeared (#1541).
+
+- Compared [repeated vertical surfaces](lidar/operations/bryant-lanes-and-frontage-review.md#do-repeated-vertical-surfaces-distinguish-the-december-sites) at the two December sites and [checked the full recordings](lidar/operations/survey-crosswalk-inventory.md#what-did-the-longer-view-add-at-hyde-howard-and-ashbury) for the disputed crossing ends at Hyde, Howard and Ashbury. All five decisions remain open (#1542).
+
+- Reopened [five surveys in VelocityVisualiser](lidar/operations/bryant-lanes-and-frontage-review.md#reopening-the-five-runs-on-30-december) and checked the recording fields against Arrow. Recovered [the Ashbury tracker assignments](lidar/operations/survey-crosswalk-inventory.md#which-ashbury-returns-did-the-tracker-assign) for all 154 observed frames. The frontage still needs a physical check (#1543).
+
+- Fixed the [Visualiser record picker](ui/visualiser/gerardus-alignment.md#placement-controls) carrying Bryant’s coordinate frame into a North Point preview. Opening a saved decision before placement now reads the site reference in the decision’s own frame and checks for a newer decision before drawing it (#1536).
+
+- [Frame a crossing](ui/google-3d-scenery.md#framing-a-saved-crossing) now lets nearer scenery hide the stripes. **Show paint through scenery** reveals the full pattern from the same camera. The survey overview and saved paint stay unchanged (#1544).
+
+- [Velocity Visualiser](ui/visualiser/gerardus-alignment.md#placement-controls) reopens a saved decision when the same façade statistics are missing on both reads. Decision and capture IDs distinguish records that share a time and position (#1545).
+
+- Checked [five full recordings in Street Painter](lidar/operations/survey-crosswalk-inventory.md#five-more-recordings-in-street-painter-on-30-december-2026) against Arrow and the public surveys. All 14 saved crossings matched. [Folsom and Laguna](ui/google-3d-scenery.md#checking-the-obstruction-control) now show the effect of foreground obstructions in the live player (#1546).
+
+- Compared the [three recordings with no saved crossings](lidar/operations/survey-crosswalk-inventory.md#three-recordings-with-no-saved-crossings-on-30-december-2026) against fixed registrations, sampled stripe ends and the public viewer. Columbus’s current placement matched 613 of 617 repeated surfaces. The end samples left all three sites open (#1548).
+
+- Cleared the previous survey’s registration, marks and run selection when the server supplied a different VRLOG outside the run browser. Velocity Visualiser held the new recording back while the reviewer had unfinished edits. Tests covered a replaced file, a seek, an explicit run selection and a Street Painter draft (#1547).
+
+- Compared the [public and Arrow placements at California, Polk and Van Ness](lidar/operations/survey-crosswalk-inventory.md#three-placements-and-the-buildings-beside-them). Traced the Polk frontage discrepancy to different beam paths and gaps in terrain coverage. Kept all three crossing reviews open (#1549).
+
+- Fixed Street Painter to show the reviewed stripe grid once, preserve blanks and flag historical overhang. Compared [all 192 stripes and the recorded ends at Scott and Marina](lidar/operations/survey-crosswalk-display.md#checking-the-pattern-in-street-painter) without changing the saved placements (#1550).
+
+- Checked [the Divisadero and Pierce recordings](lidar/operations/survey-crosswalk-inventory.md#the-divisadero-and-pierce-recordings-on-30-december-2026) in Street Painter and the public viewer. Separated the tilt at Pierce from movement at the end of two recordings and matched eleven replay timelines (#1551).
+
+- Kept narrow corners in [exported building footprints](plans/lidar-web-scene-export-plan.md#12-context-travels-with-the-export) when centimetre rounding would fold a simple outline. The player receives the original vertices at a finer storage step (#1552).
+
+- Checked [eight recordings covering ten junctions](lidar/operations/survey-crosswalk-inventory.md#eight-recordings-covering-ten-junctions-on-30-december-2026) in Street Painter and the public viewer. Measured the tilt at Broadway–Franklin and checked the buildings beside the traffic at 1st–Mission and Bush–Powell. All ten junctions still need evidence at the crossing ends (#1553).
+
+- Kept measured breaks within a crosswalk stripe in Street Painter and the web export. Both readers preserved the shared spacing and height and rejected overlapping or misplaced breaks. The [display checks](lidar/operations/survey-crosswalk-display.md#check-before-export) describe the saved intervals (#1554).
+
+- Fixed a rounding error that could reject a regular crosswalk when its outer stripes met the 2 cm inset exactly. Moving a test footprint between four site origins now preserves that inset. A 1 mm shortfall still fails (#1556).
+- Counted a split stripe once in the camera menu while keeping both pieces visible. Older exports retained their existing counts (#1556).
+
+- Checked [the four Laguna–Eddy crossings](lidar/operations/survey-crosswalk-inventory.md#what-did-the-mobile-passes-at-lagunaeddy-show) against two mobile passes. The trial preserved a 1.23 m gap within one of 28 stripes. Arrow verification and the recording end check remained open (#1558).
+
+- Recovered the [four-survey comparison of approved lanes](lidar/operations/approved-survey-lane-replay-comparison.md). A bounded association discount left adherence unchanged. All 21 in-lane car-label changes came from three Embarcadero–Folsom track pairs without reviewed physical classes (#1559).
+
+- Matched the [Ashbury–Downey forecast check](lidar/operations/approved-survey-lane-replay-comparison.md#separate-forecast-check-at-ashburydowney) to its original lane inputs. The lane estimate was closer on 556 of 723 measured two-second targets. Another 129 issued targets lacked a measurement on the same track (#1561).
+
+- Recovered the [four-survey grey-box audit](lidar/operations/grey-box-lane-visit-audit.md). It verified the original and candidate class at each measured frame before checking lane visits. All three archived comparisons matched. Production tracking and labels stayed unchanged (#1560).
+
+- Measured [movement at the end of eight surveys](lidar/operations/survey-end-motion.md). Four recordings showed a shift. The review identified the affected building checks and speed peaks and left all four recording boundaries pending (#1564).
+
+- Fixed the [Street Painter guidance](ui/visualiser/gerardus-alignment.md#from-traffic-to-lanes-the-steps) when viewing a saved pose beside an unlinked recording. VV showed the decision and capture IDs and directed the operator to the matching run. Lane uploads still required an accepted placement for the recording (#1563).
+
+- Corrected crosswalk heights on tilted surveys. [Laguna–Eddy](lidar/operations/survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow) now has four crossings saved on Arrow. All 220 stripes at nine sites cleared the exported ground. The recording interval and combined imagery view still need checking before Laguna’s release (#1565).
+
+- [Matched the last 150 rotations](lidar/operations/survey-end-motion.md#which-tracks-had-observations-on-both-sides) of four published surveys to their filter records. All four apparent incursions at Laguna–Eddy had fresh measurements after the sensor moved. The published recording remained intact. The [frontage comparison](lidar/operations/bryant-lanes-and-frontage-review.md#which-ids-should-a-reviewer-follow-on-the-website) matched all 151 measurements to the original North Point and Lombard runs (#1566).
+
+- Fixed stale track labels in Street Painter. Selecting a crossing on a paused recording moved the map but left labels on the previous view until playback advanced. The labels now follow the plan camera, including after a resize or when shown again (#1567).
+
+- Compared the [North Point drive](lidar/operations/bryant-lanes-and-frontage-review.md#what-does-the-drive-past-north-point-show) with the fixed recording. The drive found a surface on all 850 disputed sightlines within 0.20 m. The optical paths and [two crossing ends](lidar/operations/survey-crosswalk-inventory.md#which-north-point-stripes-repeat-on-the-drive) remained unresolved. Both saved crossings stayed off the public map (#1568).
+
+- Compared the [December drive](lidar/operations/bryant-lanes-and-frontage-review.md#does-the-december-drive-locate-both-recordings) with both fixed recordings. The route favoured Union–Fillmore and narrowed the Broadway conflicts to the opening and closing seconds. Both placements stayed on hold (#1569).
+
+- Checked [the Union frontage from two drives](lidar/operations/bryant-lanes-and-frontage-review.md#does-the-side-view-settle-the-union-frontage). The tilted departure gave a side view, but its low returns left the ground-floor wall unresolved (#1570).
+
+- Compared [whole tracks across four survey cutoffs](lidar/operations/survey-end-motion.md#what-would-a-cut-cost-over-the-full-recording). The proposed Laguna cut falls during an apparent stop. All three earlier building conflicts at Broadway–Franklin were predictions (#1571).
+
+- Saved the [south crossing at California–Steiner](lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add) on Arrow. The [last 14 public frames](lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner) show sensor movement. The public scene is unchanged (#1572).
+
+- Fixed sweeps and auto-tunes that checked and logged web capture and clip requests against the live sensor. The guard still expected `pcap` after the web and runners adopted `capture`. Both start endpoints now pass the source they checked to the runner, including for older requests. Regression tests showed that both endpoints had allowed held-out and qualification captures when the live sensor belonged to development. They now refuse those requests before either runner starts and record each refusal against the capture’s hash (#1562).
+
+## December 29, 2026 - Engineering updates
+
+- Clarified the [fixed-LiDAR calibration evidence boundary](lidar/architecture/ground-plane-extraction.md#beam-elevation-bias) after #1531: settled-road residuals are diagnostic, not hardware attribution. Reject malformed correction tables and prevent missing ring elevations from producing or retaining a ground fit. Reject null ring values in persisted geometry and label approximate ASC fallbacks. No calibration offsets or tuning defaults changed (#1532).
+
+- Distinguished a pending lane field, a failed read and a missing recording field in VelocityVisualiser. The [live Arrow check](lidar/operations/bryant-lanes-and-frontage-review.md#live-arrow-readback-after-maintenance) verified the saved crossing patterns at eight sites and compared the lane proposals at Bryant, North Point and Lombard–Broderick with observed traffic. The reviewed endpoints stayed unchanged (#1534).
+
+## December 28, 2026 - Engineering updates
+
+- Kept Visualiser’s recording-specific lane field request active during long VRLOG reads and documented the [Bryant timing and field fingerprint](ui/visualiser/gerardus-alignment.md#bryant-replay-timing) (#1529).
+
+- Verified the full Bryant recording field in VelocityVisualiser and [reviewed the ten lane proposals and two disputed frontages](lidar/operations/bryant-lanes-and-frontage-review.md). The cycle lane lacked evidence at its far end, and the assigned returns at North Point and Lombard–Broderick left both releases on hold (#1530).
+
+- Reviewed the week's roadside LiDAR and safety literature in the [December 28 research briefing](lidar/operations/brief/research-briefing-2026-12-28.md): no definition, threshold or metric changed; Zhong's LEVEL estimator (arXiv 2612.34621) independently reproduces the uniform beam-elevation offset on KITTI and Odyssey but, by its own laser-count rule, is not applicable to the Pandar40P at the deployed mount, and one open question adds the conditions an offset term in the ground-plane design would carry (#1531).
+
+## December 26, 2026 - Engineering updates
+
+- Recovered the [assigned LiDAR returns at the North Point and Lombard frontages](lidar/operations/survey-crosswalk-inventory.md#assigned-returns-at-the-north-point-and-lombard-frontages). Matched all 80 reviewed assignments and documented which overlaps contain recurring static returns and which need physical corroboration (#1519).
+
+- Added a [read-only archive review](platform/operations/archive-review.md) for Hydra and Arrow. A local restore drill caught two ways a successful rsync exit could conceal missing or extra files. The review checks the full file list and keeps eviction separate (#1526).
+
+- Compared the [competing Union and Broadway locations](lidar/operations/survey-crosswalk-inventory.md#competing-union-and-broadway-locations) with an independent city inventory and documented the limits of the placement evidence (#1527).
+
+- Wrote a [future Skydive usability review script](ui/skydive-operator-usability-review.md) covering registration, native geometry editing, synthetic approach metrics, tracker identity, and evidence handoff, with timing and safety gates; no review run or implementation took place (#1516).
+
+- Compared [queue starts and shared paths](lidar/operations/passage-queue-controls.md) on arrow-worker. The study verified 126 control pairs against LiDAR returns. Eight of 15 moving-off followers needed a longer approach to supply 3 m of observed travel (#1523).
+
+## December 25, 2026 - Engineering updates
+
+- Added the [six-stripe southeast bay-side crossing](lidar/operations/survey-crosswalk-inventory.md#southeast-bryant-bay-side-crossing) to Bryant using dated aerial paint and the original roadside LiDAR (#1512).
+
+- Compared [road edges and inferred park boundaries](lidar/operations/route-edges.md) at the same 25 withheld crossings. Neither trial improved on the outline fit. Captures shows all four distances, estimates the local road height and lets operators adjust tilt on near-level scans, pan in three dimensions and zoom around the pointer (#1507).
+
+- Compared [building outlines along the angled drive](lidar/operations/route-outlines.md) in Captures. The strongest set of 24 anchors reduced the root mean square miss from 8.95 to 8.01 m across 25 withheld crossings. Twelve improved and thirteen got worse. Captures now shows both routes and a change in metres for each check (#1507).
+
+- Replayed the [angled drive](lidar/operations/route-map-anchors-2026-12.md) in both directions and added a pose graph to Motion review. Operators can fit each continuous leg to timed map picks, withhold a crossing and compare the original displacement error with the fitted residual (#1507).
+
+- Added [motion review](lidar/operations/motion-capture.md#reviewing-a-moving-capture) to Captures. Operators can inspect short lulls alongside the point cloud, mark route ends and intersections on a map and export an unverified draft without changing static clips or Gerardus locations (#1507).
+
+- Opened fresh Captures fits on the strongest available outlines and added a [review queue](lidar/operations/motion-capture.md#clocks-and-review-queue) for weak controls, drift and packet delays. Bound scans, drafts and trajectories to the recording hashes and selected clock. The [six-part check](lidar/operations/route-edges.md#reviewing-the-two-clocks) reproduced all 25 receipt-time comparisons and kept the [sensor replay](lidar/operations/route-sensor-clock.md) separate. Neither result established global placement (#1507).
+
+- Searched the [angled drive against Gerardus stations](lidar/operations/route-station-checks.md). Motion review kept the four rejected locations off the map and gained separate station anchors and withheld checks. The two archived controls exposed the difference between an end handover and a prediction from the start (#1507).
+
+- Added park roads to a separate [JFK and Sunset check](lidar/operations/route-park-check.md). The angled drive fitted the three connecting turns locally. Competing placements and drift farther away kept the proposed route out of the accepted anchors (#1507).
+
+- [Checked the angled route against Gerardus stations](lidar/operations/route-station-corridor.md) around Fulton and south of Ortega. None of 6,840 comparisons qualified. Four provisional wall positions reduced the miss at Santiago, but using only the first two made it worse. Both trials stayed separate from the original fit (#1507).
+
+- Replayed the [angled drive through the park and along Sunset](lidar/operations/route-sunset.md). Captures gained a comparison of the park turns alone with additional controls, 25 withheld crossing checks and a separate view of the approach. The last two Sunset checks showed drift beyond Ortega (#1507).
+
+- Cleared previous [pass measurements](ui/city-view.md#compare-planned-and-actual-passes) when a replacement file was chosen so a failed import could no longer leave stale results labelled as loaded. Kept the corridor matches for a retry (#1528).
+
+## December 24, 2026 - Engineering updates
+
+- Proposed one primary tag and an optional list of extra tags from the same vocabulary for all 398 outstanding and 233 historical rows, replacing separate workstream, maths/frontend, domain and activity fields. Preserved deliverables and release priorities, integrated validation and filtering, and avoided a duplicate history index. [Classification review](plans/domain-tag-vocabulary-plan.md) (#1518).
+
+## December 23, 2026 - Engineering updates
+
+- Added a [private intersection coverage map](ui/city-view.md#private-intersection-coverage) to the SLAM debugger. Compare visits and local wall and kerb checks, inspect gaps and isolate the provisional Union–Fillmore start (#1508).
+
+- Added shadow checks for body continuity and curved paths, with a four-arm comparison in VelocityVisualiser. The [eleven-site study](lidar/operations/passage-turn-comparison.md) recovered 5,465 more simulated turn cuts and added no false joins in the controls. The new arms left every original recording’s projected links unchanged from the recovery and competitor arm (#1509).
+
+- Added a shadow comparison of vehicle faces across split tracks and exposed the evidence in VelocityVisualiser. The [eleven-site arrow-worker run](lidar/operations/passage-turn-comparison.md#face-comparison-on-arrow-worker) proposed one additional link at Bryant outside the junction. It recovered no additional turn and introduced no new wrong links in the control windows (#1511).
+
+- Added a [next pass planner](ui/city-view.md#plan-the-next-passes) to the private SLAM coverage map. Compare repeat opportunities on Gough, Broadway and Lombard, inspect the effect of uncertain visits and shorten a pass while retaining its repeat targets (#1510).
+
+- Separated [p-Capture socket reads and file writes](../tools/ipad-capture/README.md#distinguish-a-late-read-from-missing-packets) so a storage flush or five-minute file change could run while packets arrived. Added kernel arrival timestamps with a per-packet fallback, buffer and timing readings, and a missing-packet estimate that accounts for late arrivals (#1515).
+
+- [Replayed the angled drive on the Pandar clock](lidar/operations/route-sensor-clock.md). The six PCAPs held a continuous numbered sequence. All 15,047 rotations passed the timing check, recovering 538 that the arrival clock had excluded. Forward and reverse estimates disagreed by 11.33 km at the far end, ruling out map placement from the raw trajectory (#1517).
+
+- Added a [partial visibility check](lidar/operations/passage-turn-comparison.md#partial-visibility-on-five-fresh-surveys) to offline split review in VV. Measured returns supported one possible continuation at Lombard. The check withheld Third and changed no links on five fresh surveys. Live tracking stayed unchanged (#1514).
+
+- Added [planned and actual pass comparisons](ui/city-view.md#compare-planned-and-actual-passes) to the private SLAM planner. Replay a previous drive or match later captures to the plan, then compare held-out registration errors, façade coverage by height and offline fixes where paired tests exist (#1513).
+
+- Tested [delayed return recovery at Howard](lidar/operations/passage-turn-comparison.md#delayed-return-recovery-at-howard) on arrow-worker and exposed the paired errors in VV. Both local steps passed while the positions missed the approach path. The shadow check changed no links across seven surveys (#1520).
+
+- Planned [surface continuity experiments](plans/lidar-visualiser-run-comparison-plan.md#experiments-after-delayed-recovery) with separate judgements for identity, visible surface and movement. The plan called for delayed negative controls, blinded review and at least five distinct encounters per site before a wider comparison (#1521).
+
+- Tested [surface continuity and delayed negative controls](lidar/operations/passage-turn-comparison.md#surface-continuity-and-delayed-negative-controls) on arrow-worker. VV gained end counts and spread measurements. Neither Howard pair had enough support for a join. All 68 existing links and proposals survived across seven surveys (#1522).
+
+- Updated the [experiment harness](platform/operations/experiment-harness.md) to check offline builds with Go 1.27.4, mirror heartbeats locally and alert the operator on failures. Disabled publication on arrow-worker and removed automatic merging from the publisher (#1524).
+
+- Pinned the [23 first segments and Kirk0](../data/experiments/corpora/README.md) by byte count and SHA-256, resolved Arrow’s Ashbury link stub and added portable verification receipts. Made the D2 selection explicit in l5id0011 and blocked mismatched captures before a baseline or box replay could consume a retry (#1525).
+
+## December 22, 2026 - Engineering updates
+
+- Added offline identity links and signed intersection movements to the scene command. The [Marina survey audit](lidar/operations/marina-intersection-movements.md) recovered two split turns, checked later passages against controlled breaks and recorded where lower sampling changed the results (#1501).
+
+- Added split review to VelocityVisualiser and shared its scanner with a batch command. The [Marina comparison](lidar/operations/marina-intersection-movements.md#reviewing-splits-in-velocityvisualiser) reproduced 250 cluster observations and found that five rejected pairs also showed a sharp loss and recovery of returns (#1501).
+
+- Added an opt-in check for split passages and a shadow proposals filter in VelocityVisualiser. The [six-survey review](lidar/operations/intersection-split-shadow.md) found three plausible straight continuations and exposed false joins in masked controls for the existing offline rule. Live identities and reported movement counts stayed unchanged (#1502).
+
+- Reviewed the week's roadside LiDAR and safety literature in the [December 21 research briefing](lidar/operations/brief/research-briefing-2026-12-21.md): no definition, threshold or metric changed; the December 16 Waymo Safety Impact Data Hub release, whose serious-injury rates reproduce from its counts and which removes its fatal comparison pending a new methodology, changes nothing the crash-data plan cites, and two open questions were raised, on naming a uniform beam-elevation offset (a static ground cone, per arXiv 2612.28101) in the ground-plane calibration design and on a reopening trigger for the crash-data plan's fatal-rate entry (#1498).
+
+- Added a standalone radar/LiDAR survey importer with a disposable SQLite schema, signed radial comparison and a synthetic replay fixture. The tool retains ambiguous candidates and records the clock and correction evidence behind each comparison. The pairing gate respects contiguous coverage windows, preserves the LiDAR extraction and pose declarations per run and leaves earlier pilot provenance unknown (#1492).
+
+- Ran IMU-free scan matching on the archived drives and December motion intervals, including the angled recording. The [façade study](lidar/operations/route-facade-passes-2026-12.md) measured repeat support at six pitches, kept the observations separate from accepted Gerardus geometry and set a four-pass field target (#1499).
+
+- Checked [intersection registration](lidar/operations/route-intersections-2026-12.md) at ten fixed sites and 101 moving visits. Found the Lombard departure before its nominated start, tested Union at Fillmore against the Webster label and compared odometry grids with local vertical estimates on the tilted drive. Kept the candidate poses separate from accepted geometry (#1499).
+
+- Added a private native approach review table for observed stops, crossing entry speeds and pedestrian encounters, with synthetic controls and source-bound Marina field-check instructions (#1493).
+
+- Added a shadow check for competing tracks and exposed withheld joins in VelocityVisualiser. The [five-site review](lidar/operations/intersection-split-shadow.md#competitor-guard-on-five-additional-junctions) retained all three observed split turns and withheld 2,155 of 2,394 simulated wrong links with a visible competitor. No natural join triggered the initial guard. A review fix matches three common boundary timestamps even if the rival has additional intervening scans; on the archived synthetic controls, this withheld 2,179 of 2,394 wrong joins across the five sites without losing any baseline-accepted turn cuts. The natural-link audit has not been rerun (#1503).
+
+- Audited checkout and cache growth, documented the [storage limits for unattended work](plans/platform-agent-storage-plan.md), and added an opt-in preflight that checks free space, projected checkout growth, and the identity of the attached evidence drive (#1495).
+
+- Extended the [storage guard](plans/platform-agent-storage-plan.md#operate-the-shared-guard) to catch direct Git worktree additions, share build caches and pause managed jobs at critical free space. A disposable child stayed stopped after a failed check and resumed only after a successful recovery check. Managed Make goals that detach or outsource the evidence writer are refused rather than advertised as supervised (#1495).
+
+- Added a sensor-frame travel direction check and a [four-pass motion review](lidar/operations/route-object-review-2026-12.md) to the web debugger. Comparing wall returns and ground heights favoured Steiner for the newest drive but left a one-block discrepancy at the finish. The review kept sign, tree and vehicle candidates separate from accepted map geometry (#1497).
+
+## December 18, 2026 - Engineering updates
+
+- Added screenshot-ready controller error codes, a recent-event log, and an analogue input check to the SF tech demo so players can distinguish loss of focus, browser API failures, and controller dropouts (#1496).
+
+## December 17, 2026 - Engineering updates
+
+- Reviewed the literature on LiDAR-only backpack motion, point time and encoding, and 3D traffic tracking. Recorded evidence from wearable odometry and the gaps in transferring vehicle and fixed roadside benchmarks to a moving Pandar40P. [Landscape review](research/backpack-lidar-traffic-landscape.md) · [Reading register](research/backpack-lidar-traffic-reading-register.md) (#1494).
+- Separated single-stream replay checks from simultaneous traffic observations in the [sensor comparison review](research/lidar-traffic-sensor-comparisons.md) and [backpack experiment](../data/experiments/try/backpack-motion-spectrum-and-stabiliser.md). Documented how to isolate the value of a fixed map, a direct observation of the pack, and a second view of traffic (#1494).
+
+- Checked [short intersection visits](lidar/operations/intersection-visits-2026-12.md) against one fixed Columbus and Broadway export. Splitting 25 minutes into ten-second windows retained the same 74 crossings but lost 22 of 37 same-lane intervals. Recorded the limits of moving LiDAR replay and proposed how to retain continuous observations and account for blind periods (#1494).
+
+- Reproduced [SQLite, VRLOG and web discrepancies](lidar/operations/track-reconciliation-2026-12.md) with synthetic inputs. Settling doubled the frame count, failed writes left completed runs with missing or stale measurements, and display stride changed a car peak. Proposed [one recording and export path](plans/lidar-track-projection-plan.md) and [admin track browsing](plans/lidar-track-browser-plan.md) with a common selection and revision (#1494).
+
+## December 16, 2026 - Engineering updates
+
+- Switched the Marina–Broderick homepage to the verified full-rate bumper replay and matched the featured tracks to their previous recorded states. The [bumper speed study](lidar/operations/marina-bumper-stop-study.md#full-rate-homepage-replay) records the source and observed speed coverage (#1457).
+
+- Recovered the initial 70-return, 1.135 m ground p95 check for the [northwest inland Folsom crossing](lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-crossing-at-folsom) and recorded it alongside the later checks that supported the save (#1491).
+
+## December 15, 2026 - Engineering updates
+
+- Restored a consistent centre-speed trace on the Marina–Broderick replay through bumper-estimate dropout and recovery, preserving observed gaps and leaving stop scoring unchanged. The [handoff comparison](lidar/operations/marina-bumper-stop-study.md#speed-reference-handoff-in-the-public-trace) matched the same rotations before and after the publication change (#1464).
+
+- Added a standalone controller check at `/sf/tech-demo/` for inspecting analogue trigger travel and steering on paired controllers. Physical controller verification is pending (#1466).
+
+- Documented [vehicle parameters and six calibration tests](research/sf-vehicle-calibration.md) for the electric sedan and grand prix alongside the existing hot-hatch, distinguishing instrumented comparisons, regulatory limits and game tuning assumptions (#1467).
+
+- Added the [Race this circuit plan](plans/ui-sf-race-this-circuit-plan.md) for shareable SF loops, generic vehicle profiles and controller input, with physics and replay validation criteria (#1468).
+
+- Reviewed the week's roadside LiDAR and safety literature in the [December 14 research briefing](lidar/operations/brief/research-briefing-2026-12-14.md): no definition, threshold or metric changed; a radar clustering paper's reciprocal per-return radius is the rule the `range_adaptive_eps` option already uses, the AAA Foundation's alcohol countermeasures questionnaire was kept apart from the crash-data plan's sober cohort, and three open questions were raised, on printing a sparsity diagnostic beside clustering results, on naming collision-avoidance reference models in the crash-data plan, and on reading the Vias motorway following-time measurement as an external distribution (#1463).
+
+- Proposed an iPad flight-play plan that builds on verified SF map upgrades and the circuit work, with physical controller, offline restart and result export checks before selecting a native wrapper. [iPad and flight play plan](plans/ui-sf-ipad-offline-plan.md) (#1469).
+
+- Added standard controller input to Race This Circuit using the physically verified iPad mapping. Fixed coasting and incline braking and documented the checks in the [circuit report](ui/sf-race-this-circuit.md) (#1465).
+
+- Included the circuit and QR modules in the SF game’s offline cache so downloaded drives can start without a network connection (#1465).
+
+- Added a one-press restart to Race This Circuit on the standard controller top face button. The same course and car start a fresh attempt without a page reload (#1465).
+
+- Tuned [SF driving](ui/sf-driving-view.md) for 350 hp, 420 N·m and 1,280 kg, with a 155 mph limit and separate time trial records for the new tune. Centred the in-car mirror, added speed-sensitive cockpit roll with reduced motion support, and used a feathered circular cutout for buildings and trees that obscure the car. Draped kerb lines onto the terrain to eliminate floating strips and redrew City coverage with projected S2 L13 boundaries and a smaller car marker (#1465).
+- Made the touch brake reverse when held after stopping and added a desktop coverage map with DataSF shoreline, park properties and major roads from the city tiles (#1465).
+
+- Standardised vehicle labels and removed brand names from calibration links, game documentation and existing repository references. Kept the historical cockpit fragment under a neutral filename (#1465).
+
+- Added shareable six-stop circuits to the SF driving game and verified the three car profiles, a timed city lap and the finish-card QR round trip in the [circuit report](ui/sf-race-this-circuit.md) (#1465).
+
+- Audited all 29 survey sites, prepared the Broadway–Steiner and Union–Webster reference bundles on Arrow, and verified regular crossing paint at three additional sites. The [survey crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md) records the Arrow revisions and the remaining approach checks (#1470).
+- Saved West Bryant through VelocityVisualiser and verified its eleven regular stripes in the Arrow-backed browser preview. The [west Bryant review](lidar/operations/survey-crosswalk-inventory.md#west-bryant-crossing) records the held-out images, original-capture measurements and saved revision (#1470).
+- Saved the pre-bump Scott–Clay registration to Arrow after held-out fixed controls and an observed-vehicle footprint check. The [registration review](lidar/operations/survey-crosswalk-inventory.md#full-priority-replays-and-scottclay-pre-bump-acceptance) records the exact scope and the failed Broadway–Steiner and Union–Webster fits (#1470).
+- Saved the twelve-stripe west Broadway crossing through VelocityVisualiser and verified its measured extent, Arrow revision and browser overlay. The [west Broadway review](lidar/operations/survey-crosswalk-inventory.md#west-broadway-crossing) records the capture and the remaining northwest approach evidence (#1470).
+- Saved the eight confirmed east North Point stripes through VelocityVisualiser with the documented interior gap. The [North Point review](lidar/operations/survey-crosswalk-inventory.md#columbusnorth-point-east-approach-follow-up) records the dated images, the ground check, the unresolved southeast terminal and the Arrow revision (#1470).
+- Saved the four-stripe northwest inland crossing at Folsom in VelocityVisualiser after three clear capture windows confirmed the road surface. The [Folsom review](lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-crossing-at-folsom) records the source checks and the separate rail median (#1470).
+
+- Saved three Hyde–O’Farrell crossings through VelocityVisualiser on main and verified the 26-stripe overlay from Arrow. The [survey crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md#hydeofarrell-west-crossing) records the saved revisions and the registration and vehicle-footprint checks that remain open (#1470).
+
+- Saved the north and south Hyde–O’Farrell crossings through VelocityVisualiser, verified their regular patterns from Arrow and compared the approaches in the browser. The [survey crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md#first-registration-batch) records the first native registration gates for Broadway–Steiner and Union–Webster (#1470).
+
+- Added the [crosswalk display check](lidar/operations/survey-crosswalk-display.md), saved uniform patterns for five existing spans on Arrow, and rebuilt the 19 published Marina stripes from two historical Street Use rows (#1470).
+
+- The survey player displays current Street Painter crosswalk paint from the standard scene-vector export. Legacy Marina assets retain their original display until a crossing snapshot is available (#1470).
+
+- Screened 29 survey sites and 31 named nodes for historical crossing paint. Verified and saved five Arrow crossing rows at Lombard–Laguna, Embarcadero–Folsom and Columbus–North Point. Compared both Marina placements on offline fixed controls and confirmed their capture and scan lineage. The [crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md) records the remaining evidence (#1470).
+
+- Added the two reviewed Embarcadero–Broadway crossing spans to the public survey export, with nine and twelve evenly spaced stripes. The accepted placement and full-rate building check are recorded in the [survey crosswalk review](lidar/operations/survey-crosswalk-inventory.md) (#1472).
+
+- Added the measured northwest inland Embarcadero–Broadway crossing to the survey export. The [crosswalk review](lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-span) records the seven uniform stripes, native readback and full-rate building check (#1473).
+
+- Audited two Ashbury–Downey footprint overlaps against the original VRLOG and recorded the frontage findings and remaining Broadway crossing evidence in the [survey crosswalk review](lidar/operations/survey-crosswalk-inventory.md#ashburydowney-full-rate-footprint-review) (#1474).
+
+- Added two reviewed Embarcadero–Bryant crossing spans to the public survey export. The [survey crosswalk review](lidar/operations/survey-crosswalk-inventory.md#bryant-full-rate-release-check) records the native-rate replay and the coasted boundary overlaps (#1475).
+
+- Documented the capture-era marking evidence at Laguna–Eddy and the held-out height discrepancy at Lombard–Broderick in the [survey crosswalk review](lidar/operations/survey-crosswalk-inventory.md) (#1476).
+
+- Prepared the three verified Embarcadero–Folsom crossings for the web export and matched all 21 flagged published boxes to the native replay in the [survey crosswalk review](lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-crossing-at-folsom) (#1477).
+
+- Published the three reviewed Hyde–O’Farrell crossing spans and matched the flagged building overlap to coasted tracker output in the [survey crosswalk review](lidar/operations/survey-crosswalk-inventory.md#hyde-web-release-check) (#1478).
+
+- Recorded the measured Lombard–Broderick building-overlap cases, corrected the 3rd–Folsom frontage and documented the outstanding Broadway–Steiner and Union–Webster field controls in the [survey crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md) (#1479).
+
+- Checked the 2025 NOAA LiDAR against the survey catalogue, validated the Lombard–Laguna stripe centres with NOAA’s epoch correction and updated the remaining Marina and Lombard release checks in the [survey crosswalk inventory](lidar/operations/survey-crosswalk-inventory.md#september-2025-airborne-reference-check) (#1480).
+
+- Saved the south and west Lombard–Laguna historical crossing patterns in Gerardus and reopened all four in VelocityVisualiser. The [crosswalk review](lidar/operations/survey-crosswalk-inventory.md#lombardlaguna-south-and-west-crossing-save) records the evidence and the pending full-rate web release check (#1481).
+
+- Published the reviewed southwest Folsom crossing with nine uniform stripes. The [crosswalk review](lidar/operations/survey-crosswalk-inventory.md#southwest-folsom-approach) records the Arrow revision, the independent terminal measurements and the full-rate replay comparison (#1482).
+
+- Recorded the deployed Folsom check and the remaining pier-side placement and frontage evidence in the [survey crosswalk ledger](lidar/operations/survey-crosswalk-inventory.md#embarcaderobay-placement-and-pier-side-playback) (#1483).
+
+- Checked curb-ramp neighbourhoods for the two pending registrations and matched city striping sheets to the Scott–Clay, Union–Webster and Broadway–Steiner approaches in the [survey crosswalk ledger](lidar/operations/survey-crosswalk-inventory.md#broadwaysteiner-and-unionwebster-curb-ramp-check) (#1484).
+- Tested three additional packet windows at Embarcadero–Broadway and recorded the rail-side terminal gaps in the [crosswalk review](lidar/operations/survey-crosswalk-inventory.md#remaining-embarcaderobroadway-carriageways) (#1484).
+
+- Added all four Lombard–Laguna crossings to the survey web export and recorded the exact playback, assigned returns and open-canopy evidence in the [crosswalk review](lidar/operations/survey-crosswalk-inventory.md#lombardlaguna-full-rate-release-check) (#1485).
+
+- Compared current city drawings with the Third–Folsom capture period, checked independent aerial pavement at Third and Columbus, and traced the signed garage opening in the [crosswalk review](lidar/operations/survey-crosswalk-inventory.md#construction-and-capture-date-follow-up) (#1486).
+
+- Checked [Ashbury and Marina crossing evidence](lidar/operations/survey-crosswalk-inventory.md) against city drawings and separated LiDAR windows. Reopened Ashbury's original replay and verified its existing Arrow lanes in Velocity Visualiser (#1487).
+
+- Made Race This Circuit the default SF driving mode, added a progress map, explicit out-of-bounds feedback and physical turn guides, and restored cold offline startup with an online update path for existing installs. [Circuit release and checks](ui/sf-race-this-circuit.md) (#1488).
+
+## December 14, 2026 - Engineering updates
+
+- Kept rounded bumper-fallback samples in the speed trace while preserving the existing near-zero badges and scored minima, and [traced both cases in the Marina replay](lidar/operations/marina-bumper-stop-study.md#speed-graph-coverage-through-a-pass-by) (#1461).
+
+- Added a native Street Painter workflow for a versioned kerb correction linked to an open DataSF kerb and accepted pose, without changing the source or published scoring (#1458).
+
+## December 13, 2026 - Engineering updates
+
+- Added a repeatable native-rotation tracker defect scan and a packet-level cluster witness. Used Grandma's Marina passage to separate filter jitter, fitted-box jumps, coasts and identity review evidence, including a frozen clustering-radius sensitivity probe. [Marina track defect audit](lidar/operations/marina-grandma-track-defect-audit.md) (#1460).
+
+## December 12, 2026 - Engineering updates
+
+- Added `make data-logistics`, a curses picker for freeing internal-disk space. It lists agent worktrees, `/private/tmp` and scratch folders with their size, idle time, uncommitted and unpushed work and pull-request state, and moves the chosen folders to lidar, the NAS or both. Each original is removed only after SHA-256 verification of every copy and a final check for changes and open files; see [data logistics](platform/operations/data-logistics.md) (#1426).
+- Added `make data-logistics-growth`, which records folder sizes in a local SQLite file with thinned history (hourly for two days, then daily, weekly and quarterly) and shows which folders grew over the last hour, day and week, to find what refills the internal disk (#1426).
+- Made data-logistics fast for source checkouts after a first real run copied a 54,000-file worktree to the NAS at about seven files a second: `w` saves only a checkout's uncommitted files, a patch and a bundle of unpushed commits to lidar, verified, before removing it, and NAS copies of folders with 2,000 or more files are written as one verified tar instead of file by file over SMB (#1426).
+
+- Reviewed the remaining Marina shared-detection shadow flags against the recorded foreground returns. Of 244 distinct flagged clusters, 111 joined two road users, 70 belonged to one vehicle and 63 remained unresolved. The [return-level review](lidar/operations/marina-shared-detection-shadow.md#return-level-review) recommended keeping the guard in shadow mode and recorded the single-vehicle cases for validation (#1447).
+
+- Reviewed the week's roadside LiDAR and safety literature in the [December 7 research briefing](lidar/operations/brief/research-briefing-2026-12-07.md): no definition, threshold or metric changed; the AGI-Coop intersection dataset labels each vehicle's dimensions from temporally aggregated LiDAR points before per-frame refinement, which the behaviour plan's temporal extent rule already requires, and two open questions were raised, on using its scripted instrumented-vehicle passes to rehearse the external-reference scorer and on whether the 39-country ESRA3 questionnaire can supply a km/h edge for the attitudes plan (#1441).
+
+- Added signed position and along-path jitter to the native visualiser's Delta workspace. Kept pairing explicit at ambiguous rotations and linked the Variables browser, chart and 3D evidence to the existing replay cursor. See the [run comparison plan](plans/lidar-visualiser-run-comparison-plan.md#native-delta-and-variables) (#1456).
+
+- Renamed the iPhone and iPad recorder to [p-Capture](../tools/ipad-capture/README.md), kept live chart headroom close to the measured rate, and shortened the gauge reading to fit (#1448).
+- Saved new p-Capture runs in separate local-date folders for Finder transfer, with in-app deletion of a single file or all captures for one day. Runs spanning midnight kept all parts under their start date (#1448).
+- Migrated the earlier flat Captures folder into dated folders using recorded start times, and kept split-run metadata, recoverable partial files and conflicting originals (#1448).
+- Blocked bulk deletion when a date spans legacy and dated folders or its file list changes after confirmation (#1448).
+
+- Stopped the in-server capture scan, period and clip backgrounds, lane-proposal and segment-clip replays, and settling evaluation from registering their private frame builders under the sensor ID. Each one replaced the server's registered builder, so the next clip replay switched on blocking sends and drained between passes on a builder it was not using: its real builder dropped frames whenever tracking fell behind, and the settling pass's queued frames were recorded at the head of the VRLOG. On 0.5.1-pre53, a Polk at Jackson clip replayed after its clip background recorded 7,746 rotations, began with 46 frames from the settling pass and wrote a header whose start followed its end; the same clip replayed on a freshly started server recorded 14,549 rotations over 1,455.8 s with neither fault, and the ops log reported the drops as "callback queue full". Regression tests in pcapsplit, replayeval and settlingeval check that a run leaves the sensor's registered builder in place. Until the fix is deployed, replay clips on a freshly started server before calling a background, capture scan, lane-proposal or segment endpoint (#1445).
+
+- Streamed Google imagery by default on the homepage when configured, with provider credits in the scene footer (#1459).
+- Slowed the Marina–Broderick Fly orbit to one fifth speed and restored Repeat all flights from a still aerial view (#1459).
+- Replaced the rotating survey picker and featured card with one north-up map, larger site tap targets and an OpenStreetMap toggle (#1459).
+
+## December 11, 2026 - Engineering updates
+
+- Reviewed and staged [three December survey scenes](ui/december-survey-scene-review.md) from completed local replays, including the manually accepted Scott placement and the stable replay window used for its tracks and summaries (#1450).
+
+- Proposed a read-only [LiDAR run comparison workspace](plans/lidar-visualiser-run-comparison-plan.md) and mocked up linked 3D and timeline views. Kept run, config and evidence browsing beside the scene and made shared-capture alignment, positional jitter, lateral motion, and cluster and fragmentation evidence part of the design review (#1451).
+
+- Added [offline motion tracking](lidar/operations/offline-motion-tracking.md) with source-bound timed returns, world-frame foreground and continuous identities in a labelled control. The Scott field check exposed timing gaps that prevent a continuity claim (#1453).
+
+- Made survey lane markings easier to read and shortened the opaque replay controls. Narrow fullscreen now switches between the speed trace, track list and distribution within one panel (#1455).
+- Moved wide survey telemetry into two edge cards and shortened the playback strip to leave more of the street visible on desktop and television-sized displays (#1455).
+- Kept track outlines and speed labels aligned with the WebGL canvas when fullscreen changes the scene size (#1455).
+- Scaled the survey controls for 4K, restored Marina’s overall distribution on desktop, and gave the vertical speed key its own card beneath the overall distribution (#1455).
+- Aligned the desktop survey map with its controls and moved attribution above the track chart, leaving the compass at the lower right (#1455).
+- Gave the GitHub button a black background and placed the share above 30 mph after P98 in the recording card (#1455).
+
+- Added the [first native recording comparison slice](plans/lidar-visualiser-run-comparison-plan.md#first-native-slice). A local indexed B recording follows the active replay's timeline and contributes an amber dashed box and trail overlay when the native rotation, capture packet keys and coordinate frame agree (#1452).
+
+- Added exact box and trail Diff to the native visualiser, with recording spans and shared-detection flags linked to the same replay cursor. Kept diagnostic evidence separate from geometric changes and identified missing sidecar coverage. See the [run comparison plan](plans/lidar-visualiser-run-comparison-plan.md#linked-overlap-and-diff) (#1454).
+
+## December 10, 2026 - Engineering updates
+
+- Added a default-off [Scott pose fixture](plans/lidar-sensor-motion-scene-clutter-plan.md#scott-declared-event-replay) for testing a two-stage bump and a separate pickup, with prediction-only support, a protected background rebuild and regression coverage for lifetime speed contamination. Field qualification remains open (#1449).
+
+## December 9, 2026 - Engineering updates
+
+- Recorded the [Marina shared-detection case](lidar/operations/marina-broderick-track-continuity-audit.md#confirmed-shared-detection-on-homepage-track-001b) with native rotation IDs, replay provenance and a proposed guard before the filter update. Backfilled the [tracker update index](lidar/operations/tracker-update-index.md) and proposed linking future changes to their experiment, configuration and per-run evidence (#1444).
+
+- Added a replay-only [shared-detection shadow guard](lidar/operations/marina-shared-detection-shadow.md) that logs when the assigned cluster spans two independently observed track footprints. Recorded the Marina parameter set and kept association, motion updates and published geometry on the baseline path (#1446).
+- Replayed all 12,021 Marina rotations. The guard flagged all seven known `001b`–`001k` merges and 251 frame-local clusters overall. All 128,979 filter steps and scene rows matched the archived baseline after remapping replay identities (#1446).
+
+- Measured the Scott at Clay event the operator saw at frame 12430, wrote an [oracle brief](research/lidar-scene-motion-clutter-oracle-brief.md) on sensor knocks, scene clutter and an accountable foreground, had it answered by an [Opus oracle run](research/lidar-scene-motion-clutter-oracle-response-opus.md) (the Fable run could not start and was dropped), and drew up a [plan](plans/lidar-sensor-motion-scene-clutter-plan.md). From raw returns, the sensor began to move 1.5 s before that frame and reached 0.54° and 4 cm in two stages, then held; the pickup began 32 s later, and its last 1.3 s are inside the clip. The knock produced 92 confirmed tracks in 8 s against 5.7 expected, and the pickup 121 more, half of them faster than 2 m/s. After an Astera cross-check and the owner's review, the plan starts by reconstructing the exact population of a Scott figure in shadow, because the burst counts come from the run table and the speed summary reads only car-track maxima. In parallel, the Marina shared-detection guard is the first user of one observation-support contract: a withheld observation changes no trusted tracker state, and the first resumed sample must be qualified. Clip trims, withheld-observation records in the filter record, and separate measurement-validity and actor-assessment fields come next. Then phantom attribution and an offline monitor comparison, whose 7.1 h development screen is kept apart from a 30 h held-out release gate. A default-off prediction-only hold and a protected rebuild follow. Exclusion from published figures happens only if the audit finds exposure, and only by owner decision. The oracle's corrections to the brief, among them that the grid does not relearn through its EMA and that the l6cls0002 gates failed, were checked against the data and code. Nothing ships (#1443).
+
+## December 7, 2026 - Engineering updates
+
+- Added a [survey Corner view](ui/survey-3d-lens.md) that displays Google imagery in the lower-right triangle of the shared replay (#1436).
+- Made the speed chart follow the chase target and interpolate the chase camera between valid adjacent frames. Shortened the survey review controls and moved the track list to fullscreen (#1436).
+
+- Tightened the minimum-speed replay badge, placed a pixel-font MIN MPH label above the number, and scaled the caption to the width of the displayed value (#1437).
+- Ordered the survey replay legend from the fastest band down to zero and removed the repeated metric line beneath the track timeline (#1437).
+- Anchored the survey imagery divider beside the playback button and kept its 45° angle as the viewport resized (#1437).
+- Added object-box corner icons that stay visible for the whole track and pulse at speeds below 0.01 mph, at least 30 mph, or at least 40 mph (#1437).
+- Added the three track icons to the survey speed legend, with a separate entry for measured speeds below 0.01 mph (#1437).
+
+- Measured native tracker jitter through two reviewed Marina–Broderick stops and quantified the front-to-rear speed discontinuity on two passes. The paired return and box diagnostics record repeatability, coverage gaps and the remaining physical validation in the [Marina bumper speed study](lidar/operations/marina-bumper-stop-study.md) (#1438).
+- Added the opt-in Marina bumper motion estimate to the tracked replay and scene export. The exporter keeps the full-rate measured peak separate from tracker fallback and coasted frames, and the supported stationary box holds its position through the stop (#1438).
+
+- Regenerated the Marina–Broderick survey from 12,021 native rotations. Both reviewed stops held an observed zero through the scored plateaux, and the Web viewer uses each vehicle's verified peak from its first box. The [publication replay](lidar/operations/marina-bumper-stop-study.md#marina-publication-replay) records the coverage and verified identity bindings (#1439).
+
+- Kept ⚠️ warnings visible for the full track and tied box captions, colours, roof beams, ground halos and trails to the observed speed (#1440).
+- Anchored smaller speed icons to the box roof corners and outlined the warning icon in white (#1440).
+- Kept maximum-speed callouts on the charts and labelled both extrema in each track chart (#1440).
+
+- Kept the last observed speed in homepage and survey box captions for up to half a second of replay time during short tracking gaps. Hid captions when that observation expired or a usable speed had yet to be observed. Verified by seeking directly into a coast on Marina’s 30.46 mph track and checking that the box stayed neutral (#1442).
+- Gave the near-zero speed checkmark the same white surround as the warning on replay boxes (#1442).
+
+## December 6, 2026 - Engineering updates
+
+- Unified web speed colours across surveys and the homepage, added a speed-tier legend and a 20 mph chart guide, and improved replay contrast with ground ribbons and dimmed Google scenery (#1423).
+- Applied shared track review and speed annotations across public surveys, restored the Marina–Broderick histogram, and removed Soma1 from survey discovery (#1423).
+
+- Added minimum and maximum track speed review, a matching distribution with counts and measurement scope, and a shared track loop across compact, desktop and fullscreen survey views (#1424).
+- Kept the reviewed Marina–Broderick encounter annotations in fullscreen and simplified the inline replay charts (#1424).
+- Updated the homepage’s opening camera framing at Marina–Broderick (#1424).
+
+- Moved annotation pack and label journal verification off the main actor so other Visualiser windows stay available during a load. Kept the current pack open when a replacement fails (#1425).
+
+- Made Visualiser pack and access pickers specific to one annotation window, added opening by folder path, and kept alternate review windows responsive during loading (#1425).
+- Gave the last focused annotation window control of the shared replay loop and kept any edits made while a replacement pack was loading (#1425).
+
+- Recorded [Marina’s revision 96 annotation checkpoint](lidar/operations/marina-broderick-annotation-checkpoint.md), including verified replay alignment, recovered car roof returns and the remaining review cases (#1425).
+
+- Kept annotation windows responsive while Velocity Visualiser loads revision history for the Restore menu (#1425).
+
+- Documented the [three higher-rate trail options](plans/lidar-higher-rate-trails-plan.md), the Astera review questions and the [Columbus playback comparison](lidar/operations/higher-rate-trails-spike.md), including the pre53 recheck (#1427).
+
+- Extended the [Marina–Broderick foreground labelling baseline](lidar/operations/marina-identity-spike.md#foreground-labelling-baseline) from sparse anchors to native-frame draft masks and measured the remaining unassigned returns around the tracker occlusion cases (#1405).
+
+- Added draggable lines, curves and stripe endpoints to Marina’s web geometry editor with a revision-aware Gerardus JSON handoff (#1429).
+- Required an observed peak of at least 5 mph for the survey track distributions and maximum callouts while preserving replay positions and measured minima (#1429).
+
+- Made the homepage replay one continuous stretch with four selected Marina cars, holding the chart through gaps and looping at the end (#1429).
+- Reduced the homepage replay controls' vertical padding to give the 3D view more room (#1429).
+
+- Aligned the Marina–Broderick scoring corners to the original DataSF kerbs, tripled both curves’ segment counts and recorded the scoring outline in Gerardus (#1429).
+
+- Restored tall striped replay markers from 30 mph, with steady grey and white stripes at 40 mph and above (#1429).
+
+- Added a system-driven light theme and deep-green navigation across the public site (#1429).
+- Expanded the homepage speed chart and grouped its replay, imagery and track controls above the plot (#1429).
+
+- Added a browser-local SLAM route debugger for Gerardus odometry, endpoint handovers, skipped rotations and mapped wall coverage by height. The [web app guide](../web/README.md#slam-route-debug) describes the inputs and height references (#1378).
+
+- Added [Identity Review](ui/visualiser/split-merge-repair.md#identity-review-in-tracked-objects) to the macOS tracked-object inspector, with paired native replay, reversible timed decisions and a source-bound local journal (#1428).
+
+- Replayed Marina–Broderick and [compared stride-two hold, stride-one hold and opt-in interpolation](lidar/operations/marina-broderick-full-rate-trails.md). The trial ties box and trail-tip movement to adjacent capture rotations and preserves recorded alignment with the foreground returns (#1430).
+
+- Added a [Replay Source card](lidar/operations/marina-broderick-full-rate-trails.md#replay-source-controls) beside Layers in Debug on the survey, with paired Marina playback modes and counters for interpolation, dropped frames and chunk errors (#1432).
+
+- Removed inherited section spacing from the homepage replay and fitted the mobile scene, controls and chart into the small viewport used with the browser toolbar visible (#1431).
+
+- Added reviewed stop lines and editable directed approach zones to the native Street Painter, with revision-bound export and observed bumper scoring. See [directed approach stop zone](ui/visualiser/gerardus-alignment.md#directed-approach-stop-zone) (#1416).
+
+- Set the Marina–Broderick Debug replay to stride 1 with interpolation at 1×, kept the playhead on elapsed visible time through slow redraws, and extended the filled ground ribbon to each interpolated position. The [Chromium timing check](lidar/operations/marina-broderick-full-rate-trails.md#interpolated-ground-ribbon-and-playback-timing) measured less than 1 ms of playhead drift at 1× and 0.25× (#1433).
+- Set the homepage replay to stride‑1 interpolation at 1× and used that export for the track charts, after verifying the four opening cars, the featured pedestrian and the reviewed handoffs across shared capture rotations (#1433).
+
+- Set the homepage and Marina–Broderick Debug to recorded stride-1 playback at 1×, with elapsed visible time driving the playhead and interpolation available in the Debug Source card (#1434).
+
+- Added space above the homepage replay buttons on phones and moved the compact timeline beside the controls on desktop to give the 3D view more room (#1435).
+- Made the homepage Google imagery consent dismissible and let the 3D tiles button reopen it until visitors consented (#1435).
+
+## December 5, 2026 - Engineering updates
+
+- Hid homepage trails for tracks shorter than three seconds and added a debug slider that previews affected trails and fills their boxes in red. The Marina recording contains 1,432 tracks shorter than five seconds, including nine classified cars, and 1,519 shorter than ten seconds, including 24 classified cars. These counts include tracks without visible trail segments (#1417).
+- Made the homepage speed timeline seek on clicks and taps, let readers loop a selected track, and padded displayed survey track IDs to four characters (#1417).
+- Applied the reviewed `0010` to `001s` identity handoff at 26.224231 s for one Marina export. The replay uses `0010` throughout, holds the original sampled positions and speeds on either side of the handoff, and breaks the trail and speed chart between them. Published recording files retain both original tracks (#1417).
+- Moved the homepage speed badges above every tracked road user and put Granny’s name below her box in larger type. Showed each measured track minimum in its own colour beside the object for ten replay seconds before fading it (#1417).
+- Centred two-line minimum badges below the objects and added a chart callout for the measured minimum. Granny’s replay shows her speed and omits minimums (#1417).
+- Let readers select a track by clicking its box, speed badge or minimum. Current speed appears for the selected or hovered track, and the timed minimum badges stay visible independently (#1417).
+- Kept minimum badges attached to their visible boxes and drew Granny’s box and labels above other homepage scene overlays (#1417).
+
+- Added crossing surfaces to the Velocity Visualiser Street Painter and an independent 3DEP tracing view to Marina's survey debug tools. The reviewed geometry file now drives both the published outline and minimum-speed scoring (#1418).
+
+- Scoped [crosswalk and scoring outline editing](plans/lidar-visualiser-crosswalk-editing-plan.md) in the Street Painter and checked the existing Marina scoring boundary against its published track samples (#1418).
+
+- Renamed the featured Marina pedestrian to Grandma and drew independent lane lines, direction arrows and crossing paint over optional Google scenery at their registered positions (#1419).
+- Added maximum-speed popups and speed-chart markers for sampled speeds inside the Marina homepage scoring box (#1419).
+- Opened the Marina homepage on the reviewed 26-second car loop. The chart highlights its acceleration during Grandma's crossing and the closest estimated gap between their LiDAR boxes. Min and Max popups now clear within two seconds (#1419).
+- Added a switch beside Play/Pause between the homepage's vector and Google 3D scenery views (#1419).
+
+- Moved the full-survey link into the Marina homepage scene, removed the replay mini-map and crossing headline, and calculated Max across each full track (#1420).
+
+- Filtered short tracks before drawing their boxes and trails, added Marina’s overhead scroll vantage, and made the replay controls and lane markings easier to read (#1421).
+
+- Anchored the Marina Full survey link beside wrapped Google credits, removed Grandma’s speed extrema, and stabilised straight vehicle boxes and the four through-lane markings (#1422).
+- Coloured speeds below 0.1 mph gold in Marina and trimmed the first 1.5 seconds from the homepage speed chart (#1422).
+- Merged four reviewed Marina replay duplicates, removed two false tracks, and logged them with the existing turn split for tracker regression work (#1422).
+- Merged the reviewed `0032`/`0033` split, ended Marina speed charts before the recorded coasting tail, and restored the homepage Google imagery consent card (#1422).
+
+## December 4, 2026 - Engineering updates
+
+- Reserved `report.velocity` for Perception and assigned `report.velocity.pcapture` to the standalone recorder. The [distribution plan](ui/ios-capture-and-perception.md#app-identities-and-distribution) covers provisioning, existing beta installs, and shared capture storage (#1410).
+
+- Added `pcap-analyse` for Pandar40P sequence continuity, rotation timing and capture-clock jitter, with optional L1–L6 replay metrics. The [iPad capture fidelity audit](lidar/operations/ipad-capture-fidelity.md) found continuous packet sequences alongside burstier capture-clock timestamps (#1409).
+
+- Split [field recordings](../tools/ipad-capture/README.md) into five-minute PCAP parts by default and grouped the parts by capture with the overall run duration. The same listener stays open across boundaries, and Capture settings allow one continuous file (#1407).
+
+- Lowered the p-Capture minimum to iOS and iPadOS 16 for the iPhone X field trial. Kept the live chart, gauge and tap-to-inspect behaviour, and added a CI check for the built app's minimum OS (#1407).
+
+- Added a read-only UDP preview to the [iPhone and iPad field recorder](../tools/ipad-capture/README.md). The live chart distinguishes preview and recording in five- or ten-second wall-clock bins, with a payload-size filter for the selected port. The app requests that the display stay awake throughout foreground use on battery or external power (#1407).
+
+- Changed the [field recorder](../tools/ipad-capture/README.md) to use the system's capacity estimate for user-requested writes. The Storage panel shows that estimate alongside filesystem free blocks, and capacity rechecks leave the UDP receive queue free to process packets (#1407).
+
+- Added passive UDP stream discovery, source IPv4 and destination-port selection, and general UDP recording to the [iPhone and iPad field recorder](../tools/ipad-capture/README.md). The app can listen across up to 32 consecutive ports and show traffic seen in the last five seconds or five minutes. It remembers one recording selection and defaults to the existing Pandar40P setup (#1407).
+- Kept capture state visible while scrolling and added elapsed time, recent packet timing, and a stop confirmation. The iPad layout uses two columns when space permits (#1407).
+- Changed the live graph to show five seconds of packet-arrival rates in completed 100 ms slots, with gaps for times when the recorder was unavailable and a separate rolling estimate for the current slot (#1407).
+- Added structural checks and SHA-256 for completed capture parts, and allowed copying verified parts to Files while the next part records (#1407).
+
+- [Replayed Student-t across 18 development sites](lidar/operations/student-t-development-sites-2026-12.md). With and without containment, it reduced overlapping pair-frames from 7,801 to 2,264 and affected one of 41 independently reviewed Marina passages (#1406).
+
+- Replaced the homepage illustration with the full-width Marina–Broderick LiDAR replay, including a 63-second pedestrian loop and shared speed plot, two scroll-driven camera views, and click-to-load Google scenery (#1403).
+- Scoped Marina minimum speeds to reviewed travel lanes within 4.5 m of the estimated junction. The homepage shows the sampled minimum on a plan of the counted area (#1403).
+- Added clickable speed cards and a return to Granny’s autoplaying loop. Whole-track minima on cards include usable samples outside the counted lanes. The speed plot uses five-second time ticks (#1403).
+
+- Simplified the mobile homepage replay around a compact chart and playback controls. Moved the imagery opt-in out of the scene after selection and kept Google attribution visible while imagery was shown (#1412).
+
+- Enabled the Student-t association score for the shipped tracker in 0.5.1-pre53 after the [Marina and development-site comparisons](lidar/operations/student-t-development-sites-2026-12.md) (#1411).
+- Replayed all 24 public surveys with the [pre53 tracker](lidar/operations/student-t-survey-refresh.md), updating the trails, speed summaries and reviewed lane playback windows (#1411).
+
+- Extended the Marina minimum-speed area to a street-aligned box with one car length before both approaches. Limited homepage track minima to samples inside the box and showed the exact outline in camera debug (#1413).
+
+- Set the Marina homepage opening camera to the reviewed angle and extended the scoring box another 9 m along each Marina Boulevard approach. Clipped the southern sidewalk at the kerb returns, aligned the north edge to the LiDAR kerb step, and kept the reviewed lane coverage (#1414).
+- Marked measured zero-speed minima with a gold outline and moved Granny’s label below her track box (#1414).
+- Showed the teal scoring boundary, reduced the lane stroke widths by 60%, and linked the homepage to the full survey with Granny highlighted at the start. Survey viewers open with Fly off and share the versioned Google imagery opt-in (#1414).
+
+## December 3, 2026 - Engineering updates
+
+- Added a roadside LiDAR tree audit and staged vector refresh for the survey corpus. The viewer now draws fitted trunk diameter and canopy offset. The [corpus workflow](lidar/operations/survey-background-tree-audit.md) records classification, accepted placement, independent registration targets and export coverage (#1400).
+
+- Kept vehicle trails connected through recorded stops in the survey viewer and checked the Marina–Broderick lanes against original measured passages. The [Marina review](lidar/operations/survey-box-lifecycle-audit.md#marinabroderick-stop-continuity-and-lane-placement) records the two exact-zero replays and the lane reference recovery (#1396).
+
+- Kept the survey lane layer on the saved VelocityVisualiser marks and fixed peak-speed labels from the first displayed box. [Audit and release checks](lidar/operations/survey-box-lifecycle-audit.md#public-overlay-and-replay-peak-release) (#1396).
+
+- Reviewed capture-window placements at Embarcadero–Bryant, Lombard–Laguna and Van Ness–Sacramento. Added one northbound path at Bryant and two paths at the corrected Van Ness placement after checking measured passages and painter read-back. The [placement audit](lidar/operations/survey-box-lifecycle-audit.md#capture-window-placement-at-three-priority-sites) records agreement before and after the changes (#1396).
+
+- Published 103 saved lane paths across the 24 street surveys and featured Marina–Broderick with four Marina through lanes, a turn and two Broderick directions. Recorded the original-measurement stop and lane checks in the [survey box and lane audit](lidar/operations/survey-box-lifecycle-audit.md#broderick-approaches-and-the-featured-survey) (#1396).
+
+- Extended the reviewed survey overlays at Embarcadero–Broadway, Columbus–North Point, Columbus–Broadway and 3rd–Folsom. Added both northwest connections through the Embarcadero junction and recorded the original passage and all-site coverage checks in the [junction gap review](lidar/operations/survey-box-lifecycle-audit.md#priority-junction-gap-review) (#1396).
+
+- Restored the local Folsom Street reference, extended its measured southwest lane in the Visualiser painter and staged 25 verified marks across eight survey sites. The [placement and trail audit](lidar/operations/survey-box-lifecycle-audit.md#remaining-placement-and-painter-review) records the before-and-after corridor agreement and the approaches still awaiting release review (#1396).
+
+- Recorded the [lane review completion plan](plans/lidar-survey-lane-review-completion-plan.md) with the saved paths, verified playback windows, outstanding cues, and follow-up work for all 24 surveys (#1396).
+
+- Added a westbound Lombard–Laguna section and a southbound Van Ness–Sacramento section after the Visualiser painter checks. The [placement audit](lidar/operations/survey-box-lifecycle-audit.md#capture-window-placement-at-three-priority-sites) records the independent fit, passage counts and unchanged set of active Lombard paths at 03:35 (#1396).
+
+- Screened all 24 survey scenes with the native Gerardus fitter and published the [review evidence](lidar/operations/survey-box-lifecycle-audit.md#native-fits-for-the-24-surveys), including both independent northeast Folsom fits and the remaining approach gaps. Applied the replay peak speed tier to an unresolved first box when the part identifies its track as a motor vehicle (#1396).
+
+- Preserved [reviewed lane playback windows](../tools/s2-archive/README.md#street-geometry-from-gerardus) in public scene vectors for 68 lanes whose geometry, placement and recordings matched the frozen Visualiser review. At 03:35 in Lombard–Laguna, four of the eight reviewed lanes fall inside their saved windows (#1396).
+
+- Refit the Lombard–Laguna Web lane guides from [repeat vehicle passages](ui/survey-approach-speed.md#lombardlaguna-lane-review), with held-out track checks and local heading checks for approach matching (#1397).
+
+- Added survey lane selection and compared peak car speeds by observed approach with the recording-wide baseline. Reported unresolved origins and unclassified moving tracks alongside the [directional speed comparison](ui/survey-approach-speed.md) (#1397).
+
+- Fitted reviewed lane marks to the published survey ground and added a display-only height correction and dashed guides for hidden lanes in Google 3D imagery. Checked all 24 sites and recorded the remaining mesh occlusions in the [survey imagery review](ui/google-3d-scenery.md#reviewed-lane-height-and-visibility) (#1397).
+
+- Opened the [Marina–Broderick identity spike](plans/lidar-marina-identity-spike-plan.md) and recorded the [discontinuity screen](lidar/operations/marina-identity-spike.md) for native-frame review (#1399).
+
+- Scored four trackers on 41 complete [Marina passages](lidar/operations/marina-identity-spike.md#reserved-comparison). Student-t had one affected passage, Gaussian two and each control six. The comparison includes the checked-in Student-t setting, capture-bound labels and a check for alternating IDs (#1399).
+- Verified all 60 Kirk0 frames preserve tracker decisions when coasts acquire more specific labels. Registered the [three-arm development-site comparison](../data/experiments/l5id/l5id0025.md) (#1399).
+- On [Haight–Divisadero](lidar/operations/marina-identity-spike.md#pilot-at-haight-and-divisadero), Student-t with and without containment each reduced overlapping pair-frames from 137 to 15 while retaining 99.26% of observed vehicle-sized rows (#1399).
+
+- Made more space in the Marina–Broderick Tracks view with a vertical speed key, a single row for camera controls, and a shorter track toolbar. Kept Recording and Share on phones and set the track chart grid to 5 mph intervals (#1404).
+
+- Added Ethernet address selection, a live packet-arrival chart, storage controls and a persistent interruption notice to the [iPhone and iPad field recorder](../tools/ipad-capture/README.md). Captures use a full-screen Files copy picker and remain in the device’s library for retry or direct transfer. The iPad simulator test exercises capture, export cancellation and retry (#1402).
+
+- Added Wireshark PCAPNG import to the [iPhone and iPad field recorder](../tools/ipad-capture/README.md). The capture viewer counts packets across interfaces, uses each interface’s timestamp settings and lists untimed packets separately. The app continues to read and write classic PCAP (#1402).
+
+- Added a [capture library and PCAP validation](../tools/ipad-capture/README.md) to the iPad recorder, with packet arrival charts, automatic storage cutoff and recovery of complete packets after interruptions. The recorder requests a flush about once per second. The loss window during sudden iPad power loss remains a bench check (#1402).
+
+- Added a foreground [velocity.report iPad recorder](../tools/ipad-capture/README.md) for wired Pandar40P point packets, with local PCAP export, sequence counters and an internal TestFlight target. The macOS loopback check does not qualify wired packet delivery; the guide specifies a mirrored reference test at both scan rates (#1402).
+
+- Extended the [field recorder](../tools/ipad-capture/README.md) to iPhone and iPad in one TestFlight build. The compact layout stacks packet timestamps and gives the arrival chart fewer axis labels. CI and the archive check verify both device families (#1402).
+
+- Added a [separate iPhone and iPad perception target](../tools/ios-perception/README.md) that opens PCAP and PCAPNG through the recorder's existing file inspector. Recorded the [product boundary](ui/ios-capture-and-perception.md), [job and packet contract](lidar/architecture/mobile-replay-contract.md) and [four-case physical iPhone gate](plans/lidar-ios-perception-replay-plan.md) for deciding whether to extract any replay code (#1408).
+- Added cancellation for long capture inspections, included both iOS targets in CI and documented [five-minute capture joins, web trail parity and an iPad viewer shared with VelocityVisualiser](ui/ipad-scene-replay.md) (#1408).
+
+## December 2, 2026 - Engineering updates
+
+- Reviewed the week's roadside LiDAR and safety literature in the [November 30 research briefing](lidar/operations/brief/research-briefing-2026-11-30.md): no definition, threshold or metric changed; a simulated roadside LiDAR placement study showed boxes fitted to one window's points carry substantial extent and centre error even with perfect segmentation, which the behaviour plan's temporal extent rule already answers, a spinning LiDAR codec's 2 cm bound was found incompatible with the capture export plan's bytes-as-captured rule, and a sensor-fault taxonomy raised an open question on degraded-sensor replay inputs (#1373).
+
+- Audited survey box classes and speed labels across five recordings and proposed [lane-aware tracker confidence and approach overlays](plans/lidar-lane-aware-tracking-and-survey-plan.md), with a Columbus–Broadway pilot and checks for turn counts, density and split speed charts (#1371).
+
+- Matched the desktop imagery credits to the pipeline and research badges, placed Layers and camera hints beneath the desktop histogram, and removed its CSV download (#1394).
+- Kept the framed position, elevation and distance when starting Fly, and added a collapsible live camera readout at `?debug=true` (#1394).
+- Set every survey orbit to 50 m and the default elevation to 25°, with 12° at Bush at Powell and 15° at Embarcadero at Folsom. Defaulted the cutaway on after imagery opt-in at 1st at Mission, 3rd at Folsom and Embarcadero at Folsom (#1394).
+- Added local major streets to the survey minimap and simplified its tooltips to multiline site names (#1394).
+
+- Combined the Marina–Broderick track list and mph chart in a compact panel, with track type filters for the list and its playback. Applied the same speed colours to all tracks. The timeline counts motor vehicles above the line and people and bikes below, using each track's highest retained speed per interval (#1395).
+- Linked timeline scrubbing and 3D picking to the track chart and added a clean-passage shortlist for the main Play button. Screened all Marina–Broderick track IDs and checked priority jumps against the full-rate filter record in the [continuity audit](lidar/operations/marina-broderick-track-continuity-audit.md) (#1395).
+- Made Play resume the inspected track. Added Space and two-second step shortcuts to the 3D view, aligned the Survey, map and Layers controls, and moved Repeat site ahead of Next site (#1395).
+- Locked Chase to the inspected or looping track and dimmed surrounding boxes and trails in other camera views (#1395).
+
+- Added a Marina–Broderick track review with colour-coded minimum speeds, a speed chart for the selected track, a mobile histogram, and track replay. The [review guide](../public_html/README.md#reviewing-track-low-points-at-marinabroderick) describes the 5 Hz retained cadence and speed whiskers (#1395).
+
+- Kept Marina–Broderick playback in capture order and highlighted long, continuous car passages with sampled minimum speeds of at least 5 mph. Added 3D hover previews, softened the surrounding tracks, and placed the mph chart and type-and-speed list side by side in the timeline card (#1401).
+
+## December 1, 2026 - Engineering updates
+
+- Added a live lane approvals view to the Web app and verified the local Gerardus survey review against saved proposal links. [Survey lane approval review](lidar/operations/survey-lane-approval-review.md) (#1377).
+
+- Used upcoming recording frames to favour longer continuous Chase shots and spend brief gaps moving towards the next vehicle (#1376).
+- Made the playlist countdown actionable in one tap on mobile, kept desktop hover and keyboard Go, and cancelled stale departures when scrubbing or stopping Fly (#1376).
+- Damped speed label movement during Chase while keeping labels close to the vehicle roofs, and matched the space above the timeline to the gap between its badges (#1376).
+
+- Reviewed the [intersection stop measurement plan](plans/lidar-variable-cadence-stop-measurement-plan.md) and scoped three 0.5.3 deliverables covering cadence evidence, independent reference admission and an offline minimum-speed and stationary-dwell prototype (#1379).
+
+- Consolidated the survey listing into one table and one map using local public-domain San Francisco arterial centrelines. Added the three speed percentiles, the posted limit, strict shares above 20 and 30 mph, and site colours that give priority to P98 above 30 mph (#1381).
+- Rendered the survey controls, research badge and pipeline version in their final HTML positions, and moved FAQ before Surveys in the navigation (#1381).
+
+## November 30, 2026 - Engineering updates
+
+- Refined the survey replay controls and mobile speed summary, capped automatic chase playback at two runs, and used the recorded median to distinguish sites on the survey map (#1368).
+- Coloured vehicle outlines, two-second ribbons and timeline buckets from recorded speeds, reserved red for the recording’s P98, and separated the fixed 20 mph comparison from the share exceeding the posted limit. Checked the presentation and Google consent flow in Chromium with mock tiles (#1368).
+
+- Made the P98 marker an opaque, vehicle-sized red beam with downward pulses during playback so it stays visible over aerial scenery (#1369).
+- Grouped Google Maps credits with the pipeline version and Research Preview label so longer attribution wraps upwards without moving the playback controls (#1369).
+- Opened a feathered view through near scenery on the aerial survey orbit so buildings near the camera no longer fill the view of the junction (#1369).
+
+- Kept clear streets intact during the aerial survey orbit by limiting the wider, rounded cutaway to foreground building footprints and removing the speckled fade (#1370).
+
+- Added the [driving-behaviour benchmark validation plan](plans/lidar-driving-behaviour-benchmark-validation-plan.md) and scheduled frozen external references, error propagation, derivative and interaction scoring, portable transfer and intervention comparisons in the 05x and 06x backlog; retained physical qualification and deferred conflict promotion gates (#1322).
+
+- Applied fixed speed colours at 20, 30 and 40 mph across the survey charts, metrics, timeline and recorded vehicles. The 40 mph band uses white with black text and a slow, reduced-motion-aware trail and beacon pulse (#1372).
+
+- Added a survey playlist ordered by S2 cell and site name. Viewers can repeat the current recording or advance through the playlist in full screen, with a camera zoom between sites once the next recording has drawn its first frame (#1372).
+
+- Moved the survey Chase camera farther back and smoothed its path from the registered vehicle positions, holding the view through brief tracking gaps (#1372).
+
+- Preserved surveyed ground beneath the aerial cutaway, opened intervening building faces up to the survey focus, and matched the rounded edge to the playback card on phones with wider margins on desktop (#1372).
+
+- Grounded survey track boxes and paths on the registered terrain, and made the upright car trails more opaque from the ground to the rear roof edge (#1372).
+- Aligned lane chevrons with the saved centrelines through bends and coloured opposite compass directions alike (#1372).
+
+- Preserved raised floors and ramps in the aerial cutaway while clearing foreground walls and ceiling undersides (#1372).
+- Added five-mph ticks to the percentile scale and made the 20 mph label prominent independently of the posted limit (#1372).
+
+- Replaced the survey playlist's zoom-and-cut with a 4.2-second city flight between mapped surveys, aligned to the two site orbits and landed into the warmed replay (#1372).
+
+- Hid trails below 1 mph and started a fresh trail when a stopped track moved again (#1372).
+- Stacked timeline counts by current vehicle speed, using the published replay frames and the existing timeline buckets (#1372).
+
+- Set the survey playback default to 4× and retained the viewer's chosen speed across playlist site changes (#1374).
+
+- Kept the survey flight in one camera view with a smooth pitch between the two orbit angles, and showed the time to departure beside Next site (#1375).
+
+- Made the Google 3D aerial cutaway opt-in for each survey and tapered the opening to the survey origin to preserve nearby and far-side façades outside it (#1375).
+
+- Scaled survey flight height to distance, prepared Repeat all in the last 20 seconds of wall time, and kept traffic and opted-in Google imagery moving through the handoff (#1375).
+- Removed the large green site markers from the flight view (#1375).
+
+- Added a north-up fullscreen map and a Go control that joins the survey flight without waiting for the orbit to line up (#1375).
+
+- Moved the map beneath the survey metadata on wide desktop and in fullscreen, showed the countdown as soon as Next site is selected, and eased the flight into the incoming orbit before landing (#1375).
+
+- Made Next site and Repeat all use the same aerial departure and keep Fly orbiting after landing (#1375).
+
+- Shared the survey credits and research labels across desktop and mobile, surfaced Google imagery failures in the viewport, and requested custom viewpoints only for recordings that publish them (#1375).
+
+- Waited for the running survey orbit to meet the common tangent and kept the camera looking inward during the site flight. Extended the scenery cutaway through more foreground walls and made trails more visible against photo tiles (#1375).
+- Aligned the survey and city camera bearings during flights. Resetting imagery permission also switches off any staged viewer and requires a fresh opt-in (#1375).
+
+## November 29, 2026 - Engineering updates
+
+- Drew Ashbury–Downey's saved lanes as colour-coded vector lines in the 3D survey viewer, with grey chevrons following the registered travel bearings. Suppressed duplicate geometry only in the rendering and left the export and traffic statistics unchanged (#1360).
+
+- Added opt-in Google 3D scenery to the survey player and documented the [five-site spike](ui/google-3d-scenery.md). Checked the browser request boundary using synthetic tiles and reused the recording's accepted Gerardus pose. Live imagery and independent absolute accuracy remain open (#1359).
+- Moved survey playback above the measurements, placed the camera picker alongside Fly, and strengthened track outlines over the streamed scenery. Speed labels stay by their vehicles, with the fastest label on top where they overlap (#1359).
+- Added a survey camera-angle review page with rotating previews, 5° elevation sliders, opt-in scenery, checked-site presets and a JSON download once every published playback site has been reviewed (#1359).
+
+- Ran a checksummed Madrid v2 driving session through an offline GNSS/CAN kinematics smoke test and [documented the clock and speed discrepancies](research/2026-11-27-madrid-kinematics-smoke.md) without qualifying the archive as physical ground truth (#1324).
+
+- Validated mixed-cadence [following-exposure accounting](lidar/operations/headway-mixed-rate-validation.md), distinguished supported-time and accounted-time shares, and documented the duplicate-source gap before wider-period reporting (#1323).
+
+- Added per-track peak speeds (`vehicle_speed.track_peaks`) to scene exports and a player API to highlight the tracks behind one histogram band in the 3D replay. The page does not offer it yet, because the tracker still splits tracks and a highlight would present fragments as whole vehicles. A frame's `mspd` is only the peak so far, so banding by it would misplace tracks until they peaked. A Go test checks that the list reproduces the histogram. `backfill-track-peaks.py` added the list to all 25 published timelines from their frames, writing only where it reproduced each histogram exactly; see the [Survey 3D design record](ui/survey-3d-lens.md) (#1363).
+
+- Rebuilt the survey site page around the 3D replay (the Lens layout). The scene fills the first screen, with the P98 headline, the other speed figures, a speed card with a bins CSV and the timeline over it; on phones they move into a bottom sheet that folds to the timeline. A plain wheel now scrolls past the scene and Ctrl or ⌘ zooms. Below the scene the speed and data-and-methods cards share two columns, three on very wide displays, to cut scrolling. Speed-band highlighting is kept in code but not offered while the tracker splits tracks; see the [Survey 3D design record](ui/survey-3d-lens.md) (#1364).
+
+- Added a 3D survey picker to `/surveys/`: a city overview with a pin per site, sized by P85 and coloured against the posted limit, beside a list of real links. Choosing a site flies the camera in, changes the address and swaps the site page in without a reload; Back and Forward reverse it, and a move made mid-flight waits for the flight. The site page's player now mounts from `survey-site.js` for both paths. Without WebGL or with reduced motion the 2D map stays. A browser test in the public-site CI job covers the flow; see the [Survey 3D design record](ui/survey-3d-lens.md) (#1365).
+
+- Recorded [live street-level and chase comparisons](ui/google-3d-scenery.md#live-desktop-visual-comparison) at five survey sites, including the raised pavement at Ashbury and close chase obstructions at Lombard and Bush. Independent accuracy and live performance measurements remain open (#1367).
+
+## November 28, 2026 - Engineering updates
+
+- Corrected the Macalla browser regression steering around South Gate and verified both island exit and re-entry routes on the [live road bake](ui/sf-road-route-audit.md#live-macalla-round-trip-steering) (#1328).
+
+- Fitted Corbett Avenue's pavement beside the Market Street structures to the 2023 survey, then drove both car lanes and neighbouring approaches without losing contact in the [Corbett road audit](ui/sf-road-route-audit.md#corbett-avenue-beside-the-market-street-structures) (#1329).
+
+- Verified both Pennsylvania Avenue exit branches from the freeway and added them to the [keyboard driving regression](ui/sf-road-route-audit.md#pennsylvania-avenue-exit-from-the-freeway-approach) (#1330).
+
+- Cleared two survey-verified inferred trunk rows on Mason Street and JFK Drive, and repeated the federal tunnel inventory checks in the [SF road audit](ui/sf-road-route-audit.md#mason-street-and-jfk-drive-crossing-clearance) (#1331).
+
+- Verified both southbound Alexander Avenue fork choices after the Robin Williams Tunnel and recorded the [boundary tunnel repeat](ui/sf-road-route-audit.md#tunnel-crossings-at-the-package-boundary) (#1332).
+
+- Rebaked the westbound I-80 fork towards the Central Freeway from surveyed pavement. Chrome completed the previously failing mapped lane and both fork choices without losing contact. The [SF road route audit](ui/sf-road-route-audit.md#westbound-i-80-towards-the-central-freeway) records the fit and browser results (#1333).
+
+- Widened the surveyed eastbound seam from Fifth Street to the lower Bay Bridge approach. The [SF road audit](ui/sf-road-route-audit.md#fifth-street-onto-the-lower-bay-bridge-approach) records the mapped drive that previously lost contact and the grounded run on the rebake (#1334).
+
+- Refitted the Fifth Street lanes on the lower southbound I-280 curve at Mariposa. The [SF road audit](ui/sf-road-route-audit.md#mariposa-curve-from-fifth-street-onto-southbound-i-280) records the street-level drop on the old bake and the grounded drive on the revised deck (#1335).
+
+- Baked the missing northbound US 101 connector to northbound I-280 at Alemany, with distinct lower and upper contacts. The [SF road audit](ui/sf-road-route-audit.md#northbound-us-101-to-northbound-i-280-at-alemany) records the grounded keyboard drive and the survey limits (#1336).
+
+- Shifted the westbound I-80 Harrison loop contact onto the [surveyed lane through the bend](ui/sf-road-route-audit.md#surveyed-lane-on-the-harrison-loop), where Chrome had reproduced a crash, and checked the separate I-80 through branch (#1337).
+
+- Baked the [surveyed lower bend and street landing at Macalla Road](ui/sf-road-route-audit.md#lower-bend-and-touchdown-at-macalla-road) and verified the westbound I-80 exit and re-entry in Chrome (#1338).
+
+- Baked the [mapped eastbound Southgate exit](ui/sf-road-route-audit.md#eastbound-lower-bore-exit-to-southgate-road) onto lower roadway contact and kept the East Span through bore on its own level (#1339).
+
+- Added the [second surveyed westbound Macalla Road landing](ui/sf-road-route-audit.md#second-westbound-landing-at-macalla-road), where the mapped lane previously left the baked ramp before touching down (#1340).
+
+- Replaced the obsolete [Treasure Island Road approach at Southgate](ui/sf-road-route-audit.md#treasure-island-road-ground-approach-at-southgate) with the mapped pavement leading to the existing bridge contact (#1341).
+
+- Corrected the Forest and Sims Road detour pavement, cleared an inferred tree from the lane, and restored paired paint widths for the Southgate approach. Added a [Chrome drive up Hillcrest and onto eastbound I-80](ui/sf-road-route-audit.md#forest-and-sims-roads-to-eastbound-i-80) (#1342).
+
+- Cleared two inferred faces from the [left lane beyond the Hillcrest merge](ui/sf-road-route-audit.md#left-lane-beyond-the-hillcrest-merge), retaining the surveyed upper structure. Chrome reproduced the old collision and drove the corrected lane without a scrape (#1343).
+
+- Adjusted the span audit to place all four tyres inside skewed terminal cuts and added a [keyboard drive through the Pennsylvania Avenue north fork](ui/sf-road-route-audit.md#off-centre-audit-of-the-north-fork) (#1344).
+
+- Removed an inferred tree from the [MacArthur south approach lane](ui/sf-road-route-audit.md#inner-lane-at-the-macarthur-south-approach), where the same Chrome drive stalled in both directions on the previous bake (#1345).
+
+- Cleared four inferred trees from the [tested Potrero and Alemany freeway lanes](ui/sf-road-route-audit.md#potrero-and-alemany-freeway-lane-clearance), including two positions below upper decks (#1346).
+
+- Cleared eight inferred tree rows from the two westbound Broadway portal approaches and preserved the reviewed row counts across later bakes. The [route audit](ui/sf-road-route-audit.md#broadway-westbound-portal-lanes) records both Chrome lane drives and the survey evidence (#1347).
+
+- Cleared inferred tree collisions in the covered lanes at Tingley and Monterey and in the Branch East ramp. The [road route audit](ui/sf-road-route-audit.md#lower-lanes-near-tingley-monterey-and-branch-east) records the survey and Chrome checks (#1348).
+
+- Cleared the wider lane through the Toll Plaza tunnel and removed four inferred trunks at the Alexander, Hester and Silliman approaches. The [road route audit](ui/sf-road-route-audit.md#toll-plaza-tunnel-and-four-approach-lanes) records the survey and Chrome checks (#1349).
+
+- Cleared three inferred trunk collisions using repeat lidar pavement observations and fitted the SR 82 exit to the photographed median edge. The [route audit](ui/sf-road-route-audit.md#branch-east-bosworth-and-the-sr-82-pavement-edge) records the separate flightlines and Chrome drives (#1350).
+
+- Updated the [SR 82 exit and return regression](ui/sf-road-route-audit.md#branch-east-bosworth-and-the-sr-82-pavement-edge) to check the Sickles Avenue underpass and follow the paved approach to the northbound entrance. The full live keyboard drive stayed grounded with zero scrapes (#1351).
+
+- Cleared the lower lanes at Broadway and Yerba Buena, fitted the right pavement edge at the Potrero exit, and kept both tree reviews when rebaking the same tile. The [browser lane checks](ui/sf-road-route-audit.md#covered-lanes-at-broadway-and-yerba-buena-and-the-potrero-exit-edge) stayed grounded with zero scrapes (#1352).
+
+- Fitted surveyed freeways at the [Fremont, lower SoMa and Alexander forks](ui/sf-road-route-audit.md#fremont-the-lower-soma-climb-and-alexander-pavement-edges). The two-metre lower-climb keyboard drive stayed on the eastbound deck after falling to the street on the parent game (#1353).
+
+- Compared the [same 20 cross-city courses on both bridge-fork releases](ui/sf-road-route-audit.md#paired-20-course-check-after-the-bridge-fork-bake). Both finished the same ten courses. Direct browser drives cleared Stockton Tunnel in both directions and located the remaining delivery stops on the longer routes (#1354).
+
+- Placed the Hyde Street pickup on its measured deck and kept its road level through checkpoint recovery. Updated the [Stockton and Broadway tunnel delivery checks](ui/sf-road-route-audit.md#chinatown-tunnel-delivery-approaches) to reach both pickups through the street approaches (#1355).
+
+- Replayed all twenty [SF delivery pairs on the current road bake](ui/sf-road-route-audit.md#twenty-deliveries-on-the-current-road-bake) after reviewing the street approaches, the Dogpatch undercrossing and the I-280 ramp connections (#1356).
+
+- Fitted both Third Street Bridge terrain tiles to the same surveyed pavement near the seam and added the [public crossing inventory replay](ui/sf-road-route-audit.md#public-crossing-inventory-and-third-street-bridge-terrain-seam) after the southbound lanes briefly lost contact (#1357).
+
+- Recorded [live Bay Bridge, tunnel and crossing replays](ui/sf-road-route-audit.md#live-crossing-and-service-road-review) and reviewed the 22 remaining service-road flags against map connections and garage access records (#1358).
+
+## November 27, 2026 - Engineering updates
+
+- Added four [East Span outside-lane browser checks](ui/sf-road-route-audit.md#outside-lanes-near-the-east-span-observation-deck) around the observation deck inventory point. Each run kept the car grounded on its own carriageway (#1325).
+- Checked the [combined road and tree bake](ui/sf-road-route-audit.md#compatibility-with-the-citywide-tree-classification) with all 487 directed traversals and 350 joins. The trial removed two scrape cases at the northbound US 101 entrance from Cesar Chavez (#1325).
+- Reproduced both [Brotherhood Way lower-road crashes](ui/sf-road-route-audit.md#lower-street-checks-at-sloat-and-brotherhood-way) and isolated them to three tree colliders in a disposable diagnostic bake (#1325).
+
+- Cleared three surveyed [Brotherhood Way tree colliders](ui/sf-road-route-audit.md#surveyed-clearance-beneath-junipero-serra-boulevard). Chrome completed both lower street lanes and both upper Junipero Serra decks (#1326).
+
+- Retired the [obsolete South Gate Road trace](ui/sf-road-route-audit.md#retired-south-gate-road-ground-trace) across separate road levels at Yerba Buena Island. The surveyed ramp contacts and adjacent street record carry through the correction (#1327).
+
+## November 26, 2026 - Engineering updates
+
+- Connected both Bay Bridge East Span carriageways to pavement in Oakland. The [route audit](ui/sf-road-route-audit.md#bay-bridge-east-span-to-oakland) records the new cells, survey coverage, and keyboard drives in both directions (#1274).
+
+- Cleared the terrain drawing through the Oakland approach pavement while preserving the driving surface. [Route audit](ui/sf-road-route-audit.md#oakland-shoreline-pavement-rendering) (#1275).
+
+- Added pickup drives under the Moscone and I-280 spans, through the Stockton, Broadway and Toll Plaza tunnels, and down the I-280 and U.S. 101 exits. The browser verification checks the selected road levels, return to ground and both pickups. [Road route audit](ui/sf-road-route-audit.md#pickup-courses-on-the-published-map) (#1276).
+
+- Verified both Bayview pickups in Chrome after the Salinas entrance, Hester exit and Third Street frontage handoff. The revised Hester approach stayed grounded through the fork. [Road route audit](ui/sf-road-route-audit.md#pickup-courses-on-the-published-map) (#1277).
+
+- Verified both Dogpatch pickup routes below I-280 and through the open lane on 22nd Street. The second route raises the fixed-step city campaign to 15 of 20 completed courses. [Road route audit](ui/sf-road-route-audit.md#pickup-courses-on-the-published-map) (#1278).
+
+- Kept street turns on the ground at Diamond and César Chávez while preserving the upper San Jose Avenue deck and the southbound US 101 entrance. Verified both choices with Chrome keyboard replays. [Road route audit](ui/sf-road-route-audit.md#diamond-street-and-césar-chávez-street-forks) (#1279).
+
+- Verified the full Mission Bay pickup route around two street obstacles in Chrome and recorded the survey evidence at the remaining collisions. The Excelsior replay reached the next Bayshore obstruction after two suspect trunk footprints. [Road route audit](ui/sf-road-route-audit.md#survey-evidence-at-the-remaining-tree-collisions) (#1280).
+
+- Verified pickup routes over Baden Street and Crossover Drive and beneath the Bay Bridge on Main Street in Chrome. The fixed-step campaign completed 19 of 20 courses. [Road route audit](ui/sf-road-route-audit.md#pickup-routes-over-baden-and-crossover-and-beneath-the-bay-bridge) (#1281).
+
+- Cleared the simulated southbound lane beneath the Bay Bridge at The Embarcadero with a survey-backed scenery correction. The full waterfront pickup run finished grounded in Chrome. [Road route audit](ui/sf-road-route-audit.md#direct-embarcadero-passage) (#1282).
+
+- Added a North Beach pickup regression that drives around the existing Columbus Avenue obstacles using the game's vehicle hull and collision data. [Road route audit](ui/sf-road-route-audit.md#columbus-avenue-at-street-level) (#1283).
+
+- Cleared the two northbound Embarcadero spans in the survey-checked right lane and verified the street-level passage in Chrome. [Road route audit](ui/sf-road-route-audit.md#northbound-right-lane) (#1284).
+
+- Added grounded turns between Dunshee Street and both approaches to the Oakdale Avenue overpass while retaining the rail cut below. [Road route audit](ui/sf-road-route-audit.md#oakdale-avenue-and-dunshee-street) (#1285).
+
+- Cleared three survey-checked inferred trunks from the Geneva, Bosworth and Hester ramp lanes and verified the offset drives in Chrome. [Road route audit](ui/sf-road-route-audit.md#off-centre-ramp-lanes-at-geneva-bosworth-and-hester) (#1286).
+
+- Added scenery checks to the road handoff audit, cleared three survey-checked approach trunks and verified the turn from Pennsylvania Avenue onto I-280. [Road route audit](ui/sf-road-route-audit.md#ground-approaches-at-broadway-alemany-and-tenth-street) (#1287).
+
+- Drove twenty pickup routes with Chrome keyboard controls, cleared an inferred trunk on Lake Merced Boulevard in the static bake, and added the mapped San Jose Avenue approach to the Tingley undercrossing smoke tests. The [road route audit](ui/sf-road-route-audit.md#twenty-pickup-routes-with-chrome-keyboard-input) records the grade, airtime and route outcomes (#1288).
+
+- Placed Main Post tunnel contact beneath the Presidio park and fitted the exposed Halleck–Girard causeway to surveyed pavement. Chrome exercised both mainline directions and the Gorgas exit, and the [road route audit](ui/sf-road-route-audit.md#main-post-portals-and-the-presidio-causeway) records the portal evidence and remaining inventory matches (#1289).
+
+- Extended SoMa I-80 deck contact beneath surveyed outer lanes in both directions and capped an inferred face across the westbound pavement. The [road route audit](ui/sf-road-route-audit.md#soma-i-80-outer-lane-contact) records the reproduced falls, survey support and grounded browser runs (#1290).
+
+- Widened the surveyed lanes on both I-280 approaches at Mariposa while keeping the ramp joins. The [road route audit](ui/sf-road-route-audit.md#i-280-mariposa-approach-lanes) records the reproduced falls and grounded browser runs (#1291).
+
+- Carried the westbound I-80 outer lane from Fifth towards Fourth Street and distinguished the Harrison exit at the shared fork. The [road route audit](ui/sf-road-route-audit.md#fifth-street-to-fourth-street-outer-lane) records the surveyed lane support, scenery caps and manual drive checks (#1292).
+
+- Refit the Fifth and Bryant I-80 entrance and the opposite Harrison exit around their surveyed divider. The [road route audit](ui/sf-road-route-audit.md#fifth-and-bryant-entrance-beside-the-harrison-exit) records the lane checks, rail intervals and manual merge drive (#1293).
+
+- Carried the outside eastbound I-80 lane beyond the Fifth Street merge. The [road route audit](ui/sf-road-route-audit.md#outer-lane-beyond-the-fifth-street-merge) records the surveyed width and the browser drive that now stays on the climb (#1294).
+
+- Widened the westbound Bay Bridge, city approach and SoMa contact to carry the outside lanes. The [road route audit](ui/sf-road-route-audit.md#outside-lanes-on-the-westbound-bay-bridge-and-city-approach) records the survey, scenery clearance and Chrome drives (#1295).
+
+- Baked the surveyed Fremont Street exit into the Bay Bridge approach, shared its contact with the named drive, and verified the exit and I-80 through lanes with [Chrome keyboard runs](ui/sf-road-route-audit.md#measured-fremont-street-exit-alignment) (#1296).
+
+- Baked the northbound CA 1 connector at John Daly Boulevard at its surveyed level and verified both terrain handoffs with a [keyboard drive in Chrome](ui/sf-road-route-audit.md#ca-1-north-connector-at-john-daly-boulevard) (#1297).
+
+- Cleared two unsupported tree trunks from the southbound San Jose Avenue portal and [verified both Tingley undercrossing approaches in Chrome](ui/sf-road-route-audit.md#southbound-san-jose-avenue-at-tingley) (#1298).
+
+- Matched the westbound city-approach contact to the surveyed outside lane and let automatic deliveries keep tyre contact on adjacent same-level pavement while following the guide at Fremont. [Road replay evidence](ui/sf-road-route-audit.md#surveyed-right-hand-lane-on-the-bay-bridge-city-approach) (#1299).
+
+- Baked [the surveyed pavement grade at the Tingley undercrossing](ui/sf-road-route-audit.md#surveyed-ground-lead-in-to-tingley) so cars stay grounded on the southbound approach (#1300).
+
+- Cleared three unsupported tree trunks from [the Alemany connector approach to Junipero Serra](ui/sf-road-route-audit.md#alemany-connector-to-junipero-serra) (#1301).
+
+- Baked the [surveyed Candlestick Point exit over Alana Way](ui/sf-road-route-audit.md#candlestick-point-exit-over-alana-way) with a right-lane fork and grounded handoff onto Beatty Road (#1302).
+
+- Cleared a survey-disproved obstruction on [the southbound Third Street Bridge approach over Mission Creek](ui/sf-road-route-audit.md#third-street-bridge-southbound-outside-lane) (#1303).
+
+- Widened the Third Street deck over Islais Creek to cover the mapped northbound lanes and checked all four [bridge lanes](ui/sf-road-route-audit.md#third-street-deck-over-islais-creek) in Chrome (#1304).
+
+- Baked the measured [Ocean Avenue deck width](ui/sf-road-route-audit.md#ocean-avenue-deck-over-i-280) into both owner tiles and verified the three lanes and the northbound I-280 entrance in Chrome (#1305).
+
+- Limited the cockpit view to the baked tunnel interior, restoring the open approach view on the [Branch East ramp](ui/sf-road-route-audit.md#branch-east-tunnel-camera) (#1306).
+
+- Added the surveyed [Hester approach to Third Street](ui/sf-road-route-audit.md#third-street-northbound-from-hester) and widened the north handoff to keep the mapped lane grounded (#1307).
+
+- Baked the surveyed [Hillcrest entrance through the East Span merge](ui/sf-road-route-audit.md#hillcrest-lane-to-the-east-span) and verified that the mapped lane stays grounded in Chrome (#1308).
+
+- Baked the [18th Street entrance lane through its I-280 merge](ui/sf-road-route-audit.md#18th-street-onto-northbound-i-280) and verified that Chrome now follows the measured lane without losing contact (#1309).
+
+- Baked the [surveyed I-280 lane to the Fifth Street exit](ui/sf-road-route-audit.md#mariposa-approach-to-the-fifth-street-exit) and checked the exit and through lanes at the same fork (#1310).
+
+- Baked the [southbound I-280 entrance from Sixth Street](ui/sf-road-route-audit.md#sixth-street-onto-southbound-i-280) through the measured merge while keeping the Fifth Street lanes on their own deck (#1311).
+
+- Baked the [Central Freeway approach onto eastbound I-80](ui/sf-road-route-audit.md#central-freeway-onto-eastbound-i-80) through the surveyed merge and verified the approach from northbound US 101 (#1312).
+
+- Verified both directions of Stockton Tunnel in Chrome, including the exterior view at the open approaches and the separate street above the bore (#1313).
+
+- Baked both [Market Street viaduct carriageways](ui/sf-road-route-audit.md#market-street-viaduct) and verified that each stays on the surveyed deck through to street pavement (#1314).
+
+- Added the [surveyed western Alemany Boulevard viaduct](ui/sf-road-route-audit.md#western-alemany-boulevard-viaduct) and verified both street handoffs in Chrome (#1315).
+
+- Baked the [upper westbound Yerba Buena curve and the Macalla merge](ui/sf-road-route-audit.md#westbound-upper-deck-at-yerba-buena). Chrome verified the upper through drive and the Macalla exit and re-entry (#1316).
+
+- Verified all three [Bay Bridge replays](ui/sf-road-route-audit.md#fremont-street-handoff-replay) through Fremont and back onto I-80 at Fourth using the game's city-route contact logic (#1317).
+
+- Widened the [northbound I-280 entrance at Dogpatch](ui/sf-road-route-audit.md#outside-entrance-lane-at-the-northbound-dogpatch-merge). The mapped lane now reaches the mainline with continuous deck contact (#1318).
+
+- Updated the [21-course pickup replay](ui/sf-road-route-audit.md#pickup-regression-on-the-dogpatch-release) for the baked Fifth Street and Hester connections and measured the driven grades and dips (#1319).
+
+- Verified the [lower Yerba Buena exit and eastbound re-entry](ui/sf-road-route-audit.md#lower-yerba-buena-exit-and-eastbound-re-entry) via Macalla, Southgate and Hillcrest (#1320).
+
+- Kept the [surveyed Bryant entrance and Sixth Street exit lanes](ui/sf-road-route-audit.md#surveyed-lanes-at-the-bryant-entrance-and-sixth-street-exit) on their elevated decks through the freeway merges (#1321).
+
+## November 25, 2026 - Engineering updates
+
+- Baked the [Music Concourse Garage drive](ui/sf-road-route-audit.md#music-concourse-garage-approach) from surveyed exterior approaches and an inferred interior profile. Kept JFK Drive above it, corrected the [Branch East landing](ui/sf-road-route-audit.md#presidio-yerba-buena-and-branch-east-checks), and extended the tunnel checks through the Golden Gate Bridge connection (#1230).
+
+- Associated the remaining provisional spans with the reviewed game road surfaces and verified the [lower I-280 camera transition](ui/sf-road-route-audit.md#provisional-overpass-meshes) in Chrome (#1231).
+
+- Separated the [Fillmore bridge, Geary through lanes and upper frontage roads](ui/sf-road-route-audit.md#geary-boulevard-and-fillmore-street), which previously shared a terrain grid and launched the car at the crossing (#1232).
+
+- Drove [twenty live SF emoji courses](ui/sf-live-emoji-route-audit.md) over 63.14 km and measured ground-approach clearance separately from contact on the baked Geary roads (#1233).
+
+- Baked independent contact for the [Williams and Paul Avenue bridges](ui/sf-road-route-audit.md#williams-and-paul-avenue-rail-crossings), where the old terrain dropped the car into the rail cut (#1234).
+
+- Baked ten surveyed roadway contacts at seven San Francisco overcrossings, corrected the overlapping Lincoln Way entrances and kept the chase camera on the travelled level at downhill bridge exits. The [overcrossing audit](ui/sf-road-route-audit.md#seven-street-overcrossings) records the original drops, fitted grades and tests above and below the decks (#1235).
+
+- Baked the lower Cortland Avenue, Bacon Street and Paul Avenue contacts under US 101. The [Bayshore underpass audit](ui/sf-road-route-audit.md#cortland-bacon-and-paul-beneath-us-101) records the former collisions and departures from the road surface, the fitted profiles and the Chrome drives in both directions (#1237).
+
+- Added lower street contact on 22nd Street beneath the Dogpatch I-280 decks and verified that the wider terrain refinement preserves every previous detailed sample. The [22nd Street audit](ui/sf-road-route-audit.md#22nd-street-beneath-i-280-in-dogpatch) records the fitted grade and the Chrome drives in both directions (#1238).
+
+- Added the surveyed Hyde Street deck above the Broadway Tunnel and checked the road contacts at both levels. The [Hyde and Broadway audit](ui/sf-road-route-audit.md#hyde-street-above-the-broadway-tunnel) records the baseline screening and the browser drives over the deck and through both bores (#1239).
+
+- Baked the Bryant Street viaduct into both intersecting tiles and verified that each carries the complete contact. The [Bryant Street audit](ui/sf-road-route-audit.md#bryant-street-viaduct-beside-delancey-street) records the original terrain drop and the two browser drives through the tile seam (#1240).
+
+- Baked the Sickles and San Jose Avenue contacts below I-280 and verified both levels in Chrome. The [crossing audit](ui/sf-road-route-audit.md#sickles-and-san-jose-avenues-beneath-i-280) records the survey limits, portal departures and freeway drives (#1241).
+
+- Baked the lower Delancey Street pavement beside Bryant and drove both levels in Chrome. The [road route audit](ui/sf-road-route-audit.md#delancey-street-beside-the-bryant-viaduct) records the crossing, the remaining northeast approach dips and the federal tunnel inventory checks (#1242).
+
+- Extended the Delancey pavement to the flatter northeast junction, carried the full contact across the tile boundary and recorded the [next I-280 crossing checks](ui/sf-road-route-audit.md#i-280-surface-screening-near-geneva-and-alemany) (#1244).
+
+- Opened the baked tunnel mouths, limited tree cuts to elevated decks, kept momentum at unrailed edges, and moved crash and settled-tree replay work into bounded browser batches (#1243).
+- Rechecked the Yerba Buena approaches against April 2023 LiDAR and rebaked the island tile without 28 unsupported inferred trunks. [Survey and release receipts](ui/sf-city-map.md#yerba-buena-tree-clearance) (#1243).
+
+- Baked the Congdon Street overcrossing and its Justin Drive approach above both I-280 carriageways. The [road route audit](ui/sf-road-route-audit.md#congdon-street-at-the-justin-drive-overcrossing) records the surveyed pavement, both street drives and the freeway separation checks (#1245).
+
+- Baked both Geneva Avenue carriageways and joined them to the four I-280 ramps. The [road route audit](ui/sf-road-route-audit.md#geneva-avenue-deck-and-i-280-ramp-loop) records the surveyed separation and the Chrome exit-and-reentry run (#1246).
+
+- **SF game** [Baked the San Jose Avenue overpass and its Mount Vernon turns](ui/sf-road-route-audit.md#san-jose-avenue-at-mount-vernon), and checked both I-280 directions beneath them (#1247).
+
+- Baked the [Saint Charles Avenue overcrossing and western Alemany undercrossing](ui/sf-road-route-audit.md#saint-charles-avenue-and-western-alemany-boulevard), with separate contact for the streets and I-280 (#1248).
+
+- Added [citywide road contact checks](ui/sf-road-route-audit.md#packaged-contact-and-remaining-city-crossings) for complete tile ownership and connected terminals, and checked seven more crossings in Chrome (#1249).
+
+- Baked the [Bayshore frontage road from Hester to Third Street](ui/sf-road-route-audit.md#bayshore-frontage-road-from-hester-to-third-street) at the surveyed pavement level and cleared collision volumes from the lane (#1250).
+
+- Added a citywide game contact screen for packed road surfaces, ground portals and same-level joins. [Road contact audit](ui/sf-road-route-audit.md#citywide-baked-road-contact-screen) (#1251).
+
+- Carry reviewed SF game tree removals into a road rebake and verify additional removals against the pinned contact export. [Tree review bake](ui/sf-city-map.md#yerba-buena-tree-clearance) (#1252).
+
+- Read an optional per-portal ramp-entry probe from baked tiles so the Bosworth Street fork can distinguish drivers staying on the street from drivers joining I-280. [SF city map](ui/sf-city-map.md#ground-ramp-entry) (#1253).
+
+- Added browser regression drives through the 23rd Street lower crossing and over it on both I-280 carriageways, checking support and camera cover through the handoffs. [Dogpatch 23rd Street road audit](ui/sf-road-route-audit.md#dogpatch-23rd-street-lower-deck) (#1254).
+
+- Added an optional 120 Hz driving check for baked road joins and ground handoffs, and verified both lanes at the southbound Golden Gate fork. [Citywide road contact audit](ui/sf-road-route-audit.md#driving-across-baked-joins-and-portals) (#1255).
+
+- Recorded [paired browser drives across three SF street crossings](ui/sf-road-route-audit.md#three-terrain-supported-street-crossings) on the public and local city bakes, including sampled clearance and grades (#1256).
+
+- Added [full-span Golden Gate keyboard regressions](ui/sf-road-route-audit.md#full-span-golden-gate-exit-and-return-checks) for through travel, Vista Point and the Merchant Road tunnel loop, and verified the baked joins against both game packages (#1257).
+
+- Preserved verified [offline SF tile downloads across a road bake](ui/sf-offline-map-upgrade.md#verified-upgrade-on-the-vista-point-bake), kept the old worker active while its game tabs were open, and included the tunnel portal module in the cached game (#1258).
+
+- Made manual steering compare branches at a fixed distance from the fork so changing the spacing of road samples cannot change the chosen branch. Chrome took the northbound Alexander Avenue entrance and finished grounded after the merge. The [route audit](ui/sf-road-route-audit.md#alexander-avenue-northbound-fork) records the tested map revision (#1259).
+
+- Kept the SF car on shallow terrain joins by comparing support over the wheelbase at both ends of each tick. The [Market Street audit](ui/sf-road-route-audit.md#market-street-terrain-contact-at-the-sidehill-structures) measured 0.41–2.97 m of airborne travel in four repeat drives and recorded the unresolved south-west browser crash (#1260).
+
+- Fixed false tree scrapes on sloping bridge decks and ramps, then exercised 446 directions across 360 packaged spans with the game contact solver. The [road audit](ui/sf-road-route-audit.md#driving-each-packaged-span) records the three affected sites and the checked joins and ground handoffs (#1261).
+
+- Added separate keyboard checks for the Fifth and Sixth Street branches of northbound I‑280 from the Eighteenth Street entrance, and recorded the live and preview tile run totals in the [road audit](ui/sf-road-route-audit.md#driving-each-packaged-span) (#1262).
+
+- Repeated the 20 emoji courses against the 160-tile preview and recorded the driving distance, terrain measurements and two unfinished courses in the [road audit](ui/sf-road-route-audit.md#repeating-the-emoji-courses-on-the-preview) (#1263).
+
+- Verified the Ellsworth street turn and added pinned courses through the San Bruno exit and Golden Gate Park. The [preview road audit](ui/sf-road-route-audit.md#ellsworth-san-bruno-and-the-park-lane-corrections) records the measured tree corrections and the remaining trees the park course steers around (#1264).
+
+- Drove six terrain-supported SF crossings on the 160-tile preview and confirmed three grounded reverse lines at Alemany Viaduct around a survey-supported tree obstruction. [Road route audit](ui/sf-road-route-audit.md#terrain-supported-crossings-on-the-160-tile-park-preview) (#1265).
+
+- Baked the reviewed city road contacts into 25 updated SF tiles and checked the Alexander Avenue ramps, Golden Gate joins and Market Street drives while preserving pickup progress. [City road bake audit](ui/sf-road-route-audit.md#staging-the-city-road-bake-for-publication) (#1266).
+
+- Cleared two unsupported scenery contacts at the eastbound Yerba Buena tunnel exit and Southgate feeder, and added a fixed-offset keyboard regression. [Yerba Buena lane clearance](ui/sf-road-route-audit.md#yerba-buena-eastbound-exit-lane-clearance) (#1267).
+
+- Cleared an inferred building face from the westbound Fourth Street merge and preserved its lower collision volume. Verified the offset lane and the adjoining I-80 through and exit drives in Chrome. [Fourth Street merge clearance](ui/sf-road-route-audit.md#fourth-street-westbound-merge-clearance) (#1268).
+
+- Opened Howard Street beneath the two Moscone crossings in the SF game, with surveyed overhead scenery retained in the tile. Checked three westbound lanes in Chrome and recorded the Skyline and city clearance inventory drives. [Howard Street clearance audit](ui/sf-road-route-audit.md#howard-street-at-the-moscone-crossings) (#1269).
+
+- Opened the southbound I-280 separation tunnel in the baked SF game and removed four inferred trunks from the surveyed pavement. Chrome drove all three lane positions through the bore and onto open ground without airtime, a scrape or a crash. The [road audit](ui/sf-road-route-audit.md#daly-city-separation-tunnel-and-the-map-edge) records the measured portal support and remaining map edge gaps (#1270).
+
+- Baked both John Daly Boulevard carriageways above the southbound I-280 separation tunnel. Six upper drives and one lower drive in Chrome stayed on their respective roads and finished grounded. The [road audit](ui/sf-road-route-audit.md#john-daly-boulevard-above-the-separation) records the surveyed deck, drive results and pending ramp movements (#1271).
+
+- Extended the Golden Gate and Alexander Avenue routes through both Robin Williams bores, Baker–Barry and the Bunker Road underpass. The [Marin route audit](ui/sf-road-route-audit.md#marin-tunnel-corridors-north-of-alexander-avenue) records the survey assumptions, grounded Chrome drives, and offline upgrade that preserved progress (#1272).
+
+- Connected the southbound I-280 exit and entrance at John Daly Boulevard, with a separate path through the tunnel underneath. The [route audit](ui/sf-road-route-audit.md#john-daly-boulevard-exit-and-return-to-southbound-i-280) records the cross-tile contacts, keyboard drives, and offline upgrade (#1273).
+
+## November 24, 2026 - Engineering updates
+
+- Connected northbound I-280 at Alemany to US 101 and both branches at Bayshore. [Drive audit](ui/sf-road-route-audit.md#alemany-to-us-101-northbound) (#1156).
+
+- Connected northbound US 101 through Potrero to eastbound I-80 and kept the Potrero exit independent. [Drive audit](ui/sf-road-route-audit.md#northbound-us-101-through-potrero-to-eastbound-i-80) (#1157).
+
+- Connected northbound US 101 to Octavia Boulevard and the Ninth Street and Bryant exit. [Drive audit](ui/sf-road-route-audit.md#northbound-us-101-to-ninth-street-and-octavia) (#1158).
+
+- Added four SoMa highway ramps at Bryant, Fourth, Fifth and Harrison. [Drive audit](ui/sf-road-route-audit.md#soma-ramps-at-bryant-fourth-fifth-and-harrison) (#1159).
+
+- Connected both Seventh Street exits, the Harrison entrance, and westbound I-80 to southbound US 101 through to Cesar Chavez and Potrero Avenue. [Drive audit](ui/sf-road-route-audit.md#seventh-street-harrison-and-southbound-us-101) (#1161).
+
+- Reviewed the week's roadside LiDAR and safety literature in the [November 23 research briefing](lidar/operations/brief/research-briefing-2026-11-23.md): no definition, threshold or metric changed; GateTrace's camera study of missed line crossings under occlusion raised an open question on stating counting-line recall per lane in the demand card plan, and a Waymo brake-onset method showed that the behaviour plan's threshold `braking_onset` lags the deceleration knee by the threshold over the jerk, raising a second question for Sections 8.2 and 8.12 (#1130).
+
+- Connected southbound US 101 to I-280 and added the Alemany and Ellsworth exit and entrance. [Drive audit](ui/sf-road-route-audit.md#southbound-us-101-to-i-280-at-alemany) (#1163).
+
+- Connected Central Freeway and Tenth Street to southbound US 101 and verified the existing eastbound I-80 fork. [Drive audit](ui/sf-road-route-audit.md#central-freeway-and-tenth-street-to-southbound-us-101) (#1164).
+
+- Investigated [SF offline map upgrades](ui/sf-offline-map-upgrade.md) in disposable Chromium across two pinned map releases and added a browser reproduction with an optional continuity guard (#1162).
+
+- Connected both Presidio Parkway mainline approaches, preserved the SR 1 exit, and removed a surveyed false trunk from the northbound lane. [Drive audit](ui/sf-road-route-audit.md#presidio-parkway-mainline-and-sr-1) (#1167).
+
+- Connected Monterey Boulevard and Ocean Avenue to I-280 and separated the two Monterey ramp mouths so the game can select the correct contact surface. [Drive audit](ui/sf-road-route-audit.md#i-280-monterey-boulevard-and-ocean-avenue) (#1168).
+
+- Connected Marina Boulevard to the northbound Presidio Parkway and verified both branches after Battery in Chrome. [Drive audit](ui/sf-road-route-audit.md#marina-boulevard-to-northbound-presidio-parkway) (#1169).
+
+- Baked the measured northbound I‑280 exit to Mariposa Street, verified the grounded handoff in Chrome and repeated all 20 [emoji route checks](ui/sf-road-route-audit.md#northbound-i-280-exit-to-mariposa-street) (#1170).
+
+- Baked southbound US 101 from Silver Avenue to San Bruno Avenue and verified the Industrial and Silliman ramp entrances, city exits and continuing freeway branches in the [road route audit](ui/sf-road-route-audit.md#southbound-us-101-from-silver-avenue-to-san-bruno-avenue) (#1171).
+
+- Baked the northbound SR 1 fork at Ruckman Avenue and drove both branches, including the Battery and Main Post bores, in the [road route audit](ui/sf-road-route-audit.md#northbound-sr-1-at-the-ruckman-fork) (#1172).
+
+- Added an optional [authored downhill following exercise](ui/sf-driving-view.md#authored-downhill-following-slice) with one scripted lead using shared vehicle physics, explicit signal and crossing geometry, following and braking metrics, and a recorded first-event replay available only at rest. Kept city and solo practice available; distinguished limit-line overrun from crosswalk entry, ended contact attempts without inventing successful stops, and claimed no physical validation or safety score (#1165).
+
+- Fixed downhill-practice throttle and brake keys remaining held when keyboard focus moved to a button or link before release; added regressions for all three driving keys while preserving focused controls' own keyboard actions (#1165).
+
+- Baked the westbound I‑80 loop to Harrison and Fremont below both Bay Bridge approaches and drove both branches in the [road route audit](ui/sf-road-route-audit.md#westbound-i-80-loop-to-harrison-and-fremont) (#1173).
+
+- Standardised the public-site Make commands on `public-html`, documented the compatibility aliases, and distinguished the public site, embedded repository docs, and web app in `make help`. Added a CI check that builds and verifies the Pi image variant after the hosted build (#1174).
+- Renamed the static binary Make commands to use `velocity`, moved the build, QEMU VM, and golden PCAP CI steps to those commands, and recorded the remaining release, local build, and alias work in the [backlog](BACKLOG.md#parked-outside-the-slot-cap) (#1174).
+
+- Baked the Potrero Avenue and Cesar Chavez Street entrances onto southbound US 101, with a shared elevated merge recorded in the [road route audit](ui/sf-road-route-audit.md#potrero-avenue-and-cesar-chavez-street-entrances-to-us-101) (#1175).
+
+- Added a [W3 membership diagnostic](lidar/operations/w3-membership-diagnostic.md) to the existing return-fate scorer, separating main and secondary retained membership from L3 loss, L4 rejection and unresolved identities; synthetic fixture and command tests distinguish joining from dropping a fragment, without claiming a new corpus result or changing production defaults (#1166).
+
+- Baked the southbound US 101 mainline and Hester Avenue collector into three game tiles, including the Bayshore exit and the collector's return to the freeway. The [road route audit](ui/sf-road-route-audit.md#southbound-us-101-at-hester-avenue) records keyboard drives through both branches and the clearance beneath higher pavement (#1176).
+
+- Baked the southbound US 101 exit to northbound Bayshore Boulevard. The default chase view lowers through the covered section, keeping the car and road visible. The [route audit](ui/sf-road-route-audit.md#southbound-us-101-exit-to-northbound-bayshore-boulevard) records Chrome drives on both the exit and the freeway above it (#1177).
+
+- Baked the second southbound US 101 exit branch to southbound Bayshore Boulevard. The [route audit](ui/sf-road-route-audit.md#southbound-us-101-exit-to-southbound-bayshore-boulevard) records the lower-road fit, a terrain refinement through the freeway shadow, and the city pavement handoff (#1178).
+
+- Baked the westbound I-80 exit to Fifth and Harrison Streets and cleared an inferred solid from the through lane above it. The [road route audit](ui/sf-road-route-audit.md#westbound-i-80-exit-to-fifth-and-harrison) records Chrome drives on both levels (#1179).
+
+- Baked the Alemany connector from northbound I-280 to southbound US 101 and removed one inferred trunk from the lower ramp. The [road route audit](ui/sf-road-route-audit.md#alemany-from-northbound-i-280-to-southbound-us-101) records the road survey and drive checks (#1181).
+
+- Baked the Marin Street and Cesar Chavez Street entrances to northbound US 101. The [road route audit](ui/sf-road-route-audit.md#marin-street-and-cesar-chavez-street-to-northbound-us-101) records the survey clearance checks and both grounded Chrome drives (#1182).
+
+- Fixed supported bridge and ramp joins stopping cars in outer lanes, clipped trees to street and elevated road footprints with closed cut faces, and included falling-trunk momentum and friction in crash trajectories. Added chassis torque and lateral acceleration replay charts with a vehicle-load warning and an occupant-test reference (#1183).
+- Grouped SF scenarios into self driving, free drive and driving school, reserved room for street and cross-street readouts, nested airtimes by duration, and added survey bearings and distances. Survey replays drew translucent player-sized cars and interpolated matching observations through turns (#1183).
+
+- Baked the lower Mariposa Street crossing and the southbound I-280 entrance. The [road route audit](ui/sf-road-route-audit.md#mariposa-street-beneath-i-280-and-the-southbound-entrance) records the surveyed levels and the browser drives (#1184).
+
+- Lowered the chase camera under elevated pavement on city streets and smoothed the east side of the Mariposa crossing, keeping the car visible and grounded in the browser replay (#1185).
+
+- Baked the northbound US 101 approach from the southern city boundary and the Alemany Boulevard entrance. Preserved the upper road at Hester while opening the inferred lower clearance, then drove both routes in Chrome (#1186).
+
+- Baked the northbound Silliman exit and drove from US 101 to Bayshore Boulevard, across Silver Avenue, and back onto US 101 at Alemany (#1187).
+
+- Baked the northbound US 101 connection to southbound I-280 at Alemany and kept the chase camera below the upper deck on stacked ramps (#1188).
+
+- Baked the upper Bayshore Boulevard approach at Hester and its entrance to northbound US 101 (#1189).
+
+- Baked the Third Street and Salinas entrances below US 101 at Hester and verified both collector outlets (#1190).
+
+- Baked the northbound US 101 exits to Third Street and Bayshore Boulevard. The [route audit](ui/sf-road-route-audit.md#northbound-us-101-exits-at-hester) records both exits, the mainline drive through the fork and the return to southbound US 101 (#1191).
+
+- Baked the west Yerba Buena ramps between Treasure Island Road and both Bay Bridge decks and recorded the drives in the [route audit](ui/sf-road-route-audit.md#west-yerba-buena-ramps-at-treasure-island-road) (#1192).
+
+- Baked the east Yerba Buena westbound entrance and corrected a survey-confirmed false dip on Evans Avenue. Added a [20-course emoji audit](ui/sf-road-route-audit.md#cross-city-emoji-routes-and-the-east-yerba-buena-entrance) with keyboard and fixed-step measurements (#1194).
+
+- Baked [23rd Street over US 101 in Potrero](ui/sf-road-route-audit.md#23rd-street-over-us-101-in-potrero) as its own road level and verified two street crossings and both freeway directions in Chrome. Added manifest checks and locations for the steepest grades and dips in the browser audit (#1195).
+
+- Baked the [lower eastbound Yerba Buena exit](ui/sf-road-route-audit.md#lower-eastbound-yerba-buena-exit), verified the Hillcrest handoff and the lower through deck in Chrome, and kept the same tunnel geometry for the First Street and Essex starts (#1196).
+
+- Recorded the [20 cross-city browser drives](ui/sf-road-route-audit.md#twenty-cross-city-drives-in-chrome), including emoji pickups, driven grades, stops and the checks on the Evans Avenue correction (#1197).
+
+- Baked the [Hillcrest eastbound entrance](ui/sf-road-route-audit.md#hillcrest-eastbound-entrance) into the lower Bay Bridge approach and checked the drive from city pavement and from the through deck (#1198).
+
+- Cleared the [Broadway portal lanes](ui/sf-road-route-audit.md#broadway-lane-scenery) of five unsupported inferred trunk contacts and verified the corrected westbound bore in Chrome (#1199).
+
+- Baked the [westbound East Span exit to Macalla Road](ui/sf-road-route-audit.md#westbound-east-span-exit-to-macalla-road), extended the existing 50 mph start and cleared the measured travel lane beneath the retained overhead geometry (#1200).
+
+- Reopened the game’s Minna Street passage beneath the Chronicle building bridge and kept the SoMa delivery route working across the bake. [SF route audit](ui/sf-road-route-audit.md#minna-street-beneath-the-chronicle-building-bridge) (#1201).
+
+- Baked the signed Macalla Road loop onto westbound I‑80 and verified the upper-deck merge and tunnel in Chrome. [SF road audit](ui/sf-road-route-audit.md#macalla-road-loop-onto-westbound-i-80) (#1202).
+
+- Baked both Golden Gate carriageways and three Marin approach cells into the SF game. The [road route audit](ui/sf-road-route-audit.md#golden-gate-bridge-between-the-presidio-and-marin) records the manual crossings, grade checks, scenery corrections and retained emoji progress (#1203).
+
+- Cleared the inferred bridge volume from the Main Street lanes. Both street-level directions passed in Chrome beneath the two Bay Bridge decks. The [route audit](ui/sf-road-route-audit.md#main-street-beneath-the-bay-bridge) records the crossing and the next stop on the longer itinerary (#1204).
+
+- Kept Harrison Street traffic on the street as it crosses the Fourth Street entrance. The [route audit](ui/sf-road-route-audit.md#harrison-street-past-the-fourth-street-entrance) records the original stop and the replay with the corrected ramp selection (#1205).
+
+- Reduced repeat CI work by cancelling superseded static, macOS and web PR runs, shortening intermediate artifact retention, and running nightly replay shards and independent checks separately so failures identify which suite needs attention (#1180).
+
+- Baked the Richland and Highland Avenue bridges over the Bernal Cut. The [route audit](ui/sf-road-route-audit.md#richland-and-highland-over-the-bernal-cut) records the four Chrome crossings and both directions on San Jose Avenue below (#1206).
+
+- Baked the Ocean Avenue bridge and northbound I-280 entrance into the static game tiles, joined the freeway past Monterey, and recorded the measured contact and the full Broadway-to-Marina emoji drive in the [SF road route audit](ui/sf-road-route-audit.md) (#1207).
+
+- Cleared survey-checked inferred trunks from eight traffic-lane locations, kept Pennsylvania Avenue through traffic off the two I-280 exit contacts, and recorded the remaining cross-city emoji drives in the [SF road route audit](ui/sf-road-route-audit.md) (#1208).
+
+- Moved terrain, building and static tree mesh construction off the SF driving thread and grouped nearby trees for rendering. A 30-second Embarcadero trace and a moving SoMa drive each recorded five frame gaps of at least two seconds before the fix. The updated mobile-sized Chromium runs peaked at 1.07 seconds on the Embarcadero and 1.05 seconds in SoMa, down from 2.72 and 3.12 seconds respectively. See the [streaming description](ui/sf-driving-view.md#tiles) (#1209).
+
+- Baked both I-280 through carriageways and the four Geneva ramps, checked lower-road contact under the crossings, and drove the southbound exit across Geneva Avenue onto northbound I-280 in Chrome. Recorded all twenty emoji itineraries and the remaining grade and survey limits in the [SF road route audit](ui/sf-road-route-audit.md) (#1210).
+
+- Baked Blanken Avenue beneath US 101 with measured approaches and an inferred interior profile. Drove both directions in Chrome and recorded the survey and grade limits in the [SF road route audit](ui/sf-road-route-audit.md) (#1211).
+
+- Baked both I-280 carriageways and three ramps south of Geneva, replacing ground contact that cut through the freeway level. Drove both directions and documented the surveyed joins, grades and scenery checks in the [SF road route audit](ui/sf-road-route-audit.md) (#1212).
+
+- Baked both Bay Bridge East Span carriageways to the eastern edge of the game map, with surveyed joins to the existing Hillcrest and Macalla approaches. Recorded road grades and browser checks in the [SF road route audit](ui/sf-road-route-audit.md#east-span-from-yerba-buena-to-the-map-edge) (#1213).
+
+- Baked the San Jose Avenue contact above the Bosworth ramps to remove the drop onto the lower terrain. Drove both directions and recorded the pavement handoffs, grades and clearance checks in the [SF road route audit](ui/sf-road-route-audit.md#san-jose-avenue-above-the-bosworth-ramps) (#1215).
+
+- Baked the Bosworth Street and San Jose Avenue entrances below the upper street and joined both to southbound I-280. Recorded browser drives, clearance checks and the survey grades in the [SF road route audit](ui/sf-road-route-audit.md#bosworth-and-san-jose-avenue-onto-southbound-i-280) (#1216).
+
+- Baked Monterey Boulevard and the Branch East tunnel exit into the shared San Jose Avenue deck. Recorded the two lower crossings, both street directions and the tunnel exit in the [SF road route audit](ui/sf-road-route-audit.md#monterey-boulevard-and-branch-east-to-san-jose-avenue) (#1218).
+
+- Baked the Potrero Avenue connector and joined both arriving ramps to the shared lower Bayshore pavement. Recorded the freeway separation, survey fit and route checks in the [SF road route audit](ui/sf-road-route-audit.md#potrero-avenue-and-the-lower-bayshore-route) (#1219).
+
+- Matched the Bayshore Boulevard departure terrain to measured pavement after Chrome traced two hops beyond the underpass. Recorded the grade changes and the repeated drives in the [SF road route audit](ui/sf-road-route-audit.md#bayshore-street-departure) (#1220).
+
+- Fitted both SR 1 carriageways south of MacArthur Tunnel and cleared the inferred volume and trunk from the surveyed lanes. Recorded the road levels and browser checks in the [SF road route audit](ui/sf-road-route-audit.md#sr-1-south-of-macarthur-tunnel) (#1221).
+
+- Checked grounded contact through the MacArthur Tunnel handoff when the approach and tunnel contacts appear in adjacent browser frames. Recorded the check in the [SF road route audit](ui/sf-road-route-audit.md#sr-1-south-of-macarthur-tunnel) (#1222).
+
+- Added the measured upper left exit from southbound I-280 to southbound US 101 at Alemany and covered both directions through the interchange in the [SF road-route audit](ui/sf-road-route-audit.md#southbound-i-280-left-exit-to-southbound-us-101) (#1223).
+
+- Corrected a tied fork at Alemany, the inferred Dogpatch roof overlap and the Geary tunnel-mouth grade after the [city route audit](ui/sf-road-route-audit.md#follow-up-routes-through-alemany-dogpatch-and-geary) (#1224).
+
+- Joined both Doyle exits to southbound SR 1 and connected northbound SR 1 to the Golden Gate approach in two baked Presidio tiles. Recorded three grounded Chrome drives and the 23-course emoji audit in the [SF road route audit](ui/sf-road-route-audit.md) (#1225).
+
+- Baked separate road contact over and under Crossover Drive and onto three waterfront bridges. Verified the lower JFK handoff and recorded the original terrain drops, survey limits and keyboard drives in the [SF road route audit](ui/sf-road-route-audit.md) (#1226).
+
+- Baked separate lower road contact beneath both I-280 carriageways at Lyell Street. Verified both keyboard drives through the crossing and recorded the survey shadow in the [SF road route audit](ui/sf-road-route-audit.md#lyell-street-beneath-i-280) (#1227).
+
+- Baked lower Beale Street beneath the Harrison deck and removed the draped road overlap. Drove both levels in both directions in Chrome and recorded the results in the [SF road route audit](ui/sf-road-route-audit.md#beale-street-beneath-harrison-street) (#1228).
+
+- Connected the southbound I-280 exit to both directions of the 18th Street viaduct and added a check that every declared ground portal meets the baked terrain. Recorded the survey and drives in the [SF road route audit](ui/sf-road-route-audit.md#southbound-i-280-exit-onto-the-18th-street-viaduct) (#1229).
+
+## November 23, 2026 - Engineering updates
+
+- Raised the crash threshold for glancing contacts, bumps and landings in the [SF driving game](ui/sf-driving-view.md). Tree impacts now crack or fell trunks according to inferred diameter and impact energy, with the damage visible in saved replays. Meat mode now starts at 0.001¢ per simulation second, doubles at each 5 mph game-limit band and adds a one-off charge based on peak crash jerk (#1121).
+
+- Rebaked the reviewed Dogpatch pavement at 1 m resolution and used matching triangles for game contact, terrain and paint. Retained the Louisiana Street jog, trimmed the 21st Street embankment crossing and stopped 23rd Street contact at the I-280 aerial shadow. Rendered the supported lower deck separately and added a citywide grade audit and regression tests (#1122).
+
+- Rebaked all 157 game tiles against the reviewed Dogpatch terrain and repinned 15,491 road profiles to the matching compatibility base. Existing same-level joins and supported elevated runs passed verification. Marked four named tunnel alignments unresolved and removed their false pavement drapes from the aerial ground (#1123).
+
+- Drove 20 emoji courses against the published San Francisco rebake and recorded [road grades, impacts and unsupported contacts](ui/sf-road-route-audit.md), including the wrong level at the 5th Street I-280 ramp and the remaining tunnel gaps (#1124).
+
+- Baked a playable 5th Street southbound I-280 ramp and mainline join into the SF tiles, keeping the street beneath on its original level. The [layered roads plan](plans/ui-sf-layered-roads-plan.md#baked-i-280-contact-trial) records the contact and browser checks (#1125).
+
+- Added Stockton Street Tunnel to the bundled SF game tiles and verified both directions in Chrome, including the return to exterior pavement and the separate street above. The [layered roads plan](plans/ui-sf-layered-roads-plan.md#stockton-tunnel-contact) records the portal evidence and game approximation (#1126).
+
+- Drove 20 new emoji courses on the Stockton and I-280 bake. The [layered route follow-up](ui/sf-road-route-audit.md#follow-up-on-the-stockton-and-i-280-bake) records grounded grades, dip checks, surface changes and remaining tunnel and highway gaps (#1127).
+
+- Continued the baked southbound I-280 drive from Fifth Street to the Pennsylvania Avenue and 18th Street exits. Both [fork and pavement handoffs](plans/ui-sf-layered-roads-plan.md#southbound-i-280-at-18th-street) passed the game’s fixed-step driving check (#1128).
+
+- Added both Broadway Tunnel directions to the San Francisco game. The [contact bake](plans/ui-sf-layered-roads-plan.md#broadway-tunnel-contact) checks the overhead building edits against the original tile and preserves the streets above the tunnel (#1129).
+
+- Baked both Presidio Parkway directions through Battery and Main Post and added the lower Toll Plaza road, with [four Chrome corridor checks](plans/ui-sf-layered-roads-plan.md#presidio-parkway-and-toll-plaza-contact) for correct contact through each bore, and recorded the [20-course city regression](ui/sf-road-route-audit.md#follow-up-on-the-presidio-and-toll-plaza-bake) (#1131).
+
+- Baked the [Harrison and Silver Avenue street decks](ui/sf-road-route-audit.md#harrison-and-silver-avenue-crossing-trials) above their existing lower crossings, and verified two completed emoji courses and six Chrome drives over and under them (#1132).
+
+- Baked the [23rd Street lower deck in Dogpatch](ui/sf-road-route-audit.md#dogpatch-23rd-street-lower-deck), retained the gap in the aerial terrain and verified ground handoffs in both directions (#1133).
+
+- Rounded the [western Toll Plaza entrance](ui/sf-road-route-audit.md#rounded-toll-plaza-approach) onto the lower deck and verified the full Presidio emoji route and both Chrome directions (#1134).
+
+- Baked the [southbound I-280 through lane](ui/sf-road-route-audit.md#southbound-i-280-through-the-18th-street-split) beneath the crossing ramp and verified both branches to 18th Street and Pennsylvania Avenue in Chrome (#1135).
+
+- Baked the [Dogpatch I-280 ramps and through lanes](ui/sf-road-route-audit.md#dogpatch-i-280-exits-entrances-and-through-lanes) across five tile owners, including both Pennsylvania Avenue exits and entrances (#1136).
+
+- Baked the [Alemany Boulevard overpass](ui/sf-road-route-audit.md#alemany-boulevard-over-i-280) above northbound I-280, with separate browser checks on both levels (#1137).
+
+- Baked a 50 mph westbound Yerba Buena start through the upper tunnel and onto the Bay Bridge drive. The [route audit](ui/sf-road-route-audit.md#yerba-buena-westbound-to-fremont-and-fourth-street) records the portal anchors, the tunnel grade, and the run off at Fremont and back onto I-80 at Fourth (#1138).
+
+- Baked the Geary Boulevard tunnel under Masonic into both tile owners and fixed wide portal contact so cars can enter from an outer lane. The [route audit](ui/sf-road-route-audit.md#geary-boulevard-beneath-masonic) records the Chrome drives in both directions and the surface crossing above (#1139).
+
+- Baked the Branch East northbound I-280 exit, the mainline above its bore and the viaduct to San Jose Avenue. The [route audit](ui/sf-road-route-audit.md#branch-east-off-ramp-to-san-jose-avenue) records separate upper and lower contact and the continuous Chrome exit (#1140).
+
+- Recorded lane guides that completed all 20 emoji courses over 52.45 km on the Branch East bake. The [route audit](ui/sf-road-route-audit.md#twenty-course-replay-on-the-branch-east-bake) records the tree contacts, steering offsets, dips and tile seam measurements (#1141).
+
+- Added checksum-verified replacements for ground paint over covered road spans, allowing the static tile bake to retain the approaches and remove the false pavement above a tunnel (#1142).
+
+- Baked both approaches and a continuous bidirectional contact strip for the MacArthur Tunnel, removed the highway paint over the bore and verified both directions in Chrome. [Drive audit](ui/sf-road-route-audit.md#macarthur-tunnel-on-sr-1) (#1143).
+
+- Baked both SR 1 decks above Kobbe Avenue and drove the connected MacArthur tunnel and viaduct in both directions. [Drive audit](ui/sf-road-route-audit.md#sr-1-over-kobbe-avenue) (#1144).
+
+- Baked both Ruckman Avenue viaduct decks and verified continuous drives through Ruckman, Kobbe and MacArthur in both directions. [Drive audit](ui/sf-road-route-audit.md#sr-1-over-ruckman-avenue) (#1145).
+
+- Added an eastbound Bay Bridge start from First Street through the inferred lower Yerba Buena bore, with the westbound Fremont and Fourth Street replay checked alongside it. [Drive audit](ui/sf-road-route-audit.md#eastbound-bay-bridge-and-lower-yerba-buena-bore) (#1146).
+
+- Baked both Sixth Street I-280 carriageways and the 18th Street viaduct. Verified the connections to the street, the separated lower roads and all twenty guided emoji courses. [Drive audit](ui/sf-road-route-audit.md#sixth-street-i-280-and-the-18th-street-viaduct) (#1147).
+
+- Baked the Essex and First Street ramps, lower West Span and Yerba Buena bore into the city tiles. Moved the First Street handoff beyond Harrison and verified the separation in the twenty-course audit. [Drive audit](ui/sf-road-route-audit.md#essex-street-and-the-tiled-lower-bay-bridge) (#1148).
+
+- Baked the Central Freeway's Fourth Street, Octavia, 13th Street and South Van Ness movements, including the I-80 connectors and the westbound city exit near Fifth. [Drive audit](ui/sf-road-route-audit.md#central-freeway-and-the-i-80-interchange) (#1149).
+
+- Connected eastbound I-80 from the Central Freeway interchange to the lower Bay Bridge, so drivers can reach the Yerba Buena tunnel from South Van Ness in the normal city map. [Drive audit](ui/sf-road-route-audit.md#central-freeway-to-the-lower-bay-bridge) (#1150).
+
+- Baked the upper West Span and Fremont exit into city tiles and joined the through lanes to westbound I-80. The Fremont right guard scrubs speed while the open left edge allows a drop to terrain. [Drive audit](ui/sf-road-route-audit.md#upper-bay-bridge-into-the-city) (#1151).
+
+- Connected the Dogpatch northbound I-280 entrance to Sixth Street and baked 20th Street's observed viaduct above the terrain that caused the previous dip. [Drive audit](ui/sf-road-route-audit.md#dogpatch-northbound-i-280-and-20th-street) (#1152).
+
+- Baked the northbound I-280 city exit near Fifth Street and verified both branches of the Mariposa fork. [Drive audit](ui/sf-road-route-audit.md#i-280-northbound-city-exit-near-fifth-street) (#1153).
+
+- Connected the Alemany northbound I-280 entrance to Dogpatch and both city exits while preserving the separate upper deck. [Drive audit](ui/sf-road-route-audit.md#alemany-to-dogpatch-on-northbound-i-280) (#1154).
+
+- Baked the northbound I-280 exit toward Cesar Chavez and preserved the through branch on the lower viaduct. [Drive audit](ui/sf-road-route-audit.md#northbound-i-280-exit-toward-cesar-chavez) (#1155).
+
+## November 22, 2026 - Engineering updates
+
+- Shortened the SF game's main and mirror view distances, and batched buildings in smaller groups so distant blocks can be culled. Added an advance survey cue and moved the compact speed histogram to the lower left above the steering controls. See the [driving view](ui/sf-driving-view.md#survey-traffic-replay) (#1104).
+
+- Added a [road surface explorer](plans/ui-sf-layered-roads-plan.md#bay-bridge-preview-from-gerardus) that reads the Bay Bridge approach revision from Gerardus, checks its game manifest and tile hashes, and draws the deck and street over the SF game's terrain (#1105).
+- Added two playable Bay Bridge approach starts using live Gerardus contact meshes. The car retained its selected level across the crossing and returned to the same level on reset (#1105).
+- Restricted the car reveal to occluders behind the car, rendered exposed walls between adjacent roof tiers, and added a road-profile airtime panel for city and practice driving (#1105).
+- Added tile and Gerardus addresses to the game's Map sources menu and kept the controls available while a map source is unavailable (#1105).
+- Kept the macOS run browser’s Following button inert while its recording or review action is unavailable, avoiding the AppKit enabled-state update caught by the native regression test (#1105).
+
+- Planned a shared lane-polyline product for web scenes and game exports that keeps every included survey trail and complete saved lane geometry; added a tested inventory tool and used it to [count all 25 available scene parts](lidar/operations/survey-trail-inventory-2026-11.md) without a range cutoff, while full-resolution source evidence and the game contract remain open in the [plan](plans/lidar-survey-lane-exports-plan.md) (#1106).
+- Identified three groups of identical exported lane features at Ashbury at Downey, accounting for six redundant copies across 11 features, and documented the [native review and corpus preflight](plans/lidar-survey-lane-exports-plan.md#ashbury-pilot-and-corpus-review-in-velocityvisualiser) (#1106).
+- Put a fresh Ashbury replay and review deliverable first in the [overnight plan](plans/lidar-survey-lane-exports-plan.md#tonights-first-deliverable-and-the-overnight-run), with three headless and app-driven comparisons and a fresh replay for every pinned survey window (#1106).
+
+- Loaded the citywide Gerardus road layers directly from Arrow and added a [playable Bay Bridge west-span route](plans/ui-sf-layered-roads-plan.md#citywide-bake-and-bay-bridge-game-route) through the Fremont exit and Fourth Street entrance, with authored connections identified separately from the provisional road profiles (#1107).
+- Smoothed the authored bridge and ramp joins, eased keyboard steering inputs, and loaded the waterfront skyline at the start of the westbound crossing (#1107).
+- Opened the left side of the Fremont exit, made airtime cards stack for two seconds after touchdown, and checked the graph across [50 scripted flights](plans/ui-sf-layered-roads-plan.md#airtime-replay-checks) (#1107).
+- Put the Bay Bridge approach, Fremont exit and intersections in one start picker. The bridge approach opens at 50 mph when the Arrow route is available (#1107).
+- Made both Fourth Street entrance rails deflect the car and scrub speed without triggering crash recovery (#1107).
+
+- Added a Hydra review mode that drives the ten published Gerardus regions from arrow-worker, waits for the owners of confirmed joins and stops at unsupported contact. Recorded the controls and the [remaining regional acceptance work](plans/ui-sf-layered-roads-plan.md#regional-review-in-the-game) (#1107).
+- Added an authored Bay Bridge side rail that slows, deflects or crashes the car according to the speed into the rail. Open sides release the car into free fall while gaps and unsupported joins still stop it (#1107).
+
+- Rounded the Fremont Street exit and Fourth Street entrance joins in the Bay Bridge game route, sampling the base pavement and blending ramp grades to it. The bearing changes at the two joins fell to 3.74° and 2.57° respectively, and each joined at a shared elevation. Published the rebaked route as an immutable Arrow revision pinned to the same game tile manifest (#1108).
+
+- Put the camera slider first and Map sources last in the SF driving menu, and gave the nearest emoji a tappable through-building cue that centres the camera until the driver resumes control (#1110).
+
+- Added a default self-driving SoMa delivery route through three survey intersections, with visible survey beacons throughout the mapped city (#1109).
+- Added confirmed manual takeover, an in-game insurance meter, crash infractions and timed survey credits. Self-driving preserves the accumulated spend (#1109).
+- Baked bridge and overpass runs into game tiles with shared run IDs across tile edges. The game serves its assets from its own origin (#1109).
+- Cached downloaded tiles for offline play and saved emoji trial progress and the three best airtimes on the device. The emoji focus control follows the world marker when it is in view (#1109).
+
+- Started the default survey deliveries on the Bay Bridge, routed all three ordered street-level visits and rejoined I-80 through the bundled ramps. Preserved vehicle motion and cleared held inputs at Meat mode takeover, displayed insurance in cents, restored read-only Map Sources and made the nearest emoji visible through buildings (#1111).
+
+- Let manual drivers use the street beside the survey route guide and cross verified ramp seams in reverse. Made self-driving rejoin from a stop or resume from a route checkpoint when blocked, with delivery and insurance progress preserved (#1112).
+
+- Added a Download all tiles button beneath the SF map with offline cache progress and retry support for a partially downloaded city (#1113).
+
+- Replaced the SF driving game's canned crash spin with a passive 3-D chassis. Contact position and angle determined rebound and rotation, glancing scrapes retained tangential motion, and ground contact could roll the car on a one-sided landing. Added mirrored-impact, grip and recovery regressions for the [driving engine](ui/sf-driving-view.md) (#1114).
+
+- Kept the SF offline tile download running when a response body failed after HTTP headers arrived. The downloader retained completed tiles for retry and reserved the browser storage message for quota errors (#1115).
+
+- Added an automatic, skippable SF crash replay with up to two seconds before impact and a two-second hold after the chassis settled. Saved the eight latest crashes and eight longest landed flights as compact keyframes for replay across browser sessions (#1116).
+
+- Slowed SF replays around impact, added vehicle speed, deceleration and jerk graphs, and located replay events by their nearest emoji. Moved the manual insurance meter to the bottom centre, added a purple self-driving indicator, and outlined offline tiles in light blue (#1117).
+
+- Saved SF airtime replays and scores when flights ended on a hard impact. The finished flight stayed in the airtime list with an impact label alongside its separate crash replay (#1118).
+
+- Added take-off lead-in, slow-motion touchdown and chart markers to SF airtime replays. Crash favourites survive the recent-record limit, and deleting a replay asks for confirmation (#1119).
+- Added a damped crush response to hard SF contacts and set level-pavement braking to a 1.25 g straight-line target (#1119).
+
+- Assigned San Francisco driving trial emoji by place, moved seven pickups to named intersections and added a read-only citywide checkpoint inspector. Haight and Ashbury uses the peace sign, Castro and Market uses the rainbow flag, Chain of Lakes Drive and Martin Luther King Jr Drive uses a bison and West Portal Avenue and Ulloa uses a transit emoji. Pickup coordinates now scope saved trial progress and times. See [the driving view](ui/sf-driving-view.md) (#1120).
+
+## November 21, 2026 - Engineering updates
+
+- Established World, Physics, Traffic, Goals, UI, and Data as the shared SF game design and review anchors, with feedback-loop language, references, and contracts for future individual traffic actors. Added a canonical game-design skill, Codex/Copilot entry points, and scoped review instructions so discussions and updates use consistent terms. See [the framing](../.github/knowledge/game-design.md) (#1093).
+
+- Fixed `/sf/` mobile controls with pointer capture, independent multi-touch holds and control-local gesture/selection suppression; enlarged the compass and added explicit turn cues. Added a district-trial frontend consumer for authoritative boundary/quest metadata, including filtered objectives, overlays and separate records, while preserving the current city run. District data remains pending the [separate Gerardus implementation](plans/ui-sf-district-trials-plan.md) (#1094).
+
+- Reduced the [SF driving HUD](ui/sf-driving-view.md) to a slim status strip and a gold emoji seeker, split steering to the left thumb and brake/accelerator to the right, and moved the map, trial setup and records into a menu. Added default Zoomed out, Overhead and In car cameras, with a mirror available only in car view; opening the menu released held input while the trial clock continued. All 384 game/site tests passed, and Chromium touch-emulation measurements across eight viewport sizes stayed below 25% UI area, including the mirror (largest 24.26% at 667×375); physical iOS validation remained outstanding (#1095).
+
+- Made the [SF driving view](ui/sf-driving-view.md) clearer with a portrait compass, a 26 px speed numeral and an in-car mirror confined to the right edge; eight Chromium touch-emulated viewport sizes kept the central half free of HUD panels below the status strip and stayed below 25% UI area (largest 22.93%). Replaced texture-painted centre dashes with unlit vector paint clipped to the existing terrain planes, gaps and tile ownership boundaries, preserving dash phase across bends without a tile bake or larger mobile texture. All 389 tests and the site build passed; documented [existing-tile limits and the Gerardus layered-road handoff](plans/ui-sf-layered-roads-plan.md) for tunnels, ramps, overpasses and bridges, with backend implementation left separate and physical-device validation outstanding (#1096).
+- Removed synchronous full-neighbourhood repaint/clipping during streaming: affected terrain updates coalesced to one texture repaint and one marking upload per frame, a worker cached target/source geometry and rejected stale results, and worker failure retained bounded raster painting. The [nine-tile CPU benchmark](../tools/sf-drive/benchmark-road-paint.mjs) preserved 340,212 vertices while reducing median full clipping/conversion from 251.01 ms to 10.93 ms for cached assembly, with zero warm-cache clips; Chromium verified zero main-thread clipping and only two affected targets repainted on a corner-tile drop. All 398 tests and the site build passed; headless timings did not establish physical-device frame rates (#1096).
+
+- Added scoped experimental DRAC exposure and episode-peak bands to the [following corpus reduction](lidar/operations/following-corpus-analysis.md), with explicit record gaps and coverage exclusions (#1097).
+
+- Reduced experimental DRAC across the three prepared development captures and added [capture-bound survey summaries](lidar/operations/survey-experimental-drac.md) with scoped exposure and episode-peak bands (#1098).
+
+- Reconciled the `/sf/` city tiles' 30,169,632 bytes with the 9.5 MB quoted for level S6: the [size reconciliation](ui/sf-city-map-size-reconciliation.md) shows 9.5 MB was an estimate for fewer layers in a compact Brotli encoding, measures the shipped data under each serialisation, compression and packaging with [tools/sf-size-audit](../tools/sf-size-audit/README.md), confirms the download readout, and lists what a format near 10 MB would need. The city map record and driving-view note no longer call the estimate a measurement (#1092).
+
+- Documented the proposed [SF safer driving milestones](plans/ui-sf-safer-driving-plan.md), separating solo terrain and scoring checks from a repeatable following and downhill stopping scenario; no gameplay changed (#1100).
+
+- Added an optional [solo practice course](ui/sf-solo-practice.md) with authored crest geometry, grounded/airborne motion, simulation-time excess and coverage accounting, and separate excursion/kerb traces without weighted scoring or a time reward; preserved city pickups and time-trial records. Reproduced the subsequently located Harrison/Beale baked height dip in both directions; road-level attribution remained unresolved, so map assets stayed unchanged (#1101).
+
+- Added proximity-triggered survey traffic replay to the [San Francisco driving game](ui/sf-driving-view.md#survey-traffic-replay). It places 24 recordings using their accepted sensor poses, loops their classified tracks and links each published speed histogram to the matching recording (#1103).
+- Shared the public road-user palette and muted street geometry across the game, homepage hero and survey viewer, and extended the [game-design skill](../.claude/skills/game-design/SKILL.md#public-scene-design) (#1103).
+
+## November 20, 2026 - Engineering updates
+
+- Batched canonical following-evidence reads through a bounded source buffer while retaining complete byte-hash, syntax and geometry-limit validation. The regression fixture reduces 139 source reads to two with an identical digest; this is an I/O contract check, not a physical-drive benchmark. See the [headless corpus workflow](lidar/operations/following-corpus-analysis.md) (#1081).
+
+- Recorded the [three-site lifecycle and following review](lidar/operations/lifecycle-following-three-sites-2026-11.md), including full-capture provenance, exact baseline agreement, proposed lane publication, scoped histograms and browser checks; separated reproducibility from unresolved physical accuracy and database-integrity checks (#1082).
+
+- Fixed VV offline facet pose requests timing out before source validation completes on attached storage. Single-anchor and joint proposals now share the evidence request’s bounded five-minute timeout, with request-schema regression coverage. The endpoint remains read-only and does not retry automatically (#1083).
+
+- Added a read-only shell comparison to the existing annotation-reference workflow, retaining the fixed following cohort and unavailable endpoints while sharing the reference gap and bound calculation; proposed geometry remained separate from reviewed truth (#1083).
+
+- Reviewed two saved body-relative corners and three vehicles’ following endpoints in VV, and [recorded the shell comparison](lidar/operations/facet-shell-gap-review-2026-11.md): 56 of 118 pair/frame gaps were available, only five of eleven frozen reference gaps were paired, and their uncertainty intervals widened. Retained proposals separately from truth; no physical accuracy gain was established (#1084).
+
+- Added a San Francisco driving view at `/sf/` that streams one tile per S2 level-13 cell around a chase-camera car with a rear-view mirror, street-name readout and intersection signposts; buildings use Gerardus's lidar-fitted roof planes on DataSF outlines, trees reconcile the DataSF Street Tree List with lidar canopy, and roads draw asphalt between DataSF kerbs. See [the design note](ui/sf-driving-view.md). The [city map record](ui/sf-city-map.md) covers how the map was built: each level of detail measured, the roof, lidar, tree, road and signpost decisions, validation and next steps, with the round-1 [size study](ui/sf-city-map-size-study.md) and the [review brief](ui/sf-city-map-review-brief.md) (#1085).
+
+- Improved `/sf/` driving with gradual steering, tyre-grip limits, hill gravity, off-road resistance and building/trunk collision recovery to clear intersections. Painted roads onto a single terrain surface to remove road/ground overlap, added a tile and asset-size minimap, and added 137 distinct intersection emoji targets with timed runs and saved personal bests. The 157 source tiles are unchanged; 20 without signposted intersections remain visible outside the quest. See [the driving game](ui/sf-driving-view.md) (#1087).
+
+- Checked visible bumper returns in VelocityVisualiser and [recorded the follow-up probe](lidar/operations/following-visible-end-probe-2026-11.md). It recovered all six previously missing reference comparisons as bounded proposals, with wider intervals and shared fit evidence (#1088).
+
+- Agents now write every document as Markdown in the repository rather than in agent-native storage such as Claude artifacts or docs, ChatGPT canvases or shared chats: a new [AGENTS.md rule](../AGENTS.md#keep-documents-in-the-repository), a [repo-docs skill](../.claude/skills/repo-docs/SKILL.md) for writing and moving documents, and `make check-agent-doc-links`, run in the Document contracts CI job, which rejects committed links to those stores (#1086).
+
+- Changed the `/sf/` asset-size display from mixed on-disk sizes to encoded network response-body sizes, using measured gzip/Brotli payloads where available and marked gzip estimates otherwise. Preserved cached asset sizes, avoided double-counting retries, and left the city tiles unchanged. See [the driving game size readout](ui/sf-driving-view.md) (#1089).
+- Added a two-second crash spin before intersection recovery, rear and centre brake lamps, and an emoji compass seeker that prioritises the current tile's pickup and then guides the player to the next target. Kept the clock running and disabled pickups during the crash animation. See [driving feedback and navigation](ui/sf-driving-view.md) (#1089).
+
+- Kept lifecycle body fits importable when the persistent shell extends past the current returns, using the existing observed-bumper check to mark an unsupported endpoint inferred or unknown (#1090).
+
+- Placed and reviewed six independent bumper and heading labels in VelocityVisualiser and [compared the ordinary and lifecycle body fits](lidar/operations/following-fresh-bumper-review-2026-11.md) on three fresh Kirk0 passages, preserving the case where the follower front could not be measured (#1091).
+
+## November 19, 2026 - Engineering updates
+
+- Extended the existing reviewed-point fit with non-causal lifecycle body proposals, per-frame abstentions and information horizons. Added shared-player projected follower/leader measurements, experimental DRAC timelines, minimum-gap colours and recording-wide histograms, three-site packaging, proposed lane context, and headless recording reuse in the lane-field CLI; original online estimates and review gates remain intact. The [review record](lidar/operations/lifecycle-following-three-sites-2026-11.md) distinguishes the implemented workflow from capture findings and physical qualification (#1075).
+
+- Pointed route SLAM phase 1 items 3–7 at their first Gerardus pass in banshee-data/gerardus#90, and rewrote the [first-pair spec](../data/experiments/try/route-drive-bridge-first-pair.md)'s Gerardus steps as the commands that now exist: `slam import`, `slam anchors` by site position and record, `slam run` with hand-picked roof-parked intervals, and the ego track on `odometry.json` without anchors. The solved poses are in the start site's ENU frame, not EPSG:7131, and the held-out end is read from Gerardus's `bridge.json` (#1077).
+- Added phase 2 item 10a, a facade probe that registers 50 m submaps rebuilt from raw points against the 3DEP bundle of each cell along the route and feeds nothing back, beside items 10–12's first pass, all built ahead of gate 1 at the owner's request with synthetic tests only ([phase 2](plans/lidar-route-slam-phase2-priors-rate-plan.md)) (#1077).
+- Recorded two findings that change phase 2's design. Submaps are anchored at their middle keyframe, because a factor on the first carried half the submap's drift (0.23 m on a 1% over-read). Phase 1's drift calibration reads about a third of synthetic drift of known size, so item 12's leave-one-out scale, not phase 1's, is the number to believe (#1077).
+
+- Added native per-frame projected-gap diagnostics to the Following inspector and review window, with capture-timestamp seeks, raw unsupported points, same-leader continuity breaks, and an optional display-only time-window mean. The chart reuses existing source-bound evidence and 3D endpoints; it does not change analysis or establish physical accuracy (#1076).
+
+- Cleared Physical mode's fit diagnostics and support-frame links when undo, redo, geometry edits, reload or revision restoration changed the shell they described; saving a proposal retained the links for inspection. Added regression checks for draft and gesture changes, and corrected the point-review guide's outdated description of the existing physical editor (#1078).
+
+- Recorded the [native lifecycle review findings](lidar/operations/lifecycle-following-three-sites-2026-11.md#native-proposal-inspection): a saved unreviewed shell, weak heading in the widest supporting view, unchanged original gap evidence, recovery after a lost save reply, and the tested Undo fix. Kept full-capture site metrics and lane publication explicitly pending (#1079).
+
+- Added catalogue-bound stationary review periods to the existing headless following reducer and shared scene viewer, preserving complete recordings and raw accounting while excluding intervals and path support that cross unreviewable gaps from minima, gap measures and DRAC. Added explicit timeline shading, context suppression and catalogue-identity checks; recorded the [three-site full-capture findings](lidar/operations/lifecycle-following-three-sites-2026-11.md) and retained physical qualification as a separate gate (#1080).
+
+## November 18, 2026 - Engineering updates
+
+- Gave following review its own window with a saved-period list, pause-before-seek case navigation, visible leader/gap/speed checks and a single period-label action. New drafts retain the selected case's end without copying previous physical labels or viewing context; unknowns remain explicit. See the [review workflow](ui/visualiser/following-audit-workflow.md) (#1067).
+- Replaced the shared paused-seek delivery flag with reader-marked VRLOG updates and isolated per-viewer playback decoration, so one subscriber cannot consume another viewer's seek update. Added a two-viewer regression and selected [four further Broderick review periods](lidar/operations/broderick-vv-walkthrough-2026-11.md#additional-manual-review-nominations); these remain nominations rather than physical labels (#1067).
+
+- Recorded [Lombard–Broderick software-development/QA exposure](lidar/operations/lombard-broderick-corpus-exposure.md) in the cohort rationale and claim limits, preserving every site and capture assignment; distinguished the saved uncertain software audit and UI/provenance fixes from estimator tuning or physical validation, and left numerical independence subject to an isolation/impact assessment (#1066).
+- Reconciled the exposure record with merged #1065 and its completed native projected-gap walkthrough and new uncertain software-test audit; retained unknown physical observations and unresolved numerical independence rather than promoting software association to physical qualification (#1066).
+- Recorded #1067's four additional Broderick nominations and reported replay-screening exposure without treating its pending native walkthrough as completed manual review or changing the validation assignment (#1066).
+- Reconciled #1067's final merged-PR summary with the completed four-case native walkthrough and backend reread of 12 audit records, preserving unknown physical observations and attributing completion separately from the committed nomination table (#1066).
+
+- Documented the [existing motion-capture operations sequence](lidar/operations/motion-capture-following-operations.md), separating archive inventory, opportunity screening, reproducible DRAC processing, native review, and physical qualification; retained cohort restrictions and explicit unknown coverage (#1063).
+
+- Added [headless and web following analysis](lidar/operations/following-corpus-analysis.md), reducing verified paired recordings to one provisional minimum net time gap per follower track, with explicit exclusions and five fixed bins; no physical qualification or new tracking parameters were claimed (#1068).
+- Added exact-sample following distances and time gaps to optional scene exports, binding calibration and evidence provenance while retaining per-export actor identifiers and refusing to interpolate missing relationships (#1068).
+- Required complete following provenance with the original online trail, and cleared stale relationship labels when subsequent frames became excluded, stopped or changed class (#1068).
+
+- Strengthened physical body-fit proposals with intervals enclosing every contributing view's stated bound and distinct `fit:mask_v2` provenance; added a regression for disagreeing spans and retained partial height and unseen surfaces as unknown (#1069).
+- Added visual front/rear/left/right support counts and direct frame inspection to VV's physical-fit review, counting only resolved, usable frames rather than presenting inferred shell area as observed coverage (#1069).
+
+- Recorded the [four-site following reduction and body-proposal checks](lidar/operations/following-corpus-four-sites-2026-11.md): repeat-identical headless distributions, web results and 44,758 verified scene frames, with missing estimates, class disagreements, uncertain body bounds and physical qualification limits preserved (#1071).
+
+- Scoped [multi-anchor body refinement](plans/lidar-facet-registration-experiment-plan.md#31-multi-anchor-refinement-extend-the-existing-vv-workflow) as extensions to existing VV facet selection, body registration, pose proposals and comparison: versioned schema adaptation, observable-direction fallbacks, calibrated confidence and backward refinement retain the existing evidence and adoption gates without duplicate tools or stores (#1072).
+
+- Extended the existing offline facet pose-proposal path and VV panels with confirmed multi-anchor requests, shared overlay rendering and component-support diagnostics, retaining legacy requests, source pins, partial tangential fallback and read-only assisted provenance; automatic matching, planar surface registration, backward lifecycle refinement and calibrated confidence remain separate gates in the [existing scope](plans/lidar-facet-registration-experiment-plan.md#31-multi-anchor-refinement-extend-the-existing-vv-workflow) (#1073).
+
+## November 17, 2026 - Engineering updates
+
+- Completed five source-matched, settled-first foreground recordings and following-review bundles, verified their exact site and track registration, and checked geometry, accepted scans, labels and manual audit controls on merged main. Recorded offline checks, the fixed retained-point policy, real mesh failures and physical qualification limits in the [readiness report](ui/visualiser/mesh-and-following-readiness-2026-11.md) (#1054).
+
+- Added [recording-bound following review](lidar/operations/following-managed-review.md): verified paired minute evidence and canonical fitted-path geometry now load by registered run, while bounded operator observations append durably and idempotently in SQLite without replacing canonical analysis or inferring physical validation (#1057).
+
+- Added a recording-bound following review in VelocityVisualiser: automatic evidence windows and durable backend annotations, a visual follower/leader and candidate map, separate gaps for multi-vehicle chains, source-guarded viewport overlays and shared timeline navigation. Failed saves retain their exact record for retry; provenance and legacy file import remain behind disclosure controls. The [operator workflow](ui/visualiser/following-audit-workflow.md) preserves experimental and physical-validation limits (#1058).
+
+- Recorded the first real exports in route SLAM phase 1: on three September drives (28,050 rotations), the owner's fix to unwrap the azimuth clock in firing order cut the median clock residual from 9–18 ms to 176–188 µs and left every rotation's fit accepted, after the first pass had timed 0.7% of points one to three rotations early where a packet straddled the 0/360° seam; neither oracle run had caught it: [phase 1](plans/lidar-route-slam-phase1-bridge-ego-plan.md#current-state) (#1056).
+
+- Planned the route SLAM minimum around the archive's drives between registered static sites, which are bridges between two known poses rather than loops, and wrote an oracle brief of 32 questions for an independent review of the Gerardus implementation, including how SLAM and the ego track should run at 10 and 20 Hz: [plan](plans/lidar-route-slam-minimum-plan.md), [brief](research/lidar-route-slam-oracle-brief.md), [hydra evaluation](../data/experiments/try/route-drive-bridge-first-pair.md) (#1056).
+- Added `lidar-motion-export`, which writes a motion segment as sensor-frame LAS 1.4 with ring, azimuth and rotation extra bytes and a manifest, running L1 decode and L2 rotations only; its per-rotation azimuth clock replaces packet arrival time, and on the 20 Hz perf capture recorded block times scattered 252 µs RMS about the rotor line, which is the jitter and missing block offset the clock removes (#1056).
+- Added `lidar-ego-track`, which derives platform speed, acceleration, jerk, yaw rate, stops and a vibration spectrum from a trajectory with stated 1σ from local weighted cubic fits; synthetic tests check the stated σ against empirical scatter, and found that the residual over-reads a 2 Hz vibration by about a quarter through the fit's negative response, so the spectrum now carries the fit's gain and a gain-corrected amplitude (#1056).
+
+- Ran the route SLAM oracle brief once, on the Euler persona, and recorded its answers to all 32 questions with a gates table, a rate table and a two-phase work order; it put the ego track before priors registration, because a position error that varies slowly along a route barely changes speed and does not change acceleration, jerk or vibration: [response](research/lidar-route-slam-oracle-response-fable.md), [brief](research/lidar-route-slam-oracle-brief.md) (#1056).
+- Wrote the two phase plans from that work order and added their velocity.report items to the v0.6.0 and v0.6.1 backlog slots; the gates are one oracle's proposals with no cross-check, and none is adopted until the owner pins it: [phase 1](plans/lidar-route-slam-phase1-bridge-ego-plan.md), [phase 2](plans/lidar-route-slam-phase2-priors-rate-plan.md) (#1056).
+- Recorded the review's findings against the first-pass tools as phase 1 work, not as fixes: stops are chosen by the trajectory they check, stated uncertainty assumes independent pose noise, nothing checks that the mount held between a static capture and its drive, and a rotation whose clock fit is refused is still exported with packet times (#1056).
+- Corrected two statements the review caught: the site index has 21 same-day drives, not 20, and a clear LAS time-type bit reads as GPS week time, so the export's manifest is the only authority for its session-seconds time (#1056).
+
+- Ran the route SLAM oracle brief a second time, independently of the first run and with the owner's answer that the sensor rode between sites on its tripod, ratchet-strapped to a car roof, and compared the two runs question by question: they agree on 23 of 32 questions and differ on the handover from a site to its drive, the phase boundary, the car's rotation rate and the frame builder: [run B](research/lidar-route-slam-oracle-response-opus.md), [comparison](research/lidar-route-slam-oracle-comparison.md) (#1056).
+- Settled the handover by the owner's fact: the tripod moves from ground to roof at each site, so the bridge now ends at the stationary roof interval, anchored by registering it to the site's accepted scan and checked by a triangle closure against a direct 3DEP registration. Kept the first run's phase boundary by its derivation and made the 20 Hz capture conditional on the second run's turn-submap test (#1056).
+- Checked the disputed facts against the site index: by file name 14 of the 21 same-day drives stay in one capture series, so the first run's second development drive and its test chain are not continuous, and the phase plans now use the second run's drive set (#1056).
+
+- Stopped automatic retry loops after failed following-review window loads, retaining explicit reload and independent navigation to other windows. Added regression coverage for failed loads and missing evidence windows; the [operator workflow](ui/visualiser/following-audit-workflow.md) retains the distinction between review availability and physical DRAC qualification (#1061).
+
+- Capped the motion export's azimuth-clock span at 370° and raised its rejected-block cap from 10% to 25%. The span cap refuses a block unwrapped a turn off, which neither of the other gates catches. At 10%, the cap had refused 118 of 28,050 rotations on three S2 drives whose kept blocks still fit within 330 µs RMS. Only two rotations with 10–18 ms kept residuals are now refused, recorded in the [phase 1 plan](plans/lidar-route-slam-phase1-bridge-ego-plan.md) (#1062).
+- Decimated motion-export blocks in firing order, as the frame builder appends them. Sorting by recorded time shuffled a packet's blocks whenever channels dropped out, which left the kept azimuth columns unevenly spaced (#1062).
+
+- Wrote the report of the first route exports on hydra: on three archive drives, a seam defect in the azimuth clock timed 0.7% of points one to three rotations early, and unwrapping in firing order brought the median clock residual from 9.4–18 ms to 176–188 µs with every rotation's fit accepted. One rotation of the test drive stays 5.9% off the median period, so the spec's first criterion fails strictly, and the drives need re-exporting under the tightened clock gate before it is read: [report](lidar/operations/route-slam-first-exports-2026-11.md) (#1060).
+
+- Pinned the route SLAM gates and owner decisions at the reconciled defaults of the two oracle runs, at the owner's instruction: the ego track is gated in phase 1 and priors in phase 2, lombard-laguna → columbus-north-point stays untuned with the day-2 chain as the second test, manually placed ends serve only as alias detectors, and velocity leaves the trajectory contract so only velocity.report differentiates: [phase 1](plans/lidar-route-slam-phase1-bridge-ego-plan.md#owner-decisions), [comparison](research/lidar-route-slam-oracle-comparison.md#open-questions) (#1060).
+
+- Clarified the selected follower, leader and projected gap in VV's relationship map, kept competing labels optional, corrected the follower search prompt, and retained exact-frame playback provenance for managed audits after the [Broderick software walkthrough](lidar/operations/broderick-vv-walkthrough-2026-11.md); recorded attached-drive build findings and explicitly uncertain review evidence without claiming physical validation (#1064).
+
+- Bound VV's 3D following overlays to the replay reader's actual recording path and header digest, preserved trail provenance through the recording codec, and retained the frame identity in audits; kept conflicting sources, stale frames and unmatched geometry excluded under the [managed review contract](lidar/operations/following-managed-review.md) (#1065).
+
+## November 16, 2026 - Engineering updates
+
+- Added explicit track-review entry from the street painter, non-restarting run identification for existing replays, and stale-selection clearing between recordings; corrected unknown mesh-coverage wording while retaining real geometry failures (#1050).
+- Added fixed-purpose annotation-review preparation with paired foreground recordings, source-bound following evidence and hashed one-minute native review files; retained validation-cohort restrictions and documented the [five-site readiness findings](ui/visualiser/mesh-and-following-readiness-2026-11.md), including unqualified mesh intersections and remaining physical-review gates (#1050).
+- Avoided a complete startup decode for foreground recordings whose headers declare no background snapshots; fixed cleanup of failed startup seeks and isolated the live-toggle regression from the operator's running service (#1050).
+- Reported the recording's clock and transport state in VRLOG playback status instead of stale PCAP counters (#1050).
+- Bounded the offline evidence writer's page cache and enlarged its checkpoint batches to reduce random I/O when capture and evidence share an attached rotating volume (#1050).
+
+- Pinned the requested full Ashbury, Columbus, Bryant and Lombard capture bytes to their existing site cohorts, preserving earlier identities and Lombard's validation role; documented the [source reconciliation and Kirkham review findings](ui/visualiser/mesh-and-following-readiness-2026-11.md) (#1051).
+- Recorded tuning-file digests and producer builds in the review preparer's use ledger, with a regression checking the persisted provenance (#1051).
+
+- Deferred offline evidence checkpoints until replay finishes, bounded the SQLite page cache, and refused export when final WAL consolidation fails; preserved frame transactions and documented the unpublished recovery window in the [readiness report](ui/visualiser/mesh-and-following-readiness-2026-11.md) (#1052).
+- Tested blocked checkpoints, query failures and failure propagation, alongside the real Kirkham observation-on/off replay equivalence check (#1052).
+
+- Fixed VRLOG loading leaving a site's PCAP producer running: source replacement now waits for replay completion and pending live callbacks, keeps UDP closed during loading, and prevents stale parked watchers or overlapping stop requests from changing the replacement. Added lifecycle and race regressions and recorded the [offline launch and five-site review progress](ui/visualiser/mesh-and-following-readiness-2026-11.md#offline-launch-and-source-handover), preserving genuine mesh and physical-validation limitations (#1053).
+- Fixed Runs retaining the previous site’s geometry and hint when opening another site’s recording. A successful load now replaces the site context from its recorded clip binding; unresolved bindings clear the previous reference, and failed loads preserve it (#1053).
+
+- Reviewed the week's roadside LiDAR and safety literature in the [November 16 research briefing](lidar/operations/brief/research-briefing-2026-11-16.md): no definition, threshold or metric changed; a camera conflict-extraction preprint's records already match the behaviour plan's suppression and explainability rules, and its closest-approach TTC, zero by construction at the instant it is evaluated, raised one open question for Section 8.4 (#1055).
+
+## November 15, 2026 - Engineering updates
+
+- Recorded a source-backed first pass on tenet tensions and questions for sequencing refactors, linked to existing decisions and plans, without proposing code changes (#1043).
+
+- Notified the visualiser stream after a clip replay starts successfully, matching file replay so live inspection receives replay metadata; covered exactly-once notification and refusals or failed starts without notification (#1042).
+- Recorded source-bound regeneration, matching-recording identity checks, missing lane geometry and slow-client limitations in the [Lombard–Broderick and Columbus–Broadway review](ui/visualiser/following-review-2026-11.md) (#1042).
+
+- Kept an absent exported coast age visibly unavailable in the following inspector instead of displaying a fabricated zero-duration value (#1042).
+
+- Made the local server build destination overridable through `VELOCITY_LOCAL_BIN`, preserving the default path and Makefile version stamps so a review server can be built on an external volume when internal disk space is exhausted (#1042).
+
+- Made directly attached lidar storage the home of required evidence and large working files, revised cleanup guidance and scan recommendations to retain local copies independently of NAS archives, and added regression tests for retention recommendations (#1042).
+
+- Added full-frame, settle-first, and replay-speed controls to the existing clip replay endpoint so regenerated review recordings keep their stored source window and clip/site association in Runs; added pcap-tagged tests for option propagation, publisher refusal, and incompatible multi-capture pacing (#1042).
+
+- Remembered an explicitly selected current accepted alignment scan per site and clip across review runs and app restarts; missing or rejected saved heads require a new selection. Regression tests cover replay run IDs, append-order rejection, persistence and clip isolation (#1042).
+
+- Added exact recording search, visible recording provenance, and a read-only inspector for the existing offline following export, preserving candidate identities, suppression reasons, endpoint uncertainty, and experimental DRAC without new lane calculations; recorded the [two-site readiness review](ui/visualiser/following-review-2026-11.md), including missing lane snapshots and recording/version binding gates (#1042).
+
+- Added a visible Game camera toggle with throttle, steering, brake and exit controls; prevented Gerardus fixture geometry from being loaded as a survey site's roads and explained how to select the real alignment service. See the [visualiser controls](../tools/visualiser-macos/README.md#game-controls-and-test-servers) (#1042).
+
+- Corrected the road preview's placement beside aligned buildings: shifted corridor origins into the prepared reference frame and applied the same inverse sensor pose to drawing, picking, framing and driving, with regression cases for near-half-turn headings, neighbouring origins, load order and nudges; standalone corridors retained their own frame (#1042).
+
+- Added site-specific Generate roads and Regenerate controls, with explicit inferred widths, streamed progress, automatic opening, older-server guidance and stale-result protection; vendored Gerardus's road-generation RPC and capability. See the [visualiser controls](../tools/visualiser-macos/README.md#game-controls-and-test-servers) (#1042).
+
+- Made the visualiser load analysis runs beyond the first page and display the recorded site's label when a run names a located clip; older unassociated runs still need their provenance recovered (#1042).
+
+- Replaced native site menus with searchable popovers that dismiss when the app loses focus, preserved Alignment selections absent from the clip list, and discarded stale preparation responses after site or server changes. Added preparation/generation wire-contract tests and selection/error recovery regressions; see the [endpoint regression checks](ui/visualiser/gerardus-alignment.md#endpoint-and-selection-regression-checks) (#1042).
+
+- Made the inspector's scrolling track list create visible rows lazily, reducing eager layout work as replay accumulates track identities; selection, sorting and measurement calculations are unchanged (#1042).
+
+- Refreshed cached inspector rows immediately when a replay index rewinds, preventing a new site or backward seek from waiting to reach the previous index at low frame rates; tested source resets, large indices and forward-throttle boundaries (#1042).
+
+- Recorded a [VelocityVisualiser workspace audit](ui/visualiser/workspace-ux-audit.md) with the UI flow index, live building and roof checks, panel-space observations, road coverage inconsistencies and challengeable design preferences; kept raw screenshots and local storage snapshots outside Git and separated viewer behaviour from physical geometry validation (#1042).
+
+- Recovered 1,439 historical run-to-clip links and verified four complete settled-first foreground recordings in the main catalogue; reconciled their recorded-pass counters and retained recovery receipts on the local LiDAR volume. The [inventory](ui/visualiser/weekend-focus-recording-inventory.md) distinguishes accepted Gerardus poses from missing alignment dependencies and Kirkham's unresolved scan selection (#1042).
+
+- Restored the four weekend sites' matching Gerardus geometry, scan blobs and source subsets on lidar, retained integrity-checked local databases and backup receipts, and verified all 56 reference-layer streams against their NAS-backed baseline; followed with native geometry, accepted-scan and foreground VRLOG loads for those sites and Ashbury with NAS shares unmounted, recording Ashbury's preview limit, a client restart and Kirkham's persisted scan choice in the [local recovery record](ui/visualiser/gerardus-local-focus-recovery.md) (#1048).
+
+- Fixed point-cloud ownership during streaming fan-out, preventing an early client or rejected queue from releasing pooled coordinates before another client received them; added a failing-before-fix queued-client regression, race checks and malformed-array renderer coverage (#1049).
+- Added [source-bound following and experimental DRAC audit records](ui/visualiser/following-audit-workflow.md) with explicit uncertainty, negative-case observations, exact period boundaries and immutable evidence fingerprints; audit import rejects conflicting sources or versions, and review notes remain local rather than qualifying physical measurements (#1049).
+
+## November 14, 2026 - Engineering updates
+
+- Scoped the [unattended harness follow-up](plans/platform-experiment-harness-next-steps.md): bounded campaign selection, candidate executor and evidence gaps, deployment, recovery and publication checks; linked the handoff from the backlog and operations guide. The plan records pending NAS qualification and does not claim a worker deployment or experiment run (#1021).
+
+- Fixed the experiment harness after its first install on arrow-worker: the runner now reads the build version from the Makefile when no `VERSION` file exists, and executors receive the eligibility configuration, so a replay on an assigned capture ran (kirk0, 30 s, 300 frames, 35 confirmed tracks, identical on local disk and on the NAS evidence share); the runbook records the NFS limits, the new `build_root` and `stage_attempts` host settings, and that development replays stay refused until the cohort manifest assigns the capture (#1025).
+
+- Updated the harness deployment files from the first arrow-worker install: the unit now sets the Go toolchain `PATH`, `HOME` and the eligibility variables and writes only under `/var/lib/velocity-harness` and the NAS results directory, the tmpfiles and example host profile use local staging with `stage_attempts` and a local `build_root`, and the checklist records the small `/var`, the missing `/etc/sysusers.d`, the expected NAS `fchmod` failure, the ledger setup and the unassigned S2 cohorts (#1026).
+
+- Drafted revision 2 of the cohort manifest for the owner's review: the 23 first-segment S2 screening sites are assigned (every fourth in capture order, five sites, validation; eighteen development) and the held-out Embarcadero–Folsom site is qualification, each capture pinned by SHA-256; until it merges the eligibility guard keeps refusing S2 development replays, and one zero-byte held-out file was left out of the pins (#1029).
+
+- Corrected the published scene player's mirrored box yaw and added diagonal corner-transform, heading-fallback, and published Embarcadero/Lombard regression cases; documented the [coordinate derivation and validation limits](lidar/operations/scene-player-yaw.md). The change preserves stored box headings and does not establish physical vehicle orientation or correct upstream tracker estimates (#1024).
+
+- Audited [Pandar40P 20 Hz readiness](research/lidar-20hz-readiness.md): distinguished effective observations and scene decimation from live throttling, traced the existing 98 ms budget and incomplete timing coverage, and specified time-window, density, throughput and physical-quality qualification before a proposed 48 ms target. No code, sensor setting or performance capability changed (#1030).
+
+- Specified the [6.35-second SRAC horizon contract](research/srac-steering-demand-maths.md#a-635-second-horizon-on-a-20-hz-evaluation-grid) for predicted and recorded futures separately: 127 future intervals, continuous-time witness upper bounds, coverage and counterfactual assumptions, and offline qualification before real-time scheduling. The findings are mathematical and source-based; no physical or performance capability was claimed (#1023).
+
+- Defined a proposed baseline-relative steering-demand measure, derived crossing and settled-response bounds, and documented uncertainty, terminal support, and solver evidence in the [SRAC maths review](research/srac-steering-demand-maths.md); recorded a [staged validation plan](plans/lidar-srac-research-plan.md), with no implementation or physical validation (#1023).
+- Corrected the SRAC witness-cost bound, distinguished body-component acceleration rate from inertial jerk, and restricted analytical clearance certificates to their declared motion model; added corresponding future validation cases (#1023).
+
+- Corrected the public scene player's mirrored box heading, with geometric corner and axis tests covering oblique angles, zero and legacy fallback, and both published turn sequences. The [investigation](lidar/operations/published-scene-yaw-investigation.md) records the deployed bytes, Lombard–Broderick and Embarcadero–Broadway playback times, and focused physical-pose checks for when the capture volume returns; no capture replay or physical validation was performed (#1027).
+
+- Refreshed the indexed web scenes from the checked-in defaults and reviewed their playback with the corrected box transform. The [refresh report](lidar/operations/scene-export-refresh-2026-11.md) records source selection, per-site coverage, registration checks, and the limits of rendered and numerical evidence; raw recordings and review output remained local (#1031).
+
+- Added review-only DRAC arithmetic from supported gap and projected speeds, with explicit applicability outcomes, optional deterministic bounds and regression checks for low speeds, non-closing pairs, ambiguous gaps and numerical extremes. [The registry notes](platform/architecture/metrics-registry.md#experimental-drac-arithmetic) record its assumptions and physical-qualification limits; no production metric was promoted (#1033).
+
+- Added per-corpus capture directories so the experiment harness can resolve Kirk and S2 captures on different host mount layouts; added a portable kirk0 manifest and regression coverage for Linux and macOS paths, legacy bindings and path traversal. Label references and manual experiment prerequisites remain explicit gates (#1032).
+
+- Added the [offline following evidence export](lidar/operations/following-evidence-export.md), retaining complete readable follower timelines, exact projected party speeds, endpoint/path evidence, experimental DRAC and reconciled follower-time accounting under explicit source/site/version context; read-only source snapshots, eligibility decisions and write-once output checks preserve provenance without claiming physical qualification (#1034).
+
+- Preregistered the [current-baseline following evidence campaign](lidar/operations/following-baseline-reproducibility-2026-11.md), with an unchanged checked-in parameter set, same-DB versus raw-replay reproducibility rules, exact exclusion accounting and bounded development-only source selection; execution and physical qualification were pending at this commit (#1037).
+- Completed the [Kirk baseline evidence pilot](lidar/operations/following-baseline-reproducibility-2026-11.md): two byte-identical exports reconciled 452.926531 readable follower-seconds and retained explicit exclusions, while raw-repeat summary equality, retained warm-up scope and physical qualification remained distinct (#1037).
+
+- Preregistered the [fixed-prefix development-site following campaign](lidar/operations/following-development-prefixes-2026-11.md) on Columbus at Broadway and Embarcadero at Bryant with unchanged tuning, separate retained/scoring populations and exact regeneration/accounting checks; replay and physical qualification were pending at this commit (#1038).
+- Completed both fixed development prefixes: same-DB exports match byte for byte and all follower time reconciles. The report retains per-case suppressions, provenance, raw-repeat scope and the resource-instrumentation limitation; no tracker parameters or physical accuracy claims were adopted (#1038).
+
+- Added scoring-input preflight to harness selection so a missing reference binding or unavailable pack, split, or estimate database skips the experiment before tool builds and replay attempts; shared arm override resolution with the executor and tested dry-run and normal-tick refusal, while leaving frozen-reference validation to the evaluator (#1035).
+
+- Added a Linux worker hygiene tool with a read-only inventory, explicit NAS copies, SHA-256 verification receipts, and a separate guarded removal command; protected active paths and bind aliases, refused repositories and nested filesystems in archives, and planned old worktree retirement only when clean and merged, with local safety tests and an arrow-worker planning check (#1036).
+
+- Replaced the corpus source manifest’s global calibration placeholder with each case’s replay calibration and refused declaration/writer drift; preserved frozen schema-1 evidence without reinterpretation (#1039).
+
+- Bound new replay evidence to canonical start, warm-up and duration with versioned source identities; carried the same window through corpus declarations, recording validation and following exports while preserving legacy identities and capture-level cohort protection (#1040).
+
+- Updated the [weekend evidence plan](plans/lidar-weekend-following-drac-plan.md#november-14-progress-and-remaining-work) and v0.5.2 backlog against merged arithmetic/export, three-source baseline reports, calibration and replay-window identity fixes, scene refresh, worker preflight and cleanup tooling. Distinguished the active fresh-main rerun from completed checks, recorded the scene owner's verified 24-recording archive and running preview, retained manual review and labelled harness acceptance, and kept historical evidence, cohort boundaries and physical-validation limits explicit (#1022).
+
+- Reconciled the [existing weekend plan](plans/lidar-weekend-following-drac-plan.md#november-13-reconciliation-and-task-coverage) against the day's accessible project chats and PRs, recording harness installation and remaining campaign acceptance, validation-cohort restrictions on both review sites, the merged yaw correction and active export/preview work, 20 Hz readiness, SRAC horizon follow-up, real-road review and research-validation deferrals. Preserved the logger's budget and independent work, restored the cohort gate before diagnostic screening, and retained source-specific owners, blockers and completion evidence without launching new runs (#1022).
+
+- Prepared the [facet/headway/DRAC oracle questions](research/lidar-weekend-facets-headway-drac-oracle-brief.md), [answers](research/lidar-weekend-facets-headway-drac-oracle-response.md), and [bounded weekend plan](plans/lidar-weekend-following-drac-plan.md), then scheduled four outcome-based items in v0.5.2: evidence preflight, reproducible site logs, intensive multi-vehicle review, and conditional face/extent attribution. Recorded Lombard at Broderick's incomparable historical opportunity and qualified-time populations, unverified lane/capture access, the shared review-tool/geometry allowance, and physical-validation limits; no logger implementation or experiment was executed (#1022).
+
+- Extended the [existing weekend plan](plans/lidar-weekend-following-drac-plan.md#matched-published-scene-screen) with comparable manual windows at Lombard at Broderick and Embarcadero at Broadway for throughput, visible sides, occlusion, continuity and reviewable gaps. Kept the screen inside the existing review budget, documented approximate export evidence and unavailable raw PCAP access, and recorded skewed boxes as an unresolved independent investigation while leaving SRAC as separately prepared future research (#1022).
+
+- Replaced the weekend oracle brief's app-only chat link with its title and identifier plus a repository plan link, preserving discussion provenance while fixing the dead-link CI check (#1022).
+
+- Verified the [three-source identity rerun](lidar/operations/following-identity-rerun-2026-11.md) on fresh main: per-case calibration and window-bound sources agree, 137,567 observation IDs recompute without provenance mismatches, same-DB exports repeat exactly and interval accounting reconciles; retained companion-calibration requirements and physical-validation limits (#1041).
+
+- Assigned the [concurrent-interaction and nominal offline SRAC workflow](plans/lidar-srac-research-plan.md#v054-scope) to v0.5.4, with joint-scene witness checking, lane-transition evidence, review outputs, and synthetic acceptance; retained independent physical-qualification and production gates (#1044).
+
+## November 13, 2026 - Engineering updates
+
+- Consolidated the October–November braking, TTC, crash-surrogate and behaviour-state evidence into a [research and distribution-logging brief](research/2026-11-12-driving-behaviour-distributions.md), distinguishing physical, behavioural and causal safety validity (#1017).
+- Proposed versioned per-passage, episode and encounter distributions with explicit weighting, exposure, censoring and uncertainty; retained canonical report percentiles and the existing following distribution without changing thresholds, implementation or release priorities (#1017).
+
+- Vendored Gerardus's road surface preview contract (layer 17, `RoadSurfaceChunk`, `road_surface_version`) at Gerardus main, regenerated the Go and Swift stubs, and copied the two-site fixture streams and manifest into the visualiser's test resources; the Go build and the gerardus client tests are unchanged (#1018).
+
+- Added a mesh audit to the visualiser's Road pane (inverted, degenerate and overlapping triangles, and height steps at seams against the 5 mm contract limit; clean on the fixture), a corridor list that opens a corridor through exactly the sites Gerardus names (from the unmerged `ListRoadCorridors` call, falling back to probing site bundles), and display-linked redraw with an App Nap guard for the traverse: p95 frame interval went from 23.65 ms to 16.85 ms on the fixture, and the earlier 411 ms maximum was the idle gap before the first frame being counted (#1019).
+
+- Bounded the visualiser's road driving view to a working set: patches draw within 75 m of the eye, the server is asked for the 150 m around it on a worker as the eye moves, and meshes beyond 200 m are dropped to skeletons that keep the route's heights; a route stopped for lack of geometry continues when it arrives, overlays are built off the main actor, and a timed Traverse records frame interval, encode and GPU time, draw calls, resident patches and footprint with the Mac, build, settings and input hashes; a headless ten-minute run at 60 Hz of virtual time on the two-site fixture kept the app's per-frame work near a millisecond and the footprint flat, and a scripted VV_ROAD_AUTOPILOT review takes the screenshots (#1019).
+
+- Added a road-following driving camera to the visualiser's Road pane: routes chain the patches' centreline profiles and bridge junction patches along their mesh, the eye sits at an adjustable height over the mesh height, and the camera pauses, scrubs, takes a chosen arm at a junction, returns to an overhead view, and stops with its reason at missing height, unloaded geometry or an unresolved stacked-deck choice; on Gerardus's fixture it crosses the bend and junction with no step over 0.35 m and no point off the road, and never carries a height over a missing station (#1019).
+
+- Road review now refuses malformed coordinates, detects incomplete streams, discards cancelled and superseded loading windows, and keeps named-corridor filtering through Overhead. Closing or replacing a corridor releases the driving camera; road drawing and picking use the review frame independently of capture alignment. The mesh audit detects crossing triangles and reuses unchanged geometry; duplicate chunks no longer rebuild the driving height index. Regression tests cover these paths (#1019).
+
+- Added a Road pane to the visualiser that lists the prepared sites on the Gerardus connection, opens one corridor through its bundle and the neighbouring bundles with no sensor or recording, draws the road surface in plain or support shading with boundary rings coloured by source (inferred widths dashed), wireframe, centreline, City kerbs and class-2 points, selects a patch by click, and shows its support, residuals and provenance beside the corridor's inventory, gaps and an explicit corridor-not-park note; the bundle-edge crossing is tested in both load orders on Gerardus's two-site fixture, and Gerardus has no corridor-listing call, so corridors are found through site bundles (#1019).
+
+- Added the visualiser's model for Gerardus's road surface preview (layer 17): patches keep support classes, boundary provenance, assessments, stats and the profile, with NaN heights as missing and no triangle on them; a loader asks only when `road_surface_version` is 1, merges neighbouring site bundles into one frame, dedupes by `patch_id`, and handles an absent layer, a truncated stream, cancellation and late responses, tested against Gerardus's committed two-site fixture (#1019).
+
+## November 11, 2026 - Engineering updates
+
+- Replaced shared devlog edits with per-PR fragments and a twice-weekly consolidation PR, preserving reviewed journal wording, report links, and UTC merge attribution while avoiding feature-branch conflicts (#1013).
+
 ## November 10, 2026 - Experiment review: the body and the motion model after the November fixes
 
 - Planned [one-hour labelling](plans/lidar-one-hour-labelling-plan.md) for label0001, at the owner's direction (no external model; the person drives and validates): fixed zones said once for every frame, a ground surface and road-user space from the pinned Gerardus record for embarcadero-folsom, road users as bodies carried between keyframes with membership by box, a precedence resolver, review by exception with an audit sample, an optional local scorer on the classifier plan's transparent tiers, and a timed kirk0 trial before the held-out window. The [model-assisted review exploration](plans/lidar-model-assisted-review-exploration.md) stays parked and points to it (#1008).

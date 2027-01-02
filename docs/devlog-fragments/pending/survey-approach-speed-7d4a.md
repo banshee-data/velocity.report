@@ -1,1 +1,0 @@
-- Added survey lane selection and compared peak car speeds by observed approach with the recording-wide baseline. Reported unresolved origins and unclassified moving tracks alongside the [directional speed comparison](../../ui/survey-approach-speed.md).

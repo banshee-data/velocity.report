@@ -1,1 +1,0 @@
-- Fixed the [Visualiser record picker](../../ui/visualiser/gerardus-alignment.md#placement-controls) carrying Bryant’s coordinate frame into a North Point preview. Opening a saved decision before placement now reads the site reference in the decision’s own frame and checks for a newer decision before drawing it.

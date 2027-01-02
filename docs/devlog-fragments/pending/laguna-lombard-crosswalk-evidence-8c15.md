@@ -1,1 +1,0 @@
-- Documented the capture-era marking evidence at Laguna–Eddy and the held-out height discrepancy at Lombard–Broderick in the [survey crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md).

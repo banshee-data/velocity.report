@@ -1,1 +1,0 @@
-- Compared [whole tracks across four survey cutoffs](../../lidar/operations/survey-end-motion.md#what-would-a-cut-cost-over-the-full-recording). The proposed Laguna cut falls during an apparent stop. All three earlier building conflicts at Broadway–Franklin were predictions.

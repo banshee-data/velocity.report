@@ -1,1 +1,0 @@
-- [Velocity Visualiser](../../ui/visualiser/gerardus-alignment.md#placement-controls) reopens a saved decision when the same façade statistics are missing on both reads. Decision and capture IDs distinguish records that share a time and position.

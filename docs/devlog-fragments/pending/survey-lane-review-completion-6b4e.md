@@ -1,1 +1,0 @@
-- Recorded the [lane review completion plan](../../plans/lidar-survey-lane-review-completion-plan.md) with the saved paths, verified playback windows, outstanding cues, and follow-up work for all 24 surveys.

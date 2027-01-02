@@ -1,1 +1,0 @@
-- Published the three reviewed Hyde–O’Farrell crossing spans and matched the flagged building overlap to coasted tracker output in the [survey crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#hyde-web-release-check).

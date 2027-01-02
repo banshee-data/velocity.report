@@ -1,1 +1,0 @@
-- Enabled searches by compact or hyphenated Gerardus cell in both VelocityVisualiser site pickers. Recordings in the same cell remain separate choices.

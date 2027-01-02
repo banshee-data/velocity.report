@@ -1,1 +1,0 @@
-- Checked [the four Laguna–Eddy crossings](../../lidar/operations/survey-crosswalk-inventory.md#what-did-the-mobile-passes-at-lagunaeddy-show) against two mobile passes. The trial preserved a 1.23 m gap within one of 28 stripes. Arrow verification and the recording end check remained open.

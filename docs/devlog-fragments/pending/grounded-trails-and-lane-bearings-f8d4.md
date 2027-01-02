@@ -1,2 +1,0 @@
-- Grounded survey track boxes and paths on the registered terrain, and made the upright car trails more opaque from the ground to the rear roof edge.
-- Aligned lane chevrons with the saved centrelines through bends and coloured opposite compass directions alike.

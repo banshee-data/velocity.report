@@ -1,1 +1,0 @@
-- Kept Marina–Broderick playback in capture order and highlighted long, continuous car passages with sampled minimum speeds of at least 5 mph. Added 3D hover previews, softened the surrounding tracks, and placed the mph chart and type-and-speed list side by side in the timeline card.

@@ -1,1 +1,0 @@
-- A survey refresh now checks the proposed vectors before replacing the public file or swapping the whole asset directory. Missing lane IDs or a missing review array leave the old survey in place. See the [source check](../../../tools/s2-archive/README.md#street-geometry-from-gerardus).

@@ -1,1 +1,0 @@
-- Added standard controller input to Race This Circuit using the physically verified iPad mapping. Fixed coasting and incline braking and documented the checks in the [circuit report](../../ui/sf-race-this-circuit.md).

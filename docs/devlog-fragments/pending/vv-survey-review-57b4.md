@@ -1,1 +1,0 @@
-- Added [survey review controls](../../ui/visualiser/gerardus-alignment.md#resume-a-survey-review) to VelocityVisualiser. Reviewers can copy the current context, check replay readiness, switch layers and resume a named approach without changing a Gerardus decision.

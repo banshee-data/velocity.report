@@ -1,1 +1,0 @@
-- Recovered the [four-survey comparison of approved lanes](../../lidar/operations/approved-survey-lane-replay-comparison.md). A bounded association discount left adherence unchanged. All 21 in-lane car-label changes came from three Embarcadero–Folsom track pairs without reviewed physical classes.

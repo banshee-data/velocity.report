@@ -1,1 +1,0 @@
-- Added a **Crosswalks** switch to surveys with recorded paint. In the [camera controls](../../ui/google-3d-scenery.md#framing-a-saved-crossing), reviewers can frame each saved span from above or at an angle, then return to the sensor.

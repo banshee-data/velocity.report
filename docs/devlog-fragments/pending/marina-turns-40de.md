@@ -1,1 +1,0 @@
-- Added offline identity links and signed intersection movements to the scene command. The [Marina survey audit](../../lidar/operations/marina-intersection-movements.md) recovered two split turns, checked later passages against controlled breaks and recorded where lower sampling changed the results.

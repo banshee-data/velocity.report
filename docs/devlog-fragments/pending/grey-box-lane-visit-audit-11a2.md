@@ -1,1 +1,0 @@
-- Recovered the [four-survey grey-box audit](../../lidar/operations/grey-box-lane-visit-audit.md). It verified the original and candidate class at each measured frame before checking lane visits. All three archived comparisons matched. Production tracking and labels stayed unchanged.

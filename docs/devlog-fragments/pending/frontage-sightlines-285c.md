@@ -1,1 +1,0 @@
-- Checked [scanner motion at North Point and Lombard](../../lidar/operations/bryant-lanes-and-frontage-review.md#did-the-scanner-move-during-the-frontage-observations) against 95 rotations. Nearer returns obscured most upright controls during the final North Point observations. Both frontages remained open for measurement.

@@ -1,1 +1,0 @@
-- Checked [Hyde’s published crossings](../../lidar/operations/survey-crosswalk-inventory.md#what-does-the-published-scene-show-with-google-scenery) against Arrow and Google scenery, and recorded the hidden stripe portions and lane-source hold.

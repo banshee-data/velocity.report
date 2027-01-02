@@ -1,1 +1,0 @@
-- Measured [movement at the end of eight surveys](../../lidar/operations/survey-end-motion.md). Four recordings showed a shift. The review identified the affected building checks and speed peaks and left all four recording boundaries pending.

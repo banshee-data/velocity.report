@@ -1,1 +1,0 @@
-- Saved the [south crossing at California–Steiner](../../lidar/operations/survey-crosswalk-inventory.md#what-do-the-californiasteiner-drives-add) on Arrow. The [last 14 public frames](../../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-californiasteiner) show sensor movement. The public scene is unchanged.

@@ -1,1 +1,0 @@
-- Verified the full Bryant recording field in VelocityVisualiser and [reviewed the ten lane proposals and two disputed frontages](../../lidar/operations/bryant-lanes-and-frontage-review.md). The cycle lane lacked evidence at its far end, and the assigned returns at North Point and Lombard–Broderick left both releases on hold.

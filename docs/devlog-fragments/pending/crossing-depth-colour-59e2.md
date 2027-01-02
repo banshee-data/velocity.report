@@ -1,1 +1,0 @@
-- Made [hidden crossing paint](../../ui/google-3d-scenery.md) visible in amber during camera comparisons. A synthetic obstruction covered parts of four Lombard stripes in both views. The comparison preserved the visible white paint and the spaces between stripes.

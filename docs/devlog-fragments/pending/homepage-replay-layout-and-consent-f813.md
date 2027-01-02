@@ -1,2 +1,0 @@
-- Added space above the homepage replay buttons on phones and moved the compact timeline beside the controls on desktop to give the 3D view more room.
-- Made the homepage Google imagery consent dismissible and let the 3D tiles button reopen it until visitors consented.

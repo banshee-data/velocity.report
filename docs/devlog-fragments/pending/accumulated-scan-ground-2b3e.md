@@ -1,1 +1,0 @@
-- Reopened [five accumulated scans](../../lidar/operations/accumulated-scan-ground-review.md) in VelocityVisualiser. At Fulton the ground check changed from a fail to a pass at the same pose. Neither nine-stripe group had repeated returns at both ends of a single stripe. All five placements remain unchanged.

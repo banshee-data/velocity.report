@@ -1,1 +1,0 @@
-- Corrected crosswalk heights on tilted surveys. [Laguna–Eddy](../../lidar/operations/survey-crosswalk-inventory.md#saving-the-four-crossings-on-arrow) now has four crossings saved on Arrow. All 220 stripes at nine sites cleared the exported ground. The recording interval and combined imagery view still need checking before Laguna’s release.

@@ -1,1 +1,0 @@
-- Compared [queue starts and shared paths](../../lidar/operations/passage-queue-controls.md) on arrow-worker. The study verified 126 control pairs against LiDAR returns. Eight of 15 moving-off followers needed a longer approach to supply 3 m of observed travel.

@@ -1,1 +1,0 @@
-- Traced [all 137 public lanes](../../lidar/operations/survey-crosswalk-inventory.md#which-original-lane-lines-can-we-recover) to their published fits and checked the [Laguna–Eddy release](../../lidar/operations/survey-end-motion.md#what-did-the-regenerated-site-show) against Arrow and the live viewer.

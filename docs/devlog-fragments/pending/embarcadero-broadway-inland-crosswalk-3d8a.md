@@ -1,1 +1,0 @@
-- Added the measured northwest inland Embarcadero–Broadway crossing to the survey export. The [crosswalk review](../../lidar/operations/survey-crosswalk-inventory.md#northwest-inland-embarcadero-span) records the seven uniform stripes, native readback and full-rate building check.

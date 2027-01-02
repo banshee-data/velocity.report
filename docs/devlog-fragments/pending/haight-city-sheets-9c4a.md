@@ -1,1 +1,0 @@
-- Recorded city drawing leads for Haight–Divisadero, Pierce–Haight and Fulton–Divisadero, preserving the placement and crossing holds. See the [crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md#city-sheets-near-haight-and-divisadero).

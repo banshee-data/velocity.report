@@ -1,1 +1,0 @@
-- Marked [classes inferred by the streaming server](../../../tools/visualiser-macos/README.md#labelling-tracks) in VelocityVisualiser so an operator can distinguish them from the source track’s class.

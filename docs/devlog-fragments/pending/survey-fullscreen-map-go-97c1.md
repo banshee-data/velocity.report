@@ -1,1 +1,0 @@
-- Added a north-up fullscreen map and a Go control that joins the survey flight without waiting for the orbit to line up.

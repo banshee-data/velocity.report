@@ -1,1 +1,0 @@
-- Drew Ashbury–Downey's saved lanes as colour-coded vector lines in the 3D survey viewer, with grey chevrons following the registered travel bearings. Suppressed duplicate geometry only in the rendering and left the export and traffic statistics unchanged.

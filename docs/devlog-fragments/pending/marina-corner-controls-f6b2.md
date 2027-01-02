@@ -1,1 +1,0 @@
-- Compared [seven Marina placements](../../lidar/operations/marina-four-corner-registration.md) using four corners, the registration scan and separate recording windows. Kept the east rail and crossing ends open for review.

@@ -1,1 +1,0 @@
-- Checked the [mapped kerbs and exported walls](../../lidar/operations/bryant-lanes-and-frontage-review.md#kerb-and-wall-checks-on-29-december-2026) against two December recordings and 151 packet-matched observations at North Point and Lombard. The wall estimates narrow the check at 2525 Lombard to three panels. Both registrations and both crossing releases remain open.

@@ -1,1 +1,0 @@
-- Traced [scanner movement at Polk and Jackson](../../lidar/operations/survey-end-motion.md#did-the-scanner-move-at-polk-and-jackson) through the native inspector, recorded packets and public player. Identified one car that clears the histogram threshold only during the final eight frames.

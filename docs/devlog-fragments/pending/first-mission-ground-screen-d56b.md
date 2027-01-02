@@ -1,1 +1,0 @@
-- Recorded the 1st–Mission ground-reference comparison and retained the placement and crossing holds. See the [crosswalk inventory](../../lidar/operations/survey-crosswalk-inventory.md#1stmission-two-ground-references).

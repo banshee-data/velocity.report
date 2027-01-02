@@ -1,1 +1,0 @@
-- Searched the [angled drive against Gerardus stations](../../lidar/operations/route-station-checks.md). Motion review kept the four rejected locations off the map and gained separate station anchors and withheld checks. The two archived controls exposed the difference between an end handover and a prediction from the start.

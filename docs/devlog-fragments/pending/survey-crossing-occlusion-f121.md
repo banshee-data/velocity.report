@@ -1,1 +1,0 @@
-- [Frame a crossing](../../ui/google-3d-scenery.md#framing-a-saved-crossing) now lets nearer scenery hide the stripes. **Show paint through scenery** reveals the full pattern from the same camera. The survey overview and saved paint stay unchanged.

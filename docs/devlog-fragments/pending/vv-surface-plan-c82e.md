@@ -1,1 +1,0 @@
-- Planned [surface continuity experiments](../../plans/lidar-visualiser-run-comparison-plan.md#experiments-after-delayed-recovery) with separate judgements for identity, visible surface and movement. The plan called for delayed negative controls, blinded review and at least five distinct encounters per site before a wider comparison.

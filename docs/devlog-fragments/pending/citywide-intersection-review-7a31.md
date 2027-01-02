@@ -1,1 +1,0 @@
-- Added a [private intersection coverage map](../../ui/city-view.md#private-intersection-coverage) to the SLAM debugger. Compare visits and local wall and kerb checks, inspect gaps and isolate the provisional Union–Fillmore start.

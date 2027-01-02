@@ -1,2 +1,0 @@
-- Scaled survey flight height to distance, prepared Repeat all in the last 20 seconds of wall time, and kept traffic and opted-in Google imagery moving through the handoff.
-- Removed the large green site markers from the flight view.

@@ -1,1 +1,0 @@
-- Added an optional [whole-track export for a measured time window](../../lidar/operations/survey-end-motion.md#how-to-export-just-the-complete-tracks). At Laguna–Eddy all 233 vehicle peaks matched the original observations and their timestamps. The published scene is unchanged.

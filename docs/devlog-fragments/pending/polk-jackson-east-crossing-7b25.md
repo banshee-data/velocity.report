@@ -1,1 +1,0 @@
-- Saved the seven stripes on [east Jackson at Polk](../../lidar/operations/polk-jackson-east-crossing.md) for historical display on Arrow and reopened them in VelocityVisualiser. Both export paths agreed. All seven appeared in the updated viewer’s local preview. The public scene still awaits checks on the frontages, placement and four lane windows.

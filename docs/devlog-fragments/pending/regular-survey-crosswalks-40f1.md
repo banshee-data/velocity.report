@@ -1,1 +1,0 @@
-- Added the [crosswalk display check](../../lidar/operations/survey-crosswalk-display.md), saved uniform patterns for five existing spans on Arrow, and rebuilt the 19 published Marina stripes from two historical Street Use rows.
