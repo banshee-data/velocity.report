@@ -96,6 +96,28 @@ class ReferenceReplacementTest(unittest.TestCase):
                 candidate,
             )
 
+    def test_unknown_layers_and_non_lane_street_use_remain_protected(self):
+        for layer, kind in (
+            ("retired_context", "wall"),
+            ("future_context", "object"),
+            ("lane_proposals", "travel_lane"),
+            ("street_use", "driveway"),
+        ):
+            with self.subTest(
+                layer=layer, kind=kind
+            ), tempfile.TemporaryDirectory() as root:
+                old = scene()
+                old["features"].append(
+                    {"id": "kept", "properties": {"layer": layer, "kind": kind}}
+                )
+                path = Path(sv.write_collection(old, root))
+                before = path.read_bytes()
+                candidate = deepcopy(old)
+                candidate["features"].pop()
+                with self.assertRaisesRegex(RuntimeError, "kept"):
+                    sv.write_collection(candidate, root)
+                self.assertEqual(path.read_bytes(), before)
+
     def test_staged_swap_accepts_a_new_crossing_with_unchanged_context(self):
         with tempfile.TemporaryDirectory() as root:
             live, new = Path(root) / "live", Path(root) / "new"

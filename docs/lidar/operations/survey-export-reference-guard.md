@@ -66,11 +66,12 @@ interval, erase other scope, or treat a matching ID as approval. No override is 
 
 ## Replacement check and limits
 
-Before either a direct vector write or the final staged asset swap, compare actual reference
-feature IDs and contents, the ground mesh, and complete crossing records against the live vectors.
-Reject missing, changed, malformed or duplicated protected entries, even when the candidate's
-layer summary claims they exist. Newly added references and crossings are allowed. The existing
-lane check separately protects lane identities, geometry and recording windows.
+Before either a direct vector write or the final staged asset swap, compare every prior feature
+except operator-saved travel lanes, the ground mesh, and complete crossing records against the live
+vectors. This includes older or unknown layers, proposals and other street-use kinds. Reject missing,
+changed, malformed or duplicated protected entries, even when the candidate's layer summary claims
+they exist. Newly added references and crossings are allowed. The existing lane check separately
+protects saved lane identities, geometry and recording windows.
 
 This check is deliberately conservative: an intentional change to an existing reference feature,
 ground or crossing also stops the normal full replacement. Such changes need a separate reviewed

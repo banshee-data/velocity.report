@@ -1498,7 +1498,6 @@ def check_reference_replacement(assets, candidate):
     path = Path(assets, OUT_DIR, OUT_FILE)
     if not path.exists():
         return
-    reference_layers = set(LAYERS) - {"street_use", "lane_proposals"}
 
     def inventory(collection):
         if not isinstance(collection, dict):
@@ -1513,15 +1512,21 @@ def check_reference_replacement(assets, candidate):
                 feature.get("properties"), dict
             ):
                 raise ValueError("invalid feature")
-            layer = feature["properties"].get("layer")
-            if layer in reference_layers:
-                identifier = feature.get("id")
-                if not isinstance(identifier, str) or not identifier:
-                    raise ValueError("invalid reference feature ID")
-                key = (layer, identifier)
-                if key in references:
-                    raise ValueError("duplicate reference feature ID")
-                references[key] = feature
+            properties = feature["properties"]
+            layer = properties.get("layer")
+            if not isinstance(layer, str) or not layer:
+                raise ValueError("invalid reference layer")
+            # The lane guard handles only operator-saved travel lanes. Keep
+            # proposals, other street-use kinds and unknown layers protected.
+            if layer == "street_use" and properties.get("kind") == "travel_lane":
+                continue
+            identifier = feature.get("id")
+            if not isinstance(identifier, str) or not identifier:
+                raise ValueError("invalid reference feature ID")
+            key = (layer, identifier)
+            if key in references:
+                raise ValueError("duplicate reference feature ID")
+            references[key] = feature
         crossing_by_id = {}
         for crossing in crossings:
             if (
