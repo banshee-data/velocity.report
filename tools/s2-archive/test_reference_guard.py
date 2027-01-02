@@ -166,6 +166,30 @@ class ReferenceReplacementTest(unittest.TestCase):
                     sv.write_collection(candidate, root)
                 self.assertEqual(path.read_bytes(), before)
 
+    def test_metadata_only_vectors_keep_their_frame_and_placement(self):
+        for change in ("frame", "placement", "remove_file"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as root:
+                live, new = Path(root) / "live", Path(root) / "new"
+                old = scene()
+                old["features"] = []
+                old["ground"] = None
+                old["crosswalks"] = []
+                path = Path(sv.write_collection(old, live))
+                before = path.read_bytes()
+                new.mkdir()
+                if change != "remove_file":
+                    candidate = deepcopy(old)
+                    if change == "frame":
+                        candidate["coordinate_frame"]["frame_id"] = "sensor/other"
+                    else:
+                        candidate["placement"]["record_id"] = "pose-b"
+                    sv.write_collection(candidate, new)
+                with self.assertRaisesRegex(RuntimeError, "changed frame or placement"):
+                    publish.swap_assets(str(new), str(live))
+                self.assertEqual(path.read_bytes(), before)
+                self.assertTrue(new.is_dir())
+                self.assertFalse(Path(str(live) + ".old").exists())
+
     def test_frame_identity_also_protects_a_lane_only_scene(self):
         with tempfile.TemporaryDirectory() as root:
             old = scene()

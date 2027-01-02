@@ -1563,13 +1563,26 @@ def check_reference_replacement(assets, candidate):
     try:
         previous = read_background(path)
         old_refs, old_crossings, old_ground = inventory(previous)
+        protected = bool(
+            previous["features"]
+            or old_crossings
+            or old_ground is not None
+            or any(
+                key in previous
+                for key in (
+                    "placement",
+                    "coordinate_frame",
+                    "crs",
+                    "units",
+                    "vertical_reference",
+                )
+            )
+        )
         if candidate is None:
             new_refs, new_crossings, new_ground = {}, {}, None
+            frame_changed = protected
         else:
             new_refs, new_crossings, new_ground = inventory(candidate)
-            protected = bool(
-                previous["features"] or old_crossings or old_ground is not None
-            )
             if protected and (
                 not previous.get("site") or previous["site"] != candidate.get("site")
             ):
@@ -1589,8 +1602,6 @@ def check_reference_replacement(assets, candidate):
                     )
                 )
             )
-        if candidate is None:
-            frame_changed = False
     except (OSError, EOFError, ValueError, TypeError) as why:
         raise RuntimeError(
             f"cannot check reference context against {path}: {why}"

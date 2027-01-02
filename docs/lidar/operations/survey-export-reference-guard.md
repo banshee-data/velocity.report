@@ -73,8 +73,9 @@ changed, malformed or duplicated protected entries, even when the candidate's la
 they exist. Newly added references and crossings are allowed. The existing lane check separately
 protects saved lane identities, geometry and recording windows. A reference coordinate is meaningful
 only in its original frame: the check also holds the vector coordinate frame, units, vertical reference
-and complete placement metadata. A separate sidecar check holds a placed survey's full registration
-record, sensor, site and city frames, transforms and marker before a direct placement write or staged
+and complete placement metadata, even when the vector file has no features or ground. A separate
+sidecar check holds a placed survey's full registration record, sensor, site and city frames, transforms
+and marker before a direct placement write or staged
 asset swap. It applies even when no vectors file exists. A changed model, bundle or diagnostic under
 the same record ID still needs review.
 
