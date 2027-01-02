@@ -204,6 +204,12 @@ heads differ in geometry or lane identity and need their later revisions investi
 | pierce-haight         |            2 |                 2 |      0 |
 | van-ness-sacramento   |            3 |                 2 |      1 |
 
+The current Gerardus `GetLaneField` response includes all archived proposal field IDs for
+44 of the matching lanes across 17 sites. This is a current aggregate-field identity check.
+It does not establish that every historical proposal revision or field blob can be restored.
+The six Columbus–Broadway candidates and four other lanes have different current aggregate
+field IDs. The separate Columbus–Broadway rehearsal recovered its original field records.
+
 A matching line and ID do not establish an approval history. Each remaining candidate needs
 its native decision chain, proposal dependencies, accepted registration, original recording
 scope and destination conflict checks before import. Recovered paths are not yet available on
