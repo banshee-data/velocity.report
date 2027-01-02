@@ -96,6 +96,21 @@ class ReferenceReplacementTest(unittest.TestCase):
                 candidate,
             )
 
+    def test_staged_swap_accepts_a_new_crossing_with_unchanged_context(self):
+        with tempfile.TemporaryDirectory() as root:
+            live, new = Path(root) / "live", Path(root) / "new"
+            previous = scene()
+            sv.write_collection(previous, live)
+            candidate = deepcopy(previous)
+            candidate["crosswalks"].append({"id": "crossing-b", "paint": []})
+            sv.write_collection(candidate, new)
+            publish.swap_assets(str(new), str(live))
+            self.assertEqual(
+                sv.read_background(live / "vectors" / "vectors.geojson.gz"), candidate
+            )
+            self.assertFalse(new.exists())
+            self.assertFalse(Path(str(live) + ".old").exists())
+
     def test_malformed_context_and_different_survey_are_refused(self):
         with tempfile.TemporaryDirectory() as root:
             sv.write_collection(scene(), root)
