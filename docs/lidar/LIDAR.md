@@ -20,9 +20,9 @@ competing street placements and roadside candidates in the SLAM debugger.
 
 ## Quick links
 
-The [PointPillars comparison](operations/pointpillars-traffic-trials.md) measures the
-current tracker on Kirkham, separates speed error from jitter and proposes paired tests
-of learned labels, centres and detections.
+The [PointPillars comparison](operations/pointpillars-traffic-trials.md) measures a
+pretrained detector against the native pipeline on Kirkham. It explains why the
+pooled speed step fell while changes on the same reviewed observations grew.
 
 The [IMU-free façade study](operations/route-facade-passes-2026-12.md) compares the
 Gerardus route solves and the tilted December drive. It measures the wall area that

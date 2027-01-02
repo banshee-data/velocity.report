@@ -1,12 +1,134 @@
 # Would PointPillars improve roadside traffic measurements?
 
-Test PointPillars first as a second reader of complete LiDAR rotations. Keep the current
-tracker, score class evidence on unchanged tracks, then test whether changing the measured
-position or separating adjacent vehicles earns the cost of inference.
+The native tracker matched 90.0% of reviewed Kirkham instants. A pretrained KITTI
+PointPillars replacement matched 48.9% and increased speed changes on shared observations.
+Keep native detections and test learned class evidence separately.
 
-- **Status:** Four classical controls measured on Kirkham. The offline detector comparison is implemented. Production defaults are unchanged.
+- **Status:** [Offline pilot measured](#pointpillars-result-on-kirkham). Production defaults are unchanged.
 - **Experiments:** [Kirkham controls](../../../data/experiments/l4clus/l4clus0013.md) and [detector comparison](../../../data/experiments/l4clus/l4clus0014.md).
 - **Scope:** Single fixed Pandar40P first. Motion and simultaneous sensors require separate evidence.
+
+## PointPillars result on Kirkham
+
+**Keep A for tracking.** On this capture, replacing native detections with the unadapted
+KITTI model (D) lost 1,040 reviewed instants that A matched and gained 24 that A missed.
+It also increased the size of speed changes on the same observations. The next useful
+test is to hold A's tracks fixed and ask if class scores help on ambiguous slow cars.
+
+### Tracking and recognition
+
+Both branches processed 61 warm-up and 771 scored rotations. The same 19 reviewed
+objects, ignore policy, footprint gate and clock apply throughout. A match requires
+a confirmed **observed** track. A missed match includes detector, confirmation,
+association and position failures. These figures measure the resulting tracks.
+
+| Measure                                      |            A · Native |      D · PointPillars |
+| -------------------------------------------- | --------------------: | --------------------: |
+| Matched reviewed instants                    | 2,225 / 2,472 (90.0%) | 1,209 / 2,472 (48.9%) |
+| Missed reviewed instants                     |                   247 |                 1,263 |
+| HOTA                                         |                0.4362 |                0.2508 |
+| IDF1                                         |                0.4827 |                0.1615 |
+| Identity switches                            |                     6 |                     8 |
+| Fragmentations                               |                    30 |                    37 |
+| Mean matched XY distance (m)                 |                 1.077 |                 1.115 |
+| Observed track IDs / rows                    |            81 / 6,616 |           63 / 11,936 |
+| Ignored / unmatched rows                     |           408 / 3,983 |           771 / 9,956 |
+| RMS heading change (degrees)                 |                 51.88 |                 36.44 |
+| RMS speed step, all qualifying updates (m/s) |                0.1422 |                0.0898 |
+| Qualifying speed steps                       |                 6,535 |                11,887 |
+
+On selected foreground labels, the extra stationary objects visible to D are a major
+confounder. The unmatched rows include unreviewed detections. Do not read them as
+verified false positives or treat these HOTA and IDF1 values as full-scene scores.
+The reviewed matches themselves show a substantial loss even without penalising extras.
+
+| Reviewed class | Instants | A matched | D matched | Both | D top class on its matches |
+| -------------- | -------: | --------: | --------: | ---: | -------------------------- |
+| Car            |    1,145 |     1,068 |       956 |  945 | 955 car, 1 pedestrian      |
+| Truck          |      990 |       922 |       167 |  167 | 167 car                    |
+| Bus            |       52 |        37 |         0 |    0 | No matches                 |
+| Pedestrian     |      285 |       198 |        86 |   73 | 86 pedestrian              |
+
+Of the 24 additional matches, 11 were car instants and 13 pedestrian instants.
+The 955 car labels on 956 matched car instants are **conditional agreement**.
+Those rows can repeat the same car many times. The model also called every matched
+truck a car and missed 189 car instants. This does not establish car precision or an
+L6 improvement. Keep an explicit unknown class and review truck confusions before
+trying any change to published labels.
+
+### Why pooled jitter gives the wrong answer here
+
+D reduced the all-update RMS speed step by 36.9%. The population changed substantially.
+Of the observed rows, 9,225 of 11,936 (77.3%) in D were below 0.5 m/s, compared with
+1,392 of 6,616 (21.0%) in A. These are filtered speeds. They cannot distinguish a
+parked car from a stopped queue or slow clutter.
+
+The [paired check](../../../cmd/tools/lidar-pillars/paired.go) uses the same scored
+correspondences as the tracking metrics. Keep a step only when the same reviewed object
+matched in both arms at two adjacent rotations and each tracker kept its own ID.
+Take the magnitude of each velocity, difference successive speeds and report RMS and
+the sorted absolute step at zero-based index floor(0.95 × count). All values are m/s.
+
+| Common transitions | Steps |  A RMS |  D RMS |  A p95 |  D p95 |
+| ------------------ | ----: | -----: | -----: | -----: | -----: |
+| All                | 1,130 | 0.1247 | 0.1465 | 0.2159 | 0.2510 |
+| Car                |   924 | 0.1309 | 0.1554 | 0.2218 | 0.2506 |
+| Truck              |   146 | 0.1033 | 0.1093 | 0.1435 | 0.2714 |
+| Pedestrian         |    60 | 0.0572 | 0.0568 | 0.2163 | 0.1085 |
+
+D's RMS **increased 17.5%** on common transitions. There were no paired bus steps.
+This comparison excludes many difficult instants and includes real acceleration.
+It is a steadiness diagnostic, with no guarantee of accuracy or statistical independence.
+
+### Speed against the three anchor spans
+
+The [anchor rule](#independent-anchor-checks) requires a nearby track at half the
+reviewed fits. A qualified at every fit. D qualified for just the car.
+
+| Span          | Reference ± bound (m/s) | A mean |    D mean | D fits with nearby track | D rows in span |
+| ------------- | ----------------------: | -----: | --------: | -----------------------: | -------------: |
+| Truck 1 rear  |           6.476 ± 0.554 |  5.707 | Unmatched |                    0 / 9 |              — |
+| Car centre    |           4.500 ± 0.426 |  4.211 |     4.604 |                    7 / 7 |        16 / 19 |
+| Truck 2 front |           7.151 ± 0.402 |  6.285 | Unmatched |                    2 / 6 |              — |
+
+Both car tracks reached both endpoints. Their displacement speeds were 4.277 and
+4.606 m/s respectively. On the 16 shared rows the means were 4.223 and 4.604 m/s.
+The 12 adjacent shared steps had RMS 0.0268 and 0.0878 m/s. The car's mean moved
+closer to the reference, both means lay within its bound and its steps grew larger.
+An average over only the surviving car would hide the loss of both truck checks.
+
+### Processing cost and provenance
+
+- The scored rotations held 53,177,583 returns. 46,136,919 fell inside the crops and
+  33,065,618 entered the encoder. Of 7,034,936 occupied pillars across all views,
+  185,974 exceeded 32 returns. The busiest single view occupied 6,718 pillars. The
+  40,000-pillar cap never bound. Every scored rotation produced proposals, 12,694 in
+  total, at most 23 in one rotation. Each box contained at least one return.
+- On a shared Linux amd64 AMD EPYC 9V74 VM with a four-CPU quota, 16 GiB memory,
+  three Torch threads and no GPU, the two views together took **2.063 s median,
+  3.238 s p95** per scored rotation. Total worker time was 1,687.7 s for 77.0 s of
+  capture. Timing includes sector preparation, encoding, inference, decoding,
+  suppression and support counting. It excludes file I/O, PCAP decoding and tracking.
+  Other tests shared the host. No rotation met 100 ms. This run cannot establish
+  dedicated hardware throughput or Raspberry Pi cost.
+- [Implementation](https://github.com/banshee-data/velocity.report/commit/1cc1c5b7ef28791caa88923ea608816342e0e900),
+  build `0.5.1-pre53`, Python 3.12.14, PyTorch 2.9.1+cpu, torch-pointcloud 0.0.23,
+  torch-geometric 2.8.0, safetensors 0.7.0 and NumPy 2.5.5. Recipe SHA-256
+  `69d289b8baf0003181ec76ed400e343f9ffad1709a77d964cf15410e7c71e533`.
+  Checkpoint SHA-256 `053113b0c99a36191f9eccc8ceade76856ec7b39d4e374bc3737d501c67debb6`.
+  Local prediction file SHA-256
+  `0493c8a1198aee3a6a89aa3f9f732ecbfd688f90446c334a7964468448081e79`
+  identifies this run and includes wall timings.
+- The first export used the working tree based on `80521541`. Re-exporting from the
+  committed build reproduced all 832 XYZI payloads, index rows and native tracking
+  baseline byte for byte. All 6,616 native frame and creation-sequence keys and
+  float32 XY and velocity components matched the earlier control's SQLite estimates.
+  A reproduced its original per-frame scores exactly.
+- Scoring the same cache against both exports gave byte-identical track CSVs and
+  anchor results. Only the export build stamp differed in the summaries. A second
+  inference on rotations 0, 61, 333, 491 and 831 reproduced all boxes, scores, support
+  counts and pillar statistics exactly. This spot check covers five rotations.
+  The complete prediction pass ran once. No parameters were tuned on these measurements.
 
 ## Where the gains could come from
 
@@ -18,7 +140,7 @@ position or separating adjacent vehicles earns the cost of inference.
 | A stationary queue disappears into the background               | A full rotation still contains stopped vehicles. It also contains parked vehicles.                                          | Longer observed queue coverage, no additional moving passages attributed to parked cars.                             |
 | Shake, bad timing, long coasts or filter lag                    | Little direct leverage. One scan supplies neither sensor motion nor a velocity history.                                     | Diagnose the clock, pose, support and response of the filter separately.                                             |
 
-The immediate opportunity is to **find which failures a learned detector would correct**.
+The next step is to review the 24 additional matches and the losses on trucks.
 Even an offline detector can nominate difficult frames for human review, or suggest an
 explainable feature such as persistence of a long side. Keep proposals separate from reviewed
 labels. A smaller class-only model on existing track features would cost less if recognition
@@ -307,7 +429,7 @@ To check tracker repeatability, export to another fresh path and reuse the compl
 and the summary with the first run. This repeats association and scoring. It leaves
 neural inference repeatability as a separate check.
 
-## How the detector would fit
+## Requirements for a broader detector trial
 
 [Lang et al. (CVPR 2019)](https://arxiv.org/abs/1812.05784) group points into vertical
 columns on an XY grid. A shared network encodes point coordinates, reflectance and offsets
