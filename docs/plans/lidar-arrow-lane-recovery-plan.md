@@ -392,7 +392,10 @@ The destination was a disposable copy of Arrow snapshot
 field and profile blobs used by the historical proposal chains match their content IDs. A
 single transaction per isolated cell added the verified lane and proposal rows. The existing
 field was retained when it had the same content. A second application added zero rows.
-SQLite integrity and foreign-key checks passed on the copied cells.
+SQLite integrity and foreign-key checks passed on the copied cells. A row-by-row
+comparison found every baseline field, proposal and street-use row retained, with only
+the intended site-scoped additions. Registration, scan, observation, mutation-log and
+proposal-review tables matched the baseline in both directions.
 
 | Survey              | Lane heads | Proposal revisions | Original windows | Other native features after import |
 | ------------------- | ---------: | -----------------: | ---------------: | ---------------------------------: |
@@ -419,6 +422,7 @@ descriptor remain alongside it.
 | `franklin-mcallister-scoped-rehearsal/receipt.json`                      | `8b14f13a0f24ff8012eced2dde013333ae26a46182f09acf8588eef36511d8b2` |
 | `embarcadero-folsom-scoped-rehearsal/receipt.json`                       | `7d0d0878ea3e81eec252f8e8aafcc09c47b3bc6c1185e4558340f1d9538364b6` |
 | `three-site-mutation-verification/three-site-mutation-verification.json` | `f2ec0da396eca1602e37e8f57828c47db30c0129abcda13658d1f36499e90890` |
+| `three-site-mutation-verification/three-site-baseline-preservation.json` | `4c959b60ad7386d47efdadbcf2d690af76a3e5b29f877256a62ff1ac6b69cf18` |
 
 The production importer, independent restore drill and publication checks in this plan
 remain required. The source records and receipts support an import candidate; a geometry
