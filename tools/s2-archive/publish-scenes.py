@@ -530,9 +530,9 @@ def write_assets_manifest(assets, site, title):
 def swap_assets(new, live):
     """Retire the old assets and put the new ones in their place, whole."""
     path = os.path.join(new, scene_vectors.OUT_DIR, scene_vectors.OUT_FILE)
-    scene_vectors.check_lane_replacement(
-        live, scene_vectors.read_background(path) if os.path.exists(path) else None
-    )
+    candidate = scene_vectors.read_background(path) if os.path.exists(path) else None
+    scene_vectors.check_lane_replacement(live, candidate)
+    scene_vectors.check_reference_replacement(live, candidate)
     retired = live + ".old"
     shutil.rmtree(retired, ignore_errors=True)
     if os.path.exists(live):
