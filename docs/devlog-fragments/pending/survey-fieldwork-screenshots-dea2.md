@@ -1,0 +1,1 @@
+- Retained browser screenshots for all four Lombard–Laguna crossings, reconciled published lane recovery evidence against Arrow, and recorded the [remaining street measurements](../../lidar/operations/survey-fieldwork.md).
